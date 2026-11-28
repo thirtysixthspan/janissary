@@ -26,7 +26,9 @@ The human can issue the same three commands directly on any tab's command line, 
 
 A pending question appears in a panel on its owning tab. The panel identifies the tab, preserves the question text verbatim, and shows a text field with a submit control, one button per approval option, or a choice form with one radio per option and a field for a typed answer. Every form includes **Cancel**. A choice form shows a short description beneath an option that has one and starts with an option selected when the caller supplied a default.
 
-The panel normally fits the tab body, with the question text scrolling while the title and controls stay in place. When the measured content is taller than the tab body, or the title and controls fill the fitted height, as in a short docked sidebar or on a question with many options, the panel instead fills the tab body and scrolls as a whole, so the question text stays visible and reachable alongside the controls.
+The panel normally fits the tab body, with the question text scrolling while the title and controls stay in place. In a choice panel the options, their descriptions, and the typed-answer field scroll with the question text; only **Submit** and **Cancel** stay fixed below them. The question appears once, and the radio group is still named by it for screen readers without showing a second copy above the options.
+
+When the measured content is taller than the tab body, or the title and controls fill the fitted height, as in a short docked sidebar or on a question with many options, the panel instead fills the tab body and scrolls as a whole, so the question text stays visible and reachable alongside the controls.
 
 The panel is non-modal. It does not trap global keyboard or pointer input, and the human can switch tabs or use unrelated controls while it remains pending. The panel is shown when its owning tab is active and remains associated with that tab across tab switches.
 

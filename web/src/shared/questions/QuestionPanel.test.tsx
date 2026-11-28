@@ -1,6 +1,6 @@
 import React, { createRef } from 'react';
 import { readFileSync } from 'node:fs';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingQuestionView } from '@shared/protocol';
@@ -192,6 +192,61 @@ describe('QuestionPanel', () => {
       const theme = readFileSync('web/src/theme.css', 'utf8');
       expect(theme).toContain('.question-panel--overflow .question-panel-content { flex: none; }');
       expect(theme).toContain('.question-panel--overflow .question-panel-body { flex: none; }');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('scrolls the choice controls in the body and pins only the submit controls in the footer', () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question = chooseQuestion({
+        choices: [
+          { label: 'First', description: 'The first option' },
+          { label: 'Second', description: 'The second option' },
+          { label: 'Third', description: 'The third option' },
+        ],
+      });
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const title = container.querySelector<HTMLElement>('.modal-title')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 400 },
+        clientHeight: { configurable: true, value: 200 },
+      });
+      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 60 } });
+      Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ height: '200px', overflowY: 'auto' });
+      expect(panel).toHaveClass('question-panel--overflow');
+      expect(within(body).getAllByText('Pick one')).toHaveLength(2);
+      expect(body).toContainElement(screen.getByRole('group', { name: 'Pick one' }));
+      expect(body).toContainElement(screen.getByRole('radio', { name: 'First' }));
+      expect(body).toContainElement(screen.getByRole('radio', { name: 'Second' }));
+      expect(body).toContainElement(screen.getByRole('radio', { name: 'Third' }));
+      expect(body).toContainElement(screen.getByRole('radio', { name: CUSTOM_ANSWER_LABEL }));
+      expect(body).toContainElement(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL }));
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Submit' }));
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
+      expect(footer.querySelector('input, fieldset')).toBeNull();
+      expect(container.querySelectorAll('form')).toHaveLength(1);
+      expect(container.querySelector('form')).toHaveAttribute('data-claims-shift-tab');
+      const theme = readFileSync('web/src/theme.css', 'utf8');
+      expect(theme).toContain('.choice-question-legend--sr-only {');
+      expect(theme).toContain('clip: rect(0, 0, 0, 0)');
     } finally {
       vi.unstubAllGlobals();
     }

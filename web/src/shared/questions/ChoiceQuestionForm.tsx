@@ -6,9 +6,10 @@ type Properties = {
   question: PendingQuestionView;
   onSubmit: (answer: string) => void;
   onCancel: () => void;
+  onKeyDown: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function ChoiceQuestionForm({ question, onSubmit, onCancel }: Properties) {
+export function ChoiceQuestionForm({ question, onSubmit, onCancel, onKeyDown }: Properties) {
   const [selection, setSelection] = useState(question.defaultOption);
   const [customText, setCustomText] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
@@ -47,64 +48,70 @@ export function ChoiceQuestionForm({ question, onSubmit, onCancel }: Properties)
   return (
     <form
       ref={formRef}
-      className="choice-question-form"
+      className="question-panel-content choice-question-form"
       data-claims-shift-tab
+      onKeyDown={onKeyDown}
       onSubmit={(event) => {
         event.preventDefault();
         if (answer) onSubmit(answer);
       }}
     >
-      <fieldset className="choice-question-fieldset">
-        <legend className="choice-question-legend">{question.question}</legend>
-        {question.choices?.map((choice) => (
-          <div className="choice-question-row" key={choice.label}>
-            <label className="choice-question-label">
+      <div className="question-panel-body">
+        <div className="question-panel-text">{question.question}</div>
+        <fieldset className="choice-question-fieldset">
+          <legend className="choice-question-legend choice-question-legend--sr-only">{question.question}</legend>
+          {question.choices?.map((choice) => (
+            <div className="choice-question-row" key={choice.label}>
+              <label className="choice-question-label">
+                <input
+                  type="radio"
+                  name={question.id}
+                  value={choice.label}
+                  checked={selection === choice.label}
+                  onChange={() => setSelection(choice.label)}
+                  onKeyDown={onRadioKeyDown}
+                />
+                {choice.label}
+              </label>
+              {choice.description && (
+                <div className="choice-question-description">{choice.description}</div>
+              )}
+            </div>
+          ))}
+          <div className="choice-question-row">
+            <label
+              className="choice-question-label"
+              onClick={(event) => { if (event.detail > 0) customFieldRef.current?.focus(); }}
+            >
               <input
                 type="radio"
                 name={question.id}
-                value={choice.label}
-                checked={selection === choice.label}
-                onChange={() => setSelection(choice.label)}
+                value={CUSTOM_ANSWER_LABEL}
+                checked={selection === CUSTOM_ANSWER_LABEL}
+                onChange={() => setSelection(CUSTOM_ANSWER_LABEL)}
                 onKeyDown={onRadioKeyDown}
+                onKeyUp={(event) => { if (event.key === ' ') customFieldRef.current?.focus(); }}
               />
-              {choice.label}
+              {CUSTOM_ANSWER_LABEL}
             </label>
-            {choice.description && (
-              <div className="choice-question-description">{choice.description}</div>
-            )}
-          </div>
-        ))}
-        <div className="choice-question-row">
-          <label
-            className="choice-question-label"
-            onClick={(event) => { if (event.detail > 0) customFieldRef.current?.focus(); }}
-          >
             <input
-              type="radio"
-              name={question.id}
-              value={CUSTOM_ANSWER_LABEL}
-              checked={selection === CUSTOM_ANSWER_LABEL}
-              onChange={() => setSelection(CUSTOM_ANSWER_LABEL)}
-              onKeyDown={onRadioKeyDown}
-              onKeyUp={(event) => { if (event.key === ' ') customFieldRef.current?.focus(); }}
+              ref={customFieldRef}
+              className="choice-question-custom-field"
+              aria-label={CUSTOM_ANSWER_LABEL}
+              value={customText}
+              onChange={(event) => {
+                setCustomText(event.target.value);
+                setSelection(CUSTOM_ANSWER_LABEL);
+              }}
             />
-            {CUSTOM_ANSWER_LABEL}
-          </label>
-          <input
-            ref={customFieldRef}
-            className="choice-question-custom-field"
-            aria-label={CUSTOM_ANSWER_LABEL}
-            value={customText}
-            onChange={(event) => {
-              setCustomText(event.target.value);
-              setSelection(CUSTOM_ANSWER_LABEL);
-            }}
-          />
+          </div>
+        </fieldset>
+      </div>
+      <div className="question-panel-footer">
+        <div className="modal-actions">
+          <button className="modal-button" type="submit" disabled={!answer} ref={submitRef}>Submit</button>
+          <button className="modal-button" type="button" ref={cancelRef} onClick={onCancel} onKeyDown={onCancelKeyDown}>Cancel</button>
         </div>
-      </fieldset>
-      <div className="modal-actions">
-        <button className="modal-button" type="submit" disabled={!answer} ref={submitRef}>Submit</button>
-        <button className="modal-button" type="button" ref={cancelRef} onClick={onCancel} onKeyDown={onCancelKeyDown}>Cancel</button>
       </div>
     </form>
   );
