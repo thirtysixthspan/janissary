@@ -1,6 +1,6 @@
 ---
 name: ask-user
-description: Ask the human running Janissary for free text or a choice from an ACP agent. Use `question ask` when work needs missing information and `question approve` when the human must select one of several explicit options.
+description: Ask the human running Janissary for free text or a choice from an ACP agent. Use `question ask` when work needs missing information, `question approve` when the human must select one of several explicit options, and `question choose` when the options need descriptions or a preselected default.
 ---
 
 # Ask the user
@@ -22,6 +22,14 @@ question approve "Deploy to production?" Yes No "Not yet"
 ```
 
 Quote any option label containing spaces. The command output is the selected label exactly as supplied.
+
+## Choose one with descriptions
+
+```text
+question choose "Choose a release" --default stable stable --description "Stable release" beta
+```
+
+Put `--default` immediately after the question and name a label exactly. Put `--description` immediately after the option it describes, and repeat it for each option that needs one. Use `--option` to introduce a label that starts with `--`. Quote any label or description containing spaces. The person picks one option or types a different answer; the command output is that label or typed text.
 
 ## Handle cancellation
 

@@ -24,7 +24,7 @@ export const COMMAND_FORMS: Readonly<Record<string, ApplicationCommandDeclaratio
   syntax: { name: 'syntax', forms: ['syntax', 'syntax theme'] }, tab: { name: 'tab', forms: ['tab', 'tab focus', 'tab move', 'tab pane', 'tab split', 'tab color', 'tab group', 'tab dock', 'tab undock'] },
   tasks: { name: 'tasks', forms: ['tasks'] }, tell: { name: 'tell', forms: ['tell'] },
   'tell-reset': { name: 'tell', forms: ['tell reset'], parent: 'tell' },
-  theme: { name: 'theme', forms: ['theme', 'theme sync'] }, question: { name: 'question', forms: ['question ask', 'question approve'] },
+  theme: { name: 'theme', forms: ['theme', 'theme sync'] }, question: { name: 'question', forms: ['question ask', 'question approve', 'question choose'] },
   monitor: { name: 'monitor', forms: ['monitor'] },
   unmonitor: { name: 'unmonitor', forms: ['unmonitor', 'unmonitor --all'] },
   monitors: { name: 'monitors', forms: ['monitors'] },

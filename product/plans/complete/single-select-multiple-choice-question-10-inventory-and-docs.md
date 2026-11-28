@@ -40,6 +40,7 @@ None found. This step changes inventories and documentation only; no runtime beh
 8. `product/specs/agent-questions.md:47` states `There is no timeout or caller-supplied default.`; that sentence must go. Quote: `There is no timeout or caller-supplied default.`.
 9. `product/specs/agent-questions.md:29` says tab-switch focus goes to Cancel “regardless of whether the question is a free-text or approval question”; that sentence needs the `choose` exception. Quote: `regardless of whether the question is a free-text or approval question`.
 10. `src/agent/command-tools.ts:37` gates every `question` entry on the `ask-user` skill, so `question choose` inherits that gate without a code change. Quote: `entry.name === 'question' && snapshot.skills.every`.
+11. `src/acp/ask-role.test.ts` and `src/acp/native-commands.test.ts` hold independent hardcoded copies of the built-in command lists rather than importing the pins from `roles-file.test.ts`, so the vocabulary change must be applied there too for the tree to stay green. Quote: `expect(NATIVE_ACP_COMMANDS).toEqual([`.
 
 ## Existing functionality
 
@@ -53,7 +54,7 @@ None found. This step changes inventories and documentation only; no runtime beh
 ## Implementation steps
 
 1. In `src/plugins/roles/shared.ts` and `src/plugins/roles/default-roles.ts`, insert `'question choose'` after `'question approve'` in the native list and both role lists; in `src/commands/forms.ts`, add `'question choose'` to the `question` row. Build and prove green with `$janissary/scripts/run.mjs check-diff`.
-2. Update `src/plugins/roles/roles-file.test.ts` and `src/application-commands.test.ts` to the new counts and confirm the `nativeTool` assertion for `question choose`. Build and prove green with `$janissary/scripts/run.mjs check-diff`.
+2. Update `src/plugins/roles/roles-file.test.ts`, `src/application-commands.test.ts`, `src/acp/ask-role.test.ts`, and `src/acp/native-commands.test.ts` to the new counts and confirm the `nativeTool` assertion for `question choose`. The two ACP suites hold their own hardcoded copies of the built-in command lists, so add `'question choose'` immediately after `'question approve'` in `ASK_COMMANDS`/`TELL_COMMANDS` and in the ordered `NATIVE_ACP_COMMANDS` expectation as well; the role-file and application-command pins alone leave those assertions red. Build and prove green with `$janissary/scripts/run.mjs check-diff`.
 3. Update `help/question.md` and `help/commands.md`; run the command-table order check through `$janissary/scripts/run.mjs check-diff`. Build and prove green with `$janissary/scripts/run.mjs check-diff`.
 4. Update `skills/ask-user/SKILL.md` with the new section and front-matter mention. Build and prove green with `$janissary/scripts/run.mjs check-diff`.
 5. Update the five specs listed in Design decisions, stating exact messages verbatim and keeping cross-references intact. Build and prove green with `$janissary/scripts/run.mjs check-diff`.
@@ -66,7 +67,7 @@ Every step is green at its own commit; no code change is deferred to a later sub
 
 ## Tests
 
-- `src/plugins/roles/roles-file.test.ts` and `src/application-commands.test.ts`: requirement 36 and the count assertions in requirement 3.
+- `src/plugins/roles/roles-file.test.ts`, `src/application-commands.test.ts`, `src/acp/ask-role.test.ts`, and `src/acp/native-commands.test.ts`: requirement 36 and the count assertions in requirement 3.
 - `src/commands.test.ts`: keep the help-table ordering and shadowing checks green with the new row.
 - No tests are added for docs or skill prose, per the test conventions; correctness is checked by the reading-based verification below.
 
