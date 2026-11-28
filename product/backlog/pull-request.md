@@ -1,3 +1,14 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+
+* Pay down the stale MCP server spec debt by documenting the choose question kind, its choice-object options, and its widened argument validation.
+
+Existing Issue: `product/specs/mcp-server.md` describes the `question` tool as accepting only `kind` values `ask` and `approve` with string `options`, quotes the old `kind must be "ask" or "approve".` error text, and claims the MCP layer refuses every type mismatch before semantic validation, while this commit adds `choose`, `{label, description?}` choice objects, `defaultOption`, the `Invalid choice question.` error, and `z.unknown()` schemas for `options` and `defaultOption`. Severity: 6/10
+
+Existing Risk: 5/10 - A harness author or maintainer reading the spec builds calls with the wrong kind or option shape and expects an `Input validation error:` that no longer arrives for these fields, so the documented tool contract quietly diverges from the shipped one and future changes are planned against a false description.
+
+Proposal Risk: 2/10 - The work is a documentation-only edit with no behavior change, but the spec is prose with no automated assertion, so a careless rewrite could introduce a new mismatch that no test catches; re-read every edited sentence against the four code files named below.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2257 "update the MCP server spec for the choose question kind and widened argument validation". Edit `product/specs/mcp-server.md` only. In its "The `question` tool" section, state that `kind` accepts `ask`, `approve`, and `choose`; that `approve` takes a string `options` list while `choose` takes an `options` list of `{label, description?}` objects plus an optional `defaultOption` that must exactly match one label; and that a choose answer is the chosen label or text typed by the human. Replace the quoted `kind must be "ask" or "approve".` text with `kind must be "ask", "approve", or "choose".` and add `Invalid choice question.` to the list of exact validation errors. Rewrite the paragraph claiming every argument type mismatch is refused by the MCP layer with `Input validation error:` so it reflects that `options` and `defaultOption` are declared `z.unknown()` in `src/mcp/tools.ts` and are shaped and rejected by `readChoices` and `validateChoiceRequest` in `src/mcp/question-tool.ts`, which is also the path the remote relay uses through `src/remote/mcp-relay.ts` and the local handler through `src/mcp/handler.ts`. Change no source, test, or protocol file. Verify by reading the edited spec against those four files and confirming the other statements in the section still hold; no test covers spec prose, so the only check is that review.
