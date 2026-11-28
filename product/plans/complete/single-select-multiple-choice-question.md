@@ -45,6 +45,9 @@ Let an agent present a single-choice list with a free-form alternative and recei
 35. Name the tool's default-label field `defaultOption`.
 36. Grant `question choose` to built-in roles that currently have `question ask` or `question approve`.
 37. Add the usage line `question choose "<question>" [--default <label>] <option> [--description <text>] ...` alongside the existing lines.
+38. "Escape used to dismiss a composition does not discard a pending free-text answer." A composing Escape, whether reported through `isComposing` or native `keyCode` 229, leaves the panel open and the typed text intact.
+39. "Keep the question text reachable when fixed controls fill the fitted panel height." When the measured content exceeds the layer or the title and footer fill the fitted height, the panel fills the layer and scrolls as a whole.
+40. The published help and harness prose names `question choose` and states 27 native commands, with the default tell role granting 26 of them (every one except `tab`).
 
 ## Design decisions
 
@@ -62,6 +65,10 @@ Let an agent present a single-choice list with a free-form alternative and recei
 - Selection and custom text are view-local state in the choice form. The form is keyed by `question.id`, so a different question starts fresh. Leaving the tab unmounts or re-keys the centre panel (Assumption 11), so returning to a tab with a pending choice question restores the default selection (or no selection) and clears the typed text. Server state is unchanged, because the server holds no selection. This is a deliberate cut: the ceiling is that a half-made choice is lost on a tab switch. The upgrade path is to lift the selection and text into a per-question map in `MountedViewLayers`, keyed by question id.
 - Because state resets on return, the return focus of UI design 10 is the same as the open focus of UI design 3: Submit when there is a default, otherwise the first choice. So tab-switch focus needs no new handle method. `useFocusOnTabSwitch` still returns early for any pending question, but calls `focusCancel()` only when the kind is not `choose`. The choice form's own focus-on-mount effect does the rest. `QuestionPanelHandle` and its existing test stubs stay unchanged.
 - Size and place every question panel inside a layer that covers the owning tab's view, and compute the panel's equal percentage in JavaScript. CSS alone cannot find the smallest percentage at which wrapped content fits. See Implementation step 1 and UI design 7–9 and 14–18.
+- Ignore Escape keydowns that belong to an input-method composition at the top of the panel's keydown handler. Both a native `isComposing` flag and the legacy `keyCode` 229 signal are treated as composition dismissal: they do not call `respond(null)` and do not stop propagation, so the panel stays open and ancestor listeners still see the key. Ordinary Escape cancellation is unchanged.
+- Decide the panel's overflow mode from measurements taken at the final chosen width: the natural content height against the layer height, and the title-plus-footer height against the fitted height. When either leaves no room, set the panel to the layer's full height with `overflow-y: auto` and toggle a `question-panel--overflow` class whose CSS lets the content keep its natural height, so the question text stays reachable beside the controls. The 1–90% search itself is unchanged.
+- Derive published command counts from `NATIVE_ACP_COMMANDS`: 27 native commands, with the default tell role granting 26 (all except `tab`). The tell, ask, and roles help pages and the harness spec name `question choose` and describe its described option and optional default; the command-form and native-vocabulary behavior is unchanged.
+- Update every test that holds its own copy of the built-in command list: the ACP role and native-vocabulary suites (`src/acp/ask-role.test.ts` and `src/acp/native-commands.test.ts`) alongside the roles-file and application-command pins, so the new command's inventory row and counts agree across all of them.
 
 ## Preserved behavior
 
@@ -140,7 +147,8 @@ Land three checkpoints in this order. Each one leaves the tree green. Every chec
 - Replace the top-right/420px rule (Assumption 15) with the layer rules and the fitted-size rules in `web/src/theme.css`. Keep the `modal` and `modal-button` look.
 - Put the size search in a new pure module, `web/src/shared/questions/panel-fit.ts`, exporting `fitPanelPercent`. Given the layer's width and height and a function that reports the panel's content height at a given width, it returns the smallest whole percentage from 1 to 90 at which the content height is no more than that percentage of the layer's height, or 90 when none fits.
 - Put the DOM side in a new hook, `web/src/shared/questions/useQuestionPanelFit.ts`. It measures in a layout effect: it sets a candidate width and reads the panel's `scrollHeight`. It sets the panel's width and height to the chosen percentage. It re-runs on `question.id` changes and when the layer resizes, through a `ResizeObserver` like `usePdfStageViewport` (Existing functionality 13). When `ResizeObserver` is undefined it measures once and skips observing (Assumption 20), so existing tests need no stub.
-- Overflow, decided per UI design 8, 16, and 18. At 90%, the body scrolls and the footer stays visible. When 90% of the layer's height is shorter than the title plus footer, the panel's height grows to that fixed height. When the fixed height exceeds the layer, the panel is capped at the layer's size and the whole panel scrolls.
+- Ignore Escape when `event.nativeEvent.isComposing` is true or the native event reports `keyCode` 229, before the `Escape` branch; the ordinary `respond(null)` / `preventDefault()` / `stopPropagation()` path below it is unchanged (requirement 38).
+- Overflow, decided per UI design 8, 16, and 18 from measurements at the chosen final width. `measure` re-reads the panel's natural content height at that width, then compares it with the layer height and compares title-plus-footer height with the fitted height. When either leaves no room, it sets the panel to the layer's full height with `overflow-y: auto` and toggles `question-panel--overflow`; CSS relaxes the flex constraints only in that mode so the question text and controls are both reachable.
 
 **Checkpoint 2 — protocol types and the client choice form.** The server produces no `choose` question yet.
 - Add `'choose'`, `QuestionChoice`, `choices`, and `defaultOption` to `src/protocol/tab.ts` per the design decisions.
@@ -166,15 +174,16 @@ Land three checkpoints in this order. Each one leaves the tree green. Every chec
 - In `src/mcp/question-tool.ts`, add `choices?` and `defaultOption?` to `QuestionArgs`, accept `choose` in the kind check, and delegate a `choose` call to `validateChoiceRequest` as described.
 - In `src/mcp/tools.ts`, apply the schema and description changes.
 - In `src/mcp/executor.ts`, pass `choices` and `defaultOption` into `register` (Assumption 8).
-- Update the tests that pin the old strings and counts: Assumption 22 becomes 19/26/27, Assumption 24 becomes 3, and Assumption 25 uses the new `invalidKind` text.
+- Update the tests that pin the old strings and counts: Assumption 22 becomes 19/26/27, Assumption 24 becomes 3, and Assumption 25 uses the new `invalidKind` text. Apply the same vocabulary change to the independent hardcoded lists in `src/acp/ask-role.test.ts` and `src/acp/native-commands.test.ts` — add `question choose` to the ACP ask/tell command arrays and the ordered native vocabulary assertion — so those suites stay green with the roles-file and application-command pins.
 - Add a `question choose` section to `skills/ask-user/SKILL.md`, and mention `question choose` in its `description` front matter.
-- Update `help/question.md` (usage, use case, example), and add a `question choose` row after `question ask` in `help/commands.md`.
+- Update `help/question.md` (usage, use case, example), and add a `question choose` row after `question ask` in `help/commands.md`. Extend the grant prose in `help/ask.md`, `help/roles.md`, and `help/tell.md` so the default ask role names choosing a described option with an optional preselected default via `question choose`, and the tell role reads "twenty-six of the twenty-seven native commands" with "question ask, approve, and choose" (requirement 40).
 - Update the specs:
   - `product/specs/agent-questions.md`: commands, panel, keyboard (including Escape and the `choose` exception to Cancel-on-tab-switch), and replace the “no caller-supplied default” sentence (Assumption 27).
   - `product/specs/mcp-server.md`: the tool's `choose` kind, `defaultOption`, `Invalid choice question.`, and the loosened `options` type check in the local and relay paragraphs.
   - `product/specs/roles.md`: the default `ask` role command list.
   - `product/specs/application-commands.md`: the per-form rows sentence, which gains `question choose`.
   - `product/specs/keyboard-navigation.md`: the question-panel Shift+Tab exception, which now covers the choice form.
+  - `product/specs/harness.md`: name `question choose` in the sentence about an ACP agent asking a question.
 
 ## UI design
 
@@ -193,10 +202,11 @@ Land three checkpoints in this order. Each one leaves the tree green. Every chec
 13. Explicitly activating the custom-answer radio with Space or a click moves focus to its text field; arrow selection keeps focus in the radio group.
 14. Start at the smallest equal percentage of tab width and height that fits the content, up to 90%.
 15. Center the panel in the tab view.
-16. If the tab is too small to fit the fixed controls within 90%, let the panel exceed that limit so the controls remain visible.
+16. When the title and footer leave no room in the fitted size, or the content is taller than the layer, the panel takes the layer's full height and scrolls as a whole; its content keeps its natural height so the question text is not clipped.
 17. Keep shared question presentation in `web/src/shared/questions/`, with server-owned question state projected to the client and only view-local selection and focus state held in the client.
-18. If the tab is smaller than the controls even after exceeding 90%, constrain the panel to the tab and allow its entire contents, including controls, to scroll.
+18. In that fallback the panel is capped at the layer's size and every part of it, including controls, can scroll; returning to a size where the controls fit restores fitted sizing and body-only scrolling.
 19. Enter on a choice or in the custom-answer field submits the current valid answer; it does nothing while Submit is disabled.
+20. An Escape that belongs to an input-method composition dismisses the composition only: the panel stays open with typed text intact, and the key still reaches ancestor listeners. A plain Escape cancels the question.
 
 ## Tests
 
@@ -240,7 +250,10 @@ Land three checkpoints in this order. Each one leaves the tree green. Every chec
 - `web/src/useSectionNav.question.test.tsx`: Shift+Tab on a choice radio staying in the panel.
 - `web/src/useFocusOnTabSwitch.test.ts`: UI design 10. For a `choose` question, neither `focusCancel` nor the centre focus is called. `focusCancel` is still called for `approve`.
 - `web/src/shared/questions/QuestionPanel.test.tsx` also covers UI design 10 end to end. It unmounts and remounts a panel for a pending choice question with a default and asserts that Submit is focused. Without a default, it asserts that the first choice is focused.
-- The overflow layout of UI design 7–9, 15–16, and 18 depends on real layout that jsdom cannot measure. `panel-fit.test.ts` covers the computation, and the Verification section's manual check covers the rendering.
+- `web/src/shared/questions/QuestionPanel.test.tsx`: composing Escape on the ask textbox, both with `isComposing` and with native `keyCode` 229, sends no `answerQuestion` message and still reaches a `globalThis` listener (requirement 38). The existing Escape table for `ask`, `approve`, and `choose` stays unchanged.
+- `web/src/shared/questions/QuestionPanel.test.tsx`: a short-layer/tall-footer case stubs `ResizeObserver`, sets layer, title, and footer metrics, and asserts the panel takes the full layer height with auto overflow, carries `question-panel--overflow`, still contains the question text and controls, and that the CSS natural-height rule exists (requirement 39 and UI design 16 and 18).
+- Reading checks for `help/tell.md`, `help/ask.md`, `help/roles.md`, `product/specs/harness.md`, and the command counts cross-checked against `src/plugins/roles/shared.ts` and `src/plugins/roles/default-roles.ts` (requirement 40). No documentation tests are introduced.
+- The overflow layout of UI design 7–9, 15–16, and 18 depends on real layout that jsdom cannot measure. `panel-fit.test.ts` covers the computation, the new layout-mocked case covers the fallback, and the Verification section's manual check covers the rendering.
 - Keep the named preservation tests passing.
 
 ## Out of scope
@@ -249,6 +262,8 @@ Land three checkpoints in this order. Each one leaves the tree green. Every chec
 - Migrating existing user or project roles files: roles saved before this change do not gain `question choose` automatically.
 - Persisting a choice panel's selection or typed text across tab switches or reloads.
 - Changing the SDK's own schema error for a non-string `tab`, `kind`, or `question`.
+- IME composition guards in other panels, in `ModalDialog`, or in window-level key handlers.
+- An unconditional `min-height` on `.question-panel-body` in the normal fitted mode.
 
 ## Verification
 
@@ -263,6 +278,7 @@ Then, in the running app:
 5. Issue it a third time and press Escape. Verify the result is `Question cancelled.`.
 6. Issue `question ask "Port?"` and press Escape with focus in the field. Verify it also returns `Question cancelled.`.
 7. Issue `question choose "Release?" stable stable` and verify usage text is returned and no panel opens.
-8. Shrink the window until the panel reaches 90%. Verify the question text scrolls while Submit and Cancel stay visible.
+8. Shrink the window until the panel reaches 90%. Verify the question text scrolls while Submit and Cancel stay visible. Dock a plugin tab into a short sidebar and open an `approve` question whose buttons wrap into a tall footer; verify the panel fills the sidebar body and scrolls as a whole with the question text reachable beside the controls.
+9. Issue `question ask "Port?"`, focus the answer field, begin composing a character with an input method, and press Escape to dismiss the composition. Verify the panel stays open with typed text intact and the entry does not finish with `Question cancelled.`. Press Escape again with no composition in progress and verify it now cancels.
 
-A missing or off-center panel, a wrong value, wrong focus, a panel opening for the duplicate-label command, or hidden Submit/Cancel controls is a failure.
+A missing or off-center panel, a wrong value, wrong focus, a panel opening for the duplicate-label command, clipped question text, an Escape that discards a composition, or hidden Submit/Cancel controls is a failure.
