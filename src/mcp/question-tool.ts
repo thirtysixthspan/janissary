@@ -1,11 +1,14 @@
 import type { QuestionKind } from '../protocol.js';
+import type { QuestionChoice } from '../protocol/tab.js';
+import { validateChoiceRequest } from '../shared/question-choice.js';
 
 export const QUESTION_ERROR = {
   noTab: (tab: string) => `No tab named "${tab}".`,
-  invalidKind: 'kind must be "ask" or "approve".',
+  invalidKind: 'kind must be "ask", "approve", or "choose".',
   emptyQuestion: 'question must not be empty.',
   missingOptions: 'approve needs at least one option.',
   invalidOptions: 'options must be a list of strings.',
+  invalidChoice: 'Invalid choice question.',
 } as const;
 
 export type QuestionArgs = {
@@ -13,6 +16,8 @@ export type QuestionArgs = {
   kind: QuestionKind;
   question: string;
   options?: string[];
+  choices?: QuestionChoice[];
+  defaultOption?: string;
 };
 
 function isStringList(value: unknown[]): value is string[] {
@@ -25,9 +30,34 @@ function readOptions(options: unknown): { options?: string[] } | undefined {
   return isStringList(list) ? { options: list } : undefined;
 }
 
+function readChoices(
+  options: unknown,
+  defaultOption: unknown,
+): { choices: QuestionChoice[]; defaultOption?: string } | undefined {
+  if (!Array.isArray(options)) return undefined;
+  if (defaultOption !== undefined && typeof defaultOption !== 'string') return undefined;
+  const choices: QuestionChoice[] = [];
+  for (const item of options) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return undefined;
+    const { label, description } = item as Record<string, unknown>;
+    if (typeof label !== 'string') return undefined;
+    if (description !== undefined && typeof description !== 'string') return undefined;
+    choices.push(description === undefined ? { label } : { label, description });
+  }
+  return defaultOption === undefined ? { choices } : { choices, defaultOption };
+}
+
 export function validateQuestionArgs(args: Record<string, unknown>): QuestionArgs | { error: string } {
-  const { tab, kind, question, options } = args;
-  if (kind !== 'ask' && kind !== 'approve') return { error: QUESTION_ERROR.invalidKind };
+  const { tab, kind, question, options, defaultOption } = args;
+  if (kind !== 'ask' && kind !== 'approve' && kind !== 'choose') return { error: QUESTION_ERROR.invalidKind };
+  if (kind === 'choose') {
+    const parsed = readChoices(options, defaultOption);
+    const normalized = parsed && typeof question === 'string'
+      ? validateChoiceRequest(question, parsed.choices, parsed.defaultOption)
+      : undefined;
+    if (!normalized) return { error: QUESTION_ERROR.invalidChoice };
+    return { tab: typeof tab === 'string' ? tab : '', kind, ...normalized };
+  }
   if (typeof question !== 'string' || question.trim() === '') return { error: QUESTION_ERROR.emptyQuestion };
   const listed = readOptions(options);
   if (!listed) return { error: QUESTION_ERROR.invalidOptions };

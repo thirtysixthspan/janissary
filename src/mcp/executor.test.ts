@@ -54,6 +54,24 @@ describe('createLocalExecutor', () => {
     await expect(result).resolves.toEqual({ text: 'Production', isError: false });
   });
 
+  it('registers a choose with choices and defaultOption reaching the question manager', async () => {
+    const { execute, questions } = fixture();
+    const choices = [
+      { label: 'Stable', description: 'Stable release' },
+      { label: 'Beta' },
+    ];
+
+    const result = execute('question', {
+      tab: 'build', kind: 'choose', question: 'Release?', choices, defaultOption: 'Stable',
+    }, new AbortController().signal);
+    const pending = questions.pendingFor('build');
+    expect(pending).toMatchObject({
+      tab: 'build', kind: 'choose', question: 'Release?', choices, defaultOption: 'Stable',
+    });
+    expect(questions.answer('build', pending!.id, 'Stable')).toBe(true);
+    await expect(result).resolves.toEqual({ text: 'Stable', isError: false });
+  });
+
   it('returns Question cancelled. when the user cancels in the panel', async () => {
     const { execute, questions } = fixture();
 
