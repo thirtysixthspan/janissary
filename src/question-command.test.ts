@@ -35,12 +35,94 @@ describe('parseQuestionCommand', () => {
   });
 });
 
+describe('question choose parsing', () => {
+  it('parses a choose question with and without a default', () => {
+    expect(parseQuestionCommand('question choose "Release?" stable beta')).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'stable' }, { label: 'beta' }],
+    });
+    expect(parseQuestionCommand('question choose "Release?" --default stable stable beta')).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'stable' }, { label: 'beta' }],
+      defaultOption: 'stable',
+    });
+  });
+
+  it('attaches a description to the option immediately before it', () => {
+    expect(parseQuestionCommand('question choose "Release?" stable --description "Stable release" beta')).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'stable', description: 'Stable release' }, { label: 'beta' }],
+    });
+  });
+
+  it('takes a literal label after --option even when it looks like a flag', () => {
+    expect(parseQuestionCommand('question choose "Release?" --option --default beta')).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: '--default' }, { label: 'beta' }],
+    });
+  });
+
+  it('treats a quoted flag as the flag rather than a label', () => {
+    expect(parseQuestionCommand('question choose "Release?" "--default" stable stable')).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'stable' }],
+      defaultOption: 'stable',
+    });
+  });
+
+  it('rejects an unknown flag with usage', () => {
+    expect(parseQuestionCommand('question choose "Release?" --foo stable')).toEqual({ error: QUESTION_USAGE });
+  });
+
+  it.each([
+    'question choose',
+    'question choose "Release?"',
+    'question choose "" stable',
+    'question choose "Release?" --default',
+    'question choose "Release?" stable --default stable',
+    'question choose "Release?" --default stable --default stable stable',
+    'question choose "Release?" --description "Release text" stable',
+    'question choose "Release?" stable --description',
+    'question choose "Release?" stable --description one --description two',
+    'question choose "Release?" stable --description ""',
+    'question choose "Release?" --option',
+    'question choose "Release?" stable stable',
+    'question choose "Release?" --default --option stable',
+  ])('rejects malformed choose command: %s', (command) => {
+    expect(parseQuestionCommand(command)).toEqual({ error: QUESTION_USAGE });
+  });
+
+  it('retains labels that differ only in case or whitespace', () => {
+    expect(parseQuestionCommand('question choose "Release?" Stable stable " stable "')).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'Stable' }, { label: 'stable' }, { label: ' stable ' }],
+    });
+  });
+
+  it('publishes the choose grammar in the usage text', () => {
+    expect(QUESTION_USAGE).toContain('       question choose "<question>" [--default <label>] <option> [--description <text>] ...');
+  });
+});
+
 describe('extractQuestionCommand', () => {
   it('extracts a question command from the final agent reply line', () => {
     expect(extractQuestionCommand([
       'I need the deployment target.',
       'question approve "Where should I deploy?" Staging Production',
     ].join('\n'))).toBe('question approve "Where should I deploy?" Staging Production');
+  });
+
+  it('extracts a choose command from the final agent reply line', () => {
+    expect(extractQuestionCommand([
+      'I need the release channel.',
+      'question choose "Release?" --default stable stable beta',
+    ].join('\n'))).toBe('question choose "Release?" --default stable stable beta');
   });
 
   it('ignores question-shaped prose', () => {
@@ -53,9 +135,11 @@ describe('QUESTION_PRIMER', () => {
     expect(QUESTION_PRIMER).toContain('inside a final fenced block whose info string is exactly `janissary`');
     expect(QUESTION_PRIMER).toContain('NO trailing command.');
     expect(QUESTION_PRIMER).not.toContain('own final line');
-    expect(QUESTION_PRIMER.split('\n').filter((line) => line === '```janissary')).toHaveLength(2);
+    expect(QUESTION_PRIMER.split('\n').filter((line) => line === '```janissary')).toHaveLength(3);
     expect(QUESTION_PRIMER).toContain('```janissary\nquestion ask "Is the build green?"\n```');
     expect(QUESTION_PRIMER).toContain('```janissary\nquestion approve "Deploy to production?" yes no\n```');
+    expect(QUESTION_PRIMER).toContain('```janissary\nquestion choose "Release?" --default stable stable --description "Stable release" beta\n```');
+    expect(QUESTION_PRIMER).toContain('  question choose "<question>" [--default <label>] <option> [--description <text>] ...');
   });
 });
 
@@ -83,5 +167,23 @@ describe('runQuestionCommand', () => {
 
     expect(runQuestionCommand('question approve "Deploy?"', 'build', questions)).toBe(QUESTION_USAGE);
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it('registers a parsed choose question with its choices and default', async () => {
+    const register = vi.fn(async () => 'stable');
+    const questions = { register } as unknown as Questions;
+
+    await expect(runQuestionCommand(
+      'question choose "Release?" --default stable stable --description "Stable release" beta',
+      'build',
+      questions,
+    )).resolves.toBe('stable');
+    expect(register).toHaveBeenCalledWith({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'stable', description: 'Stable release' }, { label: 'beta' }],
+      defaultOption: 'stable',
+    });
   });
 });

@@ -26,7 +26,7 @@ async function finishQuestion(result: Promise<string>, command_: string, label: 
 
 export const command: Command = {
   name: 'question',
-  match: (command_) => /^question\s+(ask|approve)\b/i.test(command_),
-  samples: ['question ask hello', 'question approve 1'],
+  match: (command_) => /^question\s+(ask|approve|choose)\b/i.test(command_),
+  samples: ['question ask hello', 'question approve 1', 'question choose 1'],
   run: (command_, tab, managers, invocation) => ask(command_, tab.label, managers, invocation),
 };

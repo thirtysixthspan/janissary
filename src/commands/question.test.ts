@@ -39,6 +39,11 @@ describe('question command', () => {
     expect(command.match('QUESTION APPROVE "Deploy?" Yes No')).toBe(true);
   });
 
+  it('matches the choose form case-insensitively', () => {
+    expect(command.match('question choose "Release?" stable beta')).toBe(true);
+    expect(command.match('QUESTION CHOOSE "Release?" stable')).toBe(true);
+  });
+
   it('does not match unrelated input', () => {
     expect(command.match('questionnaire')).toBe(false);
     expect(command.match('clear')).toBe(false);
@@ -70,6 +75,25 @@ describe('question command', () => {
     await Promise.resolve();
 
     expect(log(managers, 'janus').some((e) => e.output === 'Yes')).toBe(true);
+  });
+
+  it('registers a pending choice question with its choices and default', async () => {
+    command.run('question choose "Release?" --default stable stable --description "Stable release" beta', { label: 'janus', index: 0 }, managers);
+
+    const pending = managers.questions.pendingFor('janus')!;
+    expect(pending).toMatchObject({
+      tab: 'janus',
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'stable', description: 'Stable release' }, { label: 'beta' }],
+      defaultOption: 'stable',
+    });
+
+    expect(managers.questions.answer('janus', pending.id, 'beta')).toBe(true);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(log(managers, 'janus').some((e) => e.output === 'beta')).toBe(true);
   });
 
   it('awaits an answer and resolves cancellation for an invocation-scoped question', async () => {
