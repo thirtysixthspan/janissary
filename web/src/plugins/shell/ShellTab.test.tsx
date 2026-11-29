@@ -1181,6 +1181,31 @@ describe('ShellTab', () => {
     expect(terminal.written.filter((text) => text.includes('> acp summarize this'))).toHaveLength(1);
   });
 
+  it('writes a command-line question answer once beneath its echoed line', async () => {
+    const replies = backgroundReplies();
+    const line = 'question pick "Which sections?" Intro Body Conclusion';
+    const answer = '["Body","Conclusion"]';
+    const { terminal, releaseDispatch } = renderTab({
+      onBackgroundReply: replies.subscribe,
+      dispatched: true,
+      output: '',
+      result: { replyId: 'question-1', kind: 'question' },
+    });
+
+    fireEvent.change(bar(), { target: { value: line } });
+    fireEvent.keyDown(bar(), { key: 'Enter' });
+    await act(async () => { releaseDispatch(); });
+
+    expect(terminal.written.filter((text) => text.includes(line))).toHaveLength(1);
+
+    act(() => replies.send({ id: 'question-1', line, output: answer }));
+    act(() => replies.send({ id: 'question-1', line, output: answer }));
+
+    expect(terminal.written.at(-1)).toContain(answer);
+    expect(terminal.written.filter((text) => text.includes(answer))).toHaveLength(1);
+    expect(terminal.written.filter((text) => text.includes(line))).toHaveLength(1);
+  });
+
   it('writes no late echo for an ACP reply that arrived before its dispatch answer', async () => {
     let receive: (reply: { id: string; output: string; line?: string }) => void = () => {};
     const onBackgroundReply = vi.fn((callback: typeof receive) => { receive = callback; return () => {}; });

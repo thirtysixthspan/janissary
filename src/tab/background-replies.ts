@@ -1,10 +1,11 @@
 import type { BackgroundReplyView, PendingAcpReplyNameView } from '../protocol/tab.js';
 import type { Tab } from './types.js';
 
-// The same `ask` and `tell` tokens `src/commands/ask.ts` and `src/commands/tell.ts` match, with the
-// optional leading slash the command bar strips before dispatch. A monitor reply's input starts with
-// `monitor ask`, so it keeps no line.
-const ACP_INPUT = /^\s*\/?(?:ask|tell|subagent)\b/i;
+// The command tokens whose replies settle under the exact line that was typed: the `ask`, `tell`,
+// and `subagent` prompt commands and the `question` command, with the optional leading slash the
+// command bar strips before dispatch. A monitor reply's input starts with `monitor ask`, so it
+// keeps no line.
+const REPLY_INPUT = /^\s*\/?(?:ask|tell|subagent|question)\b/i;
 
 export function backgroundRepliesFor(tab: Tab): BackgroundReplyView[] {
   return tab.log.flatMap((entry) => {
@@ -12,7 +13,7 @@ export function backgroundRepliesFor(tab: Tab): BackgroundReplyView[] {
     return [{
       id: entry.background,
       output: entry.output,
-      ...(ACP_INPUT.test(entry.input) && { line: entry.input }),
+      ...(REPLY_INPUT.test(entry.input) && { line: entry.input }),
       ...(entry.backgroundRecord && { record: entry.backgroundRecord }),
     }];
   });

@@ -9,6 +9,12 @@ import { shellCommandInput } from './shell-command-input';
 import { stripTerminalControls } from './strip-terminal-controls';
 import { reportShellIntentFailure } from './report-shell-intent-failure';
 
+function isQuestionReceipt(value: unknown): value is { replyId: string; kind: 'question' } {
+  if (typeof value !== 'object' || value === null) return false;
+  const receipt = value as { replyId?: unknown; kind?: unknown };
+  return typeof receipt.replyId === 'string' && receipt.kind === 'question';
+}
+
 // Runs one command-bar line and answers whether it was written to zsh, which is what tells a
 // draining queue to wait for zsh's next prompt before running the line after it. `record` is false
 // for a line drained from the queue: it was recorded in the bar's history when it was queued.
@@ -90,6 +96,9 @@ export function useShellSubmit(input: {
         if (result.coreResponse) {
           const acpReceipt = isShellAcpReceipt(result.result) ? result.result : undefined;
           echoCommand(stripped, acpReceipt);
+        }
+        else if (isQuestionReceipt(result.result)) {
+          echoCommand(stripped);
         }
         else displayReply(stripped, result.output);
         return false;

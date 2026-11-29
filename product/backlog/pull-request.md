@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Show a submitted question answer as command output on the tab that issued the question
-
-Existing Issue: Typing a question command on a tab's command line and submitting leaves only the echoed command and a fresh prompt, so the answer value never appears as command output. Severity: 8/10
-
-Existing Risk: 7/10 - A human who answers a pick or any other question from the command line cannot see the answer they just gave, and every verification step that expects the answer as terminal text fails on a healthy answer path.
-
-Proposal Risk: 2/10 - Once the answer is rendered, the remaining risk is a duplicate or misplaced reply line on tabs that also receive ACP background replies.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2273 "Render command-line question answers as tab command output". Reproduce with steps D2, D3, D4, D6, D9, D11, D14 (description), P2 (plan) and G2, G3, G4 (generated). D2's verbatim text is "Check Body, uncheck Intro, leave Conclusion unchecked, and press Submit" after "question pick \"Which sections?\" --max 2 --default Intro Intro Body --description \"Main text\" Conclusion", expecting output exactly ["Body","Conclusion"]; D3 expects "something else" from a typed alternative, D4 and D6 expect [], D9 expects ["Intro","Conclusion"], D11 expects ["a"], G2 expects [] from a checked blank alternative, G3 expects ["a","b","c"] after Select all, G4 expects ["a"], and D14 expects 8080, yes and stable from ask, approve and choose. The promise is in the description's How to verify ("Command output is exactly ...") and the main plan's Verification ("The command output should be exactly ..."). Observed consistently in three full batches and one focused rerun: the panel closes and the terminal shows the echoed command followed by a new prompt, with no answer text anywhere in the DOM. The panel-side assertions all pass, and the pick answer itself is computed correctly by pickAnswer in web/src/shared/questions/pick-selection.ts. Root cause: src/commands/question.ts ask() returns void for a command-line invocation because invocation.awaitResult is false, so src/command/manager.ts returns { dispatched: true, output: '', coreResponse: true } with no result receipt; web/src/plugins/shell/useShellSubmit.ts takes the coreResponse branch and calls echoCommand but never receives an onBackgroundReply for the later answer, while src/tab/transcript/events.ts finishRunningTab only rewrites the answer into the tab log and emits entry:updated and entry:appended, which no client path renders into the terminal. Likely fix: give a command-line question command a reply receipt so the eventual finishRunning answer is delivered through the background-reply writer, or append the answer as a rendered transcript entry from the command path. A regression test should assert that after submitting a command-line question the issuing tab's terminal contains the exact answer text with no duplicate prompt line.
-
-
 * Correct the pick verification step that tells the reader to leave Conclusion unchecked while expecting it in the answer
 
 Existing Issue: Description step D2 says to check Body, uncheck Intro and leave Conclusion unchecked but expects the output ["Body","Conclusion"], which cannot follow from those actions. Severity: 4/10
