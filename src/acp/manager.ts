@@ -21,6 +21,11 @@ import { afterRolePrefix, DEFAULT_ACP_ROLE, type AcpRole } from './role.js';
 
 const STILL_CONNECTING = 'ACP: the remote session is still connecting.';
 
+function promptRefusal(runtime: TabRuntime, role: AcpRole, prompt: string, connecting: boolean): string | undefined {
+  if (existingAcpRoleRuntime(runtime, role)?.prompt) return 'ACP: a prompt is already running.';
+  return prompt ? (connecting ? STILL_CONNECTING : undefined) : `Usage: ${role} <prompt>.`;
+}
+
 export class AcpManager extends AcpSessionManager {
   constructor(
     managers: Managers,
@@ -81,34 +86,31 @@ export class AcpManager extends AcpSessionManager {
       onDone({ answered: false, error: 'ACP session closed.' });
       return true;
     };
+    if (dropIfNotAdmitted()) return;
+    const tab = this.managers.tab.byLabel(label);
+    if (!tab) { onDone({ answered: false, error: 'Tab not found' }); return; }
+    const runtime = tabRuntime(tab);
+    const prompt = afterRolePrefix(command, role) ?? command.trim();
+    const refusal = promptRefusal(runtime, role, prompt, this.stillConnecting(label));
+    const settings = refusal ? undefined : this.roleSettings(this.managers.tab.launchDir, role);
+    const queue = settings ? this.queueFor(label, settings, role) : [];
     if (!dropIfNotAdmitted()) {
-      const tab = this.managers.tab.byLabel(label);
-      if (!tab) { onDone({ answered: false, error: 'Tab not found' }); return; }
-      const runtime = tabRuntime(tab);
-      const prompt = afterRolePrefix(command, role) ?? command.trim();
-      const refusal = existingAcpRoleRuntime(runtime, role)?.prompt ? 'ACP: a prompt is already running.'
-        : prompt ? this.stillConnecting(label) ? STILL_CONNECTING : undefined
-          : `Usage: ${role} <prompt>.`;
-      const settings = refusal ? undefined : this.roleSettings(this.managers.tab.launchDir, role);
-      const queue = settings ? this.queueFor(label, settings, role) : [];
+      if (refusal || !settings || queue.length === 0) {
+        const error = refusal ?? noRoleModels(role);
+        if (options.appendRefusalToTranscript ?? true) {
+          appendAcp(this.managers, label, { input: command, output: error });
+        }
+        onDone({ answered: false, error });
+        return;
+      }
+      // The prompt's gate authority, read once: a settings change mid-prompt takes effect from the next one.
+      const nativeSettings = this.managers.nativeCommandSettings?.current();
       if (!dropIfNotAdmitted()) {
-        if (refusal || !settings || queue.length === 0) {
-          const error = refusal ?? noRoleModels(role);
-          if (options.appendRefusalToTranscript ?? true) {
-            appendAcp(this.managers, label, { input: command, output: error });
-          }
-          onDone({ answered: false, error });
-          return;
-        }
-        // The prompt's gate authority, read once: a settings change mid-prompt takes effect from the next one.
-        const nativeSettings = this.managers.nativeCommandSettings?.current();
-        if (!dropIfNotAdmitted()) {
-          this.attempt(label, {
-            nativeSettings, command, prompt, role, settings, queue, failures: [],
-            ...options.replyId && { replyId: options.replyId },
-            ...(options.echo !== undefined && { echo: options.echo }), onDone,
-          });
-        }
+        this.attempt(label, {
+          nativeSettings, command, prompt, role, settings, queue, failures: [],
+          ...options.replyId && { replyId: options.replyId },
+          ...(options.echo !== undefined && { echo: options.echo }), onDone,
+        });
       }
     }
   }
