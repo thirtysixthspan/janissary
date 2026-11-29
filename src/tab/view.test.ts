@@ -2,14 +2,27 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { buildManagedTabView, buildTabView, buildTabViews } from './view.js';
+import { buildTabView } from './view.js';
+import type { BuildTabViewContext } from './view.js';
+import { buildManagedTabView, buildTabViews, managerTabView, managerView } from './view-operations.js';
 import { makeTab } from './index.js';
 import type { Managers } from '../managers.js';
+import type { ConnectionView, PendingQuestionView, ScheduleView } from '../protocol.js';
 import type { Tab } from './types.js';
 import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
 import {
   clearRemoteFileCache, forgetRemoteFilesOf, initRemoteFileCache, materializeRemoteFile,
 } from '../file-navigator/remote/file-cache.js';
+
+const defaultContext: BuildTabViewContext = {
+  busy: false,
+  cwd: '/tmp',
+  acp: undefined,
+  connections: [],
+  schedule: [],
+  commandQueue: [],
+  shorten: (path) => path,
+};
 
 let cacheProject: string | undefined;
 
@@ -42,7 +55,7 @@ describe('buildTabView', () => {
       },
     };
 
-    const view = buildTabView(tab, false, '/repo', 'ask-provider/model', [], [], [], (path) => path);
+    const view = buildTabView(tab, { ...defaultContext, cwd: '/repo', acp: 'ask-provider/model' });
 
     expect(view.acp).toBe('ask-provider/model');
   });
@@ -64,7 +77,13 @@ describe('buildTabView', () => {
       } },
     };
     const question = { id: 'q-shell', tab: 'shell', kind: 'ask' as const, question: 'Which?' };
-    const view = buildTabView(tab, true, '/repo', 'provider/model', [], [], [], (p) => p, question);
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      busy: true,
+      cwd: '/repo',
+      acp: 'provider/model',
+      pendingQuestion: question,
+    });
 
     expect(view).not.toHaveProperty('acpResponse');
     expect(view).toMatchObject({
@@ -77,19 +96,19 @@ describe('buildTabView', () => {
     ]));
     delete tab.runtime.acpRoles?.ask;
     running.running = false;
-    expect(buildTabView(tab, false, '/repo', 'provider/model', [], [], [], (p) => p)).not.toHaveProperty('acpResponse');
+    expect(buildTabView(tab, { ...defaultContext, cwd: '/repo', acp: 'provider/model' })).not.toHaveProperty('acpResponse');
   });
 
   it('broadcasts lifecycle markers only while they are true', () => {
     const tab = makeTab('system', '#fff');
     tab.hidden = true;
     tab.systemShell = true;
-    const hidden = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const hidden = buildTabView(tab, defaultContext);
     expect(hidden).toMatchObject({ hidden: true, systemShell: true });
 
     delete tab.hidden;
     delete tab.systemShell;
-    const visible = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const visible = buildTabView(tab, defaultContext);
     expect('hidden' in visible).toBe(false);
     expect('systemShell' in visible).toBe(false);
   });
@@ -98,7 +117,7 @@ describe('buildTabView', () => {
     const tab = makeTab('shell', '#fff');
     tab.log = [{ input: 'browser content', output: 'Widgets', acp: true }];
 
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
 
     expect(view.bufferLines).toEqual(expect.arrayContaining([
       expect.objectContaining({ type: 'prompt', text: 'browser content', acp: true }),
@@ -110,7 +129,7 @@ describe('buildTabView', () => {
   it('projects completed background replies with stable IDs and excludes ordinary or unfinished entries', () => {
     const tab = makeTab('shell', '#fff');
     tab.log = [{ input: 'ask ordinary', output: 'ordinary' }, { input: '', output: 'pending', background: 'pending', running: true }, { input: 'ask hello', output: 'suggestion', background: 'finished' }];
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).backgroundReplies).toEqual([{ id: 'finished', output: 'suggestion', line: 'ask hello' }]);
+    expect(buildTabView(tab, defaultContext).backgroundReplies).toEqual([{ id: 'finished', output: 'suggestion', line: 'ask hello' }]);
   });
 
   it('projects pending ACP record names separately from completed replies', () => {
@@ -133,7 +152,7 @@ describe('buildTabView', () => {
       },
     };
 
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
 
     expect(view.pendingAcpReplyNames).toEqual([
       { id: 'reply-1', name: 'acp:ask:Renamed shell' },
@@ -148,7 +167,7 @@ describe('buildTabView', () => {
       { input: 'monitor ask now', output: 'suggestion', background: 'monitor' },
       { input: 'unrelated', output: 'other', background: 'other' },
     ];
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).backgroundReplies).toEqual([
+    expect(buildTabView(tab, defaultContext).backgroundReplies).toEqual([
       { id: 'monitor', output: 'suggestion' },
       { id: 'other', output: 'other' },
     ]);
@@ -156,9 +175,9 @@ describe('buildTabView', () => {
   const missingWorkspace = (): string | undefined => {};
   it('projects right-pane membership and keeps left as the absent wire value', () => {
     const tab = makeTab('agent-1', '#fff');
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path).pane).toBeUndefined();
+    expect(buildTabView(tab, defaultContext).pane).toBeUndefined();
     tab.pane = 'right';
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path).pane).toBe('right');
+    expect(buildTabView(tab, defaultContext).pane).toBe('right');
   });
 
   // Declaration facts ride the plugin tab's view so the client never decides them from a plugin id;
@@ -173,10 +192,7 @@ describe('buildTabView', () => {
       return tab;
     }
     const viewWith = (tab: Tab, declaration?: { chords?: readonly string[]; hostsCommandBar?: boolean }) =>
-      buildTabView(
-        tab, false, '/tmp', undefined, [], [], [], (p) => p,
-        undefined, undefined, undefined, undefined, () => declaration,
-      );
+      buildTabView(tab, { ...defaultContext, declarationOf: () => declaration });
 
     it('carries the command bar flag and chord claim from the declaration', () => {
       const view = viewWith(pluginTab(), { chords: ['ctrl+r'], hostsCommandBar: true });
@@ -204,17 +220,17 @@ describe('buildTabView', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.editor = { name: 'notes.txt', path: '/tmp/notes.txt', size: '8 B', url: '/open/1' };
     tab.editorDraft = { content: 'unsaved keystrokes', updatedAt: Date.now() };
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect('editorDraft' in view).toBe(false);
     expect(view.editor).toEqual(tab.editor);
   });
 
   it('carries the local workspace clone directory only when the tab has one', () => {
     const tab = makeTab('claude', '#fff');
-    expect('workspaceDir' in buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path)).toBe(false);
+    expect('workspaceDir' in buildTabView(tab, defaultContext)).toBe(false);
 
     tab.workspaceDir = '/work/.janissary/workspace/salih';
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path);
+    const view = buildTabView(tab, defaultContext);
     expect(view.workspaceDir).toBe('/work/.janissary/workspace/salih');
   });
 
@@ -227,7 +243,7 @@ describe('buildTabView', () => {
     tab.view = 'harness';
     tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty1', status: 'exited', sessionTerminated: ended };
     tab.sessionTerminated = ended;
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path);
+    const view = buildTabView(tab, defaultContext);
     expect('sessionTerminated' in view).toBe(false);
     expect(view.harness?.sessionTerminated).toBe(ended);
   });
@@ -238,20 +254,22 @@ describe('buildTabView', () => {
   it('carries the channel\'s reconnecting state onto the remote target', () => {
     const tab = makeTab('claude', '#fff');
     tab.remote = { address: 'devbox', host: 'devbox' };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (path) => path, undefined,
-      () => '/srv/ws', () => true,
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: () => '/srv/ws',
+      reconnectingOf: () => true,
+    });
     expect(view.remote).toEqual({ address: 'devbox', host: 'devbox', reconnecting: true });
   });
 
   it('leaves the key off a remote target whose channel is healthy', () => {
     const tab = makeTab('claude', '#fff');
     tab.remote = { address: 'devbox', host: 'devbox' };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (path) => path, undefined,
-      () => '/srv/ws', () => false,
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: () => '/srv/ws',
+      reconnectingOf: () => false,
+    });
     expect(view.remote).toEqual({ address: 'devbox', host: 'devbox' });
   });
 
@@ -260,27 +278,28 @@ describe('buildTabView', () => {
   it('carries the channel\'s provisioning state onto the remote target', () => {
     const tab = makeTab('claude', '#fff');
     tab.remote = { address: 'devbox', host: 'devbox' };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (path) => path, undefined,
-      (label: string) => ({ [label]: undefined })[label], () => false,
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: (label: string) => ({ [label]: undefined })[label],
+      reconnectingOf: () => false,
+    });
     expect(view.remote).toEqual({ address: 'devbox', host: 'devbox', provisioning: true });
   });
 
   it('drops the provisioning key once the channel\'s workspace has landed', () => {
     const tab = makeTab('claude', '#fff');
     tab.remote = { address: 'devbox', host: 'devbox' };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (path) => path, undefined,
-      () => '/srv/proj/.janissary/workspace/claude',
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: () => '/srv/proj/.janissary/workspace/claude',
+    });
     expect(view.remote).toEqual({ address: 'devbox', host: 'devbox' });
   });
 
   it('never marks a non-remote tab provisioning, even with a local workspace', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.workspaceDir = '/tmp/clone';
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path);
+    const view = buildTabView(tab, defaultContext);
     expect(view.remote).toBeUndefined();
     expect('provisioning' in (view.remote ?? {})).toBe(false);
   });
@@ -293,7 +312,7 @@ describe('buildTabView', () => {
       payload: { name: 'clip.mp4', url: '/open/abc' },
       fileRefs: ['abc'], sourceLabel: 'janus',
     };
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (path) => path);
+    const view = buildTabView(tab, defaultContext);
     expect(view.plugin).toEqual({
       id: 'video', schemaVersion: 1, payload: { name: 'clip.mp4', url: '/open/abc' },
     });
@@ -305,7 +324,7 @@ describe('buildTabView', () => {
   it('includes \'workspaced\' in flags when the tab has a workspaceDir', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.workspaceDir = '/tmp/clone';
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.flags).toContain('workspaced');
   });
 
@@ -314,7 +333,7 @@ describe('buildTabView', () => {
   it('includes \'workspaced\' in flags for a remote tab with no workspaceDir', () => {
     const tab = makeTab('claude', '#fff');
     tab.remote = { address: 'admin@devbox:/srv/proj', host: 'devbox' };
-    const view = buildTabView(tab, false, '/srv/proj', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, { ...defaultContext, cwd: '/srv/proj' });
     expect(tab.workspaceDir).toBeUndefined();
     expect(view.flags).toContain('workspaced');
   });
@@ -322,26 +341,26 @@ describe('buildTabView', () => {
   it('carries the remote destination onto the wire so the client can render the host chip', () => {
     const tab = makeTab('claude', '#fff');
     tab.remote = { address: 'admin@devbox:/srv/proj', host: 'devbox' };
-    const view = buildTabView(tab, false, '/srv/proj', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, { ...defaultContext, cwd: '/srv/proj' });
     expect(view.remote).toEqual({ address: 'admin@devbox:/srv/proj', host: 'devbox' });
   });
 
   it('leaves remote unset on the wire for an ordinary tab', () => {
-    const view = buildTabView(makeTab('agent-1', '#fff'), false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(makeTab('agent-1', '#fff'), defaultContext);
     expect(view.remote).toBeUndefined();
   });
 
   it('includes \'autoApprove\' in flags when the tab has autoApprove set', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.autoApprove = true;
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.flags).toContain('autoApprove');
   });
 
   it('includes \'browser\' in flags for a tab launched with -b', () => {
     const tab = makeTab('claude', '#fff');
     tab.browser = true;
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.flags).toContain('browser');
   });
 
@@ -351,13 +370,13 @@ describe('buildTabView', () => {
     const tab = makeTab('claude', '#fff');
     tab.browser = true;
     tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' };
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toContain('browser');
+    expect(buildTabView(tab, defaultContext).flags).toContain('browser');
     tab.harness.browserError = 'e2e browser exited';
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual(['browser']);
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['browser']);
   });
 
   describe('while a browser is in use', () => {
-    const flagsOf = (tab: ReturnType<typeof makeTab>) => buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags;
+    const flagsOf = (tab: ReturnType<typeof makeTab>) => buildTabView(tab, defaultContext).flags;
 
     function browserTab() {
       const tab = makeTab('claude', '#fff');
@@ -405,7 +424,7 @@ describe('buildTabView', () => {
   });
 
   describe('MCP flag', () => {
-    const flagsOf = (tab: ReturnType<typeof makeTab>) => buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags;
+    const flagsOf = (tab: ReturnType<typeof makeTab>) => buildTabView(tab, defaultContext).flags;
 
     function mcpTab() {
       const tab = makeTab('claude', '#fff');
@@ -433,7 +452,7 @@ describe('buildTabView', () => {
 
   it('produces an empty flags array when neither workspaceDir nor autoApprove is set', () => {
     const tab = makeTab('agent-1', '#fff');
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.flags).toEqual([]);
   });
 
@@ -441,7 +460,7 @@ describe('buildTabView', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.workspaceDir = '/tmp/clone';
     tab.autoApprove = true;
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.flags).toEqual(['workspaced', 'autoApprove']);
   });
 
@@ -450,7 +469,7 @@ describe('buildTabView', () => {
     tab.workspaceDir = '/tmp/clone';
     tab.autoApprove = true;
     tab.browser = true;
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.flags).toEqual(['workspaced', 'autoApprove', 'browser']);
   });
 
@@ -458,31 +477,31 @@ describe('buildTabView', () => {
     const tab = makeTab('claude', '#fff');
     tab.autoApprove = true;
     tab.harness = { name: 'claude', program: 'claude', ptyId: 'p1', status: 'running' };
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual(['autoApprove']);
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['autoApprove']);
     tab.harness.autoApproved = true;
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual(['autoApproved']);
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['autoApproved']);
   });
 
   it('reports the auto-resume flag, swapping to autoResuming while a resume is waiting', () => {
     const tab = makeTab('codex', '#fff');
     tab.autoResume = true;
     tab.harness = { name: 'codex', program: 'codex', ptyId: 'p1', status: 'running' };
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual(['autoResume']);
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['autoResume']);
     tab.harness.autoResumeState = 'scheduled';
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual(['autoResuming']);
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['autoResuming']);
     tab.harness.autoResumeState = 'resumed';
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual(['autoResume']);
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['autoResume']);
   });
 
   it('reports no auto-resume flag for a tab launched with the setting off', () => {
     const tab = makeTab('codex', '#fff');
     tab.harness = { name: 'codex', program: 'codex', ptyId: 'p1', status: 'running' };
-    expect(buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p).flags).toEqual([]);
+    expect(buildTabView(tab, defaultContext).flags).toEqual([]);
   });
 
   describe('while the workspace is provisioning', () => {
     const flagsOf = (tab: Tab, workspaceOf?: (label: string) => string | undefined, cloning?: (dir: string) => boolean) =>
-      buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p, undefined, workspaceOf, undefined, cloning).flags;
+      buildTabView(tab, { ...defaultContext, workspaceOf, workspaceProvisioning: cloning }).flags;
 
     function placeholderHarness(): Tab {
       const tab = makeTab('claude', '#fff');
@@ -526,14 +545,18 @@ describe('buildTabView', () => {
 
   it('abbreviates cwd using the given shorten callback rather than the raw value', () => {
     const tab = makeTab('agent-1', '#fff');
-    const view = buildTabView(tab, false, '/Users/derrick/project', undefined, [], [], [], () => '~/project');
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      cwd: '/Users/derrick/project',
+      shorten: () => '~/project',
+    });
     expect(view.cwd).toBe('~/project');
   });
 
   it('reads the workspace dir itself as $workspace/<name> for a locally workspaced tab', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.workspaceDir = '/tmp/clone';
-    const view = buildTabView(tab, false, '/tmp/clone', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, { ...defaultContext, cwd: '/tmp/clone' });
     expect(view.cwdDisplay).toBe('$workspace/clone');
     expect(view.cwd).toBe('/tmp/clone');
   });
@@ -541,25 +564,25 @@ describe('buildTabView', () => {
   it('reads paths inside the workspace dir as $workspace/<name>/<rest>', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.workspaceDir = '/tmp/clone';
-    const view = buildTabView(tab, false, '/tmp/clone/sub',
-      undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, { ...defaultContext, cwd: '/tmp/clone/sub' });
     expect(view.cwdDisplay).toBe('$workspace/clone/sub');
   });
 
   it('leaves cwdDisplay unset for a tab whose workspace does not cover the cwd', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.workspaceDir = '/tmp/clone';
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.cwdDisplay).toBeUndefined();
   });
 
   it('reads a remote tab\'s clone prefix as $workspace/<name> via workspaceOf', () => {
     const tab = makeTab('bekir', '#fff');
     tab.remote = { host: 'devbox', address: 'devbox' };
-    const view = buildTabView(
-      tab, false, '/srv/.janissary/workspace/bekir/src', undefined, [], [], [], (p) => p,
-      undefined, (label) => (label === 'bekir' ? '/srv/.janissary/workspace/bekir' : undefined),
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      cwd: '/srv/.janissary/workspace/bekir/src',
+      workspaceOf: (label) => (label === 'bekir' ? '/srv/.janissary/workspace/bekir' : undefined),
+    });
     expect(view.cwdDisplay).toBe('$workspace/bekir/src');
   });
 
@@ -567,17 +590,19 @@ describe('buildTabView', () => {
     const tab = makeTab('bekir', '#fff');
     tab.remote = { host: 'devbox', address: 'devbox' };
     const remoteWorkspaces: Record<string, string | undefined> = {};
-    const view = buildTabView(
-      tab, false, '/srv/.janissary/workspace/bekir', undefined, [], [], [], () => 'remote path',
-      undefined, (label) => remoteWorkspaces[label],
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      cwd: '/srv/.janissary/workspace/bekir',
+      shorten: () => 'remote path',
+      workspaceOf: (label) => remoteWorkspaces[label],
+    });
     expect(view.cwdDisplay).toBeUndefined();
   });
 
   it('carries the unshortened root as absoluteRoot while root itself is shortened', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.files = { root: '/Users/derrick/project', absoluteRoot: '/Users/derrick/project', rows: [] };
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], () => '~/project');
+    const view = buildTabView(tab, { ...defaultContext, shorten: () => '~/project' });
     expect(view.files?.root).toBe('~/project');
     expect(view.files?.absoluteRoot).toBe('/Users/derrick/project');
     expect(view.files?.remote).toBeUndefined();
@@ -589,10 +614,11 @@ describe('buildTabView', () => {
       root: '/srv/workspace/bekir', absoluteRoot: '/srv/workspace/bekir', rows: [],
       remote: { host: 'devbox', address: 'devbox' },
     };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (p) => p, undefined,
-      () => '/srv/workspace/bekir', () => true,
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: () => '/srv/workspace/bekir',
+      reconnectingOf: () => true,
+    });
 
     expect(view.files?.remote).toEqual({
       host: 'devbox', address: 'devbox', reconnecting: true,
@@ -605,10 +631,7 @@ describe('buildTabView', () => {
       root: '/srv/workspace/bekir', absoluteRoot: '/srv/workspace/bekir', rows: [],
       remote: { host: 'devbox', address: 'devbox' },
     };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (p) => p, undefined,
-      missingWorkspace,
-    );
+    const view = buildTabView(tab, { ...defaultContext, workspaceOf: missingWorkspace });
 
     expect(view.files?.remote).toEqual({
       host: 'devbox', address: 'devbox', provisioning: true,
@@ -621,10 +644,10 @@ describe('buildTabView', () => {
       root: '/srv/.janissary/workspace/bekir', absoluteRoot: '/srv/.janissary/workspace/bekir', rows: [],
       remote: { host: 'devbox', address: 'alice@devbox' },
     };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (p) => p, undefined,
-      (label) => label === 'files' ? '/srv/.janissary/workspace/bekir' : undefined,
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: (label) => label === 'files' ? '/srv/.janissary/workspace/bekir' : undefined,
+    });
 
     expect(view.files?.root).toBe('$workspace/bekir');
     expect(view.files?.absoluteRoot).toBe('/srv/.janissary/workspace/bekir');
@@ -636,10 +659,10 @@ describe('buildTabView', () => {
       root: '/srv/.janissary/workspace/bekir/src', absoluteRoot: '/srv/.janissary/workspace/bekir/src', rows: [],
       remote: { host: 'devbox', address: 'alice@devbox' },
     };
-    const view = buildTabView(
-      tab, false, '/tmp', undefined, [], [], [], (p) => p, undefined,
-      (label) => label === 'files' ? '/srv/.janissary/workspace/bekir' : undefined,
-    );
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      workspaceOf: (label) => label === 'files' ? '/srv/.janissary/workspace/bekir' : undefined,
+    });
 
     expect(view.files?.root).toBe('$workspace/bekir/src');
     expect(view.files?.absoluteRoot).toBe('/srv/.janissary/workspace/bekir/src');
@@ -649,7 +672,7 @@ describe('buildTabView', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.editor = { name: 'notes.txt', path: '/Users/derrick/project/notes.txt', size: '8 B', url: '/open/1' };
     const shorten = (p: string) => (p === tab.editor?.path ? '$root/notes.txt' : p);
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], shorten);
+    const view = buildTabView(tab, { ...defaultContext, shorten });
     expect(view.editor?.path).toBe('$root/notes.txt');
     expect(view.editor?.name).toBe('notes.txt');
   });
@@ -658,7 +681,7 @@ describe('buildTabView', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.editor = { name: 'notes.txt', path: '/Users/derrick/project/notes.txt', size: '8 B', url: '/open/1', newFile: true };
     const shorten = (p: string) => (p === tab.editor?.path ? '$root/notes.txt' : p);
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], shorten);
+    const view = buildTabView(tab, { ...defaultContext, shorten });
     expect(view.editor?.revealBlocked).toBe('unsaved');
     expect(view.editor?.path).toBe('$root/notes.txt');
   });
@@ -666,7 +689,7 @@ describe('buildTabView', () => {
   it('carries no revealBlocked field at all for an ordinary editor', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.editor = { name: 'notes.txt', path: '/tmp/notes.txt', size: '8 B', url: '/open/1' };
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+    const view = buildTabView(tab, defaultContext);
     expect(view.editor && 'revealBlocked' in view.editor).toBe(false);
   });
 
@@ -677,7 +700,7 @@ describe('buildTabView', () => {
     const tab = makeTab('agent-1', '#fff');
     tab.editor = { name: 'notes.txt', path: file, size: '8 B', url: '/open/1' };
     const shorten = (p: string) => (p === file ? '$remote/notes.txt' : p);
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], shorten);
+    const view = buildTabView(tab, { ...defaultContext, shorten });
     expect(view.editor?.revealBlocked).toBe('no-route');
     expect(view.editor?.path).toBe('$remote/notes.txt');
   });
@@ -685,7 +708,7 @@ describe('buildTabView', () => {
   it('exposes the tab pending question', () => {
     const tab = makeTab('agent-1', '#fff');
     const pending = { id: 'question-1', tab: 'agent-1', kind: 'ask' as const, question: 'What port?' };
-    const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p, pending);
+    const view = buildTabView(tab, { ...defaultContext, pendingQuestion: pending });
     expect(view.pendingQuestion).toEqual(pending);
   });
 
@@ -697,7 +720,7 @@ describe('buildTabView', () => {
       tab.view = 'harness';
       tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty1', status: 'running' };
 
-      const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+      const view = buildTabView(tab, defaultContext);
       expect(view.view).toBe('harness');
       if (view.view !== 'harness') throw new Error('expected a harness view');
       expect(view.harness).toEqual(tab.harness);
@@ -707,13 +730,13 @@ describe('buildTabView', () => {
       const tab = makeTab('claude', '#fff');
       tab.view = 'harness';
 
-      const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+      const view = buildTabView(tab, defaultContext);
       expect(view.view).toBeUndefined();
       expect(view.harness).toBeUndefined();
     });
 
     it('returns a plain view with no payload for a normal tab', () => {
-      const view = buildTabView(makeTab('agent-1', '#fff'), false, '/tmp', undefined, [], [], [], (p) => p);
+      const view = buildTabView(makeTab('agent-1', '#fff'), defaultContext);
       expect(view.view).toBeUndefined();
       expect(view.plugin).toBeUndefined();
       expect(view.editor).toBeUndefined();
@@ -723,7 +746,7 @@ describe('buildTabView', () => {
       const tab = makeTab('notifications', '#fff');
       tab.view = 'notifications';
 
-      const view = buildTabView(tab, false, '/tmp', undefined, [], [], [], (p) => p);
+      const view = buildTabView(tab, defaultContext);
       expect(view.view).toBe('notifications');
     });
   });
@@ -734,13 +757,13 @@ describe('buildTabView', () => {
 // the tab to outlive a reconnect.
 describe('buildTabViews', () => {
   const noAcp = (): undefined => undefined;
-  const noQuestion = (): PendingQuestion | undefined => undefined;
+  const noQuestion = (): PendingQuestionView | undefined => undefined;
   const noWorkspace = (): string | undefined => undefined;
 
   function remoteManagers(overrides: {
     workspaceOf?: (label: string) => string | undefined;
     reconnectingOf?: (label: string) => boolean;
-    pendingFor?: (label: string) => PendingQuestion | undefined;
+    pendingFor?: (label: string) => PendingQuestionView | undefined;
     provisioning?: (dir: string) => boolean;
   } = {}) {
     return {
@@ -763,9 +786,13 @@ describe('buildTabViews', () => {
     return Object.assign(tab, overrides);
   }
 
-  const build = (tabs: Tab[], managers: Managers) => buildTabViews(
-    tabs, managers, () => [], noAcp, () => [], (path) => path,
-  );
+  const sources = {
+    connectionsFor: () => [],
+    acpLabel: noAcp,
+    scheduleView: () => [],
+    shorten: (path: string) => path,
+  };
+  const build = (tabs: Tab[], managers: Managers) => buildTabViews(tabs, { ...sources, managers });
 
   it('maps every tab in strip order', () => {
     const tabs = [makeTab('janus', '#fff'), makeTab('notes', '#fff')];
@@ -776,11 +803,45 @@ describe('buildTabViews', () => {
     const tab = makeTab('notes', '#fff');
     tab.editor = { name: 'notes.txt', path: '/tmp/notes.txt', size: '8 B', url: '/open/1', newFile: true };
     const managers = remoteManagers();
-    const single = buildManagedTabView(tab, managers, () => [], noAcp, () => [], (p) => p);
+    const single = buildManagedTabView(tab, { ...sources, managers });
     const snapshot = build([tab], managers)[0]!;
 
     expect(snapshot.editor).toEqual(single.editor);
     expect(snapshot.editor?.revealBlocked).toBe('unsaved');
+  });
+
+  it('carries the same populated tab data in a full snapshot and a single-tab update', () => {
+    const tab = makeTab('worker', '#fff');
+    tab.hasCommandQueue = true;
+    tab.runtime = { busy: true, context: [], queue: ['echo queued'] };
+
+    const pendingQuestion: PendingQuestionView = { id: 'q1', tab: tab.label, kind: 'ask', question: 'Which port?' };
+    const connection: ConnectionView = { text: 'Worker shell', kind: 'shell' };
+    const schedule: ScheduleView = { id: 'check', spec: 'every 1m', next: 'in 1m', recurring: true };
+    const port = {
+      tabs: [makeTab('janus', '#fff'), tab],
+      managers: remoteManagers({ pendingFor: (label) => label === tab.label ? pendingQuestion : undefined }),
+      shorten: (path: string) => path === '/repo' ? '$root' : path,
+    };
+    const connectionsFor = (label: string) => label === tab.label ? [connection] : [];
+    const acpLabel = (label: string) => label === tab.label ? 'provider/model' : undefined;
+    const scheduleView = (label: string) => label === tab.label ? [schedule] : [];
+
+    const updated = managerTabView(port, tab.label, connectionsFor, acpLabel, scheduleView);
+    const snapshot = managerView(port, connectionsFor, acpLabel, scheduleView);
+
+    expect(updated).toMatchObject({
+      label: tab.label,
+      busy: true,
+      cwd: '$root',
+      acp: 'provider/model',
+      connections: [connection],
+      schedule: [schedule],
+      hasCommandQueue: true,
+      commandQueue: ['echo queued'],
+      pendingQuestion,
+    });
+    expect(updated).toStrictEqual(snapshot[1]);
   });
 
   it('reads each tab\'s workspace from the channel rather than the tab', () => {

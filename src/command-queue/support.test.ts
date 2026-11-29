@@ -37,11 +37,16 @@ describe('core queue opt-in', () => {
   });
 
   it('publishes queue availability and entries only for opted-in tabs', () => {
-    const view = (tab: ReturnType<typeof makeTab>, declarations: TabPluginDeclaration[]) => buildTabView(
-      tab, false, '/repo', undefined, [], [], ['next'], (path) => path,
-      undefined, undefined, undefined, undefined,
-      (id) => declarations.find((entry) => entry.id === id),
-    );
+    const view = (tab: ReturnType<typeof makeTab>, declarations: TabPluginDeclaration[]) => buildTabView(tab, {
+      busy: false,
+      cwd: '/repo',
+      acp: undefined,
+      connections: [],
+      schedule: [],
+      commandQueue: ['next'],
+      shorten: (path) => path,
+      declarationOf: (id) => declarations.find((entry) => entry.id === id),
+    });
     expect(view(queuedTab(), [declaration])).toMatchObject({ hasCommandQueue: true, commandQueue: ['next'] });
     expect(view(queuedTab(), [])).toMatchObject({ commandQueue: [] });
     expect(view(makeTab('agent', '#fff'), [])).not.toHaveProperty('hasCommandQueue');

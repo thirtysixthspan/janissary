@@ -1,57 +1,15 @@
 import { queueProjection } from '../command-queue/support.js';
 import type { Tab } from './types.js';
 import type { ConnectionView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../protocol.js';
-import type { Managers } from '../managers.js';
 import type { TabPluginDeclaration } from '../plugins/api.js';
 import { abbreviateWorkspacePath } from '../paths.js';
 import { flattenBuffer } from './formatting.js';
 import { remoteFileNavigatorRoot } from './remote-file-navigator-root.js';
 import { remoteFileNavigatorTarget } from './remote-file-navigator-view.js';
 import { tabGroupName } from './groups.js';
-import { queueEntryLine } from '../command-queue/entry.js';
 import { backgroundRepliesFor, pendingAcpReplyNamesFor } from './background-replies.js';
 import { editorRevealBlocked } from '../file-navigator/reveal-editor.js';
 import { narrowView } from './view-union.js';
-
-export function buildTabViews(
-  tabs: Tab[],
-  managers: Managers,
-  connectionsFor: (label: string) => ConnectionView[],
-  acpLabel: (label: string) => string | undefined,
-  scheduleView: (label: string) => ScheduleView[],
-  shorten: (path: string) => string,
-): TabView[] {
-  return tabs.map((tab) => buildManagedTabView(tab, managers, connectionsFor, acpLabel, scheduleView, shorten));
-}
-
-// One tab's wire view with everything the managers contribute, shared by the full snapshot and the
-// single-tab update so the two can never disagree about what a tab looks like.
-export function buildManagedTabView(
-  tab: Tab,
-  managers: Managers,
-  connectionsFor: (label: string) => ConnectionView[],
-  acpLabel: (label: string) => string | undefined,
-  scheduleView: (label: string) => ScheduleView[],
-  shorten: (path: string) => string,
-): TabView {
-  const view = buildTabView(
-    tab,
-    tab.runtime?.busy ?? false,
-    managers.tab.workingDirOf(tab.label),
-    acpLabel(tab.label),
-    connectionsFor(tab.label),
-    scheduleView(tab.label),
-    tab.runtime?.queue.map((entry) => queueEntryLine(entry)) ?? [],
-    shorten,
-    managers.questions.pendingFor(tab.label),
-    (label) => managers.remote.workspaceOf(label),
-    (label) => managers.remote.reconnectingOf(label),
-    (dir) => managers.workspace.provisioning(dir),
-    (pluginId) => managers.plugins.declarations.find((declaration) => declaration.id === pluginId),
-  );
-  const run = tab.plugin?.agentRunId ? managers.agent.runs.get(tab.plugin.agentRunId) : undefined;
-  return { ...view, ...(run && { agentRun: run.view() }) };
-}
 
 type DeclaredViewFields = Partial<Pick<TabPluginDeclaration, 'chords' | 'hostsCommandBar' | 'capabilities'>>;
 
@@ -81,31 +39,44 @@ function pendingReplyNameFields(tab: Tab): Pick<TabView, 'pendingAcpReplyNames'>
   return names.length > 0 ? { pendingAcpReplyNames: names } : {};
 }
 
-// Converts one internal Tab into the wire-format TabView sent to the client — the shape the
-// client actually renders, as opposed to Tab's server-side bookkeeping fields.
-
-export function buildTabView(
-  tab: Tab,
-  busy: boolean,
-  cwd: string,
-  acp: string | undefined,
-  connections: ConnectionView[],
-  schedule: ScheduleView[],
-  commandQueue: string[],
-  shorten: (path: string) => string,
-  pendingQuestion?: PendingQuestionView,
-  workspaceOf?: (label: string) => string | undefined,
+export type BuildTabViewContext = {
+  busy: boolean;
+  cwd: string;
+  acp: string | undefined;
+  connections: ConnectionView[];
+  schedule: ScheduleView[];
+  commandQueue: string[];
+  shorten: (path: string) => string;
+  pendingQuestion?: PendingQuestionView;
+  workspaceOf?: (label: string) => string | undefined;
   // Resolved here rather than marked onto the tab: the channel's recovery state belongs to
   // `RemoteManager`, and a copy of it on the tab is a copy that can outlive the recovery.
-  reconnectingOf?: (label: string) => boolean,
+  reconnectingOf?: (label: string) => boolean;
   // Whether a local clone into the given directory is still in flight — the only provisioning
   // signal a local `shell --workspace` tab has, since it carries no harness status.
-  workspaceProvisioning?: (dir: string) => boolean,
+  workspaceProvisioning?: (dir: string) => boolean;
   // The plugin's declaration, for the chord ids it claimed and whether it hosts the command bar.
   // Carried with the tab rather than looked up on the client, so a client holding its own copy is
   // never a second place for either to drift from the declaration the host actually enforces.
-  declarationOf?: (pluginId: string) => DeclaredViewFields | undefined,
-): TabView {
+  declarationOf?: (pluginId: string) => DeclaredViewFields | undefined;
+};
+
+// Converts one internal Tab into the wire-format TabView sent to the client — the shape the
+// client actually renders, as opposed to Tab's server-side bookkeeping fields.
+export function buildTabView(tab: Tab, {
+  busy,
+  cwd,
+  acp,
+  connections,
+  schedule,
+  commandQueue,
+  shorten,
+  pendingQuestion,
+  workspaceOf,
+  reconnectingOf,
+  workspaceProvisioning,
+  declarationOf,
+}: BuildTabViewContext): TabView {
   const workspacePrefix = tab.workspaceDir ?? (tab.remote ? workspaceOf?.(tab.label) : undefined);
   const remoteProvisioning = workspaceOf !== undefined && tab.remote !== undefined
     && workspaceOf(tab.label) === undefined;
