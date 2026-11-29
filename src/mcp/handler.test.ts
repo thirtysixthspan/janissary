@@ -66,6 +66,7 @@ describe('createHandler', () => {
     { label: 'empty question', args: { kind: 'ask', question: ' '.repeat(3) }, message: QUESTION_ERROR.emptyQuestion },
     { label: 'approve without options', args: { kind: 'approve', question: 'Deploy?', options: [] }, message: QUESTION_ERROR.missingOptions },
     { label: 'invalid choice options', args: { kind: 'choose', question: 'Release?', options: ['Stable'] }, message: QUESTION_ERROR.invalidChoice },
+    { label: 'invalid pick options', args: { kind: 'pick', question: 'Which sections?', options: [{ label: 'Introduction' }], max: 0 }, message: QUESTION_ERROR.invalidPick },
   ])('maps $label to an exact error tool result without calling the executor', async ({ args, message }) => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
 
@@ -93,6 +94,26 @@ describe('createHandler', () => {
       question: 'Release?',
       options: [{ label: 'Stable', description: 'Stable release' }],
       defaultOption: 'Stable',
+    });
+  });
+
+  it('accepts defaultOptions and max through the zod schema', () => {
+    const parsed = questionInputSchema.parse({
+      tab: 'build',
+      kind: 'pick',
+      question: 'Which sections?',
+      options: [{ label: 'Introduction' }, { label: 'Conclusion' }],
+      defaultOptions: ['Introduction'],
+      max: 2,
+    });
+
+    expect(parsed).toEqual({
+      tab: 'build',
+      kind: 'pick',
+      question: 'Which sections?',
+      options: [{ label: 'Introduction' }, { label: 'Conclusion' }],
+      defaultOptions: ['Introduction'],
+      max: 2,
     });
   });
 

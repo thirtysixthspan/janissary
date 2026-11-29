@@ -14,6 +14,8 @@ export const questionInputSchema = z.object({
   question: z.string(),
   options: z.unknown().optional(),
   defaultOption: z.unknown().optional(),
+  defaultOptions: z.unknown().optional(),
+  max: z.unknown().optional(),
 });
 
 export type ToolDefinition = {
@@ -30,6 +32,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: [
       'Ask the human a question in a tab, or request approval with options.',
       'For kind "choose", options is a list of {label, description?} objects and defaultOption is an exact label; the answer is the chosen label or text typed by the person.',
+      'For kind "pick", options is a list of {label, description?} objects, defaultOptions is a list of exact labels, max is a whole number, and the answer is compact JSON array text.',
     ].join(' '),
     inputSchema: questionInputSchema,
   },

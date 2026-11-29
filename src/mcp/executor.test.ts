@@ -72,6 +72,38 @@ describe('createLocalExecutor', () => {
     await expect(result).resolves.toEqual({ text: 'Stable', isError: false });
   });
 
+  it('registers a pick with choices, defaultOptions, and max reaching the question manager', async () => {
+    const { execute, questions } = fixture();
+    const choices = [{ label: 'Introduction' }, { label: 'Conclusion' }];
+
+    const result = execute('question', {
+      tab: 'build', kind: 'pick', question: 'Which sections?', choices,
+      defaultOptions: ['Introduction'], max: 2,
+    }, new AbortController().signal);
+    const pending = questions.pendingFor('build');
+    expect(pending).toMatchObject({
+      tab: 'build', kind: 'pick', question: 'Which sections?', choices,
+      defaultOptions: ['Introduction'], max: 2,
+    });
+    expect(questions.answer('build', pending!.id, ['Introduction', 'Conclusion'])).toBe(true);
+    await expect(result).resolves.toEqual({ text: '["Introduction","Conclusion"]', isError: false });
+  });
+
+  it.each([
+    { label: 'list', answer: ['Introduction', 'Conclusion'], text: '["Introduction","Conclusion"]' },
+    { label: 'string', answer: 'Introduction', text: 'Introduction' },
+  ])('serializes a resolved $label answer through the pick executor result', async ({ answer, text }) => {
+    const { execute, questions } = fixture();
+    vi.spyOn(questions, 'register').mockResolvedValue(answer);
+
+    const result = await execute('question', {
+      tab: 'build', kind: 'pick', question: 'Which sections?',
+      choices: [{ label: 'Introduction' }, { label: 'Conclusion' }],
+    }, new AbortController().signal);
+
+    expect(result).toEqual({ text, isError: false });
+  });
+
   it('serializes a list answer as compact JSON text in the MCP result', async () => {
     const { execute, questions } = fixture();
     vi.spyOn(questions, 'register').mockResolvedValue(['Introduction', 'Conclusion']);

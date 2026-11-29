@@ -231,7 +231,7 @@ describe('createMcpRelay', () => {
     { label: 'an unknown tool', tool: 'shell', args: { tab: 'asker', kind: 'ask', question: 'Which port?' }, text: 'Unknown MCP tool "shell".' },
     { label: 'a non-string question', tool: 'question', args: { tab: 'asker', kind: 'ask', question: { text: 'Which port?' } }, text: 'question must not be empty.' },
     { label: 'a non-string option', tool: 'question', args: { tab: 'asker', kind: 'approve', question: 'Deploy?', options: ['Yes', 2] }, text: 'options must be a list of strings.' },
-    { label: 'an unknown kind', tool: 'question', args: { tab: 'asker', kind: 'maybe', question: 'Deploy?' }, text: 'kind must be "ask", "approve", or "choose".' },
+    { label: 'an unknown kind', tool: 'question', args: { tab: 'asker', kind: 'maybe', question: 'Deploy?' }, text: 'kind must be "ask", "approve", "choose", or "pick".' },
     { label: 'a choose with an invalid option object', tool: 'question', args: { tab: 'asker', kind: 'choose', question: 'Release?', options: [{}] }, text: 'Invalid choice question.' },
   ])('refuses $label without registering and lets a later valid call with the same id register', async ({ tool, args, text }) => {
     const { relay, call, register, send, answer } = fixture();
