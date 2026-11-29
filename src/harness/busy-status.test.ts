@@ -44,6 +44,27 @@ const OPENCODE_IDLE = [
   ' tab agents  ctrl+p commands',
 ].join('\n');
 
+// Frame from the live opencode 2.4.1 spot-check: the parent has finished its message but a launched
+// subagent is still working, so the footer drops the progress bar and `esc interrupt` and reports
+// only `↓ 1 subagent`. This is work in flight, not an idle prompt.
+const OPENCODE_SUBAGENT = [
+  '   ┃  Use a subagent / task tool to research the printing press.',
+  '   ┃',
+  '',
+  '      + 1 thought',
+  '',
+  "      I've launched a subagent to research the history of the printing press.",
+  '',
+  '      Build · Hy4 flash Free · 9.0s · 160.7 tok/s',
+  '',
+  '   ┃',
+  '   ┃  Build auto · Hy4 flash Free OpenCode Go · high',
+  '   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '   …/workspace/opencode-2:master  ↓ 1 subagent · 12.0K (1%)  ctrl+p commands',
+].join('\n');
+
+const OPENCODE_SUBAGENTS = OPENCODE_SUBAGENT.replace('↓ 1 subagent', '↓ 2 subagents');
+
 function capture(text: string, title?: string): ScreenCapture {
   return { text, capturedAt: Date.now(), title };
 }
@@ -110,6 +131,19 @@ describe('classifyBusy — opencode', () => {
 
   it('is ready for the idle input-box frame', () => {
     expect(classifyBusy(capture(OPENCODE_IDLE), 'opencode')).toBe('ready');
+  });
+
+  it('is busy for a footer reporting a running subagent, with no bar or interrupt hint', () => {
+    expect(classifyBusy(capture(OPENCODE_SUBAGENT), 'opencode')).toBe('busy');
+  });
+
+  it('is busy for a footer reporting several running subagents', () => {
+    expect(classifyBusy(capture(OPENCODE_SUBAGENTS), 'opencode')).toBe('busy');
+  });
+
+  it('stays ready when subagent is only mentioned in prose, without the footer indicator', () => {
+    const prose = OPENCODE_SUBAGENT.replace('↓ 1 subagent', '1 subagent');
+    expect(classifyBusy(capture(prose), 'opencode')).toBe('ready');
   });
 
   it('ignores the static OpenCode title entirely', () => {
@@ -273,6 +307,17 @@ describe('busyStatusHandler debounce', () => {
       expect(tab.markUnread).toHaveBeenCalledTimes(1);
     });
   }
+
+  it('opencode: a running subagent keeps the dot busy and raises no unread badge', () => {
+    const { tab, handler } = make('opencode');
+    handler(capture(OPENCODE_PROGRESS));
+    handler(capture(OPENCODE_SUBAGENT));
+    handler(capture(OPENCODE_SUBAGENT));
+    handler(capture(OPENCODE_SUBAGENT));
+    expect(tab.isBusy('opencode')).toBe(true);
+    expect(tab.deleteBusy).not.toHaveBeenCalled();
+    expect(tab.markUnread).not.toHaveBeenCalled();
+  });
 
   it('claude 2.1.282: an idle tab starts blinking again when the title spinner resumes', () => {
     const { tab, handler } = make('claude');

@@ -45,11 +45,18 @@ export function endsWithRecap(text: string): boolean {
 }
 
 // opencode has no OSC-title state signal (its title is a static app/session name), so busy is
-// recognized from the rendered frame: a progress-bar run of block/dot glyphs, or the interrupt
-// hint footer (rendered `esc interrupt` in 1.17.18, `esc to interrupt` in earlier versions).
+// recognized from the rendered frame: a progress-bar run of block/dot glyphs, the interrupt
+// hint footer (rendered `esc interrupt` in 1.17.18, `esc to interrupt` in earlier versions), or
+// a footer count of running subagents (`↓ 1 subagent`, rendered from 2.x) — once the parent has
+// finished speaking while a subagent still works, that count is the only busy signal on screen.
+function hasRunningSubagent(text: string): boolean {
+  return /↓\s*\d+\s+subagents?\b/i.test(text);
+}
+
 function classifyOpencodeScreen(text: string): BusyState {
   if (/[■⬝]{4}/.test(text)) return 'busy';
   if (text.includes('esc interrupt') || text.includes('esc to interrupt')) return 'busy';
+  if (hasRunningSubagent(text)) return 'busy';
   return 'ready';
 }
 

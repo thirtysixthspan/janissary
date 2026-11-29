@@ -807,7 +807,10 @@ harness has its own signal:
   claude's idle title leads with `✳`. When claude has set no title yet, its rendered screen is
   read instead: an `esc to interrupt` footer means working, a live input prompt means idle.
 - **opencode** never signals through its title, so only its rendered screen is read: a progress
-  bar or an interrupt hint (`esc interrupt`) means working; the absence of both means idle.
+  bar, an interrupt hint (`esc interrupt`), or a footer count of running subagents
+  (`↓ N subagent`) means working; the absence of all three means idle. Once the parent has
+  finished its message, the subagent count is the only one of these still on screen, and the dot
+  keeps blinking until the subagent settles.
 
 A harness type with no recognition signal of its own stays busy for its whole process
 lifetime instead — the coarse spawn-to-exit behavior every harness had before this section's
