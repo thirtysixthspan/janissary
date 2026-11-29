@@ -13,17 +13,6 @@
 
 
 
-* Revalidate the claimed system schedule after preparing its runscript so a stale tick cannot overwrite a resumed occurrence.
-
-Existing Debt: The system schedule manager treats the durable row key as the identity of an in-flight occurrence, even though pausing and resuming replaces the row while keeping that key. Severity: 5/10
-
-Existing Risk: 6/10 - A pause followed by a resume while shell preparation is pending can enqueue the pre-pause batch and overwrite the new next-run time with a stale one.
-
-Proposal Risk: 2/10 - A live occurrence check discards stale work, but the check still relies on schedule edits replacing their entries instead of mutating them in place.
-
-Proposal: Make `SystemScheduleManager.fireDue` and `applyFireOutcome` in `src/schedule/system/manager.ts` validate the original entry object against the current entry before starting asynchronous preparation and before applying its result. The mutations in `src/schedule/system/mutations.ts` already replace affected entries while keeping untouched entries by reference, so unrelated schedule edits should leave the claim valid. Keep persistence before enqueueing and the per-key behavior in `src/schedule/system/firing.ts`. Extend `src/schedule/system/manager.test.ts` beside its existing deferred-pause and resume cases with a pause and resume before the preparation promise resolves. Assert that the persisted next run survives and that the stale batch and its firing notice are absent. Update the system schedule firing rules in `product/specs/scheduling.md`.
-
-
 * Give each free-text question its own answer draft and initial focus in the shared question panel.
 
 Existing Debt: The shared panel instance owns the free-text draft across question identities, while the choice form already owns its state in a child keyed by question id. Severity: 4/10
