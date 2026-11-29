@@ -214,24 +214,86 @@ describe('QuestionPanel', () => {
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
       const title = container.querySelector<HTMLElement>('.modal-title')!;
+      const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
 
       Object.defineProperties(layer, {
-        clientWidth: { configurable: true, value: 820 },
-        clientHeight: { configurable: true, value: 520 },
+        clientWidth: { configurable: true, value: 296 },
+        clientHeight: { configurable: true, value: 491 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
-      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 445 } });
-      Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 465 } });
-      Object.defineProperties(body, { scrollHeight: { configurable: true, value: 40 } });
+      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 15 } });
+      Object.defineProperties(content, { offsetHeight: { configurable: true, value: 404 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 375 } });
+      Object.defineProperties(panel, {
+        scrollHeight: { configurable: true, value: 465 },
+        offsetHeight: { configurable: true, value: 467 },
+      });
+      Object.defineProperties(body, {
+        scrollHeight: { configurable: true, value: 29 },
+        clientHeight: { configurable: true, value: 4 },
+      });
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ height: '520px', overflowY: 'auto' });
+      expect(panel).toHaveStyle({ height: '491px', overflowY: 'auto' });
       expect(panel).toHaveClass('question-panel--overflow');
       expect(body).toContainElement(screen.getByText('Pick?'));
       expect(screen.getAllByRole('button', { name: /^option-/ })).toHaveLength(20);
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('scrolls the whole panel when a long question leaves no room beside few choices', () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const questionText = 'Pick the release channel that should receive the next build when the pipeline completes and notify the owners again and again and again and again and again';
+      const question = chooseQuestion({
+        id: 'question-fit-long-question',
+        question: questionText,
+        choices: [{ label: 'stable' }, { label: 'beta' }],
+      });
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const title = container.querySelector<HTMLElement>('.modal-title')!;
+      const content = container.querySelector<HTMLElement>('.question-panel-content')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 296 },
+        clientHeight: { configurable: true, value: 491 },
+      });
+      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 30 } });
+      Object.defineProperties(content, { offsetHeight: { configurable: true, value: 267 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 25 } });
+      Object.defineProperties(panel, {
+        scrollHeight: { configurable: true, value: 343 },
+        offsetHeight: { configurable: true, value: 345 },
+      });
+      Object.defineProperties(body, {
+        scrollHeight: { configurable: true, value: 242 },
+        clientHeight: { configurable: true, value: 241 },
+      });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ height: '491px', overflowY: 'auto' });
+      expect(panel).toHaveClass('question-panel--overflow');
+      expect(within(body).getAllByText(questionText)).toHaveLength(2);
+      expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'beta' })).toBeInTheDocument();
+      expect(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).toBeInTheDocument();
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Submit' }));
       expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
     } finally {
       vi.unstubAllGlobals();

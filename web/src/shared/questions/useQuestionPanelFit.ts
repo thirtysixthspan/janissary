@@ -4,8 +4,8 @@ import { fitPanelPercent } from './panel-fit';
 
 // Sizes a question panel to the smallest equal percentage of its layer that fits the content, up to
 // 90%. The search reads layout at candidate widths, then the chosen size is applied: the body scrolls
-// while the title and footer stay, unless the title, footer, and body content fill that size, in which
-// case the whole panel fills the layer and scrolls so the question text stays reachable.
+// while the title and footer stay, unless the title, controls, body, and panel spacing fill that size,
+// in which case the whole panel fills the layer and scrolls so the question text stays reachable.
 export function useQuestionPanelFit({
   layerRef,
   panelRef,
@@ -37,11 +37,13 @@ export function useQuestionPanelFit({
       const contentHeight = contentHeightAtWidth(width);
 
       const title = panel.querySelector<HTMLElement>('.modal-title');
+      const content = panel.querySelector<HTMLElement>('.question-panel-content');
       const footer = panel.querySelector<HTMLElement>('.question-panel-footer');
       const body = panel.querySelector<HTMLElement>('.question-panel-body');
       const fixedHeight = (title?.offsetHeight ?? 0) + (footer?.offsetHeight ?? 0);
       const bodyHeight = body?.scrollHeight ?? 0;
-      const overflow = contentHeight > layerHeight || fixedHeight + bodyHeight >= fittedHeight;
+      const chrome = panel.offsetHeight - (title?.offsetHeight ?? 0) - (content?.offsetHeight ?? 0);
+      const overflow = contentHeight > layerHeight || chrome + fixedHeight + bodyHeight >= fittedHeight;
 
       panel.style.width = `${width}px`;
       panel.style.height = `${overflow ? layerHeight : fittedHeight}px`;
