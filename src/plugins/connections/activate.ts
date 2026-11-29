@@ -60,6 +60,23 @@ function refreshConnections(
   return null;
 }
 
+function openRecord(
+  name: 'open-record' | 'open-record-json',
+  payload: unknown,
+  tabs: ConnectionTabs,
+  capabilities: TabPluginServerCapabilities,
+): null {
+  if (!isIdIntent(payload)) return capabilities.rejectRequest(`invalid ${name} payload`);
+  const row = rowForId(connectionsData(capabilities).rows, payload.id);
+  if (!row || row.type !== 'record') return capabilities.rejectRequest(`invalid ${name} payload`);
+  if (name === 'open-record') {
+    tabs.openRecord(row, capabilities);
+    return null;
+  }
+  const refusal = capabilities.topicAction({ topic: 'connections', action: 'recordJson', id: payload.id });
+  return refusal === undefined ? null : capabilities.rejectRequest(refusal);
+}
+
 function intent(
   request: { intent: string; payload: unknown; tabPayload: unknown },
   tabs: ConnectionTabs,
@@ -67,19 +84,8 @@ function intent(
 ): null {
   if (!isConnectionsPayload(request.tabPayload)) return capabilities.reportFailure('invalid connections tab payload');
   if (request.intent === 'refresh') return refreshConnections(request.payload, request.tabPayload, tabs, capabilities);
-  if (request.intent === 'open-record') {
-    if (!isIdIntent(request.payload)) return capabilities.rejectRequest('invalid open-record payload');
-    const row = rowForId(connectionsData(capabilities).rows, request.payload.id);
-    if (!row || row.type !== 'record') return capabilities.rejectRequest('invalid open-record payload');
-    tabs.openRecord(row, capabilities);
-    return null;
-  }
-  if (request.intent === 'open-record-json') {
-    if (!isIdIntent(request.payload)) return capabilities.rejectRequest('invalid open-record-json payload');
-    const row = rowForId(connectionsData(capabilities).rows, request.payload.id);
-    if (!row || row.type !== 'record') return capabilities.rejectRequest('invalid open-record-json payload');
-    const refusal = capabilities.topicAction({ topic: 'connections', action: 'recordJson', id: request.payload.id });
-    return refusal === undefined ? null : capabilities.rejectRequest(refusal);
+  if (request.intent === 'open-record' || request.intent === 'open-record-json') {
+    return openRecord(request.intent, request.payload, tabs, capabilities);
   }
   if (request.intent === 'open' || request.intent === 'close') {
     if (!isKindIdOwnerIntent(request.payload)) return capabilities.rejectRequest(`invalid ${request.intent} payload`);
