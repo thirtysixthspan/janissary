@@ -21,9 +21,18 @@ Usage: question ask "<question>"
        question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...
 ```
 
-Through the local MCP endpoint, an invalid `pick` request is refused with exactly `Invalid pick question.`, and a `kind` that is not one of the four forms is refused with exactly `kind must be "ask", "approve", "choose", or "pick".`; neither opens a panel.
+Through MCP, `tab` is the calling harness's own tab label, available to that harness in `JANISSARY_TAB`. The tool's advertised description and input schema both name that variable, so an agent can pass its own tab on the first call instead of guessing tab names. A caller can still name any other open tab's label or alias, as [[mcp-server]] allows. The same advertised contract enumerates `kind` as `ask`, `approve`, `choose`, or `pick`, describes every field by kind, and carries one worked call for each kind:
 
-Through MCP, `tab` is the calling harness's own tab label, available to that harness in `JANISSARY_TAB`. The tool's advertised description and input schema both name that variable, so an agent can pass its own tab on the first call instead of guessing tab names. A caller can still name any other open tab's label or alias, as [[mcp-server]] allows.
+```json
+{"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}
+{"tab":"opencode","kind":"approve","question":"Which implementation approach should we use?","options":["Incremental rollout","Full rewrite","Extend existing code","Spike first"]}
+{"tab":"opencode","kind":"choose","question":"Which approach should we take?","options":[{"label":"Incremental rollout","description":"Ship in small steps"},{"label":"Full rewrite","description":"Replace in one pass"}],"defaultOption":"Incremental rollout"}
+{"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}
+```
+
+For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of `{label, description?}` objects, `defaultOption` names one of those labels exactly, and the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` lists labels to preselect, `max` is a whole number of at least 1 that caps how many labels can be checked, and the answer is compact JSON such as `["Intro","Conclusion"]` for checked labels or typed plain text. **Cancel** returns `Question cancelled.` through both the panel and the MCP result.
+
+The MCP layer validates a local call against the advertised schema before the shared validator runs. A value outside that schema, such as a non-string `tab`, a `defaultOption` that is not a string, or a `max` that is not a whole number of at least 1, is refused with the MCP layer's `Input validation error:` text and opens no panel. A call that fits the schema but fails validation keeps the exact shared-validator text, including `Invalid choice question.` for a `choose` with a blank question or an undeclared default and `Invalid pick question.` for a `pick` whose default labels exceed `max`. An invalid `kind` reaches `kind must be "ask", "approve", "choose", or "pick".` on the relay path, where the MCP layer's schema check is absent; see [[mcp-server]].
 
 Janissary removes the command from the visible agent reply, waits for the human, and returns the answer as command output to the same agent's next turn. A malformed question command returns usage text to the agent without opening a panel. For a `pick`, checked option labels reach the agent as compact JSON array text such as `["Introduction","Conclusion"]` through both command output and the MCP text result, an empty submission reaches it as `[]`, and a typed alternative reaches it as its plain trimmed text. Checking `Type your own answer` clears every checked label, so a blank or whitespace-only typed alternative yields `[]` just as nothing checked does.
 

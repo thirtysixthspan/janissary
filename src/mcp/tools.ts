@@ -8,16 +8,29 @@ export type ToolExecutor = (
   signal: AbortSignal,
 ) => Promise<ToolResult>;
 
+const choiceOptionSchema = z.object({
+  label: z.string().describe('The exact text shown on the option.'),
+  description: z.string().optional().describe('Optional short text shown beneath the label.'),
+});
+
 export const questionInputSchema = z.object({
   tab: z.string().describe(
     'The label of the harness tab asking the question; read it from the JANISSARY_TAB environment variable.',
   ),
-  kind: z.string(),
-  question: z.string(),
-  options: z.unknown().optional(),
-  defaultOption: z.unknown().optional(),
-  defaultOptions: z.unknown().optional(),
-  max: z.unknown().optional(),
+  kind: z.enum(['ask', 'approve', 'choose', 'pick']).describe('The kind of question and answer expected.'),
+  question: z.string().describe('The question shown in the panel; it must not be empty.'),
+  options: z.union([z.array(z.string()), z.array(choiceOptionSchema)]).optional().describe(
+    'For ask and approve, a list of strings. For choose and pick, a list of {label, description?} objects.',
+  ),
+  defaultOption: z.string().optional().describe(
+    'For choose only, the exact label of one option to preselect.',
+  ),
+  defaultOptions: z.array(z.string()).optional().describe(
+    'For pick only, the exact labels of options to preselect.',
+  ),
+  max: z.number().int().min(1).optional().describe(
+    'For pick only, the whole number of labels that may be checked at most.',
+  ),
 });
 
 export type ToolDefinition = {
@@ -32,11 +45,19 @@ export const TOOLS: readonly ToolDefinition[] = [
   {
     name: 'question',
     description: [
-      'Ask the human a question in a tab, or request approval with options.',
-      'Pass tab as the harness\'s own tab label, read from the JANISSARY_TAB environment variable, so the question opens on that tab.',
-      'For kind "choose", options is a list of {label, description?} objects and defaultOption is an exact label; the answer is the chosen label or text typed by the person.',
-      'For kind "pick", options is a list of {label, description?} objects, defaultOptions is a list of exact labels, max is a whole number, and the answer is compact JSON array text.',
-    ].join(' '),
+      'Ask the human a question in a tab and wait for the answer.',
+      'Pass tab as your own harness tab label, read from the JANISSARY_TAB environment variable, so the question opens on your tab.',
+      'kind is one of ask (typed answer), approve (one click on a plain option), choose (one described option), or pick (several described options).',
+      'ask example: {"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}',
+      'approve example: {"tab":"opencode","kind":"approve","question":"Which implementation approach should we use?","options":["Incremental rollout","Full rewrite","Extend existing code","Spike first"]}',
+      'choose example: {"tab":"opencode","kind":"choose","question":"Which approach should we take?","options":[{"label":"Incremental rollout","description":"Ship in small steps"},{"label":"Full rewrite","description":"Replace in one pass"}],"defaultOption":"Incremental rollout"}',
+      'pick example: {"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}',
+      'For ask, options is an optional list of strings and the answer is typed text.',
+      'For approve, options is a list of strings and the answer is the chosen label.',
+      'For choose, options is a list of {label, description?} objects, defaultOption names one of those labels exactly, and the answer is the chosen label or typed text.',
+      'For pick, options uses the same objects, defaultOptions lists labels to preselect, max is a whole number capping how many can be checked, and the answer is compact JSON such as ["Intro","Conclusion"] or typed plain text.',
+      'Cancel in the panel returns Question cancelled.',
+    ].join('\n'),
     inputSchema: questionInputSchema,
   },
 ];

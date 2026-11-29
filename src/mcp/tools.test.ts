@@ -2,16 +2,34 @@ import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { questionInputSchema, TOOLS } from './tools.js';
 
+type SchemaProperty = {
+  type?: string;
+  description?: string;
+  enum?: string[];
+  anyOf?: { type?: string }[];
+  minimum?: number;
+};
+
+type QuestionSchema = {
+  properties: Record<'tab' | 'kind' | 'question' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
+};
+
+const advertised = (): QuestionSchema => z.toJSONSchema(questionInputSchema) as QuestionSchema;
+
+const EXAMPLES = [
+  '{"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}',
+  '{"tab":"opencode","kind":"approve","question":"Which implementation approach should we use?","options":["Incremental rollout","Full rewrite","Extend existing code","Spike first"]}',
+  '{"tab":"opencode","kind":"choose","question":"Which approach should we take?","options":[{"label":"Incremental rollout","description":"Ship in small steps"},{"label":"Full rewrite","description":"Replace in one pass"}],"defaultOption":"Incremental rollout"}',
+  '{"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}',
+];
+
 describe('question tool contract', () => {
   it('advertises the JANISSARY_TAB source in the tool description', () => {
     expect(TOOLS[0]?.description).toContain('JANISSARY_TAB');
   });
 
   it('describes the tab property with its environment source in the advertised JSON schema', () => {
-    const schema = z.toJSONSchema(questionInputSchema) as {
-      properties: { tab: { description?: string } };
-    };
-    expect(schema.properties.tab.description).toContain('JANISSARY_TAB');
+    expect(advertised().properties.tab.description).toContain('JANISSARY_TAB');
   });
 
   it('still requires a string tab and accepts a valid call', () => {
@@ -21,5 +39,37 @@ describe('question tool contract', () => {
       kind: 'ask',
       question: 'Which port?',
     });
+  });
+
+  it('advertises an enum of the four question kinds', () => {
+    expect(advertised().properties.kind.enum).toEqual(['ask', 'approve', 'choose', 'pick']);
+  });
+
+  it.each(['options', 'defaultOption', 'defaultOptions', 'max'] as const)(
+    'advertises a concrete type and description for %s',
+    (field) => {
+      const property = advertised().properties[field];
+      expect(property.description).toBeTruthy();
+      expect(property.type ?? property.anyOf).toBeTruthy();
+    },
+  );
+
+  it('advertises both option shapes and a positive whole-number cap', () => {
+    const { options, max } = advertised().properties;
+    expect(options.anyOf?.map((branch) => branch.type)).toEqual(['array', 'array']);
+    expect(max.type).toBe('integer');
+    expect(max.minimum).toBe(1);
+  });
+
+  it.each(EXAMPLES)('includes a worked example call in the tool description', (example) => {
+    expect(TOOLS[0]?.description).toContain(example);
+  });
+
+  it('states the cancellation result in the tool description', () => {
+    expect(TOOLS[0]?.description).toContain('Question cancelled.');
+  });
+
+  it.each(EXAMPLES)('accepts a documented example through the advertised schema', (example) => {
+    expect(() => questionInputSchema.parse(JSON.parse(example) as Record<string, unknown>)).not.toThrow();
   });
 });

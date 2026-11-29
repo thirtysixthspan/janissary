@@ -19,37 +19,32 @@ The address is loopback only. The server offers one tool, `question`, and `mcp` 
 
 ## Ask a question from a harness
 
-A harness calls `question` with the tab it wants to ask, the kind of answer it needs, and the question text. There are three kinds: `ask` for a typed answer, `approve` for one click on a plain option, and `choose` for one selection from described options.
+A harness calls `question` with the tab it wants to ask, the kind of answer it needs, and the question text. There are four kinds: `ask` for a typed answer, `approve` for one click on a plain option, `choose` for one selection from described options, and `pick` for several selections from described options. The tool advertises the four kinds as an enum, describes every field, and carries one worked call per kind:
 
-```
-{
-  "tab": "build",
-  "kind": "choose",
-  "question": "Which release should ship?",
-  "options": [
-    { "label": "stable", "description": "The tested release" },
-    { "label": "beta" }
-  ],
-  "defaultOption": "stable"
-}
+```json
+{"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}
+{"tab":"opencode","kind":"approve","question":"Which implementation approach should we use?","options":["Incremental rollout","Full rewrite","Extend existing code","Spike first"]}
+{"tab":"opencode","kind":"choose","question":"Which approach should we take?","options":[{"label":"Incremental rollout","description":"Ship in small steps"},{"label":"Full rewrite","description":"Replace in one pass"}],"defaultOption":"Incremental rollout"}
+{"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}
 ```
 
-`tab` is any open tab's label or alias. For `approve`, `options` is a list of strings. For `choose`, `options` is a list of objects with a `label` and an optional `description`, and `defaultOption` names one of those labels exactly. The tool returns the selected label or the text the person typed. **Cancel** in the panel returns `Question cancelled.`
+For `ask`, `options` is an optional list of strings and the answer is the text the person typed. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, `defaultOption` names one of those labels exactly, and the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` lists labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels come back as compact JSON such as `["Intro","Conclusion"]`, while a typed alternative comes back as plain text.
+
+`tab` is your own harness tab label from the `JANISSARY_TAB` environment variable, so the question opens on your tab on the first call. Another open tab's label or alias works too. The tool blocks until the answer arrives; **Cancel** in the panel returns `Question cancelled.`
 
 The panel behaves just like the one an agent opens with the [question command](/user-documentation/advanced-agents/agent-questions). If the asking tab isn't focused, it gets an unread badge and the notifications feed records `Question from <tab>`.
 
 ## When a call is refused
 
-Validation runs before a panel opens. A refused call returns one of these texts to the harness and opens no panel:
+Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with its own input-validation error. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
 
 - `No tab named "<tab>".` when no open tab has that name.
-- `kind must be "ask", "approve", or "choose".` for an unknown kind.
+- `kind must be "ask", "approve", "choose", or "pick".` for an unknown kind on the relay path.
 - `question must not be empty.` for an empty question.
 - `approve needs at least one option.` for an `approve` with no options.
 - `options must be a list of strings.` for an `approve` whose options hold a non-string.
 - `Invalid choice question.` for a `choose` with a blank question, options that aren't objects with string labels, or a `defaultOption` that isn't one of those labels.
-
-`tab`, `kind`, and `question` are declared as strings, so a non-string value for one of them is refused before these checks and also opens no panel.
+- `Invalid pick question.` for a `pick` with a blank question, an undeclared default label, or more default labels than `max`.
 
 ## What the server accepts
 

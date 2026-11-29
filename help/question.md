@@ -30,9 +30,18 @@ An agent uses these commands from a final fenced block whose info string is `jan
 
 **MCP tool**
 
-A harness calls `question` through the [local MCP server](/user-documentation/advanced-agents/mcp-server) instead of typing the command. It passes `tab`, `kind`, `question`, `options`, and `defaultOption`, plus `defaultOptions` and `max` for `pick`. Supply `tab` as the harness's own tab label from its `JANISSARY_TAB` environment variable, so the first call opens the question on the right tab without guessing a name. `kind` is `ask`, `approve`, `choose`, or `pick`. For `approve`, `options` is a list of strings. For `choose`, `options` is a list of objects with a `label` and an optional `description`, and `defaultOption` names one label exactly. For `pick`, `options` uses the same objects, `defaultOptions` is a list of labels to preselect, and `max` is a whole number that caps how many labels can be checked. The tool returns the chosen label or the typed answer, and **Cancel** returns `Question cancelled.` For `pick`, checked labels reach the agent as compact JSON array text such as `["Intro","Conclusion"]`, while a typed alternative reaches it as plain text.
+A harness calls `question` through the [local MCP server](/user-documentation/advanced-agents/mcp-server) instead of typing the command. Supply `tab` as your own harness tab label from the `JANISSARY_TAB` environment variable, so the question opens on your tab on the first call. `tools/list` advertises `kind` as `ask`, `approve`, `choose`, or `pick`, describes every field, and includes one worked call per kind:
 
-A refused call opens no panel and returns one of these exact texts:
+```json
+{"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}
+{"tab":"opencode","kind":"approve","question":"Which implementation approach should we use?","options":["Incremental rollout","Full rewrite","Extend existing code","Spike first"]}
+{"tab":"opencode","kind":"choose","question":"Which approach should we take?","options":[{"label":"Incremental rollout","description":"Ship in small steps"},{"label":"Full rewrite","description":"Replace in one pass"}],"defaultOption":"Incremental rollout"}
+{"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}
+```
+
+For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, and `defaultOption` names one label exactly; the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` is a list of labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels reach the agent as compact JSON array text such as `["Intro","Conclusion"]`, while a typed alternative reaches it as plain text. **Cancel** returns `Question cancelled.`
+
+A call outside the advertised shapes is refused by the MCP layer with its own input-validation error. A call that fits the shapes but fails validation opens no panel and returns one of these exact texts:
 
 - `No tab named "<tab>".`
 - `kind must be "ask", "approve", "choose", or "pick".`

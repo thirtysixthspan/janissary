@@ -211,3 +211,73 @@ describe('validateQuestionArgs', () => {
     });
   });
 });
+
+describe('documented MCP examples', () => {
+  it('resolves the documented ask example to the typed question', () => {
+    expect(validateQuestionArgs({
+      tab: 'opencode',
+      kind: 'ask',
+      question: 'What should the plan focus on?',
+      options: ['Performance', 'Simplicity'],
+    })).toEqual({
+      tab: 'opencode',
+      kind: 'ask',
+      question: 'What should the plan focus on?',
+      options: ['Performance', 'Simplicity'],
+    });
+  });
+
+  it('resolves the documented approve example to its string options', () => {
+    expect(validateQuestionArgs({
+      tab: 'opencode',
+      kind: 'approve',
+      question: 'Which implementation approach should we use?',
+      options: ['Incremental rollout', 'Full rewrite', 'Extend existing code', 'Spike first'],
+    })).toEqual({
+      tab: 'opencode',
+      kind: 'approve',
+      question: 'Which implementation approach should we use?',
+      options: ['Incremental rollout', 'Full rewrite', 'Extend existing code', 'Spike first'],
+    });
+  });
+
+  it('resolves the documented choose example to choices and a default label', () => {
+    expect(validateQuestionArgs({
+      tab: 'opencode',
+      kind: 'choose',
+      question: 'Which approach should we take?',
+      options: [
+        { label: 'Incremental rollout', description: 'Ship in small steps' },
+        { label: 'Full rewrite', description: 'Replace in one pass' },
+      ],
+      defaultOption: 'Incremental rollout',
+    })).toEqual({
+      tab: 'opencode',
+      kind: 'choose',
+      question: 'Which approach should we take?',
+      choices: [
+        { label: 'Incremental rollout', description: 'Ship in small steps' },
+        { label: 'Full rewrite', description: 'Replace in one pass' },
+      ],
+      defaultOption: 'Incremental rollout',
+    });
+  });
+
+  it('resolves the documented pick example to choices, defaults, and a cap', () => {
+    expect(validateQuestionArgs({
+      tab: 'opencode',
+      kind: 'pick',
+      question: 'Which sections should the plan cover?',
+      options: [{ label: 'Intro' }, { label: 'Conclusion' }, { label: 'Tests' }],
+      defaultOptions: ['Intro'],
+      max: 2,
+    })).toEqual({
+      tab: 'opencode',
+      kind: 'pick',
+      question: 'Which sections should the plan cover?',
+      choices: [{ label: 'Intro' }, { label: 'Conclusion' }, { label: 'Tests' }],
+      defaultOptions: ['Intro'],
+      max: 2,
+    });
+  });
+});
