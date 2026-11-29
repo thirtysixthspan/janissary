@@ -2,10 +2,12 @@ import { useLayoutEffect } from 'react';
 import type React from 'react';
 import { fitPanelPercent } from './panel-fit';
 
-// Sizes a question panel to the smallest equal percentage of its layer that shows all its content, up
-// to 90%. The search counts the body's own overflow at candidate widths so a fitted panel never shows
-// a scroll bar; only content that cannot fit at that size sends the whole panel to fill the layer and
-// scroll, keeping the question text reachable.
+const FIT_SPACING = 12;
+
+// Sizes a question panel to the smallest equal percentage of its layer whose fitted height holds the
+// content plus a small spacing allowance, up to 90%. The search counts the body's own overflow at
+// candidate widths and keeps that allowance, so a fitted panel shows no scroll bar; only content that
+// cannot fit at that size sends the whole panel to fill the layer and scroll, keeping the text reachable.
 export function useQuestionPanelFit({
   layerRef,
   panelRef,
@@ -25,13 +27,13 @@ export function useQuestionPanelFit({
       const layerWidth = layer.clientWidth;
       const layerHeight = layer.clientHeight;
       if (layerWidth === 0 || layerHeight === 0) return;
+      const body = panel.querySelector<HTMLElement>('.question-panel-body');
 
       const contentHeightAtWidth = (width: number) => {
         panel.style.height = 'auto';
         panel.style.width = `${width}px`;
-        const body = panel.querySelector<HTMLElement>('.question-panel-body');
         const bodyOverflow = Math.max(0, (body?.scrollHeight ?? 0) - (body?.clientHeight ?? 0));
-        return panel.scrollHeight + bodyOverflow;
+        return panel.scrollHeight + bodyOverflow + FIT_SPACING;
       };
       const percent = fitPanelPercent(layerWidth, layerHeight, contentHeightAtWidth);
       const width = layerWidth * percent / 100;
@@ -43,6 +45,7 @@ export function useQuestionPanelFit({
       panel.style.width = `${layerWidth * appliedPercent / 100}px`;
       panel.style.height = `${layerHeight * appliedPercent / 100}px`;
       panel.style.overflowY = overflow ? 'auto' : 'hidden';
+      if (body) body.style.overflowY = overflow ? 'auto' : 'hidden';
       panel.classList.toggle('question-panel--overflow', overflow);
     };
 

@@ -238,6 +238,7 @@ describe('QuestionPanel', () => {
 
       expect(panel).toHaveStyle({ width: '296px', height: '491px', overflowY: 'auto' });
       expect(panel).toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'auto' });
       expect(body).toContainElement(screen.getByText('Pick?'));
       expect(screen.getAllByRole('button', { name: /^option-/ })).toHaveLength(20);
       expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
@@ -287,8 +288,9 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '210.16px', height: '348.61px', overflowY: 'hidden' });
+      expect(panel).toHaveStyle({ width: '216.08px', height: '358.43px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'hidden' });
       expect(within(body).getAllByText(questionText)).toHaveLength(2);
       expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'beta' })).toBeInTheDocument();
@@ -372,6 +374,7 @@ describe('QuestionPanel', () => {
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
       const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
 
       Object.defineProperties(layer, {
         clientWidth: { configurable: true, value: 400 },
@@ -386,8 +389,9 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '200px', height: '100px', overflowY: 'hidden' });
+      expect(panel).toHaveStyle({ width: '224px', height: '112px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'hidden' });
     } finally {
       vi.unstubAllGlobals();
     }
@@ -431,9 +435,43 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '440px', height: '264px', overflowY: 'hidden' });
+      expect(panel).toHaveStyle({ width: '460px', height: '276px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'hidden' });
       expect(body).toContainElement(screen.getByText('What port?'));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('leaves spacing in a fitted panel whose content exactly matches a candidate height', () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = {
+        id: 'question-fit-spacing', tab: 'build', kind: 'ask', question: 'What port?',
+      };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 1000 },
+        clientHeight: { configurable: true, value: 600 },
+      });
+      Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 240 } });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '420px', height: '252px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toHaveStyle({ overflowY: 'hidden' });
     } finally {
       vi.unstubAllGlobals();
     }
