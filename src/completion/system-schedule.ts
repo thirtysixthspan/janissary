@@ -19,16 +19,7 @@ export function completeSystemSchedule(
   if (argumentIndex === 1) return completeWord(cursor, ['system']);
   if (preceding[1]?.toLowerCase() !== 'system') return null;
   if (argumentIndex === 2) return completeWord(cursor, ['list', 'cancel', 'clear', 'pause', 'resume']);
-  if (preceding[2]?.toLowerCase() === 'cancel' && argumentIndex === 3) {
-    return completeWord(cursor, options?.names ?? []);
-  }
-  if (preceding[2]?.toLowerCase() === 'pause' && argumentIndex === 3) {
-    return completeWord(cursor, options?.activeRecurringNames ?? []);
-  }
-  if (preceding[2]?.toLowerCase() === 'resume' && argumentIndex === 3) {
-    return completeWord(cursor, options?.pausedNames ?? []);
-  }
-  if (argumentIndex === 3) return completeWord(cursor, ['at', 'on', 'every']);
+  if (argumentIndex === 3) return completeWord(cursor, thirdArgumentCandidates(preceding[2], options));
   if (preceding.at(-1)?.toLowerCase() === 'script') return completeWord(cursor, options?.scripts ?? []);
   if (preceding[3]?.toLowerCase() === 'every') {
     if (argumentIndex === 4) return completeWord(cursor, ['day', ...WEEKDAYS]);
@@ -40,6 +31,17 @@ export function completeSystemSchedule(
     return completeWord(cursor, ['at']);
   }
   return null;
+}
+
+function thirdArgumentCandidates(
+  subcommand: string | undefined,
+  options: SystemScheduleCompletions | undefined,
+): string[] {
+  const action = subcommand?.toLowerCase();
+  if (action === 'cancel') return options?.names ?? [];
+  if (action === 'pause') return options?.activeRecurringNames ?? [];
+  if (action === 'resume') return options?.pausedNames ?? [];
+  return ['at', 'on', 'every'];
 }
 
 function shouldCompleteDate({ preceding, argumentIndex }: CompletionCursor): boolean {
