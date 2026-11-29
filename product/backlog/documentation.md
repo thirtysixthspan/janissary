@@ -4,8 +4,6 @@
 
 ## development
 
-* mcp-server (7/10) — 12 of 14 user-visible facts are missing across both documentation surfaces; only the `mcp` status block in `help/mcp.md` and the `--no-mcp`/MCP-injection default in `help/harness.md` are correct. There is no user-documentation page for the local-only loopback MCP server, and the docs omit the `question` tool's `tab`/`kind`/`question`/`options`/`defaultOption` shape (including the `choose` kind and `defaultOption`), its exact validation error texts, the bearer-token and Origin/JSON request guards, the saved `.janissary/mcp.json` port and token with mode 0600 and the `mcpPort` override, the broken-state-file reasons with their delete-and-restart remedy, the `JANISSARY_TAB`/`JANISSARY_MCP_URL`/`JANISSARY_MCP_TOKEN` launch variables and week-long tool timeout, the plain-to-green "MCP server in use" metadata flag, the `Question from <tab> withdrawn` notification, and the remote endpoint's 60-second link-loss grace window with its `Janissary is not connected.` result. Add a page under `documentation/user-documentation/advanced-agents/` and expand `help/mcp.md` and `help/question.md`. Ground truth is `product/specs/mcp-server.md`, `src/mcp/manager.ts`, `src/mcp/question-tool.ts`, `src/mcp/handler.ts`, `web/src/harness/HarnessLaunchDialog.tsx`, and `src/remote/serve-mcp.ts`.
-
 * application-config (3/10) — 1 of 21 documented settings is missing from the settings table in `documentation/user-documentation/getting-started/configuration.md`; no fact is wrong. The omitted setting is `mcpPort`, an optional whole number from 1 to 65535 that overrides the port persisted for the local MCP server, takes precedence over the saved port, is never written into the saved state and never added by the missing-key backfill, and is treated as absent when it is zero, fractional, out of range, or not a number. The fix belongs in that table, matching the row style of the other settings. Ground truth is `product/specs/application-config.md`, `product/specs/mcp-server.md`, and `src/mcp/manager.ts`.
 
 ## deferred
@@ -14,6 +12,7 @@
 
 ## resolved
 
+* mcp-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md, help/mcp.md, help/question.md (removed 2026-11-29)
 * agent-questions — documented in documentation/user-documentation/advanced-agents/agent-questions.md (removed 2026-11-29)
 * web-fetch — documented in help/web.md (removed 2026-11-26)
 * transcript — documented in documentation/user-documentation/getting-started/keyboard.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-11-26)

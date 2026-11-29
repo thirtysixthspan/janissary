@@ -18,6 +18,10 @@ status: not running
 reason: <reason>
 ```
 
+The server listens only on `127.0.0.1` at `/mcp`, over plain HTTP with no TLS certificate. Requests need its bearer token, which this command never prints. Requests with a missing or wrong token, a rejected `Origin`, or a POST body that isn't JSON are refused; other paths return `404 Not Found`.
+
+The port and token are saved in `.janissary/mcp.json` with mode `0600`. A hand-edited `mcpPort` setting overrides the saved port. If the port is taken or the saved file is broken, Janissary keeps running and prints the reason here and in one notification. Delete `.janissary/mcp.json` and restart to replace a broken file. See [MCP server](/user-documentation/advanced-agents/mcp-server) for the tool, harness launch, and remote behavior.
+
 **Usage**
 
 `mcp`
@@ -25,7 +29,7 @@ reason: <reason>
 **Use cases**
 
 - See whether the local MCP server is running and at which URL.
-- Find out why the server is not running.
+- Find out why the server is not running, including a taken port or a broken saved state file.
 
 **Examples**
 

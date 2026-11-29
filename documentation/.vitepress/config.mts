@@ -135,6 +135,7 @@ export default defineConfig({
             { text: "Autonomous task execution", link: "/user-documentation/advanced-agents/agent-command" },
             { text: "Markdown rendering", link: "/user-documentation/advanced-agents/markdown-rendering" },
             { text: "Agent questions", link: "/user-documentation/advanced-agents/agent-questions" },
+            { text: "MCP server", link: "/user-documentation/advanced-agents/mcp-server" },
           ],
         },
         {
