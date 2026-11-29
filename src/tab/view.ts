@@ -61,6 +61,22 @@ export type BuildTabViewContext = {
   declarationOf?: (pluginId: string) => DeclaredViewFields | undefined;
 };
 
+function projectFileNavigator(
+  tab: Tab,
+  shorten: BuildTabViewContext['shorten'],
+  workspaceOf: BuildTabViewContext['workspaceOf'],
+  reconnectingOf: BuildTabViewContext['reconnectingOf'],
+): TabViewBase['files'] {
+  return tab.files ? {
+    ...tab.files,
+    root: tab.files.remote
+      ? remoteFileNavigatorRoot(tab.files.root, workspaceOf?.(tab.label) ?? '') ?? shorten(tab.files.root)
+      : shorten(tab.files.root),
+    absoluteRoot: tab.files.root,
+    remote: remoteFileNavigatorTarget(tab.files.remote, tab.label, workspaceOf, reconnectingOf),
+  } : undefined;
+}
+
 // Converts one internal Tab into the wire-format TabView sent to the client — the shape the
 // client actually renders, as opposed to Tab's server-side bookkeeping fields.
 export function buildTabView(tab: Tab, {
@@ -108,14 +124,7 @@ export function buildTabView(tab: Tab, {
     ...(revealBlocked !== undefined && { revealBlocked }),
   } : undefined;
   const monitor = tab.monitor;
-  const files = tab.files ? {
-    ...tab.files,
-    root: tab.files.remote
-      ? remoteFileNavigatorRoot(tab.files.root, workspaceOf?.(tab.label) ?? '') ?? shorten(tab.files.root)
-      : shorten(tab.files.root),
-    absoluteRoot: tab.files.root,
-    remote: remoteFileNavigatorTarget(tab.files.remote, tab.label, workspaceOf, reconnectingOf),
-  } : undefined;
+  const files = projectFileNavigator(tab, shorten, workspaceOf, reconnectingOf);
   // Deliberately NOT spreading `tab.editorDraft` here: the transient unsaved buffer is
   // server-only and must never be broadcast back to clients (see editor-live-buffer-sync plan).
   // Same for `tab.pageSnapshot`: the visible-text cache a plugin writes through `snapshotTab` is

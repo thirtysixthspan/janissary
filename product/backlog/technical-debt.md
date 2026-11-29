@@ -7,7 +7,6 @@
 
 ## development
 
-* Reduce the cognitive complexity of `buildTabView()` in `src/tab/view.ts` (line 66), reported at 18 against the allowed 15 in a file scoring 55.93 FTA across 167 lines. The function projects an internal `Tab` record into a wire `TabView` snapshot while computing workspace prefix fallback, remote provisioning state, per-view payload projections (`plugin`, `harness`, `editor`, and `files`), and conditional base fields inline through a series of ternaries and boolean spreads. The view-payload projections or the `remote` status projection can be lifted into local helpers without changing the module's exports. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `buildTabView()` in `src/tab/view.ts`. Severity: **medium**.
 * Reduce the cognitive complexity of `parseChooseCommand()` in `src/question-command.ts` (line 39), reported at 18 against the allowed 15 in a file scoring 50.64 FTA across 106 lines. The function parses `question choose` arguments by checking for an optional leading `--default` pair and then walking the remaining tokens in an indexed loop that branches on `--option`, `--description`, unknown flags, and positional choice labels while mutating the choices array in place. The choice-token loop can be lifted into a local helper without changing the file's exported parser functions. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `parseChooseCommand()` in `src/question-command.ts`. Severity: **low**.
 
 
