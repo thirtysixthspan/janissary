@@ -4,14 +4,13 @@
 
 ## development
 
-* application-config (3/10) — 1 of 21 documented settings is missing from the settings table in `documentation/user-documentation/getting-started/configuration.md`; no fact is wrong. The omitted setting is `mcpPort`, an optional whole number from 1 to 65535 that overrides the port persisted for the local MCP server, takes precedence over the saved port, is never written into the saved state and never added by the missing-key backfill, and is treated as absent when it is zero, fractional, out of range, or not a number. The fix belongs in that table, matching the row style of the other settings. Ground truth is `product/specs/application-config.md`, `product/specs/mcp-server.md`, and `src/mcp/manager.ts`.
-
 ## deferred
 
 ## declined
 
 ## resolved
 
+* application-config — documented in documentation/user-documentation/getting-started/configuration.md (removed 2026-11-29)
 * mcp-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md, help/mcp.md, help/question.md (removed 2026-11-29)
 * agent-questions — documented in documentation/user-documentation/advanced-agents/agent-questions.md (removed 2026-11-29)
 * web-fetch — documented in help/web.md (removed 2026-11-26)
