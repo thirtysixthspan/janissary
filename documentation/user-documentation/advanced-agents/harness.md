@@ -422,7 +422,7 @@ line. Lines a subagent produced carry a `[subagent]` prefix naming it, so its wo
 once it is interleaved with the parent's. The editor shows the file as it exists when you open it, so run the command again after more
 activity to open a newer point-in-time view.
 
-Transcript collection follows the current harness session from when the tab opens. It doesn't import earlier sessions as conversation history. The harness may create its session record only after its first turn, so a transcript isn't always available immediately.
+Transcript collection follows the current harness session from when the tab opens. It doesn't import earlier sessions as conversation history. The harness may create its session record only after its first turn, so a transcript isn't always available immediately. If OpenCode creates its database while Janissary is still looking for the session, Janissary picks up the new database.
 
 The transcript file is created lazily at `.janissary/transcripts/harness/<label>-<timestamp>.txt`
 when the first transcript entry arrives. A harness that produces no transcript leaves no empty file.

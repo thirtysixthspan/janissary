@@ -59,7 +59,8 @@ is read when a harness tab opens, so a change applies to tabs opened after the n
 sweep still runs and still ages out files an earlier session wrote.
 
 A session record is not created the instant a harness starts; the binary writes it on its first turn,
-and the tab keeps looking until it appears. When none can be found, the tab silently keeps its
+and the tab keeps looking until it appears. For OpenCode, this includes a session in a supported
+database that is created while the tab is still looking. When none can be found, the tab silently keeps its
 existing behavior — screen snapshots to monitors, no transcript file — and a single
 `no harness transcript found` line is recorded in the notifications feed for that tab (see
 [[notifications]]), never repeated. The same applies when a harness's storage format is not one this
