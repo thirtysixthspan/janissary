@@ -66,6 +66,48 @@ describe('QuestionPanel', () => {
     });
   });
 
+  it('starts an empty focused draft when one ask question replaces another', async () => {
+    const user = userEvent.setup();
+    const { value, send } = client();
+    const onBeforeRemove = vi.fn();
+    const first: PendingQuestionView = { id: 'question-first', tab: 'build', kind: 'ask', question: 'What port?' };
+    const second = { ...first, id: 'question-second', question: 'What host?' };
+    const { rerender } = render(<QuestionPanel question={first} client={value} onBeforeRemove={onBeforeRemove} />);
+    const dialog = screen.getByRole('dialog');
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), '4321');
+    screen.getByRole('button', { name: 'Cancel' }).focus();
+
+    rerender(<QuestionPanel question={second} client={value} onBeforeRemove={onBeforeRemove} />);
+
+    const nextField = screen.getByRole('textbox', { name: 'Answer' });
+    expect(screen.getByRole('dialog')).toBe(dialog);
+    expect(onBeforeRemove).not.toHaveBeenCalled();
+    expect(nextField).toHaveValue('');
+    expect(nextField).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+
+    await user.keyboard('localhost');
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-second', answer: 'localhost' },
+    });
+  });
+
+  it('preserves the ask draft and focus when a snapshot repeats the same question', async () => {
+    const user = userEvent.setup();
+    const { value } = client();
+    const question: PendingQuestionView = { id: 'question-current', tab: 'build', kind: 'ask', question: 'What port?' };
+    const { rerender } = render(<QuestionPanel question={question} client={value} />);
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), '4321');
+    screen.getByRole('button', { name: 'Cancel' }).focus();
+
+    rerender(<QuestionPanel question={{ ...question }} client={value} />);
+
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('4321');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('sends the cancel marker', async () => {
     const { value, send } = client();
     const question: PendingQuestionView = {

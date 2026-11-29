@@ -62,7 +62,7 @@ All three panel kinds include a **Cancel** button.
 
 ## Keyboard focus
 
-A free-text panel starts with focus on the text field. An approval panel starts with focus on **Cancel**. A choice panel starts with focus on **Submit** when an option is preselected, and on the first option otherwise.
+A new free-text question starts with an empty, focused text field, even when it takes over the visible panel from another question on the same tab. An approval panel starts with focus on **Cancel**. A choice panel starts with focus on **Submit** when an option is preselected, and on the first option otherwise.
 
 In a free-text or approval panel, `Tab` and the right arrow move focus forward through the buttons (each option, or **Submit**, then **Cancel**), wrapping back to the first button at the end. `Shift+Tab` and the left arrow move backward the same way. In the text field, `Shift+Tab` jumps to **Cancel**. If you switch to a tab that already has a pending free-text or approval question, focus jumps straight to that panel's **Cancel** button. A pending `choose` question is the exception: the choice form's own rule applies instead.
 
