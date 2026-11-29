@@ -174,9 +174,11 @@ These event types can produce a notification line:
   is recorded for the failure. It is explicit, has no config toggle, and is recorded even when its
   tab is active. It is also recorded when the failure comes before the launch shell has opened any
   tab, such as a broken state file at startup. It defaults to a desktop banner with the `error` cue.
-- **`transcript-unavailable`** — a harness tab's session record could not be found, so the tab is
-  limited to screen snapshots and has no transcript file (see [[harness-recording]]). The line reads
-  `no harness transcript found` and is recorded once per tab, never repeated.
+- **`transcript-unavailable`** — the tab could not find a session transcript by its deadline or
+  OpenCode's database returned an unrecoverable read error (see [[harness-recording]]). The deadline
+  reports `no harness transcript found`. A fatal read reports
+  `could not read OpenCode session transcript: <reason>` immediately. Either report appears once
+  under the affected tab. Screen snapshots and any earlier transcript remain available.
 - **`ssh-recording-failed`** — an ssh tab's session recording could not be written, so the session is
   no longer being recorded (see [[harness-recording]]). The line reads `ssh recording failed` and is
   recorded once per tab, never repeated. Like the explicit events, it fires even while the ssh tab is

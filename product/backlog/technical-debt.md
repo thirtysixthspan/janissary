@@ -18,17 +18,6 @@
 
 ## deferred
 
-* Give the opencode transcript readers a diagnostic path so a query failure is distinguishable from a session with no new output. — deferred: complexity 6/10, adds a structured-outcome surface threaded through both readers, the source, the tailer, and the notifications path with per-source deduplication.
-
-Existing Debt: Both readers wrap their whole `poll()` in a bare `catch` that returns an empty array, the public source wraps the delegation the same way, and the polling tailer in `src/harness/transcript/tailer.ts` catches again and simply stops, so a locked database, a missing column, or a malformed row is indistinguishable from a quiet session. Severity: 4/10
-
-Existing Risk: 4/10 - When opencode changes its schema again, harness tabs silently lose their transcripts and wait the full resolution deadline before showing a generic no-transcript line, with nothing naming the reader or query that failed.
-
-Proposal Risk: 2/10 - Failures reach the notifications path with the underlying error text, but a source that reports on every poll would spam the feed, so reporting must stay deduplicated per source instance.
-
-Proposal: In `src/harness/transcript/opencode.ts` and `src/harness/transcript/opencode-v2.ts`, narrow the bare catches to the operations that legitimately fail transiently — opening a database that does not exist yet and `busy` or `locked` query errors — and return a structured outcome carrying an optional error instead of `[]` for every failure. Thread that outcome through `TranscriptSource` in `src/harness/transcript/source.ts` to `HarnessTranscriptTailer` in `src/harness/transcript/tailer.ts`, which already has a one-shot `onUnavailable` notification for the resolution deadline: reuse that path to report the first real query failure immediately with the harness label and the error text from `src/error-text.ts`, and stop polling only for a fatal error. Keep the current behavior of never throwing into a tab and of falling back to screen snapshots. `src/harness/transcript/opencode.test.ts` already asserts that a missing database stays unresolved and emits nothing; keep that case and add a writable database with a deliberately broken `session_message` schema to assert one diagnostic is reported and the source stays unresolved.
-
-
 * Retire the ambiguous `promptAcp` capability and make the ACP command gate use `promptAcpResult`. — deferred: complexity 6/10, retires a published v3 capability and needs a deprecation-window and backward-compatibility decision across the contract union and table, two manifests, the ACP gate, and six pinned test suites.
 
 Existing Debt: `promptAcp` and `promptAcpResult` both live in `src/plugins/api.ts`, `src/plugins/api-capabilities.ts`, and the launcher and shell manifests, but no production plugin calls `promptAcp` — the launcher summarizer uses `promptAcpResult` — while `src/acp/availability.ts` still decides whether `ask`, `tell`, and `subagent` are available by looking for the old capability name. Severity: 5/10

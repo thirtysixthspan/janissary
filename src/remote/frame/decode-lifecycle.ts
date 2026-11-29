@@ -177,8 +177,13 @@ export function decodeExit(record: Record<string, unknown>): DecodeResult {
 }
 
 export function decodeTranscript(record: Record<string, unknown>): DecodeResult {
-  if (!Array.isArray(record.blocks) || record.blocks.some((block) => typeof block !== 'string')) {
+  if (!Array.isArray(record.blocks) || record.blocks.some((block) => typeof block !== 'string')
+    || (record.error !== undefined && typeof record.error !== 'string')) {
     return malformed('transcript');
   }
-  return { type: 'transcript', blocks: record.blocks.map((block) => Buffer.from(block, 'base64').toString('utf8')) };
+  return {
+    type: 'transcript',
+    blocks: record.blocks.map((block) => Buffer.from(block, 'base64').toString('utf8')),
+    ...(typeof record.error === 'string' && { error: record.error }),
+  };
 }

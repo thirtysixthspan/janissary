@@ -110,6 +110,27 @@ describe('HarnessTranscriptTailer', () => {
     tailer.dispose();
   });
 
+  it('reports a fatal read once, stops polling, and retains the blocks it received', () => {
+    const onUnavailable = vi.fn();
+    const dispose = vi.fn();
+    const poll = vi.fn<TranscriptSource['poll']>()
+      .mockReturnValueOnce(['already read'])
+      .mockReturnValue({ error: 'no such column: data', blocks: ['last buffered entry'] });
+    const tailer = new HarnessTranscriptTailer('opencode', { poll, resolved: () => true, dispose }, onUnavailable, false);
+
+    vi.advanceTimersByTime(POLL_MS);
+    expect(onUnavailable).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(POLL_MS);
+    expect(onUnavailable).toHaveBeenCalledExactlyOnceWith('no such column: data');
+    expect(tailer.entriesAfter(0)).toEqual(['already read', 'last buffered entry']);
+
+    vi.advanceTimersByTime(DEADLINE_MS * 2);
+    tailer.dispose();
+    expect(poll).toHaveBeenCalledTimes(2);
+    expect(dispose).toHaveBeenCalledOnce();
+    expect(onUnavailable).toHaveBeenCalledOnce();
+  });
+
   it('stops polling and closes the stream on dispose', () => {
     const poll = vi.fn(() => ['user: hello']);
     const tailer = new HarnessTranscriptTailer('claude', { poll, resolved: () => true }, vi.fn(), true);

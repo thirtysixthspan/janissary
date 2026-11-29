@@ -1,7 +1,10 @@
+import { statSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import { errorFirstLine } from '../../error-text.js';
 import { asNumber, asString } from './json.js';
 import { discoverDescendants, placeholders, query } from './opencode-db.js';
 import { withSource } from './render.js';
+import type { TranscriptPollResult } from './source.js';
 
 export type OpencodeLayout = {
   sessionTable: 'session' | 'session_v2';
@@ -10,34 +13,66 @@ export type OpencodeLayout = {
   renderMessage: (database: DatabaseSync, row: Record<string, unknown>, id: string) => string[];
 };
 
+const SQLITE_BUSY = 5;
+const SQLITE_LOCKED = 6;
+const SQLITE_PRIMARY_CODE_MASK = 0xFF;
+
+function isContended(error: unknown): boolean {
+  if (!(error instanceof Error) || !('errcode' in error) || typeof error.errcode !== 'number') return false;
+  const code = error.errcode & SQLITE_PRIMARY_CODE_MASK;
+  return code === SQLITE_BUSY || code === SQLITE_LOCKED;
+}
+
 export class OpencodePoller {
   private database: DatabaseSync | undefined;
   private layout: OpencodeLayout | undefined;
   private readonly sessions: string[] = [];
   private position = { time: 0, id: '' };
+  private readable = false;
+  private failure: { error: string } | undefined;
+  private disposed = false;
 
   constructor(
     private readonly databaseFile: string,
     private readonly cwd: string,
     private readonly spawnedAt: number,
-    private readonly selectLayout: (database: DatabaseSync) => OpencodeLayout,
+    private readonly selectLayout: (database: DatabaseSync) => OpencodeLayout | undefined,
   ) {}
 
   resolved(): boolean {
-    return this.sessions.length > 0;
+    return this.readable;
   }
 
-  poll(): string[] {
+  poll(): TranscriptPollResult {
+    if (this.failure) return this.failure;
+    if (this.disposed) return [];
     try {
-      const database = this.database ??= new DatabaseSync(this.databaseFile, { readOnly: true });
+      const database = this.database ??= this.openDatabase();
+      if (!database) return [];
       const layout = this.layout ??= this.selectLayout(database);
-      if (!this.resolved()) this.resolve(database, layout.sessionTable);
-      if (!this.resolved()) return [];
+      if (!layout) return [];
+      if (this.sessions.length === 0) this.resolve(database, layout.sessionTable);
+      if (this.sessions.length === 0) return [];
       discoverDescendants(database, layout.sessionTable, this.sessions);
-      return this.readMessages(database, layout);
-    } catch {
-      return [];
+      const blocks = this.readMessages(database, layout);
+      this.readable = true;
+      return blocks;
+    } catch (error) {
+      if (isContended(error)) return [];
+      this.failure = { error: errorFirstLine(error) };
+      return this.failure;
     }
+  }
+
+  dispose(): void {
+    this.disposed = true;
+    this.database?.close();
+    this.database = undefined;
+  }
+
+  private openDatabase(): DatabaseSync | undefined {
+    if (statSync(this.databaseFile, { throwIfNoEntry: false }) === undefined) return undefined;
+    return new DatabaseSync(this.databaseFile, { readOnly: true });
   }
 
   // Resolve the newest top-level session in the tab directory since launch. Child sessions may
@@ -64,13 +99,15 @@ export class OpencodePoller {
       [...this.sessions, this.position.time, this.position.time, this.position.id],
     );
     const blocks: string[] = [];
+    let position = this.position;
     for (const row of rows) {
       const id = asString(row.id) ?? '';
-      this.position = { time: asNumber(row.time_created) ?? this.position.time, id };
+      position = { time: asNumber(row.time_created) ?? position.time, id };
       const session = asString(row.session_id) ?? '';
       const label = session === this.sessions[0] ? undefined : `subagent ${session}`;
       for (const block of layout.renderMessage(database, row, id)) blocks.push(withSource(label, block));
     }
+    this.position = position;
     return blocks;
   }
 }

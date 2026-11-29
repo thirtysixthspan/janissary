@@ -28,6 +28,21 @@ describe('ReplayHistory', () => {
     expect(history.frames(true)).toEqual([{ type: 'transcript', blocks: ['earlier', 'later'] }]);
   });
 
+  it('restores the transcript error alongside saved blocks when rebuilding tabs', () => {
+    const history = new ReplayHistory();
+    const failure = { type: 'transcript' as const, blocks: [], error: 'no such column: data' };
+    history.record(failure);
+    expect(history.frames(true)).toEqual([failure]);
+
+    history.clear();
+    history.record({ type: 'transcript', blocks: ['earlier'] });
+    history.record(failure);
+    expect(history.frames(false)).toEqual([]);
+    expect(history.frames(true)).toEqual([{ ...failure, blocks: ['earlier'] }]);
+    history.clear();
+    expect(history.frames(true)).toEqual([]);
+  });
+
   it('bounds history and keeps the newest part of an oversized terminal chunk', () => {
     const history = new ReplayHistory();
     history.record({ type: 'output', id: 'pty', data: 'old'.repeat(REPLAY_HISTORY_CHARS) + 'latest' });

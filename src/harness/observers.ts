@@ -67,7 +67,7 @@ export function harnessRuntime(options: HarnessObserverOptions): HarnessRuntime 
   const workspaceDir = managers.tab.tabs.find((tab) => tab.label === label)?.workspaceDir;
   const source = channel ? managers.remote.transcriptSource(label) : createTranscriptSource(name, cwd, Date.now(), workspaceDir);
   const tailer = source
-    ? new HarnessTranscriptTailer(label, source, () => { notify(managers, 'transcript-unavailable', label); }, getConfig().logEnabled)
+    ? new HarnessTranscriptTailer(label, source, (error) => { notify(managers, 'transcript-unavailable', label, error); }, getConfig().logEnabled)
     : undefined;
   return new HarnessRuntime(reader, recorder, tailer, capture?.autoApprover, capture?.autoResumer, options.browser);
 }

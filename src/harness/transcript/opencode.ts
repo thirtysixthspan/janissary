@@ -6,7 +6,7 @@ import { asString } from './json.js';
 import { hasColumn, jsonRecord, partRecord, query } from './opencode-db.js';
 import { OpencodePoller, type OpencodeLayout } from './opencode-poll.js';
 import { opencodeV2Layout } from './opencode-v2.js';
-import type { TranscriptSource } from './source.js';
+import type { TranscriptPollResult, TranscriptSource } from './source.js';
 
 // OpenCode stores sessions in SQLite. Content moved from flat columns into a JSON document before
 // 2.0 replaced the tables. The layout is selected only when the database can be opened.
@@ -26,13 +26,19 @@ export class OpencodeTranscriptSource implements TranscriptSource {
     return this.poller.resolved();
   }
 
-  poll(): string[] {
+  poll(): TranscriptPollResult {
     return this.poller.poll();
+  }
+
+  dispose(): void {
+    this.poller.dispose();
   }
 }
 
-function selectLayout(database: DatabaseSync): OpencodeLayout {
+function selectLayout(database: DatabaseSync): OpencodeLayout | undefined {
   if (hasColumn(database, 'session_v2', 'id')) return opencodeV2Layout(database);
+  const tables = query(database, "SELECT name FROM sqlite_schema WHERE type = 'table' LIMIT 1", []);
+  if (tables.length === 0) return undefined;
   const messageData = hasColumn(database, 'message', 'data');
   const partData = hasColumn(database, 'part', 'data');
   return {

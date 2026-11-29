@@ -74,7 +74,9 @@ export function notificationText(event: NotificationEventType, tabLabel: string,
     case 'remote-refused': { return detail ?? ''; }
     case 'question': { return `Question from ${tabLabel}`; }
     case 'question-withdrawn': { return `Question from ${tabLabel} withdrawn`; }
-    case 'transcript-unavailable': { return 'no harness transcript found'; }
+    case 'transcript-unavailable': {
+      return detail === undefined ? 'no harness transcript found' : `could not read OpenCode session transcript: ${detail}`;
+    }
     case 'ssh-recording-failed': { return 'ssh recording failed'; }
     case 'harness-recording-failed': { return 'harness recording failed'; }
     case 'shell-recording-failed': { return 'shell recording failed'; }
