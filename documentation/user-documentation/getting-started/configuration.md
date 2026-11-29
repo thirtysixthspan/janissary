@@ -37,6 +37,7 @@ Keep only the settings you want to change. Any setting you leave out uses its de
 | `syncPaths` | `["product/backlog/", "product/plans/"]` | Project paths eligible for automatic GitHub syncing. See [Git-synced files](/user-documentation/tab-types/editor-git-sync). |
 | `externalViewers` | `{ "video": "QuickTime Player" }` | macOS application names used by external file viewers. An empty or missing entry uses the operating system's default. Setting this map replaces the defaults. See [Opening files and pages](/user-documentation/tab-types/opening-files#opening-outside-the-app-open-external). |
 | `pluginSettings` | `{}` | Preferences saved by tab plugins. Each plugin owns its entry; the search tab stores its three search toggles here, as `{ "search": { "regex": false, "matchCase": false, "wholeWord": false } }`. |
+| `mcpPort` | *(absent)* | Port override for the local MCP server, set in `.janissary/config.json`. A whole number from 1 to 65535 takes precedence over the port saved in `.janissary/mcp.json` and is never saved itself; removing the key returns the server to its saved port. Zero, fractional, out-of-range, and non-number values are treated as absent, and the key is not added to your config automatically. See [MCP server](/user-documentation/advanced-agents/mcp-server). |
 
 ## Notification settings
 
