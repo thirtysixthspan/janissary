@@ -45,22 +45,13 @@ function words(input: string): string[] | undefined {
   return input.slice(end).trim() ? undefined : tokens;
 }
 
-function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: string } {
-  const question = tokens[2];
-  if (question === undefined) return { error: QUESTION_USAGE };
+function parseOptionTail(tokens: string[], start: number): QuestionChoice[] | undefined {
   const choices: QuestionChoice[] = [];
-  let defaultOption: string | undefined;
-  let index = 3;
-  if (tokens[index]?.toLowerCase() === '--default') {
-    defaultOption = tokens[index + 1];
-    if (defaultOption === undefined) return { error: QUESTION_USAGE };
-    index += 2;
-  }
-  for (; index < tokens.length; index++) {
+  for (let index = start; index < tokens.length; index++) {
     const token = tokens[index];
     if (token.toLowerCase() === '--option') {
       const label = tokens[++index];
-      if (label === undefined) return { error: QUESTION_USAGE };
+      if (label === undefined) return undefined;
       choices.push({ label });
       continue;
     }
@@ -68,14 +59,29 @@ function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: s
       const description = tokens[++index];
       const last = choices.at(-1);
       if (description === undefined || last === undefined || last.description !== undefined) {
-        return { error: QUESTION_USAGE };
+        return undefined;
       }
       last.description = description;
       continue;
     }
-    if (token.startsWith('--')) return { error: QUESTION_USAGE };
+    if (token.startsWith('--')) return undefined;
     choices.push({ label: token });
   }
+  return choices;
+}
+
+function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: string } {
+  const question = tokens[2];
+  if (question === undefined) return { error: QUESTION_USAGE };
+  let defaultOption: string | undefined;
+  let index = 3;
+  if (tokens[index]?.toLowerCase() === '--default') {
+    defaultOption = tokens[index + 1];
+    if (defaultOption === undefined) return { error: QUESTION_USAGE };
+    index += 2;
+  }
+  const choices = parseOptionTail(tokens, index);
+  if (choices === undefined) return { error: QUESTION_USAGE };
   const result = validateChoiceRequest(question, choices, defaultOption);
   if (!result) return { error: QUESTION_USAGE };
   return { kind: 'choose', ...result };
@@ -84,7 +90,6 @@ function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: s
 function parsePickCommand(tokens: string[]): ParsedPickQuestion | { error: string } {
   const question = tokens[2];
   if (question === undefined) return { error: QUESTION_USAGE };
-  const choices: QuestionChoice[] = [];
   const defaultOptions: string[] = [];
   let max: number | undefined;
   let index = 3;
@@ -105,26 +110,8 @@ function parsePickCommand(tokens: string[]): ParsedPickQuestion | { error: strin
     }
     break;
   }
-  for (; index < tokens.length; index++) {
-    const token = tokens[index];
-    if (token.toLowerCase() === '--option') {
-      const label = tokens[++index];
-      if (label === undefined) return { error: QUESTION_USAGE };
-      choices.push({ label });
-      continue;
-    }
-    if (token.toLowerCase() === '--description') {
-      const description = tokens[++index];
-      const last = choices.at(-1);
-      if (description === undefined || last === undefined || last.description !== undefined) {
-        return { error: QUESTION_USAGE };
-      }
-      last.description = description;
-      continue;
-    }
-    if (token.startsWith('--')) return { error: QUESTION_USAGE };
-    choices.push({ label: token });
-  }
+  const choices = parseOptionTail(tokens, index);
+  if (choices === undefined) return { error: QUESTION_USAGE };
   const result = validatePickRequest(question, choices, defaultOptions, max);
   if (!result) return { error: QUESTION_USAGE };
   return { kind: 'pick', ...result };

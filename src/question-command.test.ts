@@ -189,6 +189,28 @@ describe('question pick parsing', () => {
   });
 });
 
+describe('shared option-tail parsing', () => {
+  it('parses the same option tail identically for choose and pick', () => {
+    const tail = '--option --default --description "Flag label" stable --description "Stable release" beta';
+    const choices = [
+      { label: '--default', description: 'Flag label' },
+      { label: 'stable', description: 'Stable release' },
+      { label: 'beta' },
+    ];
+
+    expect(parseQuestionCommand(`question choose "Release?" ${tail}`)).toEqual({
+      kind: 'choose',
+      question: 'Release?',
+      choices,
+    });
+    expect(parseQuestionCommand(`question pick "Release?" ${tail}`)).toEqual({
+      kind: 'pick',
+      question: 'Release?',
+      choices,
+    });
+  });
+});
+
 describe('extractQuestionCommand', () => {
   it('extracts a question command from the final agent reply line', () => {
     expect(extractQuestionCommand([
