@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Correct the choice arrow-navigation verification step to open without a default
-
-Existing Issue: Plan Verification step 4 tells the reviewer to arrow down into the alternative radio after issuing the defaulted `question choose` command, but focus starts on Submit, so ArrowDown never reaches the radio group. Severity: 4/10
-
-Existing Risk: 5/10 - A reviewer following that step reports a false focus bug, while the arrow behaviour it means to check is never actually exercised.
-
-Proposal Risk: 2/10 - Opening without a default starts focus on the first radio, which is the delivered focus rule, so the corrected step exercises arrow navigation from the control that owns it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2257 "Correct the choice arrow-navigation verification step to open without a default". Reproduce the failing step from `product/plans/complete/single-select-multiple-choice-question.md` Verification item 4: "Issue it again. Arrow down to the “Type your own answer” radio and confirm focus stays in the group. Press Space and confirm focus moves to the field. Type `  nightly  `, then submit, and verify the result is `nightly`." It follows Verification item 3, which issues `question choose "Release?" --default stable stable --description "Stable release" beta`. With that command, `document.activeElement` is the `Submit` button on open and stays there after ArrowDown (confirmed twice, including a fresh-app rerun); with `question choose "Release?" stable beta` (no default), the first radio is focused, ArrowDown moves focus to the `beta` radio and keeps it in the group, Space on the "Type your own answer" radio moves focus to its text field, and submitting returns `nightly`. The app is behaving as `web/src/shared/questions/ChoiceQuestionForm.tsx`'s mount focus effect and main plan UI design 3 ("On opening, focus the first choice if there is no default; otherwise focus Submit") promise; the step is wrong. Correct the description's How to verify step to read: "Issue `question choose "Release?" stable beta` with no default and confirm the first choice radio is focused. Press ArrowDown and confirm focus moves to the `beta` radio and stays in the radio group. Press Space on the `Type your own answer` radio and confirm focus moves to its text field. Type `nightly`, submit, and verify the result is `nightly`." Anchor the correction to the mount focus effect in `web/src/shared/questions/ChoiceQuestionForm.tsx` and UI design 3 of the main plan.
