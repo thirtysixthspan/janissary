@@ -54,6 +54,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   return (
     <div
       className="question-panel-layer"
+      data-doc-shot="question-panel"
       ref={layerRef}
       style={{ gridColumn: pane === 'right' ? 2 : 1, gridRow: 2, pointerEvents: 'none' }}
     >

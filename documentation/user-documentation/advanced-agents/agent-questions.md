@@ -7,20 +7,44 @@ An agent can pause what it's doing and ask you something, then wait for your ans
 ```
 question ask "Deploy to staging first?"
 question approve "Keep the existing config?" yes no
+question choose "Choose a release" --default stable stable --description "Stable release" beta
 ```
 
-`question ask "<question>"` opens a panel with a text field, for a free-text answer. `question approve "<question>" <option> [<option> …]` opens a panel with one button per option, for a single choice. Quote the question; quote any option that contains spaces too.
+`question ask "<question>"` opens a panel with a text field, for a free-text answer. `question approve "<question>" <option> [<option> …]` opens a panel with one button per option, for a single choice. `question choose "<question>" [--default <label>] <option> [--description <text>] ...` opens a panel with one radio per option, a short description under any option that has one, and a field for your own answer. Quote the question; quote any option or description that contains spaces too.
 
-When an agent puts one of these commands inside a final fenced block whose info string is exactly `janissary`, Janissary opens the panel and holds the agent's turn until you answer. The fenced block stays in the visible reply with the rest of the agent's words. Your answer comes back to the agent as the result of that command. A malformed command — missing quotes, no options for `approve` — returns usage text instead of opening a panel:
+When an agent puts one of these commands inside a final fenced block whose info string is exactly `janissary`, Janissary opens the panel and holds the agent's turn until you answer. The fenced block stays in the visible reply with the rest of the agent's words. Your answer comes back to the agent as the result of that command. A malformed command, such as missing quotes or no options for `approve`, returns usage text instead of opening a panel:
 
 ```
 Usage: question ask "<question>"
        question approve "<question>" <option> [<option> …]
+       question choose "<question>" [--default <label>] <option> [--description <text>] ...
 ```
 
-A bare `question ask` or `question approve` line at the end of a reply is prose, not a command. It ends the turn without opening a panel.
+A bare `question ask`, `question approve`, or `question choose` line at the end of a reply is prose, not a command. It ends the turn without opening a panel.
 
 The labelled block must hold exactly one `question` command. Zero or more than one command in the block draws the shared correction instead of ending the turn.
+
+## Choose from described options
+
+`question choose` asks for one selection from a list. Put `--default` right after the question to preselect an option by its exact label:
+
+```
+question choose "Choose a release" --default stable stable --description "Stable release" beta
+```
+
+`--description` attaches to the option just before it. Repeat it to describe different options, but don't use two for the same option. If a label starts with `--`, introduce it with `--option` because quoting a flag doesn't escape it:
+
+```
+question choose "Pick a mode" --option --verbose fast
+```
+
+A malformed `question choose` returns the usage text above and opens no panel. That covers a repeated `--default`, a flag with no value, an unknown flag, a `--description` with no option before it or a second one for the same option, a default that isn't one of the labels, and two options with the same label.
+
+## The choice panel
+
+A choice panel shows one radio per option, with a short description under any option that has one, plus a **Type your own answer** field. The default option is preselected when the caller set one, and the first option is selected otherwise. **Submit** stays disabled until an option is selected or you type an answer. The answer you type is trimmed before it goes back to the agent.
+
+If you switch to another tab and back, a half-made choice and any typed text are cleared.
 
 ## Where the panel appears
 
@@ -34,17 +58,21 @@ Switch to a different entry in the sidebar and the old body's question disappear
 
 Your answer and **Cancel** always go to the tab and question that asked, not to whichever tab is in the centre.
 
-Both kinds of panel — text field and option buttons — include a **Cancel** button.
+All three panel kinds include a **Cancel** button.
 
 ## Keyboard focus
 
-A free-text panel starts with focus on the text field. An approval panel starts with focus on **Cancel**. `Tab` and the right arrow move focus forward through the panel's buttons (each option, or **Submit**, then **Cancel**), wrapping back to the first button at the end; `Shift+Tab` and the left arrow move backward the same way. In the text field, `Shift+Tab` jumps to **Cancel**. If you switch to a tab that already has a pending question, focus jumps straight to that panel's **Cancel** button, whichever kind it is.
+A free-text panel starts with focus on the text field. An approval panel starts with focus on **Cancel**. A choice panel starts with focus on **Submit** when an option is preselected, and on the first option otherwise.
+
+In a free-text or approval panel, `Tab` and the right arrow move focus forward through the buttons (each option, or **Submit**, then **Cancel**), wrapping back to the first button at the end. `Shift+Tab` and the left arrow move backward the same way. In the text field, `Shift+Tab` jumps to **Cancel**. If you switch to a tab that already has a pending free-text or approval question, focus jumps straight to that panel's **Cancel** button. A pending `choose` question is the exception: the choice form's own rule applies instead.
+
+In a choice panel, `Tab` and `Shift+Tab` wrap among the radios, the typed-answer field, **Submit** when it's enabled, and **Cancel**. Arrow keys move and select radios while focus stays in the radio group. `Space` or a click on **Type your own answer** moves focus to its text field, and typing there selects that choice. `Enter` submits a valid answer and does nothing while **Submit** is disabled. `Escape` cancels a question from any of the three panels.
 
 ## One question at a time per tab
 
 A tab can only have one pending question visible. If the same tab asks a second question before the first is answered, the second one waits and only appears once you resolve the first. Different tabs can each have their own pending question at the same time, independent of one another.
 
-Questions live only in memory for the running session — they're not saved, and a new launch doesn't bring back anything that was still pending.
+Questions live only in memory for the running session. They're not saved, and a new launch doesn't bring back anything that was still pending.
 
 ## Notifications
 
