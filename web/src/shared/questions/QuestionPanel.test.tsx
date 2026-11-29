@@ -28,6 +28,20 @@ function chooseQuestion(overrides: Partial<PendingQuestionView> = {}): PendingQu
   };
 }
 
+function pickQuestion(overrides: Partial<PendingQuestionView> = {}): PendingQuestionView {
+  return {
+    id: 'question-pick',
+    tab: 'build',
+    kind: 'pick',
+    question: 'Which sections?',
+    choices: [
+      { label: 'Intro', description: 'The introduction' },
+      { label: 'Conclusion', description: 'The conclusion' },
+    ],
+    ...overrides,
+  };
+}
+
 describe('QuestionPanel', () => {
   it('renders approve options and sends the chosen label', async () => {
     const { value, send } = client();
@@ -853,5 +867,35 @@ describe('QuestionPanel', () => {
 
     expect(screen.getByRole('button', { name: 'Submit' })).toHaveFocus();
     expect(screen.getByRole('radio', { name: 'Second' })).toBeChecked();
+  });
+
+  it('renders pick checkboxes with every default checked and submits the list in declaration order', async () => {
+    const { value, send } = client();
+    render(<QuestionPanel question={pickQuestion({ defaultOptions: ['Conclusion', 'Intro'], max: 2 })} client={value} />);
+
+    expect(screen.getAllByText('Which sections?')).toHaveLength(2);
+    expect(screen.getByRole('checkbox', { name: 'Intro' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Conclusion' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: CUSTOM_ANSWER_LABEL })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    expect(send).toHaveBeenCalledWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-pick', answer: ['Intro', 'Conclusion'] },
+    });
+  });
+
+  it('submits a typed pick alternative as trimmed text rather than a list', async () => {
+    const { value, send } = client();
+    render(<QuestionPanel question={pickQuestion({ max: 2 })} client={value} />);
+
+    await userEvent.click(screen.getByRole('checkbox', { name: CUSTOM_ANSWER_LABEL }));
+    await userEvent.type(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL }), '  other  ');
+    await userEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    expect(send).toHaveBeenCalledWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'question-pick', answer: 'other' },
+    });
   });
 });
