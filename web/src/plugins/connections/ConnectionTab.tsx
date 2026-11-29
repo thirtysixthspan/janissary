@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import type { RecordConnectionRow } from '@shared/plugins/connections/shared';
-import type { TabPluginClientCapabilities } from '../api';
+import { isAgentTerminalStatus, type TabPluginClientCapabilities } from '../api';
+import type { RecordConnectionRow } from './payload';
 import { ConnectionHistory } from './ConnectionHistory';
 import { ConnectionTabMeta } from './ConnectionTabMeta';
 import { useConnectionsController } from './useConnectionsController';
@@ -24,7 +24,7 @@ export function ConnectionTab({ record, capabilities }: {
     window?.hasOlder ?? false, () => controller.loadOlder(record.id), contentKey);
 
   useEffect(() => {
-    recordUpdated(['Closed', 'Completed', 'Failed', 'Partial', 'Terminated'].includes(record.status));
+    recordUpdated(record.status === 'Closed' || isAgentTerminalStatus(record.status));
   }, [record, recordUpdated]);
 
   return (

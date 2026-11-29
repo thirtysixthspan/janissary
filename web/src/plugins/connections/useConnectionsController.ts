@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
-import type { ConnectionRow, LiveConnectionRow, RecordConnectionRow } from '@shared/plugins/connections/shared';
+import type { LiveConnectionRow } from '@shared/plugins/connections/shared';
+import type { ConnectionRow, RecordConnectionRow } from './payload';
 import type { TabPluginClientCapabilities } from '../api';
 
 export function useConnectionsController(capabilities: TabPluginClientCapabilities) {

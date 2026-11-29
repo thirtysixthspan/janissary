@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ReadOnlyTranscript, type AgentRunView, type TabPluginClientCapabilities } from '../api';
+import { isAgentTerminalStatus, ReadOnlyTranscript, type AgentRunView, type TabPluginClientCapabilities } from '../api';
 
 export function AgentMonitor({ run, capabilities }: {
   run?: AgentRunView;
@@ -11,6 +11,7 @@ export function AgentMonitor({ run, capabilities }: {
 
 function RunningMonitor({ run, capabilities }: { run: AgentRunView; capabilities: TabPluginClientCapabilities }) {
   const [error, setError] = useState('');
+  const terminationDisabled = run.status === 'Cleaning up' || isAgentTerminalStatus(run.status);
   const terminate = async () => {
     setError('');
     try {
@@ -23,7 +24,7 @@ function RunningMonitor({ run, capabilities }: { run: AgentRunView; capabilities
     <section className="agent-monitor" aria-label="Agent monitor">
       <header>
         <div><strong>{run.task}</strong><span>{run.command}</span><span>{run.model} · {run.effort}</span><span>{run.host} · {run.workspace}</span></div>
-        <div><b>{run.status}</b><button disabled={['Cleaning up', 'Completed', 'Failed', 'Partial', 'Terminated'].includes(run.status)} onClick={() => { void terminate(); }}>Terminate</button></div>
+        <div><b>{run.status}</b><button disabled={terminationDisabled} onClick={() => { void terminate(); }}>Terminate</button></div>
       </header>
       {error && <p role="alert">{error}</p>}
       <div className="agent-monitor-activity" aria-live="polite">

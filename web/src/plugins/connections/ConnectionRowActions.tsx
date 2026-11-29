@@ -1,7 +1,8 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleXmark, faTrash } from '@fortawesome/free-solid-svg-icons';
-import type { ConnectionRow, LiveConnectionRow, RecordConnectionRow } from '@shared/plugins/connections/shared';
+import type { LiveConnectionRow } from '@shared/plugins/connections/shared';
+import type { ConnectionRow, RecordConnectionRow } from './payload';
 
 // The per-row buttons, icon-only in the trailing actions column the way the sessions table's are,
 // with the verb and the row's title in the accessible label. Close takes the sessions table's close

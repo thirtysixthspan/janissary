@@ -1,5 +1,6 @@
 import type { TabPluginServerCapabilities } from '../api.js';
-import { recordConnectionName, type AcpRole, type ConnectionRow, type LiveConnectionRow, type RecordConnectionRow } from './shared.js';
+import { recordConnectionName, type AcpRole, type LiveConnectionRow } from './shared.js';
+import type { ConnectionRow, RecordConnectionRow } from './payload.js';
 import { connectionsData, type ConnectionTabs } from './tabs.js';
 
 function parsedTarget(text: string): { kind: string; id: string } | undefined {

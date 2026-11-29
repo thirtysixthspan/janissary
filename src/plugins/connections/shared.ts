@@ -3,7 +3,7 @@ export const CONNECTIONS_PAYLOAD_SCHEMA_VERSION = 2;
 export type AcpRole = string;
 
 export type ConnectionKind = 'sqlite' | 'shell' | 'acp' | 'browser' | 'ssh' | 'terminal';
-export type ConnectionStatus = 'Idle' | 'Running' | 'Closed' | 'Completed' | 'Failed' | 'Partial' | 'Terminated';
+type ConnectionStatus<AgentStatus extends string> = typeof recordStatuses[number] | AgentStatus;
 export type ConnectionActivity = {
   kind: 'message' | 'thought' | 'tool' | 'plan' | 'permission';
   text: string;
@@ -46,22 +46,22 @@ type ConnectionRowBase = {
 export type LiveConnectionRow = ConnectionRowBase & {
   type: 'live'; kind: ConnectionKind; display: string; status: 'Open'; permanent?: true;
 };
-export type RecordConnectionRow = ConnectionRowBase & {
+export type RecordConnectionRow<AgentStatus extends string> = ConnectionRowBase & {
   type: 'record'; kind: ConnectionKind | 'agent'; title: string; model: string; role?: AcpRole;
-  status: ConnectionStatus; runId?: string; subagentRole?: string; startedAt: number; updatedAt: number; endedAt?: number; window?: ConnectionWindow;
+  status: ConnectionStatus<AgentStatus>; runId?: string; subagentRole?: string; startedAt: number; updatedAt: number; endedAt?: number; window?: ConnectionWindow;
 };
-export type ConnectionRow = LiveConnectionRow | RecordConnectionRow;
+export type ConnectionRow<AgentStatus extends string> = LiveConnectionRow | RecordConnectionRow<AgentStatus>;
 
-export function recordConnectionName(row: Pick<RecordConnectionRow, 'kind' | 'ownerName' | 'role' | 'subagentRole'>): string {
+export function recordConnectionName(row: Pick<RecordConnectionRow<string>, 'kind' | 'ownerName' | 'role' | 'subagentRole'>): string {
   if (row.kind === 'agent' && row.subagentRole !== undefined) return `subagent:${row.subagentRole}`;
   return row.kind === 'acp' && row.role !== undefined
     ? `acp:${row.role}:${row.ownerName}`
     : `${row.kind}:${row.ownerName}`;
 }
 
-export type ConnectionsPayload =
-  | { kind: 'connection'; record: ConnectionRow }
-  | { kind: 'list'; rows: ConnectionRow[] };
+export type ConnectionsPayload<AgentStatus extends string> =
+  | { kind: 'connection'; record: ConnectionRow<AgentStatus> }
+  | { kind: 'list'; rows: ConnectionRow<AgentStatus>[] };
 
 export type ConnectionsIntent =
   | { intent: 'open' | 'close'; payload: { kind: ConnectionKind; id: string; ownerLabel: string } }
@@ -70,7 +70,8 @@ export type ConnectionsIntent =
   | { intent: 'cancel' | 'close-session' | 'terminate' | 'delete' | 'focus' | 'load-older' | 'open-record-json'; payload: { id: string } };
 
 const kinds = ['sqlite', 'shell', 'acp', 'browser', 'ssh', 'terminal'] as const;
-const statuses = ['Idle', 'Running', 'Closed', 'Completed', 'Failed', 'Partial', 'Terminated'] as const;
+const recordStatuses = ['Idle', 'Running', 'Closed'] as const;
+type AgentStatusGuard<AgentStatus extends string> = (value: unknown) => value is AgentStatus;
 const hasOwn = (value: object, key: string): boolean => Object.hasOwn(value, key);
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -135,7 +136,10 @@ function isAcpRef(value: unknown): boolean {
   return value.scope === 'monitor' && typeof value.name === 'string';
 }
 
-export function isConnectionRow(value: unknown): value is ConnectionRow {
+function validateRow<AgentStatus extends string>(
+  value: unknown,
+  isAgentStatus: AgentStatusGuard<AgentStatus>,
+): value is ConnectionRow<AgentStatus> {
   if (!object(value) || typeof value.id !== 'string' || typeof value.host !== 'string'
     || typeof value.ownerLabel !== 'string'
     || typeof value.ownerName !== 'string' || typeof value.orderingTimestamp !== 'number'
@@ -153,14 +157,18 @@ export function isConnectionRow(value: unknown): value is ConnectionRow {
       ? !hasOwn(value, 'subagentRole') && (!hasOwn(value, 'role') || isAcpRole(value.role))
       : !hasOwn(value, 'role') && optionalNonemptyString(value, 'subagentRole'))
     && typeof value.title === 'string' && typeof value.model === 'string'
-    && statuses.includes(value.status as typeof statuses[number])
+    && (recordStatuses.includes(value.status as typeof recordStatuses[number]) || isAgentStatus(value.status))
     && typeof value.startedAt === 'number' && typeof value.updatedAt === 'number';
 }
 
-export function isConnectionsPayload(value: unknown): value is ConnectionsPayload {
-  if (!object(value)) return false;
-  if (value.kind === 'list') return Array.isArray(value.rows) && value.rows.every(isConnectionRow);
-  return value.kind === 'connection' && isConnectionRow(value.record) && value.record.type === 'record';
+export function createConnectionGuards<AgentStatus extends string>(isAgentStatus: AgentStatusGuard<AgentStatus>) {
+  const isConnectionRow = (value: unknown): value is ConnectionRow<AgentStatus> => validateRow(value, isAgentStatus);
+  const isConnectionsPayload = (value: unknown): value is ConnectionsPayload<AgentStatus> => {
+    if (!object(value)) return false;
+    if (value.kind === 'list') return Array.isArray(value.rows) && value.rows.every(isConnectionRow);
+    return value.kind === 'connection' && isConnectionRow(value.record) && value.record.type === 'record';
+  };
+  return { isConnectionRow, isConnectionsPayload };
 }
 
 export function isKindIdOwnerIntent(value: unknown): value is { kind: ConnectionKind; id: string; ownerLabel: string } {

@@ -322,4 +322,6 @@ The current host requires API 3. It removes the client `useAcpResponse` hook, th
 
 The server API exports `createUntrustedFraming` for prompts that include third-party text. The factory creates a fresh random marker for a session, names the marker in the caller's trust instructions, and copies supplied content verbatim between two marker lines. The [[monitoring]] and [[launcher]] each keep their own marker prefix and instruction wording. This addition requires no capability declaration and is available under API v3.
 
+The server and client APIs export `isAgentTerminalStatus` for the final status shared by the run view and the retained record. It recognizes `Completed`, `Failed`, `Partial`, and `Terminated`. This addition requires no capability declaration and is available under API v3.
+
 Explicit API v1 and v2 declarations are refused before loading behavior. Both frozen fixture implementations are preserved outside production catalogs and loader maps. Their historical declarations are rejected under the real v3 host, while the same representative opener, command, intent, rejection, failure, cleanup, and disposal behavior round-trips when explicitly declared at the current API version in the host test harness.

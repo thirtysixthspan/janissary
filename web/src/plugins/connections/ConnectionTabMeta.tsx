@@ -1,7 +1,8 @@
 import React from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faCircleStop, faCircleXmark, faClipboard, faLocationCrosshairs } from '@fortawesome/free-solid-svg-icons';
-import { recordConnectionName, type RecordConnectionRow } from '@shared/plugins/connections/shared';
+import { recordConnectionName } from '@shared/plugins/connections/shared';
+import type { RecordConnectionRow } from './payload';
 
 // The connection tab's metadata bar: the list row's facts in the list's order, then the model and the
 // started time, with the controls as icons at its right edge. Open record JSON opens the record's

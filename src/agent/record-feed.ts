@@ -1,6 +1,6 @@
 import type { AcpSessionRecords } from '../acp-records/manager.js';
 import type { AcpActivityKind } from '../acp/activity.js';
-import type { AgentOutcome } from './run.js';
+import { terminalStatusFor, type AgentOutcome } from './outcome.js';
 
 type AgentRecordMetadata = { model: string; ownerLabel: string; ownerName: string; taskPath: string; host?: string; subagentRole?: string };
 
@@ -42,7 +42,6 @@ export class AgentRecordFeed {
     const text = outcome === 'terminated' ? (this.subagent ? 'Subagent terminated.' : 'Agent terminated.')
       : response ?? (outcome === 'failed' ? 'Agent failed.' : '');
     this.records.answer(this.id, text);
-    this.records.close(this.id, outcome === 'completed' ? 'Completed' : outcome === 'failed' ? 'Failed'
-      : outcome === 'terminated' ? 'Terminated' : 'Partial');
+    this.records.close(this.id, terminalStatusFor(outcome));
   }
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Managers } from '../managers.js';
-import type { AgentAcpCaller, AgentOutcome, AgentRun } from '../agent/run.js';
+import type { AgentAcpCaller, AgentRun } from '../agent/run.js';
+import type { AgentOutcome } from '../agent/outcome.js';
 import type { AcpDispatchReceipt } from '../acp/response.js';
 import type { TabRuntime } from '../tab/types.js';
 import type { SubagentDelivery, SubagentMessage } from './messages.js';

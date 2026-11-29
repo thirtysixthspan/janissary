@@ -1,6 +1,7 @@
 import type { CommandInvocationContext } from '../commands/types.js';
 import type { Managers } from '../managers.js';
-import type { AgentRun, AgentOutcome } from '../agent/run.js';
+import type { AgentRun } from '../agent/run.js';
+import type { AgentOutcome } from '../agent/outcome.js';
 import type { AcpRoleSettings } from '../acp/ask-role.js';
 import type { RoleEntry } from '../plugins/roles/shared.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';

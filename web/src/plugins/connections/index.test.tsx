@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConnectionsPayload } from '@shared/plugins/connections/shared';
+import type { ConnectionsPayload } from './payload';
 import type { TabPluginClientCapabilities } from '../api';
 import ConnectionsPlugin from './index';
 

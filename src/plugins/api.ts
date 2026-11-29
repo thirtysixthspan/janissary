@@ -443,6 +443,7 @@ export { READ_QUERY } from '../database/query.js';
 // `TAB_PLUGIN_API_VERSION` does not move.
 export { createShellMarkerNonce } from '../shell/zsh-startup/script.js';
 export { createUntrustedFraming } from '../shared/untrusted-framing.js';
+export { isAgentTerminalStatus, type AgentTerminalStatus } from '../agent/outcome.js';
 
 export type TabPluginLoader = () => Promise<TabPluginActivationModule>;
 export type TabPluginLoaders = Readonly<Record<string, TabPluginLoader>>;

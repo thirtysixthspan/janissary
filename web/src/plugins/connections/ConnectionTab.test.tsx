@@ -1,7 +1,8 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ConnectionActivity, RecordConnectionRow } from '@shared/plugins/connections/shared';
+import type { ConnectionActivity } from '@shared/plugins/connections/shared';
+import type { RecordConnectionRow } from './payload';
 import type { TabPluginClientCapabilities } from '../api';
 import { ConnectionTab } from './ConnectionTab';
 

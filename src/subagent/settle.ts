@@ -1,5 +1,6 @@
 import type { Managers } from '../managers.js';
-import type { AgentOutcome, AgentRun } from '../agent/run.js';
+import type { AgentRun } from '../agent/run.js';
+import type { AgentOutcome } from '../agent/outcome.js';
 import { settleAgentRun } from '../agent/settle-run.js';
 import { errorText } from '../error-text.js';
 import type { SubagentExecutionResult } from './execute.js';

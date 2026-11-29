@@ -2,7 +2,8 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ConnectionRow, ConnectionStatus, ConnectionKind } from '@shared/plugins/connections/shared';
+import type { ConnectionKind } from '@shared/plugins/connections/shared';
+import type { ConnectionRow, RecordConnectionRow } from './payload';
 import type { TabPluginClientCapabilities } from '../api';
 import { ConnectionList } from './ConnectionList';
 
@@ -23,7 +24,7 @@ function live(id: string, kind: ConnectionKind, display: string, ownerName = 'Ow
 }
 
 function record(
-  id: string, kind: ConnectionKind | 'agent', status: ConnectionStatus, title = id, subagentRole?: string,
+  id: string, kind: ConnectionKind | 'agent', status: RecordConnectionRow['status'], title = id, subagentRole?: string,
 ): ConnectionRow {
   return {
     type: 'record', id, kind, title, model: 'model', host: 'Local', ownerLabel: 'owner', ownerName: 'Owner',
