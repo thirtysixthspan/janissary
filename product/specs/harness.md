@@ -523,9 +523,10 @@ computed where"). A notification raised while detached queues and appears in the
 on the next attach, timestamped at when it actually happened rather than at reattach time, and is
 otherwise indistinguishable from a live one.
 
-An ACP agent can separately ask the human a free-text question, a multiple-choice question, or a
-single choice from described options with an optional preselected default by issuing a `question ask`,
-`question approve`, or `question choose` command. This human-answer channel is independent of harness
+An ACP agent can separately ask the human a free-text question, a multiple-choice question, a single
+choice from described options with an optional preselected default, or a multi-select of described
+options with optional defaults and a cap by issuing a `question ask`, `question approve`,
+`question choose`, or `question pick` command. This human-answer channel is independent of harness
 auto-approve and does not change how harness permission prompts are recognized or answered. See
 [[agent-questions]].
 
