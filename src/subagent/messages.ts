@@ -1,4 +1,4 @@
-import type { AgentOutcome } from '../agent/run.js';
+import type { AgentOutcome } from '../agent/outcome.js';
 import type { AcpRole } from '../acp/role.js';
 
 export type SubagentStartedMessage = Readonly<{

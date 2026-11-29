@@ -1,5 +1,6 @@
 import type { Managers } from '../managers.js';
-import type { AgentOutcome, AgentRun } from './run.js';
+import type { AgentRun } from './run.js';
+import type { AgentOutcome } from './outcome.js';
 
 function cleanupErrorMessages(error: unknown): string[] {
   const failures = error instanceof AggregateError ? error.errors : [error];

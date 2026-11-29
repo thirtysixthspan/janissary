@@ -8,7 +8,7 @@ import { SCHEDULES_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/schedules/shar
 import { SCRIPTS_PAYLOAD_SCHEMA_VERSION, isScriptsPayload } from '@shared/plugins/scripts/shared';
 import { VIDEO_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/video/shared';
 import { CONVERSATIONS_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/conversations/shared';
-import { CONNECTIONS_PAYLOAD_SCHEMA_VERSION, isConnectionsPayload } from '@shared/plugins/connections/shared';
+import { CONNECTIONS_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/connections/shared';
 import { DIFF_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/diff/shared';
 import { HOSTS_PAYLOAD_SCHEMA_VERSION, isHostsPayload } from '@shared/plugins/hosts/shared';
 import { SQL_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/sql/shared';
@@ -17,6 +17,7 @@ import { SEARCH_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/search/shared';
 import { ROLES_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/roles/shared';
 import { COMMANDS_PAYLOAD_SCHEMA_VERSION, isCommandsPayload } from '@shared/plugins/commands/shared';
 import { clientPluginLoaders, clientPluginRegistry } from './registry';
+import { isConnectionsPayload } from './connections/payload';
 
 // The registry hardcodes each plugin's payload schema version so importing a shared contract cannot
 // pull plugin guards into the entry bundle. That duplication is only safe while something checks it,

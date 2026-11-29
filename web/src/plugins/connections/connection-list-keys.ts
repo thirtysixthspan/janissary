@@ -1,4 +1,4 @@
-import type { ConnectionRow } from '@shared/plugins/connections/shared';
+import type { ConnectionRow } from './payload';
 import { nextListSelection, relativeActivity } from '../api';
 
 export type ConnectionClickConfirmation = { identity: string; order: string };

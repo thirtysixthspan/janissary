@@ -1,5 +1,6 @@
 import React from 'react';
-import type { ConnectionRow, LiveConnectionRow, RecordConnectionRow } from '@shared/plugins/connections/shared';
+import type { LiveConnectionRow } from '@shared/plugins/connections/shared';
+import type { ConnectionRow, RecordConnectionRow } from './payload';
 import { ConnectionRowActions } from './ConnectionRowActions';
 
 // The cells of one connections row, in the two renderings the sessions list uses: the table in the

@@ -1,8 +1,6 @@
 import { isEmptyIntent, isIdIntent, noFileOpener, type TabPluginActivation, type TabPluginServerCapabilities } from '../api.js';
-import {
-  isConnectionsPayload, isKindIdOwnerIntent, type ConnectionKind, type ConnectionRow,
-  type ConnectionsPayload,
-} from './shared.js';
+import { isKindIdOwnerIntent, type ConnectionKind } from './shared.js';
+import { isConnectionsPayload, type ConnectionRow, type ConnectionsPayload } from './payload.js';
 import { runConnectionsCommand } from './command.js';
 import { ConnectionTabs, connectionsData } from './tabs.js';
 

@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { isEmptyIntent, isIdIntent } from '../api.js';
 import { connectionsManifest } from './manifest.js';
 import {
-  CONNECTIONS_PAYLOAD_SCHEMA_VERSION, isConnectionsPayload, isKindIdOwnerIntent,
+  CONNECTIONS_PAYLOAD_SCHEMA_VERSION, isKindIdOwnerIntent,
   recordConnectionName,
 } from './shared.js';
+import { isConnectionsPayload } from './payload.js';
 
 const live = {
   type: 'live', id: 'sqlite:db', kind: 'sqlite', display: 'sqlite:db', host: 'Local', ownerLabel: 'owner', ownerName: 'Owner',
@@ -34,6 +35,16 @@ describe('connections shared contract', () => {
     expect(isConnectionsPayload({ kind: 'list', rows: [live, record] })).toBe(true);
     expect(isConnectionsPayload({ kind: 'connection', record })).toBe(true);
     expect(isConnectionsPayload({ kind: 'connection', record: live })).toBe(false);
+  });
+
+  it.each(['Completed', 'Failed', 'Partial', 'Terminated'])('accepts %s on a retained agent record', (status) => {
+    expect(isConnectionsPayload({ kind: 'connection', record: { ...subagent, status } })).toBe(true);
+  });
+
+  it('rejects a status that is outside the retained record vocabulary', () => {
+    expect(isConnectionsPayload({
+      kind: 'connection', record: { ...subagent, status: 'Cleaning up' },
+    })).toBe(false);
   });
 
   it('accepts an optional string preamble on a record block and rejects a non-string one', () => {

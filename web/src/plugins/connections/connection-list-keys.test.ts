@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ConnectionRow } from '@shared/plugins/connections/shared';
+import type { ConnectionRow } from './payload';
 import {
   connectionActivity,
   connectionClickSelection,

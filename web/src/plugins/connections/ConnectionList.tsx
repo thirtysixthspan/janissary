@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faRotate } from '@fortawesome/free-solid-svg-icons';
-import { recordConnectionName, type ConnectionRow, type RecordConnectionRow } from '@shared/plugins/connections/shared';
+import { recordConnectionName } from '@shared/plugins/connections/shared';
+import type { ConnectionRow, RecordConnectionRow } from './payload';
 import {
   ConfirmDialog,
   PluginActionsHeader,

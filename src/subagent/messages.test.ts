@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { AgentOutcome } from '../agent/run.js';
+import type { AgentOutcome } from '../agent/outcome.js';
 import {
   serializeSubagentMessage,
   subagentCompletionText,

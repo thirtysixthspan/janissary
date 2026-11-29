@@ -1,5 +1,5 @@
 import type { ConnectionsTopicNotification, TabPluginServerCapabilities } from '../api.js';
-import { isConnectionRow, isConnectionsPayload, type ConnectionRow, type ConnectionsPayload } from './shared.js';
+import { isConnectionRow, isConnectionsPayload, type ConnectionRow, type ConnectionsPayload } from './payload.js';
 import { ConnectionRecordTabs } from './record-tabs.js';
 
 export const CONNECTIONS_LIST_KEY = 'connections';

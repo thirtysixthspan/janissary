@@ -1,4 +1,5 @@
 import type { AcpActivityKind } from '../acp/activity.js';
+import type { AgentTerminalStatus } from './outcome.js';
 
 export type AgentLaunch = Readonly<{
   host?: string;
@@ -28,7 +29,7 @@ export type AgentRunView = Readonly<{
   effort: string;
   host: string;
   workspace: string;
-  status: 'Provisioning' | 'Running' | 'Waiting for answer' | 'Cleaning up' | 'Completed' | 'Failed' | 'Partial' | 'Terminated';
+  status: 'Provisioning' | 'Running' | 'Waiting for answer' | 'Cleaning up' | AgentTerminalStatus;
   activity: readonly Readonly<{ id: number; kind: AcpActivityKind; text: string }>[];
   response?: string;
 }>;

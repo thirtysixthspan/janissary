@@ -1,4 +1,5 @@
 import { isAcpActivityKind } from '../acp/activity.js';
+import { isAgentTerminalStatus } from '../agent/outcome.js';
 import { isRecord } from '../value-guards.js';
 import { ACP_RECORD_SCHEMA_VERSION } from './model.js';
 import type { AcpRecord, AcpRecordBlock, AcpRecordEntry, AcpRecordOutcome, AcpRecordSource } from './types.js';
@@ -24,9 +25,7 @@ export function isRecordSource(value: unknown): value is AcpRecordSource {
 }
 
 export function isRecordOutcome(source: AcpRecordSource, value: unknown): value is AcpRecordOutcome {
-  return value === 'Closed'
-    || (source.kind === 'agent' && typeof value === 'string'
-      && ['Completed', 'Failed', 'Partial', 'Terminated'].includes(value));
+  return value === 'Closed' || (source.kind === 'agent' && isAgentTerminalStatus(value));
 }
 
 function timestamp(value: unknown): value is number {

@@ -1,5 +1,6 @@
 import type { ConnectionsTopicNotification, TabPluginServerCapabilities } from '../api.js';
-import { isConnectionRow, recordConnectionName, type ConnectionRow } from './shared.js';
+import { recordConnectionName } from './shared.js';
+import { isConnectionRow, type ConnectionRow } from './payload.js';
 
 type TopicRecord = Extract<ConnectionsTopicNotification['data']['rows'][number], { type: 'record' }>;
 type PluginRecord = Extract<ConnectionRow, { type: 'record' }>;

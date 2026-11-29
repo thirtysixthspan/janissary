@@ -1,5 +1,6 @@
 import type { AcpActivityKind } from '../acp/activity.js';
 import type { AcpRole } from '../acp/role.js';
+import type { AgentTerminalStatus } from '../agent/outcome.js';
 
 type SourceMetadata = {
   model: string;
@@ -14,7 +15,7 @@ export type AcpRecordSource = SourceMetadata & (
   | { kind: 'agent'; runId: string; taskPath: string; subagentRole?: string }
 );
 
-export type AcpRecordOutcome = 'Closed' | 'Completed' | 'Failed' | 'Partial' | 'Terminated';
+export type AcpRecordOutcome = 'Closed' | AgentTerminalStatus;
 
 export type AcpRecordEntry = {
   kind: AcpActivityKind;

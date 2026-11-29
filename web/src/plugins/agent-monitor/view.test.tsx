@@ -33,12 +33,14 @@ describe('agent monitor view', () => {
     expect(screen.getByRole('button', { name: 'Terminate' })).toBeDisabled();
   });
 
-  it('renders a Partial shared terminal projection with termination disabled', () => {
+  it.each(['Completed', 'Failed', 'Partial', 'Terminated'] as const)('renders %s with termination disabled', (status) => {
     const intent = vi.fn(async () => null);
-    render(<AgentMonitor run={{ ...run, status: 'Partial' }} capabilities={capabilities(intent)} />);
+    render(<AgentMonitor run={{ ...run, status }} capabilities={capabilities(intent)} />);
 
-    expect(screen.getByText('Partial')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Terminate' })).toBeDisabled();
+    expect(screen.getByText(status)).toBeInTheDocument();
+    const terminate = screen.getByRole('button', { name: 'Terminate' });
+    expect(terminate).toBeDisabled();
+    fireEvent.click(terminate);
     expect(intent).not.toHaveBeenCalled();
   });
 });
