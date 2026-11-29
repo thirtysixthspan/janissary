@@ -3,12 +3,13 @@ import { commandExample } from './acp/command-example.js';
 import type { QuestionChoice } from './protocol/tab.js';
 import type { QuestionKind } from './protocol.js';
 import type { Questions } from './questions.js';
-import { formatQuestionAnswer, validateChoiceRequest } from './shared/question-choice.js';
+import { formatQuestionAnswer, validateChoiceRequest, validatePickRequest } from './shared/question-choice.js';
 
 export const QUESTION_USAGE = [
   'Usage: question ask "<question>"',
   '       question approve "<question>" <option> [<option> …]',
   '       question choose "<question>" [--default <label>] <option> [--description <text>] ...',
+  '       question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
 ].join('\n');
 
 type ParsedQuestion = {
@@ -22,6 +23,14 @@ type ParsedChooseQuestion = {
   question: string;
   choices: QuestionChoice[];
   defaultOption?: string;
+};
+
+type ParsedPickQuestion = {
+  kind: 'pick';
+  question: string;
+  choices: QuestionChoice[];
+  defaultOptions?: string[];
+  max?: number;
 };
 
 function words(input: string): string[] | undefined {
@@ -72,11 +81,61 @@ function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: s
   return { kind: 'choose', ...result };
 }
 
-export function parseQuestionCommand(input: string): ParsedQuestion | ParsedChooseQuestion | { error: string } {
+function parsePickCommand(tokens: string[]): ParsedPickQuestion | { error: string } {
+  const question = tokens[2];
+  if (question === undefined) return { error: QUESTION_USAGE };
+  const choices: QuestionChoice[] = [];
+  const defaultOptions: string[] = [];
+  let max: number | undefined;
+  let index = 3;
+  for (; index < tokens.length; index++) {
+    const flag = tokens[index].toLowerCase();
+    if (flag === '--max') {
+      if (max !== undefined) return { error: QUESTION_USAGE };
+      const value = tokens[++index];
+      if (value === undefined) return { error: QUESTION_USAGE };
+      max = Number(value);
+      continue;
+    }
+    if (flag === '--default') {
+      const label = tokens[++index];
+      if (label === undefined) return { error: QUESTION_USAGE };
+      defaultOptions.push(label);
+      continue;
+    }
+    break;
+  }
+  for (; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.toLowerCase() === '--option') {
+      const label = tokens[++index];
+      if (label === undefined) return { error: QUESTION_USAGE };
+      choices.push({ label });
+      continue;
+    }
+    if (token.toLowerCase() === '--description') {
+      const description = tokens[++index];
+      const last = choices.at(-1);
+      if (description === undefined || last === undefined || last.description !== undefined) {
+        return { error: QUESTION_USAGE };
+      }
+      last.description = description;
+      continue;
+    }
+    if (token.startsWith('--')) return { error: QUESTION_USAGE };
+    choices.push({ label: token });
+  }
+  const result = validatePickRequest(question, choices, defaultOptions, max);
+  if (!result) return { error: QUESTION_USAGE };
+  return { kind: 'pick', ...result };
+}
+
+export function parseQuestionCommand(input: string): ParsedQuestion | ParsedChooseQuestion | ParsedPickQuestion | { error: string } {
   const tokens = words(input.trim());
   if (!tokens || tokens[0]?.toLowerCase() !== 'question') return { error: QUESTION_USAGE };
   const kind = tokens[1]?.toLowerCase();
   if (kind === 'choose') return parseChooseCommand(tokens);
+  if (kind === 'pick') return parsePickCommand(tokens);
   const question = tokens[2];
   if (kind === 'ask' && tokens.length === 3 && question) return { kind, question };
   if (kind === 'approve' && tokens.length >= 4 && question && tokens.slice(3).every(Boolean)) {
@@ -86,7 +145,7 @@ export function parseQuestionCommand(input: string): ParsedQuestion | ParsedChoo
 }
 
 export function isQuestionCommandLine(line: string): boolean {
-  return /^question\s+(ask|approve|choose)\b/i.test(line);
+  return /^question\s+(ask|approve|choose|pick)\b/i.test(line);
 }
 
 export function extractQuestionCommand(text: string): string | null {
@@ -94,7 +153,7 @@ export function extractQuestionCommand(text: string): string | null {
 }
 
 async function registerQuestion(
-  parsed: ParsedQuestion | ParsedChooseQuestion,
+  parsed: ParsedQuestion | ParsedChooseQuestion | ParsedPickQuestion,
   tab: string,
   questions: Questions,
   signal?: AbortSignal,
@@ -114,13 +173,16 @@ export const QUESTION_PRIMER = [
   '  question ask "<question>"',
   '  question approve "<question>" <option> [<option> ...]',
   '  question choose "<question>" [--default <label>] <option> [--description <text>] ...',
+  '  question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
   'Quote the question and any option containing spaces. To ask the human, put exactly one',
   '`question` command inside a final fenced block whose info string is exactly `janissary`,',
   'without a `janissary` prefix; prose may follow the block. The host waits for the human and',
-  'returns the answer to you. A cancelled question returns `Question cancelled.`. When the task is',
-  'done, reply with the final answer and NO trailing command.',
+  'returns the answer to you. A `pick` answer that is a JSON list is the checked labels.',
+  'A cancelled question returns `Question cancelled.`. When the task is done,',
+  'reply with the final answer and NO trailing command.',
   'Examples:',
   commandExample('question ask "Is the build green?"'),
   commandExample('question approve "Deploy to production?" yes no'),
   commandExample('question choose "Release?" --default stable stable --description "Stable release" beta'),
+  commandExample('question pick "Which sections?" --max 2 --default Intro Intro Body --description "Main text" Conclusion'),
 ].join('\n');

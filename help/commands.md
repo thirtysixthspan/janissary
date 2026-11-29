@@ -102,6 +102,7 @@
 | `question approve` | `question approve "<question>" <option> …` opens an option-button panel |
 | `question ask` | `question ask "<question>"` opens a free-text answer panel |
 | `question choose` | `question choose "<question>" [--default <label>] <option> [--description <text>] ...` opens a single-select panel with optional descriptions and a default |
+| `question pick` | `question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...` opens a multi-select checkbox panel with optional descriptions, defaults, and a cap |
 | `queue` | Queue a command for a shell or another tab supporting queues (`queue <tab> <command>`); bare `queue` opens the interactive queue picker (Ctrl+E) |
 | `quit` | Exit the application (asks for confirmation); Cancel returns focus to the command bar that submitted it. `/quit` is equivalent |
 | `rename` | Rename the current tab's display name (`rename <name>`); bare `rename` clears the alias; in an editor tab, renames the file |
