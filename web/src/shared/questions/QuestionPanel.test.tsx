@@ -246,7 +246,7 @@ describe('QuestionPanel', () => {
     }
   });
 
-  it('scrolls the whole panel when a long question leaves no room beside few choices', () => {
+  it('keeps a long question fitted when its body has room to scroll', () => {
     const observers: ResizeObserverCallback[] = [];
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: ResizeObserverCallback) { observers.push(callback); }
@@ -287,8 +287,8 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '296px', height: '491px', overflowY: 'auto' });
-      expect(panel).toHaveClass('question-panel--overflow');
+      expect(panel).toHaveStyle({ width: '207.2px', height: '343.7px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
       expect(within(body).getAllByText(questionText)).toHaveLength(2);
       expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
       expect(screen.getByRole('radio', { name: 'beta' })).toBeInTheDocument();
@@ -388,6 +388,49 @@ describe('QuestionPanel', () => {
 
       expect(panel).toHaveStyle({ width: '200px', height: '100px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps the panel fitted when its content fits well below the layer size', () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = {
+        id: 'question-fit-small', tab: 'build', kind: 'ask', question: 'What port?',
+      };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const title = container.querySelector<HTMLElement>('.modal-title')!;
+      const content = container.querySelector<HTMLElement>('.question-panel-content')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 1000 },
+        clientHeight: { configurable: true, value: 600 },
+      });
+      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
+      Object.defineProperties(content, { offsetHeight: { configurable: true, value: 180 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 40 } });
+      Object.defineProperties(panel, {
+        scrollHeight: { configurable: true, value: 240 },
+        offsetHeight: { configurable: true, value: 240 },
+      });
+      Object.defineProperties(body, { scrollHeight: { configurable: true, value: 160 } });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '400px', height: '240px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
+      expect(body).toContainElement(screen.getByText('What port?'));
     } finally {
       vi.unstubAllGlobals();
     }
