@@ -2,8 +2,6 @@
 
 ## ready
 
-* Let one question call ask several questions at once. The question manager currently holds one pending question per tab with a queue, and both the `question` command and the Janissary question tool accept a single question (`src/questions.ts`, `src/question-command.ts`, `web/src/shared/questions/QuestionPanel.tsx`, `product/specs/agent-questions.md`). Accept an array of questions per call, each with a short header, its own kind and options, and its own id, so the panel presents them as one grouped form and returns one consolidated, id-correlated result, with Cancel and per-tab queueing still working. Include the command and tool syntax, primer, protocol, panel UI, role/command inventory, and spec in this item so batching functions end to end. Estimated complexity is high because grouping changes answer correlation, cancellation, and focus handling across tabs.
-
 ## development
 
 * Persist the orchestrator's recorded state to a file. build-a-complex-feature.md Step 6.2 asks the orchestrator to keep the full text of every backlog entry and the head SHA in context before repairs. Across dozens of fresh subagents that is fragile. Have the task write them to ./temp/ (entry text, head SHA, classification) and read from there.
