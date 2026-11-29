@@ -23,13 +23,21 @@ export class RemoteTranscriptFollow {
     if (!source) return;
     this.source = source;
     this.timer = setInterval(() => {
-      const blocks = source.poll();
-      if (blocks.length > 0) this.emit({ type: 'transcript', blocks });
+      const result = source.poll();
+      if (!Array.isArray(result)) {
+        this.dispose();
+        this.emit({ type: 'transcript', blocks: result.blocks ?? [], error: result.error });
+      } else if (result.length > 0) {
+        this.emit({ type: 'transcript', blocks: result });
+      }
     }, TRANSCRIPT_POLL_MS);
     this.timer.unref();
   }
 
   dispose(): void {
-    if (this.timer) clearInterval(this.timer);
+    if (!this.timer) return;
+    clearInterval(this.timer);
+    this.timer = undefined;
+    this.source?.dispose?.();
   }
 }

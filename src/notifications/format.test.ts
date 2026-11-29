@@ -106,6 +106,11 @@ describe('notificationText', () => {
     expect(notificationText(event, 'claude')).toBe(text);
   });
 
+  it('names the OpenCode reader and its error for a failed transcript', () => {
+    expect(notificationText('transcript-unavailable', 'build', 'no such column: data'))
+      .toBe('could not read OpenCode session transcript: no such column: data');
+  });
+
   it('renders the reported detail as the e2e-browser-gone body', () => {
     expect(notificationText('e2e-browser-gone', 'claude', 'e2e browser exited')).toBe('e2e browser exited');
   });

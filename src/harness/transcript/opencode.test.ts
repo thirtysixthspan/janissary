@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OpencodeTranscriptSource } from './opencode.js';
+import * as opencodeDatabase from './opencode-db.js';
 
 let home = '';
 const cwd = '/work/project';
@@ -192,14 +193,78 @@ describe('OpencodeTranscriptSource', () => {
     expect(source.poll()).toEqual(['assistant → bash({"command":"ls"})\nbash result: a.ts']);
   });
 
-  it('yields nothing rather than throwing when the schema is not the expected one', () => {
+  it('returns a terminal error rather than throwing when the schema is not recognized', () => {
     const database = openWritable();
     database.exec('CREATE TABLE unrelated (id TEXT PRIMARY KEY)');
     database.close();
     const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
     expect(() => source.poll()).not.toThrow();
-    expect(source.poll()).toEqual([]);
+    expect(source.poll()).toEqual({ error: 'no such table: session' });
     expect(source.resolved()).toBe(false);
+    source.dispose();
+  });
+
+  it('keeps looking while a newly opened database is empty', () => {
+    using database = openWritable();
+    const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
+    try {
+      expect(source.poll()).toEqual([]);
+      expect(source.resolved()).toBe(false);
+
+      createSchema(database);
+      addSession(database, 'mine', cwd, spawnedAt, null);
+      addTextMessage(database, 'm1', 'mine', 'user', spawnedAt + 1, 'initialized');
+      expect(source.poll()).toEqual(['user: initialized']);
+      expect(source.resolved()).toBe(true);
+    } finally {
+      source.dispose();
+    }
+  });
+
+  it('retries a real SQLite BUSY result when the writer releases its lock', () => {
+    using database = openWritable();
+    createSchema(database);
+    addSession(database, 'mine', cwd, spawnedAt, null);
+    addTextMessage(database, 'm1', 'mine', 'user', spawnedAt + 1, 'ready');
+    const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
+    database.exec('BEGIN EXCLUSIVE');
+    try {
+      expect(source.poll()).toEqual([]);
+      expect(source.resolved()).toBe(false);
+      database.exec('ROLLBACK');
+
+      expect(source.poll()).toEqual(['user: ready']);
+      expect(source.resolved()).toBe(true);
+    } finally {
+      source.dispose();
+    }
+  });
+
+  it('retries a batch from the same cursor after an extended SQLite LOCKED result', () => {
+    using database = openWritable();
+    createSchema(database);
+    addSession(database, 'mine', cwd, spawnedAt, null);
+    addTextMessage(database, 'm1', 'mine', 'user', spawnedAt + 1, 'first');
+    addTextMessage(database, 'm2', 'mine', 'assistant', spawnedAt + 2, 'second');
+    const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
+    const original = opencodeDatabase.query;
+    let partReads = 0;
+    const query = vi.spyOn(opencodeDatabase, 'query').mockImplementation((database, sql, parameters) => {
+      if (sql.includes('FROM part WHERE')) {
+        partReads += 1;
+        if (partReads === 2) throw Object.assign(new Error('table is locked'), { code: 'ERR_SQLITE_ERROR', errcode: 262 });
+      }
+      return original(database, sql, parameters);
+    });
+    try {
+      expect(source.poll()).toEqual([]);
+      expect(partReads).toBe(2);
+      expect(source.poll()).toEqual(['user: first', 'assistant: second']);
+      expect(source.poll()).toEqual([]);
+    } finally {
+      query.mockRestore();
+      source.dispose();
+    }
   });
 });
 
@@ -361,6 +426,20 @@ describe('OpencodeTranscriptSource with opencode v2 schema', () => {
       const data = role === 'user' ? { text } : { content: [{ type: 'text', text }] };
       addV2Message(database, id, sessionId, role, id === 'm3' ? 1 : 0, time, data);
     });
+  });
+
+  it('reports a broken v2 message query without resolving the source', () => {
+    using database = openWritable();
+    createV2Schema(database);
+    addV2Session(database, 'mine', cwd, spawnedAt, null);
+    database.exec('ALTER TABLE session_message DROP COLUMN data');
+    const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
+    try {
+      expect(source.poll()).toEqual({ error: 'no such column: data' });
+      expect(source.resolved()).toBe(false);
+    } finally {
+      source.dispose();
+    }
   });
 
   it('resolves the session and reads user and assistant turns from session_message', () => {

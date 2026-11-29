@@ -46,4 +46,16 @@ describe('createRemoteTranscriptSource', () => {
     source.push(['a']);
     expect(source.resolved()).toBe(true);
   });
+
+  it('drains buffered blocks alongside the first terminal error', () => {
+    const source = createRemoteTranscriptSource();
+    source.push(['earlier block']);
+    expect(source.resolved()).toBe(true);
+
+    source.push(['restored block'], 'no such column: data');
+    expect(source.poll()).toEqual({ error: 'no such column: data', blocks: ['earlier block', 'restored block'] });
+
+    source.push([], 'later error');
+    expect(source.poll()).toEqual({ error: 'no such column: data', blocks: [] });
+  });
 });

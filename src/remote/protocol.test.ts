@@ -742,6 +742,13 @@ describe('frame codec', () => {
     expect(roundTrip({ type: 'transcript', blocks })).toEqual({ type: 'transcript', blocks });
   });
 
+  it('carries an optional transcript diagnostic beside the transcript blocks', () => {
+    const frame: RemoteFrame = { type: 'transcript', blocks: ['previous line'], error: 'no such column: data' };
+    expect(roundTrip(frame)).toEqual(frame);
+    expect(decodeFrame(JSON.stringify({ type: 'transcript', blocks: [], error: 25 })))
+      .toEqual({ error: 'Malformed remote frame "transcript".' });
+  });
+
   it('rejects a frame with an unknown type rather than ignoring it', () => {
     expect(decodeFrame(JSON.stringify({ type: 'exec', id: 'r1' }))).toEqual({
       error: expect.stringContaining('Unknown remote frame type "exec"'),

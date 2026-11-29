@@ -60,12 +60,15 @@ sweep still runs and still ages out files an earlier session wrote.
 
 A session record is not created the instant a harness starts; the binary writes it on its first turn,
 and the tab keeps looking until it appears. For OpenCode, this includes a session in a supported
-database that is created while the tab is still looking. When none can be found, the tab silently keeps its
-existing behavior — screen snapshots to monitors, no transcript file — and a single
-`no harness transcript found` line is recorded in the notifications feed for that tab (see
-[[notifications]]), never repeated. The same applies when a harness's storage format is not one this
-version recognizes. SSH tabs get no transcript and no such notification: they share the harness tab
-shape but run no harness.
+database that is created while the tab is still looking. An empty OpenCode database or a temporary
+SQLite lock is retried until the session can be read or the resolution deadline expires. When no
+session can be found by the deadline, the tab continues sending screen snapshots to monitors and the
+notifications feed records `no harness transcript found` once for that tab (see [[notifications]]).
+
+An unrecoverable OpenCode database error stops transcript collection on the first failed poll and
+records one `could not read OpenCode session transcript: <reason>` notification under the affected
+tab. Screen snapshots and transcript entries collected earlier remain available. SSH tabs get no
+session transcript and issue neither diagnostic.
 
 ### Scope
 

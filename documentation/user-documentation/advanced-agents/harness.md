@@ -431,7 +431,7 @@ Transcripts stay on disk across launches and quitting. Once per launch Janissary
 older than `logRetentionInDays` days (default `7`; `0` removes those from earlier launches). SSH tabs
 never have a session transcript.
 
-If Janissary cannot find a session record it recognizes, the tab remains available for screen-based monitoring without a transcript file. The notifications feed reports `no harness transcript found` once for that tab. This message concerns the session transcript, separately from a `.cast` recording failure. It is delivered the same way, queued whether or not the feed is open, and is never reported for SSH tabs.
+If Janissary cannot find the session record in time, the notifications feed reports `no harness transcript found` once for that tab. Janissary retries temporarily locked OpenCode databases. If a read fails permanently, the feed reports `could not read OpenCode session transcript: <reason>` as soon as collection stops. You can still monitor the screen or open the transcript collected so far. Both reports concern the session transcript, separately from a `.cast` recording failure. They are queued whether or not the feed is open and apply only to harness tabs.
 
 - `harness transcript` with no name: `Usage: harness transcript <name>.`
 - No tab has that label: `No tab labeled "<name>".`

@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { RemoteTranscriptFollow } from './serve-transcript.js';
 import { claudeProjectSlug } from '../harness/transcript/claude.js';
 import type { ServerFrame } from './protocol-frames.js';
@@ -57,6 +58,7 @@ beforeEach(() => {
 afterEach(() => {
   follow.dispose();
   process.env.HOME = previousHome;
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   rmSync(root, { recursive: true, force: true });
 });
@@ -108,5 +110,28 @@ describe('RemoteTranscriptFollow.follow', () => {
     follow.dispose();
     tick();
     expect(frames).toEqual([]);
+  });
+
+  it('emits one terminal OpenCode read error and stops polling', () => {
+    const dataHome = path.join(home, '.local', 'share');
+    vi.stubEnv('XDG_DATA_HOME', dataHome);
+    const directory = path.join(dataHome, 'opencode');
+    mkdirSync(directory, { recursive: true });
+    using database = new DatabaseSync(path.join(directory, 'opencode.db'));
+    database.exec(`
+      CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT, parent_id TEXT, time_created INTEGER);
+      CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, time_created INTEGER);
+    `);
+    database.prepare('INSERT INTO session_v2 VALUES (?, ?, NULL, ?)').run('session', cwd, Date.now());
+    follow.follow('opencode', cwd);
+
+    tick();
+    expect(frames).toEqual([{ type: 'transcript', blocks: [], error: 'no such column: data' }]);
+
+    database.exec('ALTER TABLE session_message ADD COLUMN data TEXT');
+    database.prepare('INSERT INTO session_message VALUES (?, ?, ?, ?, ?)')
+      .run('message', 'session', 'user', Date.now(), JSON.stringify({ text: 'later text' }));
+    tick();
+    expect(frames).toHaveLength(1);
   });
 });

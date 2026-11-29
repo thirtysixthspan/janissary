@@ -55,12 +55,17 @@ function runsOf(entries: Entry[]): ShellHistoryRun[] {
 export class ReplayHistory {
   private terminals = new HistoryBuffer();
   private transcript = new HistoryBuffer();
+  private transcriptError: string | undefined;
 
   get truncated(): boolean { return this.terminals.truncated || this.transcript.truncated; }
 
   record(frame: Extract<ServerFrame, { type: 'output' | 'transcript' }>): void {
-    if (frame.type === 'output') this.terminals.append({ id: frame.id, text: frame.data });
-    else for (const text of frame.blocks) this.transcript.append({ text });
+    if (frame.type === 'output') {
+      this.terminals.append({ id: frame.id, text: frame.data });
+      return;
+    }
+    for (const text of frame.blocks) this.transcript.append({ text });
+    this.transcriptError ??= frame.error;
   }
 
   // What the local side wrote to a piped process. Retained in the same buffer as that process's
@@ -75,7 +80,10 @@ export class ReplayHistory {
   frames(restore: boolean): ServerFrame[] {
     const frames: ServerFrame[] = [...this.terminalFrames(restore)];
     const blocks = this.transcript.entries.map((entry) => entry.text);
-    if (restore && blocks.length > 0) frames.push({ type: 'transcript', blocks });
+    const error = this.transcriptError;
+    if (restore && (blocks.length > 0 || error !== undefined)) {
+      frames.push({ type: 'transcript', blocks, ...(error !== undefined && { error }) });
+    }
     return frames;
   }
 
@@ -103,6 +111,7 @@ export class ReplayHistory {
   clear(): void {
     this.terminals.clear();
     this.transcript.clear();
+    this.transcriptError = undefined;
   }
 }
 

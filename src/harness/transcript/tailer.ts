@@ -1,6 +1,6 @@
 import { createWriteStream, type WriteStream } from 'node:fs';
 import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from '../transcript-file.js';
-import type { TranscriptSource } from './source.js';
+import type { TranscriptPollResult, TranscriptSource } from './source.js';
 
 // How often a tab's session record is re-read, and how long resolution is given before the tab is
 // left with screen snapshots alone. A harness creates its session record on its first turn, not at
@@ -29,7 +29,7 @@ export class HarnessTranscriptTailer {
   constructor(
     private label: string,
     private source: TranscriptSource,
-    private onUnavailable: () => void,
+    private onUnavailable: (error?: string) => void,
     private readonly persist: boolean,
   ) {
     this.timer = setInterval(() => { this.tick(); }, POLL_INTERVAL_MS);
@@ -58,14 +58,19 @@ export class HarnessTranscriptTailer {
 
   private tick(): void {
     if (this.disposed) return;
-    let blocks: string[];
+    let result: TranscriptPollResult;
     try {
-      blocks = this.source.poll();
+      result = this.source.poll();
     } catch {
       this.stopPolling();
       return;
     }
-    if (blocks.length > 0) this.append(blocks);
+    if (!Array.isArray(result)) {
+      if (result.blocks?.length) this.append(result.blocks);
+      this.giveUp(result.error);
+      return;
+    }
+    if (result.length > 0) this.append(result);
     if (!this.source.resolved() && Date.now() - this.startedAt >= RESOLVE_DEADLINE_MS) this.giveUp();
   }
 
@@ -90,18 +95,19 @@ export class HarnessTranscriptTailer {
     }
   }
 
-  // Resolution never happened within the deadline: the tab keeps exactly its previous behavior
-  // (screen snapshots to monitors, no transcript file) and one line lands in the notifications feed,
-  // never repeated.
-  private giveUp(): void {
+  // A terminal read error or resolution deadline stops gathering entries. Screen snapshots and
+  // already-collected entries stay available, and the notifications feed gets one line.
+  private giveUp(error?: string): void {
     this.stopPolling();
     if (this.notified) return;
     this.notified = true;
-    this.onUnavailable();
+    this.onUnavailable(error);
   }
 
   private stopPolling(): void {
-    if (this.timer) clearInterval(this.timer);
+    if (!this.timer) return;
+    clearInterval(this.timer);
     this.timer = undefined;
+    this.source.dispose?.();
   }
 }
