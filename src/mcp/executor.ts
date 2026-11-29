@@ -4,6 +4,7 @@ import { notify } from '../notifications/index.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
+import { formatQuestionAnswer } from '../shared/question-choice.js';
 import type { ToolExecutor } from './tools.js';
 
 export const MCP_CHANNEL_CLOSED = Symbol('MCP channel closed');
@@ -31,6 +32,6 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
         if (signal.reason !== MCP_CHANNEL_CLOSED) notify(managers, 'question-withdrawn', label);
       },
     );
-    return { text: answer, isError: false };
+    return { text: formatQuestionAnswer(answer), isError: false };
   };
 }

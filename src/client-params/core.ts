@@ -1,6 +1,6 @@
 import type { CoreRpcCall } from '../protocol/core-rpc.js';
 import {
-  isFiniteNumber, isInteger, isOneOf, isRecord, isString, noParams, type ParamsDecoder,
+  isFiniteNumber, isInteger, isOneOf, isRecord, isString, isStringArray, noParams, type ParamsDecoder,
 } from './guards.js';
 
 const DIRECTIONS = [-1, 1];
@@ -30,7 +30,8 @@ export const CORE_PARAMS: Record<CoreRpcCall['method'], ParamsDecoder> = {
   reorderTabTo: (p) => isInteger(p.from) && isInteger(p.to),
   resetAcp: (p) => isString(p.tab),
   closeHarnessLaunch: noParams,
-  answerQuestion: (p) => isString(p.tab) && isString(p.id) && (p.answer === null || isString(p.answer)),
+  answerQuestion: (p) => isString(p.tab) && isString(p.id)
+    && (p.answer === null || isString(p.answer) || isStringArray(p.answer)),
   complete: (p) => isString(p.text) && isInteger(p.cursor),
   resize: (p) => isInteger(p.cols) && isInteger(p.rows),
   ptyInput: (p) => isString(p.id) && isString(p.data) && (p.tab === undefined || isString(p.tab)),

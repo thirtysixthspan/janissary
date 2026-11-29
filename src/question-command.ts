@@ -3,7 +3,7 @@ import { commandExample } from './acp/command-example.js';
 import type { QuestionChoice } from './protocol/tab.js';
 import type { QuestionKind } from './protocol.js';
 import type { Questions } from './questions.js';
-import { validateChoiceRequest } from './shared/question-choice.js';
+import { formatQuestionAnswer, validateChoiceRequest } from './shared/question-choice.js';
 
 export const QUESTION_USAGE = [
   'Usage: question ask "<question>"',
@@ -93,10 +93,20 @@ export function extractQuestionCommand(text: string): string | null {
   return findLastCommandLine(text, isQuestionCommandLine);
 }
 
+async function registerQuestion(
+  parsed: ParsedQuestion | ParsedChooseQuestion,
+  tab: string,
+  questions: Questions,
+  signal?: AbortSignal,
+): Promise<string> {
+  const registered = signal ? questions.register({ tab, ...parsed }, signal) : questions.register({ tab, ...parsed });
+  return formatQuestionAnswer(await registered);
+}
+
 export function runQuestionCommand(input: string, tab: string, questions: Questions, signal?: AbortSignal): string | Promise<string> {
   const parsed = parseQuestionCommand(input);
   if ('error' in parsed) return parsed.error;
-  return signal ? questions.register({ tab, ...parsed }, signal) : questions.register({ tab, ...parsed });
+  return registerQuestion(parsed, tab, questions, signal);
 }
 
 export const QUESTION_PRIMER = [

@@ -72,6 +72,17 @@ describe('createLocalExecutor', () => {
     await expect(result).resolves.toEqual({ text: 'Stable', isError: false });
   });
 
+  it('serializes a list answer as compact JSON text in the MCP result', async () => {
+    const { execute, questions } = fixture();
+    vi.spyOn(questions, 'register').mockResolvedValue(['Introduction', 'Conclusion']);
+
+    const result = await execute('question', {
+      tab: 'build', kind: 'ask', question: 'Sections?',
+    }, new AbortController().signal);
+
+    expect(result).toEqual({ text: '["Introduction","Conclusion"]', isError: false });
+  });
+
   it('returns Question cancelled. when the user cancels in the panel', async () => {
     const { execute, questions } = fixture();
 

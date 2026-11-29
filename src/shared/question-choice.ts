@@ -24,3 +24,7 @@ export function validateChoiceRequest(
   if (defaultOption !== undefined && !labels.has(defaultOption)) return undefined;
   return defaultOption === undefined ? { question, choices } : { question, choices, defaultOption };
 }
+
+export function formatQuestionAnswer(answer: string | string[]): string {
+  return typeof answer === 'string' ? answer : JSON.stringify(answer);
+}

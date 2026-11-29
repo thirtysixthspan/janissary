@@ -15,7 +15,11 @@ const CASES: Array<[keyof typeof CORE_PARAMS, Record<string, unknown>, Array<Rec
   ['moveTabToOtherPane', { index: 0 }, [{ index: null }]],
   ['reorderTab', { dir: 1 }, [{ dir: 2 }]],
   ['reorderTabTo', { from: 0, to: 3 }, [{ from: 0 }, { from: '0', to: 3 }]],
-  ['answerQuestion', { tab: 'one', id: 'q1', answer: 'yes' }, [{ tab: 'one', id: 'q1' }, { tab: 'one', id: 'q1', answer: 7 }]],
+  ['answerQuestion', { tab: 'one', id: 'q1', answer: 'yes' }, [
+    { tab: 'one', id: 'q1' },
+    { tab: 'one', id: 'q1', answer: 7 },
+    { tab: 'one', id: 'q1', answer: ['yes', 7] },
+  ]],
   ['complete', { text: 'shell RE', cursor: 8 }, [{ text: 'shell RE' }, { text: 'shell RE', cursor: '8' }]],
   ['resize', { cols: 80, rows: 24 }, [{ cols: 80 }, { cols: '80', rows: 24 }]],
   ['ptyInput', { id: 'p1', data: 'ls\n' }, [{ id: 'p1' }, { id: 1, data: '' }]],
@@ -70,6 +74,10 @@ describe('core RPC params decoders', () => {
 
   it.each(CASES)('rejects malformed %s params', (method, _valid, invalid) => {
     for (const params of invalid) expect(CORE_PARAMS[method](params)).toBe(false);
+  });
+
+  it('accepts a string list answer on answerQuestion', () => {
+    expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: ['yes', 'no'] })).toBe(true);
   });
 
   it('accepts a queue edit or delete that names no tab', () => {

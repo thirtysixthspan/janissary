@@ -186,4 +186,15 @@ describe('runQuestionCommand', () => {
       defaultOption: 'stable',
     });
   });
+
+  it('serializes a list answer from register as compact JSON text', async () => {
+    const register = vi.fn(async () => ['Staging', 'Production']);
+    const questions = { register } as unknown as Questions;
+
+    await expect(runQuestionCommand(
+      'question approve "Deploy?" Staging Production',
+      'build',
+      questions,
+    )).resolves.toBe('["Staging","Production"]');
+  });
 });

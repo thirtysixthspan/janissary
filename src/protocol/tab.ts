@@ -62,7 +62,7 @@ export type HarnessLaunchView = {
   roleEntries: Array<Array<{ harness: string; model: string }>>;
 };
 
-export type QuestionKind = 'ask' | 'approve' | 'choose';
+export type QuestionKind = 'ask' | 'approve' | 'choose' | 'pick';
 
 // One selectable option in a single-choice question. `description` is an optional longer
 // explanation shown alongside the label.
@@ -82,6 +82,10 @@ export type PendingQuestionView = {
   choices?: QuestionChoice[];
   // Present only when the caller supplied a default selection, whose label is preselected.
   defaultOption?: string;
+  // Present only for `pick` questions: the ordered labels to present as checkboxes.
+  defaultOptions?: string[];
+  // Present only for `pick` questions: the maximum number of labels that may be selected.
+  max?: number;
 };
 
 // A tab as the client renders it: presentation metadata plus the already-flattened transcript

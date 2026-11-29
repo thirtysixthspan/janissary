@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CUSTOM_ANSWER_LABEL, validateChoiceRequest } from './question-choice.js';
+import { CUSTOM_ANSWER_LABEL, formatQuestionAnswer, validateChoiceRequest } from './question-choice.js';
 
 describe('validateChoiceRequest', () => {
   it('accepts a valid list with descriptions and a default, keeping labels and descriptions verbatim', () => {
@@ -47,5 +47,19 @@ describe('validateChoiceRequest', () => {
   it('rejects a default that does not exactly match an option label', () => {
     expect(validateChoiceRequest('Ship it?', [{ label: 'Yes' }], 'yes')).toBeUndefined();
     expect(validateChoiceRequest('Ship it?', [{ label: 'Yes' }], ' Yes')).toBeUndefined();
+  });
+});
+
+describe('formatQuestionAnswer', () => {
+  it('returns a string answer unchanged', () => {
+    expect(formatQuestionAnswer('8080')).toBe('8080');
+  });
+
+  it('serializes a list answer as compact JSON', () => {
+    expect(formatQuestionAnswer(['Introduction', 'Conclusion'])).toBe('["Introduction","Conclusion"]');
+  });
+
+  it('serializes an empty list as empty array text', () => {
+    expect(formatQuestionAnswer([])).toBe('[]');
   });
 });
