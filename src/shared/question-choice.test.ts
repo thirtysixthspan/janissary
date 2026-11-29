@@ -3,6 +3,7 @@ import {
   CUSTOM_ANSWER_LABEL,
   formatQuestionAnswer,
   validateChoiceRequest,
+  validatePickAnswer,
   validatePickRequest,
 } from './question-choice.js';
 
@@ -137,6 +138,42 @@ describe('validatePickRequest', () => {
     const choices = [{ label: 'Yes' }, { label: 'No' }];
     expect(validatePickRequest('Pick?', choices, undefined, 10))
       .toStrictEqual({ question: 'Pick?', choices, max: 10 });
+  });
+});
+
+describe('validatePickAnswer', () => {
+  const choices = [{ label: 'Introduction' }, { label: 'Conclusion' }];
+
+  it('accepts an empty list regardless of the cap', () => {
+    expect(validatePickAnswer(choices, undefined, [])).toBe(true);
+    expect(validatePickAnswer(choices, 1, [])).toBe(true);
+  });
+
+  it('accepts a non-empty list of declared labels with no cap and with the cap at its length', () => {
+    const answer = ['Introduction', 'Conclusion'];
+    expect(validatePickAnswer(choices, undefined, answer)).toBe(true);
+    expect(validatePickAnswer(choices, 2, answer)).toBe(true);
+  });
+
+  it('rejects an undeclared label including a case or whitespace variant', () => {
+    expect(validatePickAnswer(choices, undefined, ['Missing'])).toBe(false);
+    expect(validatePickAnswer(choices, undefined, ['introduction'])).toBe(false);
+    expect(validatePickAnswer(choices, undefined, [' Introduction'])).toBe(false);
+  });
+
+  it('rejects a repeated label', () => {
+    expect(validatePickAnswer(choices, undefined, ['Introduction', 'Introduction'])).toBe(false);
+  });
+
+  it('rejects a blank or whitespace-only string and accepts nonblank text verbatim including the reserved label', () => {
+    expect(validatePickAnswer(choices, undefined, '')).toBe(false);
+    expect(validatePickAnswer(choices, undefined, ' '.repeat(3))).toBe(false);
+    expect(validatePickAnswer(choices, undefined, '  Custom  ')).toBe(true);
+    expect(validatePickAnswer(choices, undefined, CUSTOM_ANSWER_LABEL)).toBe(true);
+  });
+
+  it('rejects a list longer than the cap', () => {
+    expect(validatePickAnswer(choices, 1, ['Introduction', 'Conclusion'])).toBe(false);
   });
 });
 

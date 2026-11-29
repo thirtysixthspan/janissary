@@ -48,6 +48,23 @@ export function validatePickRequest(
     : { question, choices, defaultOptions, max };
 }
 
+export function validatePickAnswer(
+  choices: QuestionChoice[],
+  max: number | undefined,
+  answer: string | string[],
+): boolean {
+  if (typeof answer === 'string') return answer.trim() !== '';
+  if (answer.length === 0) return true;
+  if (max !== undefined && answer.length > max) return false;
+  const labels = new Set(choices.map((choice) => choice.label));
+  const seen = new Set<string>();
+  for (const label of answer) {
+    if (!labels.has(label) || seen.has(label)) return false;
+    seen.add(label);
+  }
+  return true;
+}
+
 export function formatQuestionAnswer(answer: string | string[]): string {
   return typeof answer === 'string' ? answer : JSON.stringify(answer);
 }

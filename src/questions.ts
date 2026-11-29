@@ -1,5 +1,6 @@
 import type { PendingQuestionView, QuestionKind } from './protocol.js';
 import type { QuestionChoice } from './protocol/tab.js';
+import { validatePickAnswer } from './shared/question-choice.js';
 
 export const QUESTION_CANCELLED = 'Question cancelled.';
 
@@ -75,6 +76,13 @@ export class Questions {
     const entry = this.active.get(tab);
     if (!entry || entry.id !== id) return false;
     if (answer !== null && refusesAnswer(entry, answer)) return false;
+    if (
+      entry.kind === 'pick' &&
+      answer !== null &&
+      !validatePickAnswer(entry.choices ?? [], entry.max, answer)
+    ) {
+      return false;
+    }
     this.finish(entry, answer ?? QUESTION_CANCELLED);
     return true;
   }
