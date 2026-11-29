@@ -164,61 +164,61 @@ describe('BusyTracker', () => {
   it('reports a parked tab as not-busy and never unread, whatever the stuck flag says', () => {
     const parked = 'waiting';
     const tracker = new BusyTracker();
-    expect(tracker.observe(capture(parked), 'claude', true, true)).toEqual({ busy: false, unread: false });
+    expect(tracker.observe(capture(parked), 'claude', { stuck: true, parked: true })).toEqual({ busy: false, unread: false });
     expect(tracker.current()).toBe(false);
     // Unparked on the same screen, the ordinary debounced path takes over again.
-    tracker.observe(capture(parked, CLAUDE_BUSY_TITLE), 'claude', false, false);
+    tracker.observe(capture(parked, CLAUDE_BUSY_TITLE), 'claude', { stuck: false, parked: false });
     expect(tracker.current()).toBe(true);
   });
 
   it('reports a gate as not-busy with unread following the `stuck` flag it is given', () => {
     const gate = ' Do you want to proceed?\n ❯ 1. Yes\n   2. No';
-    expect(new BusyTracker().observe(capture(gate), 'claude', true)).toEqual({ busy: false, unread: true });
-    expect(new BusyTracker().observe(capture(gate), 'claude', false)).toEqual({ busy: false, unread: false });
+    expect(new BusyTracker().observe(capture(gate), 'claude', { stuck: true })).toEqual({ busy: false, unread: true });
+    expect(new BusyTracker().observe(capture(gate), 'claude', { stuck: false })).toEqual({ busy: false, unread: false });
   });
 
   it('reports busy immediately and updates current()', () => {
     const tracker = new BusyTracker();
-    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false)).toEqual({ busy: true, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false })).toEqual({ busy: true, unread: false });
     expect(tracker.current()).toBe(true);
   });
 
   it('suppresses a repeated busy decision', () => {
     const tracker = new BusyTracker();
-    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false)).toEqual({ busy: true, unread: false });
-    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false)).toBeUndefined();
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false })).toEqual({ busy: true, unread: false });
+    expect(tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false })).toBeUndefined();
   });
 
   it('debounces ready to two consecutive captures before reporting it, then updates current()', () => {
     const tracker = new BusyTracker();
-    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false);
-    expect(tracker.observe(capture('anything', CLAUDE_IDLE_TITLE), 'claude', false)).toBeUndefined();
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false });
+    expect(tracker.observe(capture('anything', CLAUDE_IDLE_TITLE), 'claude', { stuck: false })).toBeUndefined();
     expect(tracker.current()).toBe(true);
-    expect(tracker.observe(capture('anything', CLAUDE_IDLE_TITLE), 'claude', false)).toEqual({ busy: false, unread: true });
+    expect(tracker.observe(capture('anything', CLAUDE_IDLE_TITLE), 'claude', { stuck: false })).toEqual({ busy: false, unread: true });
     expect(tracker.current()).toBe(false);
   });
 
   it('resets its reported baseline to a snapshot, so a later decision equal to one from before the snapshot is reported again', () => {
     const tracker = new BusyTracker();
-    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false);
-    tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', false);
-    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', true)).toEqual({ busy: false, unread: true });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', { stuck: false });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', { stuck: true })).toEqual({ busy: false, unread: true });
     // A caller (an attach) sends { busy: false, unread: false } on the tracker's behalf, without
     // an observe() call — the tracker must treat that as what was actually reported from now on.
     expect(tracker.snapshot()).toEqual({ busy: false, unread: false });
-    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false);
-    tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', false);
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false });
+    tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', { stuck: false });
     // The same { busy: false, unread: true } decision as before the snapshot recurs. Without the
     // snapshot resetting `reported`, this would be wrongly suppressed as a repeat of the pre-attach
     // decision the client was never actually sent.
-    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', true)).toEqual({ busy: false, unread: true });
+    expect(tracker.observe(capture(CLAUDE_PROMPT_BOX), 'claude', { stuck: true })).toEqual({ busy: false, unread: true });
   });
 
   it('exempts a claude recap from unread on the ready transition, matching busyStatusHandler', () => {
     const tracker = new BusyTracker();
-    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', false);
-    tracker.observe(capture(CLAUDE_RECAP_PROMPT_BOX), 'claude', false);
-    expect(tracker.observe(capture(CLAUDE_RECAP_PROMPT_BOX), 'claude', false)).toEqual({ busy: false, unread: false });
+    tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false });
+    tracker.observe(capture(CLAUDE_RECAP_PROMPT_BOX), 'claude', { stuck: false });
+    expect(tracker.observe(capture(CLAUDE_RECAP_PROMPT_BOX), 'claude', { stuck: false })).toEqual({ busy: false, unread: false });
   });
 });
 

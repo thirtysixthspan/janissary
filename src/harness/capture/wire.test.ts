@@ -44,12 +44,23 @@ describe('captureWiring', () => {
     expect(order).toEqual(['approver', 'resumer', 'busy']);
   });
 
+  it.each([true, false])('shares a fresh capture’s gate decision (%s) with busy tracking', (gate) => {
+    approver.onCapture.mockReturnValue(gate);
+    const { handler } = captureWiring(managers, 'claude', 'claude', 'pty-1', true, true);
+    const frame = capture();
+
+    handler?.(frame);
+
+    expect(approver.onCapture).toHaveBeenCalledExactlyOnceWith(frame);
+    expect(busy).toHaveBeenCalledExactlyOnceWith(frame, gate);
+  });
+
   it('feeds a settled re-read to the busy handler only', () => {
     const { handler } = captureWiring(managers, 'codex', 'codex', 'pty-1', true, true);
     handler?.(capture(true));
     expect(approver.onCapture).not.toHaveBeenCalled();
     expect(resumer.onCapture).not.toHaveBeenCalled();
-    expect(busy).toHaveBeenCalledWith(capture(true));
+    expect(busy).toHaveBeenCalledWith(capture(true), undefined);
   });
 
   it('builds no resumer for a launch with auto-resume off, and reports none', () => {

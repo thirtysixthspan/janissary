@@ -855,7 +855,8 @@ When claude, opencode, or codex shows a recognized permission prompt, the dot st
 immediately — the harness is waiting on the user, not working — and if nothing is going to answer the
 prompt (the tab was launched with `--no-auto-approve`, or auto-approve has stood down on a prompt it
 could not clear), the tab is marked unread right away rather than waiting on the usual working→idle
-debounce.
+debounce. Busy tracking uses the same permission-prompt reading as auto-approval when both inspect
+a capture. If auto-approval stands down, that capture also marks the tab as needing user input.
 
 A harness tab parked on a scheduled auto-resume follows the same rule for the dot — it stops blinking
 at once, since the harness is waiting rather than working — but never badges: the app is about to bring
