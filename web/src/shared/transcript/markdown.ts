@@ -1,16 +1,20 @@
 import { marked } from 'marked';
 import DOMPurify from 'dompurify';
 
-// A single-line `Usage:` reply is command text, not Markdown: its angle-bracket placeholders name
-// arguments and must print literally rather than being read as raw HTML and dropped by the sanitizer.
+// A `Usage:` reply is command text, not Markdown: its angle-bracket placeholders name arguments and
+// must print literally rather than being read as raw HTML and dropped by the sanitizer. The reply
+// may span several lines, as the shared `question` usage does.
 function literalUsage(text: string): string {
-  const match = /^(\s*)([^\n]*Usage: [^\n]*)(\s*)$/.exec(text);
-  if (!match) return text;
-  const [, leading, body, trailing] = match;
-  const usageAt = body.indexOf('Usage: ');
-  const prefix = body.slice(0, usageAt);
-  const usage = body.slice(usageAt).replaceAll(/(?<!\\)[<>]/g, (bracket) => `\\${bracket}`);
-  return `${leading}${prefix}${usage}${trailing}`;
+  const lines = text.split('\n');
+  const usageAt = lines.findIndex((line) => line.includes('Usage: '));
+  if (usageAt === -1 || lines.slice(0, usageAt).some((line) => line.trim() !== '')) return text;
+  if (lines.slice(usageAt + 1).some((line) => line !== '' && !/^[ \t]/.test(line))) return text;
+  for (let index = usageAt; index < lines.length; index++) {
+    const line = lines[index];
+    const from = index === usageAt ? line.indexOf('Usage: ') : 0;
+    lines[index] = `${line.slice(0, from)}${line.slice(from).replaceAll(/(?<!\\)[<>]/g, (bracket) => `\\${bracket}`)}`;
+  }
+  return lines.join('\n');
 }
 
 // Render Markdown text to a sanitized HTML string. Returns undefined on parse failure.

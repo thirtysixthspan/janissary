@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import DOMPurify from 'dompurify';
 import { FILE_READ_USAGE } from '@shared/file-read/command';
+import { QUESTION_USAGE } from '@shared/question-command';
 
 vi.mock('marked', () => ({ marked: { parse: vi.fn() } }));
 
@@ -100,6 +101,17 @@ describe('renderMarkdown', () => {
     const host = document.createElement('div');
     host.innerHTML = renderMarkdown(FILE_READ_USAGE) ?? '';
     expect(host.textContent).toBe(`${FILE_READ_USAGE}\n`);
+  });
+
+  it('renders the full multi-line question usage with its pick line and placeholders literal', async () => {
+    await withRealParse();
+    const { renderMarkdown } = await import('./markdown');
+    const host = document.createElement('div');
+    host.innerHTML = renderMarkdown(QUESTION_USAGE) ?? '';
+    expect(host.textContent).toContain('Usage: question ask "<question>"');
+    expect(host.textContent).toContain('       question approve "<question>" <option> [<option> …]');
+    expect(host.textContent).toContain('       question choose "<question>" [--default <label>] <option> [--description <text>] ...');
+    expect(host.textContent).toContain('       question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...');
   });
 
   it('renders a usage reply with a leading newline with its placeholders literal', async () => {
