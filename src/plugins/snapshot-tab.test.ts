@@ -89,7 +89,15 @@ describe('snapshotTab', () => {
     const tab = await openTab(host, managers);
     await host.intent(tab.label, 'visible text', '/tmp/a.fixture');
 
-    const view = buildTabView(tab, false, '/', undefined, [], [], [], (path) => path);
+    const view = buildTabView(tab, {
+      busy: false,
+      cwd: '/',
+      acp: undefined,
+      connections: [],
+      schedule: [],
+      commandQueue: [],
+      shorten: (path) => path,
+    });
 
     expect(JSON.stringify(view)).not.toContain('visible text');
   });

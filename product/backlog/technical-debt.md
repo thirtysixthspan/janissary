@@ -15,17 +15,6 @@
 
 ## deferred
 
-* Turn the tab-view builder's long positional argument list into one context object so a new per-tab view field does not require editing every call site. — deferred: complexity 6/10, a context-object refactor of an already-long projection module plus 63 test call sites across three suites with a compatibility wrapper.
-
-Existing Debt: The server's tab-view projection takes eight required and five optional positional parameters and builds a view with dozens of fields, so each new view field is a coordinated change to the signature, its three production callers, and roughly seventy test calls. Severity: 5/10
-
-Existing Risk: 4/10 - Two adjacent optional parameters of the same type can be swapped, or a new one omitted from a caller, and the result still typechecks while a tab ships a wrong or missing field that tests of the older fields never notice.
-
-Proposal Risk: 2/10 - A named context makes each caller state which view input it supplies and a new field a single addition, but the projection still has to know every consumer's field, so adding a field to the view remains a two-sided change with the client.
-
-Proposal: In `src/tab/view.ts`, `buildTabView` takes `tab`, `busy`, `cwd`, `acp`, `connections`, `schedule`, `commandQueue`, `shorten` and then optional `pendingQuestion`, `workspaceOf`, `reconnectingOf`, `workspaceProvisioning`, `declarationOf`; `buildManagedTabView` and `buildTabViews` in the same file and `src/tab/view-operations.ts` forward that list unchanged. Introduce a named `BuildTabViewContext` for the derived inputs (the collections, the shorten function, and the lookup callbacks), change `buildTabView` to take the tab plus that object, and keep the current positional signature as a thin temporary wrapper so the tests can migrate incrementally; update the three production callers first, then the calls in `src/tab/view.test.ts`, `src/command-queue/support.test.ts`, and `src/plugins/snapshot-tab.test.ts`. Do not change any value the builder computes: the recording and transcript mirroring, the workspace `cwdDisplay`, and the fields deliberately withheld from the base view (`editorDraft`, `pageSnapshot`, and the server-only `sessionTerminated` copy) all carry comments explaining why they are as they are. `src/tab/view.test.ts` pins the produced views field by field; keep every assertion unchanged.
-
-
 * Give claude's prompt and permission-gate screen predicates one owner so a harness screen change is made once instead of twice. — deferred: complexity 6/10, consolidating the predicates spans busy classification, auto-approve, and the handler/observe data flow across a new leaf module and three byte-for-byte pinned screen-fixture suites.
 
 Existing Debt: The live-input-caret and permission-gate line predicates that decide whether claude is sitting at its prompt or held at a permission menu are implemented twice — once for busy classification and once for auto-approve — and each harness screen feature keeps a separate per-harness table, with auto-approve adding a second switch for the gate's repeat key. Severity: 5/10

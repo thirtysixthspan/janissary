@@ -8,6 +8,9 @@ commands whose effective setting is disabled. The active tab's name limit is app
 of the inactive-tab limit. An absent secondary selection clears the secondary tab. Missing or null
 launch dialogs are treated as closed.
 
+When transcript activity sends an update for a single tab, that tab carries the same display data
+it would have in a full snapshot taken at the same time.
+
 The disabled-command list holds only the normalized name, aliases, and fixed forms of each command
 whose effective setting is off, with parent effects already folded in; agent-only restrictions are
 not part of this list. It is replaced with every snapshot, so a settings edit or a Commands-tab
