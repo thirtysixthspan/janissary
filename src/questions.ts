@@ -1,6 +1,6 @@
 import type { PendingQuestionView, QuestionKind } from './protocol.js';
 import type { QuestionChoice } from './protocol/tab.js';
-import { validatePickAnswer } from './shared/question-choice.js';
+import { refusesQuestionAnswer } from './shared/question-choice.js';
 
 export const QUESTION_CANCELLED = 'Question cancelled.';
 
@@ -21,12 +21,6 @@ type QueuedQuestion = QuestionRequest & {
   resolve: (value: string | string[]) => void;
   cleanup?: () => void;
 };
-
-function refusesAnswer(entry: QueuedQuestion, answer: string | string[]): boolean {
-  if (Array.isArray(answer)) return entry.kind !== 'pick';
-  if (entry.kind === 'approve' && !entry.options?.includes(answer)) return true;
-  return entry.kind === 'choose' && answer.trim() === '';
-}
 
 export class Questions {
   private active = new Map<string, QueuedQuestion>();
@@ -75,11 +69,9 @@ export class Questions {
   answer(tab: string, id: string, answer: string | string[] | null): boolean {
     const entry = this.active.get(tab);
     if (!entry || entry.id !== id) return false;
-    if (answer !== null && refusesAnswer(entry, answer)) return false;
     if (
-      entry.kind === 'pick' &&
       answer !== null &&
-      !validatePickAnswer(entry.choices ?? [], entry.max, answer)
+      refusesQuestionAnswer(entry.kind, entry.options, entry.choices ?? [], entry.max, answer)
     ) {
       return false;
     }

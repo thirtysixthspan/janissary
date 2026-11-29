@@ -1,3 +1,4 @@
+import type { QuestionKind } from '../protocol.js';
 import type { QuestionChoice } from '../protocol/tab.js';
 
 // The reserved label for the choice that lets a user type a free-form answer. Shared by server
@@ -63,6 +64,19 @@ export function validatePickAnswer(
     seen.add(label);
   }
   return true;
+}
+
+export function refusesQuestionAnswer(
+  kind: QuestionKind,
+  options: string[] | undefined,
+  choices: QuestionChoice[],
+  max: number | undefined,
+  answer: string | string[],
+): boolean {
+  if (kind === 'pick') return !validatePickAnswer(choices, max, answer);
+  if (Array.isArray(answer)) return true;
+  if (kind === 'approve' && !options?.includes(answer)) return true;
+  return kind === 'choose' && answer.trim() === '';
 }
 
 export function formatQuestionAnswer(answer: string | string[]): string {

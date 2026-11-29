@@ -28,6 +28,16 @@ describe('Questions', () => {
     expect(questions.pendingFor('build')).toBeUndefined();
   });
 
+  it('resolves a blank ask answer with an empty string and clears pending', async () => {
+    const questions = new Questions();
+    const result = questions.register({ tab: 'build', kind: 'ask', question: 'Anything?' });
+    const pending = questions.pendingFor('build')!;
+
+    expect(questions.answer('build', pending.id, '')).toBe(true);
+    await expect(result).resolves.toBe('');
+    expect(questions.pendingFor('build')).toBeUndefined();
+  });
+
   it('reports cancellation to the waiting agent', async () => {
     const questions = new Questions();
     const result = questions.register({ tab: 'build', kind: 'ask', question: 'What port?' });
