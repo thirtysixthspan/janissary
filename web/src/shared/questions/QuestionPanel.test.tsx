@@ -185,7 +185,7 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ height: '200px', overflowY: 'auto' });
+      expect(panel).toHaveStyle({ width: '400px', height: '200px', overflowY: 'auto' });
       expect(panel).toHaveClass('question-panel--overflow');
       expect(container.querySelector('.question-panel-body')).toContainElement(screen.getByText('Deploy to prod?'));
       expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
@@ -236,7 +236,7 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ height: '491px', overflowY: 'auto' });
+      expect(panel).toHaveStyle({ width: '296px', height: '491px', overflowY: 'auto' });
       expect(panel).toHaveClass('question-panel--overflow');
       expect(body).toContainElement(screen.getByText('Pick?'));
       expect(screen.getAllByRole('button', { name: /^option-/ })).toHaveLength(20);
@@ -287,7 +287,7 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ height: '491px', overflowY: 'auto' });
+      expect(panel).toHaveStyle({ width: '296px', height: '491px', overflowY: 'auto' });
       expect(panel).toHaveClass('question-panel--overflow');
       expect(within(body).getAllByText(questionText)).toHaveLength(2);
       expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
@@ -333,7 +333,7 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ height: '200px', overflowY: 'auto' });
+      expect(panel).toHaveStyle({ width: '400px', height: '200px', overflowY: 'auto' });
       expect(panel).toHaveClass('question-panel--overflow');
       expect(within(body).getAllByText('Pick one')).toHaveLength(2);
       expect(body).toContainElement(screen.getByRole('group', { name: 'Pick one' }));
@@ -350,6 +350,44 @@ describe('QuestionPanel', () => {
       const theme = readFileSync('web/src/theme.css', 'utf8');
       expect(theme).toContain('.choice-question-legend--sr-only {');
       expect(theme).toContain('clip: rect(0, 0, 0, 0)');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps equal width and height percentages when the content fits', () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = {
+        id: 'question-fit-normal', tab: 'build', kind: 'ask', question: 'What port?',
+      };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const title = container.querySelector<HTMLElement>('.modal-title')!;
+      const content = container.querySelector<HTMLElement>('.question-panel-content')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 400 },
+        clientHeight: { configurable: true, value: 200 },
+      });
+      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
+      Object.defineProperties(content, { offsetHeight: { configurable: true, value: 100 } });
+      Object.defineProperties(panel, {
+        scrollHeight: { configurable: true, value: 100 },
+        offsetHeight: { configurable: true, value: 120 },
+      });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ width: '200px', height: '100px', overflowY: 'hidden' });
+      expect(panel).not.toHaveClass('question-panel--overflow');
     } finally {
       vi.unstubAllGlobals();
     }

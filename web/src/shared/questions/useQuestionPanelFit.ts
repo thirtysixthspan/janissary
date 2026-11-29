@@ -45,8 +45,9 @@ export function useQuestionPanelFit({
       const chrome = panel.offsetHeight - (title?.offsetHeight ?? 0) - (content?.offsetHeight ?? 0);
       const overflow = contentHeight > layerHeight || chrome + fixedHeight + bodyHeight >= fittedHeight;
 
-      panel.style.width = `${width}px`;
-      panel.style.height = `${overflow ? layerHeight : fittedHeight}px`;
+      const appliedPercent = overflow ? 100 : percent;
+      panel.style.width = `${layerWidth * appliedPercent / 100}px`;
+      panel.style.height = `${layerHeight * appliedPercent / 100}px`;
       panel.style.overflowY = overflow ? 'auto' : 'hidden';
       panel.classList.toggle('question-panel--overflow', overflow);
     };

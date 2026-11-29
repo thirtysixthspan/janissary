@@ -28,7 +28,7 @@ A pending question appears in a panel on its owning tab. The panel identifies th
 
 The panel normally fits the tab body, with the question text scrolling while the title and controls stay in place. In a choice panel the options, their descriptions, and the typed-answer field scroll with the question text; only **Submit** and **Cancel** stay fixed below them. The question appears once, and the radio group is still named by it for screen readers without showing a second copy above the options.
 
-When the measured content is taller than the tab body, or the title, controls, question text, and panel spacing leave no room in the fitted height, as in a short docked sidebar or on a question with many options, the panel instead fills the tab body and scrolls as a whole, so the question text stays visible and reachable alongside the controls.
+When the measured content is taller than the tab body, or the title, controls, question text, and panel spacing leave no room in the fitted height, as in a short docked sidebar or on a question with many options, the panel instead fills the tab body in both directions and scrolls as a whole. Its width and height stay the same percentage of the tab body in this fallback as in the fitted case, and the question text remains visible and reachable alongside the controls.
 
 The panel is non-modal. It does not trap global keyboard or pointer input, and the human can switch tabs or use unrelated controls while it remains pending. The panel is shown when its owning tab is active and remains associated with that tab across tab switches.
 
