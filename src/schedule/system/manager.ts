@@ -123,6 +123,7 @@ export class SystemScheduleManager {
       if (claimed.paused) continue;
       if (claimed.nextRun > now) continue;
       if (this.disposed) return;
+      if (!this.entries.includes(claimed)) continue;
       let outcome;
       try {
         outcome = await fireSystemBatch(this.managers, claimed, now);
@@ -139,14 +140,12 @@ export class SystemScheduleManager {
     claimed: SystemScheduleEntry,
     outcome: Exclude<Awaited<ReturnType<typeof fireSystemBatch>>, undefined>,
   ): void {
-    if (this.entries.every((entry) => entry.key !== claimed.key)) return;
-    const current = this.entries.find((entry) => entry.key === claimed.key);
-    if (!current || current.paused) return;
+    if (!this.entries.includes(claimed)) return;
     const next = this.entries.filter((entry) => entry.key !== claimed.key);
     if (outcome.entry) next.push(outcome.entry);
     if (!this.commit(next)) return;
-    if (outcome.missing) notifySystemScheduleMissingScript(this.managers, current.id, current.script);
-    else appendSystemBatch(this.managers, current, outcome.lines);
+    if (outcome.missing) notifySystemScheduleMissingScript(this.managers, claimed.id, claimed.script);
+    else appendSystemBatch(this.managers, claimed, outcome.lines);
   }
 
   private async runAfter(previous: Promise<void>, now: number): Promise<void> {

@@ -513,6 +513,86 @@ describe('SystemScheduleManager mutations', () => {
     await controller.shutdown();
   });
 
+  it('keeps the resumed occurrence when the old shell preparation finishes', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'system-schedule-resume-deferred-'));
+    const scripts = path.join(root, '.janissary', 'scripts');
+    mkdirSync(scripts, { recursive: true });
+    writeFileSync(path.join(scripts, 'build.rs'), 'stale\n');
+    const controller = createController(sinks, root);
+    const owner = controller.managers.systemSchedule;
+    const system = { ...makeTab('system'), systemShell: true, runtime: { busy: false, context: [], queue: [] } };
+    controller.managers.tab.tabs.push(system);
+    const gate = Promise.withResolvers<{ status: 'ok'; tab: typeof system }>();
+    const ensure = vi.spyOn(controller.managers.systemShell, 'ensure').mockReturnValueOnce(gate.promise);
+    const added = owner.add({
+      ...schedule('build', 'unused'), spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
+    });
+    if (!added.ok || !added.entry) throw new Error('schedule was not added');
+    const toast = vi.fn();
+    const subscription = messageBus.on('notifications', 'toast', toast);
+
+    const ticking = owner.tick(1);
+    await Promise.resolve();
+    try {
+      expect(ensure).toHaveBeenCalledOnce();
+      expect(owner.pauseByKey(added.entry.key).ok).toBe(true);
+      expect(owner.resumeByKey(added.entry.key).ok).toBe(true);
+      const resumed = owner.list()[0];
+      expect(resumed.nextRun).toBeGreaterThan(60_001);
+
+      gate.resolve({ status: 'ok', tab: system });
+      await ticking;
+
+      expect(owner.list()).toEqual([resumed]);
+      expect(new SystemScheduleStore(root).load()).toEqual({ ok: true, snapshot: { version: 2, entries: [resumed] } });
+      expect(system.runtime.queue).toEqual([]);
+      expect(toast).not.toHaveBeenCalled();
+    } finally {
+      gate.resolve({ status: 'ok', tab: system });
+      subscription.unsubscribe();
+      await controller.shutdown();
+    }
+  });
+
+  it('skips preparation of a superseded occurrence while an unrelated due batch still fires', async () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'system-schedule-resume-waiting-'));
+    const scripts = path.join(root, '.janissary', 'scripts');
+    mkdirSync(scripts, { recursive: true });
+    writeFileSync(path.join(scripts, 'build.rs'), 'run\n');
+    const controller = createController(sinks, root);
+    const owner = controller.managers.systemSchedule;
+    const system = { ...makeTab('system'), systemShell: true, runtime: { busy: false, context: [], queue: [] } };
+    controller.managers.tab.tabs.push(system);
+    const gate = Promise.withResolvers<{ status: 'ok'; tab: typeof system }>();
+    const ensure = vi.spyOn(controller.managers.systemShell, 'ensure')
+      .mockReturnValueOnce(gate.promise)
+      .mockResolvedValue({ status: 'ok', tab: system });
+    const first = owner.add({ ...schedule('first', 'unused'), nextRun: 0 });
+    const second = owner.add({
+      ...schedule('second', 'unused'), spec: 'every 1m', recurring: true, intervalMs: 60_000, nextRun: 0,
+    });
+    if (!first.ok || !first.entry || !second.ok || !second.entry) throw new Error('schedules were not added');
+
+    const ticking = owner.tick(1);
+    await Promise.resolve();
+    try {
+      expect(ensure).toHaveBeenCalledOnce();
+      expect(owner.pauseByKey(second.entry.key).ok).toBe(true);
+      expect(owner.resumeByKey(second.entry.key).ok).toBe(true);
+      const resumed = owner.list()[1];
+
+      gate.resolve({ status: 'ok', tab: system });
+      await ticking;
+
+      expect(ensure).toHaveBeenCalledOnce();
+      expect(owner.list()).toEqual([resumed]);
+      expect(system.runtime.queue).toEqual([{ line: 'run', origin: { kind: 'system-schedule', scheduleKey: first.entry.key } }]);
+    } finally {
+      gate.resolve({ status: 'ok', tab: system });
+      await controller.shutdown();
+    }
+  });
+
   it('resumeByKey clears the flag, sets a future nextRun, and does not replay the paused gap', async () => {
     const root = mkdtempSync(path.join(tmpdir(), 'system-schedule-resume-'));
     const scripts = path.join(root, '.janissary', 'scripts');
