@@ -32,6 +32,8 @@ When the measured content cannot fit at the largest fitted size, the panel inste
 
 The panel is non-modal. It does not trap global keyboard or pointer input, and the human can switch tabs or use unrelated controls while it remains pending. The panel is shown when its owning tab is active and remains associated with that tab across tab switches.
 
+Each free-text question has its own answer draft. A refresh that keeps the same question visible preserves its draft and current focus. When a new free-text question takes over the visible panel on the same tab, its answer field starts empty and takes keyboard focus.
+
 For centre tabs, only the current tab's question appears, once in the app-owned panel. For docked plugin tabs on either side, the selected active body shows its own question even before any ACP response exists, with no terminal, command bar, or plugin hook required. Switching sidebar entries hides the old body's question; selecting it again restores a still-pending question. Resolved questions disappear. Answers and Cancel always use the question's own tab and id, not the current centre tab.
 
 ### Keyboard focus and navigation
