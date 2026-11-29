@@ -9,7 +9,9 @@ export type ToolExecutor = (
 ) => Promise<ToolResult>;
 
 export const questionInputSchema = z.object({
-  tab: z.string(),
+  tab: z.string().describe(
+    'The label of the harness tab asking the question; read it from the JANISSARY_TAB environment variable.',
+  ),
   kind: z.string(),
   question: z.string(),
   options: z.unknown().optional(),
@@ -31,6 +33,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     name: 'question',
     description: [
       'Ask the human a question in a tab, or request approval with options.',
+      'Pass tab as the harness\'s own tab label, read from the JANISSARY_TAB environment variable, so the question opens on that tab.',
       'For kind "choose", options is a list of {label, description?} objects and defaultOption is an exact label; the answer is the chosen label or text typed by the person.',
       'For kind "pick", options is a list of {label, description?} objects, defaultOptions is a list of exact labels, max is a whole number, and the answer is compact JSON array text.',
     ].join(' '),
