@@ -8,6 +8,7 @@ import type { Managers } from '../managers.js';
 import { recordGateNeedsUser } from '../plugins/activity.js';
 
 export type BusyTransition = { busy: boolean; unread: boolean };
+type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean };
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
@@ -47,9 +48,11 @@ export class BusyTracker {
 
   // The transition to report for this capture, or undefined when nothing changed (still busy, or a
   // ready capture that only started the debounce window).
-  observe(capture: ScreenCapture, harnessName: string, stuck: boolean, parked = false): BusyTransition | undefined {
+  observe(
+    capture: ScreenCapture, harnessName: string, { gate, stuck, parked = false }: BusyObservation,
+  ): BusyTransition | undefined {
     let decision: BusyTransition | undefined;
-    if (parked || detectPermissionGate(capture.text, harnessName)) {
+    if (parked || (gate ?? detectPermissionGate(capture.text, harnessName))) {
       this.pendingReady = false;
       this.busy = false;
       decision = parked ? { busy: false, unread: false } : { busy: false, unread: stuck };
@@ -108,24 +111,24 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
 export function busyStatusHandler(
   name: string, label: string, managers: Managers, approver: HarnessAutoApprover | undefined,
   resumer?: HarnessAutoResumer,
-): ((capture: ScreenCapture) => void) | undefined {
+): ((capture: ScreenCapture, gate?: boolean) => void) | undefined {
   if (!Object.hasOwn(BUSY_TABLE, name)) return undefined;
   const tracker = new BusyTracker();
-  return (capture) => {
+  return (capture, gate = detectPermissionGate(capture.text, name)) => {
     // The snapshot decides whether to emit at all, and the gate is part of it: a tab flipping into or out
     // of a permission prompt with no busy or badge change is still a change the launcher's needs-input
     // tier has to hear about, and comparing only the dot would leave it silent until some unrelated
     // mutation moved something else.
     const before = dotSnapshot(managers, label);
-    const gate = detectPermissionGate(capture.text, name);
     const parked = resumer?.isParked ?? false;
     // What the tab is recorded as is not whether a gate is on screen but whether anybody has to answer
     // it — the same question `observe` is asked through `stuck`, from the same inputs. A gate the
     // approver is clearing, and a tab parked on a resume the application has already scheduled, are
     // waiting on nobody, and recording them as needing the user would raise the launcher's highest tier
     // for a prompt that is already being answered.
-    const needsUser = gate && !parked && (!approver || approver.isStuck);
-    const transition = tracker.observe(capture, name, !approver || approver.isStuck, parked);
+    const stuck = !approver || approver.isStuck;
+    const needsUser = gate && !parked && stuck;
+    const transition = tracker.observe(capture, name, { gate, stuck, parked });
     if (transition) applyBusyTransition(managers, label, transition);
     // A gate is a screen state the tab has to remember, because nothing downstream can re-read the
     // capture it was seen in — the launcher's needs-input tier asks whether this tab is waiting on the

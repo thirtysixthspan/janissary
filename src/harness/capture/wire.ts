@@ -35,11 +35,12 @@ export function captureWiring(
     autoApprover: approver,
     autoResumer: resumer,
     handler: (capture) => {
+      let gate: boolean | undefined;
       if (!capture.settled) {
-        approver?.onCapture(capture);
+        gate = approver?.onCapture(capture);
         resumer?.onCapture(capture);
       }
-      busyHandler?.(capture);
+      busyHandler?.(capture, gate);
     },
   };
 }

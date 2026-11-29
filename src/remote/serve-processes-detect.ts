@@ -60,11 +60,16 @@ export function buildHarnessDetection(
     : undefined;
   // A settled capture skips the approver and the resumer for the same reason `captureWiring()` does.
   const reader = new HarnessScreenReader(id, cols, rows, (capture) => {
+    let gate: boolean | undefined;
     if (!capture.settled) {
-      approver?.onCapture(capture);
+      gate = approver?.onCapture(capture);
       resumer?.onCapture(capture);
     }
-    const transition = tracker?.observe(capture, harnessName, !approver || approver.isStuck, resumer?.isParked ?? false);
+    const transition = tracker?.observe(capture, harnessName, {
+      gate,
+      stuck: !approver || approver.isStuck,
+      parked: resumer?.isParked ?? false,
+    });
     if (transition) send({ type: 'busy-transition', id, busy: transition.busy, unread: transition.unread });
   });
   return {
