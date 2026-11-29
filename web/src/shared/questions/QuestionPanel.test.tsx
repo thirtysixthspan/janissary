@@ -197,6 +197,47 @@ describe('QuestionPanel', () => {
     }
   });
 
+  it('scrolls the whole panel when the footer leaves too little room for the question text', () => {
+    const observers: ResizeObserverCallback[] = [];
+    vi.stubGlobal('ResizeObserver', class {
+      constructor(callback: ResizeObserverCallback) { observers.push(callback); }
+      observe() {}
+      disconnect() {}
+    });
+    try {
+      const { value } = client();
+      const question: PendingQuestionView = {
+        id: 'question-fit-crowded-body', tab: 'build', kind: 'approve',
+        question: 'Pick?', options: Array.from({ length: 20 }, (_, i) => `option-${i + 1}`),
+      };
+      const { container } = render(<QuestionPanel question={question} client={value} />);
+      const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
+      const panel = container.querySelector<HTMLElement>('.question-panel')!;
+      const title = container.querySelector<HTMLElement>('.modal-title')!;
+      const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+      const body = container.querySelector<HTMLElement>('.question-panel-body')!;
+
+      Object.defineProperties(layer, {
+        clientWidth: { configurable: true, value: 820 },
+        clientHeight: { configurable: true, value: 520 },
+      });
+      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
+      Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 445 } });
+      Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 465 } });
+      Object.defineProperties(body, { scrollHeight: { configurable: true, value: 40 } });
+
+      act(() => { observers[0]([], {} as ResizeObserver); });
+
+      expect(panel).toHaveStyle({ height: '520px', overflowY: 'auto' });
+      expect(panel).toHaveClass('question-panel--overflow');
+      expect(body).toContainElement(screen.getByText('Pick?'));
+      expect(screen.getAllByRole('button', { name: /^option-/ })).toHaveLength(20);
+      expect(footer).toContainElement(screen.getByRole('button', { name: 'Cancel' }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('scrolls the choice controls in the body and pins only the submit controls in the footer', () => {
     const observers: ResizeObserverCallback[] = [];
     vi.stubGlobal('ResizeObserver', class {

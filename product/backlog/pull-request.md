@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make a tall approval footer in a short docked layer scroll the whole panel so the question text stays visible
-
-Existing Issue: With twenty approval options in an 820x520 docked sidebar, the panel fits at 90% with `overflow-y: hidden` and its question text is clipped beneath the title, with no `question-panel--overflow` fallback. Severity: 7/10
-
-Existing Risk: 6/10 - A human can be shown a docked approval question with many options but cannot read the question they are approving, so they may answer without the information the asker supplied.
-
-Proposal Risk: 2/10 - Once the fallback triggers, the whole panel scrolls and both the question and the controls stay reachable; fitted body-only scrolling no longer applies in that narrow case.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2257 "Make a tall approval footer in a short docked layer scroll the whole panel so the question text stays visible". Reproduce with description How to verify step 11, "Tall footer in a short layer": start the app at 4a32695, create a shell tab `release`, resize the browser viewport to 820x520, run `tab dock release left`, then run `send release question approve "Pick?" option-1 option-2 … option-20`. Expect, per `product/specs/agent-questions.md` ("When the measured content is taller than the tab body, or the title and controls fill the fitted height … the panel instead fills the tab body and scrolls as a whole, so the question text stays visible and reachable alongside the controls") and main plan UI design 16, that the panel takes the full layer height with `question-panel--overflow` and scrolls as a whole. Observed on both the first run and the fresh-app rerun: the panel kept class `modal question-panel`, height 90% of the layer, computed `overflow-y: hidden`, all twenty option buttons and Cancel present, but the `.question-panel-body` was only a few pixels tall and the question text was clipped under the title. Root cause: in `web/src/shared/questions/useQuestionPanelFit.ts`, `measure` computes `fixedHeight = (title?.offsetHeight ?? 0) + (footer?.offsetHeight ?? 0)` and sets `overflow = contentHeight > layerHeight || fixedHeight >= fittedHeight`; when the fixed title and footer nearly fill the fitted height but stay just under it, the body gets no room and the fallback never toggles. A likely fix is to compare the remaining body height with the question text's needed height (or the body's `scrollHeight`) when deciding `overflow`, rather than only comparing fixed controls against `fittedHeight`. A regression test should extend the layout-mocked case in `web/src/shared/questions/QuestionPanel.test.tsx` with title and footer heights just below the fitted height plus a tall question text, and assert `question-panel--overflow`, full layer height, and reachable question text and buttons.
-
-
 * Correct the choice arrow-navigation verification step to open without a default
 
 Existing Issue: Plan Verification step 4 tells the reviewer to arrow down into the alternative radio after issuing the defaulted `question choose` command, but focus starts on Submit, so ArrowDown never reaches the radio group. Severity: 4/10
