@@ -33,6 +33,32 @@ function addTextMessage(database: DatabaseSync, id: string, sessionId: string, r
   database.prepare('INSERT INTO part VALUES (?, ?, ?, ?, ?, ?)').run(`${id}-p1`, id, 'text', text, null, null);
 }
 
+function verifyLateDatabaseAndChild(
+  create: typeof createSchema, insertSession: typeof addSession, insertText: typeof addTextMessage,
+): void {
+  const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
+  expect(source.poll()).toEqual([]);
+  expect(source.resolved()).toBe(false);
+
+  const database = openWritable();
+  const turnTime = spawnedAt + 10;
+  try {
+    create(database);
+    insertSession(database, 'root', cwd, spawnedAt, null);
+    insertText(database, 'm1', 'root', 'user', turnTime, 'first');
+    expect(source.poll()).toEqual(['user: first']);
+    expect(source.resolved()).toBe(true);
+
+    insertSession(database, 'child', cwd, spawnedAt + 5, 'root');
+    insertText(database, 'm3', 'root', 'assistant', turnTime, 'third');
+    insertText(database, 'm2', 'child', 'assistant', turnTime, 'second');
+    expect(source.poll()).toEqual(['[subagent child] assistant: second', 'assistant: third']);
+    expect(source.poll()).toEqual([]);
+  } finally {
+    database.close();
+  }
+}
+
 beforeEach(() => {
   mkdirSync('temp', { recursive: true });
   home = mkdtempSync(path.join(process.cwd(), 'temp', 'janus-opencode-'));
@@ -43,6 +69,10 @@ afterEach(() => {
 });
 
 describe('OpencodeTranscriptSource', () => {
+  it('discovers a late database and child without replaying tied rows in the flat schema', () => {
+    verifyLateDatabaseAndChild(createSchema, addSession, addTextMessage);
+  });
+
   it('honors an injected home over a competing ambient data home', () => {
     const database = openWritable();
     createSchema(database);
@@ -197,6 +227,12 @@ describe('OpencodeTranscriptSource with data-column schema', () => {
     }
   }
 
+  it('discovers a late database and child without replaying tied rows in the data-column schema', () => {
+    verifyLateDatabaseAndChild(createDataSchema, addJsonSession, (database, id, sessionId, role, time, text) => {
+      addJsonMessage(database, id, sessionId, time, role, [{ type: 'text', text }]);
+    });
+  });
+
   it('resolves the session and reads messages whose role lives in the data JSON', () => {
     const database = openWritable();
     createDataSchema(database);
@@ -319,6 +355,13 @@ describe('OpencodeTranscriptSource with opencode v2 schema', () => {
     database.prepare('INSERT INTO session_message (id, session_id, type, seq, time_created, data) VALUES (?, ?, ?, ?, ?, ?)')
       .run(id, sessionId, type, seq, timeCreated, JSON.stringify(data));
   }
+
+  it('discovers a late database and child without replaying tied rows in the v2 schema', () => {
+    verifyLateDatabaseAndChild(createV2Schema, addV2Session, (database, id, sessionId, role, time, text) => {
+      const data = role === 'user' ? { text } : { content: [{ type: 'text', text }] };
+      addV2Message(database, id, sessionId, role, id === 'm3' ? 1 : 0, time, data);
+    });
+  });
 
   it('resolves the session and reads user and assistant turns from session_message', () => {
     const database = openWritable();

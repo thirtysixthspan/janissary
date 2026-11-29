@@ -15,17 +15,6 @@
 
 ## deferred
 
-* Extract the shared SQLite polling cursor and subagent-discovery scaffold the two opencode transcript readers duplicate into one helper. — deferred: complexity 6/10, introduces a new shared polling module with schema-specific hooks that rewrites both readers' state machines.
-
-Existing Debt: `src/harness/transcript/opencode.ts` and `src/harness/transcript/opencode-v2.ts` each implement the same poll/open/resolve/discoverChildren/readMessages state machine with the same `(time_created, id)` cursor, the same table-presence probe, and the same `subagent <id>` labeling, so a fix made to one reader's polling does not reach the other. Severity: 5/10
-
-Existing Risk: 5/10 - A correction to cursor advancement, session resolution, or child discovery made for one opencode schema leaves the other silently dropping turns, so a tab's transcript differs depending on which opencode version the user happens to run.
-
-Proposal Risk: 2/10 - Both readers share one cursor and child-discovery loop and render through the same normalizer, but the two schemas still need their own SQL and part decoding, so a future schema change remains a localized edit rather than a compile error.
-
-Proposal: In `src/harness/transcript/opencode.ts` the public `OpencodeTranscriptSource` opens the database, probes for `session_v2`, and delegates to `OpencodeV2TranscriptSource`, but keeps its own v1 `poll`, `open`, `resolve`, `discoverChildren`, and `readMessages`; `src/harness/transcript/opencode-v2.ts` reimplements all five with the same private `position = { time, id }`, the same `(time_created > ? OR (time_created = ? AND id > ?))` window, and the same child-session label. Extract a small shared owner into a new module beside them, such as `src/harness/transcript/opencode-poll.ts`, that owns the database handle, the schema probes, the session list, the cursor, and the discovery loop, and takes hooks for the schema-specific SQL (`session` versus `session_v2`, `message` versus `session_message`) and the part decoder in `src/harness/transcript/normalize.ts`. Keep `src/harness/transcript/opencode.ts` as the single public `TranscriptSource` and keep its data-column detection for the older flat and JSON-document layouts; make `OpencodeV2TranscriptSource` the v2 configuration rather than a second polling class. `src/harness/transcript/opencode.test.ts` covers both schemas in one suite including the child-session and second-poll cases; keep every expectation unchanged, and add a case that runs the same assertion against both schema fixtures if one does not already exist.
-
-
 * Give the opencode transcript readers a diagnostic path so a query failure is distinguishable from a session with no new output. — deferred: complexity 6/10, adds a structured-outcome surface threaded through both readers, the source, the tailer, and the notifications path with per-source deduplication.
 
 Existing Debt: Both readers wrap their whole `poll()` in a bare `catch` that returns an empty array, the public source wraps the delegation the same way, and the polling tailer in `src/harness/transcript/tailer.ts` catches again and simply stops, so a locked database, a missing column, or a malformed row is indistinguishable from a quiet session. Severity: 4/10
