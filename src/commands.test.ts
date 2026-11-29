@@ -285,7 +285,7 @@ describe('getOutput help pages', () => {
       browser: ['browser open', 'browser goto', 'browser content', 'browser eval', 'browser shot'],
       web: ['web search', 'web fetch'],
       layout: ['layout window', 'layout sidebar', 'layout split', 'layout reporting', 'layout show'],
-      question: ['question ask', 'question approve'],
+      question: ['question ask', 'question approve', 'question choose'],
       commands: ['commands enable', 'commands disable'],
       files: ['files expand', 'files collapse', 'files cursor', 'files anchor', 'files select'],
       roles: ['roles list'],

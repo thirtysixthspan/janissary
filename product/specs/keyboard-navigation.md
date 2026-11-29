@@ -50,8 +50,10 @@ section navigation still escapes them. An editor tab's text buffer is the except
 outdent, so the chord reaches the editor there instead of moving focus. Anywhere else in an editor tab,
 such as its metadata row, Shift+Tab still moves to the next section.
 A pending question panel's buttons and text field are a second exception: the chord steps backward
-through the panel's buttons there, so focus stays in the panel. The panel is non-modal, so Shift+Tab
-from the command line or any other control outside it still moves to the next section.
+through the panel's buttons there, so focus stays in the panel. A choice form's radios and typed-answer
+field claim the chord the same way, so it steps among the form's controls instead of cycling sections.
+The panel is non-modal, so Shift+Tab from the command line or any other control outside it still moves
+to the next section.
 A shell tab is the third exception: anywhere inside it, Shift+Tab moves focus between its terminal and
 its command bar (see [[shell-tab]]) rather than to the next section.
 All three exceptions use the same mechanism: `useSectionNav` stands down when the key lands on or inside an

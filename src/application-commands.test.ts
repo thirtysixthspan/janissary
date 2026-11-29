@@ -24,6 +24,7 @@ describe('application command inventory', () => {
     expect(rows.find((row) => row.name === 'browser goto')).toMatchObject({ parent: 'browser', nativeTool: 'browser' });
     expect(rows.find((row) => row.name === 'db sqlite query')).toMatchObject({ parent: 'db sqlite', nativeTool: 'database' });
     expect(rows.find((row) => row.name === 'question approve')?.nativeTool).toBe('question');
+    expect(rows.find((row) => row.name === 'question choose')?.nativeTool).toBe('question');
     expect(rows.find((row) => row.name === 'tab')).toEqual({
       name: 'tab', kind: 'native', aliases: [], forms: ['tab'], nativeTool: 'tab',
     });

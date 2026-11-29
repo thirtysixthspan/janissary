@@ -12,7 +12,8 @@ export const questionInputSchema = z.object({
   tab: z.string(),
   kind: z.string(),
   question: z.string(),
-  options: z.array(z.string()).optional(),
+  options: z.unknown().optional(),
+  defaultOption: z.unknown().optional(),
 });
 
 export type ToolDefinition = {
@@ -26,7 +27,10 @@ export const unknownToolError = (tool: string): string => `Unknown MCP tool "${t
 export const TOOLS: readonly ToolDefinition[] = [
   {
     name: 'question',
-    description: 'Ask the human a question in a tab, or request approval with options.',
+    description: [
+      'Ask the human a question in a tab, or request approval with options.',
+      'For kind "choose", options is a list of {label, description?} objects and defaultOption is an exact label; the answer is the chosen label or text typed by the person.',
+    ].join(' '),
     inputSchema: questionInputSchema,
   },
 ];

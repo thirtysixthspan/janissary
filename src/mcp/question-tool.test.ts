@@ -4,7 +4,7 @@ import { QUESTION_ERROR, validateQuestionArgs } from './question-tool.js';
 describe('validateQuestionArgs', () => {
   it('rejects an unknown kind with the exact error text', () => {
     expect(validateQuestionArgs({ tab: 'build', kind: 'maybe', question: 'Deploy?' })).toEqual({
-      error: 'kind must be "ask" or "approve".',
+      error: 'kind must be "ask", "approve", or "choose".',
     });
   });
 
@@ -49,6 +49,73 @@ describe('validateQuestionArgs', () => {
       kind: 'approve',
       question: 'Deploy?',
       options: ['Staging', 'Production'],
+    });
+  });
+
+  it('accepts a valid choose with option objects and a default label', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      options: [
+        { label: 'Stable', description: 'Stable release' },
+        { label: 'Beta' },
+      ],
+      defaultOption: 'Stable',
+    })).toEqual({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      choices: [
+        { label: 'Stable', description: 'Stable release' },
+        { label: 'Beta' },
+      ],
+      defaultOption: 'Stable',
+    });
+  });
+
+  it('ignores extra keys on a choose option object', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      options: [{ label: 'Stable', description: 'Stable release', weight: 2 }],
+    })).toEqual({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      choices: [{ label: 'Stable', description: 'Stable release' }],
+    });
+  });
+
+  it.each([
+    { label: 'a bare string option', options: ['Stable'] },
+    { label: 'a non-array options list', options: { label: 'Stable' } },
+    { label: 'a blank question', options: [{ label: 'Stable' }], question: ' '.repeat(3) },
+    { label: 'a non-string default', options: [{ label: 'Stable' }], defaultOption: 2 },
+    { label: 'a default that is not a label', options: [{ label: 'Stable' }], defaultOption: 'Beta' },
+  ])('rejects $label for choose with the exact error text', ({ options, question, defaultOption }) => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind: 'choose',
+      question: question ?? 'Release?',
+      options,
+      defaultOption,
+    })).toEqual({ error: 'Invalid choice question.' });
+  });
+
+  it.each(['ask', 'approve'])('ignores defaultOption for %s', (kind) => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind,
+      question: 'Deploy?',
+      options: ['Staging'],
+      defaultOption: 'Staging',
+    })).toEqual({
+      tab: 'build',
+      kind,
+      question: 'Deploy?',
+      options: ['Staging'],
     });
   });
 });

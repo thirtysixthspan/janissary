@@ -10,6 +10,7 @@ export const NATIVE_ACP_COMMANDS = [
   'browser eval',
   'question ask',
   'question approve',
+  'question choose',
   'file read',
   'file glob',
   'file grep',

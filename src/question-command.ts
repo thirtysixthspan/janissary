@@ -1,17 +1,27 @@
 import { findLastCommandLine } from './acp/command-line.js';
 import { commandExample } from './acp/command-example.js';
+import type { QuestionChoice } from './protocol/tab.js';
 import type { QuestionKind } from './protocol.js';
 import type { Questions } from './questions.js';
+import { validateChoiceRequest } from './shared/question-choice.js';
 
 export const QUESTION_USAGE = [
   'Usage: question ask "<question>"',
   '       question approve "<question>" <option> [<option> …]',
+  '       question choose "<question>" [--default <label>] <option> [--description <text>] ...',
 ].join('\n');
 
 type ParsedQuestion = {
   kind: QuestionKind;
   question: string;
   options?: string[];
+};
+
+type ParsedChooseQuestion = {
+  kind: 'choose';
+  question: string;
+  choices: QuestionChoice[];
+  defaultOption?: string;
 };
 
 function words(input: string): string[] | undefined {
@@ -26,10 +36,47 @@ function words(input: string): string[] | undefined {
   return input.slice(end).trim() ? undefined : tokens;
 }
 
-export function parseQuestionCommand(input: string): ParsedQuestion | { error: string } {
+function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: string } {
+  const question = tokens[2];
+  if (question === undefined) return { error: QUESTION_USAGE };
+  const choices: QuestionChoice[] = [];
+  let defaultOption: string | undefined;
+  let index = 3;
+  if (tokens[index]?.toLowerCase() === '--default') {
+    defaultOption = tokens[index + 1];
+    if (defaultOption === undefined) return { error: QUESTION_USAGE };
+    index += 2;
+  }
+  for (; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token.toLowerCase() === '--option') {
+      const label = tokens[++index];
+      if (label === undefined) return { error: QUESTION_USAGE };
+      choices.push({ label });
+      continue;
+    }
+    if (token.toLowerCase() === '--description') {
+      const description = tokens[++index];
+      const last = choices.at(-1);
+      if (description === undefined || last === undefined || last.description !== undefined) {
+        return { error: QUESTION_USAGE };
+      }
+      last.description = description;
+      continue;
+    }
+    if (token.startsWith('--')) return { error: QUESTION_USAGE };
+    choices.push({ label: token });
+  }
+  const result = validateChoiceRequest(question, choices, defaultOption);
+  if (!result) return { error: QUESTION_USAGE };
+  return { kind: 'choose', ...result };
+}
+
+export function parseQuestionCommand(input: string): ParsedQuestion | ParsedChooseQuestion | { error: string } {
   const tokens = words(input.trim());
   if (!tokens || tokens[0]?.toLowerCase() !== 'question') return { error: QUESTION_USAGE };
   const kind = tokens[1]?.toLowerCase();
+  if (kind === 'choose') return parseChooseCommand(tokens);
   const question = tokens[2];
   if (kind === 'ask' && tokens.length === 3 && question) return { kind, question };
   if (kind === 'approve' && tokens.length >= 4 && question && tokens.slice(3).every(Boolean)) {
@@ -39,7 +86,7 @@ export function parseQuestionCommand(input: string): ParsedQuestion | { error: s
 }
 
 export function isQuestionCommandLine(line: string): boolean {
-  return /^question\s+(ask|approve)\b/i.test(line);
+  return /^question\s+(ask|approve|choose)\b/i.test(line);
 }
 
 export function extractQuestionCommand(text: string): string | null {
@@ -56,6 +103,7 @@ export const QUESTION_PRIMER = [
   'This host can ask the human a question through `question` commands. Syntax:',
   '  question ask "<question>"',
   '  question approve "<question>" <option> [<option> ...]',
+  '  question choose "<question>" [--default <label>] <option> [--description <text>] ...',
   'Quote the question and any option containing spaces. To ask the human, put exactly one',
   '`question` command inside a final fenced block whose info string is exactly `janissary`,',
   'without a `janissary` prefix; prose may follow the block. The host waits for the human and',
@@ -64,4 +112,5 @@ export const QUESTION_PRIMER = [
   'Examples:',
   commandExample('question ask "Is the build green?"'),
   commandExample('question approve "Deploy to production?" yes no'),
+  commandExample('question choose "Release?" --default stable stable --description "Stable release" beta'),
 ].join('\n');

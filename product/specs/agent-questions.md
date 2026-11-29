@@ -8,13 +8,27 @@ An agent issues `question ask "<question>"` by putting the command inside a fina
 
 An agent issues `question approve "<question>" <option> [<option> …]` by putting the command inside a final fenced block whose info string is exactly `janissary` to request one choice from the supplied labels. The question must be quoted; option labels containing spaces must also be quoted. A bare final line naming `question approve` is prose that ends the turn rather than a command. Zero or more than one command in the labelled block draws the shared correction sentence for both forms instead of ending the turn.
 
+An agent issues `question choose "<question>" [--default <label>] <option> [--description <text>] ...` inside a final fenced block whose info string is exactly `janissary` to request one selection from a list of options with optional descriptions. The question must be quoted. `--default` comes immediately after the question and names one option label exactly. A `--description` attaches to the option just before it and may be repeated for different options. `--option` introduces a label that starts with `--`, because quoting a flag does not escape it. A bare final line naming `question choose` is prose that ends the turn rather than a command. Zero or more than one command in the labelled block draws the shared correction sentence for all three forms instead of ending the turn.
+
+A malformed `question choose` returns the shared usage text verbatim and opens no panel. That covers a repeated `--default`, a flag with no value, an unknown flag, a `--description` with no option or a second one for the same option, and a default that is not one of the labels:
+
+```
+Usage: question ask "<question>"
+       question approve "<question>" <option> [<option> …]
+       question choose "<question>" [--default <label>] <option> [--description <text>] ...
+```
+
 Janissary removes the command from the visible agent reply, waits for the human, and returns the answer as command output to the same agent's next turn. A malformed question command returns usage text to the agent without opening a panel.
 
-The human can issue the same two commands directly on any tab's command line, using the identical syntax. Typing `question ask` or `question approve` opens the same pending question panel, on the same tab, with the same validation and cancellation behavior described below. A malformed command typed this way returns usage text to the command line without opening a panel.
+The human can issue the same three commands directly on any tab's command line, using the identical syntax. Typing `question ask`, `question approve`, or `question choose` opens the same pending question panel, on the same tab, with the same validation and cancellation behavior described below. A malformed command typed this way returns usage text to the command line without opening a panel.
 
 ### Question panel
 
-A pending question appears in a panel on its owning tab. The panel identifies the tab, preserves the question text verbatim, and shows either a text field with a submit control or one button per approval option. Both forms include **Cancel**.
+A pending question appears in a panel on its owning tab. The panel identifies the tab, preserves the question text verbatim, and shows a text field with a submit control, one button per approval option, or a choice form with one radio per option and a field for a typed answer. Every form includes **Cancel**. A choice form shows a short description beneath an option that has one and starts with an option selected when the caller supplied a default.
+
+The panel normally fits the tab body at the smallest equal percentage of its width and height that shows all its content plus a small spacing allowance. When the body would scroll, the panel grows to the next fitted size until the content fits with that allowance, so a scroll bar never appears at a fitted size; the question body does not scroll while the panel is smaller than the tab body, and the title and controls stay in place throughout. In a choice panel the options, their descriptions, and the typed-answer field sit with the question text; only **Submit** and **Cancel** stay fixed below them. The question appears once, and the radio group is still named by it for screen readers without showing a second copy above the options.
+
+When the measured content cannot fit at the largest fitted size, the panel instead fills the tab body in both directions and scrolls as a whole. That covers content taller than the tab body and cases such as a short docked sidebar or a question with many options, where the title, controls, question text, and panel spacing leave no room in any fitted size. Its width and height stay the same percentage of the tab body in this fallback as in the fitted case, and the question text remains visible and reachable alongside the controls. A scroll bar appears only in this full-body fallback.
 
 The panel is non-modal. It does not trap global keyboard or pointer input, and the human can switch tabs or use unrelated controls while it remains pending. The panel is shown when its owning tab is active and remains associated with that tab across tab switches.
 
@@ -22,11 +36,13 @@ For centre tabs, only the current tab's question appears, once in the app-owned 
 
 ### Keyboard focus and navigation
 
-When an approval panel opens, keyboard focus starts on **Cancel**. When a free-text panel opens, keyboard focus starts on the text field. Tab moves focus forward between the panel's buttons (each approval option, or Submit, plus Cancel), wrapping from the last button back to the first instead of leaving the panel; Shift+Tab moves backward the same way, wrapping from the first to the last. Shift+Tab from a free-text panel's text field moves to Cancel, the last button, rather than leaving the panel. The left and right arrow keys move between the same buttons in the same directions as Shift+Tab and Tab, respectively.
+When an approval panel opens, keyboard focus starts on **Cancel**. When a free-text panel opens, keyboard focus starts on the text field. When a choice panel opens, focus starts on **Submit** when a default is selected and on the first option otherwise. Tab moves focus forward between the panel's buttons (each approval option, or Submit, plus Cancel), wrapping from the last button back to the first instead of leaving the panel; Shift+Tab moves backward the same way, wrapping from the first to the last. Shift+Tab from a free-text panel's text field moves to Cancel, the last button, rather than leaving the panel. In a free-text or approval panel, the left and right arrow keys move between the same buttons in the same directions as Shift+Tab and Tab, respectively.
 
-The panel's controls keep Shift+Tab ahead of section navigation (see [[keyboard-navigation]]): `QuestionPanel` marks its option row and its free-text form `data-claims-shift-tab`, so the app-wide listener stands down for any key landing inside them. The panel stays non-modal, so Shift+Tab pressed anywhere outside it, such as the command line, still moves to the next application section.
+Inside a choice form, Tab and Shift+Tab wrap among the radios, the typed-answer field, Submit when enabled, and Cancel. Arrow keys move and select radios while focus stays in the radio group. Space or a pointer click on **Type your own answer** moves focus to its text field, while an arrow selection leaves focus in the group. Typing in that field selects the alternative. Enter submits a valid answer and does nothing while Submit is disabled.
 
-Switching to a tab that already has a pending question moves keyboard focus to that panel's Cancel button, regardless of whether the question is a free-text or approval question — this is separate from, and takes priority over, the kind-based focus a question gets the moment it first opens.
+The panel's controls keep Shift+Tab ahead of section navigation (see [[keyboard-navigation]]): `QuestionPanel` marks its option row and its free-text form `data-claims-shift-tab`, and the choice form marks itself the same way, so the app-wide listener stands down for any key landing inside them. The panel stays non-modal, so Shift+Tab pressed anywhere outside it, such as the command line, still moves to the next application section.
+
+Switching to a tab that already has a pending free-text or approval question moves keyboard focus to that panel's Cancel button. This is separate from, and takes priority over, the kind-based focus a question gets the moment it first opens. A pending `choose` question is the exception: the switch does not force focus to Cancel, and the choice form's own rule applies instead, focusing Submit when a default is selected and the first option otherwise. A partial selection and typed text are not kept across the switch.
 
 When a question on the current harness tab resolves while keyboard focus is inside the panel, focus returns to that harness tab's terminal. This applies to answers, cancellations, and withdrawals. Focus stays where the user moved it if it already left the panel, including when the page body holds focus after a control loses focus.
 
@@ -44,4 +60,6 @@ Questions are in-memory state. They are not persisted or restored.
 
 ### Cancellation
 
-Cancellation, owning-tab closure, and server shutdown return `Question cancelled.` to the waiting agent. Harnesses can ask through the local MCP endpoint at `http://127.0.0.1:<port>/mcp`, with the same cancellation result. There is no timeout or caller-supplied default.
+Cancellation, owning-tab closure, and server shutdown return `Question cancelled.` to the waiting agent. Harnesses can ask through the local MCP endpoint at `http://127.0.0.1:<port>/mcp`, with the same cancellation result. There is no timeout.
+
+Escape from inside the panel cancels a free-text, approval, or choice question. An Escape that is part of an input-method composition does not cancel it: the question stays pending and any text already typed in the field remains there. This covers both keydowns marked as composing and those that report only the browser's keyCode 229 composition signal, so dismissing a half-composed character never discards the answer in progress.

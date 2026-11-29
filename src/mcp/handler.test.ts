@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR } from './question-tool.js';
-import { TOOLS, type ToolExecutor } from './tools.js';
+import { questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
 
 type ToolCallback = (
   args: Record<string, unknown>,
@@ -65,6 +65,7 @@ describe('createHandler', () => {
     { label: 'invalid kind', args: { kind: 'maybe', question: 'Deploy?' }, message: QUESTION_ERROR.invalidKind },
     { label: 'empty question', args: { kind: 'ask', question: ' '.repeat(3) }, message: QUESTION_ERROR.emptyQuestion },
     { label: 'approve without options', args: { kind: 'approve', question: 'Deploy?', options: [] }, message: QUESTION_ERROR.missingOptions },
+    { label: 'invalid choice options', args: { kind: 'choose', question: 'Release?', options: ['Stable'] }, message: QUESTION_ERROR.invalidChoice },
   ])('maps $label to an exact error tool result without calling the executor', async ({ args, message }) => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
 
@@ -75,6 +76,33 @@ describe('createHandler', () => {
 
     expect(result).toEqual({ content: [{ type: 'text', text: message }], isError: true });
     expect(executor).not.toHaveBeenCalled();
+  });
+
+  it('accepts an object options list and defaultOption through the zod schema', () => {
+    const parsed = questionInputSchema.parse({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      options: [{ label: 'Stable', description: 'Stable release' }],
+      defaultOption: 'Stable',
+    });
+
+    expect(parsed).toEqual({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      options: [{ label: 'Stable', description: 'Stable release' }],
+      defaultOption: 'Stable',
+    });
+  });
+
+  it.each(['tab', 'kind', 'question'])('rejects a non-string %s through the zod schema', (field) => {
+    expect(() => questionInputSchema.parse({
+      tab: 'build',
+      kind: 'choose',
+      question: 'Release?',
+      [field]: 7,
+    })).toThrow();
   });
 
   it('forwards the request abort signal to the executor', async () => {
