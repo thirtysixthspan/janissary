@@ -720,6 +720,7 @@ button.tab-recording { cursor: pointer; }
 .choice-question-row { display: flex; flex-direction: column; gap: 2px; }
 .choice-question-label { display: flex; align-items: center; gap: 6px; }
 .choice-question-description { padding-left: 20px; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.pick-question-hint { color: var(--muted); font-size: 12px; }
 .choice-question-custom-field {
   margin-left: 20px;
   background: var(--bg); color: var(--fg); border: 1px solid var(--border); border-radius: 4px;
