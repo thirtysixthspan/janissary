@@ -25,6 +25,8 @@ describe('application command inventory', () => {
     expect(rows.find((row) => row.name === 'db sqlite query')).toMatchObject({ parent: 'db sqlite', nativeTool: 'database' });
     expect(rows.find((row) => row.name === 'question approve')?.nativeTool).toBe('question');
     expect(rows.find((row) => row.name === 'question choose')?.nativeTool).toBe('question');
+    expect(rows.find((row) => row.name === 'question pick')?.nativeTool).toBe('question');
+    expect(resolveApplicationCommand('question pick "Which sections?" Intro Body')?.name).toBe('question pick');
     expect(rows.find((row) => row.name === 'tab')).toEqual({
       name: 'tab', kind: 'native', aliases: [], forms: ['tab'], nativeTool: 'tab',
     });

@@ -1,5 +1,6 @@
 import type { PendingQuestionView, QuestionKind } from './protocol.js';
 import type { QuestionChoice } from './protocol/tab.js';
+import { validatePickAnswer } from './shared/question-choice.js';
 
 export const QUESTION_CANCELLED = 'Question cancelled.';
 
@@ -11,13 +12,21 @@ export type QuestionRequest = {
   options?: string[];
   choices?: QuestionChoice[];
   defaultOption?: string;
+  defaultOptions?: string[];
+  max?: number;
 };
 
 type QueuedQuestion = QuestionRequest & {
   id: string;
-  resolve: (value: string) => void;
+  resolve: (value: string | string[]) => void;
   cleanup?: () => void;
 };
+
+function refusesAnswer(entry: QueuedQuestion, answer: string | string[]): boolean {
+  if (Array.isArray(answer)) return entry.kind !== 'pick';
+  if (entry.kind === 'approve' && !entry.options?.includes(answer)) return true;
+  return entry.kind === 'choose' && answer.trim() === '';
+}
 
 export class Questions {
   private active = new Map<string, QueuedQuestion>();
@@ -26,7 +35,7 @@ export class Questions {
 
   constructor(private onChange: (tab: string, pending: PendingQuestionView | undefined) => void = () => {}) {}
 
-  register(request: QuestionRequest, signal?: AbortSignal, onWithdraw?: () => void): Promise<string> {
+  register(request: QuestionRequest, signal?: AbortSignal, onWithdraw?: () => void): Promise<string | string[]> {
     if (signal?.aborted) return Promise.resolve(QUESTION_CANCELLED);
     return new Promise((resolve) => {
       const entry: QueuedQuestion = { ...request, id: `question-${this.nextId++}`, resolve };
@@ -58,14 +67,22 @@ export class Questions {
       options: entry.options,
       choices: entry.choices,
       defaultOption: entry.defaultOption,
+      defaultOptions: entry.defaultOptions,
+      max: entry.max,
     };
   }
 
-  answer(tab: string, id: string, answer: string | null): boolean {
+  answer(tab: string, id: string, answer: string | string[] | null): boolean {
     const entry = this.active.get(tab);
     if (!entry || entry.id !== id) return false;
-    if (answer !== null && entry.kind === 'approve' && !entry.options?.includes(answer)) return false;
-    if (answer !== null && entry.kind === 'choose' && answer.trim() === '') return false;
+    if (answer !== null && refusesAnswer(entry, answer)) return false;
+    if (
+      entry.kind === 'pick' &&
+      answer !== null &&
+      !validatePickAnswer(entry.choices ?? [], entry.max, answer)
+    ) {
+      return false;
+    }
     this.finish(entry, answer ?? QUESTION_CANCELLED);
     return true;
   }
@@ -112,7 +129,7 @@ export class Questions {
     return true;
   }
 
-  private finish(entry: QueuedQuestion, value: string): void {
+  private finish(entry: QueuedQuestion, value: string | string[]): void {
     if (this.active.get(entry.tab) !== entry) return;
     this.active.delete(entry.tab);
     entry.cleanup?.();

@@ -4,6 +4,7 @@ import { notify } from '../notifications/index.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
+import { formatQuestionAnswer } from '../shared/question-choice.js';
 import type { ToolExecutor } from './tools.js';
 
 export const MCP_CHANNEL_CLOSED = Symbol('MCP channel closed');
@@ -18,19 +19,19 @@ function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcp
 
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {
   return async (_name, args, signal) => {
-    const { tab: requested, kind, question, options, choices, defaultOption } = args as QuestionArgs;
+    const { tab: requested, kind, question, options, choices, defaultOption, defaultOptions, max } = args as QuestionArgs;
     const tab = resolveQuestionTab(managers.tab.tabs, requested, restoredTab);
     if (!tab) return { text: QUESTION_ERROR.noTab(requested), isError: true };
     const label = tab.label;
     if (tab.harness) tab.harness.mcpUsed = true;
     messageBus.emit('state', { type: 'dirty' });
     const answer = await managers.questions.register(
-      { tab: label, kind, question, options, choices, defaultOption },
+      { tab: label, kind, question, options, choices, defaultOption, defaultOptions, max },
       signal,
       () => {
         if (signal.reason !== MCP_CHANNEL_CLOSED) notify(managers, 'question-withdrawn', label);
       },
     );
-    return { text: answer, isError: false };
+    return { text: formatQuestionAnswer(answer), isError: false };
   };
 }

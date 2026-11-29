@@ -5,6 +5,7 @@ import { ModalDialog } from '../ModalDialog';
 import { useAnswerButtons } from './useAnswerButtons';
 import { ChoiceQuestionForm } from './ChoiceQuestionForm';
 import { FreeTextQuestionForm } from './FreeTextQuestionForm';
+import { PickQuestionForm } from './PickQuestionForm';
 import type { QuestionPanelHandle } from '../tab/handles';
 import { useQuestionPanelFit } from './useQuestionPanelFit';
 
@@ -35,7 +36,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
     if (question.kind === 'approve') cancelRef.current?.focus();
   }, [question.id, question.kind]);
 
-  const respond = (value: string | null) => {
+  const respond = (value: string | string[] | null) => {
     client.send({
       method: 'answerQuestion',
       params: { tab: question.tab, id: question.id, answer: value },
@@ -62,6 +63,17 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
           <ChoiceQuestionForm
             key={question.id}
             question={question}
+            onSubmit={(answer) => respond(answer)}
+            onCancel={() => respond(null)}
+            onKeyDown={onContentKeyDown}
+          />
+        ) : question.kind === 'pick' ? (
+          <PickQuestionForm
+            key={question.id}
+            question={question.question}
+            choices={question.choices}
+            defaultOptions={question.defaultOptions}
+            max={question.max}
             onSubmit={(answer) => respond(answer)}
             onCancel={() => respond(null)}
             onKeyDown={onContentKeyDown}

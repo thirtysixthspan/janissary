@@ -11,6 +11,7 @@ export const NATIVE_ACP_COMMANDS = [
   'question ask',
   'question approve',
   'question choose',
+  'question pick',
   'file read',
   'file glob',
   'file grep',

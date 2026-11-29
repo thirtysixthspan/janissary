@@ -4,7 +4,7 @@ import { QUESTION_ERROR, validateQuestionArgs } from './question-tool.js';
 describe('validateQuestionArgs', () => {
   it('rejects an unknown kind with the exact error text', () => {
     expect(validateQuestionArgs({ tab: 'build', kind: 'maybe', question: 'Deploy?' })).toEqual({
-      error: 'kind must be "ask", "approve", or "choose".',
+      error: 'kind must be "ask", "approve", "choose", or "pick".',
     });
   });
 
@@ -116,6 +116,98 @@ describe('validateQuestionArgs', () => {
       kind,
       question: 'Deploy?',
       options: ['Staging'],
+    });
+  });
+
+  it('accepts a valid pick with object options, defaultOptions, and max', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind: 'pick',
+      question: 'Which sections?',
+      options: [
+        { label: 'Introduction', description: 'Opening' },
+        { label: 'Conclusion' },
+      ],
+      defaultOptions: ['Introduction'],
+      max: 2,
+    })).toEqual({
+      tab: 'build',
+      kind: 'pick',
+      question: 'Which sections?',
+      choices: [
+        { label: 'Introduction', description: 'Opening' },
+        { label: 'Conclusion' },
+      ],
+      defaultOptions: ['Introduction'],
+      max: 2,
+    });
+  });
+
+  it.each([
+    { label: 'a bare string option', options: ['Introduction'] },
+    { label: 'a non-array options list', options: { label: 'Introduction' } },
+    { label: 'a blank question', options: [{ label: 'Introduction' }], question: ' '.repeat(3) },
+    { label: 'a non-string defaultOptions entry', options: [{ label: 'Introduction' }], defaultOptions: ['Introduction', 2] },
+    { label: 'a non-array defaultOptions', options: [{ label: 'Introduction' }], defaultOptions: 'Introduction' },
+    { label: 'an undeclared default', options: [{ label: 'Introduction' }], defaultOptions: ['Conclusion'] },
+    { label: 'a repeated default', options: [{ label: 'Introduction' }], defaultOptions: ['Introduction', 'Introduction'] },
+    { label: 'more defaults than max', options: [{ label: 'Introduction' }, { label: 'Conclusion' }], defaultOptions: ['Introduction', 'Conclusion'], max: 1 },
+    { label: 'a fractional max', options: [{ label: 'Introduction' }], max: 1.5 },
+    { label: 'a zero max', options: [{ label: 'Introduction' }], max: 0 },
+    { label: 'a non-number max', options: [{ label: 'Introduction' }], max: '2' },
+  ])('rejects $label for pick with the exact error text', ({ options, question, defaultOptions, max }) => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind: 'pick',
+      question: question ?? 'Which sections?',
+      options,
+      defaultOptions,
+      max,
+    })).toEqual({ error: 'Invalid pick question.' });
+  });
+
+  it.each([
+    { kind: 'ask', options: ['Staging'] },
+    { kind: 'approve', options: ['Staging'] },
+    { kind: 'choose', options: [{ label: 'Stable' }] },
+  ])('refuses defaultOptions on $kind with the exact pick error text', ({ kind, options }) => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind,
+      question: 'Deploy?',
+      options,
+      defaultOptions: ['Stable'],
+    })).toEqual({ error: 'Invalid pick question.' });
+  });
+
+  it.each([
+    { kind: 'ask', options: ['Staging'] },
+    { kind: 'approve', options: ['Staging'] },
+    { kind: 'choose', options: [{ label: 'Stable' }] },
+  ])('refuses max on $kind with the exact pick error text', ({ kind, options }) => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind,
+      question: 'Deploy?',
+      options,
+      max: 2,
+    })).toEqual({ error: 'Invalid pick question.' });
+  });
+
+  it('accepts an empty defaultOptions and a max above the option count', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      kind: 'pick',
+      question: 'Which sections?',
+      options: [{ label: 'Introduction' }, { label: 'Conclusion' }],
+      defaultOptions: [],
+      max: 10,
+    })).toEqual({
+      tab: 'build',
+      kind: 'pick',
+      question: 'Which sections?',
+      choices: [{ label: 'Introduction' }, { label: 'Conclusion' }],
+      max: 10,
     });
   });
 });

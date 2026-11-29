@@ -96,6 +96,25 @@ describe('backgroundRepliesFor', () => {
     expect(backgroundRepliesFor(tab)).toEqual([{ id: 'former', output: 'reply' }]);
   });
 
+  it('projects the exact question input as a line, with or without a slash, in any case', () => {
+    const tab = makeTab('shell', '#fff');
+    tab.log = [
+      { input: 'question pick "Q" a b', output: '["a"]', background: 'pick' },
+      { input: '/QUESTION ASK "Port?"', output: '8080', background: 'ask-slash' },
+      { input: '  question choose "Release?" stable  ', output: 'stable', background: 'choose-space' },
+      { input: 'questionnaire pick', output: 'reply', background: 'lookalike' },
+      { input: 'monitor question now', output: 'suggestion', background: 'monitor' },
+    ];
+
+    expect(backgroundRepliesFor(tab)).toEqual([
+      { id: 'pick', output: '["a"]', line: 'question pick "Q" a b' },
+      { id: 'ask-slash', output: '8080', line: '/QUESTION ASK "Port?"' },
+      { id: 'choose-space', output: 'stable', line: '  question choose "Release?" stable  ' },
+      { id: 'lookalike', output: 'reply' },
+      { id: 'monitor', output: 'suggestion' },
+    ]);
+  });
+
   it('projects the exact subagent input as a line, with or without a slash, in any case, with leading whitespace and before a hyphen', () => {
     const tab = makeTab('shell', '#fff');
     tab.log = [

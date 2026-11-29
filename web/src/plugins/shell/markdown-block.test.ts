@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Terminal } from '@xterm/xterm';
 import { parseHarnessCommand } from '@shared/harness/command-parse';
 import { parseTabCommand } from '@shared/commands/parse-tab';
+import { parseQuestionCommand } from '@shared/question-command';
 import { FILE_READ_USAGE } from '@shared/file-read/command';
 import { insertMarkdownBlock } from './markdown-block';
 
@@ -229,6 +230,19 @@ describe('insertMarkdownBlock', () => {
     const element = document.createElement('div');
     fake.render(element);
     expect(element.textContent).toContain('Usage: harness <claude|opencode|codex> as <label>.');
+  });
+
+  it('draws the full multi-line question usage after a malformed pick command', () => {
+    const parsed = parseQuestionCommand('question pick "Q" --foo a');
+    const markdown = 'error' in parsed ? parsed.error : '';
+    const fake = fakeTerminal();
+
+    expect(insertMarkdownBlock(fake.terminal, 'question pick "Q" --foo a', markdown, vi.fn())).toBe(true);
+
+    const element = document.createElement('div');
+    fake.render(element);
+    expect(element.textContent).toContain('Usage: question ask "<question>"');
+    expect(element.textContent).toContain('       question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...');
   });
 
   it('draws the placeholder of a subcommand usage error as visible text', () => {

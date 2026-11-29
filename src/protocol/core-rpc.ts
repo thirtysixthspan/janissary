@@ -31,7 +31,7 @@ export type CoreRpcCall =
   | { method: 'resetAcp'; params: { tab: string } }
   // Close the "New harness" launch dialog without launching (Cancel/Escape).
   | { method: 'closeHarnessLaunch'; params: Record<string, never> }
-  | { method: 'answerQuestion'; params: { tab: string; id: string; answer: string | null } }
+  | { method: 'answerQuestion'; params: { tab: string; id: string; answer: string | string[] | null } }
   | { method: 'complete'; params: { text: string; cursor: number } }
   | { method: 'resize'; params: { cols: number; rows: number } }
   | { method: 'ptyInput'; params: { id: string; data: string; tab?: string } }

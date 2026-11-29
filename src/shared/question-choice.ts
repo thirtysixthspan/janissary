@@ -24,3 +24,47 @@ export function validateChoiceRequest(
   if (defaultOption !== undefined && !labels.has(defaultOption)) return undefined;
   return defaultOption === undefined ? { question, choices } : { question, choices, defaultOption };
 }
+
+export function validatePickRequest(
+  question: string,
+  choices: QuestionChoice[],
+  defaultOptions?: string[],
+  max?: number,
+): { question: string; choices: QuestionChoice[]; defaultOptions?: string[]; max?: number } | undefined {
+  if (validateChoiceRequest(question, choices) === undefined) return undefined;
+  if (max !== undefined && !(Number.isSafeInteger(max) && max >= 1)) return undefined;
+  if (defaultOptions === undefined || defaultOptions.length === 0) {
+    return max === undefined ? { question, choices } : { question, choices, max };
+  }
+  const labels = new Set(choices.map((choice) => choice.label));
+  const seen = new Set<string>();
+  for (const defaultOption of defaultOptions) {
+    if (!labels.has(defaultOption) || seen.has(defaultOption)) return undefined;
+    seen.add(defaultOption);
+  }
+  if (max !== undefined && defaultOptions.length > max) return undefined;
+  return max === undefined
+    ? { question, choices, defaultOptions }
+    : { question, choices, defaultOptions, max };
+}
+
+export function validatePickAnswer(
+  choices: QuestionChoice[],
+  max: number | undefined,
+  answer: string | string[],
+): boolean {
+  if (typeof answer === 'string') return answer.trim() !== '';
+  if (answer.length === 0) return true;
+  if (max !== undefined && answer.length > max) return false;
+  const labels = new Set(choices.map((choice) => choice.label));
+  const seen = new Set<string>();
+  for (const label of answer) {
+    if (!labels.has(label) || seen.has(label)) return false;
+    seen.add(label);
+  }
+  return true;
+}
+
+export function formatQuestionAnswer(answer: string | string[]): string {
+  return typeof answer === 'string' ? answer : JSON.stringify(answer);
+}

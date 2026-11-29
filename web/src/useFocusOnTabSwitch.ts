@@ -33,7 +33,7 @@ export function useFocusOnTabSwitch(
     if (currentRef.current?.hidden || currentRef.current?.dock) return;
     const pending = currentRef.current?.pendingQuestion;
     if (pending) {
-      if (pending.kind !== 'choose') questionPanelRef.current?.focusCancel();
+      if (pending.kind !== 'choose' && pending.kind !== 'pick') questionPanelRef.current?.focusCancel();
       return;
     }
     focusCenterVisibleTab(currentRef.current, harnessHandles, inputReference);

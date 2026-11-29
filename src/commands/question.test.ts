@@ -4,6 +4,9 @@ import { Questions } from '../questions.js';
 import type { Managers } from '../managers.js';
 import type { CommandInvocationContext } from './types.js';
 import { command } from './question.js';
+import { CommandManager } from '../command/manager.js';
+import { backgroundRepliesFor } from '../tab/background-replies.js';
+import { makeTab } from '../tab/index.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
 
 function makeManagers(): Managers {
@@ -12,6 +15,7 @@ function makeManagers(): Managers {
   seedRootTab(managers.tab);
   managers.questions = new Questions();
   managers.schedule = { get: () => [] } as unknown as Managers['schedule'];
+  managers.command = new CommandManager(managers);
   return managers;
 }
 
@@ -125,6 +129,7 @@ describe('question command', () => {
     expect(startRunning).not.toHaveBeenCalled();
     expect(finishRunning).not.toHaveBeenCalled();
     expect(log(managers, 'janus').some((e) => e.output === '8080')).toBe(false);
+    expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([]);
   });
 
   it('resolves a cancelled ACP question without marking the tab running', async () => {
@@ -147,5 +152,47 @@ describe('question command', () => {
     expect(managers.questions.pendingFor('janus')).toBeUndefined();
     expect(managers.tab.isBusy('janus')).toBe(false);
     expect(log(managers, 'janus').some((e) => e.output.startsWith('Usage: question'))).toBe(true);
+    expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([]);
+  });
+
+  it('delivers a command-line pick answer as a background reply on the issuing tab', async () => {
+    const line = 'question pick "Which sections?" Intro Body Conclusion';
+    managers.tab.tabs.push(makeTab('other', '#fff'));
+    const dispatch = await managers.command.dispatchLineWithOutput('janus', line);
+
+    expect(dispatch).toEqual({
+      dispatched: true,
+      output: '',
+      result: { replyId: expect.any(String), kind: 'question' },
+    });
+    expect(managers.tab.isBusy('janus')).toBe(true);
+    expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([]);
+
+    const pending = managers.questions.pendingFor('janus')!;
+    expect(managers.questions.answer('janus', pending.id, ['Body', 'Conclusion'])).toBe(true);
+
+    const replyId = (dispatch.result as { replyId: string }).replyId;
+    await vi.waitFor(() => expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([{
+      id: replyId,
+      output: '["Body","Conclusion"]',
+      line,
+    }]));
+    expect(managers.tab.isBusy('janus')).toBe(false);
+    expect(backgroundRepliesFor(managers.tab.byLabel('other')!)).toEqual([]);
+  });
+
+  it.each<[string | string[], string]>([
+    ['something else', 'something else'],
+    [[], '[]'],
+  ])('writes a command-line answer %j as exact background reply text', async (answer, output) => {
+    const line = 'question pick "Q" a b';
+    const dispatch = await managers.command.dispatchLineWithOutput('janus', line);
+    const pending = managers.questions.pendingFor('janus')!;
+    expect(managers.questions.answer('janus', pending.id, answer)).toBe(true);
+
+    const replyId = (dispatch.result as { replyId: string }).replyId;
+    await vi.waitFor(() => expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([{
+      id: replyId, output, line,
+    }]));
   });
 });

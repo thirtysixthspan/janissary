@@ -71,7 +71,7 @@ export class ControllerCore {
     return this.managers.sessions.attachTab(label);
   }
 
-  answerQuestion(tab: string, id: string, answer: string | null): void {
+  answerQuestion(tab: string, id: string, answer: string | string[] | null): void {
     if (!this.managers.questions.answer(tab, id, answer)) throw new Error('question not found');
   }
 
