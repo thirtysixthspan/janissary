@@ -14,6 +14,7 @@ import type { TabPluginOriginTab } from './api-origin-tab.js';
 import type { TabPluginRemoteWorkspaceCapabilities } from './api-remote-workspace.js';
 import type { TabPluginOwnTabCapabilities } from './api-own-tab.js';
 import type { TabPluginProjectCapabilities } from './api-project.js';
+import type { TabPluginHostState, TabPluginHostStateSlice } from './api-host-state.js';
 
 // The capability half of the contract, and the topic half below it, live in modules of their own and
 // are re-exported here, so a plugin still reads the whole v3 contract from one module.
@@ -27,6 +28,7 @@ export type { TabActivityEntry } from './activity.js';
 export type { TabPluginOriginTab } from './api-origin-tab.js';
 export type { TabPluginRemoteWorkspaceCapabilities } from './api-remote-workspace.js';
 export type { TabPluginOwnTabCapabilities } from './api-own-tab.js';
+export { isTabPluginHostStateSlice, type TabPluginHostState, type TabPluginHostStateSlice } from './api-host-state.js';
 // What a core ACP prompt answered with, re-exported so a plugin reading a result names the type from
 // the same module it read the capability from.
 export type { AcpPromptResult } from '../acp/types.js';
@@ -111,25 +113,6 @@ export type TabPluginDeclaration = {
   // another tab is focused. A claim no mounted body answers falls through unchanged.
   chords?: readonly string[];
   capabilities: readonly TabPluginCapabilityName[];
-};
-
-export type TabPluginHostStateSlice = 'connections' | 'schedule';
-
-const HOST_STATE_SLICES = new Set<TabPluginHostStateSlice>(['connections', 'schedule']);
-
-export function isTabPluginHostStateSlice(name: string): name is TabPluginHostStateSlice {
-  return HOST_STATE_SLICES.has(name as TabPluginHostStateSlice);
-}
-
-export type TabPluginHostState = {
-  // Addressed by instance key, because that is what `updateTab` takes — the handler's job is to merge
-  // these rows into a payload, and merging needs the key it will be writing under.
-  instanceKey: string;
-  // What the tab currently holds, so a handler can merge rather than replace: the host hands over the
-  // payload it is about to be asked to replace, and only the plugin knows which fields are its own.
-  tabPayload: unknown;
-  connections: unknown[];
-  schedule: unknown[];
 };
 
 export type TabPluginReattachRecord = {
@@ -459,6 +442,7 @@ export { READ_QUERY } from '../database/query.js';
 // the import boundary into the host module that owns the startup files. Additive, so
 // `TAB_PLUGIN_API_VERSION` does not move.
 export { createShellMarkerNonce } from '../shell/zsh-startup/script.js';
+export { createUntrustedFraming } from '../shared/untrusted-framing.js';
 
 export type TabPluginLoader = () => Promise<TabPluginActivationModule>;
 export type TabPluginLoaders = Readonly<Record<string, TabPluginLoader>>;

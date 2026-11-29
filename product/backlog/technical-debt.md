@@ -15,17 +15,6 @@
 
 ## deferred
 
-* Publish one untrusted-content framing primitive so the monitor and the launcher summarizer share a prompt-injection defence instead of keeping private copies. — deferred: complexity 6/10, publishing a shared primitive through the tab-plugin API contract touches a published surface, a new shared module, two callers, and three byte-for-byte pinned prompt suites.
-
-Existing Debt: The per-session delimiter and the paragraph telling a persona to treat framed text as data rather than instructions exist as two hand-written copies — one for the monitor, one for the launcher's tab-summary persona — because the bundled plugin cannot import the host module that owns the first. Severity: 5/10
-
-Existing Risk: 6/10 - The two defences drift: a tightening of the framing instructions or of the delimiter's unguessability lands in one persona and not the other, leaving the launcher summarizer trusting transcript text that the monitor already treats as untrusted.
-
-Proposal Risk: 3/10 - Both personas build from one published primitive, but each still chooses its own marker shape and appends its own reply-format instructions, so a future consumer that skips the published surface remains possible.
-
-Proposal: `src/monitor/framing.ts` exports `generateSessionDelimiter`, `TRUST_FRAMING_INSTRUCTIONS`, `frameEntry`, and `frameUpdatePrompt`; `src/plugins/launcher/summarizer.ts` has a private `generateDelimiter` and `trustFraming` that are the same spotlighting defence with different wording, and its own comment names `src/monitor/framing.ts` as the copy source. Add a neutral leaf such as `src/shared/untrusted-framing.ts` exposing a factory that takes a delimiter prefix and returns `generateDelimiter()` and `trustInstructions(delimiter)`, preserving each caller's current wording, and re-export it from `src/plugins/api.ts` as an additive surface so a bundled or published plugin can import it without reaching into a host module, following `ai/guidelines/plugins.md` and leaving `TAB_PLUGIN_API_VERSION` unchanged. Build `src/monitor/framing.ts` from the same leaf and have `src/plugins/launcher/summarizer.ts` import it through the published contract, leaving the launcher's `[[tab:<label>]]` marker and `REPLY_FORMAT` untouched. `src/monitor/framing.test.ts` pins the delimiter shape and instruction paragraph, and `src/plugins/launcher/summarizer.test.ts` and `src/plugins/launcher/persona.test.ts` pin the launcher prompt; all three must keep their assertions byte-for-byte.
-
-
 * Define the agent outcome-to-status mapping once and share it across the run lifecycle, the record feed, and both clients' terminal-status checks. — deferred: complexity 6/10, quantitative rating crossed the threshold once the shared vocabulary had to be published through both the server and client tab-plugin contracts to respect the plugin import boundaries; the four client and plugin call sites cannot import a core module directly.
 
 Existing Debt: The four `AgentOutcome` variants are mapped to terminal status strings by hand twice in `src/agent/run.ts` (`setStatus` and `finish`) and again in `src/agent/record-feed.ts`, while the resulting terminal-status set is restated as string-literal lists in `src/plugins/connections/shared.ts`, `src/acp-records/validation.ts`, `web/src/plugins/connections/ConnectionTab.tsx`, and `web/src/plugins/agent-monitor/view.tsx`, so the vocabulary has no owner and each new consumer copies it. Severity: 5/10
