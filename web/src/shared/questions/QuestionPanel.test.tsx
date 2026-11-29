@@ -246,7 +246,7 @@ describe('QuestionPanel', () => {
     }
   });
 
-  it('keeps a long question fitted when its body has room to scroll', () => {
+  it('grows a long question panel until its body no longer scrolls', () => {
     const observers: ResizeObserverCallback[] = [];
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: ResizeObserverCallback) { observers.push(callback); }
@@ -287,7 +287,7 @@ describe('QuestionPanel', () => {
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '207.2px', height: '343.7px', overflowY: 'hidden' });
+      expect(panel).toHaveStyle({ width: '210.16px', height: '348.61px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
       expect(within(body).getAllByText(questionText)).toHaveLength(2);
       expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
@@ -393,7 +393,7 @@ describe('QuestionPanel', () => {
     }
   });
 
-  it('keeps the panel fitted when its content fits well below the layer size', () => {
+  it('grows a small fitted panel until its body no longer scrolls', () => {
     const observers: ResizeObserverCallback[] = [];
     vi.stubGlobal('ResizeObserver', class {
       constructor(callback: ResizeObserverCallback) { observers.push(callback); }
@@ -424,11 +424,14 @@ describe('QuestionPanel', () => {
         scrollHeight: { configurable: true, value: 240 },
         offsetHeight: { configurable: true, value: 240 },
       });
-      Object.defineProperties(body, { scrollHeight: { configurable: true, value: 160 } });
+      Object.defineProperties(body, {
+        scrollHeight: { configurable: true, value: 160 },
+        clientHeight: { configurable: true, value: 140 },
+      });
 
       act(() => { observers[0]([], {} as ResizeObserver); });
 
-      expect(panel).toHaveStyle({ width: '400px', height: '240px', overflowY: 'hidden' });
+      expect(panel).toHaveStyle({ width: '440px', height: '264px', overflowY: 'hidden' });
       expect(panel).not.toHaveClass('question-panel--overflow');
       expect(body).toContainElement(screen.getByText('What port?'));
     } finally {

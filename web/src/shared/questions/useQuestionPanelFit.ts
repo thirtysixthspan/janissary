@@ -2,10 +2,10 @@ import { useLayoutEffect } from 'react';
 import type React from 'react';
 import { fitPanelPercent } from './panel-fit';
 
-// Sizes a question panel to the smallest equal percentage of its layer that fits the content, up to
-// 90%. The search reads layout at candidate widths, then the chosen size is applied: the body scrolls
-// while the title and footer stay, unless the content does not fit at that size, in which case the
-// whole panel fills the layer and scrolls so the question text stays reachable.
+// Sizes a question panel to the smallest equal percentage of its layer that shows all its content, up
+// to 90%. The search counts the body's own overflow at candidate widths so a fitted panel never shows
+// a scroll bar; only content that cannot fit at that size sends the whole panel to fill the layer and
+// scroll, keeping the question text reachable.
 export function useQuestionPanelFit({
   layerRef,
   panelRef,
@@ -29,7 +29,9 @@ export function useQuestionPanelFit({
       const contentHeightAtWidth = (width: number) => {
         panel.style.height = 'auto';
         panel.style.width = `${width}px`;
-        return panel.scrollHeight;
+        const body = panel.querySelector<HTMLElement>('.question-panel-body');
+        const bodyOverflow = Math.max(0, (body?.scrollHeight ?? 0) - (body?.clientHeight ?? 0));
+        return panel.scrollHeight + bodyOverflow;
       };
       const percent = fitPanelPercent(layerWidth, layerHeight, contentHeightAtWidth);
       const width = layerWidth * percent / 100;
