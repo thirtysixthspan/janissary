@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Reduce the batch command parser's cognitive complexity by extracting its token splitting, which currently puts parseQuestionBatchCommand over the lint warning limit.
-
-Existing Issue: parseQuestionBatchCommand in src/question-batch-command.ts combines the header guard, the token loop with its flag-value state, the segment loop, and the final ternary in one function, which a manual count places near 19 against the sonarjs cognitive-complexity warning limit of about 15. Severity: 2/10
-
-Existing Risk: 3/10 - Further batch syntax changes will land in this one function, and the complexity warning will either be ignored or be suppressed in a way that hides the next real defect in the parser.
-
-Proposal Risk: 1/10 - With the splitting loop in its own function, parseQuestionBatchCommand is a short composition of splitting, segment parsing, and shape validation, so later syntax changes touch one small function.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "extract the batch token splitting in question-batch-command into its own function to bring the parser under the complexity limit". Move the token loop that builds the segments in src/question-batch-command.ts, including its isFlagValue state and its calls to armsValueEscape, into a helper in the same file that returns the segments or an undefined result for a leading flag, and keep parseSegment, validateBatchShape, and the QUESTION_USAGE returns unchanged in behavior. Keep the helper in that file unless the file grows past 200 non-blank non-comment lines, in which case extract it into its own module. The existing batch command tests in src/question-batch-command.test.ts cover the ids, headers, ask defaults, and escaped option, description, default, and max values on every branch, so they must pass without edits.
-
-
 * Correct the pull request description's line-number anchors into the batch form and panel, which no longer point at the code they cite.
 
 Existing Issue: The pull request description's line-number anchors into web/src/shared/questions/BatchQuestionForm.tsx and web/src/shared/questions/QuestionPanel.tsx point at unrelated markup, so the Submit and Cancel controls, the custom-answer focus handoff, and the panel title cannot be located from the anchors the description gives. Severity: 3/10

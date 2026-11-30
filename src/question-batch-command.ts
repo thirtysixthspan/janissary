@@ -30,33 +30,38 @@ function armsValueEscape(segment: string[], flag: string): boolean {
   return kind === 'ask' && flag === '--default';
 }
 
-export function parseQuestionBatchCommand(tokens: string[]): ParsedBatchQuestion | { error: string } {
-  if (tokens[0]?.toLowerCase() !== 'question' || tokens[1]?.toLowerCase() !== 'batch') {
-    return { error: QUESTION_USAGE };
-  }
+function splitBatchSegments(tokens: string[]): string[][] | undefined {
   const segments: string[][] = [];
   let current: string[] | undefined;
   let isFlagValue = false;
-  for (const token of tokens.slice(2)) {
+  for (const token of tokens) {
     const lower = token.toLowerCase();
     if (isFlagValue) {
       isFlagValue = false;
-      if (current === undefined) return { error: QUESTION_USAGE };
+      if (current === undefined) return undefined;
       current.push(token);
     } else if (QUESTION_VALUE_FLAGS.has(lower)) {
-      if (current === undefined) return { error: QUESTION_USAGE };
+      if (current === undefined) return undefined;
       isFlagValue = armsValueEscape(current, lower);
       current.push(token);
     } else if (lower === '--id') {
       current = [];
       segments.push(current);
     } else if (current === undefined) {
-      return { error: QUESTION_USAGE };
+      return undefined;
     } else {
       current.push(token);
     }
   }
-  if (segments.length === 0) return { error: QUESTION_USAGE };
+  return segments;
+}
+
+export function parseQuestionBatchCommand(tokens: string[]): ParsedBatchQuestion | { error: string } {
+  if (tokens[0]?.toLowerCase() !== 'question' || tokens[1]?.toLowerCase() !== 'batch') {
+    return { error: QUESTION_USAGE };
+  }
+  const segments = splitBatchSegments(tokens.slice(2));
+  if (segments === undefined || segments.length === 0) return { error: QUESTION_USAGE };
   const questions: BatchQuestion[] = [];
   for (const segment of segments) {
     const item = parseSegment(segment);

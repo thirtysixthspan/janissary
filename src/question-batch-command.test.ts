@@ -176,6 +176,7 @@ describe('parseQuestionBatchCommand', () => {
   it.each([
     'question batch',
     'question batch ask "Q"',
+    'question batch --option stable --id a --header A ask "Q"',
     'question batch --id a ask "Q"',
     'question batch --id a --header A',
     'question batch --id "" --header A ask "Q"',
