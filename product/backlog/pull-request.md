@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the completed plan's claim that the batch Tab wrap uses the tabbable dependency, which the shipped form does not use.
-
-Existing Issue: The plan filed under product/plans/complete/ says the batch form's step-level Tab wrap uses a new tabbable@6.5.0 direct dependency, while the shipped BatchQuestionForm hand-writes the wrap through form-tab-stops and package.json adds no such dependency. Severity: 3/10
-
-Existing Risk: 3/10 - A future reader who trusts the completed plan may add tabbable back as a direct dependency, duplicating the focus logic the code already owns in form-tab-stops.
-
-Proposal Risk: 1/10 - With the plan record matching the code, the hand-written wrap is the recorded design, and no dependency is expected in package.json.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "bring the completed plan's Tab-wrap decision into line with the shipped form-tab-stops implementation". Rewrite the plan product/plans/complete/let-one-question-call-ask-several-questions-at-once.md so that its Design decision about the batch form's step-level Tab wrap and its implementation step that adds tabbable state the hand-written wrap in web/src/shared/questions/BatchQuestionForm.tsx and the form-tab-stops module in web/src/shared/questions/form-tab-stops.ts, and say that no new dependency was added. Do not add tabbable to package.json, and leave the existing Tab-wrap tests in web/src/shared/questions/BatchQuestionForm.test.tsx and the form-tab-stops tests in web/src/shared/questions/form-tab-stops.test.ts unchanged, since they cover the behavior.
-
-
 * Deliver the plan's promise of public aliases on the question command module, so existing importers and the two command test files keep their import paths.
 
 Existing Issue: src/question-command.ts exports none of QUESTION_USAGE, dispatchQuestionTokens, or ParsedSingleQuestion, so src/question-command.test.ts and web/src/shared/transcript/markdown.test.ts were rewritten to import from src/shared/question-single.ts, against the plan's Out of scope item 9 and its design decision that the command entry keeps those symbols as named aliases. Severity: 3/10
