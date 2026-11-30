@@ -1,8 +1,22 @@
 import { describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { loadProjectTokens } from '../../project/tokens.js';
 import { fetchAnthropicModels } from './anthropic.js';
 
 function jsonResponse(value: unknown, status = 200): Response {
   return Response.json(value, { status });
+}
+
+const SKIP_REASON = 'neither ANTHROPIC_API_KEY nor claude-token is set';
+const ONE_PAGE = { data: [{ id: 'claude-a', display_name: 'Claude A' }], has_more: false };
+
+function projectWithClaudeToken(contents: string): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'anthropic-token-'));
+  mkdirSync(path.join(dir, '.janissary'), { recursive: true });
+  writeFileSync(path.join(dir, '.janissary', 'claude-token'), contents);
+  return dir;
 }
 
 describe('fetchAnthropicModels', () => {
@@ -33,10 +47,72 @@ describe('fetchAnthropicModels', () => {
     expect(requests[0]?.init?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it('skips without a key without calling fetch', async () => {
+  it('skips without a key or token without calling fetch', async () => {
+    const fetcher = vi.fn<typeof fetch>();
+    await expect(fetchAnthropicModels(new AbortController().signal, { apiKey: '', oauthToken: '', fetcher })).resolves.toEqual({
+      status: 'skipped', reason: SKIP_REASON,
+    });
+    expect(fetcher).not.toHaveBeenCalled();
+  });
+
+  it('sends the API key and not the token when both are set', async () => {
+    const requests: RequestInit[] = [];
+    const fetcher = vi.fn<typeof fetch>(async (_input, init) => {
+      if (init) requests.push(init);
+      return jsonResponse(ONE_PAGE);
+    });
+    await fetchAnthropicModels(new AbortController().signal, { apiKey: 'secret', oauthToken: 'sk-ant-oat01-x', fetcher });
+    expect(requests[0]?.headers).toEqual({ 'x-api-key': 'secret', 'anthropic-version': '2023-06-01' });
+  });
+
+  it('lists models with the token as a bearer credential when no key is set', async () => {
+    const requests: RequestInit[] = [];
+    const fetcher = vi.fn<typeof fetch>(async (_input, init) => {
+      if (init) requests.push(init);
+      return jsonResponse(ONE_PAGE);
+    });
+    await expect(fetchAnthropicModels(new AbortController().signal, {
+      apiKey: '', oauthToken: 'sk-ant-oat01-x', fetcher,
+    })).resolves.toEqual({ status: 'ok', records: [{ id: 'claude-a', name: 'Claude A' }] });
+    expect(requests[0]?.headers).toEqual({
+      authorization: 'Bearer sk-ant-oat01-x',
+      'anthropic-version': '2023-06-01',
+      'anthropic-beta': 'oauth-2025-04-20',
+    });
+  });
+
+  it('reports a rejected token as failed rather than skipped', async () => {
+    const rejected: typeof fetch = async () => Response.json({}, { status: 401, statusText: 'Unauthorized' });
+    await expect(fetchAnthropicModels(new AbortController().signal, {
+      apiKey: '', oauthToken: 'sk-ant-oat01-x', fetcher: rejected,
+    })).resolves.toEqual({ status: 'failed', reason: '401 Unauthorized' });
+  });
+
+  it('reports a timed-out token request as failed', async () => {
+    const timeout: typeof fetch = async () => { throw new DOMException('deadline', 'TimeoutError'); };
+    await expect(fetchAnthropicModels(new AbortController().signal, {
+      apiKey: '', oauthToken: 'sk-ant-oat01-x', fetcher: timeout,
+    })).resolves.toEqual({ status: 'failed', reason: 'timed out after 30 s' });
+  });
+
+  it('uses the claude-token loaded at startup when no option is passed', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'anthropic-home-'));
+    loadProjectTokens(projectWithClaudeToken('  sk-ant-oat01-loaded\n'), home);
+    const requests: RequestInit[] = [];
+    const fetcher = vi.fn<typeof fetch>(async (_input, init) => {
+      if (init) requests.push(init);
+      return jsonResponse(ONE_PAGE);
+    });
+    await fetchAnthropicModels(new AbortController().signal, { apiKey: '', fetcher });
+    expect(requests[0]?.headers).toMatchObject({ authorization: 'Bearer sk-ant-oat01-loaded' });
+  });
+
+  it('skips when the claude-token file holds only whitespace', async () => {
+    const home = mkdtempSync(path.join(tmpdir(), 'anthropic-home-'));
+    loadProjectTokens(projectWithClaudeToken('   \n'), home);
     const fetcher = vi.fn<typeof fetch>();
     await expect(fetchAnthropicModels(new AbortController().signal, { apiKey: '', fetcher })).resolves.toEqual({
-      status: 'skipped', reason: 'ANTHROPIC_API_KEY is not set',
+      status: 'skipped', reason: SKIP_REASON,
     });
     expect(fetcher).not.toHaveBeenCalled();
   });

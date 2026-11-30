@@ -5,7 +5,7 @@ Janissary reads seven optional token files from a `.janissary/` directory. Each 
 | File | What it enables | Set it up when |
 | --- | --- | --- |
 | `github-token` | working `git push` and `gh` | you want to push or open pull requests from inside a workspace |
-| `claude-token` | a signed-in `claude` harness | the machine running the tab has no usable keychain |
+| `claude-token` | a signed-in `claude` harness, and Claude model refresh when no Anthropic API key is set | the machine running the tab has no usable keychain, or you want Claude models listed without an API key |
 | `opencode-token` | access to OpenCode Zen and OpenCode Go | your harness uses either of those providers |
 | `kilo-token` | access to the Kilo gateway as `KILO_API_KEY` | your opencode harness routes through Kilo |
 | `gemini-token` | a working Google provider | your harness talks to Gemini |
@@ -80,7 +80,7 @@ You need this for the same reason as the OpenCode key: a workspace can't read th
 
 ## Other providers
 
-Anthropic and OpenAI API keys have no token file. Set the provider's own variable in the environment of the Janissary process that will run the workspace. Workspaced processes inherit it untouched:
+Anthropic and OpenAI API keys have no token file. The Anthropic exception is Models-tab refresh: with no `ANTHROPIC_API_KEY`, it uses `.janissary/claude-token` as described above. Set the provider's own variable in the environment of the Janissary process that will run the workspace. Workspaced processes inherit it untouched:
 
 | Provider | Variable |
 | --- | --- |
