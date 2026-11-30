@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's claim that the caret stays in a batch choose step's typed-answer field after Next, which the form does not do.
-
-Existing Issue: The description's choose example says that after typing hotfix into Type your own answer and pressing Next the caret sits in that step's typed-answer field, but Next saves the draft and moves to the following step, whose focus rule takes focus away from the field. Severity: 3/10
-
-Existing Risk: 3/10 - A reader trusting the example expects focus and the save point to stay on the step just left, which misleads anyone checking the interaction by hand, though it causes no data loss.
-
-Proposal Risk: 1/10 - The example then describes the form's real behaviour, that Next saves the draft and moves focus to the next step's first control, and the claim can be checked against an existing test.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "correct the description's focus claim after Next in the batch choose example". Rewrite the Behavior examples block of the pull request description that ends with the saved draft carries hotfix line, so pressing Next saves the draft and moves focus to the next step's first control, citing the focus effect in web/src/shared/questions/BatchQuestionForm.tsx and the test "follows the next step kind on Next and Back but not while typing" in web/src/shared/questions/BatchQuestionForm.test.tsx. The form's behaviour does not change; only the description's claim does.
-
-
 * Correct the MCP server spec's statement that kind and question are the four-value enum and a string outside a batch, which the schema no longer enforces.
 
 Existing Issue: The schema paragraph in product/specs/mcp-server.md says kind and question are optional only when questions is supplied and are otherwise the four-value enum and a string, but src/mcp/tools.ts makes both optional for every call, so a single call missing kind reaches the shared validator rather than an MCP-layer input error. Severity: 2/10
