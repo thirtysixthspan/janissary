@@ -2,7 +2,6 @@
 
 ## ready
 
-* When building a complex feature with multiple plans, scope may be expanded when necessary to unblock development. 
 
 * support auto resume in opencode with the following example:
     ┃ OpenCode Go 5 hour usage limit reached

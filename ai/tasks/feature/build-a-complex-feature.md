@@ -64,11 +64,11 @@ Apply these overrides to `build-a-feature.md`:
 1. Select the supplied plan even if the original feature plan is rated 6 or higher. 
 2. Reuse the prepared workspace; override Step 0 and do not run workspace preparation again.
 3. Do not run the build task's PR-opening handoff, its review-and-repair cycle, or its pull request update. The orchestrator commits and pushes each implementation to the existing feature PR branch after implementation, as specified in Step 5, reviews that commit in Step 6, and updates and reviews the full PR in Steps 8 and 9.
-4. Keep the original high-complexity plan and the improved subplan plans with the delivered work. Do not expand a subplan's planned file scope or resplit it. If its plan no longer covers the required implementation, preserve the work and report the scope mismatch as a blocker.
+4. Keep the original high-complexity plan and the improved subplan plans with the delivered work. Never resplit a subplan. This overrides `build-a-feature.md` Forbidden 1, which stops when the plan missed a file: when a subplan's planned files don't cover a change it needs to deliver its own requirements or to reach a green `$janissary/scripts/run.mjs check-diff`, expand its scope only as far as needed to unblock it. Update the subplan plan first, before editing any file it doesn't name: add each file to its implementation steps and say why it's needed. Keep the subplan's recorded complexity rating; don't rerate it. An expansion never delivers behavior that a later subplan's `Requirements` own, or behavior the plan's `Out of scope` list excludes from the feature. If the only way to unblock the subplan needs either, preserve the work and report the scope mismatch as a blocker.
 
-For the single-plan route, explicitly override the build task's ready-plan selection and promotion steps: implement the canonical source plan at its recorded `complete/` path and leave it there. Apply overrides 2 and 3 above unchanged, preserve the plan's 1–5 rating and scope, and run all implementation, test, spec, publication, and focused-review stages. Do not create a second completed plan.
+For the single-plan route, explicitly override the build task's ready-plan selection and promotion steps: implement the canonical source plan at its recorded `complete/` path and leave it there. Apply overrides 2, 3, and 4 above, preserve the plan's 1–5 rating, keep its scope except as override 4 expands it, and run all implementation, test, spec, publication, and focused-review stages. Do not create a second completed plan.
 
-The subagent reports the completed plan path, implementation summary, checks, tests, specs, and any blocker. The orchestrator verifies the subplan is complete and its working tree changes are limited to the planned work before publication.
+The subagent reports the completed plan path, implementation summary, checks, tests, specs, each scope expansion with the files it added and why, and any blocker. The orchestrator verifies the subplan is complete and its working tree changes are limited to the work its plan covers, as updated by any expansion, before publication.
 
 ## Step 5 — Commit and push each implementation
 
@@ -146,6 +146,7 @@ Work units: <count> completed; source plan intact at 1–5/10 | decomposed subpl
 Commits:    <count> implementation commits pushed to <branch>
 Reviews:    <count> focused subplan reviews, <count> resolution reviews, and <count> full PR reviews; <count> work items resolved
 Declined:   <each focused or resolution finding declined in Step 6, with the later subplan that owns it, or "out of scope" when the plan excludes it from the feature> | none
+Expanded:   <each work unit whose scope Step 4 override 4 expanded, with the files it added> | none
 Tests:      <behavioral test passes and findings resolved; blockers if any>
 Checks:     <diff-scoped verification results>
 PR:         <url> (#<number>), open
