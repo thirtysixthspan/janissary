@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   extractQuestionCommand,
+  isQuestionCommandLine,
   parseQuestionCommand,
   QUESTION_PRIMER,
   QUESTION_USAGE,
@@ -212,6 +213,20 @@ describe('shared option-tail parsing', () => {
 });
 
 describe('extractQuestionCommand', () => {
+  it('extracts a question batch command from the final agent reply line', () => {
+    const line = 'question batch --id env --header Env choose "Deploy where?" staging prod';
+    expect(extractQuestionCommand([
+      'I need two decisions.',
+      line,
+    ].join('\n'))).toBe(line);
+  });
+
+  it('recognizes a question batch line as a command line', () => {
+    expect(isQuestionCommandLine('question batch --id a --header A ask "Q"')).toBe(true);
+    expect(isQuestionCommandLine('QUESTION BATCH --id a --header A ask "Q"')).toBe(true);
+    expect(isQuestionCommandLine('question batching --id a')).toBe(false);
+  });
+
   it('extracts a question command from the final agent reply line', () => {
     expect(extractQuestionCommand([
       'I need the deployment target.',
@@ -243,7 +258,7 @@ describe('QUESTION_PRIMER', () => {
     expect(QUESTION_PRIMER).toContain('inside a final fenced block whose info string is exactly `janissary`');
     expect(QUESTION_PRIMER).toContain('NO trailing command.');
     expect(QUESTION_PRIMER).not.toContain('own final line');
-    expect(QUESTION_PRIMER.split('\n').filter((line) => line === '```janissary')).toHaveLength(4);
+    expect(QUESTION_PRIMER.split('\n').filter((line) => line === '```janissary')).toHaveLength(5);
     expect(QUESTION_PRIMER).toContain('```janissary\nquestion ask "Is the build green?"\n```');
     expect(QUESTION_PRIMER).toContain('```janissary\nquestion approve "Deploy to production?" yes no\n```');
     expect(QUESTION_PRIMER).toContain('```janissary\nquestion choose "Release?" --default stable stable --description "Stable release" beta\n```');
@@ -251,6 +266,24 @@ describe('QUESTION_PRIMER', () => {
     expect(QUESTION_PRIMER).toContain('  question choose "<question>" [--default <label>] <option> [--description <text>] ...');
     expect(QUESTION_PRIMER).toContain('  question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...');
     expect(QUESTION_PRIMER).toContain('A `pick` answer that is a JSON list is the checked labels.');
+  });
+
+  it('teaches the batch syntax, sentence, and example at their stated positions', () => {
+    const syntax = '  question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]';
+    const sentence = 'A batch asks several questions one after another in one panel; its answer is a JSON object keyed by each --id.';
+    const example = '```janissary\nquestion batch --id env --header Env choose "Deploy where?" staging prod --id notes --header Notes ask "Release notes?"\n```';
+    expect(QUESTION_PRIMER).toContain(syntax);
+    expect(QUESTION_PRIMER).toContain(sentence);
+    expect(QUESTION_PRIMER).toContain(example);
+    const lines = QUESTION_PRIMER.split('\n');
+    expect(lines.indexOf(syntax)).toBe(lines.indexOf('  question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...') + 1);
+    expect(QUESTION_PRIMER.indexOf(example)).toBeGreaterThan(QUESTION_PRIMER.indexOf('```janissary\nquestion pick "Which sections?"'));
+  });
+});
+
+describe('QUESTION_USAGE', () => {
+  it('ends with the batch line', () => {
+    expect(QUESTION_USAGE.split('\n').at(-1)).toBe('       question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]');
   });
 });
 

@@ -1,0 +1,137 @@
+import { describe, expect, it, vi } from 'vitest';
+import { parseQuestionBatchCommand } from './question-batch-command.js';
+import { parseQuestionCommand, QUESTION_USAGE, runQuestionCommand } from './question-command.js';
+import type { Questions } from './questions.js';
+
+describe('parseQuestionBatchCommand', () => {
+  it('parses the two-segment example through the command parser', () => {
+    expect(parseQuestionCommand(
+      'question batch --id release --header Release choose "Release?" stable beta --id notes --header Notes ask "Notes?"',
+    )).toEqual({
+      kind: 'batch',
+      questions: [
+        {
+          id: 'release',
+          header: 'Release',
+          kind: 'choose',
+          question: 'Release?',
+          choices: [{ label: 'stable' }, { label: 'beta' }],
+        },
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
+      ],
+    });
+  });
+
+  it('parses the same tokens through the pure batch parser', () => {
+    expect(parseQuestionBatchCommand([
+      'question', 'batch', '--id', 'a', '--header', 'A', 'ask', 'Q',
+    ])).toEqual({
+      kind: 'batch',
+      questions: [{ id: 'a', header: 'A', kind: 'ask', question: 'Q' }],
+    });
+  });
+
+  it('moves an ask --default text into the step prefill', () => {
+    expect(parseQuestionCommand(
+      'question batch --id notes --header Notes ask "Notes?" --default "Draft notes"',
+    )).toEqual({
+      kind: 'batch',
+      questions: [
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'Draft notes' },
+      ],
+    });
+  });
+
+  it('parses a pick segment with a cap and a default', () => {
+    expect(parseQuestionCommand(
+      'question batch --id sections --header Sections pick "Which sections?" --max 2 --default Intro Intro Body',
+    )).toEqual({
+      kind: 'batch',
+      questions: [{
+        id: 'sections',
+        header: 'Sections',
+        kind: 'pick',
+        question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Body' }],
+        defaultOptions: ['Intro'],
+        max: 2,
+      }],
+    });
+  });
+
+  it('parses an approve segment with its options', () => {
+    expect(parseQuestionCommand(
+      'question batch --id deploy --header Deploy approve "Deploy now?" Staging Production',
+    )).toEqual({
+      kind: 'batch',
+      questions: [{
+        id: 'deploy',
+        header: 'Deploy',
+        kind: 'approve',
+        question: 'Deploy now?',
+        options: ['Staging', 'Production'],
+      }],
+    });
+  });
+
+  it('accepts a header of exactly twelve code points', () => {
+    expect(parseQuestionCommand('question batch --id a --header xxxxxxxxxxxx ask "Q"')).toEqual({
+      kind: 'batch',
+      questions: [{ id: 'a', header: 'xxxxxxxxxxxx', kind: 'ask', question: 'Q' }],
+    });
+  });
+
+  it.each([
+    'question batch',
+    'question batch ask "Q"',
+    'question batch --id a ask "Q"',
+    'question batch --id a --header A',
+    'question batch --id "" --header A ask "Q"',
+    'question batch --id a --header A ask "Q" --id a --header B ask "R"',
+    'question batch --id a --header "" ask "Q"',
+    'question batch --id a --header "xxxxxxxxxxxxx" ask "Q"',
+    'question batch --id a --header "😀xxxxxxxxxxxx" ask "Q"',
+    'question batch --id a --header A choose "Q" ""',
+    'question batch --id a --header A frobnicate "Q"',
+    'question batch --id a --header A ask "Q" --default',
+    'question batch --id a --header A pick "Q" --max 0 x y',
+    'question batch --id a --header A ask "Q" --id b --header B choose "R" ""',
+  ])('returns the shared usage text for a malformed batch: %s', (command) => {
+    expect(parseQuestionCommand(command)).toEqual({ error: QUESTION_USAGE });
+  });
+});
+
+describe('runQuestionCommand for a batch', () => {
+  it('registers one batch and formats its answer through the shared formatter', async () => {
+    const register = vi.fn(async () => ({ release: 'stable', notes: 'Draft' }));
+    const questions = { register } as unknown as Questions;
+
+    await expect(runQuestionCommand(
+      'question batch --id release --header Release choose "Release?" stable beta --id notes --header Notes ask "Notes?"',
+      'build',
+      questions,
+    )).resolves.toBe('{"release":"stable","notes":"Draft"}');
+    expect(register).toHaveBeenCalledWith({
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        {
+          id: 'release',
+          header: 'Release',
+          kind: 'choose',
+          question: 'Release?',
+          choices: [{ label: 'stable' }, { label: 'beta' }],
+        },
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
+      ],
+    });
+  });
+
+  it('returns usage without registering a malformed batch', () => {
+    const register = vi.fn();
+    const questions = { register } as unknown as Questions;
+
+    expect(runQuestionCommand('question batch --id a --header A choose "Q" ""', 'build', questions)).toBe(QUESTION_USAGE);
+    expect(register).not.toHaveBeenCalled();
+  });
+});

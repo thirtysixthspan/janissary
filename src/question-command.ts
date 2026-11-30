@@ -1,5 +1,7 @@
 import { findLastCommandLine } from './acp/command-line.js';
 import { commandExample } from './acp/command-example.js';
+import type { ParsedBatchQuestion } from './question-batch-command.js';
+import { parseQuestionBatchCommand } from './question-batch-command.js';
 import type { QuestionChoice } from './protocol/tab.js';
 import type { QuestionKind } from './protocol.js';
 import type { Questions } from './questions.js';
@@ -10,6 +12,7 @@ export const QUESTION_USAGE = [
   '       question approve "<question>" <option> [<option> …]',
   '       question choose "<question>" [--default <label>] <option> [--description <text>] ...',
   '       question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
+  '       question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]',
 ].join('\n');
 
 type ParsedQuestion = {
@@ -32,6 +35,10 @@ type ParsedPickQuestion = {
   defaultOptions?: string[];
   max?: number;
 };
+
+export type ParsedSingleQuestion = ParsedQuestion | ParsedChooseQuestion | ParsedPickQuestion;
+
+type ParsedQuestionCommand = ParsedSingleQuestion | ParsedBatchQuestion;
 
 function words(input: string): string[] | undefined {
   const tokens: string[] = [];
@@ -117,9 +124,7 @@ function parsePickCommand(tokens: string[]): ParsedPickQuestion | { error: strin
   return { kind: 'pick', ...result };
 }
 
-export function parseQuestionCommand(input: string): ParsedQuestion | ParsedChooseQuestion | ParsedPickQuestion | { error: string } {
-  const tokens = words(input.trim());
-  if (!tokens || tokens[0]?.toLowerCase() !== 'question') return { error: QUESTION_USAGE };
+export function dispatchQuestionTokens(tokens: string[]): ParsedSingleQuestion | { error: string } {
   const kind = tokens[1]?.toLowerCase();
   if (kind === 'choose') return parseChooseCommand(tokens);
   if (kind === 'pick') return parsePickCommand(tokens);
@@ -131,8 +136,15 @@ export function parseQuestionCommand(input: string): ParsedQuestion | ParsedChoo
   return { error: QUESTION_USAGE };
 }
 
+export function parseQuestionCommand(input: string): ParsedQuestionCommand | { error: string } {
+  const tokens = words(input.trim());
+  if (!tokens || tokens[0]?.toLowerCase() !== 'question') return { error: QUESTION_USAGE };
+  if (tokens[1]?.toLowerCase() === 'batch') return parseQuestionBatchCommand(tokens);
+  return dispatchQuestionTokens(tokens);
+}
+
 export function isQuestionCommandLine(line: string): boolean {
-  return /^question\s+(ask|approve|choose|pick)\b/i.test(line);
+  return /^question\s+(ask|approve|choose|pick|batch)\b/i.test(line);
 }
 
 export function extractQuestionCommand(text: string): string | null {
@@ -140,7 +152,7 @@ export function extractQuestionCommand(text: string): string | null {
 }
 
 async function registerQuestion(
-  parsed: ParsedQuestion | ParsedChooseQuestion | ParsedPickQuestion,
+  parsed: ParsedQuestionCommand,
   tab: string,
   questions: Questions,
   signal?: AbortSignal,
@@ -161,10 +173,12 @@ export const QUESTION_PRIMER = [
   '  question approve "<question>" <option> [<option> ...]',
   '  question choose "<question>" [--default <label>] <option> [--description <text>] ...',
   '  question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
+  '  question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]',
   'Quote the question and any option containing spaces. To ask the human, put exactly one',
   '`question` command inside a final fenced block whose info string is exactly `janissary`,',
   'without a `janissary` prefix; prose may follow the block. The host waits for the human and',
   'returns the answer to you. A `pick` answer that is a JSON list is the checked labels.',
+  'A batch asks several questions one after another in one panel; its answer is a JSON object keyed by each --id.',
   'A cancelled question returns `Question cancelled.`. When the task is done,',
   'reply with the final answer and NO trailing command.',
   'Examples:',
@@ -172,4 +186,5 @@ export const QUESTION_PRIMER = [
   commandExample('question approve "Deploy to production?" yes no'),
   commandExample('question choose "Release?" --default stable stable --description "Stable release" beta'),
   commandExample('question pick "Which sections?" --max 2 --default Intro Intro Body --description "Main text" Conclusion'),
+  commandExample('question batch --id env --header Env choose "Deploy where?" staging prod --id notes --header Notes ask "Release notes?"'),
 ].join('\n');
