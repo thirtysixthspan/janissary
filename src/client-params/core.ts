@@ -13,6 +13,12 @@ function isAcpRef(value: unknown): boolean {
   return value.scope === 'monitor' && isString(value.name);
 }
 
+// One shape shared by a batch answer and a draft update: a flat record keyed by caller question id,
+// where a pick stays a list and every other kind is a string. `isRecord` rules out arrays and null.
+function isAnswerRecord(value: unknown): boolean {
+  return isRecord(value) && Object.values(value).every((answer) => isString(answer) || isStringArray(answer));
+}
+
 // Keyed by the union so a method added to `CoreRpcCall` without a decoder fails the build, the same
 // way `CLIENT_FRAME_TYPES` and `CAPABILITIES` are keyed by theirs.
 export const CORE_PARAMS: Record<CoreRpcCall['method'], ParamsDecoder> = {
@@ -31,7 +37,8 @@ export const CORE_PARAMS: Record<CoreRpcCall['method'], ParamsDecoder> = {
   resetAcp: (p) => isString(p.tab),
   closeHarnessLaunch: noParams,
   answerQuestion: (p) => isString(p.tab) && isString(p.id)
-    && (p.answer === null || isString(p.answer) || isStringArray(p.answer)),
+    && (p.answer === null || isString(p.answer) || isStringArray(p.answer) || isAnswerRecord(p.answer)),
+  updateQuestionDraft: (p) => isString(p.tab) && isString(p.id) && isInteger(p.step) && isAnswerRecord(p.answers),
   complete: (p) => isString(p.text) && isInteger(p.cursor),
   resize: (p) => isInteger(p.cols) && isInteger(p.rows),
   ptyInput: (p) => isString(p.id) && isString(p.data) && (p.tab === undefined || isString(p.tab)),

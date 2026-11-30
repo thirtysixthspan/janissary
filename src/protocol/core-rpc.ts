@@ -31,7 +31,10 @@ export type CoreRpcCall =
   | { method: 'resetAcp'; params: { tab: string } }
   // Close the "New harness" launch dialog without launching (Cancel/Escape).
   | { method: 'closeHarnessLaunch'; params: Record<string, never> }
-  | { method: 'answerQuestion'; params: { tab: string; id: string; answer: string | string[] | null } }
+  | { method: 'answerQuestion'; params: { tab: string; id: string; answer: string | string[] | Record<string, string | string[]> | null } }
+  // Save the human's place in a pending batch. `id` is the batch entry's server id, not a caller
+  // question id; a stale id or an out-of-range step is acknowledged and ignored by the manager.
+  | { method: 'updateQuestionDraft'; params: { tab: string; id: string; step: number; answers: Record<string, string | string[]> } }
   | { method: 'complete'; params: { text: string; cursor: number } }
   | { method: 'resize'; params: { cols: number; rows: number } }
   | { method: 'ptyInput'; params: { id: string; data: string; tab?: string } }

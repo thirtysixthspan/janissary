@@ -1,5 +1,6 @@
 import type { QuestionKind } from '../protocol.js';
 import type { QuestionChoice } from '../protocol/tab.js';
+import { isRecord } from '../value-guards.js';
 
 // The reserved label for the choice that lets a user type a free-form answer. Shared by server
 // validation and the web panel so neither hard-codes the words.
@@ -79,6 +80,9 @@ export function refusesQuestionAnswer(
   return kind === 'choose' && answer.trim() === '';
 }
 
-export function formatQuestionAnswer(answer: string | string[]): string {
+// A batch answer is a record keyed by caller question id. `isRecord` rules out arrays, so a pick
+// list still takes the JSON-list branch and keeps its values as arrays.
+export function formatQuestionAnswer(answer: string | string[] | Record<string, string | string[]>): string {
+  if (isRecord(answer)) return JSON.stringify(answer);
   return typeof answer === 'string' ? answer : JSON.stringify(answer);
 }

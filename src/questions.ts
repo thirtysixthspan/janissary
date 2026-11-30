@@ -34,7 +34,7 @@ function isAnswerRecord(answer: QuestionAnswer): answer is Record<string, string
 
 type QueuedQuestion = (QuestionRequest | BatchQuestionRequest) & {
   id: string;
-  resolve: (value: string | string[]) => void;
+  resolve: (value: QuestionAnswer) => void;
   cleanup?: () => void;
   draft?: PendingBatchDraft;
 };
@@ -54,7 +54,7 @@ export class Questions {
 
   constructor(private onChange: ChangeCallback = () => {}) {}
 
-  register(request: QuestionRequest | BatchQuestionRequest, signal?: AbortSignal, onWithdraw?: () => void): Promise<string | string[]> {
+  register(request: QuestionRequest | BatchQuestionRequest, signal?: AbortSignal, onWithdraw?: () => void): Promise<QuestionAnswer> {
     if (signal?.aborted) return Promise.resolve(QUESTION_CANCELLED);
     return new Promise((resolve) => {
       const entry: QueuedQuestion = { ...request, id: `question-${this.nextId++}`, resolve };
@@ -174,7 +174,7 @@ export class Questions {
     if (this.active.get(entry.tab) !== entry) return;
     this.active.delete(entry.tab);
     entry.cleanup?.();
-    entry.resolve(value as string | string[]);
+    entry.resolve(value);
     this.onChange(entry.tab, undefined);
     const next = this.queued.get(entry.tab)?.shift();
     if (!next) {

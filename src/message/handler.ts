@@ -59,6 +59,12 @@ function dispatch(controller: Controller, message: ClientMessage, send: Reply): 
       controller.answerQuestion(message.params.tab, message.params.id, message.params.answer);
       break;
     }
+    case 'updateQuestionDraft': {
+      controller.updateQuestionDraft(
+        message.params.tab, message.params.id, message.params.step, message.params.answers,
+      );
+      break;
+    }
     case 'complete': { return controller.complete(message.params.text, message.params.cursor);
     }
     case 'resize': { controller.resize(message.params.cols, message.params.rows); break;

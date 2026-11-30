@@ -236,4 +236,13 @@ describe('formatQuestionAnswer', () => {
   it('serializes an empty list as empty array text', () => {
     expect(formatQuestionAnswer([])).toBe('[]');
   });
+
+  it('serializes a record as compact JSON object text with pick arrays intact', () => {
+    const answer = { release: 'stable', sections: ['Intro'], notes: 'ship it' };
+    expect(formatQuestionAnswer(answer)).toBe('{"release":"stable","sections":["Intro"],"notes":"ship it"}');
+  });
+
+  it('serializes a one-entry record as an id-keyed object', () => {
+    expect(formatQuestionAnswer({ release: 'stable' })).toBe('{"release":"stable"}');
+  });
 });

@@ -270,6 +270,26 @@ describe('Questions', () => {
     expect(questions.pendingBatchFor('build')).toBeUndefined();
   });
 
+  it('resolves a batch promise with the exact id-keyed answer record', async () => {
+    const questions = new Questions();
+    const result = questions.register({
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        { id: 'release', header: 'R', kind: 'ask', question: 'Version?' },
+        {
+          id: 'sections', header: 'S', kind: 'pick', question: 'Sections?',
+          choices: [{ label: 'Intro' }, { label: 'Tests' }],
+        },
+      ],
+    });
+    const pending = questions.pendingBatchFor('build')!;
+    const answers = { release: 'stable', sections: ['Intro'] };
+
+    expect(questions.answer('build', pending.id, answers)).toBe(true);
+    await expect(result).resolves.toStrictEqual(answers);
+  });
+
   it('refuses a record sent to a single question and keeps it pending', () => {
     const questions = new Questions();
     void questions.register({ tab: 'build', kind: 'ask', question: 'Single?' });

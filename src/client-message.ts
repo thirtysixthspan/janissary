@@ -7,6 +7,7 @@ export type ClientReplyMode = 'ack' | 'result' | 'deferred';
 export const CLIENT_METHOD_CONTRACTS = {
   resetAcp: 'ack',
   answerQuestion: 'ack',
+  updateQuestionDraft: 'ack',
   commitEditorFile: 'ack',
   closeHarnessLaunch: 'ack',
   closeScheduleLaunch: 'ack',

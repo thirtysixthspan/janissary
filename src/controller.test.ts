@@ -1766,6 +1766,23 @@ describe('Controller answerQuestion', () => {
     c.answerQuestion('janus', 'q1', null);
     expect(answer).toHaveBeenCalledExactlyOnceWith('janus', 'q1', null);
   });
+
+  it('forwards a draft update with all four fields to the questions manager', () => {
+    const { c } = makeController();
+    const updateDraft = vi.fn(() => true);
+    Object.assign(c.managers, { questions: { updateDraft } });
+    c.updateQuestionDraft('janus', 'question-1', 1, { release: 'stable' });
+    expect(updateDraft).toHaveBeenCalledExactlyOnceWith('janus', 'question-1', 1, { release: 'stable' });
+  });
+
+  // An ignored draft is a stale click, not a failed request: the wire still acknowledges it.
+  it('does not throw when the manager ignores a draft update', () => {
+    const { c } = makeController();
+    const updateDraft = vi.fn(() => false);
+    Object.assign(c.managers, { questions: { updateDraft } });
+    expect(() => c.updateQuestionDraft('janus', 'stale-id', 3, {})).not.toThrow();
+    expect(updateDraft).toHaveBeenCalledExactlyOnceWith('janus', 'stale-id', 3, {});
+  });
 });
 
 describe('Controller transcript buttons', () => {
