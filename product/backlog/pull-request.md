@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's cancellation verification step so a verifier can perform it on a centre tab.
-
-Existing Issue: How to verify step 10 says to open a batch on a background tab and press Cancel in its panel, but the spec says a centre tab's question or batch appears only on its own tab, so no panel with a Cancel button exists on the background tab to press and the step cannot be performed as written. Severity: 2/10
-
-Existing Risk: 3/10 - A verifier who follows the step literally cannot exercise cancellation or the needs-you tier and may report a path that works as failing.
-
-Proposal Risk: 1/10 - The corrected step matches how the panel is shown, so a verifier performs the same actions the spec describes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "rewrite how-to-verify step 10 so the batch is cancelled on its own tab". Read the body with gh pr view 2279 --json body and rewrite step 10 of the How to verify section so the batch opens on the test tab, the verifier switches to another tab and confirms the launcher ranks the test tab in needs you, switches back, presses Cancel on the first step, and expects Question cancelled. with the panel closing. Keep the step's anchor lines and change no other paragraph; write the body back with gh pr edit 2279 using a body file in the scratch directory.
-
-
 * Make the question-batch command-line predicate test exercise the real predicate instead of the mock's own branch.
 
 Existing Issue: The test "recognizes a question batch line in the command-line predicate" in src/acp/tool-table.test.ts asserts against a vi.mock of src/question-command.js that this diff extended with a question batch branch, so it checks the mock's logic and would stay green if isQuestionCommandLine in src/question-command.ts dropped batch. Severity: 3/10
