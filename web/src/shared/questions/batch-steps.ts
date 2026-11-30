@@ -14,12 +14,14 @@ import {
   type PickSelectionState,
 } from './pick-selection';
 
-type ChooseInput = {
+export type ChooseInput = {
   selection: string;
   customText: string;
 };
 
-type StepInput = string | ChooseInput | PickSelectionState;
+export type StepInput = string | ChooseInput | PickSelectionState;
+
+export type BatchStepInput = StepInput;
 
 function asPickQuestion(step: PendingBatchQuestionView): PendingQuestionView {
   return { ...step, tab: '' };

@@ -3,6 +3,7 @@ import type { PendingBatchQuestionView, PendingQuestionView } from '@shared/prot
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import { ChoiceFieldset } from './ChoiceFieldset';
 import { PickFieldset } from './PickFieldset';
+import type { StepInput } from './batch-steps';
 import {
   clearAllPickLabels,
   initialPickSelection,
@@ -11,20 +12,17 @@ import {
   setPickCustomChecked,
   setPickCustomText,
   togglePickLabel,
-  type PickSelectionState,
 } from './pick-selection';
 
-type ChooseInput = { selection: string; customText: string };
-
-export type BatchStepInput = string | ChooseInput | PickSelectionState;
+export type { BatchStepInput } from './batch-steps';
 
 type Properties = {
   step: PendingBatchQuestionView;
   index: number;
   total: number;
-  input: BatchStepInput;
+  input: StepInput;
   hintId?: string;
-  onInputChange: (input: BatchStepInput) => void;
+  onInputChange: (input: StepInput) => void;
 };
 
 export function BatchStepFields({ step, index, total, input, hintId, onInputChange }: Properties) {
