@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the new batch question form in the tab command-line dispatcher
-
-Existing Issue: The question command's dispatch predicate still lists only ask, approve, choose, and pick, so a typed `question batch ...` command is classified as unknown even though the shared parser and the ACP command-line predicate accept the batch form. Severity: 6/10
-
-Existing Risk: 6/10 - A human who types a batch command into a tab's command line gets the unknown-command reply and no panel, while the in-application usage text and agent primer advertise a form that this path cannot run.
-
-Proposal Risk: 2/10 - Adding the form to the predicate and pinning it with tests makes the existing shared parser reachable from the command bar without changing how any command is parsed.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "recognize the question batch command in the tab command dispatcher". In `src/commands/question.ts`, add `batch` to the alternation in the `match` predicate of the exported `command` and add a representative `question batch --id a --header A ask "Q"` sample to `samples`. In `src/commands/question.test.ts`, extend the existing `match` tests to assert true for lower- and upper-case batch lines and false for a near miss such as `question batching`, and add a dispatch test that runs a batch through `managers.command.dispatchLineWithOutput` and resolves its id-keyed answer, mirroring the pick dispatch test there. The parser in `src/question-batch-command.ts`, `runQuestionCommand` and `registerQuestion` in `src/question-command.ts`, and `register` in `src/questions.ts` already support the batch shape and need no change. Update `help/question.md` and the command-line sentence in `product/specs/agent-questions.md` so the batch form is listed among the commands a human can type. Verify the four existing single-question forms still dispatch and answer unchanged.
-
-
 * Remove the circular import debt between the question command entry and the new batch parser
 
 Existing Issue: The new batch parser imports the single-question dispatcher and usage text from the question command module while that module imports the batch parser back, leaving a two-module cycle whose bindings are safe only because they are read inside functions at call time. Severity: 4/10
