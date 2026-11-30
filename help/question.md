@@ -1,6 +1,6 @@
 ### question
 
-Open an answer panel for a free-text question, a one-click approval, a single choice from described options, or a multi-select choice of several described options.
+Open an answer panel for a free-text question, a one-click approval, a single choice from described options, a multi-select choice of several described options, or a batch of several questions stepped through in one panel.
 
 **Usage**
 
