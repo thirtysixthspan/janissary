@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Ignore Enter keydown events that belong to an input-method composition in the batch step handler.
-
-Existing Issue: The batch form's Enter handler advances or submits the step on every Enter keydown, including the keydown that commits an input-method composition, while the panel's Escape handler already skips composition events. Severity: 6/10
-
-Existing Risk: 6/10 - A user typing with an input method who presses Enter to confirm a candidate moves past the step or submits it with the text not yet committed, so the recorded answer is partial or the step changes unexpectedly.
-
-Proposal Risk: 2/10 - A one-condition guard in the step key handler removes the hazard, leaving only a platform-specific check to keep current.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "ignore composition Enter in the batch step handler". In the batch form module's step-level key handler, return early when the native keyboard event reports that composition is active (isComposing true, or keyCode 229), mirroring the composition check the question panel's Escape handler already uses, and leave the existing button exclusion and disabled-step guard in place. Add tests to the batch form's test module: an Enter keydown with composition active on the ask answer field and on a typed-answer field sends no draft and no answer and leaves the step unchanged, and a plain Enter with composition inactive still advances. Make no change to the Escape handling or to the single-question forms.
-
-
 * Reconcile the MCP and agent-question specs' batch refusal claim with the schema's own input-validation errors.
 
 Existing Issue: The MCP server spec and the agent-questions spec say any malformed batch, including a non-list questions value or a top-level kind or question, is refused with exactly the batch refusal text, but the schema the tool registers refuses a non-array questions, an unknown kind, or a non-string question with the SDK input-validation error before that text can appear. Severity: 4/10

@@ -351,6 +351,51 @@ describe('BatchQuestionForm keyboard and focus', () => {
     }]);
   });
 
+  it.each([
+    { composition: 'isComposing', init: { isComposing: true } },
+    { composition: 'keyCode 229', init: { keyCode: 229 } },
+  ])('does not advance on a composing Enter in the ask field ($composition)', async ({ init }) => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
+    const answer = screen.getByRole('textbox', { name: 'Answer' });
+
+    await user.type(answer, 'Mauve');
+    fireEvent.keyDown(answer, { key: 'Enter', ...init });
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+  });
+
+  it.each([
+    { composition: 'isComposing', init: { isComposing: true } },
+    { composition: 'keyCode 229', init: { keyCode: 229 } },
+  ])('does not advance on a composing Enter in the typed-answer field ($composition)', async ({ init }) => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch([
+      makeStep('a', 'choose', { choices: [{ label: 'One' }] }),
+      makeStep('b', 'ask'),
+    ]));
+
+    await user.click(screen.getByRole('radio', { name: CUSTOM_ANSWER_LABEL }));
+    const field = screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL });
+    await user.type(field, 'Mauve');
+    fireEvent.keyDown(field, { key: 'Enter', ...init });
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+  });
+
+  it.each([
+    { composition: 'isComposing', init: { isComposing: true } },
+    { composition: 'keyCode 229', init: { keyCode: 229 } },
+  ])('does not submit on a composing Enter on the last step ($composition)', async ({ init }) => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch([makeStep('a', 'ask')]));
+    const answer = screen.getByRole('textbox', { name: 'Answer' });
+
+    await user.type(answer, 'Mauve');
+    fireEvent.keyDown(answer, { key: 'Enter', ...init });
+    expect(answerCalls(send)).toEqual([]);
+  });
+
   it('passes each keydown inside the form to onKeyDown, Escape included', () => {
     const onKeyDown = vi.fn();
     const client = { send: vi.fn() } as unknown as JanusClient;
