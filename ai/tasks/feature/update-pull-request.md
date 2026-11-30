@@ -1,8 +1,8 @@
 # Update an Open Pull Request
 
-Your job: take a pull request that is **already open** and has usually been built, reviewed, tested, and revised several times, check out its head branch, and clear anything blocking its merge. Merge conflicts with `master` go to [`resolve-conflicts.md`](../workspace/resolve-conflicts.md) and a failing CI build goes to [`fix-build.md`](../workspace/fix-build.md), each in a fresh subagent. Then read what its code does now, and bring everything that describes the pull request back in line with the code: its description, its plan, the product specs, and the applicable files under `help/`. The fix plans that `work-pull-request-issue.md` added along the way are folded into the pull request's own plan and removed, so the pull request ends with one plan. Anything still in the branch's backlog is cleared. The file edits are committed and pushed to the pull request's own head branch, the description is rewritten, and the pull request is **left open**.
+Your job: take a pull request that is **already open** and has usually been built, reviewed, tested, and revised several times, check out its head branch, and clear anything blocking its merge. Merge conflicts with `master` go to [`resolve-conflicts.md`](../workspace/resolve-conflicts.md) and a failing CI build goes to [`fix-build.md`](../workspace/fix-build.md), each in a fresh subagent. Then read what its code does now, and bring everything that describes the pull request back in line with the code: its description, its plan, the product specs, and the applicable files under `help/`. The fix plans that `work-pull-request-issue.md` added along the way are folded into the pull request's own plan and removed, so the pull request ends with one plan. Anything still in the branch's backlog is cleared. The pull request's screenshots are refreshed from the final code by [`screen-shot-feature.md`](screen-shot-feature.md) in a fresh subagent, which starts and stops its own scratch instance of the app. The file edits and refreshed images are committed and pushed to the pull request's own head branch, the description is rewritten, and the pull request is **left open**.
 
-This task **describes**. The code on the head branch is the ground truth: when the text and the code disagree, the text changes and the code never does. The task edits no source, test, or config file, and so it runs no test suite, no lint, and no typecheck. It installs dependencies while preparing the workspace, and nothing else it does consumes them. The one exception is Step 2. A delegated `resolve-conflicts.md` or `fix-build.md` changes code, runs checks, and pushes under its own task's rules, and those repairs are the only code changes a run makes.
+This task **describes**. The code on the head branch is the ground truth: when the text and the code disagree, the text changes and the code never does. The task edits no source, test, or config file, and so it runs no test suite, no lint, and no typecheck. It installs dependencies while preparing the workspace, and nothing else it does consumes them. The one exception is Step 2. A delegated `resolve-conflicts.md` or `fix-build.md` changes code, runs checks, and pushes under its own task's rules, and those repairs are the only code changes a run makes. This task never starts the app either. The delegated `screen-shot-feature.md` in Step 8 builds and starts a scratch instance under its own task's rules, and leaves only images behind.
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
@@ -22,17 +22,17 @@ This task **describes**. The code on the head branch is the ground truth: when t
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Check out the pull request's head branch. Run Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` on it. Run read-only `git` and `gh` commands. Read the pull request's merge status and CI checks with `pr-resolve-remote`, `pr-check-mergeable`, and `pr-wait-checks`. Delegate `ai/tasks/workspace/resolve-conflicts.md` and `ai/tasks/workspace/fix-build.md` to fresh subagents as Step 2 describes. Edit the pull request's own plan, and delete with `git rm` the fix plans the diff adds to `./product/plans/complete/`. Edit or create files in `./product/specs/`. Edit the applicable files in `help/`. Restore `./product/backlog/pull-request.md` to its skeleton. Commit and push those files to the pull request's own head branch. Rewrite the pull request's description with `gh pr edit --body-file` and its title with `gh pr edit --title`, as Step 9 describes.
+Read any file in the repo. Check out the pull request's head branch. Run Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` on it. Run read-only `git` and `gh` commands. Read the pull request's merge status and CI checks with `pr-resolve-remote`, `pr-check-mergeable`, and `pr-wait-checks`. Delegate `ai/tasks/workspace/resolve-conflicts.md` and `ai/tasks/workspace/fix-build.md` to fresh subagents as Step 2 describes. Delegate `ai/tasks/feature/screen-shot-feature.md` to a fresh subagent as Step 8 describes, and commit the PNG changes it leaves under `./product/screenshots/<number>/`. Edit the pull request's own plan, and delete with `git rm` the fix plans the diff adds to `./product/plans/complete/`. Edit or create files in `./product/specs/`. Edit the applicable files in `help/`. Restore `./product/backlog/pull-request.md` to its skeleton. Commit and push those files to the pull request's own head branch. Rewrite the pull request's description with `gh pr edit --body-file` and its title with `gh pr edit --title`, as Step 10 describes.
 
 ### Forbidden — no exceptions
 
 1. **Merging or closing the pull request, opening a replacement, or pushing anywhere but its head branch.** Never run `gh pr merge` and never execute `ai/tasks/workspace/merge-change-to-master.md`. Merging is the human's decision.
 2. **Working a pull request that is not `OPEN`, or an ambiguous target.** Report and stop; never substitute another pull request or branch.
-3. **Editing any source, test, or config file, or any file outside the Allowed list.** The code is what the text is measured against. Changing it would make the run a fix, and nothing here verifies a fix. The repairs Step 2 delegates are the only exception: each follows its own task's scope rules and proves its own build. `documentation/`, `README.md`, `AGENTS.md`, and `ai/guidelines/` are outside the list too. User and developer documentation is owned by `update-documentation.md`, not by a feature PR or plan, so a documentation update belongs to its own feature.
+3. **Editing any source, test, or config file, or any file outside the Allowed list.** The code is what the text is measured against. Changing it would make the run a fix, and nothing here verifies a fix. The repairs Step 2 delegates are the only exception: each follows its own task's scope rules and proves its own build. The screenshot task Step 8 delegates writes only PNGs under `./product/screenshots/<number>/`. `documentation/`, `README.md`, `AGENTS.md`, and `ai/guidelines/` are outside the list too. User and developer documentation is owned by `update-documentation.md`, not by a feature PR or plan, so a documentation update belongs to its own feature.
 4. **Deleting a plan that exists on `master`, a plan outside `./product/plans/complete/`, or `./product/backlog/pull-request.md`.** Only the fix plans this pull request adds are removed. The backlog file belongs on `master` with its leading comment and heading, and the branch's copy stays.
-5. **Editing the pull request's Additional test cases section.** That section belongs to [`test-pull-request.md`](test-pull-request.md), which dates it to the commit it tested. The title is not protected: Step 9 refreshes it when the plan-phase title no longer describes the delivered work.
-6. **Posting to GitHub.** No `gh pr comment`, no `gh pr review`, no inline annotations. The description edit in Step 9 is the only write to GitHub this task makes itself.
-7. **Running the project's build, lint, test, or quality tooling, or starting the app.** No `npm run lint`, no `npm run typecheck`, no test run, no `npm run check`, no `$janissary/scripts/run.mjs check-diff`, no `pr-check-gate`, and no start task. This run changes no code, and every example it writes comes from reading the code. `pr-wait-checks` only reads GitHub's checks and runs nothing locally. The subagents Step 2 delegates run their own tasks' gates.
+5. **Editing the pull request's Additional test cases section.** That section belongs to [`test-pull-request.md`](test-pull-request.md), which dates it to the commit it tested. The title is not protected: Step 10 refreshes it when the plan-phase title no longer describes the delivered work.
+6. **Posting to GitHub.** No `gh pr comment`, no `gh pr review`, no inline annotations. The description edit in Step 10 is the only write to GitHub this task makes itself.
+7. **Running the project's build, lint, test, or quality tooling, or starting the app.** No `npm run lint`, no `npm run typecheck`, no test run, no `npm run check`, no `$janissary/scripts/run.mjs check-diff`, no `pr-check-gate`, and no start task. This run changes no code, and every example it writes comes from reading the code. `pr-wait-checks` only reads GitHub's checks and runs nothing locally. The subagents Step 2 delegates run their own tasks' gates. The subagent Step 8 delegates executes the start and stop tasks itself; this task never does.
 8. **Recording a finding in any backlog.** Code that looks wrong is described as it is and listed in the report's `Divergences` line for a human to judge.
 9. **Force-pushing,** or amending, squashing, or otherwise rewriting commits already on the branch. The only rewrite a run makes is the rebase a delegated `resolve-conflicts.md` pushes through `pr-rebase`'s `--force-with-lease`.
 
@@ -50,13 +50,13 @@ State the pull request you are updating and how you identified it, in one senten
 
 ## Step 1 — Check out and prepare
 
-1. Confirm the working tree is clean with `git status`. The commit in Step 8 stages everything, so a stray file present now would ride along. If the tree is not clean, stop and report what is there.
+1. Confirm the working tree is clean with `git status`. The commit in Step 9 stages everything, so a stray file present now would ride along. If the tree is not clean, stop and report what is there.
 2. Run `gh pr checkout <number>`. Do not create a new branch.
 3. Run `git pull --rebase` to bring the branch up to date through the upstream `gh pr checkout` configured.
 4. Confirm `git branch --show-current` is the head branch recorded in Step 0. If the checkout or pull cannot complete, report the error and stop.
 5. Execute only Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md`, the supply-chain audit, the install, and the native rebuilds, with its gate verdicts as written: only an audit exit of `0` permits the install. Do not execute its Step 1, which would switch back to `master`.
 
-An install that rewrites `package-lock.json` needs no handling here. Step 8 reverts every change outside the Allowed list before it commits.
+An install that rewrites `package-lock.json` needs no handling here. Step 9 reverts every change outside the Allowed list before it commits.
 
 ---
 
@@ -74,7 +74,7 @@ The description has to describe the code that will merge. So before reading anyt
    - Exit `1` → a check failed. Delegate `ai/tasks/workspace/fix-build.md` to a fresh subagent with the recorded pull request number. Preserve every rule of that task: it diagnoses the root cause, repairs only implementation and tests, proves the local build, pushes, and confirms GitHub's checks pass on the pushed head. When it reports anything but `Status: complete; PR open`, the blocker stands.
 4. **After each subagent returns,** confirm `git branch --show-current` is still the head branch recorded in Step 0 and `git status` shows a clean tree. Then run `git pull --rebase` to pick up anything it pushed. A dirty tree means the subagent left work behind: stop and report what is there.
 5. **Repeat from item 2 after any delegation,** because a rebase reruns CI and `master` can move while a build repair runs. Stop repeating once a pass delegates nothing. Make at most **3** passes. A blocker still standing after the third pass is unresolved.
-6. **When a blocker is unresolved,** the code is not settled and describing it would be premature. Skip Steps 3 to 10 and go straight to Step 11's report, naming the blocker. The pull request stays open.
+6. **When a blocker is unresolved,** the code is not settled and describing it would be premature. Skip Steps 3 to 11 and go straight to Step 12's report, naming the blocker. The pull request stays open.
 
 ---
 
@@ -136,15 +136,27 @@ Leave a file already at the skeleton alone, and leave a missing file missing. Ne
 
 ---
 
-## Step 8 — Commit and push
+## Step 8 — Update the screenshots
 
-1. Run `git status --porcelain`. Every line must name a file the Allowed list covers: the own plan, a deleted fix plan, a file in `./product/specs/`, a help page under `help/`, or `./product/backlog/pull-request.md`. Revert anything else: `git checkout -- <file>` for a tracked file, such as a `package-lock.json` the install rewrote, and deleting the file for an untracked stray. `pr-commit` stages everything, so anything left would ride along.
-2. **When nothing remains,** Steps 4 to 7 changed nothing. Skip the rest of this step: there is no commit and no push.
+The images in the description should show the code that will merge, and this task never starts the app. So the capture goes to a fresh subagent running [`screen-shot-feature.md`](screen-shot-feature.md), which starts and stops its own scratch instance through `start-application.md` and `stop-application.md`. Announce the delegation and its result as the "Make delegation visible" rule requires.
+
+1. Delegate `ai/tasks/feature/screen-shot-feature.md` to a fresh subagent with the recorded pull request number. Tell it it was called by another task, so it leaves its image changes uncommitted. The edits Steps 4 to 7 made can stay in the tree, because it commits nothing.
+2. When it returns, confirm `git branch --show-current` is still the head branch recorded in Step 0. Run `git status --porcelain`. Every new line since Step 7 must name a PNG under `./product/screenshots/<number>/`. Revert anything else with `git checkout -- <file>`, or delete it when untracked.
+3. Keep its report's `Capture:` and `Captions:` lines for Step 10, and its recaptured, added, and removed names for the report.
+
+A capture that isn't possible, fails, or drops a shot is never a reason to stop. Go on to Step 9 with whatever images it left.
+
+---
+
+## Step 9 — Commit and push
+
+1. Run `git status --porcelain`. Every line must name a file the Allowed list covers: the own plan, a deleted fix plan, a file in `./product/specs/`, a help page under `help/`, `./product/backlog/pull-request.md`, or a PNG under `./product/screenshots/<number>/`. Revert anything else: `git checkout -- <file>` for a tracked file, such as a `package-lock.json` the install rewrote, and deleting the file for an untracked stray. `pr-commit` stages everything, so anything left would ride along.
+2. **When nothing remains,** Steps 4 to 8 changed nothing. Skip the rest of this step: there is no commit and no push.
 3. Otherwise write **one** commit. `pr-commit` stages everything and commits with a **single author and no `Co-Authored-By:` trailer**. The body names the pull request and each file updated, created, or deleted:
 
 ```bash
 $janissary/scripts/run.mjs pr-commit "docs: update the pull request plan, specs, and help to match its code" \
-  "Updated #232 to its code: folded 2 fix plans into product/plans/complete/tab-alias.md and removed them, corrected product/specs/tabs.md and the rename entry in help/commands.md and help/rename.md, and cleared 1 unresolved entry from product/backlog/pull-request.md."
+  "Updated #232 to its code: folded 2 fix plans into product/plans/complete/tab-alias.md and removed them, corrected product/specs/tabs.md and the rename entry in help/commands.md and help/rename.md, recaptured 2 screenshots in product/screenshots/232/, and cleared 1 unresolved entry from product/backlog/pull-request.md."
 ```
 
 4. Push, substituting the literal branch name:
@@ -153,11 +165,11 @@ $janissary/scripts/run.mjs pr-commit "docs: update the pull request plan, specs,
 $janissary/scripts/run.mjs pr-push-branch origin <branch>
 ```
 
-If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a force-push. If the third attempt fails, leave the local commit intact, skip Step 9 so the description never describes work that is not on the branch, and report the failure.
+If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a force-push. If the third attempt fails, leave the local commit intact, skip Step 10 so the description never describes work that is not on the branch, and report the failure.
 
 ---
 
-## Step 9 — Update the description and title
+## Step 10 — Update the description and title
 
 This comes after the push, never before. The description and title are live on GitHub the moment they are edited, so an earlier edit could describe work that never reached the branch.
 
@@ -171,7 +183,7 @@ The title is this task's to refresh too. A plan-first pull request opens with th
    - Derive every claim from the final code, its tests, and the specs. The app is never started to produce one.
    - Anchor every verifiable statement. Each **Behavior examples** transcript, **Screenshots** claim, and **Do**/**Expect** line in **How to verify** must name the code path and line or the test assertion that proves it. Delete any such statement that has no anchor — never keep an unanchored example, screenshot claim, or verification step.
    - Where two claims carry the same fact, keep the one with the most specific anchor and delete the other. A named test assertion outranks a named code path and line, which outranks general prose.
-   - Write the **Screenshots** section as the one-line reason no screenshot could be captured, not an image: a plan-first pull request skips screenshot work at creation and this task never starts the app. Do not leave a placeholder or invent a capture step.
+   - Write the **Screenshots** section from Step 8's report. When it captured images, embed one per image now under `./product/screenshots/<number>/`, with its caption from the `Captions:` line, linked by the pushed commit's SHA (`git rev-parse HEAD`) so the image still resolves after the branch is deleted: `![<caption>](https://github.com/OWNER_REPO/blob/<sha>/product/screenshots/<number>/<name>.png?raw=true)`. Those SHA links are links, not change-set claims, and they stay. Remove the embed for any image Step 8 removed. When capture wasn't possible, write its one-line reason, and keep any existing embed whose caption still matches the code. Do not leave a placeholder or invent a capture step.
    - Leave change-set statistics out of what you write. This is a guideline, not a hard rule. Don't state how many commits, files, or lines the pull request changes, and don't cite commit SHAs. GitHub already shows them, and a copy in the prose goes stale with the next push. When the body already states one, remove the claim rather than updating the number.
    - Leave the **Additional test cases** section byte-for-byte, from its heading up to the next heading of the same or a higher level or the end of the body. Leave everything that is already accurate exactly as the author wrote it.
 3. **When the body already matches the code,** leave it untouched; **when the title already describes the delivered work,** leave it untouched. Skip the rest of this step only when both match.
@@ -187,17 +199,17 @@ The body always goes through a file rather than an inline `--body` string, becau
 
 ---
 
-## Step 10 — Confirm the pull request is still open
+## Step 11 — Confirm the pull request is still open
 
 ```bash
 gh pr view <number> --json state,headRefName,headRefOid,url
 ```
 
-Confirm the state is `OPEN` and, when Step 8 pushed, that `headRefOid` matches `git rev-parse HEAD`. **Do not merge it.**
+Confirm the state is `OPEN` and, when Step 9 pushed, that `headRefOid` matches `git rev-parse HEAD`. **Do not merge it.**
 
 ---
 
-## Step 11 — Report
+## Step 12 — Report
 
 Give the user a short report in this exact shape. When Step 2 stopped on an unresolved blocker, mark every line from `Description` to `Recorded` as `not run`:
 
@@ -212,6 +224,7 @@ Plan:         <plan> — <n> fix plans folded in and removed | updated | unchang
 Specs:        <files updated or created> | unchanged
 Help:         <rows corrected or added> | unchanged
 Backlog:      <n> entries removed: <summary bullets> | already empty
+Screenshots:  <n> recaptured, <n> added, <n> removed by screen-shot-feature | not captured — <reason>
 Divergences:  none | <code behavior that looks unintended, one per line>
 Recorded:     <short-sha> pushed | nothing to commit | push failed
 Not checked:  this task ran no test suite; any delegated repair's checks are in its line above

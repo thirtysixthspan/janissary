@@ -22,7 +22,7 @@ It checks again after a repair, up to three times. If a conflict or a failing bu
 
 ## What gets updated
 
-Once the pull request can merge, the agent reads its whole diff. Then it corrects four things:
+Once the pull request can merge, the agent reads its whole diff. Then it corrects four things, and has the screenshots retaken as described under [The description](#the-description):
 
 - The pull request description: wrong claims are fixed and missing behavior is added.
 - The pull request's own plan, with the fix plans from earlier repairs folded in.
@@ -43,7 +43,7 @@ The description keeps the author's section headings and their order. Text that i
 
 The agent anchors every verifiable statement. Each **Behavior examples** transcript, **Screenshots** claim, and **Do**/**Expect** line names the exact source line or test assertion that proves it. A statement with no anchor is deleted. When two statements carry the same fact, the one with the more specific anchor stays: a named test assertion outranks a named source line, which outranks general prose.
 
-The **Screenshots** section is a single line giving the reason no screenshot could be captured, not an image. The agent never starts the app to take one, and a plan-first pull request skips screenshot work when it opens.
+The **Screenshots** section shows the pull request's images, captured from the final code. The agent doesn't start the app to take them. It hands that to a fresh agent running `screen-shot-feature`, which starts its own scratch copy of the app, drives the feature in the browser attached to the tab, and stops the app again. Images the pull request already has are retaken under the same names. An image of UI that's gone is removed, and new visible behavior gets a new image. Each image is embedded with a one-line caption. When the change has nothing visible in the web UI, no browser is attached, or the app won't start, the section is a single line giving the reason instead.
 
 The description leaves out anything a reader can see in the change set, such as commit, file, or line counts and commit SHAs. A figure that is already there is removed rather than updated, because the change set shows the current numbers and a copy in the prose goes stale with the next push.
 
@@ -71,6 +71,6 @@ Otherwise it makes one commit and pushes it to the pull request's own branch. If
 
 ## What the agent never does
 
-Apart from the merge-blocker repairs it hands off, the agent changes no source, test, or configuration file and runs no tests, lint, or checks itself. It doesn't start the app. It never posts a comment, never records a finding, and never merges or closes the pull request. The pull request stays open for you to merge.
+Apart from the merge-blocker repairs it hands off, the agent changes no source, test, or configuration file and runs no tests, lint, or checks itself. It doesn't start the app itself. The screenshot agent it hands off to does that. It never posts a comment, never records a finding, and never merges or closes the pull request. The pull request stays open for you to merge.
 
 Code that looks unintended is described as it stands. The agent lists it in its report under `Divergences` so you can judge it yourself.

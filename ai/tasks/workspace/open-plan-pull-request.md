@@ -105,7 +105,7 @@ Use the commit subject (which follows Conventional Commits format) as `<title>`.
 $janissary/scripts/run.mjs pr-create-pr owner/repo my-branch-name "<title>" ./temp/pr-body.md
 ```
 
-Record the PR number and URL that the command prints. There is no screenshot step: the plan has no UI to capture, and the Screenshots section of the final description is authored later by `update-pull-request.md` as the one-line reason no capture was possible.
+Record the PR number and URL that the command prints. There is no screenshot step: the plan has no UI to capture, and the Screenshots section of the final description is authored later by `update-pull-request.md`, which captures the images through `screen-shot-feature.md` when it can, and otherwise gives the one-line reason no capture was possible.
 
 ---
 
