@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Share the batch steps' choose and pick input guards with the batch form instead of re-deriving them.
-
-Existing Issue: The batch form's selected-answer helper re-derives the choose and pick input shape checks inline while the batch steps module keeps equivalent guards private, so the shape of each step input is known in two places. Severity: 3/10
-
-Existing Risk: 3/10 - A change to a step input's shape updated in one place leaves the other stale, so the enable gate and the focus rule can disagree about whether a step has an answer.
-
-Proposal Risk: 1/10 - One exported guard per input kind removes the second copy, so the gate and the focus rule read the same predicate.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "export the batch steps' input guards and use them in the batch form". In the batch steps module, export the choose-input and pick-input guards that are currently private, and in the batch form module replace the inline checks in the selected-answer helper with them, preserving the rules that a choose step has a selection other than empty and a pick step has a checked label or a custom checked state. Also reuse the batch steps module's pick-question helper in the batch step fields module rather than re-spreading the question object there. Keep behavior identical. The existing batch steps, batch form, and batch step fields test modules cover enablement and focus for both kinds and must pass unchanged.
-
-
 * Build the MCP batch item's optional fields from one shared mapping instead of a hand-copied list.
 
 Existing Issue: The MCP batch item reader copies the five optional question fields one by one rather than reusing the optional-field helper the serializers share, so a field added to the validator is silently dropped from batch items, and the ask prefill check sits outside the shared validator. Severity: 3/10

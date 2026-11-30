@@ -4,6 +4,8 @@ import type { JanusClient } from '../ws/ws';
 import { BatchStepFields } from './BatchStepFields';
 import {
   assembleBatchAnswer,
+  isChooseInput,
+  isPickInput,
   isStepSubmitEnabled,
   seedStepFromDraft,
   stepAnswer,
@@ -37,11 +39,10 @@ function seedState(batch: PendingBatchView): FormState {
 
 function hasSelectedAnswer(question: PendingBatchQuestionView, input: StepInput): boolean {
   if (question.kind === 'choose') {
-    return typeof input !== 'string' && 'selection' in input && input.selection !== '';
+    return isChooseInput(input) && input.selection !== '';
   }
   if (question.kind === 'pick') {
-    return typeof input !== 'string' && 'checked' in input
-      && (input.checked.length > 0 || input.customChecked);
+    return isPickInput(input) && (input.checked.length > 0 || input.customChecked);
   }
   return false;
 }

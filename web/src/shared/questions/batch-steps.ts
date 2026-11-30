@@ -23,15 +23,15 @@ export type StepInput = string | ChooseInput | PickSelectionState;
 
 export type BatchStepInput = StepInput;
 
-function asPickQuestion(step: PendingBatchQuestionView): PendingQuestionView {
+export function asPickQuestion(step: PendingBatchQuestionView): PendingQuestionView {
   return { ...step, tab: '' };
 }
 
-function isChooseInput(input: StepInput): input is ChooseInput {
+export function isChooseInput(input: StepInput): input is ChooseInput {
   return typeof input !== 'string' && 'selection' in input;
 }
 
-function isPickInput(input: StepInput): input is PickSelectionState {
+export function isPickInput(input: StepInput): input is PickSelectionState {
   return typeof input !== 'string' && 'checked' in input;
 }
 

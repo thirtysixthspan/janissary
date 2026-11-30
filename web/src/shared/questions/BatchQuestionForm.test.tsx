@@ -504,6 +504,24 @@ describe('BatchQuestionForm keyboard and focus', () => {
     expect(screen.getByRole('checkbox', { name: 'One' })).toHaveFocus();
   });
 
+  it('focuses the first radio when a choose step has no selection', () => {
+    renderForm(makeBatch([
+      makeStep('a', 'choose', { choices: [{ label: 'One' }, { label: 'Two' }] }),
+      makeStep('b', 'ask'),
+    ]));
+
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'One' })).toHaveFocus();
+  });
+
+  it('focuses Submit on arrival when a pick step has a checked label', () => {
+    renderForm(makeBatch([
+      makeStep('a', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], defaultOptions: ['One'] }),
+    ]));
+
+    expect(screen.getByRole('button', { name: 'Submit' })).toHaveFocus();
+  });
+
   it('follows the next step kind on Next and Back but not while typing', async () => {
     const user = userEvent.setup();
     renderForm(makeBatch([

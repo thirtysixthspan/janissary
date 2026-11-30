@@ -1,9 +1,9 @@
 import React from 'react';
-import type { PendingBatchQuestionView, PendingQuestionView } from '@shared/protocol';
+import type { PendingBatchQuestionView } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import { ChoiceFieldset } from './ChoiceFieldset';
 import { PickFieldset } from './PickFieldset';
-import type { StepInput } from './batch-steps';
+import { asPickQuestion, type StepInput } from './batch-steps';
 import {
   clearAllPickLabels,
   initialPickSelection,
@@ -88,7 +88,7 @@ export function BatchStepFields({
       break;
     }
     case 'pick': {
-      const pending: PendingQuestionView = { ...step, tab: '' };
+      const pending = asPickQuestion(step);
       const pick = typeof input !== 'string' && 'checked' in input
         ? input
         : initialPickSelection(pending);
