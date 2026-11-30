@@ -22,6 +22,55 @@ describe('parseQuestionBatchCommand', () => {
     });
   });
 
+  it('keeps an escaped --id option label inside a batch segment', () => {
+    expect(parseQuestionCommand(
+      'question batch --id a --header A choose "Q" --option --id stable',
+    )).toEqual({
+      kind: 'batch',
+      questions: [{
+        id: 'a', header: 'A', kind: 'choose', question: 'Q',
+        choices: [{ label: '--id' }, { label: 'stable' }],
+      }],
+    });
+  });
+
+  it('keeps a --id description value inside a batch segment', () => {
+    expect(parseQuestionCommand(
+      'question batch --id a --header A choose "Q" stable --description --id',
+    )).toEqual({
+      kind: 'batch',
+      questions: [{
+        id: 'a', header: 'A', kind: 'choose', question: 'Q',
+        choices: [{ label: 'stable', description: '--id' }],
+      }],
+    });
+  });
+
+  it('keeps a --id default label inside a batch segment', () => {
+    expect(parseQuestionCommand(
+      'question batch --id a --header A choose "Q" --default --id --option --id',
+    )).toEqual({
+      kind: 'batch',
+      questions: [{
+        id: 'a', header: 'A', kind: 'choose', question: 'Q',
+        choices: [{ label: '--id' }],
+        defaultOption: '--id',
+      }],
+    });
+  });
+
+  it('starts a new segment at an unescaped --id next to an escaped label', () => {
+    expect(parseQuestionCommand(
+      'question batch --id a --header A choose "Q" --option --id --id b --header B ask "R"',
+    )).toEqual({
+      kind: 'batch',
+      questions: [
+        { id: 'a', header: 'A', kind: 'choose', question: 'Q', choices: [{ label: '--id' }] },
+        { id: 'b', header: 'B', kind: 'ask', question: 'R' },
+      ],
+    });
+  });
+
   it('parses the same tokens through the pure batch parser', () => {
     expect(parseQuestionBatchCommand([
       'question', 'batch', '--id', 'a', '--header', 'A', 'ask', 'Q',

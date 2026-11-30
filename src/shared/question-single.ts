@@ -10,6 +10,19 @@ export const QUESTION_USAGE = [
   '       question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]',
 ].join('\n');
 
+export const QUESTION_VALUE_FLAGS: ReadonlySet<string> = new Set([
+  '--default',
+  '--description',
+  '--max',
+  '--option',
+]);
+
+function questionFlag(token: string | undefined): string | undefined {
+  if (token === undefined) return undefined;
+  const flag = token.toLowerCase();
+  return QUESTION_VALUE_FLAGS.has(flag) ? flag : undefined;
+}
+
 type ParsedQuestion = {
   kind: QuestionKind;
   question: string;
@@ -37,13 +50,14 @@ function parseOptionTail(tokens: string[], start: number): QuestionChoice[] | un
   const choices: QuestionChoice[] = [];
   for (let index = start; index < tokens.length; index++) {
     const token = tokens[index];
-    if (token.toLowerCase() === '--option') {
+    const flag = questionFlag(token);
+    if (flag === '--option') {
       const label = tokens[++index];
       if (label === undefined) return undefined;
       choices.push({ label });
       continue;
     }
-    if (token.toLowerCase() === '--description') {
+    if (flag === '--description') {
       const description = tokens[++index];
       const last = choices.at(-1);
       if (description === undefined || last === undefined || last.description !== undefined) {
@@ -63,7 +77,7 @@ function parseChooseCommand(tokens: string[]): ParsedChooseQuestion | { error: s
   if (question === undefined) return { error: QUESTION_USAGE };
   let defaultOption: string | undefined;
   let index = 3;
-  if (tokens[index]?.toLowerCase() === '--default') {
+  if (questionFlag(tokens[index]) === '--default') {
     defaultOption = tokens[index + 1];
     if (defaultOption === undefined) return { error: QUESTION_USAGE };
     index += 2;
@@ -82,7 +96,7 @@ function parsePickCommand(tokens: string[]): ParsedPickQuestion | { error: strin
   let max: number | undefined;
   let index = 3;
   for (; index < tokens.length; index++) {
-    const flag = tokens[index].toLowerCase();
+    const flag = questionFlag(tokens[index]);
     if (flag === '--max') {
       if (max !== undefined) return { error: QUESTION_USAGE };
       const value = tokens[++index];

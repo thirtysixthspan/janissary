@@ -1,4 +1,4 @@
-import { dispatchQuestionTokens, QUESTION_USAGE } from './shared/question-single.js';
+import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS } from './shared/question-single.js';
 import type { BatchQuestion } from './shared/question-batch.js';
 import { validateBatchShape } from './shared/question-batch.js';
 
@@ -29,8 +29,18 @@ export function parseQuestionBatchCommand(tokens: string[]): ParsedBatchQuestion
   }
   const segments: string[][] = [];
   let current: string[] | undefined;
+  let isFlagValue = false;
   for (const token of tokens.slice(2)) {
-    if (token.toLowerCase() === '--id') {
+    const lower = token.toLowerCase();
+    if (isFlagValue) {
+      isFlagValue = false;
+      if (current === undefined) return { error: QUESTION_USAGE };
+      current.push(token);
+    } else if (QUESTION_VALUE_FLAGS.has(lower)) {
+      isFlagValue = true;
+      if (current === undefined) return { error: QUESTION_USAGE };
+      current.push(token);
+    } else if (lower === '--id') {
       current = [];
       segments.push(current);
     } else if (current === undefined) {
