@@ -172,6 +172,45 @@ describe('detectResumeLimit in opencode', () => {
   });
 });
 
+describe('detectResumeLimit in the opencode usage-limit notice', () => {
+  it('reads a clock time today from the notice as opencode paints it, link, footer and composer included', () => {
+    expect(detectResumeLimit(opencodeNoticeScreen(), 'opencode')).toEqual({ kind: 'at', time: { hour: 19, minute: 48 } });
+  });
+
+  it('reads a reset on another day and a bare date at midnight', () => {
+    expect(detectResumeLimit(opencodeNoticeScreen({ reset: 'Dec 1, 7:48 PM' }), 'opencode')).toEqual({
+      kind: 'on', month: 11, day: 1, time: { hour: 19, minute: 48 },
+    });
+    expect(detectResumeLimit(opencodeNoticeScreen({ reset: 'Dec 1' }), 'opencode')).toEqual({
+      kind: 'on', month: 11, day: 1, time: { hour: 0, minute: 0 },
+    });
+  });
+
+  it('reads every notice title opencode prints', () => {
+    for (const title of ['OpenCode Go weekly usage limit reached', 'Gemini 4 Argon usage limit reached', 'Usage limit reached']) {
+      expect(detectResumeLimit(opencodeNoticeScreen({ title }), 'opencode')).toEqual({
+        kind: 'at', time: { hour: 19, minute: 48 },
+      });
+    }
+  });
+
+  it('stops reading the notice once the resume prompt is painted beneath it', () => {
+    const prompt = ['  ┃', '  ┃  resume the task you were working on.', '  ┃'];
+    expect(detectResumeLimit(opencodeNoticeScreen({ below: prompt }), 'opencode')).toBeUndefined();
+  });
+
+  it('schedules nothing for a reset it cannot read, or a notice that names no reset', () => {
+    expect(detectResumeLimit(opencodeNoticeScreen({ reset: 'soon' }), 'opencode')).toBeUndefined();
+    const noReset = opencodeNoticeScreen().replace('Resets 7:48 PM today. ', '');
+    expect(detectResumeLimit(noReset, 'opencode')).toBeUndefined();
+  });
+
+  it('never reads the notice as a codex banner, or a codex banner as the notice', () => {
+    expect(detectResumeLimit(opencodeNoticeScreen(), 'codex')).toBeUndefined();
+    expect(detectResumeLimit(BANNER, 'opencode')).toBeUndefined();
+  });
+});
+
 describe('resumeInstant', () => {
   const now = new Date('2026-10-03T12:00:00');
 
@@ -203,7 +242,40 @@ describe('resumeInstant', () => {
   it('adds the margin to a duration from now', () => {
     expect(resumeInstant({ kind: 'in', ms: 3_600_000 }, now)).toBe(now.getTime() + 3_600_000 + RESUME_MARGIN_MS);
   });
+
+  it('takes a January reset read in late December as next year', () => {
+    const instant = resumeInstant({ kind: 'on', month: 0, day: 2, time: { hour: 9, minute: 0 } }, new Date('2026-12-31T20:00:00'));
+    expect(instant).toBe(new Date('2027-01-02T09:01:00').getTime());
+  });
 });
+
+// opencode's usage-limit notice as the user's screen shows it: the notice box with its Extra Usage
+// link wrapped across two rows, the agent footer row, then the composer's three input rows, model
+// row, rule and status row. `below` is painted between the agent footer and the composer.
+function opencodeNoticeScreen(options: { title?: string; reset?: string; below?: string[] } = {}): string {
+  const { title = 'OpenCode Go 5 hour usage limit reached', reset = '7:48 PM today', below = [] } = options;
+  return [
+    '    ┃',
+    `    ┃ ${title}`,
+    `    ┃ Resets ${reset}. Switch to a free model with ctrl+x`,
+    '    ┃ m to continue.',
+    '    ┃',
+    '    ┃ Or turn on Extra Usage on your Go page to keep going now:',
+    '    ┃ https://opencode.ai/console/',
+    '    ┃ wrk_01KWDQA4K98JPTFEBGE3V5YN7V/go',
+    '    ┃',
+    '',
+    '     Build · Gemini 4 Argon · 11m 52s',
+    '',
+    ...below,
+    '  ┃',
+    '  ┃',
+    '  ┃',
+    '  ┃  Build · Gemini 4 Argon OpenCode Go · high',
+    '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+    '  …/janis…/.janissary/workspace/opencode-2:master  349.8K (33%)',
+  ].join('\n');
+}
 
 // A limit banner whose reset is `clause` — the part after `try again`.
 function limit(clause: string): string {
@@ -291,6 +363,13 @@ describe('HarnessAutoResumer', () => {
     const { resumer, scheduledAt } = makeResumer({ harnessName: 'opencode' });
     resumer.onCapture(screen(opencodeFooter('', '1 hour 59 minutes')));
     expect(scheduledAt).toEqual([pinned.getTime() + 3_600_000 + 59 * 60_000 + RESUME_MARGIN_MS]);
+    expect(resumer.isParked).toBe(true);
+  });
+
+  it('schedules for an opencode usage-limit notice at its stated clock time', () => {
+    const { resumer, scheduledAt } = makeResumer({ harnessName: 'opencode' });
+    resumer.onCapture(screen(opencodeNoticeScreen()));
+    expect(scheduledAt).toEqual([new Date('2026-10-03T19:49:00').getTime()]);
     expect(resumer.isParked).toBe(true);
   });
 

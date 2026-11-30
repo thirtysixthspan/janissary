@@ -549,7 +549,8 @@ claude is absent because it resumes itself — it waits for the limit and carrie
 **Recognition.** The app reads the same rendered-screen captures taken for
 [screen capture](#screen-capture), about a second after output settles, and needs two things in the
 trailing non-blank rows of that screen: the limit wording, and the reset it states. How many trailing
-rows is read is **eight**, which covers a recognized banner and the composer block the harness keeps
+rows is read is **eight** for codex's banner and opencode's footer banner (opencode's transcript
+notice, below, is read from sixteen), which covers a recognized banner and the composer block the harness keeps
 painted beneath it: codex's banner wraps across three rows at the eighty columns a harness tab gets by
 default, above its input box and send hint, and opencode's sits in the footer above the input, hint
 and model rows. Three reset forms are read, in the shapes codex prints them:
@@ -566,15 +567,33 @@ not affect recognition; the time after `try again` is the reset used for schedul
 banner across three rows at the eighty columns a harness tab gets by default, so it is recognized
 however the tab is sized and with its composer painted beneath it.
 
-opencode always states its reset as a duration — `Usage limit reached. It will reset in 1 hour 59
-minutes.`, with the window named ahead of it (`5 hour`, `weekly`, `monthly`) when the response names
-one — so it uses the duration arm alone. Its banner is cut to 80 characters on screen, and the
-limit wording plus the reset always fit inside that.
+opencode names its limit in one of two places. Older releases paint a footer banner that states its
+reset as a duration — `Usage limit reached. It will reset in 1 hour 59 minutes.`, with the window
+named ahead of it (`5 hour`, `weekly`, `monthly`) when the response names one — so it uses the
+duration arm alone. That banner is cut to 80 characters on screen, and the limit wording plus the
+reset always fit inside that.
+
+Current releases paint a usage-limit notice in the transcript instead: a title ending in
+`usage limit reached` (`OpenCode Go 5 hour usage limit reached`, `<model> usage limit reached`, or
+`Usage limit reached`), then `Resets <reset>.` ahead of the advice to switch models. Its reset is a
+clock time today (`Resets 7:48 PM today.`), a date and clock time (`Resets Dec 1, 7:48 PM.`), or a
+bare date for a reset at midnight (`Resets Dec 1.`). The notice sits higher above the bottom of the
+screen than the footer banner. Beneath its title are the reset line and its wrap, the Extra Usage
+link and its wrapped address, the agent footer row, and the composer's input, model, rule and status
+rows, fifteen non-blank rows in all. So the notice alone is read from the trailing **sixteen** rows.
+The resume prompt's own message, once painted beneath it, pushes the notice out of those sixteen, so
+a notice the app has already acted on stays history.
+
+A dated reset carries no year the app keeps, so a date more than half a year before today is read as
+next year's. A late-December screen naming a January reset waits for January rather than resuming a
+minute later.
 
 A stated duration longer than **24 hours** is not trusted, and no resume is scheduled for it — the
-tab is still recognized and still badged, exactly as it is today. That covers opencode's **weekly** and
-**monthly** windows, which state `2 days 3 hours` and `10 days 19 hours`; only its five-hour window
-schedules a resume. A limit that states no reset at
+tab is still recognized and still badged, exactly as it is today. That covers the footer banner's
+**weekly** and **monthly** windows, which state `2 days 3 hours` and `10 days 19 hours`. Of the
+footer banner's windows, only the five-hour window schedules a resume. A stated date is trusted
+however far ahead it is, so the notice's weekly and monthly windows, which name a date, do schedule
+one, as codex's weekly window does. A limit that states no reset at
 all (`Try again later.`, or opencode's `less than a minute`, which names no length) is likewise
 recognized and badged, and nothing is scheduled: inventing a
 delay would be indistinguishable from guessing wrong. Restricting recognition to the trailing rows is

@@ -12,9 +12,20 @@ export const RESUME_MARGIN_MS = 60_000;
 // the harness later quotes in its scrollback has anything the harness printed since below it, and is
 // history rather than a live blockage. Eight covers a recognized banner and the composer block the
 // harness keeps painted beneath it — codex's banner wraps across three rows at the eighty columns a
-// harness PTY gets by default, above its input box and `⏎ send` hint, and opencode's sits in the
-// footer above the input, hint and model rows.
+// harness PTY gets by default, above its input box and `⏎ send` hint, and opencode's footer banner
+// sits above the input, hint and model rows.
 const LIMIT_WINDOW_ROWS = 8;
+
+// opencode's usage-limit notice sits in the transcript rather than the footer, so more is painted
+// beneath it: from its title down, eight rows of notice (the reset line, its wrap, the Extra Usage
+// link and its wrapped URL, the border padding), then the agent footer row, three composer input
+// rows, and the model, rule and status rows — fifteen in all. A resume prompt's message adds at least
+// two more beneath it, which pushes a notice the app already acted on out of sixteen.
+const NOTICE_WINDOW_ROWS = 16;
+
+// A reset date this far behind now names next year's date: neither harness prints a year the
+// parsers keep, and a reset only just passed is minutes behind, never months.
+const HALF_YEAR_MS = 182 * 24 * 60 * 60 * 1000;
 
 // How far ahead a stated duration is trusted. Matching what claude itself will wait for before it
 // hands the decision back to the user; a larger number is more likely a misparse than a real wait.
@@ -42,6 +53,12 @@ const LIMIT_PATTERN = /hit your usage limit[^]{0,200}?try again (at|in) ([^.;]+)
 // characters opencode shows — the longest, `monthly usage limit reached. It will reset in 10 days 19
 // hours.`, is 66 — so neither half is ever truncated away.
 const OPENCODE_LIMIT_PATTERN = /usage limit reached[^]{0,120}?it will reset (in) ([^.;]+)/i;
+
+// opencode's transcript notice: a title ending `usage limit reached` (`OpenCode Go 5 hour usage
+// limit reached`, `<model> usage limit reached`, or `Usage limit reached`), then a body opening
+// `Resets ${formatReset(reset)}.`, where the reset reads `7:48 PM today`, `Dec 1, 7:48 PM`, or a bare
+// `Dec 1` for midnight. The clause runs to the full stop that ends it.
+const OPENCODE_NOTICE_PATTERN = /usage limit reached[^]{0,120}?resets ([^.;]+)/i;
 
 // One `N<unit>` token of a stated duration, e.g. `4 days` or `23h`.
 const DURATION_TOKEN = /(\d+)\s*(m|h|d|w)/gi;
@@ -80,16 +97,37 @@ function relativeReset(clause: string): ResumeReset | undefined {
   return tokens > 0 && ms <= MAX_RELATIVE_MS ? { kind: 'in', ms } : undefined;
 }
 
-// The reset codex's limit screen states, or undefined when the screen is not one, states no reset,
-// or states one the app will not trust. Pure and deterministic; any harness without a table entry
+// opencode's notice clause as `ResumeReset`: a clock time today, a date and clock time, or a bare
+// date for midnight. Commas, the trailing `today`, and any border glyph a wrapped row carries in
+// are dropped before the scheduler's own parsers read the rest.
+function parseNoticeReset(clause: string): ResumeReset | undefined {
+  const tokens = clause.replaceAll(',', ' ').split(/\s+/)
+    .filter((token) => /[a-z0-9]/i.test(token) && token.toLowerCase() !== 'today');
+  const date = parseMonthDay(tokens);
+  if (!date) {
+    const time = parseTimeOfDay(tokens.join(' '));
+    return time ? { kind: 'at', time } : undefined;
+  }
+  const rest = tokens.slice(date.consumed).join(' ');
+  const time = rest === '' ? { hour: 0, minute: 0 } : parseTimeOfDay(rest);
+  return time ? { kind: 'on', month: date.month, day: date.day, time } : undefined;
+}
+
+// The reset a harness's limit screen states, or undefined when the screen is not one, states no
+// reset, or states one the app will not trust. Each of the harness's detectors reads its own
+// trailing window, in table order. Pure and deterministic; any harness without a table entry
 // returns undefined.
 export function detectResumeLimit(text: string, harnessName: string): ResumeReset | undefined {
   const entry = RESUME_TABLE[harnessName];
   if (!entry) return undefined;
   const lines = text.split('\n').filter((row) => row.trim() !== '');
-  const tail = lines.slice(-LIMIT_WINDOW_ROWS).join(' ').replaceAll(/\s+/g, ' ');
-  const match = entry.pattern.exec(tail);
-  return match ? parseResetClause(match[1], match[2]) : undefined;
+  for (const detector of entry.detectors) {
+    const tail = lines.slice(-detector.windowRows).join(' ').replaceAll(/\s+/g, ' ');
+    const match = detector.pattern.exec(tail);
+    const reset = match ? detector.read(match) : undefined;
+    if (reset) return reset;
+  }
+  return undefined;
 }
 
 // When the resume is due for a stated `reset`: the reset itself plus the margin, or — when the
@@ -100,26 +138,40 @@ export function resumeInstant(reset: ResumeReset, now: Date): number {
   return Math.max(dateAt(reset, now), now.getTime()) + RESUME_MARGIN_MS;
 }
 
-// The instant the reset names, on this year for a dated one. Deliberately not
+// The instant the reset names, on this year for a dated one unless that date is months behind, as a
+// late-December screen naming a January reset is. Deliberately not
 // `nextOccurrenceOfTime`/`nextDateTime`: both roll a past value forward a whole day or a whole year,
-// which is the day-late and year-late failure this rule exists to avoid.
+// which is the day-late and year-late failure this rule exists to avoid for a reset just passed.
 function dateAt(reset: ResumeReset, now: Date): number {
   if (reset.kind === 'in') return now.getTime() + reset.ms;
   const date = new Date(now);
   date.setMonth(reset.kind === 'on' ? reset.month : date.getMonth(), reset.kind === 'on' ? reset.day : date.getDate());
   date.setHours(reset.time.hour, reset.time.minute, 0, 0);
+  if (reset.kind === 'on' && date.getTime() < now.getTime() - HALF_YEAR_MS) date.setFullYear(date.getFullYear() + 1);
   return date.getTime();
 }
 
-type ResumeEntry = { pattern: RegExp };
+// One limit-screen form: the pattern that finds it, how many trailing rows it is read from, and
+// the reader that turns its match into a reset.
+type ResumeDetector = { pattern: RegExp; windowRows: number; read: (match: RegExpExecArray) => ResumeReset | undefined };
 
-// Per-harness limit-screen detectors, one per bundled harness whose limit states a reset the app
-// can act on. Membership here is also the source of truth for which harnesses accept
-// `--auto-resume` (see supportsHarnessAutoResume) and which ones the launch dialog offers it for.
-// claude is absent because it resumes itself (`autoContinueAtUsageLimit`).
+type ResumeEntry = { detectors: ResumeDetector[] };
+
+const readTryAgainClause = (match: RegExpExecArray) => parseResetClause(match[1], match[2]);
+
+// Per-harness limit-screen detectors, one entry per bundled harness whose limit states a reset the
+// app can act on. opencode carries two: the footer banner older releases paint, and the transcript
+// notice current releases paint. Membership here is also the source of truth for which harnesses
+// accept `--auto-resume` (see supportsHarnessAutoResume) and which ones the launch dialog offers it
+// for. claude is absent because it resumes itself (`autoContinueAtUsageLimit`).
 const RESUME_TABLE: Record<string, ResumeEntry> = {
-  codex: { pattern: LIMIT_PATTERN },
-  opencode: { pattern: OPENCODE_LIMIT_PATTERN },
+  codex: { detectors: [{ pattern: LIMIT_PATTERN, windowRows: LIMIT_WINDOW_ROWS, read: readTryAgainClause }] },
+  opencode: {
+    detectors: [
+      { pattern: OPENCODE_LIMIT_PATTERN, windowRows: LIMIT_WINDOW_ROWS, read: readTryAgainClause },
+      { pattern: OPENCODE_NOTICE_PATTERN, windowRows: NOTICE_WINDOW_ROWS, read: (match) => parseNoticeReset(match[1]) },
+    ],
+  },
 };
 
 // Whether `harnessName` has an installed limit-screen detector and therefore supports auto-resume.
