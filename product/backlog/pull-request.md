@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's rule that an emptied batch step leaves no answer in the saved draft, so a cleared custom answer does not come back after a tab switch.
-
-Existing Issue: In web/src/shared/questions/BatchQuestionForm.tsx, advance() keeps the step's earlier draft answer whenever stepAnswer returns undefined for an emptied choose step, so a cleared custom answer stays in the draft and reappears when the tab is re-entered, contrary to the plan's rule that an empty step is left out of the draft, and no form-level test checks that an emptied choose or approve step is absent from the draft. Severity: 3/10
-
-Existing Risk: 3/10 - The human sees a value they cleared return after a tab switch and may take it for their own current input, so a wrong answer can be submitted from a field that looked correct.
-
-Proposal Risk: 1/10 - An emptied step drops out of the saved draft, so the draft holds only values the step's current input would produce.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "drop an emptied batch step from the saved draft instead of keeping its earlier answer". In web/src/shared/questions/BatchQuestionForm.tsx, advance() should build the answers it sends and stores from state.answers without the current step's id when stepAnswer returns undefined, using Object.fromEntries over the entries whose key differs from that id so a __proto__ key stays an own property; the non-empty branch keeps its computed-key assignment. Leave web/src/shared/questions/batch-steps.ts unchanged. In web/src/shared/questions/BatchQuestionForm.test.tsx, rename the test "leaves a step with no value out of the draft" to say a blank ask is saved as an empty string, because its assertion saves a blank ask as '' and so contradicts its current name; then add a case that seeds a draft with a saved custom answer on a choose step, clears the custom field, presses Back, and expects the draft to omit that id, and a case that presses Next on an unanswered approve step and expects its id to be absent from the draft. The existing draft tests must keep passing unchanged.
-
-
 * Refit the batch panel on the local step change rather than on the server's echoed draft step, so a step with different controls is measured as soon as it is shown.
 
 Existing Issue: The batch branch's fit key in web/src/shared/questions/QuestionPanel.tsx is built from the draft step the server last echoed, so the panel keeps sizing for the previous step until the echo returns and never refits if the echo is lost, although the plan requires a refit on each step change. Severity: 2/10

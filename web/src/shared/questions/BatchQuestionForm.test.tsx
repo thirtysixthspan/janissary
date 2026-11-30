@@ -136,7 +136,7 @@ describe('BatchQuestionForm drafts', () => {
     });
   });
 
-  it('leaves a step with no value out of the draft', async () => {
+  it('saves a blank ask as an empty string in the draft', async () => {
     const user = userEvent.setup();
     const { send } = renderForm(makeBatch([
       makeStep('a', 'ask'),
@@ -148,6 +148,43 @@ describe('BatchQuestionForm drafts', () => {
     expect(send).toHaveBeenLastCalledWith({
       method: 'updateQuestionDraft',
       params: { tab: 'build', id: 'batch-1', step: 0, answers: { a: '' } },
+    });
+  });
+
+  it('omits a choose step whose custom answer was cleared from the draft', async () => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch(
+      [
+        makeStep('x', 'ask'),
+        makeStep('c', 'choose', { choices: [{ label: 'One' }, { label: 'Two' }] }),
+        makeStep('d', 'ask'),
+      ],
+      { step: 1, answers: { x: 'hi', c: 'custom text' } },
+    ));
+
+    await user.clear(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(send).toHaveBeenLastCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
+    });
+  });
+
+  it('omits an approve step with no label from the draft', async () => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch(
+      [
+        makeStep('x', 'ask'),
+        makeStep('a', 'approve', { options: ['Yes', 'No'] }),
+        makeStep('d', 'ask'),
+      ],
+      { step: 1, answers: { x: 'hi', a: '' } },
+    ));
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(send).toHaveBeenLastCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
     });
   });
 });

@@ -94,7 +94,9 @@ export function BatchQuestionForm({ batch, client, onCancel }: Properties) {
 
   const advance = (direction: -1 | 1) => {
     const answer = stepAnswer(question, input);
-    const answers = answer === undefined ? state.answers : { ...state.answers, [question.id]: answer };
+    const answers = answer === undefined
+      ? Object.fromEntries(Object.entries(state.answers).filter(([id]) => id !== question.id))
+      : { ...state.answers, [question.id]: answer };
     client.send({
       method: 'updateQuestionDraft',
       params: { tab: batch.tab, id: batch.id, step: state.step + direction, answers },
