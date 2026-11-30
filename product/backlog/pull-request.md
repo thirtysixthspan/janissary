@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the question-batch command-line predicate test exercise the real predicate instead of the mock's own branch.
-
-Existing Issue: The test "recognizes a question batch line in the command-line predicate" in src/acp/tool-table.test.ts asserts against a vi.mock of src/question-command.js that this diff extended with a question batch branch, so it checks the mock's logic and would stay green if isQuestionCommandLine in src/question-command.ts dropped batch. Severity: 3/10
-
-Existing Risk: 3/10 - A later change that drops the batch form from the production command-line predicate would leave this test green, so a batch typed in a tool block could stop being recognized without any failing test in this file.
-
-Proposal Risk: 1/10 - The test would fail on that regression, so the gap is closed by the same test that already covers the production predicate.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "make the tool-table predicate test use the real question command predicate". In src/acp/tool-table.test.ts, remove the question batch branch from the vi.mock of ../question-command.js so the mock returns only the original behavior, and change the test "recognizes a question batch line in the command-line predicate" to assert the batch line through the production isQuestionCommandLine from src/question-command.ts, or delete it if src/question-command.test.ts already asserts the same line. Keep every other test in the file unchanged.
-
-
 * Make the batch draft-update test prove that a background tab receives no notification or unread badge.
 
 Existing Issue: The test "records no notification and no unread badge when a batch draft is updated" in src/controller/create-managers.test.ts makes the batch's tab the active tab before calling updateDraft, so its assertions hold whether or not a background-tab draft update notifies, and the Requirement 34 behavior is not pinned. Severity: 3/10

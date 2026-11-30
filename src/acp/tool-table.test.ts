@@ -1,13 +1,14 @@
 import { describe, it, expect, vi } from 'vitest';
+import type * as QuestionCommand from '../question-command.js';
 
 vi.mock('../browser/command.js', () => ({
   isBrowserCommandLine: vi.fn((line: string) => line.startsWith('browser ')),
   BROWSER_PRIMER: 'browser primer text',
 }));
-vi.mock('../question-command.js', () => ({
-  isQuestionCommandLine: vi.fn((line: string) => line.startsWith('question ask') || line.startsWith('question batch')),
-  QUESTION_PRIMER: 'question primer text',
-}));
+vi.mock('../question-command.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof QuestionCommand>();
+  return { ...actual, QUESTION_PRIMER: 'question primer text' };
+});
 import {
   createAcpToolTable, gateCommand, toolPrimer, toolExtractor, type AcpTool,
 } from './tool-table.js';
@@ -423,12 +424,13 @@ describe('toolExtractor', () => {
     expect(toolExtractor(tools)(block('question ask x'))).toMatchObject({ kind: 'batch', commands: [{ command: 'question ask x' }] });
   });
 
-  it('recognizes a question batch line in the command-line predicate', () => {
+  it('recognizes a question batch line through the production command-line predicate', () => {
     const { tools } = setup();
     const question = tools.find((tool) => tool.primer === 'question primer text')!;
-    const line = 'question batch --id env --header Env choose "Deploy where?" staging prod';
-    expect(question.isCommandLine(line)).toBe(true);
+    expect(question.isCommandLine('question batch --id env --header Env choose "Deploy where?" staging prod')).toBe(true);
+    expect(question.isCommandLine('question batch')).toBe(true);
     expect(question.isCommandLine('Batches are useful.')).toBe(false);
+    expect(question.isCommandLine('question batches are useful')).toBe(false);
   });
 
   it('recognizes a database line through isDatabaseCommandLine', () => {
