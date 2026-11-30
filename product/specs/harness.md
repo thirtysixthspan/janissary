@@ -1151,7 +1151,7 @@ use the headings `OpenCode Zen`, `OpenCode Go`, `Google`, and `OpenAI`. Any othe
 unchanged as its heading; a bare id uses the fallback `opencode` prefix and therefore the
 `OpenCode Zen` heading.
 
-Refreshing the catalog reports provider outcomes to the notifications feed. If `opencode models` or
+Refreshing the catalog reports provider outcomes to the notifications feed. If the OpenCode listing or
 `codex debug models` reaches its 30-second deadline, the provider is reported as failed with the
 reason `timed out after 30 s`. A refresh canceled by its owner is discarded without reporting.
 

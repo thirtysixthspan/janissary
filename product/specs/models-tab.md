@@ -30,7 +30,7 @@ Delete is available only for a visible, enabled record. If the record became unk
 
 Refresh queries the providers concurrently, with a 30-second timeout for each source:
 
-- **OpenCode** runs `opencode models` and reads one `<provider>/<model>` id per line. It keeps every reported provider. OpenCode lists only providers configured on the current machine. A provider key kept in a project or home token file counts as configured: OpenCode receives those keys under the variables an agent outside a workspace receives, and a token file's value takes precedence over the same variable exported in the Janissary process's environment. The GitHub token and the search keys are not passed.
+- **OpenCode** lists its models through a standalone instance started for each refresh, and reads one `<provider>/<model>` id per line. It keeps every reported provider. OpenCode lists only providers configured on the current machine. A provider key kept in a project or home token file counts as configured: OpenCode receives those keys under the variables an agent outside a workspace receives, and a token file's value takes precedence over the same variable exported in the Janissary process's environment. The GitHub token and the search keys are not passed.
 - **Codex** runs `codex debug models`. It keeps entries whose `visibility` is `list`, maps `slug` to `id`, and maps `display_name` to `name`.
 - **Claude** lists pages from `GET https://api.anthropic.com/v1/models`, mapping `id` and `display_name` to the corresponding record fields. It authenticates with `ANTHROPIC_API_KEY` when that is set. Otherwise it uses the `claude-token` credential as a bearer token. Without either, the Claude provider is skipped. A rejected token is reported as a failure, not a skip.
 

@@ -25,7 +25,7 @@ export async function fetchOpenCodeModels(
   runCommand: ProviderCommand = runProviderCommand,
 ): Promise<ProviderOutcome> {
   try {
-    const output = await runCommand('opencode', ['models'], {
+    const output = await runCommand('opencode', ['models', '--standalone'], {
       signal,
       timeout: PROVIDER_TIMEOUT_MS,
       env: openCodeCommandEnvironment(),
