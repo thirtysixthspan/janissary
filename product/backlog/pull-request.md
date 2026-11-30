@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's parser anchor so it names the typed-command entry point rather than the token splitter.
-
-Existing Issue: The description's What section cites src/question-batch-command.ts:33 as the module that parses a typed command, but that line is the splitBatchSegments helper, and the exported entry point parseQuestionBatchCommand is declared further down the same file. Severity: 2/10
-
-Existing Risk: 3/10 - A reviewer who follows the anchor lands on a token-splitting helper and may doubt that batch validation happens where the description says it does.
-
-Proposal Risk: 1/10 - The anchor names the entry point by symbol and path, so the remaining risk is only a future line shift, and no other sentence of the description changes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "re-point the description's parser anchor to parseQuestionBatchCommand". Edit only the sentence in the description's What section that cites src/question-batch-command.ts, so it names parseQuestionBatchCommand by path and symbol, and leave every other sentence and citation as written. Verify the change by reading src/question-batch-command.ts to confirm that parseQuestionBatchCommand is the exported entry point and that splitBatchSegments is its helper. Do not change any code or test.
-
-
 * Correct the pull request description's test-name citation for the advertised questions schema so it names a test that exists.
 
 Existing Issue: The What section cites a test titled "advertises a concrete type and description for questions" in src/mcp/tools.test.ts, but no test has that title, and the nearest test, titled "advertises an array branch and description for questions", is the one that pins the schema. Severity: 3/10
