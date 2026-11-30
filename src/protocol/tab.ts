@@ -125,7 +125,8 @@ export type PendingBatchView = {
   id: string;
   // The owning tab, shared by every step in `questions`.
   tab: string;
-  // The ordered questions to present; empty is allowed at the type level, validation lands later.
+  // The ordered questions to present. The type allows an empty list, but the question command and the MCP
+  // question tool both refuse one through validateBatchShape before the batch is registered, so the panel never gets one.
   questions: PendingBatchQuestionView[];
   // Absent until the human leaves a step with Next or Back; absent means step 0 with no answers.
   draft?: PendingBatchDraft;

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pending batch view's comment that says validation lands later.
-
-Existing Issue: A comment on the pending batch view's question list says validation lands later, although both batch entry points already run the shared batch shape check before registering. Severity: 2/10
-
-Existing Risk: 3/10 - A reader trusts the comment, assumes the list reaches the panel unchecked, and adds redundant guards or treats an empty list as a case the view must handle.
-
-Proposal Risk: 1/10 - A comment that states the shared shape check runs before registration matches the code and removes the misleading hint.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "correct the pending batch view comment to say the list is validated before registration". In the protocol tab module, replace the comment on the pending batch view's questions field so it states that the list is checked by the shared batch shape check at both the command and MCP entry points before a batch is registered, so an empty list never reaches the panel. Make a comment-only change.
-
-
 * Document the typed batch ask prefill in the question help page.
 
 Existing Issue: The in-app question help never shows the ask segment's typed prefill option inside a batch, though the agent-questions spec and the batch command parser both support it. Severity: 3/10
