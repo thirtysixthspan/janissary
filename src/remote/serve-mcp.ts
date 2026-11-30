@@ -5,6 +5,7 @@ import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js
 import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
 import type { McpLaunch } from '../mcp/manager.js';
+import { questionArguments, type QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolResult } from '../mcp/tools.js';
 import { makeToken } from '../security.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
@@ -155,7 +156,7 @@ export class FarSideMcp {
     const call = randomUUID();
     const frame: CallFrame = {
       type: 'mcp-call', call, tool,
-      args: JSON.stringify(args),
+      args: JSON.stringify(questionArguments(args as QuestionArgs)),
     };
     const onAbort = () => {
       this.send({ type: 'mcp-cancel', call });

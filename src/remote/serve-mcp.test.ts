@@ -2,6 +2,7 @@ import type * as Crypto from 'node:crypto';
 import type * as Http from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
+import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import { spawnPty } from '../pty.js';
 import { BROWSER_PORT_BAND_FIRST, isBrowserBandPort } from '../sandbox/browser/ports.js';
@@ -118,6 +119,38 @@ describe('the far-side MCP endpoint', () => {
     await expect(answer).resolves.toEqual({ text: 'yes', isError: false });
     expect(processes.mcpPendingCalls()).toEqual([]);
     expect(cancelFrames()).toEqual([{ type: 'mcp-cancel', call: frame.call, received: true }]);
+  });
+
+  it.each([
+    {
+      tab: 'build', kind: 'choose', question: 'Which approach should we take?',
+      options: [
+        { label: 'Incremental rollout', description: 'Ship in small steps' },
+        { label: 'Full rewrite', description: 'Replace in one pass' },
+      ],
+      defaultOption: 'Incremental rollout',
+    },
+    {
+      tab: 'build', kind: 'pick', question: 'Which sections should the plan cover?',
+      options: [{ label: 'Intro' }, { label: 'Conclusion' }, { label: 'Tests' }],
+      defaultOptions: ['Intro'],
+      max: 2,
+    },
+  ])('relays a validated $kind question in the tool argument shape the local side accepts', async (example) => {
+    spawnHarness(true);
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected a relaying executor');
+    const validated = validateQuestionArgs(example);
+    if ('error' in validated) throw new Error(validated.error);
+
+    void executor('question', validated, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const wire = decodeFrame(encodeFrame(relayedCall()));
+    if (wire.type !== 'mcp-call') throw new Error('expected an mcp-call');
+    const relayed = JSON.parse(wire.args) as Record<string, unknown>;
+    expect(relayed).toEqual(example);
+    expect(validateQuestionArgs(relayed)).toEqual(validated);
   });
 
   it('withholds the MCP address until the endpoint is listening', async () => {
