@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a batch question text spelled like a value flag so the segment after it still splits, as the single question form accepts it.
-
-Existing Issue: The batch splitter in src/question-batch-command.ts arms its value-flag escape on any token that spells --option, --description, --default, or --max, including a question text, so a segment whose question is quoted as --option swallows the following --id marker and the whole batch is refused, although the same question is accepted by question ask. Severity: 2/10
-
-Existing Risk: 2/10 - An agent asking a legitimate question whose text is a flag-shaped word gets an opaque usage refusal for the batch form and cannot ask that question in a batch without rewording it, with no data lost.
-
-Proposal Risk: 1/10 - Only a token in a position where a per-kind value flag can occur arms the escape, so question text no longer changes segmentation and the batch grammar matches the single-question grammar.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "let a batch question text spelled like a value flag still split into the following segment". In src/question-batch-command.ts, parseQuestionBatchCommand should arm its isFlagValue state only for a value-taking flag at or after the sixth token of its segment, that is after the id, --header, header, kind, and question tokens, so a question text never arms the escape; every other --id keeps its current boundary behaviour. Leave parseSegment, validateBatchShape, and the shared QUESTION_VALUE_FLAGS set in src/shared/question-single.ts unchanged. Add to src/question-batch-command.test.ts two cases: a batch whose first segment is ask "--option" followed by a second ask segment parses as two questions, and the same with ask "--max" as the first question. Every existing case in that file, including the it.each malformed list and the escape cases for --option --id, --description --id, and --default --id, must keep passing unchanged, and src/question-command.test.ts must stay untouched.
-
-
 * Correct the pull request description's claim that the caret stays in a batch choose step's typed-answer field after Next, which the form does not do.
 
 Existing Issue: The description's choose example says that after typing hotfix into Type your own answer and pressing Next the caret sits in that step's typed-answer field, but Next saves the draft and moves to the following step, whose focus rule takes focus away from the field. Severity: 3/10

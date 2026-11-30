@@ -71,6 +71,21 @@ describe('parseQuestionBatchCommand', () => {
     });
   });
 
+  it.each(['--option', '--max', '--description', '--default'])(
+    'starts the next segment after a question quoted as %s',
+    (flag) => {
+      expect(parseQuestionCommand(
+        `question batch --id a --header A ask "${flag}" --id b --header B ask "R"`,
+      )).toEqual({
+        kind: 'batch',
+        questions: [
+          { id: 'a', header: 'A', kind: 'ask', question: flag },
+          { id: 'b', header: 'B', kind: 'ask', question: 'R' },
+        ],
+      });
+    },
+  );
+
   it('parses the same tokens through the pure batch parser', () => {
     expect(parseQuestionBatchCommand([
       'question', 'batch', '--id', 'a', '--header', 'A', 'ask', 'Q',

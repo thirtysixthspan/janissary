@@ -37,8 +37,8 @@ export function parseQuestionBatchCommand(tokens: string[]): ParsedBatchQuestion
       if (current === undefined) return { error: QUESTION_USAGE };
       current.push(token);
     } else if (QUESTION_VALUE_FLAGS.has(lower)) {
-      isFlagValue = true;
       if (current === undefined) return { error: QUESTION_USAGE };
+      isFlagValue = current.length >= 5;
       current.push(token);
     } else if (lower === '--id') {
       current = [];
