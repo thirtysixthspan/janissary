@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the MCP server spec's statement that kind and question are the four-value enum and a string outside a batch, which the schema no longer enforces.
-
-Existing Issue: The schema paragraph in product/specs/mcp-server.md says kind and question are optional only when questions is supplied and are otherwise the four-value enum and a string, but src/mcp/tools.ts makes both optional for every call, so a single call missing kind reaches the shared validator rather than an MCP-layer input error. Severity: 2/10
-
-Existing Risk: 2/10 - A maintainer relying on the spec would expect an input-validation error for a missing kind and could misdiagnose the shared validator's refusal text as a schema failure, a support cost with no data risk.
-
-Proposal Risk: 1/10 - The spec would describe the two layers as built, so a reader can predict which layer refuses each malformed call.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "state in the MCP spec that kind and question are optional in the schema for every call". In product/specs/mcp-server.md, rewrite the schema-validation sentence so the MCP layer leaves kind and question optional for every call and still refuses wrong types and out-of-enum kind values, while a single call missing kind or question is refused by the shared validator with kind must be "ask", "approve", "choose", or "pick". or question must not be empty. and opens no panel. No production code or tool-description text changes; src/mcp/tools.test.ts already pins the advertised schema.
-
-
 * Deliver the plan's rule that an emptied batch step leaves no answer in the saved draft, so a cleared custom answer does not come back after a tab switch.
 
 Existing Issue: In web/src/shared/questions/BatchQuestionForm.tsx, advance() keeps the step's earlier draft answer whenever stepAnswer returns undefined for an emptied choose step, so a cleared custom answer stays in the draft and reappears when the tab is re-entered, contrary to the plan's rule that an empty step is left out of the draft, and no form-level test checks that an emptied choose or approve step is absent from the draft. Severity: 3/10
