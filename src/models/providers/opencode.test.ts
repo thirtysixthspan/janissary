@@ -35,14 +35,14 @@ describe('parseOpenCodeModels', () => {
 });
 
 describe('fetchOpenCodeModels', () => {
-  it('calls the injected CLI with a signal and deadline', async () => {
+  it('lists models through a standalone instance with a signal and deadline', async () => {
     const signal = new AbortController().signal;
     const command = vi.fn<ProviderCommand>().mockResolvedValue('openai/gpt-6-astra\n');
 
     await expect(fetchOpenCodeModels(signal, command)).resolves.toEqual({
       status: 'ok', records: [{ id: 'openai/gpt-6-astra' }],
     });
-    expect(command).toHaveBeenCalledWith('opencode', ['models'], expect.objectContaining({
+    expect(command).toHaveBeenCalledWith('opencode', ['models', '--standalone'], expect.objectContaining({
       signal, timeout: PROVIDER_TIMEOUT_MS,
     }));
   });
