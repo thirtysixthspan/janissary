@@ -151,8 +151,8 @@ export function MountedViewLayers({
             overlay={t.label === current?.label ? pluginOverlay(t) : undefined}
           />
         ))}
-      {current?.pendingQuestion && (
-        <QuestionPanel ref={questionPanelRef} question={current.pendingQuestion} client={client} onBeforeRemove={onQuestionPanelRemove} pane={current.pane} />
+      {(current?.pendingQuestion ?? current?.pendingBatch) && (
+        <QuestionPanel ref={questionPanelRef} question={current.pendingQuestion} batch={current.pendingBatch} client={client} onBeforeRemove={onQuestionPanelRemove} pane={current.pane} />
       )}
     </>
   );

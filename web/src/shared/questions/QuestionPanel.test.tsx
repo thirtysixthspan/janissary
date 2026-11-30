@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { PendingQuestionView } from '@shared/protocol';
+import type { PendingBatchView, PendingQuestionView } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import type { JanusClient } from '../ws/ws';
 import { QuestionPanel } from './QuestionPanel';
@@ -37,6 +37,22 @@ function pickQuestion(overrides: Partial<PendingQuestionView> = {}): PendingQues
     choices: [
       { label: 'Intro', description: 'The introduction' },
       { label: 'Conclusion', description: 'The conclusion' },
+    ],
+    ...overrides,
+  };
+}
+
+function batchView(overrides: Partial<PendingBatchView> = {}): PendingBatchView {
+  return {
+    kind: 'batch',
+    id: 'batch-1',
+    tab: 'release',
+    questions: [
+      {
+        id: 'release', header: 'Release', kind: 'choose', question: 'Channel?',
+        choices: [{ label: 'stable' }, { label: 'beta' }],
+      },
+      { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
     ],
     ...overrides,
   };
@@ -896,6 +912,121 @@ describe('QuestionPanel', () => {
     expect(send).toHaveBeenCalledWith({
       method: 'answerQuestion',
       params: { tab: 'build', id: 'question-pick', answer: 'other' },
+    });
+  });
+
+  it('renders a batch under the title built from the batch tab', () => {
+    const { value } = client();
+    render(<QuestionPanel batch={batchView()} client={value} />);
+
+    expect(screen.getByText('Question from release')).toBeInTheDocument();
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+  });
+
+  it('Escape sends one cancel answer addressed to the batch tab and id', () => {
+    const globalKeyDown = vi.fn();
+    globalThis.addEventListener('keydown', globalKeyDown);
+    try {
+      const { value, send } = client();
+      render(<QuestionPanel batch={batchView()} client={value} />);
+      const target = screen.getByRole('radio', { name: 'stable' });
+      target.focus();
+      fireEvent.keyDown(target, { key: 'Escape' });
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        method: 'answerQuestion',
+        params: { tab: 'release', id: 'batch-1', answer: null },
+      });
+      expect(globalKeyDown).not.toHaveBeenCalled();
+    } finally {
+      globalThis.removeEventListener('keydown', globalKeyDown);
+    }
+  });
+
+  it.each([
+    { composition: 'isComposing', eventInit: { isComposing: true } },
+    { composition: 'keyCode 229', eventInit: { keyCode: 229 } },
+  ])('a composing Escape on a batch does not cancel ($composition)', ({ eventInit }) => {
+    const globalKeyDown = vi.fn();
+    globalThis.addEventListener('keydown', globalKeyDown);
+    try {
+      const { value, send } = client();
+      render(<QuestionPanel batch={batchView()} client={value} />);
+      const target = screen.getByRole('radio', { name: 'stable' });
+      target.focus();
+      fireEvent.keyDown(target, { key: 'Escape', ...eventInit });
+
+      expect(send).not.toHaveBeenCalled();
+      expect(globalKeyDown).toHaveBeenCalledOnce();
+    } finally {
+      globalThis.removeEventListener('keydown', globalKeyDown);
+    }
+  });
+
+  it('seeds the saved step and answers when a remounted panel reads a batch snapshot', async () => {
+    const { value, send } = client();
+    const first = render(<QuestionPanel batch={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(send).toHaveBeenCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'release', id: 'batch-1', step: 1, answers: { release: 'stable' } },
+    });
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    first.unmount();
+
+    const snapshot = batchView({ draft: { step: 1, answers: { release: 'stable' } } });
+    render(<QuestionPanel batch={snapshot} client={value} />);
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('radio', { name: 'stable' })).toBeChecked();
+  });
+
+  it('keeps current-step typing on a repeated snapshot but discards it on remount', async () => {
+    const user = userEvent.setup();
+    const questions: PendingBatchView['questions'] = [
+      { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
+      {
+        id: 'release', header: 'Release', kind: 'choose', question: 'Channel?',
+        choices: [{ label: 'stable' }],
+      },
+    ];
+    const { value } = client();
+    const first = render(<QuestionPanel batch={batchView({ questions })} client={value} />);
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'unadvanced');
+
+    const changedSnapshot = batchView({ questions, draft: { step: 1, answers: {} } });
+    first.rerender(<QuestionPanel batch={changedSnapshot} client={value} />);
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('unadvanced');
+
+    first.unmount();
+    const remountSnapshot = batchView({ questions, draft: { step: 0, answers: {} } });
+    render(<QuestionPanel batch={remountSnapshot} client={value} />);
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('');
+  });
+
+  it('renders a batch and a single question together without changing the single answer path', async () => {
+    const { value, send } = client();
+    const question: PendingQuestionView = {
+      id: 'q-single', tab: 'build', kind: 'approve', question: 'Deploy?', options: ['Yes'],
+    };
+    render(
+      <>
+        <QuestionPanel batch={batchView()} client={value} />
+        <QuestionPanel question={question} client={value} />
+      </>,
+    );
+
+    expect(screen.getByText('Question from release')).toBeInTheDocument();
+    expect(screen.getByText('Question from build')).toBeInTheDocument();
+    expect(screen.getByText('Deploy?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(send).toHaveBeenCalledWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'q-single', answer: 'Yes' },
     });
   });
 });

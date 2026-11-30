@@ -15,7 +15,7 @@ export function useQuestionFocusReturn(
 
   useEffect(() => {
     const current = currentRef.current;
-    const pending = current?.pendingQuestion;
+    const pending = current?.pendingQuestion ?? current?.pendingBatch;
     const previous = questionTab.current;
     const hadFocus = removedPanelHadFocus.current;
     questionTab.current = pending?.tab;

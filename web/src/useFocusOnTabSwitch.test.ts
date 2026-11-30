@@ -176,4 +176,24 @@ describe('useFocusOnTabSwitch', () => {
     rerender({ activeTab: 2 });
     expectFocusCalls(1);
   });
+
+  it('focuses nothing for a pending batch so its own form sets focus', () => {
+    const focus = vi.fn();
+    const focusCancel = vi.fn();
+    const harnessHandles = refOf(new Map([['pty-1', { focus } as unknown as HarnessTabHandle]]));
+    const inputReference = refOf<HTMLTextAreaElement | null>({ focus } as unknown as HTMLTextAreaElement);
+    const currentRef = refOf<TabView | undefined>({
+      view: 'harness', harness: { ptyId: 'pty-1' },
+      pendingBatch: {
+        kind: 'batch', id: 'batch-1', tab: 'release',
+        questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' }],
+      },
+    } as unknown as TabView);
+    const questionPanelRef = refOf<QuestionPanelHandle | null>({ focusCancel });
+
+    renderHook(() => useFocusOnTabSwitch(0, currentRef, harnessHandles, inputReference, questionPanelRef));
+
+    expect(focusCancel).not.toHaveBeenCalled();
+    expect(focus).not.toHaveBeenCalled();
+  });
 });
