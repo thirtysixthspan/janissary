@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove the technical debt of a duplicated optional-field mapping that the batch serializer adds to the MCP question tool.
-
-Existing Issue: The MCP question tool builds a single question's wire arguments in questionArguments and, through the new batchArguments, repeats the same optional-field mapping for each batch item, so a field added to one serializer can be missed in the other. Severity: 2/10
-
-Existing Risk: 3/10 - A field added to single questions but not to batch items is silently dropped when a call is relayed to a remote host, and nothing else in the relay path would flag it.
-
-Proposal Risk: 1/10 - One mapping serves both shapes, so a new field is carried for single questions and batch items together.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "share the optional-field mapping used by the single and batch argument serializers". In the MCP question tool module, extract one helper that takes the kind-specific fields of a question, namely options or choices, defaultOption, defaultOptions, and max, and returns the optional entries; call it from questionArguments for the single shape and from batchArguments for each item, which keeps id, header, kind, and question on the item. Keep the output of every single call and every batch call byte-for-byte the same, and confirm the round-trip assertion in the question tool test that validates questionArguments output and the relay test in the serve-mcp test still pass unchanged.
-
-
 * Close the security exposure of adding tabbable as a production dependency by hand-writing the batch form's Tab wrap.
 
 Existing Issue: The pull request moves tabbable from a development-only transitive entry to a direct runtime dependency at 6.5.0, so it ships in the browser bundle, and the batch form uses it for one Tab wrap that the single question forms implement by hand. Severity: 3/10

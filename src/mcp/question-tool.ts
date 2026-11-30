@@ -29,34 +29,30 @@ type SingleQuestionArgs = {
 
 export type QuestionArgs = SingleQuestionArgs | BatchQuestionRequest;
 
-function batchArguments(item: BatchQuestion): Record<string, unknown> {
-  const { id, header, kind, question, options, choices, defaultOption, defaultOptions, max } = item;
+type OptionalQuestionFields = Pick<BatchQuestion, 'options' | 'choices' | 'defaultOption' | 'defaultOptions' | 'max'>;
+
+function optionalQuestionFields(fields: OptionalQuestionFields): Record<string, unknown> {
+  const { options, choices, defaultOption, defaultOptions, max } = fields;
+  const listed = choices ?? options;
   return {
-    id,
-    header,
-    kind,
-    question,
-    ...((choices ?? options) !== undefined && { options: choices ?? options }),
+    ...(listed !== undefined && { options: listed }),
     ...(defaultOption !== undefined && { defaultOption }),
     ...(defaultOptions !== undefined && { defaultOptions }),
     ...(max !== undefined && { max }),
   };
 }
 
+function batchArguments(item: BatchQuestion): Record<string, unknown> {
+  const { id, header, kind, question } = item;
+  return { id, header, kind, question, ...optionalQuestionFields(item) };
+}
+
 export function questionArguments(args: QuestionArgs): Record<string, unknown> {
   if (args.kind === 'batch') {
     return { tab: args.tab, questions: args.questions.map((item) => batchArguments(item)) };
   }
-  const { tab, kind, question, options, choices, defaultOption, defaultOptions, max } = args;
-  return {
-    tab,
-    kind,
-    question,
-    ...((choices ?? options) !== undefined && { options: choices ?? options }),
-    ...(defaultOption !== undefined && { defaultOption }),
-    ...(defaultOptions !== undefined && { defaultOptions }),
-    ...(max !== undefined && { max }),
-  };
+  const { tab, kind, question } = args;
+  return { tab, kind, question, ...optionalQuestionFields(args) };
 }
 
 function isStringList(value: unknown[]): value is string[] {
