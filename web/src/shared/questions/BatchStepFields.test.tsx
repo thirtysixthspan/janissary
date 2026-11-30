@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { PendingBatchQuestionView } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import { BatchStepFields, type BatchStepInput } from './BatchStepFields';
+import { stepAnswer } from './batch-steps';
 
 type RenderOptions = {
   input?: BatchStepInput;
@@ -103,5 +104,20 @@ describe('BatchStepFields', () => {
 
     fireEvent.click(screen.getByRole('radio', { name: 'Reject' }));
     expect(onInputChange).toHaveBeenCalledExactlyOnceWith('Reject');
+  });
+
+  it('selects the custom radio and submits typed text when the custom field changes', () => {
+    const step = makeStep('choose', { choices: [{ label: 'Stable' }, { label: 'Beta' }] });
+    const onInputChange = renderFields(step, { input: { selection: 'Stable', customText: '' } });
+
+    fireEvent.change(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL }), {
+      target: { value: 'my own channel' },
+    });
+
+    expect(onInputChange).toHaveBeenCalledExactlyOnceWith({
+      selection: CUSTOM_ANSWER_LABEL,
+      customText: 'my own channel',
+    });
+    expect(stepAnswer(step, { selection: CUSTOM_ANSWER_LABEL, customText: 'my own channel' })).toBe('my own channel');
   });
 });

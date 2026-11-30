@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make typing a custom answer select the custom radio in batch choose steps.
-
-Existing Issue: In a batch choose step, typing into the "Type your own answer" field updates only customText and leaves selection on its previous value, so the typed answer is ignored when the step is submitted. Severity: 7/10
-
-Existing Risk: 6/10 - A user who types a custom answer over a preselected default silently submits the default instead, or sees Next and Submit stay disabled when no radio was selected, losing the typed text.
-
-Proposal Risk: 2/10 - The field handler selects the custom radio as the single-question form already does, and a colocated test pins the resulting input and answer, leaving no ambiguity about which value is submitted.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "make typing a custom answer select the custom radio in batch choose steps". In the choose case of web/src/shared/questions/BatchStepFields.tsx, change the onCustomTextChange callback passed to ChoiceFieldset so it sets both selection: CUSTOM_ANSWER_LABEL (imported from @shared/shared/question-choice, as web/src/shared/questions/ChoiceQuestionForm.tsx already does) and the new customText, instead of spreading only customText. In web/src/shared/questions/BatchStepFields.test.tsx add a test that renders a choose step, fires a change on the textbox labelled by CUSTOM_ANSWER_LABEL, and asserts the callback receives a selection of CUSTOM_ANSWER_LABEL together with the typed text; extend it to assert that stepAnswer from web/src/shared/questions/batch-steps.ts returns the typed text for that input. Keep web/src/shared/questions/ChoiceFieldset.tsx presentational, and leave web/src/shared/questions/PickQuestionForm.test.tsx and web/src/shared/questions/batch-steps.test.ts passing unchanged. No later commit on the branch already makes this change.
-
-
 * Share one step-input type between the batch component and the pure batch module.
 
 Existing Issue: The commit adds BatchStepInput and a local ChooseInput to web/src/shared/questions/BatchStepFields.tsx while web/src/shared/questions/batch-steps.ts already defines the identical StepInput union, leaving two definitions of the same per-step input contract. Severity: 4/10

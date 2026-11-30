@@ -1,5 +1,6 @@
 import React from 'react';
 import type { PendingBatchQuestionView, PendingQuestionView } from '@shared/protocol';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import { ChoiceFieldset } from './ChoiceFieldset';
 import { PickFieldset } from './PickFieldset';
 import {
@@ -64,7 +65,7 @@ export function BatchStepFields({ step, index, total, input, hintId, onInputChan
           legend={legend}
           legendClassName={legendClassName}
           onSelect={(label) => { onInputChange({ ...choose, selection: label }); }}
-          onCustomTextChange={(text) => { onInputChange({ ...choose, customText: text }); }}
+          onCustomTextChange={(text) => { onInputChange({ ...choose, selection: CUSTOM_ANSWER_LABEL, customText: text }); }}
         />
       );
       break;
