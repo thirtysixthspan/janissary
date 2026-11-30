@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Reconcile the MCP and agent-question specs' batch refusal claim with the schema's own input-validation errors.
-
-Existing Issue: The MCP server spec and the agent-questions spec say any malformed batch, including a non-list questions value or a top-level kind or question, is refused with exactly the batch refusal text, but the schema the tool registers refuses a non-array questions, an unknown kind, or a non-string question with the SDK input-validation error before that text can appear. Severity: 4/10
-
-Existing Risk: 4/10 - A client or agent that matches on the exact batch refusal text misses the schema-layer errors, and a reader of the spec expects one refusal for every bad batch shape.
-
-Proposal Risk: 2/10 - Once the spec states which refusals come from the schema and which from the validator, the documented behavior matches the code, though the relay path that returns the batch text for those values still differs from the local path.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "make the batch refusal spec text match the schema-layer input-validation split". Rewrite the batch refusal bullet in the MCP server spec and the matching sentence in the agent-questions spec so that wrong-shape values (a non-array questions, an unknown kind, or a non-string question) get the input-validation error, and shape-valid malformed batches, including one that also gives a top-level kind or question, get the batch refusal text, as the MCP schema paragraph and the mcp-spec-optional-kind-and-question repair plan describe. Make no code change. Verify by reading the schema registration in the MCP tool definition module and the MCP server spec's schema paragraph, and confirming the rewritten text matches both.
-
-
 * Make the prototype-key tests use a null-prototype answer record and a JSON round trip.
 
 Existing Issue: The prototype-key tests for the batch validator and the batch steps module build ordinary-prototype records and check only the serialized string, so they do not exercise the null-prototype record and the JSON round trip that the repair plan names. Severity: 3/10
