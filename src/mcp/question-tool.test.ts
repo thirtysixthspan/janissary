@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { QUESTION_ERROR, validateQuestionArgs } from './question-tool.js';
+import { QUESTION_ERROR, questionArguments, validateQuestionArgs, type QuestionArgs } from './question-tool.js';
 
 describe('validateQuestionArgs', () => {
   it('rejects an unknown kind with the exact error text', () => {
@@ -209,6 +209,126 @@ describe('validateQuestionArgs', () => {
       choices: [{ label: 'Introduction' }, { label: 'Conclusion' }],
       max: 10,
     });
+  });
+
+  it('accepts a valid questions batch and carries an ask defaultOption as its prefill', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      questions: [
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Release notes?', defaultOption: 'none' },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          options: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Stable',
+        },
+        {
+          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          options: [{ label: 'Intro' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
+        },
+      ],
+    })).toEqual({
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Release notes?', defaultOption: 'none' },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          choices: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Stable',
+        },
+        {
+          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          choices: [{ label: 'Intro' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
+        },
+      ],
+    });
+  });
+
+  it.each([
+    { label: 'a non-array questions value', questions: 'nope' },
+    { label: 'an empty questions array', questions: [] },
+    { label: 'a non-object item', questions: ['nope'] },
+    { label: 'a null item', questions: [null] },
+    { label: 'an item without an id', questions: [{ header: 'A', kind: 'ask', question: 'Q?' }] },
+    { label: 'a blank id', questions: [{ id: ' ', header: 'A', kind: 'ask', question: 'Q?' }] },
+    {
+      label: 'a duplicate id',
+      questions: [
+        { id: 'a', header: 'A', kind: 'ask', question: 'Q?' },
+        { id: 'a', header: 'B', kind: 'ask', question: 'R?' },
+      ],
+    },
+    { label: 'an item without a header', questions: [{ id: 'a', kind: 'ask', question: 'Q?' }] },
+    { label: 'a 13-code-point header', questions: [{ id: 'a', header: 'ABCDEFGHIJKLM', kind: 'ask', question: 'Q?' }] },
+    { label: 'an item with an unknown kind', questions: [{ id: 'a', header: 'A', kind: 'maybe', question: 'Q?' }] },
+    { label: 'an item with a blank question', questions: [{ id: 'a', header: 'A', kind: 'ask', question: ' ' }] },
+    { label: 'a non-string ask prefill', questions: [{ id: 'a', header: 'A', kind: 'ask', question: 'Q?', defaultOption: 3 }] },
+  ])('refuses $label with exactly Invalid question batch.', ({ questions }) => {
+    expect(validateQuestionArgs({ tab: 'build', questions })).toEqual({ error: 'Invalid question batch.' });
+  });
+
+  it.each([
+    { label: 'kind', extra: { kind: 'ask' } },
+    { label: 'question', extra: { question: 'Q?' } },
+  ])('refuses a batch that also gives a top-level $label with exactly Invalid question batch.', ({ extra }) => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      questions: [{ id: 'a', header: 'A', kind: 'ask', question: 'Q?' }],
+      ...extra,
+    })).toEqual({ error: 'Invalid question batch.' });
+  });
+
+  it('returns the exact unknown-kind text for a single call missing kind', () => {
+    expect(validateQuestionArgs({ tab: 'build', question: 'Deploy?' })).toEqual({
+      error: QUESTION_ERROR.invalidKind,
+    });
+  });
+
+  it('returns the exact empty-question text for a single call missing question', () => {
+    expect(validateQuestionArgs({ tab: 'build', kind: 'ask' })).toEqual({
+      error: QUESTION_ERROR.emptyQuestion,
+    });
+  });
+
+  it('serializes a validated batch back in the flat advertised shape for the relay', () => {
+    expect(questionArguments({
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          choices: [{ label: 'Stable' }], defaultOption: 'Stable',
+        },
+      ],
+    })).toEqual({
+      tab: 'build',
+      questions: [
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          options: [{ label: 'Stable' }], defaultOption: 'Stable',
+        },
+      ],
+    });
+  });
+
+  it('round-trips a validated batch through the relay argument shape', () => {
+    const batch: QuestionArgs = {
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          choices: [{ label: 'Stable' }], defaultOption: 'Stable',
+        },
+        {
+          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          choices: [{ label: 'Intro' }], defaultOptions: ['Intro'], max: 2,
+        },
+      ],
+    };
+
+    expect(validateQuestionArgs(questionArguments(batch))).toEqual(batch);
   });
 });
 

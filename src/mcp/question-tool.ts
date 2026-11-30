@@ -1,5 +1,8 @@
 import type { QuestionKind } from '../protocol.js';
 import type { QuestionChoice } from '../protocol/tab.js';
+import type { BatchQuestionRequest } from '../questions.js';
+import type { BatchQuestion } from '../shared/question-batch.js';
+import { validateBatchShape } from '../shared/question-batch.js';
 import { validateChoiceRequest, validatePickRequest } from '../shared/question-choice.js';
 
 export const QUESTION_ERROR = {
@@ -10,9 +13,10 @@ export const QUESTION_ERROR = {
   invalidOptions: 'options must be a list of strings.',
   invalidChoice: 'Invalid choice question.',
   invalidPick: 'Invalid pick question.',
+  invalidBatch: 'Invalid question batch.',
 } as const;
 
-export type QuestionArgs = {
+type SingleQuestionArgs = {
   tab: string;
   kind: QuestionKind;
   question: string;
@@ -23,7 +27,26 @@ export type QuestionArgs = {
   max?: number;
 };
 
+export type QuestionArgs = SingleQuestionArgs | BatchQuestionRequest;
+
+function batchArguments(item: BatchQuestion): Record<string, unknown> {
+  const { id, header, kind, question, options, choices, defaultOption, defaultOptions, max } = item;
+  return {
+    id,
+    header,
+    kind,
+    question,
+    ...((choices ?? options) !== undefined && { options: choices ?? options }),
+    ...(defaultOption !== undefined && { defaultOption }),
+    ...(defaultOptions !== undefined && { defaultOptions }),
+    ...(max !== undefined && { max }),
+  };
+}
+
 export function questionArguments(args: QuestionArgs): Record<string, unknown> {
+  if (args.kind === 'batch') {
+    return { tab: args.tab, questions: args.questions.map((item) => batchArguments(item)) };
+  }
   const { tab, kind, question, options, choices, defaultOption, defaultOptions, max } = args;
   return {
     tab,
@@ -82,7 +105,45 @@ function readPick(
   return { tab: typeof tab === 'string' ? tab : '', kind: 'pick', ...normalized };
 }
 
-export function validateQuestionArgs(args: Record<string, unknown>): QuestionArgs | { error: string } {
+function readBatchItem(value: unknown, tab: unknown): BatchQuestion | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
+  const { id, header, kind, question, options, defaultOption, defaultOptions, max } = value as Record<string, unknown>;
+  if (typeof id !== 'string' || typeof header !== 'string') return undefined;
+  const single = validateQuestionArgs({ tab, kind, question, options, defaultOption, defaultOptions, max });
+  if ('error' in single || single.kind === 'batch') return undefined;
+  const item: BatchQuestion = {
+    id,
+    header,
+    kind: single.kind,
+    question: single.question,
+    ...(single.options !== undefined && { options: single.options }),
+    ...(single.choices !== undefined && { choices: single.choices }),
+    ...(single.defaultOption !== undefined && { defaultOption: single.defaultOption }),
+    ...(single.defaultOptions !== undefined && { defaultOptions: single.defaultOptions }),
+    ...(single.max !== undefined && { max: single.max }),
+  };
+  if (single.kind === 'ask' && defaultOption !== undefined) {
+    if (typeof defaultOption !== 'string') return undefined;
+    item.defaultOption = defaultOption;
+  }
+  return item;
+}
+
+function readBatch(args: Record<string, unknown>): QuestionArgs | { error: string } {
+  const refusal = { error: QUESTION_ERROR.invalidBatch };
+  if (args.kind !== undefined || args.question !== undefined) return refusal;
+  if (!Array.isArray(args.questions)) return refusal;
+  const items: BatchQuestion[] = [];
+  for (const value of args.questions) {
+    const item = readBatchItem(value, args.tab);
+    if (item === undefined) return refusal;
+    items.push(item);
+  }
+  if (validateBatchShape(items) === undefined) return refusal;
+  return { tab: typeof args.tab === 'string' ? args.tab : '', kind: 'batch', questions: items };
+}
+
+function readSingle(args: Record<string, unknown>): QuestionArgs | { error: string } {
   const { tab, kind, question, options, defaultOption, defaultOptions, max } = args;
   if (kind !== 'ask' && kind !== 'approve' && kind !== 'choose' && kind !== 'pick') {
     return { error: QUESTION_ERROR.invalidKind };
@@ -110,4 +171,9 @@ export function validateQuestionArgs(args: Record<string, unknown>): QuestionArg
     question,
     ...listed,
   };
+}
+
+export function validateQuestionArgs(args: Record<string, unknown>): QuestionArgs | { error: string } {
+  if (args.questions !== undefined) return readBatch(args);
+  return readSingle(args);
 }
