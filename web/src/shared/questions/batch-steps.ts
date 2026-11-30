@@ -1,0 +1,103 @@
+import type {
+  PendingBatchDraft,
+  PendingBatchQuestionView,
+  PendingQuestionView,
+} from '@shared/protocol';
+import { CUSTOM_ANSWER_LABEL, refusesQuestionAnswer } from '@shared/shared/question-choice';
+import {
+  clearAllPickLabels,
+  initialPickSelection,
+  isPickSubmitEnabled,
+  pickAnswer,
+  setPickCustomText,
+  togglePickLabel,
+  type PickSelectionState,
+} from './pick-selection';
+
+type ChooseInput = {
+  selection: string;
+  customText: string;
+};
+
+type StepInput = string | ChooseInput | PickSelectionState;
+
+function asPickQuestion(step: PendingBatchQuestionView): PendingQuestionView {
+  return { ...step, tab: '' };
+}
+
+function isChooseInput(input: StepInput): input is ChooseInput {
+  return typeof input !== 'string' && 'selection' in input;
+}
+
+function isPickInput(input: StepInput): input is PickSelectionState {
+  return typeof input !== 'string' && 'checked' in input;
+}
+
+function chooseAnswer(input: ChooseInput): string {
+  return input.selection === CUSTOM_ANSWER_LABEL ? input.customText.trim() : input.selection;
+}
+
+function stringAnswer(step: PendingBatchQuestionView, input: StepInput): string {
+  if (step.kind === 'choose' && isChooseInput(input)) return chooseAnswer(input);
+  return typeof input === 'string' ? input : '';
+}
+
+function pickState(step: PendingBatchQuestionView, input: StepInput): PickSelectionState {
+  if (isPickInput(input)) return input;
+  return initialPickSelection(asPickQuestion(step));
+}
+
+export function isStepSubmitEnabled(step: PendingBatchQuestionView, input: StepInput): boolean {
+  if (step.kind === 'pick') return isPickSubmitEnabled(pickState(step, input), asPickQuestion(step));
+  return !refusesQuestionAnswer(step.kind, step.options, step.choices ?? [], step.max, stringAnswer(step, input));
+}
+
+export function stepAnswer(step: PendingBatchQuestionView, input: StepInput): string | string[] | undefined {
+  if (step.kind === 'pick') return pickAnswer(pickState(step, input), asPickQuestion(step));
+  const answer = stringAnswer(step, input);
+  if (step.kind === 'ask') return answer;
+  return answer === '' ? undefined : answer;
+}
+
+export function assembleBatchAnswer(
+  steps: PendingBatchQuestionView[],
+  inputs: StepInput[],
+): Record<string, string | string[]> {
+  const record: Record<string, string | string[]> = {};
+  for (const [index, step] of steps.entries()) {
+    record[step.id] = stepAnswer(step, inputs[index] ?? '') ?? '';
+  }
+  return record;
+}
+
+function seedPickSelection(
+  step: PendingBatchQuestionView,
+  saved: string | string[] | undefined,
+): PickSelectionState {
+  const base = initialPickSelection(asPickQuestion(step));
+  if (Array.isArray(saved)) {
+    let state = clearAllPickLabels(base);
+    for (const label of saved) {
+      state = togglePickLabel(state, label);
+    }
+    return state;
+  }
+  if (typeof saved === 'string') return setPickCustomText(clearAllPickLabels(base), saved);
+  return base;
+}
+
+function seedChoose(step: PendingBatchQuestionView, saved: string | string[] | undefined): ChooseInput {
+  const text = typeof saved === 'string' ? saved : undefined;
+  if (text === undefined) return { selection: step.defaultOption ?? '', customText: '' };
+  const labels = (step.choices ?? []).map((choice) => choice.label);
+  if (labels.includes(text)) return { selection: text, customText: '' };
+  return { selection: CUSTOM_ANSWER_LABEL, customText: text };
+}
+
+export function seedStepFromDraft(step: PendingBatchQuestionView, draft: PendingBatchDraft): StepInput {
+  const saved = draft.answers[step.id];
+  if (step.kind === 'pick') return seedPickSelection(step, saved);
+  if (step.kind === 'choose') return seedChoose(step, saved);
+  const text = typeof saved === 'string' ? saved : undefined;
+  return text ?? step.defaultOption ?? '';
+}
