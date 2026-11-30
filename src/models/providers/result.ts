@@ -7,7 +7,7 @@ export type ProviderOutcome =
   | { status: 'ok'; records: ProviderRecord[] }
   | { status: 'skipped' | 'failed'; reason: string };
 
-export type ProviderCommandOptions = { signal: AbortSignal; timeout: number };
+export type ProviderCommandOptions = { signal: AbortSignal; timeout: number; env?: NodeJS.ProcessEnv };
 export type ProviderCommand = (
   command: string,
   args: readonly string[],
@@ -24,6 +24,7 @@ export function runProviderCommand(
       signal: options.signal,
       timeout: options.timeout,
       encoding: 'utf8',
+      ...(options.env !== undefined && { env: options.env }),
     }, (error, stdout) => {
       if (error) reject(error);
       else resolve(stdout);

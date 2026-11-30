@@ -1,8 +1,14 @@
 import type { ModelRecord } from '../catalog-file.js';
+import { agentCredentialEnv } from '../../sandbox/environment.js';
+import { getProjectTokens } from '../../project/tokens.js';
 import {
   commandFailure, PROVIDER_TIMEOUT_MS, runProviderCommand,
   type ProviderCommand, type ProviderOutcome,
 } from './result.js';
+
+export function openCodeCommandEnvironment(): NodeJS.ProcessEnv {
+  return { ...process.env, ...agentCredentialEnv(getProjectTokens()) };
+}
 
 export function parseOpenCodeModels(output: string): ModelRecord[] {
   const ids = output.split(/\r?\n/u).map((line) => line.trim()).filter(Boolean);
@@ -19,7 +25,11 @@ export async function fetchOpenCodeModels(
   runCommand: ProviderCommand = runProviderCommand,
 ): Promise<ProviderOutcome> {
   try {
-    const output = await runCommand('opencode', ['models'], { signal, timeout: PROVIDER_TIMEOUT_MS });
+    const output = await runCommand('opencode', ['models'], {
+      signal,
+      timeout: PROVIDER_TIMEOUT_MS,
+      env: openCodeCommandEnvironment(),
+    });
     return { status: 'ok', records: parseOpenCodeModels(output) };
   } catch (error) {
     if (error instanceof Error && error.message.startsWith('invalid model id')) {

@@ -1,6 +1,24 @@
-import { describe, expect, it, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { loadProjectTokens } from '../../project/tokens.js';
 import { fetchOpenCodeModels, parseOpenCodeModels } from './opencode.js';
 import { PROVIDER_TIMEOUT_MS, type ProviderCommand } from './result.js';
+
+function tokenDir(files: Record<string, string>): string {
+  const dir = mkdtempSync(path.join(tmpdir(), 'opencode-env-'));
+  mkdirSync(path.join(dir, '.janissary'));
+  for (const [file, value] of Object.entries(files)) writeFileSync(path.join(dir, '.janissary', file), value);
+  return dir;
+}
+
+async function commandEnvironment(files: Record<string, string>): Promise<NodeJS.ProcessEnv> {
+  loadProjectTokens(tokenDir(files), tokenDir({}));
+  const command = vi.fn<ProviderCommand>().mockResolvedValue('');
+  await fetchOpenCodeModels(new AbortController().signal, command);
+  return command.mock.calls[0]?.[2].env ?? {};
+}
 
 describe('parseOpenCodeModels', () => {
   it('keeps trimmed bare and prefixed ids and ignores blank lines', () => {
@@ -24,7 +42,9 @@ describe('fetchOpenCodeModels', () => {
     await expect(fetchOpenCodeModels(signal, command)).resolves.toEqual({
       status: 'ok', records: [{ id: 'openai/gpt-6-astra' }],
     });
-    expect(command).toHaveBeenCalledWith('opencode', ['models'], { signal, timeout: PROVIDER_TIMEOUT_MS });
+    expect(command).toHaveBeenCalledWith('opencode', ['models'], expect.objectContaining({
+      signal, timeout: PROVIDER_TIMEOUT_MS,
+    }));
   });
 
   it('skips a missing CLI and fails other process errors', async () => {
@@ -52,5 +72,64 @@ describe('fetchOpenCodeModels', () => {
     await expect(fetchOpenCodeModels(new AbortController().signal, malformed)).resolves.toMatchObject({
       status: 'failed', reason: 'invalid model id in opencode output',
     });
+  });
+});
+
+describe('fetchOpenCodeModels command environment', () => {
+  afterEach(() => {
+    loadProjectTokens(tokenDir({}), tokenDir({}));
+  });
+
+  it('hands a gemini-token to the CLI under both Google variables', async () => {
+    const env = await commandEnvironment({ 'gemini-token': 'google-key\n' });
+
+    expect(env.GEMINI_API_KEY).toBe('google-key');
+    expect(env.GOOGLE_GENERATIVE_AI_API_KEY).toBe('google-key');
+  });
+
+  it('lets a token file override the same variable exported in the Janissary environment', async () => {
+    const previous = process.env.GEMINI_API_KEY;
+    process.env.GEMINI_API_KEY = 'ambient-key';
+    try {
+      const env = await commandEnvironment({ 'gemini-token': 'file-key' });
+
+      expect(env.GEMINI_API_KEY).toBe('file-key');
+    } finally {
+      if (previous === undefined) delete process.env.GEMINI_API_KEY;
+      else process.env.GEMINI_API_KEY = previous;
+    }
+  });
+
+  it('hands the OpenCode and Kilo tokens to the CLI under their variables', async () => {
+    const env = await commandEnvironment({ 'opencode-token': 'zen-key', 'kilo-token': 'kilo-key' });
+
+    expect(env.OPENCODE_API_KEY).toBe('zen-key');
+    expect(env.KILO_API_KEY).toBe('kilo-key');
+  });
+
+  it('leaves the GitHub and search keys out of the CLI environment', async () => {
+    const env = await commandEnvironment({
+      'github-token': 'gh-value',
+      'tavily-token': 'tavily-value',
+      'tinyfish-token': 'tinyfish-value',
+    });
+
+    expect(env.GH_TOKEN).not.toBe('gh-value');
+    expect(env.TAVILY_API_KEY).not.toBe('tavily-value');
+    expect(env.TINYFISH_API_KEY).not.toBe('tinyfish-value');
+  });
+
+  it('keeps the Janissary environment unchanged when no token file is set', async () => {
+    const previous = process.env.JANISSARY_TEST_AMBIENT;
+    process.env.JANISSARY_TEST_AMBIENT = 'kept';
+    try {
+      const env = await commandEnvironment({});
+
+      expect(env.JANISSARY_TEST_AMBIENT).toBe('kept');
+      expect(env.GEMINI_API_KEY).toBe(process.env.GEMINI_API_KEY);
+    } finally {
+      if (previous === undefined) delete process.env.JANISSARY_TEST_AMBIENT;
+      else process.env.JANISSARY_TEST_AMBIENT = previous;
+    }
   });
 });
