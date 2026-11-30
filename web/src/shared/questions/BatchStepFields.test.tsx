@@ -54,10 +54,12 @@ describe('BatchStepFields', () => {
     const legend = group.closest('fieldset')?.querySelector('legend');
     expect(legend).toHaveClass('choice-question-legend');
     expect(legend).not.toHaveClass('choice-question-legend--sr-only');
+    expect(legend).toHaveTextContent('Deployment');
     const progress = screen.getByText('Question 2 of 3');
     expect(progress).toHaveClass('pick-question-hint');
     expect(legend).toContainElement(progress);
-    expect(screen.getByText('Which channel?')).toBeInTheDocument();
+    const question = screen.getByText('Which channel?');
+    expect(legend?.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('prefills an ask field from the seeded input and forwards typing', () => {

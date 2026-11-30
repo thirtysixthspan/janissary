@@ -127,8 +127,8 @@ export function BatchStepFields({
 
   return (
     <div className="question-panel-body">
-      <div className="question-panel-text">{step.question}</div>
       {controls}
+      <div className="question-panel-text">{step.question}</div>
     </div>
   );
 }
