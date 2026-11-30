@@ -107,6 +107,7 @@ function readBatchItem(value: unknown, tab: unknown): BatchQuestion | undefined 
   if (typeof id !== 'string' || typeof header !== 'string') return undefined;
   const single = validateQuestionArgs({ tab, kind, question, options, defaultOption, defaultOptions, max });
   if ('error' in single || single.kind === 'batch') return undefined;
+  if (defaultOption !== undefined && (single.kind === 'approve' || single.kind === 'pick')) return undefined;
   const item: BatchQuestion = {
     id,
     header,

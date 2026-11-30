@@ -18,7 +18,7 @@ The server advertises exactly one tool, `question`. Its `tools/list` entry enume
 
 A caller can ask several questions in one call by passing `questions` instead of `kind` and `question`. `questions` is a list of flat items, each carrying `id`, `header`, `kind`, `question`, and the same per-kind `options`, `defaultOption`, `defaultOptions`, and `max` fields a single call uses. An `ask` item's `defaultOption` is the text prefilled in that step. One batch opens on the tab named by `tab`, and the text result is a compact JSON object keyed by the caller's ids, such as `{"release":"stable","notes":"ship it"}`.
 
-A batch that also gives a top-level `kind` or `question`, that is not a list of objects, that holds a blank or duplicate id, a blank header, or a header over twelve characters, or that holds an invalid question item is refused with exactly `Invalid question batch.` and opens no panel. A single call keeps every refusal text listed below.
+A batch that also gives a top-level `kind` or `question`, that is not a list of objects, that holds a blank or duplicate id, a blank header, or a header over twelve characters, or that holds an invalid question item, including an `approve` or `pick` item that carries a `defaultOption`, is refused with exactly `Invalid question batch.` and opens no panel. A single call keeps every refusal text listed below.
 
 Validation runs before a panel opens. Each failure returns an MCP tool error result with one of these exact texts and opens no panel:
 

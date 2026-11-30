@@ -13,17 +13,6 @@ Proposal Risk: 2/10 - Once the spec states which refusals come from the schema a
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "make the batch refusal spec text match the schema-layer input-validation split". Rewrite the batch refusal bullet in the MCP server spec and the matching sentence in the agent-questions spec so that wrong-shape values (a non-array questions, an unknown kind, or a non-string question) get the input-validation error, and shape-valid malformed batches, including one that also gives a top-level kind or question, get the batch refusal text, as the MCP schema paragraph and the mcp-spec-optional-kind-and-question repair plan describe. Make no code change. Verify by reading the schema registration in the MCP tool definition module and the MCP server spec's schema paragraph, and confirming the rewritten text matches both.
 
 
-* Refuse a defaultOption on batch approve and pick items instead of silently dropping it.
-
-Existing Issue: A batch item of kind approve or pick that carries a defaultOption is accepted and the field is discarded without refusal, while an ask item with a non-string defaultOption is refused, and the MCP spec says defaultOption must be a string. Severity: 3/10
-
-Existing Risk: 3/10 - A caller sends a prefill it believes applies, and the step silently opens without it, so the caller cannot tell its prefill was ignored.
-
-Proposal Risk: 1/10 - Refusing the field on the two kinds that take no prefill from it gives a rule the caller can see fail, and matches what the single approve call already does.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "refuse a defaultOption on batch approve and pick items". In the MCP question tool module's batch item reader, refuse the whole batch with the batch refusal text when an approve or pick item carries a defaultOption, since neither kind takes a prefill from that field. Keep the ask prefill type check and the single-call behavior unchanged. Add cases to the MCP question tool test module: a batch approve item and a batch pick item each carrying a defaultOption return exactly the batch refusal text, and an ask item carrying a string prefill is still accepted. Verify that the existing batch accept and ask prefill tests still pass unchanged.
-
-
 * Make the prototype-key tests use a null-prototype answer record and a JSON round trip.
 
 Existing Issue: The prototype-key tests for the batch validator and the batch steps module build ordinary-prototype records and check only the serialized string, so they do not exercise the null-prototype record and the JSON round trip that the repair plan names. Severity: 3/10

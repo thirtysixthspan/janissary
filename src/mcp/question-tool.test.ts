@@ -276,6 +276,30 @@ describe('validateQuestionArgs', () => {
     })).toEqual({ error: 'Invalid question batch.' });
   });
 
+  it.each([
+    {
+      label: 'approve',
+      item: { id: 'a', header: 'A', kind: 'approve', question: 'Deploy?', options: ['Staging'], defaultOption: 'Staging' },
+    },
+    {
+      label: 'pick',
+      item: { id: 'a', header: 'A', kind: 'pick', question: 'Sections?', options: [{ label: 'Intro' }], defaultOption: 'Intro' },
+    },
+  ])('refuses a batch $label item carrying defaultOption with exactly Invalid question batch.', ({ item }) => {
+    expect(validateQuestionArgs({ tab: 'build', questions: [item] })).toEqual({ error: 'Invalid question batch.' });
+  });
+
+  it('still accepts a batch ask item carrying a string defaultOption as its prefill', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' }],
+    })).toEqual({
+      tab: 'build',
+      kind: 'batch',
+      questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' }],
+    });
+  });
+
   it('returns the exact unknown-kind text for a single call missing kind', () => {
     expect(validateQuestionArgs({ tab: 'build', question: 'Deploy?' })).toEqual({
       error: QUESTION_ERROR.invalidKind,
