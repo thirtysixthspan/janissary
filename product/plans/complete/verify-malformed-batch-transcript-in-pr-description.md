@@ -21,7 +21,7 @@ The pull request description for the question batch feature shows what a malform
 ## Preserved behavior
 
 1. The malformed batch returns the shared usage text verbatim and registers nothing. Negative: no batch is registered and no text other than `QUESTION_USAGE` is returned. Test: `src/question-batch-command.test.ts` "returns usage without registering a malformed batch".
-2. `QUESTION_USAGE` is the same string the command entry exposes. Negative: the two strings must not diverge. Test: `src/shared/question-single.test.ts` "is the same string the command entry exposes".
+2. `QUESTION_USAGE` is defined only in `src/shared/question-single.ts`; the command entry re-exports none of it. Negative: the two strings must not diverge. Test: `src/shared/question-single.test.ts` "is the same string the command entry exposes".
 
 ## Assumptions
 

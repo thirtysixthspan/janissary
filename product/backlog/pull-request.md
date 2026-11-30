@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's promise of public aliases on the question command module, so existing importers and the two command test files keep their import paths.
-
-Existing Issue: src/question-command.ts exports none of QUESTION_USAGE, dispatchQuestionTokens, or ParsedSingleQuestion, so src/question-command.test.ts and web/src/shared/transcript/markdown.test.ts were rewritten to import from src/shared/question-single.ts, against the plan's Out of scope item 9 and its design decision that the command entry keeps those symbols as named aliases. Severity: 3/10
-
-Existing Risk: 3/10 - Any caller that still imports those symbols from the command module fails to compile, and every later change to the command module must re-check import paths the plan promised to leave alone.
-
-Proposal Risk: 1/10 - With the named aliases restored, every existing import path works while the neutral module still owns the definitions, so the one-direction import guarantee holds and the old path cannot break.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "restore the question command module's public aliases for the usage text, token dispatcher, and parsed single-question type". In src/question-command.ts, re-export QUESTION_USAGE, dispatchQuestionTokens, and ParsedSingleQuestion from src/shared/question-single.ts as named aliases while the command module continues to import them from that neutral module, so the import direction stays one way. Restore the import path of the command module in src/question-command.test.ts and web/src/shared/transcript/markdown.test.ts, keeping the new batch test cases in src/question-command.test.ts, and confirm that src/shared/question-single.test.ts still asserts that the usage equals the one exported from the command module, as the plan's test list requires. Correct the pull request description's paragraph on structural choices to match the restored aliases.
-
-
 * Reduce the batch command parser's cognitive complexity by extracting its token splitting, which currently puts parseQuestionBatchCommand over the lint warning limit.
 
 Existing Issue: parseQuestionBatchCommand in src/question-batch-command.ts combines the header guard, the token loop with its flag-value state, the segment loop, and the final ternary in one function, which a manual count places near 19 against the sonarjs cognitive-complexity warning limit of about 15. Severity: 2/10
