@@ -8,6 +8,7 @@ import { buildManagedTabView, buildTabViews, managerTabView, managerView } from 
 import { makeTab } from './index.js';
 import type { Managers } from '../managers.js';
 import type { ConnectionView, PendingQuestionView, ScheduleView } from '../protocol.js';
+import type { PendingBatchView } from '../protocol/tab.js';
 import type { Tab } from './types.js';
 import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
 import {
@@ -766,17 +767,22 @@ describe('buildTabView', () => {
 describe('buildTabViews', () => {
   const noAcp = (): undefined => undefined;
   const noQuestion = (): PendingQuestionView | undefined => undefined;
+  const noBatch = (): PendingBatchView | undefined => undefined;
   const noWorkspace = (): string | undefined => undefined;
 
   function remoteManagers(overrides: {
     workspaceOf?: (label: string) => string | undefined;
     reconnectingOf?: (label: string) => boolean;
     pendingFor?: (label: string) => PendingQuestionView | undefined;
+    pendingBatchFor?: (label: string) => PendingBatchView | undefined;
     provisioning?: (dir: string) => boolean;
   } = {}) {
     return {
       tab: { workingDirOf: () => '/repo' },
-      questions: { pendingFor: overrides.pendingFor ?? noQuestion },
+      questions: {
+        pendingFor: overrides.pendingFor ?? noQuestion,
+        pendingBatchFor: overrides.pendingBatchFor ?? noBatch,
+      },
       workspace: { provisioning: overrides.provisioning ?? (() => false) },
       remote: {
         workspaceOf: overrides.workspaceOf ?? noWorkspace,
@@ -973,6 +979,47 @@ describe('buildTabViews', () => {
     const views = build([makeTab('a', '#fff')], remoteManagers({ pendingFor: () => pending }));
 
     expect(views[0]!.pendingQuestion).toEqual(pending);
+  });
+
+  const draftBatch: PendingBatchView = {
+    kind: 'batch',
+    id: 'batch-1',
+    tab: 'worker',
+    questions: [
+      { id: 'port', header: 'Port', kind: 'ask', question: 'Which port?' },
+      { id: 'host', header: 'Host', kind: 'ask', question: 'Which host?' },
+    ],
+    draft: { step: 1, answers: { port: '8080' } },
+  };
+
+  it('reads a draft-bearing batch from the question manager into the view', () => {
+    const views = build([makeTab('worker', '#fff')], remoteManagers({
+      pendingBatchFor: () => draftBatch,
+    }));
+
+    expect(views[0]!.pendingBatch).toEqual(draftBatch);
+    expect(views[0]!.pendingBatch?.draft).toEqual({ step: 1, answers: { port: '8080' } });
+  });
+
+  it('leaves pendingBatch unset for a tab whose manager has no batch', () => {
+    const views = build([makeTab('worker', '#fff')], remoteManagers());
+
+    expect('pendingBatch' in views[0]!).toBe(false);
+  });
+
+  it('carries the saved batch step and answers in both a full snapshot and a single-tab update', () => {
+    const tab = makeTab('worker', '#fff');
+    const port = {
+      tabs: [tab],
+      managers: remoteManagers({ pendingBatchFor: () => draftBatch }),
+      shorten: (path: string) => path,
+    };
+
+    const updated = managerTabView(port, tab.label, sources.connectionsFor, sources.acpLabel, sources.scheduleView);
+    const snapshot = managerView(port, sources.connectionsFor, sources.acpLabel, sources.scheduleView);
+
+    expect(updated?.pendingBatch).toEqual(draftBatch);
+    expect(updated).toStrictEqual(snapshot[0]);
   });
 
   it('never marks a local tab from the remote channel\'s answers', () => {
