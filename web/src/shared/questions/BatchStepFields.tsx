@@ -46,6 +46,7 @@ export function BatchStepFields({
     </>
   );
   const legendClassName = 'choice-question-legend';
+  const questionText = <div className="question-panel-text">{step.question}</div>;
 
   let controls: React.ReactNode;
   switch (step.kind) {
@@ -57,6 +58,7 @@ export function BatchStepFields({
           selection={typeof input === 'string' ? input : ''}
           legend={legend}
           legendClassName={legendClassName}
+          leading={questionText}
           showCustom={false}
           onSelect={onInputChange}
         />
@@ -75,6 +77,7 @@ export function BatchStepFields({
           customText={choose.customText}
           legend={legend}
           legendClassName={legendClassName}
+          leading={questionText}
           customFieldRef={customFieldRef}
           onSelect={(label) => { onInputChange({ ...choose, selection: label }); }}
           onCustomTextChange={(text) => { onInputChange({ ...choose, selection: CUSTOM_ANSWER_LABEL, customText: text }); }}
@@ -95,6 +98,7 @@ export function BatchStepFields({
           selection={pick}
           legend={legend}
           legendClassName={legendClassName}
+          leading={questionText}
           hintId={hintId}
           max={step.max}
           selectAllVisible={isPickSelectAllVisible(pending)}
@@ -114,6 +118,7 @@ export function BatchStepFields({
       controls = (
         <fieldset className="choice-question-fieldset">
           <legend className={legendClassName}>{legend}</legend>
+          {questionText}
           <input
             aria-label="Answer"
             value={typeof input === 'string' ? input : ''}
@@ -128,7 +133,6 @@ export function BatchStepFields({
   return (
     <div className="question-panel-body">
       {controls}
-      <div className="question-panel-text">{step.question}</div>
     </div>
   );
 }

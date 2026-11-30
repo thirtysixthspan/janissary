@@ -8,6 +8,7 @@ type Properties = {
   selection: PickSelectionState;
   legend: React.ReactNode;
   legendClassName: string;
+  leading?: React.ReactNode;
   hintId?: string;
   max?: number;
   selectAllVisible: boolean;
@@ -27,6 +28,7 @@ export function PickFieldset({
   selection,
   legend,
   legendClassName,
+  leading,
   hintId,
   max,
   selectAllVisible,
@@ -47,6 +49,7 @@ export function PickFieldset({
         aria-describedby={max === undefined || hintId === undefined ? undefined : hintId}
       >
         <legend className={legendClassName}>{legend}</legend>
+        {leading}
         {choices?.map((choice, index) => (
           <div className="choice-question-row" key={choice.label}>
             <label className="choice-question-label">

@@ -9,6 +9,7 @@ type Properties = {
   customText?: string;
   legend: React.ReactNode;
   legendClassName: string;
+  leading?: React.ReactNode;
   showCustom?: boolean;
   customFieldRef?: React.Ref<HTMLInputElement>;
   onSelect: (label: string) => void;
@@ -25,6 +26,7 @@ export function ChoiceFieldset({
   customText,
   legend,
   legendClassName,
+  leading,
   showCustom = true,
   customFieldRef,
   onSelect,
@@ -36,6 +38,7 @@ export function ChoiceFieldset({
   return (
     <fieldset className="choice-question-fieldset">
       <legend className={legendClassName}>{legend}</legend>
+      {leading}
       {choices?.map((choice) => (
         <div className="choice-question-row" key={choice.label}>
           <label className="choice-question-label">

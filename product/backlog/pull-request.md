@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's batch step layout, with each step's question text above its controls rather than beneath them.
-
-Existing Issue: In every batch step the question text is rendered after the step's fieldset, so it sits below the radio rows, checkboxes, or answer field it asks about, although the plan's UI design calls for the header, then the question text, then the controls. Severity: 4/10
-
-Existing Risk: 4/10 - A human reads the options before the question they belong to and can pick an answer for the wrong question, and on a long pick list the question text is pushed furthest from view just when it is most needed.
-
-Proposal Risk: 1/10 - The question text sits above its controls with the header still leading, so the question is read before any option is chosen.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "render each batch step's question text above its controls". In web/src/shared/questions/BatchStepFields.tsx the body currently returns the controls first and the question text second; change it so the header and progress legend lead, the question text follows, and the controls come last, keeping the legend as the first child of the step's fieldset so the fieldset still carries its header. Give ChoiceFieldset and PickFieldset in web/src/shared/questions/ an optional leading slot rendered between the legend and the first option, which BatchStepFields fills with the question text for the choose and pick steps, and render the ask step's question text in the same position; ChoiceQuestionForm and PickQuestionForm keep their question text outside the fieldset and pass no slot, so they render unchanged. Update the test named shows the step header and progress in a visible legend followed by the question in web/src/shared/questions/BatchStepFields.test.tsx to also assert that the question text precedes the first radio, checkbox, or answer field, and leave every other assertion in that file and in web/src/shared/questions/BatchQuestionForm.test.tsx unchanged. Run $janissary/scripts/run.mjs check-diff, and confirm by reading that the pick step's Select all and Clear all buttons still follow the checkboxes.
-
-
 * Handle a choose or pick step that arrives with a selection not yet valid by keeping keyboard focus on a usable control.
 
 Existing Issue: When Next or Back shows a choose or pick step whose selection is not valid, such as a selected custom alternative with its text cleared or more checkboxes than the cap, the focus rule in the batch form targets the footer's Next or Submit button, which is disabled, so focus is not moved to any control the human can use. Severity: 3/10

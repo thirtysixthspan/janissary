@@ -60,6 +60,22 @@ describe('BatchStepFields', () => {
     expect(legend).toContainElement(progress);
     const question = screen.getByText('Which channel?');
     expect(legend?.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(question.compareDocumentPosition(screen.getByRole('textbox', { name: 'Answer' }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
+  });
+
+  it.each<[PendingBatchQuestionView['kind'], Partial<PendingBatchQuestionView>, string, string]>([
+    ['approve', { options: ['Approve', 'Reject'] }, 'radio', 'Approve'],
+    ['choose', { choices: [{ label: 'Stable' }, { label: 'Beta' }] }, 'radio', 'Stable'],
+    ['pick', { choices: [{ label: 'Intro' }, { label: 'Body' }], max: 2 }, 'checkbox', 'Intro'],
+  ])('places the question text before the first control of a %s step', (kind, overrides, role, name) => {
+    renderFields(makeStep(kind, overrides));
+
+    const question = screen.getByText('Which channel?');
+    expect(question.compareDocumentPosition(screen.getByRole(role, { name }))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 
   it('prefills an ask field from the seeded input and forwards typing', () => {
