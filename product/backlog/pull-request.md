@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's code anchors, which point at the wrong lines after later repairs.
-
-Existing Issue: Several code anchors in the description cite line numbers that no longer land on the code they name, including the typed-command parser, the render site of the batch form, the draft-sending advance function, the tabbable Tab wrap, the custom-answer focus handoff, the focus rule after Next, and the Submit call in How to verify step 2, so the claims those anchors support cannot be checked from the anchors as written. Severity: 2/10
-
-Existing Risk: 3/10 - A reviewer who follows an anchor lands on unrelated code, may conclude the claim is unsupported, and either rejects a correct behavior or approves an unverified one.
-
-Proposal Risk: 1/10 - Each anchor then names the code it proves, and the named identifiers stay findable after later line shifts.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "re-point the description's stale code anchors at the code they name". Read the pull request body and, for each anchor that cites a line, search for the identifier the sentence names: parseQuestionBatchCommand in the batch command module, the BatchQuestionForm element inside the question panel module, the advance function, the tabbable call, the onCustomLabelClick prop, the focus effect keyed on the step key, and the assembleBatchAnswer call in the submit function of the batch form. Replace each stale number with the line that holds that identifier, leave the anchor's wording and every other sentence unchanged, and write the edited body to a file under ./temp for gh pr edit 2279 --body-file.
-
-
 * Remove the technical debt of the command module's re-export aliases and the lint suppressions that keep them alive.
 
 Existing Issue: The question command module re-exports QUESTION_USAGE, dispatchQuestionTokens, and ParsedSingleQuestion from the new question-single module by constant assignment, with two eslint-disable comments that silence the rule against re-exports, so the importers never move to the defining module that the imports guideline requires in the same change. Severity: 3/10
