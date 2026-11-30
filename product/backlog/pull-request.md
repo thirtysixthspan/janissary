@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the description's and the specs' claim that a batch pick value is always a JSON array, when a typed alternative is a plain string.
-
-Existing Issue: The agent-questions spec, the help page for question, and the pull request description each state that a pick value inside a batch answer is always a JSON array, although a pick answered with a typed alternative is a plain string inside that same object. Severity: 3/10
-
-Existing Risk: 3/10 - An agent that trusts the documented shape and reads every pick value as a list fails on any batch whose pick step was answered with typed text.
-
-Proposal Risk: 1/10 - The documented shape then matches the formatter, which keeps a checked-label pick as an array and a typed alternative as a string.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "state that a batch pick value is a JSON array of labels or a plain string". In product/specs/agent-questions.md, in the paragraph on the submitted batch answer, replace the sentence that says a pick value stays a JSON array with one saying that a pick value is a JSON array of checked labels, or the plain trimmed text when a typed alternative is used, and that every other kind is a string. In help/question.md, make the matching change to the sentence that says pick values are arrays and every other kind is a string. In the pull request body, change only the How to verify step 3 expectation that names a pick value as a JSON array so it names the same two shapes. No code changes: the formatter in src/shared/question-choice.ts already produces both shapes.
-
-
 * Correct the pull request description's code anchors, which point at the wrong lines after later repairs.
 
 Existing Issue: Several code anchors in the description cite line numbers that no longer land on the code they name, including the typed-command parser, the render site of the batch form, the draft-sending advance function, the tabbable Tab wrap, the custom-answer focus handoff, the focus rule after Next, and the Submit call in How to verify step 2, so the claims those anchors support cannot be checked from the anchors as written. Severity: 2/10
