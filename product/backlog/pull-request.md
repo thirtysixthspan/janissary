@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's claim that the question command module keeps the single-question symbols public through aliases.
-
-Existing Issue: The description says the single-question usage text, token dispatcher, and parsed-question type stay public on the question command module, but that module now only imports them from the shared single-question module and re-exports none of them. Severity: 5/10
-
-Existing Risk: 4/10 - A reviewer or agent who follows the description looks for these names on the command module, finds them missing, and either re-adds aliases the repair removed or misreads which module owns the grammar.
-
-Proposal Risk: 2/10 - The description and the code agree once the sentence names the defining module, though a later edit could restore aliases without the description noticing.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "correct the description's claim that the question command module re-exports the single-question symbols". Rewrite the sentence in the description's "What" paragraph that says the usage text, token dispatcher, and parsed-question type stay public on the question command module, so it says they are defined in the shared single-question module and imported directly by their callers, with the command module re-exporting none of them, as the direct-imports repair plan records. Replace its line-range anchor with a path-only reference to the shared single-question module. Make no code change. Verify by reading the import header of the question command module at HEAD, confirming it exports none of the three names, and checking that the rewritten sentence matches.
-
-
 * Correct the pull request description's claim that the batch form wraps Tab with the tabbable library.
 
 Existing Issue: The description says the batch form's Tab wrap uses tabbable with its display check disabled, but that dependency is gone at HEAD and the wrap is a hand-written step-level handler built on the form-tab-stops module. Severity: 5/10
