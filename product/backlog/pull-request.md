@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's claim that the batch form wraps Tab with the tabbable library.
-
-Existing Issue: The description says the batch form's Tab wrap uses tabbable with its display check disabled, but that dependency is gone at HEAD and the wrap is a hand-written step-level handler built on the form-tab-stops module. Severity: 5/10
-
-Existing Risk: 4/10 - A reviewer judging the Tab behavior against the description assumes a third-party focus library with its own visibility and shadowed-radio rules, and misjudges which controls the wrap can reach.
-
-Proposal Risk: 1/10 - Once the description names the hand-written wrap and its selection rules, the description matches the code and no dependency remains to drift.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "replace the description's tabbable claim with the hand-written batch Tab wrap". In the description's "What" paragraph and its "Two structural choices" paragraph, replace the sentence naming tabbable and its display-check option with one stating that the batch form's step-level Tab wrap is handled by the form-tab-stops module in the shared questions feature, which selects enabled input, select, textarea, and button controls with a non-negative tab index and skips unchecked radios whose group has a checked choice. Name the batch form module's Tab handler and the form-tab-stops module by path. Make no code change. Verify by searching HEAD for tabbable across the source trees and package.json, which should match nothing, and by reading the form-tab-stops module.
-
-
 * Re-point the pull request description's question-tool anchors to the current batch refusal and validator declarations.
 
 Existing Issue: The description's anchors for the flat questions array refusal and the mixed-call refusal name lines in the MCP question tool module that no longer hold those declarations, because a later refactor in this pull request shifted them and nothing re-pointed them. Severity: 3/10
