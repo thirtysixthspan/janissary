@@ -74,7 +74,7 @@ Janissary doesn't inspect which variable your OpenCode Kilo provider reads. If y
 
 ## Get a Gemini key
 
-Create an API key in Google AI Studio and save it to `.janissary/gemini-token`. Janissary hands it to workspaced tabs as both `GEMINI_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY` — opencode looks for the first when deciding whether the provider is set up and reads the second when it actually sends a request — so a harness pointed at a Google model works from a workspace without you exporting anything.
+Create an API key in Google AI Studio and save it to `.janissary/gemini-token`. Janissary hands it to workspaced tabs as both `GEMINI_API_KEY` and `GOOGLE_GENERATIVE_AI_API_KEY` — opencode looks for the first when deciding whether the provider is set up and reads the second when it actually sends a request — so a harness pointed at a Google model works from a workspace without you exporting anything. Model refresh reads the file too, so a Google key saved here also lists Google models on the Models tab.
 
 You need this for the same reason as the OpenCode key: a workspace can't read the credentials `opencode auth login` saved, so the key has to arrive by a route the workspace is allowed to use.
 
