@@ -88,6 +88,49 @@ export type PendingQuestionView = {
   max?: number;
 };
 
+// One step of a pending batch: the caller's own per-question id, the header shown above the form,
+// and the same kind fields a single pending question carries. Unlike that view, `id` belongs to the
+// caller rather than the server, and `tab` lives on the batch instead of on each step.
+export type PendingBatchQuestionView = {
+  // The caller's per-question id, echoed back on answer and draft updates.
+  id: string;
+  // Section header displayed above this step's question.
+  header: string;
+  kind: QuestionKind;
+  question: string;
+  // Approve questions only; never set for `choose` questions.
+  options?: string[];
+  // Present only for `choose` questions: the ordered list of choices to render as options.
+  choices?: QuestionChoice[];
+  // Present only when the caller supplied a default selection, whose label is preselected.
+  defaultOption?: string;
+  // Present only for `pick` questions: the ordered labels to present as checkboxes.
+  defaultOptions?: string[];
+  // Present only for `pick` questions: the maximum number of labels that may be selected.
+  max?: number;
+};
+
+// The human's progress through a batch, kept while moving between steps with Next or Back.
+export type PendingBatchDraft = {
+  // Zero-based index into the batch's `questions`; the form displays `step + 1` as the current number.
+  step: number;
+  // Answers saved so far, keyed by each step's caller-supplied id; `null` is reserved for cancel.
+  answers: Record<string, string | string[]>;
+};
+
+// A pending batch as the client sees it: the ordered steps and the current draft.
+export type PendingBatchView = {
+  kind: 'batch';
+  // The batch entry's server-assigned queue id, echoed on answer and draft updates.
+  id: string;
+  // The owning tab, shared by every step in `questions`.
+  tab: string;
+  // The ordered questions to present; empty is allowed at the type level, validation lands later.
+  questions: PendingBatchQuestionView[];
+  // Absent until the human leaves a step with Next or Back; absent means step 0 with no answers.
+  draft?: PendingBatchDraft;
+};
+
 // A tab as the client renders it: presentation metadata plus the already-flattened transcript
 // lines (the server owns `flattenBuffer`, so the client never needs it). The payload fields live on
 // the base as optional so a reader holding an unnarrowed tab can still ask `tab.harness?.ptyId`; the
@@ -130,6 +173,7 @@ export type TabViewBase = {
   commandQueue: string[];
   hasCommandQueue?: true;
   pendingQuestion?: PendingQuestionView;
+  pendingBatch?: PendingBatchView;
   // Display name when it differs from `label` (a plugin tab is titled by its plugin).
   title?: string;
   // Bundled-plugin envelope, present only when `view === 'plugin'`.

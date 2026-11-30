@@ -712,6 +712,14 @@ describe('buildTabView', () => {
     expect(view.pendingQuestion).toEqual(pending);
   });
 
+  it('leaves pendingBatch unset when a single question is pending', () => {
+    const tab = makeTab('agent-1', '#fff');
+    const pending = { id: 'question-1', tab: 'agent-1', kind: 'ask' as const, question: 'What port?' };
+    const view = buildTabView(tab, { ...defaultContext, pendingQuestion: pending });
+    expect(view.pendingQuestion).toEqual(pending);
+    expect('pendingBatch' in view).toBe(false);
+  });
+
   // TabView is a discriminated union: narrowing on `view` must make the matching payload available
   // without a non-null assertion, and a tab that cannot supply that payload must drop the view.
   describe('discriminated view payloads', () => {
