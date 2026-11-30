@@ -32,7 +32,7 @@ Refresh queries the providers concurrently, with a 30-second timeout for each so
 
 - **OpenCode** runs `opencode models` and reads one `<provider>/<model>` id per line. It keeps every reported provider. OpenCode lists only providers configured on the current machine.
 - **Codex** runs `codex debug models`. It keeps entries whose `visibility` is `list`, maps `slug` to `id`, and maps `display_name` to `name`.
-- **Claude** lists pages from `GET https://api.anthropic.com/v1/models` using `ANTHROPIC_API_KEY`, mapping `id` and `display_name` to the corresponding record fields. Without the key, the Claude provider is skipped.
+- **Claude** lists pages from `GET https://api.anthropic.com/v1/models`, mapping `id` and `display_name` to the corresponding record fields. It authenticates with `ANTHROPIC_API_KEY` when that is set. Otherwise it uses the `claude-token` credential as a bearer token. Without either, the Claude provider is skipped. A rejected token is reported as a failure, not a skip.
 
 The merge syncs each reached provider. It appends new ids in provider order, updates fetched names, retains flags on listed ids, and drops ids that a reached provider no longer reports. A provider that could not be reached keeps its existing list. OpenCode prefixes already in the catalog but not reported by this machine are treated as unconfigured and kept unchanged. If no harness was reached, Refresh writes nothing.
 
@@ -42,8 +42,8 @@ Refresh reports one line in the notifications feed through the `models-refresh` 
 
 Examples:
 
-- `Models refreshed: codex 12 (+1 −2), opencode 29 (+3). claude skipped: ANTHROPIC_API_KEY is not set.`
-- `Models not refreshed: claude skipped: ANTHROPIC_API_KEY is not set. codex failed: timed out after 30 s. google skipped: not configured in opencode.`
+- `Models refreshed: codex 12 (+1 −2), opencode 29 (+3). claude skipped: neither ANTHROPIC_API_KEY nor claude-token is set.`
+- `Models not refreshed: claude skipped: neither ANTHROPIC_API_KEY nor claude-token is set. codex failed: timed out after 30 s. google skipped: not configured in opencode.`
 
 A missing CLI reads `<harness> skipped: <binary> is not installed.` A timeout reads `<harness> failed: timed out after 30 s.` Other failures use the first line of the error. A failed catalog write reports `Could not write known-models.json at <path>.` and leaves the file and in-memory catalog unchanged.
 

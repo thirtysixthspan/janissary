@@ -73,13 +73,13 @@ describe('summarizeModelRefresh', () => {
 
   it('uses exact skip, failure, timeout, and unconfigured-prefix wording in order', () => {
     const fetchOutcomes = outcomes(
-      { status: 'skipped', reason: 'ANTHROPIC_API_KEY is not set' },
+      { status: 'skipped', reason: 'neither ANTHROPIC_API_KEY nor claude-token is set' },
       { status: 'failed', reason: 'timed out after 30 s\nprocess details' },
       { status: 'ok', records: [] },
     );
     const merged = mergeModelCatalog({ opencode: [{ id: 'google/model' }, { id: 'opencode-go/model' }] }, fetchOutcomes);
     expect(summarizeModelRefresh(merged, fetchOutcomes)).toBe(
-      'Models not refreshed: claude skipped: ANTHROPIC_API_KEY is not set. '
+      'Models not refreshed: claude skipped: neither ANTHROPIC_API_KEY nor claude-token is set. '
       + 'codex failed: timed out after 30 s. google skipped: not configured in opencode. '
       + 'opencode-go skipped: not configured in opencode.',
     );

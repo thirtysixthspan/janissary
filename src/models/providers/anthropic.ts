@@ -1,21 +1,23 @@
+import { getProjectTokens } from '../../project/tokens.js';
 import type { ModelRecord } from '../catalog-file.js';
 import { firstLine, isTimeout, PROVIDER_TIMEOUT_MS, type ProviderOutcome } from './result.js';
 
 const API_URL = 'https://api.anthropic.com/v1/models';
 const API_VERSION = '2023-06-01';
+const OAUTH_BETA = 'oauth-2025-04-20';
 type AnthropicPage = { data: { id: string; display_name: string }[]; has_more: boolean; last_id?: string | null };
 
-export type AnthropicFetchOptions = { apiKey?: string; fetcher?: typeof fetch };
+export type AnthropicFetchOptions = { apiKey?: string; oauthToken?: string; fetcher?: typeof fetch };
 
 export async function fetchAnthropicModels(
   refreshSignal: AbortSignal,
   options: AnthropicFetchOptions = {},
 ): Promise<ProviderOutcome> {
-  const apiKey = options.apiKey ?? process.env.ANTHROPIC_API_KEY;
-  if (!apiKey) return { status: 'skipped', reason: 'ANTHROPIC_API_KEY is not set' };
+  const headers = anthropicHeaders(options);
+  if (!headers) return { status: 'skipped', reason: 'neither ANTHROPIC_API_KEY nor claude-token is set' };
   try {
     const signal = AbortSignal.any([refreshSignal, AbortSignal.timeout(PROVIDER_TIMEOUT_MS)]);
-    const records = await fetchAnthropicPages(options.fetcher ?? fetch, apiKey, signal);
+    const records = await fetchAnthropicPages(options.fetcher ?? fetch, headers, signal);
     return { status: 'ok', records };
   } catch (error) {
     if (isTimeout(error)) return { status: 'failed', reason: 'timed out after 30 s' };
@@ -23,9 +25,23 @@ export async function fetchAnthropicModels(
   }
 }
 
+function anthropicHeaders(options: AnthropicFetchOptions): Record<string, string> | undefined {
+  const apiKey = options.apiKey ?? process.env.ANTHROPIC_API_KEY;
+  if (apiKey) return { 'x-api-key': apiKey, 'anthropic-version': API_VERSION };
+  const oauthToken = options.oauthToken ?? getProjectTokens().claude;
+  if (oauthToken) {
+    return {
+      authorization: `Bearer ${oauthToken}`,
+      'anthropic-version': API_VERSION,
+      'anthropic-beta': OAUTH_BETA,
+    };
+  }
+  return undefined;
+}
+
 async function fetchAnthropicPages(
   fetcher: typeof fetch,
-  apiKey: string,
+  headers: Record<string, string>,
   signal: AbortSignal,
 ): Promise<ModelRecord[]> {
   const records: ModelRecord[] = [];
@@ -33,7 +49,7 @@ async function fetchAnthropicPages(
   const cursors = new Set<string>();
   let cursor: string | undefined;
   while (true) {
-    const page = await fetchAnthropicPage(fetcher, apiKey, signal, cursor);
+    const page = await fetchAnthropicPage(fetcher, headers, signal, cursor);
     for (const model of page.data) {
       if (ids.has(model.id)) throw new Error('duplicate model id in Anthropic response');
       ids.add(model.id);
@@ -50,17 +66,13 @@ async function fetchAnthropicPages(
 
 async function fetchAnthropicPage(
   fetcher: typeof fetch,
-  apiKey: string,
+  headers: Record<string, string>,
   signal: AbortSignal,
   cursor: string | undefined,
 ): Promise<AnthropicPage> {
   const url = new URL(API_URL);
   if (cursor) url.searchParams.set('after_id', cursor);
-  const response = await fetcher(url, {
-    method: 'GET',
-    headers: { 'x-api-key': apiKey, 'anthropic-version': API_VERSION },
-    signal,
-  });
+  const response = await fetcher(url, { method: 'GET', headers, signal });
   if (!response.ok) {
     const status = `${response.status} ${response.statusText}`.trim();
     throw new Error(status || `HTTP ${response.status}`);
