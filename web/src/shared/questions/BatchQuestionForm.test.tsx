@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingBatchDraft, PendingBatchQuestionView, PendingBatchView } from '@shared/protocol';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import type { JanusClient } from '../ws/ws';
 import { BatchQuestionForm } from './BatchQuestionForm';
 
@@ -312,5 +313,28 @@ describe('BatchQuestionForm keyboard and focus', () => {
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
+  });
+
+  it.each([
+    { kind: 'choose' as const, role: 'radio', choices: [{ label: 'One' }] },
+    { kind: 'pick' as const, role: 'checkbox', choices: [{ label: 'One' }] },
+  ])('moves focus to the custom field on a pointer click in a $kind step', async ({ kind, role, choices }) => {
+    const user = userEvent.setup();
+    renderForm(makeBatch([makeStep('a', kind, { choices }), makeStep('b', 'ask')]));
+
+    await user.click(screen.getByRole(role, { name: CUSTOM_ANSWER_LABEL }));
+    expect(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).toHaveFocus();
+  });
+
+  it.each([
+    { kind: 'choose' as const, role: 'radio', choices: [{ label: 'One' }] },
+    { kind: 'pick' as const, role: 'checkbox', choices: [{ label: 'One' }] },
+  ])('moves focus to the custom field on Space in a $kind step', ({ kind, role, choices }) => {
+    renderForm(makeBatch([makeStep('a', kind, { choices }), makeStep('b', 'ask')]));
+    const custom = screen.getByRole(role, { name: CUSTOM_ANSWER_LABEL });
+
+    custom.focus();
+    fireEvent.keyUp(custom, { key: ' ' });
+    expect(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).toHaveFocus();
   });
 });

@@ -49,6 +49,7 @@ export function BatchQuestionForm({ batch, client, onCancel }: Properties) {
   const seededIdRef = useRef(batch.id);
   const formRef = useRef<HTMLFormElement>(null);
   const advanceRef = useRef<HTMLButtonElement>(null);
+  const customFieldRef = useRef<HTMLInputElement>(null);
   const focusedForRef = useRef<string | null>(null);
   const hintId = React.useId();
 
@@ -159,7 +160,10 @@ export function BatchQuestionForm({ batch, client, onCancel }: Properties) {
           total={batch.questions.length}
           input={input}
           hintId={hintId}
+          customFieldRef={customFieldRef}
           onInputChange={onInputChange}
+          onCustomLabelClick={(event) => { if (event.detail > 0) customFieldRef.current?.focus(); }}
+          onCustomKeyUp={(event) => { if (event.key === ' ') customFieldRef.current?.focus(); }}
         />
       </div>
       <div className="question-panel-footer">

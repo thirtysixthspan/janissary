@@ -22,10 +22,23 @@ type Properties = {
   total: number;
   input: StepInput;
   hintId?: string;
+  customFieldRef?: React.Ref<HTMLInputElement>;
   onInputChange: (input: StepInput) => void;
+  onCustomLabelClick?: React.MouseEventHandler<HTMLLabelElement>;
+  onCustomKeyUp?: React.KeyboardEventHandler<HTMLInputElement>;
 };
 
-export function BatchStepFields({ step, index, total, input, hintId, onInputChange }: Properties) {
+export function BatchStepFields({
+  step,
+  index,
+  total,
+  input,
+  hintId,
+  customFieldRef,
+  onInputChange,
+  onCustomLabelClick,
+  onCustomKeyUp,
+}: Properties) {
   const legend = (
     <>
       {step.header}
@@ -62,8 +75,11 @@ export function BatchStepFields({ step, index, total, input, hintId, onInputChan
           customText={choose.customText}
           legend={legend}
           legendClassName={legendClassName}
+          customFieldRef={customFieldRef}
           onSelect={(label) => { onInputChange({ ...choose, selection: label }); }}
           onCustomTextChange={(text) => { onInputChange({ ...choose, selection: CUSTOM_ANSWER_LABEL, customText: text }); }}
+          onCustomLabelClick={onCustomLabelClick}
+          onCustomKeyUp={onCustomKeyUp}
         />
       );
       break;
@@ -82,9 +98,12 @@ export function BatchStepFields({ step, index, total, input, hintId, onInputChan
           hintId={hintId}
           max={step.max}
           selectAllVisible={isPickSelectAllVisible(pending)}
+          customFieldRef={customFieldRef}
           onToggle={(label) => { onInputChange(togglePickLabel(pick, label)); }}
           onCustomCheckedChange={(checked) => { onInputChange(setPickCustomChecked(pick, checked)); }}
           onCustomTextChange={(text) => { onInputChange(setPickCustomText(pick, text)); }}
+          onCustomLabelClick={onCustomLabelClick}
+          onCustomKeyUp={onCustomKeyUp}
           onSelectAll={() => { onInputChange(selectAllPickLabels(pick, pending)); }}
           onClearAll={() => { onInputChange(clearAllPickLabels(pick)); }}
         />
