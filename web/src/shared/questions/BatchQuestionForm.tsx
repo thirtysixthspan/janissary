@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PendingBatchQuestionView, PendingBatchView } from '@shared/protocol';
-import { tabbable } from 'tabbable';
 import type { JanusClient } from '../ws/ws';
 import { BatchStepFields } from './BatchStepFields';
 import {
@@ -10,6 +9,7 @@ import {
   stepAnswer,
   type StepInput,
 } from './batch-steps';
+import { formTabStops } from './form-tab-stops';
 
 type Properties = {
   batch: PendingBatchView;
@@ -131,7 +131,7 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
     if (event.key !== 'Tab') return;
     const form = formRef.current;
     if (!form) return;
-    const stops = tabbable(form, { displayCheck: 'none' });
+    const stops = formTabStops(form);
     if (stops.length === 0) return;
     const first = stops[0];
     const last = stops.at(-1);

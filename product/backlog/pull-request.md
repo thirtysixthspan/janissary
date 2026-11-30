@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Close the security exposure of adding tabbable as a production dependency by hand-writing the batch form's Tab wrap.
-
-Existing Issue: The pull request moves tabbable from a development-only transitive entry to a direct runtime dependency at 6.5.0, so it ships in the browser bundle, and the batch form uses it for one Tab wrap that the single question forms implement by hand. Severity: 3/10
-
-Existing Risk: 3/10 - Every runtime dependency is code that runs in the page beside the session's connection token, and a later release or a compromised maintainer account reaches the browser without a fresh review of this decision.
-
-Proposal Risk: 1/10 - Without the dependency the browser ships no new code, and the Tab wrap is a small handler of the kind the other question forms already carry.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "replace the batch form's tabbable Tab wrap with a hand-written wrap and drop the dependency". In web/src/shared/questions/BatchQuestionForm.tsx, remove the tabbable import and replace its call in the form keydown handler with a hand-written query of the form's enabled, focusable controls, keeping the first and last stops and the Shift+Tab behavior the handler already has. Remove tabbable from the dependencies in package.json and from the root dependency list in package-lock.json, and restore the lockfile entry to development-only as it is on master. Confirm by reading that the Tab tests named wraps Tab and Shift+Tab through the step and the enabled footer controls and wraps through Back once it is enabled on a later step in web/src/shared/questions/BatchQuestionForm.test.tsx still pass without edits, then run $janissary/scripts/run.mjs check-diff.
