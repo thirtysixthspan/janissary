@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Bring the roles, application-commands, and human-answer specs up to the twenty-nine native commands and the question batch form the implementation delivers.
-
-Existing Issue: product/specs/roles.md still gives the pre-batch totals, twenty-seven of twenty-eight for tell, twenty-eight native entries, and twenty-eight commands in the picker sentence, and its ask grant list omits question batch and counts twenty; product/specs/application-commands.md still says the native vocabulary has twenty-eight commands and leaves question batch out of the forms that get their own help row; and product/specs/harness.md names only four question commands as the human-answer channel. Severity: 3/10
-
-Existing Risk: 3/10 - A reader who checks a role's grants or the native vocabulary against these specs concludes that ask cannot run question batch, or counts the vocabulary wrongly and stops trusting the inventory tests.
-
-Proposal Risk: 1/10 - The specs then state the same totals and grants that the pinned inventory tests assert.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "update the native-command totals and question-form lists in three specs". In product/specs/roles.md, add question batch to the list of ask grants in the sentence that begins with the ask role, change the ask count phrase from those twenty to those twenty-one, change the tell sentence to twenty-eight of the twenty-nine native commands, change the published vocabulary sentence from twenty-eight entries to twenty-nine, and change the picker sentence from all twenty-eight native commands to twenty-nine. In product/specs/application-commands.md, change the sentence that says the native vocabulary has twenty-eight commands to twenty-nine, and add question batch to the list of question forms in the help sentence that gives one row per form. In product/specs/harness.md, add question batch to the list of question commands that open the human-answer panel. Check the new totals against NATIVE_ACP_COMMANDS in src/plugins/roles/shared.ts and the ask and tell grants in src/plugins/roles/default-roles.ts, which the roles-file and RolesTab tests already pin, and change no other sentence.
-
-
 * Correct the description's and the specs' claim that a batch pick value is always a JSON array, when a typed alternative is a plain string.
 
 Existing Issue: The agent-questions spec, the help page for question, and the pull request description each state that a pick value inside a batch answer is always a JSON array, although a pick answered with a typed alternative is a plain string inside that same object. Severity: 3/10

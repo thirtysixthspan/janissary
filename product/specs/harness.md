@@ -526,7 +526,7 @@ otherwise indistinguishable from a live one.
 An ACP agent can separately ask the human a free-text question, a multiple-choice question, a single
 choice from described options with an optional preselected default, or a multi-select of described
 options with optional defaults and a cap by issuing a `question ask`, `question approve`,
-`question choose`, or `question pick` command. This human-answer channel is independent of harness
+`question choose`, `question pick`, or `question batch` command. This human-answer channel is independent of harness
 auto-approve and does not change how harness permission prompts are recognized or answered. See
 [[agent-questions]].
 
