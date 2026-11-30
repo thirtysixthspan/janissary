@@ -94,6 +94,42 @@ describe('createManagers question-pending wiring', () => {
     void c.managers.questions.register({ tab: 'bob', kind: 'ask', question: 'ok?' });
     expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(true);
   });
+
+  const batchRequest = (tab: string) => ({
+    tab,
+    kind: 'batch' as const,
+    questions: [
+      { id: 'a', header: 'A', kind: 'ask' as const, question: 'First?' },
+      { id: 'b', header: 'B', kind: 'ask' as const, question: 'Second?' },
+    ],
+  });
+
+  it('records one notification and one unread badge when a batch becomes pending for a background tab', () => {
+    const c = makeController();
+    seedTestTab(c.managers.tab, 'bob');
+    openNotificationsTab(c.managers);
+    c.setActiveTab(c.view().findIndex((t) => t.label === 'janus')); // janus active; bob is the background tab
+
+    void c.managers.questions.register(batchRequest('bob'));
+
+    expect(feedText(c).split('Question from bob')).toHaveLength(2);
+    expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(true);
+  });
+
+  it('records no notification and no unread badge when a batch draft is updated', () => {
+    const c = makeController();
+    seedTestTab(c.managers.tab, 'bob');
+    openNotificationsTab(c.managers);
+    c.setActiveTab(c.view().findIndex((t) => t.label === 'bob')); // bob is active, so registration notifies nothing
+
+    void c.managers.questions.register(batchRequest('bob'));
+    const pending = c.managers.questions.pendingBatchFor('bob')!;
+
+    expect(c.managers.questions.updateDraft('bob', pending.id, 1, { a: 'one' })).toBe(true);
+
+    expect(feedText(c)).not.toContain('Question from bob');
+    expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(false);
+  });
 });
 
 describe('createManagers plugin host wiring', () => {

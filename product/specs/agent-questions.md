@@ -74,14 +74,18 @@ Registering a question while its owning tab is not focused records `Question fro
 
 No notification or unread badge is added when the owning tab is already focused. As with every notification, a question raised while the notifications feed is closed opens that feed in the right sidebar rather than being dropped.
 
+A batch counts as one pending entry: registering it records exactly one `Question from <tab>` notification and one unread badge, never one per question. Saving progress on a pending question records no notification and no unread badge.
+
 ### Ordering and lifetime
 
 Each tab can expose one pending question at a time. A second request from the same tab remains queued until the first resolves, then becomes visible. Different tabs can have pending questions concurrently.
+
+A batch occupies one place in that queue. It waits behind an earlier question or batch on the same tab, and a later question or batch waits behind it. A submitted batch settles as a whole: an answer that leaves a question unanswered, names an unknown id, or carries a value that fails that question's kind check is refused, and the batch stays pending with no partial answer delivered.
 
 Questions are in-memory state. They are not persisted or restored.
 
 ### Cancellation
 
-Cancellation, owning-tab closure, and server shutdown return `Question cancelled.` to the waiting agent. Harnesses can ask through the local MCP endpoint at `http://127.0.0.1:<port>/mcp`, with the same cancellation result. There is no timeout.
+Cancellation, owning-tab closure, and server shutdown return `Question cancelled.` to the waiting agent. A batch settles the same way as a whole: every one of its questions is cancelled together. Harnesses can ask through the local MCP endpoint at `http://127.0.0.1:<port>/mcp`, with the same cancellation result. There is no timeout.
 
 Escape from inside the panel cancels a free-text, approval, or choice question. An Escape that is part of an input-method composition does not cancel it: the question stays pending and any text already typed in the field remains there. This covers both keydowns marked as composing and those that report only the browser's keyCode 229 composition signal, so dismissing a half-composed character never discards the answer in progress.

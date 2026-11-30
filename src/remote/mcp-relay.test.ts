@@ -293,7 +293,7 @@ describe('createMcpRelay', () => {
 
     expect(changes.mock.calls).toEqual([
       ['survivor', undefined],
-      ['survivor', expect.objectContaining({ question: 'Unrelated?' })],
+      ['survivor', expect.objectContaining({ question: 'Unrelated?' }), 'new'],
     ]);
     const pending = questions.pendingFor('survivor');
     expect(pending?.question).toBe('Unrelated?');
