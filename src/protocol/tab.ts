@@ -172,8 +172,7 @@ export type TabViewBase = {
   cmdHistory: string[];
   commandQueue: string[];
   hasCommandQueue?: true;
-  pendingQuestion?: PendingQuestionView;
-  pendingBatch?: PendingBatchView;
+  pendingQuestion?: PendingQuestionView | PendingBatchView;
   // Display name when it differs from `label` (a plugin tab is titled by its plugin).
   title?: string;
   // Bundled-plugin envelope, present only when `view === 'plugin'`.

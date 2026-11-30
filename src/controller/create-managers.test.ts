@@ -123,7 +123,7 @@ describe('createManagers question-pending wiring', () => {
     c.setActiveTab(c.view().findIndex((t) => t.label === 'bob')); // bob is active, so registration notifies nothing
 
     void c.managers.questions.register(batchRequest('bob'));
-    const pending = c.managers.questions.pendingBatchFor('bob')!;
+    const pending = c.managers.questions.pendingFor('bob')!;
 
     expect(c.managers.questions.updateDraft('bob', pending.id, 1, { a: 'one' })).toBe(true);
 

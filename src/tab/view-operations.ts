@@ -37,7 +37,6 @@ export function buildManagedTabView(
     commandQueue: tab.runtime?.queue.map((entry) => queueEntryLine(entry)) ?? [],
     shorten,
     pendingQuestion: managers.questions.pendingFor(tab.label),
-    pendingBatch: managers.questions.pendingBatchFor(tab.label),
     workspaceOf: (label) => managers.remote.workspaceOf(label),
     reconnectingOf: (label) => managers.remote.reconnectingOf(label),
     workspaceProvisioning: (dir) => managers.workspace.provisioning(dir),

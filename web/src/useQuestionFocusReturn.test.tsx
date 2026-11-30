@@ -17,20 +17,16 @@ const batch: PendingBatchView = {
 
 function harnessTab(
   label: string,
-  pendingQuestion?: PendingQuestionView,
-  pendingBatch?: PendingBatchView,
+  pendingQuestion?: PendingQuestionView | PendingBatchView,
 ): TabView {
   return {
     label, view: 'harness', harness: { ptyId: label },
     ...(pendingQuestion && { pendingQuestion }),
-    ...(pendingBatch && { pendingBatch }),
   } as unknown as TabView;
 }
 
 function tabWithPending(pending: PendingQuestionView | PendingBatchView): TabView {
-  return pending.kind === 'batch'
-    ? harnessTab('claude', undefined, pending)
-    : harnessTab('claude', pending);
+  return harnessTab('claude', pending);
 }
 
 function setup(pending: PendingQuestionView | PendingBatchView = question) {
@@ -48,10 +44,9 @@ function setup(pending: PendingQuestionView | PendingBatchView = question) {
       <>
         <textarea aria-label="Harness terminal" ref={terminalRef} />
         <textarea aria-label="Other pane command line" ref={inputReference} />
-        {(current.pendingQuestion ?? current.pendingBatch) && (
+        {current.pendingQuestion && (
           <QuestionPanel
             question={current.pendingQuestion}
-            batch={current.pendingBatch}
             client={client}
             onBeforeRemove={onBeforeRemove}
           />

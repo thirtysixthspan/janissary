@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QUESTION_CANCELLED, Questions, type QuestionRequest } from './questions.js';
 
+function batchFor(questions: Questions, tab: string) {
+  const pending = questions.pendingFor(tab);
+  if (pending?.kind !== 'batch') throw new Error('expected a pending batch');
+  return pending;
+}
+
 describe('Questions', () => {
   it('exposes a registered question for its tab', () => {
     const questions = new Questions();
@@ -65,10 +71,10 @@ describe('Questions', () => {
     const first = questions.register({ tab: 'build', kind: 'ask', question: 'First?' });
     const second = questions.register({ tab: 'build', kind: 'ask', question: 'Second?' });
 
-    expect(questions.pendingFor('build')?.question).toBe('First?');
+    expect(questions.pendingFor('build')).toMatchObject({ question: 'First?' });
     questions.answer('build', questions.pendingFor('build')!.id, 'first answer');
     await expect(first).resolves.toBe('first answer');
-    expect(questions.pendingFor('build')?.question).toBe('Second?');
+    expect(questions.pendingFor('build')).toMatchObject({ question: 'Second?' });
     expect(changes).toHaveBeenLastCalledWith('build', expect.objectContaining({ question: 'Second?' }), 'new');
 
     questions.answer('build', questions.pendingFor('build')!.id, 'second answer');
@@ -239,17 +245,17 @@ describe('Questions', () => {
     const single = questions.register({ tab: 'build', kind: 'ask', question: 'Single?' });
     const batch = questions.register(batchRequest());
 
-    expect(questions.pendingFor('build')?.question).toBe('Single?');
+    expect(questions.pendingFor('build')).toMatchObject({ question: 'Single?' });
 
     questions.answer('build', questions.pendingFor('build')!.id, 'single answer');
     await expect(single).resolves.toBe('single answer');
-    expect(questions.pendingFor('build')).toBeUndefined();
-    expect(questions.pendingBatchFor('build')?.questions.map((q) => q.id)).toEqual(['a', 'b']);
+    expect(questions.pendingFor('build')?.kind).toBe('batch');
+    expect(batchFor(questions, 'build').questions.map((q) => q.id)).toEqual(['a', 'b']);
 
     const later = questions.register({ tab: 'build', kind: 'ask', question: 'Later?' });
-    questions.answer('build', questions.pendingBatchFor('build')!.id, { a: 'one', b: 'two' });
+    questions.answer('build', batchFor(questions, 'build').id, { a: 'one', b: 'two' });
     await expect(batch).resolves.toEqual({ a: 'one', b: 'two' });
-    expect(questions.pendingFor('build')?.question).toBe('Later?');
+    expect(questions.pendingFor('build')).toMatchObject({ question: 'Later?' });
 
     questions.answer('build', questions.pendingFor('build')!.id, 'later answer');
     await expect(later).resolves.toBe('later answer');
@@ -258,16 +264,16 @@ describe('Questions', () => {
   it('resolves a complete batch answer and keeps a refused one pending', async () => {
     const questions = new Questions();
     const result = questions.register(batchRequest());
-    const pending = questions.pendingBatchFor('build')!;
+    const pending = batchFor(questions, 'build');
 
     expect(questions.answer('build', pending.id, { a: 'one' })).toBe(false);
     expect(questions.answer('build', pending.id, { a: 'one', b: 'two', extra: 'x' })).toBe(false);
     expect(questions.answer('build', pending.id, 'one')).toBe(false);
-    expect(questions.pendingBatchFor('build')?.id).toBe(pending.id);
+    expect(batchFor(questions, 'build').id).toBe(pending.id);
 
     expect(questions.answer('build', pending.id, { a: 'one', b: 'two' })).toBe(true);
     await expect(result).resolves.toEqual({ a: 'one', b: 'two' });
-    expect(questions.pendingBatchFor('build')).toBeUndefined();
+    expect(questions.pendingFor('build')).toBeUndefined();
   });
 
   it('resolves a batch promise with the exact id-keyed answer record', async () => {
@@ -283,7 +289,7 @@ describe('Questions', () => {
         },
       ],
     });
-    const pending = questions.pendingBatchFor('build')!;
+    const pending = batchFor(questions, 'build');
     const answers = { release: 'stable', sections: ['Intro'] };
 
     expect(questions.answer('build', pending.id, answers)).toBe(true);
@@ -315,28 +321,57 @@ describe('Questions', () => {
     const changes = vi.fn();
     const questions = new Questions(changes);
     void questions.register(batchRequest());
-    const pending = questions.pendingBatchFor('build')!;
+    const pending = batchFor(questions, 'build');
     changes.mockClear();
 
     expect(questions.updateDraft('build', pending.id, 1, { a: 'one' })).toBe(true);
-    const view = questions.pendingBatchFor('build')!;
+    const view = batchFor(questions, 'build');
     expect(view.id).toBe(pending.id);
     expect(view.questions.map((q) => q.id)).toEqual(['a', 'b']);
     expect(view.draft).toEqual({ step: 1, answers: { a: 'one' } });
     expect(changes).toHaveBeenCalledExactlyOnceWith('build', undefined, 'draft');
   });
 
+  it('returns the pending batch with its saved step and answers from pendingFor', () => {
+    const questions = new Questions();
+    void questions.register(batchRequest());
+    const first = batchFor(questions, 'build');
+
+    expect(questions.pendingFor('build')?.kind).toBe('batch');
+    expect(first.questions.map((q) => q.id)).toEqual(['a', 'b']);
+
+    expect(questions.updateDraft('build', first.id, 1, { a: 'one' })).toBe(true);
+    expect(questions.pendingFor('build')).toMatchObject({
+      kind: 'batch',
+      id: first.id,
+      tab: 'build',
+      questions: first.questions,
+      draft: { step: 1, answers: { a: 'one' } },
+    });
+  });
+
+  it('still projects a single question on the same field without batch-only fields', () => {
+    const questions = new Questions();
+    void questions.register({ tab: 'build', kind: 'ask', question: 'What port?' });
+    const pending = questions.pendingFor('build');
+
+    expect(pending).toMatchObject({ id: expect.any(String), tab: 'build', kind: 'ask', question: 'What port?' });
+    expect(pending).not.toHaveProperty('questions');
+    expect(pending).not.toHaveProperty('header');
+    expect(pending).not.toHaveProperty('draft');
+  });
+
   it('ignores a draft with an unknown id, an out-of-range step, or an unknown answer id', () => {
     const changes = vi.fn();
     const questions = new Questions(changes);
     void questions.register(batchRequest());
-    const pending = questions.pendingBatchFor('build')!;
+    const pending = batchFor(questions, 'build');
     changes.mockClear();
 
     expect(questions.updateDraft('build', 'unknown-id', 0, {})).toBe(false);
     expect(questions.updateDraft('build', pending.id, 2, {})).toBe(false);
     expect(questions.updateDraft('build', pending.id, 1, { unknown: 'one' })).toBe(false);
-    expect(questions.pendingBatchFor('build')?.draft).toBeUndefined();
+    expect(batchFor(questions, 'build').draft).toBeUndefined();
     expect(changes).not.toHaveBeenCalled();
   });
 });

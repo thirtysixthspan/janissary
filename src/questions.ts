@@ -43,7 +43,7 @@ export type QuestionChangeReason = 'new' | 'draft';
 
 type ChangeCallback = (
   tab: string,
-  pending: PendingQuestionView | undefined,
+  pending: PendingQuestionView | PendingBatchView | undefined,
   reason?: QuestionChangeReason,
 ) => void;
 
@@ -75,9 +75,10 @@ export class Questions {
     });
   }
 
-  pendingFor(tab: string): PendingQuestionView | undefined {
+  pendingFor(tab: string): PendingQuestionView | PendingBatchView | undefined {
     const entry = this.active.get(tab);
-    if (!entry || entry.kind === 'batch') return undefined;
+    if (!entry) return undefined;
+    if (entry.kind === 'batch') return toPendingBatchView(entry);
     return {
       id: entry.id,
       tab: entry.tab,
@@ -89,12 +90,6 @@ export class Questions {
       defaultOptions: entry.defaultOptions,
       max: entry.max,
     };
-  }
-
-  pendingBatchFor(tab: string): PendingBatchView | undefined {
-    const entry = this.active.get(tab);
-    if (!entry || entry.kind !== 'batch') return undefined;
-    return toPendingBatchView(entry);
   }
 
   updateDraft(tab: string, id: string, step: number, answers: Record<string, string | string[]>): boolean {

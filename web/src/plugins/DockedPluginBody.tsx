@@ -46,7 +46,6 @@ export function DockedPluginBody({
           getPluginTabState={getPluginTabState}
           agentRun={tab.agentRun}
           pendingQuestion={tab.pendingQuestion}
-          pendingBatch={tab.pendingBatch}
         />
       </DockedActionsContext.Provider>
       {isVisible && overlay}

@@ -31,7 +31,7 @@ export function useFocusOnTabSwitch(
   useEffect(() => {
     if (suppressRef?.current) return;
     if (currentRef.current?.hidden || currentRef.current?.dock) return;
-    const pending = currentRef.current?.pendingQuestion ?? currentRef.current?.pendingBatch;
+    const pending = currentRef.current?.pendingQuestion;
     if (pending) {
       if (pending.kind !== 'choose' && pending.kind !== 'pick' && pending.kind !== 'batch') questionPanelRef.current?.focusCancel();
       return;

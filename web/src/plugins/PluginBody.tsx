@@ -122,7 +122,6 @@ export function PluginBody({
   remote,
   agentRun,
   pendingQuestion,
-  pendingBatch,
   dotColor,
   onClose,
   onSplit,
@@ -137,7 +136,6 @@ export function PluginBody({
   remote?: TabView['remote'];
   agentRun?: TabView['agentRun'];
   pendingQuestion?: TabView['pendingQuestion'];
-  pendingBatch?: TabView['pendingBatch'];
   dotColor?: string;
   onClose: (reason?: { terminalExited: string }) => void;
   onSplit?: () => void;
@@ -172,8 +170,8 @@ export function PluginBody({
   return (
     <AppCommandBarTabScope label={label} active={active}>
       {contentForPlugin(plugin, agentRun, host.registry.get(pluginId), capabilities, fail)}
-      {dock !== null && active && (pendingQuestion ?? pendingBatch) && (
-        <QuestionPanel question={pendingQuestion} batch={pendingBatch} client={client} />
+      {dock !== null && active && pendingQuestion && (
+        <QuestionPanel question={pendingQuestion} client={client} />
       )}
     </AppCommandBarTabScope>
   );

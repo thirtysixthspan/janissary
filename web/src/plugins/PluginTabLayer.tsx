@@ -52,7 +52,6 @@ export function PluginTabLayer({
           dotColor={tab.dotColor} remote={tab.remote}
           agentRun={tab.agentRun}
           pendingQuestion={tab.pendingQuestion}
-          pendingBatch={tab.pendingBatch}
           active={isActive} onClose={onClose} onSplit={isVisible ? onSplit : undefined}
           onDirtyHandle={onDirtyHandle}
           getPluginTabState={getPluginTabState}

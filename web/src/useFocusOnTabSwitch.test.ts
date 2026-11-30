@@ -184,7 +184,7 @@ describe('useFocusOnTabSwitch', () => {
     const inputReference = refOf<HTMLTextAreaElement | null>({ focus } as unknown as HTMLTextAreaElement);
     const currentRef = refOf<TabView | undefined>({
       view: 'harness', harness: { ptyId: 'pty-1' },
-      pendingBatch: {
+      pendingQuestion: {
         kind: 'batch', id: 'batch-1', tab: 'release',
         questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' }],
       },

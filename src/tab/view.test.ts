@@ -713,12 +713,13 @@ describe('buildTabView', () => {
     expect(view.pendingQuestion).toEqual(pending);
   });
 
-  it('leaves pendingBatch unset when a single question is pending', () => {
+  it('exposes a single question without batch-only fields', () => {
     const tab = makeTab('agent-1', '#fff');
     const pending = { id: 'question-1', tab: 'agent-1', kind: 'ask' as const, question: 'What port?' };
     const view = buildTabView(tab, { ...defaultContext, pendingQuestion: pending });
-    expect(view.pendingQuestion).toEqual(pending);
-    expect('pendingBatch' in view).toBe(false);
+    expect(view.pendingQuestion).toStrictEqual(pending);
+    expect(view.pendingQuestion).not.toHaveProperty('questions');
+    expect(view.pendingQuestion).not.toHaveProperty('header');
   });
 
   // TabView is a discriminated union: narrowing on `view` must make the matching payload available
@@ -766,22 +767,19 @@ describe('buildTabView', () => {
 // the tab to outlive a reconnect.
 describe('buildTabViews', () => {
   const noAcp = (): undefined => undefined;
-  const noQuestion = (): PendingQuestionView | undefined => undefined;
-  const noBatch = (): PendingBatchView | undefined => undefined;
+  const noQuestion = (): PendingQuestionView | PendingBatchView | undefined => undefined;
   const noWorkspace = (): string | undefined => undefined;
 
   function remoteManagers(overrides: {
     workspaceOf?: (label: string) => string | undefined;
     reconnectingOf?: (label: string) => boolean;
-    pendingFor?: (label: string) => PendingQuestionView | undefined;
-    pendingBatchFor?: (label: string) => PendingBatchView | undefined;
+    pendingFor?: (label: string) => PendingQuestionView | PendingBatchView | undefined;
     provisioning?: (dir: string) => boolean;
   } = {}) {
     return {
       tab: { workingDirOf: () => '/repo' },
       questions: {
         pendingFor: overrides.pendingFor ?? noQuestion,
-        pendingBatchFor: overrides.pendingBatchFor ?? noBatch,
       },
       workspace: { provisioning: overrides.provisioning ?? (() => false) },
       remote: {
@@ -994,31 +992,31 @@ describe('buildTabViews', () => {
 
   it('reads a draft-bearing batch from the question manager into the view', () => {
     const views = build([makeTab('worker', '#fff')], remoteManagers({
-      pendingBatchFor: () => draftBatch,
+      pendingFor: () => draftBatch,
     }));
 
-    expect(views[0]!.pendingBatch).toEqual(draftBatch);
-    expect(views[0]!.pendingBatch?.draft).toEqual({ step: 1, answers: { port: '8080' } });
+    expect(views[0]!.pendingQuestion).toEqual(draftBatch);
+    expect(views[0]!.pendingQuestion).toMatchObject({ draft: { step: 1, answers: { port: '8080' } } });
   });
 
-  it('leaves pendingBatch unset for a tab whose manager has no batch', () => {
+  it('leaves the pending field empty for a tab whose manager has no question or batch', () => {
     const views = build([makeTab('worker', '#fff')], remoteManagers());
 
-    expect('pendingBatch' in views[0]!).toBe(false);
+    expect(views[0]!.pendingQuestion).toBeUndefined();
   });
 
   it('carries the saved batch step and answers in both a full snapshot and a single-tab update', () => {
     const tab = makeTab('worker', '#fff');
     const port = {
       tabs: [tab],
-      managers: remoteManagers({ pendingBatchFor: () => draftBatch }),
+      managers: remoteManagers({ pendingFor: () => draftBatch }),
       shorten: (path: string) => path,
     };
 
     const updated = managerTabView(port, tab.label, sources.connectionsFor, sources.acpLabel, sources.scheduleView);
     const snapshot = managerView(port, sources.connectionsFor, sources.acpLabel, sources.scheduleView);
 
-    expect(updated?.pendingBatch).toEqual(draftBatch);
+    expect(updated?.pendingQuestion).toEqual(draftBatch);
     expect(updated).toStrictEqual(snapshot[0]);
   });
 

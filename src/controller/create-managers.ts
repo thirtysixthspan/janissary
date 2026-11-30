@@ -60,7 +60,7 @@ export function createManagers(managers: Managers, projectDir?: string): void {
   managers.questions = new Questions((label, pending, reason) => {
     messageBus.emit('state', { type: 'dirty' });
     if (reason === 'draft') return;
-    const visible = pending !== undefined || managers.questions.pendingBatchFor(label) !== undefined;
+    const visible = pending !== undefined;
     if (visible && managers.tab.cur().label !== label) {
       managers.tab.markUnreadQuestion(label);
       notify(managers, 'question', label, undefined, { openTab: label });

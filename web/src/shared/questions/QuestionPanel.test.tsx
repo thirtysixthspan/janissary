@@ -917,7 +917,7 @@ describe('QuestionPanel', () => {
 
   it('renders a batch under the title built from the batch tab', () => {
     const { value } = client();
-    render(<QuestionPanel batch={batchView()} client={value} />);
+    render(<QuestionPanel question={batchView()} client={value} />);
 
     expect(screen.getByText('Question from release')).toBeInTheDocument();
     expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
@@ -930,7 +930,7 @@ describe('QuestionPanel', () => {
     globalThis.addEventListener('keydown', globalKeyDown);
     try {
       const { value, send } = client();
-      render(<QuestionPanel batch={batchView()} client={value} />);
+      render(<QuestionPanel question={batchView()} client={value} />);
       const target = screen.getByRole('radio', { name: 'stable' });
       target.focus();
       fireEvent.keyDown(target, { key: 'Escape' });
@@ -953,7 +953,7 @@ describe('QuestionPanel', () => {
     globalThis.addEventListener('keydown', globalKeyDown);
     try {
       const { value, send } = client();
-      render(<QuestionPanel batch={batchView()} client={value} />);
+      render(<QuestionPanel question={batchView()} client={value} />);
       const target = screen.getByRole('radio', { name: 'stable' });
       target.focus();
       fireEvent.keyDown(target, { key: 'Escape', ...eventInit });
@@ -967,7 +967,7 @@ describe('QuestionPanel', () => {
 
   it('seeds the saved step and answers when a remounted panel reads a batch snapshot', async () => {
     const { value, send } = client();
-    const first = render(<QuestionPanel batch={batchView()} client={value} />);
+    const first = render(<QuestionPanel question={batchView()} client={value} />);
     await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
 
@@ -979,7 +979,7 @@ describe('QuestionPanel', () => {
     first.unmount();
 
     const snapshot = batchView({ draft: { step: 1, answers: { release: 'stable' } } });
-    render(<QuestionPanel batch={snapshot} client={value} />);
+    render(<QuestionPanel question={snapshot} client={value} />);
     expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('radio', { name: 'stable' })).toBeChecked();
@@ -995,16 +995,16 @@ describe('QuestionPanel', () => {
       },
     ];
     const { value } = client();
-    const first = render(<QuestionPanel batch={batchView({ questions })} client={value} />);
+    const first = render(<QuestionPanel question={batchView({ questions })} client={value} />);
     await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'unadvanced');
 
     const changedSnapshot = batchView({ questions, draft: { step: 1, answers: {} } });
-    first.rerender(<QuestionPanel batch={changedSnapshot} client={value} />);
+    first.rerender(<QuestionPanel question={changedSnapshot} client={value} />);
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('unadvanced');
 
     first.unmount();
     const remountSnapshot = batchView({ questions, draft: { step: 0, answers: {} } });
-    render(<QuestionPanel batch={remountSnapshot} client={value} />);
+    render(<QuestionPanel question={remountSnapshot} client={value} />);
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('');
   });
 
@@ -1015,7 +1015,7 @@ describe('QuestionPanel', () => {
     };
     render(
       <>
-        <QuestionPanel batch={batchView()} client={value} />
+        <QuestionPanel question={batchView()} client={value} />
         <QuestionPanel question={question} client={value} />
       </>,
     );
