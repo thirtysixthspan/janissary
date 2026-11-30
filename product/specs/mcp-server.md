@@ -24,7 +24,7 @@ Validation runs before a panel opens. Each failure returns an MCP tool error res
 
 - `No tab named "<tab>".` when no open tab has that name.
 - `kind must be "ask", "approve", "choose", or "pick".` for a call with no kind, or for an unknown kind that reaches the shared validator on the relay path.
-- `question must not be empty.` for an empty question, or for a missing one on `ask` and `approve`.
+- `question must not be empty.` for a blank or missing question on `ask` or `approve`, unless the call also carries `defaultOptions` or `max`, which return `Invalid pick question.` instead. A blank or missing question on `choose` or `pick` returns the `choose` or `pick` text listed below.
 - `approve needs at least one option.` for an `approve` with no options.
 - `options must be a list of strings.` for an `approve` whose options hold a non-string.
 - `Invalid choice question.` for a `choose` whose question is blank or missing, whose `options` is not a list of objects with string labels, or whose `defaultOption` is not one of those labels. A bare string option list is schema-valid but invalid for `choose`, while extra keys on an option object are ignored.

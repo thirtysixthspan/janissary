@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Qualify the MCP spec's empty-question refusal bullet to the ask and approve kinds.
-
-Existing Issue: The MCP server spec's empty-question refusal bullet names no kind, so it reads as covering a blank choose question, which the next bullet answers with the choose text. Severity: 2/10
-
-Existing Risk: 3/10 - A reader expects the empty-question text for a blank choose or pick question and writes a client that matches the wrong refusal.
-
-Proposal Risk: 1/10 - A bullet limited to ask and approve matches the schema and validator behavior and leaves choose and pick to their own bullets.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "qualify the MCP spec's empty-question refusal to the ask and approve kinds". In the MCP server spec's refusal list, change the empty-question bullet so it says a blank or missing question on ask or approve returns the empty-question text, and leave the choose and pick bullets naming their own texts. Make a documentation-only change, and verify by reading the MCP question tool module's empty-question assignment, which applies to ask and approve only.
-
-
 * Qualify the description's claim that Next moves focus to the next step's first control.
 
 Existing Issue: The description says Next moves focus to the next step's first control, but the focus rule moves it to Next when the next choose or pick step already has an answer selected. Severity: 2/10
