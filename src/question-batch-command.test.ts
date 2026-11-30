@@ -86,6 +86,33 @@ describe('parseQuestionBatchCommand', () => {
     },
   );
 
+  it.each(['--option', '--max', '--description', '--default'])(
+    'starts the next segment after an approve option labelled %s',
+    (flag) => {
+      expect(parseQuestionCommand(
+        `question batch --id a --header A approve "Q" ${flag} --id b --header B ask "R"`,
+      )).toEqual({
+        kind: 'batch',
+        questions: [
+          { id: 'a', header: 'A', kind: 'approve', question: 'Q', options: [flag] },
+          { id: 'b', header: 'B', kind: 'ask', question: 'R' },
+        ],
+      });
+    },
+  );
+
+  it('keeps an escaped --id prefill inside an ask segment and starts the next segment', () => {
+    expect(parseQuestionCommand(
+      'question batch --id a --header A ask "Q" --default --id --id b --header B ask "R"',
+    )).toEqual({
+      kind: 'batch',
+      questions: [
+        { id: 'a', header: 'A', kind: 'ask', question: 'Q', defaultOption: '--id' },
+        { id: 'b', header: 'B', kind: 'ask', question: 'R' },
+      ],
+    });
+  });
+
   it('parses the same tokens through the pure batch parser', () => {
     expect(parseQuestionBatchCommand([
       'question', 'batch', '--id', 'a', '--header', 'A', 'ask', 'Q',
@@ -160,6 +187,7 @@ describe('parseQuestionBatchCommand', () => {
     'question batch --id a --header A ask "Q" --default',
     'question batch --id a --header A pick "Q" --max 0 x y',
     'question batch --id a --header A ask "Q" --id b --header B choose "R" ""',
+    'question batch --id a --header A ask "Q" --option --id b --header B ask "R"',
   ])('returns the shared usage text for a malformed batch: %s', (command) => {
     expect(parseQuestionCommand(command)).toEqual({ error: QUESTION_USAGE });
   });

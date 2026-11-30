@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep an approve segment's option label spelled as a value flag from swallowing the next question's --id marker in a question batch, so two questions stay two questions.
-
-Existing Issue: The batch splitter in src/question-batch-command.ts arms its value-flag escape for --option, --description, --default, and --max at any segment position from the sixth token on regardless of the segment's kind, so in an approve segment a bare option labelled --option swallows the following unescaped --id and merges two questions into one approve step whose options include the second question's text, while an ask segment with a trailing --option is refused instead of split. Severity: 5/10
-
-Existing Risk: 4/10 - The human sees one wrong approve step with odd options and answers it, and the agent receives an answer to a question it never meant to ask, with no refusal to signal the mistake.
-
-Proposal Risk: 2/10 - The escape then applies only where the kind takes that flag, so approve labels and ask text are read literally and an unescaped --id always starts the next segment; only a choose or pick segment can still carry a literal --id after one of its flags, which the spec already describes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "arm the batch escape only for kinds that take the flag". In src/question-batch-command.ts, in parseQuestionBatchCommand's token loop, arm isFlagValue only when the flag sits at segment index five or later and the segment's kind token (current[3], lowercased) is choose or pick, or is ask with the flag --default; an approve segment never arms it, and the ask --default prefill path in parseSegment is unchanged. Leave parseSegment, validateBatchShape, and QUESTION_VALUE_FLAGS in src/shared/question-single.ts untouched, because the single-question dispatcher reads that shared set. Add cases to src/question-batch-command.test.ts: a batch whose approve segment ends with a bare option labelled --option followed by --id b --header B ask "R" parses as two questions, and an ask segment ending with --option followed by an --id marker still returns the shared usage text. Keep the existing escape cases for choose and pick and the unescaped --id after an escaped label passing unchanged. Extend the batch paragraph of product/specs/agent-questions.md with one sentence saying a flag-shaped approve option does not change where a segment ends.
-
-
 * Correct the pull request description's malformed-batch transcript, which omits the question pick line that the shared usage text prints.
 
 Existing Issue: The Behavior examples transcript for the malformed batch shows four usage lines and omits the question pick grammar line, although the same description calls the output the shared usage text verbatim, How to verify step 6 expects the five-line text, and the anchor cites the five-line QUESTION_USAGE in src/shared/question-single.ts. Severity: 2/10

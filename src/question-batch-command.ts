@@ -23,6 +23,13 @@ function parseSegment(segment: string[]): BatchQuestion | undefined {
   return prefill === undefined ? item : { ...item, defaultOption: prefill };
 }
 
+function armsValueEscape(segment: string[], flag: string): boolean {
+  if (segment.length < 5) return false;
+  const kind = segment[3]?.toLowerCase();
+  if (kind === 'choose' || kind === 'pick') return true;
+  return kind === 'ask' && flag === '--default';
+}
+
 export function parseQuestionBatchCommand(tokens: string[]): ParsedBatchQuestion | { error: string } {
   if (tokens[0]?.toLowerCase() !== 'question' || tokens[1]?.toLowerCase() !== 'batch') {
     return { error: QUESTION_USAGE };
@@ -38,7 +45,7 @@ export function parseQuestionBatchCommand(tokens: string[]): ParsedBatchQuestion
       current.push(token);
     } else if (QUESTION_VALUE_FLAGS.has(lower)) {
       if (current === undefined) return { error: QUESTION_USAGE };
-      isFlagValue = current.length >= 5;
+      isFlagValue = armsValueEscape(current, lower);
       current.push(token);
     } else if (lower === '--id') {
       current = [];
