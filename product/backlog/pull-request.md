@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Re-point the pull request description's question-tool anchors to the current batch refusal and validator declarations.
-
-Existing Issue: The description's anchors for the flat questions array refusal and the mixed-call refusal name lines in the MCP question tool module that no longer hold those declarations, because a later refactor in this pull request shifted them and nothing re-pointed them. Severity: 3/10
-
-Existing Risk: 3/10 - A reader following the anchor lands on unrelated code and cannot confirm the exact refusal text, so the claim looks unverifiable.
-
-Proposal Risk: 1/10 - Current anchors let a reader confirm the refusal and the validator directly, though further line drift will recur until anchors name a symbol.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "re-point the description's question-tool anchors after the MCP refactor". In the description, replace the anchors that name the flat questions array refusal and the mixed-call refusal with path references to the MCP question tool module's batch reader and its exported validator, confirmed by reading that module at HEAD. Keep every other anchor, which already resolves, unchanged. Make no code change. Verify by reading each cited location at HEAD and confirming it holds the named declaration.
-
-
 * Ignore Enter keydown events that belong to an input-method composition in the batch step handler.
 
 Existing Issue: The batch form's Enter handler advances or submits the step on every Enter keydown, including the keydown that commits an input-method composition, while the panel's Escape handler already skips composition events. Severity: 6/10
