@@ -8,6 +8,16 @@ import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import type { JanusClient } from '../ws/ws';
 import { QuestionPanel } from './QuestionPanel';
 import type { QuestionPanelHandle } from '../tab/handles';
+import { useQuestionPanelFit } from './useQuestionPanelFit';
+
+vi.mock('./useQuestionPanelFit', async (importOriginal) => {
+  const actual = await importOriginal<{ useQuestionPanelFit: typeof useQuestionPanelFit }>();
+  return { ...actual, useQuestionPanelFit: vi.fn(actual.useQuestionPanelFit) };
+});
+
+function lastFitKey(): string | undefined {
+  return vi.mocked(useQuestionPanelFit).mock.calls.at(-1)?.[0].questionId;
+}
 
 function client() {
   const send = vi.fn();
@@ -1006,6 +1016,36 @@ describe('QuestionPanel', () => {
     const remountSnapshot = batchView({ questions, draft: { step: 0, answers: {} } });
     render(<QuestionPanel question={remountSnapshot} client={value} />);
     expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('');
+  });
+
+  it('refits the batch panel to each step as Next and Back show it, without a new snapshot', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+    expect(lastFitKey()).toBe('batch-1:0');
+
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    expect(lastFitKey()).toBe('batch-1:1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(lastFitKey()).toBe('batch-1:0');
+  });
+
+  it('fits a batch shown again from its saved draft step, not a step held before another question', async () => {
+    const { value } = client();
+    const between: PendingQuestionView = { id: 'question-between', tab: 'build', kind: 'ask', question: 'Between?' };
+    const { rerender } = render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(lastFitKey()).toBe('batch-1:1');
+
+    rerender(<QuestionPanel question={between} client={value} />);
+    rerender(<QuestionPanel question={batchView({ draft: { step: 0, answers: {} } })} client={value} />);
+
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(lastFitKey()).toBe('batch-1:0');
   });
 
   it('renders a batch and a single question together without changing the single answer path', async () => {

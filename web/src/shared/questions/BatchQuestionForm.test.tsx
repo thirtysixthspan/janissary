@@ -136,6 +136,31 @@ describe('BatchQuestionForm drafts', () => {
     });
   });
 
+  it('reports each step it moves to through onStepChange on Next and Back, not while typing', async () => {
+    const user = userEvent.setup();
+    const onStepChange = vi.fn();
+    const send = vi.fn();
+    const client = { send } as unknown as JanusClient;
+    render(
+      <BatchQuestionForm
+        batch={makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')])}
+        client={client}
+        onCancel={vi.fn()}
+        onStepChange={onStepChange}
+      />,
+    );
+
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'hello');
+    expect(onStepChange).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(onStepChange).toHaveBeenCalledExactlyOnceWith(1);
+
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(onStepChange).toHaveBeenCalledTimes(2);
+    expect(onStepChange).toHaveBeenLastCalledWith(0);
+  });
+
   it('saves a blank ask as an empty string in the draft', async () => {
     const user = userEvent.setup();
     const { send } = renderForm(makeBatch([

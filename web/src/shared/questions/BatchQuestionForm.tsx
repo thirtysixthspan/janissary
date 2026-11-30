@@ -15,6 +15,7 @@ type Properties = {
   batch: PendingBatchView;
   client: JanusClient;
   onCancel: () => void;
+  onStepChange?: (step: number) => void;
 };
 
 type FormState = {
@@ -44,7 +45,7 @@ function hasSelectedAnswer(question: PendingBatchQuestionView, input: StepInput)
   return false;
 }
 
-export function BatchQuestionForm({ batch, client, onCancel }: Properties) {
+export function BatchQuestionForm({ batch, client, onCancel, onStepChange }: Properties) {
   const [state, setState] = useState<FormState>(() => seedState(batch));
   const seededIdRef = useRef(batch.id);
   const formRef = useRef<HTMLFormElement>(null);
@@ -102,6 +103,7 @@ export function BatchQuestionForm({ batch, client, onCancel }: Properties) {
       params: { tab: batch.tab, id: batch.id, step: state.step + direction, answers },
     });
     setState({ ...state, step: state.step + direction, answers });
+    onStepChange?.(state.step + direction);
   };
 
   const submit = () => {
