@@ -23,6 +23,19 @@ export type QuestionArgs = {
   max?: number;
 };
 
+export function questionArguments(args: QuestionArgs): Record<string, unknown> {
+  const { tab, kind, question, options, choices, defaultOption, defaultOptions, max } = args;
+  return {
+    tab,
+    kind,
+    question,
+    ...((choices ?? options) !== undefined && { options: choices ?? options }),
+    ...(defaultOption !== undefined && { defaultOption }),
+    ...(defaultOptions !== undefined && { defaultOptions }),
+    ...(max !== undefined && { max }),
+  };
+}
+
 function isStringList(value: unknown[]): value is string[] {
   return value.every((item) => typeof item === 'string');
 }
