@@ -29,6 +29,7 @@ Open an answer panel for a free-text question, a one-click approval, a single ch
 - `question choose "Choose a release" --default stable stable --description "Stable release" beta` opens a single-select panel with stable selected.
 - `question pick "Choose chapters" --max 2 --default intro intro --description "Introduction" conclusion --description "Conclusion"` opens a multi-select checkbox panel with intro checked and a cap of two.
 - `question batch --id release --header Release choose "Release?" stable beta --id notes --header Notes ask "Notes?"` opens a two-step panel and returns one JSON object keyed by the two ids.
+- `question batch --id release --header Release choose "Release?" stable beta --id notes --header Notes ask "Notes?" --default "Draft notes"` opens a two-step panel, and the `--default` text prefills the `notes` step's text field, which is submitted unless you change it.
 
 An agent uses these commands from a final fenced block whose info string is `janissary`: exactly one `question` command in the block opens the panel, while a bare final line is prose that ends the turn and zero or more than one command in the block draws the shared correction.
 

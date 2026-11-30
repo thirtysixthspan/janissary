@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Document the typed batch ask prefill in the question help page.
-
-Existing Issue: The in-app question help never shows the ask segment's typed prefill option inside a batch, though the agent-questions spec and the batch command parser both support it. Severity: 3/10
-
-Existing Risk: 3/10 - A user cannot discover that a typed batch step can start with prefilled text, so the feature goes unused and typed batches are retyped in full each time.
-
-Proposal Risk: 1/10 - The help page then shows the option with its parsing rule, so readers meet the feature where they look.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "document the typed batch ask --default prefill in the question help page". In the question help page's batch section, add one example that places the ask prefill option directly after a batch ask question, followed by one sentence saying the text prefills that step's field and is submitted unless changed. Check the example against the batch command parser's ask branch, which reads the prefill only when the flag directly follows the question. Keep the existing syntax and MCP text unchanged, and leave the command inventory unchanged.
-
-
 * Qualify the MCP spec's empty-question refusal bullet to the ask and approve kinds.
 
 Existing Issue: The MCP server spec's empty-question refusal bullet names no kind, so it reads as covering a blank choose question, which the next bullet answers with the choose text. Severity: 2/10
