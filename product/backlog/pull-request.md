@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's test-name citation for the advertised questions schema so it names a test that exists.
-
-Existing Issue: The What section cites a test titled "advertises a concrete type and description for questions" in src/mcp/tools.test.ts, but no test has that title, and the nearest test, titled "advertises an array branch and description for questions", is the one that pins the schema. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer who searches for the cited test finds nothing and cannot confirm the advertised schema contract that the description relies on.
-
-Proposal Risk: 1/10 - Once the citation names the real test, the contract can be checked directly, and the test's own assertions do not change.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "correct the description's test-name citation for the advertised questions schema". In the description's What section, replace the cited title with the actual title of the test in src/mcp/tools.test.ts that asserts the questions array branch and its description, leaving the rest of that sentence and every other citation unchanged. Verify the title by reading the test file. Do not edit the test or the schema.
-
-
 * Correct the description's How to verify citation for the pick-value array shape so it names a test that pins that shape.
 
 Existing Issue: The Happy paths step 3 Expect line says a pick value comes back as a JSON array and cites the batch executor test "registers a batch on the resolved tab and returns compact JSON object text", whose batch holds only a choose item and an ask item, so the cited test does not show the pick shape. Severity: 3/10
