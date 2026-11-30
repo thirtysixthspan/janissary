@@ -81,15 +81,14 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
     >
       <ModalDialog dialogRef={dialogRef} title={`Question from ${question.tab}`} modal={false} className="question-panel">
         {question.kind === 'batch' ? (
-          <div className="question-panel-content" onKeyDown={onContentKeyDown}>
-            <BatchQuestionForm
-              key={question.id}
-              batch={question}
-              client={client}
-              onCancel={cancelBatch}
-              onStepChange={(step) => setReportedStep({ batchId: question.id, step })}
-            />
-          </div>
+          <BatchQuestionForm
+            key={question.id}
+            batch={question}
+            client={client}
+            onCancel={cancelBatch}
+            onStepChange={(step) => setReportedStep({ batchId: question.id, step })}
+            onKeyDown={onContentKeyDown}
+          />
         ) : question.kind === 'choose' ? (
           <ChoiceQuestionForm
             key={question.id}

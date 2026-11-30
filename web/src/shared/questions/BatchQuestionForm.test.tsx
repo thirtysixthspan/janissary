@@ -296,6 +296,23 @@ describe('BatchQuestionForm keyboard and focus', () => {
     }]);
   });
 
+  it('passes each keydown inside the form to onKeyDown, Escape included', () => {
+    const onKeyDown = vi.fn();
+    const client = { send: vi.fn() } as unknown as JanusClient;
+    render(
+      <BatchQuestionForm
+        batch={makeBatch([makeStep('a', 'approve', { options: ['Yes', 'No'] })])}
+        client={client}
+        onCancel={vi.fn()}
+        onKeyDown={onKeyDown}
+      />,
+    );
+
+    fireEvent.keyDown(screen.getByRole('radio', { name: 'Yes' }), { key: 'Escape' });
+
+    expect(onKeyDown).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'Escape' }));
+  });
+
   it('wraps Tab and Shift+Tab through the step and the enabled footer controls', async () => {
     const user = userEvent.setup();
     renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));

@@ -16,6 +16,7 @@ type Properties = {
   client: JanusClient;
   onCancel: () => void;
   onStepChange?: (step: number) => void;
+  onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 };
 
 type FormState = {
@@ -45,7 +46,7 @@ function hasSelectedAnswer(question: PendingBatchQuestionView, input: StepInput)
   return false;
 }
 
-export function BatchQuestionForm({ batch, client, onCancel, onStepChange }: Properties) {
+export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKeyDown }: Properties) {
   const [state, setState] = useState<FormState>(() => seedState(batch));
   const seededIdRef = useRef(batch.id);
   const formRef = useRef<HTMLFormElement>(null);
@@ -126,6 +127,7 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange }: Pro
   };
 
   const onFormKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
+    onKeyDown?.(event);
     if (event.key !== 'Tab') return;
     const form = formRef.current;
     if (!form) return;

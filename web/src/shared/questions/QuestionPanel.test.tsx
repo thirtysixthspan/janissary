@@ -935,6 +935,21 @@ describe('QuestionPanel', () => {
     expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
   });
 
+  it('renders a batch as one question-panel-content form that takes the Escape cancel', () => {
+    const { value, send } = client();
+    const { container } = render(<QuestionPanel question={batchView()} client={value} />);
+
+    const contents = container.querySelectorAll('.question-panel-content');
+    expect(contents).toHaveLength(1);
+    expect(contents[0]).toBeInstanceOf(HTMLFormElement);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'release', id: 'batch-1', answer: null },
+    });
+  });
+
   it('Escape sends one cancel answer addressed to the batch tab and id', () => {
     const globalKeyDown = vi.fn();
     globalThis.addEventListener('keydown', globalKeyDown);
