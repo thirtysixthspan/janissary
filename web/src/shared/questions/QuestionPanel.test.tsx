@@ -1063,6 +1063,20 @@ describe('QuestionPanel', () => {
     expect(lastFitKey()).toBe('batch-1:0');
   });
 
+  it('seeds a different batch from its own draft when it replaces the one shown', async () => {
+    const { value } = client();
+    const { rerender } = render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+
+    rerender(<QuestionPanel question={batchView({ id: 'batch-2', draft: { step: 0, answers: {} } })} client={value} />);
+
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'stable' })).not.toBeChecked();
+    expect(lastFitKey()).toBe('batch-2:0');
+  });
+
   it('renders a batch and a single question together without changing the single answer path', async () => {
     const { value, send } = client();
     const question: PendingQuestionView = {

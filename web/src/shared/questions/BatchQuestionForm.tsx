@@ -48,7 +48,6 @@ function hasSelectedAnswer(question: PendingBatchQuestionView, input: StepInput)
 
 export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKeyDown }: Properties) {
   const [state, setState] = useState<FormState>(() => seedState(batch));
-  const seededIdRef = useRef(batch.id);
   const formRef = useRef<HTMLFormElement>(null);
   const advanceRef = useRef<HTMLButtonElement>(null);
   const customFieldRef = useRef<HTMLInputElement>(null);
@@ -61,12 +60,6 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
   const isLast = state.step === batch.questions.length - 1;
   const hasSelection = question ? hasSelectedAnswer(question, input) : false;
   const stepKey = question ? `${batch.id}:${question.id}` : '';
-
-  useEffect(() => {
-    if (seededIdRef.current === batch.id) return;
-    seededIdRef.current = batch.id;
-    setState(seedState(batch));
-  }, [batch]);
 
   useEffect(() => {
     if (!question || focusedForRef.current === stepKey) return;

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove the unreachable batch-id reseed effect from the batch form and rely on the panel key.
-
-Existing Issue: The batch form's effect that reseeds state when the batch id changes can never run its body, because the panel keys the form by the question id so each batch id mounts a new form, and the effect is dead code the diff adds. Severity: 3/10
-
-Existing Risk: 3/10 - A maintainer reads the effect as the reset mechanism and later removes the key or changes it, expecting the effect to reseed, and stale step or answers survive into the next batch.
-
-Proposal Risk: 1/10 - Deleting the effect leaves one reseed mechanism, the keyed mount, and the remount tests keep pinning it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "remove the unreachable reseed effect and its seeded-id ref from the batch form". In the batch form module, delete the effect and the ref that exists only for it, keeping the mount-time seed from the draft. Add a short comment at the question panel's keyed batch render naming the key as the reseed mechanism. Confirm no other code reads the ref. The existing seed-on-mount and remount tests in the batch form and question panel test modules must keep passing unchanged, since the key already remounts the form per batch id.
-
-
 * Share the batch steps' choose and pick input guards with the batch form instead of re-deriving them.
 
 Existing Issue: The batch form's selected-answer helper re-derives the choose and pick input shape checks inline while the batch steps module keeps equivalent guards private, so the shape of each step input is known in two places. Severity: 3/10

@@ -80,6 +80,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
       style={{ gridColumn: pane === 'right' ? 2 : 1, gridRow: 2, pointerEvents: 'none' }}
     >
       <ModalDialog dialogRef={dialogRef} title={`Question from ${question.tab}`} modal={false} className="question-panel">
+        {/* The key remounts the batch form for each batch id, so a different batch starts from its own saved draft. */}
         {question.kind === 'batch' ? (
           <BatchQuestionForm
             key={question.id}
