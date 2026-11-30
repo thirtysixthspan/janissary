@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Stop a Back or Next from sending an over-cap pick step in the saved draft, so the server does not refuse the whole draft update and the stored progress stays current.
-
-Existing Issue: The batch form's advance function sends the current step's pick answer in the draft whenever stepAnswer returns a list, even when more labels are checked than the step's max allows, so the server's validateBatchDraft refuses the entire update and the answers saved before it stay stale, although the plan's design decision that an invalid step is left out of the draft says a draft never carries a value the server would refuse. Severity: 5/10
-
-Existing Risk: 4/10 - Every later Next or Back resends the over-cap answer inside the whole answers record, so every draft update is refused until the human returns to that step and unchecks it, and any tab switch or page reload in between restores an older step with its answers lost.
-
-Proposal Risk: 2/10 - The over-cap selection can still be checked on screen, but Next and Submit stay disabled for it and the draft no longer carries it, so the stored progress matches what the human can actually submit.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "omit an over-cap pick step from the saved draft". In web/src/shared/questions/BatchQuestionForm.tsx, make advance compute its answer as undefined whenever isStepSubmitEnabled(question, input) is false, not only when stepAnswer returns undefined, so an over-cap pick is omitted by the same branch that already removes an emptied step's id from state.answers; keep stepAnswer for every other case so a blank ask and an empty pick list are still sent. Add a test to web/src/shared/questions/BatchQuestionForm.test.tsx that mounts a pick step with max 1 from a draft, checks two labels, presses Back, and expects the updateQuestionDraft params to omit that step's id while keeping earlier answers; add a second assertion that an unchecked pick step is still sent as an empty list. Keep the existing tests "sends one draft on Next and one on Back, none while typing" and "saves a blank ask as an empty string in the draft" passing unchanged. Leave web/src/shared/questions/batch-steps.ts and the server validator unchanged.
-
-
 * Keep an approve segment's option label spelled as a value flag from swallowing the next question's --id marker in a question batch, so two questions stay two questions.
 
 Existing Issue: The batch splitter in src/question-batch-command.ts arms its value-flag escape for --option, --description, --default, and --max at any segment position from the sixth token on regardless of the segment's kind, so in an approve segment a bare option labelled --option swallows the following unescaped --id and merges two questions into one approve step whose options include the second question's text, while an ask segment with a trailing --option is refused instead of split. Severity: 5/10

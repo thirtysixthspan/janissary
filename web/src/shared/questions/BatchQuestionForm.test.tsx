@@ -212,6 +212,61 @@ describe('BatchQuestionForm drafts', () => {
       params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
     });
   });
+
+  it('omits a pick step over its cap from the draft on Back', async () => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch(
+      [
+        makeStep('x', 'ask'),
+        makeStep('p', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
+        makeStep('d', 'ask'),
+      ],
+      { step: 1, answers: { x: 'hi' } },
+    ));
+
+    await user.click(screen.getByRole('checkbox', { name: 'One' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Two' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(send).toHaveBeenLastCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
+    });
+  });
+
+  it('sends a pick step at its cap in the draft on Back', async () => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch(
+      [
+        makeStep('x', 'ask'),
+        makeStep('p', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
+        makeStep('d', 'ask'),
+      ],
+      { step: 1, answers: { x: 'hi' } },
+    ));
+
+    await user.click(screen.getByRole('checkbox', { name: 'One' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(send).toHaveBeenLastCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi', p: ['One'] } },
+    });
+  });
+
+  it('sends an unchecked pick step as an empty list in the draft', async () => {
+    const user = userEvent.setup();
+    const { send } = renderForm(makeBatch([
+      makeStep('x', 'ask'),
+      makeStep('p', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
+      makeStep('d', 'ask'),
+    ]));
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(send).toHaveBeenLastCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'build', id: 'batch-1', step: 2, answers: { x: '', p: [] } },
+    });
+  });
 });
 
 describe('BatchQuestionForm submit', () => {
