@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { validateQuestionArgs } from './question-tool.js';
 import { questionInputSchema, TOOLS } from './tools.js';
 
 type SchemaProperty = {
@@ -11,7 +12,7 @@ type SchemaProperty = {
 };
 
 type QuestionSchema = {
-  properties: Record<'tab' | 'kind' | 'question' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
+  properties: Record<'tab' | 'kind' | 'question' | 'questions' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
 };
 
 const advertised = (): QuestionSchema => z.toJSONSchema(questionInputSchema) as QuestionSchema;
@@ -71,5 +72,24 @@ describe('question tool contract', () => {
 
   it.each(EXAMPLES)('accepts a documented example through the advertised schema', (example) => {
     expect(() => questionInputSchema.parse(JSON.parse(example) as Record<string, unknown>)).not.toThrow();
+  });
+
+  it('advertises a concrete type and description for questions', () => {
+    const property = advertised().properties.questions;
+    expect(property.type ?? property.anyOf).toBe('array');
+    expect(property.description).toBeTruthy();
+  });
+
+  it('accepts a batch call carrying tab and questions without kind or question', () => {
+    const questions = [{ id: 'release', header: 'Release', kind: 'ask', question: 'Which channel?' }];
+    expect(questionInputSchema.parse({ tab: 'build', questions })).toEqual({ tab: 'build', questions });
+  });
+
+  it('parses a call with no kind, question, or questions and refuses it in the validator', () => {
+    const parsed = questionInputSchema.parse({ tab: 'build' });
+    expect(parsed).toEqual({ tab: 'build' });
+    expect(validateQuestionArgs(parsed)).toEqual({
+      error: 'kind must be "ask", "approve", "choose", or "pick".',
+    });
   });
 });
