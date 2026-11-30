@@ -4,17 +4,8 @@ import type { ParsedBatchQuestion } from './question-batch-command.js';
 import { parseQuestionBatchCommand } from './question-batch-command.js';
 import type { Questions } from './questions.js';
 import { formatQuestionAnswer } from './shared/question-choice.js';
-import {
-  dispatchQuestionTokens as dispatchSingleQuestionTokens,
-  QUESTION_USAGE as singleQuestionUsage,
-  type ParsedSingleQuestion as SingleParsedQuestion,
-} from './shared/question-single.js';
-
-// eslint-disable-next-line unicorn/prefer-export-from -- no-restricted-syntax forbids re-exports here; keep the existing import path by assignment
-export const QUESTION_USAGE = singleQuestionUsage;
-// eslint-disable-next-line unicorn/prefer-export-from -- no-restricted-syntax forbids re-exports here; keep the existing import path by assignment
-export const dispatchQuestionTokens = dispatchSingleQuestionTokens;
-export type ParsedSingleQuestion = SingleParsedQuestion;
+import type { ParsedSingleQuestion } from './shared/question-single.js';
+import { dispatchQuestionTokens, QUESTION_USAGE } from './shared/question-single.js';
 
 type ParsedQuestionCommand = ParsedSingleQuestion | ParsedBatchQuestion;
 

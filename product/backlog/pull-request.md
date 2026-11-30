@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove the technical debt of the command module's re-export aliases and the lint suppressions that keep them alive.
-
-Existing Issue: The question command module re-exports QUESTION_USAGE, dispatchQuestionTokens, and ParsedSingleQuestion from the new question-single module by constant assignment, with two eslint-disable comments that silence the rule against re-exports, so the importers never move to the defining module that the imports guideline requires in the same change. Severity: 3/10
-
-Existing Risk: 3/10 - The command module becomes a second public path for the same symbols, the guideline's enforced rule is defeated by suppression, and later callers keep copying the shortcut.
-
-Proposal Risk: 1/10 - One defining module serves every importer and the rule stays enforced without a suppression.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "import the question-single symbols from their defining module and delete the command module's aliases". Repoint the importers of QUESTION_USAGE that reach it through the command module: src/question-command.test.ts, src/question-batch-command.test.ts, web/src/shared/transcript/markdown.test.ts (which imports it through the shared alias of the command module), and src/shared/question-single.test.ts (which imports the command entry as entryUsage). In the command module, import QUESTION_USAGE and dispatchQuestionTokens from the question-single module, delete the two aliased exports, their eslint-disable comments, and the ParsedSingleQuestion alias, and use the imported names. Replace the parity test named is the same string the command entry exposes in the question-single test with a check that the usage text it asserts is the neutral module's own, or delete it, since a single definition makes parity trivially true. Run $janissary/scripts/run.mjs check-diff.
-
-
 * Remove the technical debt of a duplicated optional-field mapping that the batch serializer adds to the MCP question tool.
 
 Existing Issue: The MCP question tool builds a single question's wire arguments in questionArguments and, through the new batchArguments, repeats the same optional-field mapping for each batch item, so a field added to one serializer can be missed in the other. Severity: 2/10

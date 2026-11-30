@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseQuestionCommand, QUESTION_USAGE as entryUsage } from '../question-command.js';
+import { parseQuestionCommand } from '../question-command.js';
 import { dispatchQuestionTokens, QUESTION_USAGE } from './question-single.js';
 
 describe('dispatchQuestionTokens', () => {
@@ -20,7 +20,7 @@ describe('dispatchQuestionTokens', () => {
 });
 
 describe('QUESTION_USAGE', () => {
-  it('is the same string the command entry exposes', () => {
-    expect(QUESTION_USAGE).toBe(entryUsage);
+  it('is owned by this module and opens with the single-question grammar', () => {
+    expect(QUESTION_USAGE.split('\n', 1)[0]).toBe('Usage: question ask "<question>"');
   });
 });

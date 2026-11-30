@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { parseQuestionBatchCommand } from './question-batch-command.js';
-import { parseQuestionCommand, QUESTION_USAGE, runQuestionCommand } from './question-command.js';
+import { parseQuestionCommand, runQuestionCommand } from './question-command.js';
 import type { Questions } from './questions.js';
+import { QUESTION_USAGE } from './shared/question-single.js';
 
 describe('parseQuestionBatchCommand', () => {
   it('parses the two-segment example through the command parser', () => {
