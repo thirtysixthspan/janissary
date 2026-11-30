@@ -41,6 +41,7 @@ None found. Every existing single-question statement in the spec and help pages 
 
 1. In `product/specs/agent-questions.md`, add the batch grammar, the appended usage line, the MCP `questions` item fields and refusal, the step panel's one-at-a-time flow with Back/Next/Submit, focus and draft lifetime, the compact JSON object answer keyed by ids, and the one-notification-per-batch rule. Keep the exact strings verbatim and leave the single-question sections accurate. Build command: `$janissary/scripts/run.mjs check-diff`.
 2. In `help/question.md`, add the batch usage line, a use case, an example, the MCP field list, and the `Invalid question batch.` refusal. In `help/commands.md`, insert the `question batch` row in alphabetical position per the decision above. Build command: `$janissary/scripts/run.mjs check-diff`; the command-table order test must pass.
+3. In `product/specs/mcp-server.md`, revise the paragraph describing what the MCP layer validates so it says `kind` and `question` are optional when `questions` is supplied and that `questions` is a list of flat items. Added by orchestrator override: a declined review finding assigned this stale-contract correction to this subplan, and the file is not otherwise named in the plan. No other schema-shape sentence or refusal text changes. Build command: `$janissary/scripts/run.mjs check-diff`.
 
 ## UI design
 
