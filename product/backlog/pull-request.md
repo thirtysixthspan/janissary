@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's malformed-batch transcript, which omits the question pick line that the shared usage text prints.
-
-Existing Issue: The Behavior examples transcript for the malformed batch shows four usage lines and omits the question pick grammar line, although the same description calls the output the shared usage text verbatim, How to verify step 6 expects the five-line text, and the anchor cites the five-line QUESTION_USAGE in src/shared/question-single.ts. Severity: 2/10
-
-Existing Risk: 3/10 - A reader who compares the transcript with the usage text finds a line missing and may conclude the pick form is undocumented in the shared usage, or stop trusting the other examples.
-
-Proposal Risk: 1/10 - With the transcript matching the printed text, a reader can compare the two directly and what remains is the ordinary risk that a usage text changes later.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "add the question pick line to the malformed-batch usage transcript in the description". Read the pull request body with gh pr view 2279 --json body, insert the line starting with question pick and its grammar between the question choose and question batch lines of the malformed-batch transcript under Behavior examples, copying the text of QUESTION_USAGE in src/shared/question-single.ts exactly, and change no other line; write the body back with gh pr edit 2279 using a body file in the scratch directory. Verify by comparing the transcript with lines 5 to 11 of that module.
-
-
 * Correct the pull request description's cancellation verification step so a verifier can perform it on a centre tab.
 
 Existing Issue: How to verify step 10 says to open a batch on a background tab and press Cancel in its panel, but the spec says a centre tab's question or batch appears only on its own tab, so no panel with a Cancel button exists on the background tab to press and the step cannot be performed as written. Severity: 2/10
