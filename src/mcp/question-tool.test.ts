@@ -300,6 +300,35 @@ describe('validateQuestionArgs', () => {
     });
   });
 
+  it('carries every optional field of a batch pick and choose item onto the validated item', () => {
+    expect(validateQuestionArgs({
+      tab: 'build',
+      questions: [
+        {
+          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          options: [{ label: 'Intro', description: 'Start here' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
+        },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          options: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Beta',
+        },
+      ],
+    })).toEqual({
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        {
+          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          choices: [{ label: 'Intro', description: 'Start here' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
+        },
+        {
+          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          choices: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Beta',
+        },
+      ],
+    });
+  });
+
   it('returns the exact unknown-kind text for a single call missing kind', () => {
     expect(validateQuestionArgs({ tab: 'build', question: 'Deploy?' })).toEqual({
       error: QUESTION_ERROR.invalidKind,

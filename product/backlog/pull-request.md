@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Build the MCP batch item's optional fields from one shared mapping instead of a hand-copied list.
-
-Existing Issue: The MCP batch item reader copies the five optional question fields one by one rather than reusing the optional-field helper the serializers share, so a field added to the validator is silently dropped from batch items, and the ask prefill check sits outside the shared validator. Severity: 3/10
-
-Existing Risk: 3/10 - A future optional field added to the single-question validator reaches single calls but is silently dropped from batch items, and the failure shows up only when a batch caller notices the missing field.
-
-Proposal Risk: 1/10 - One mapping used by the reader and the serializers means a new field is added in one place, and a test on the round trip catches a drop.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "build batch item optional fields from one shared mapping in the MCP question tool". In the MCP question tool module, have the batch item reader take the optional fields from the validator's result through a helper shared with the serializers, and move the ask prefill type check into the validator path only if single-call results stay unchanged. Keep every refusal text and result unchanged. Add a case to the MCP question tool test module that a batch pick item's max and defaultOptions and a batch choose item's choices and defaultOption reach the registered item. Verify that the existing batch accept, ask prefill, and non-string prefill refusal tests still pass unchanged.
-
-
 * Correct the pending batch view's comment that says validation lands later.
 
 Existing Issue: A comment on the pending batch view's question list says validation lands later, although both batch entry points already run the shared batch shape check before registering. Severity: 2/10

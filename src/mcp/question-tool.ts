@@ -29,16 +29,24 @@ type SingleQuestionArgs = {
 
 export type QuestionArgs = SingleQuestionArgs | BatchQuestionRequest;
 
-type OptionalQuestionFields = Pick<BatchQuestion, 'options' | 'choices' | 'defaultOption' | 'defaultOptions' | 'max'>;
+const OPTIONAL_QUESTION_FIELDS = ['options', 'choices', 'defaultOption', 'defaultOptions', 'max'] as const;
+
+type OptionalQuestionFields = Pick<BatchQuestion, (typeof OPTIONAL_QUESTION_FIELDS)[number]>;
+
+function optionalFieldsOf(source: OptionalQuestionFields): OptionalQuestionFields {
+  const copy: OptionalQuestionFields = {};
+  for (const key of OPTIONAL_QUESTION_FIELDS) {
+    if (source[key] !== undefined) Object.assign(copy, { [key]: source[key] });
+  }
+  return copy;
+}
 
 function optionalQuestionFields(fields: OptionalQuestionFields): Record<string, unknown> {
-  const { options, choices, defaultOption, defaultOptions, max } = fields;
+  const { options, choices, ...rest } = optionalFieldsOf(fields);
   const listed = choices ?? options;
   return {
     ...(listed !== undefined && { options: listed }),
-    ...(defaultOption !== undefined && { defaultOption }),
-    ...(defaultOptions !== undefined && { defaultOptions }),
-    ...(max !== undefined && { max }),
+    ...rest,
   };
 }
 
@@ -113,11 +121,7 @@ function readBatchItem(value: unknown, tab: unknown): BatchQuestion | undefined 
     header,
     kind: single.kind,
     question: single.question,
-    ...(single.options !== undefined && { options: single.options }),
-    ...(single.choices !== undefined && { choices: single.choices }),
-    ...(single.defaultOption !== undefined && { defaultOption: single.defaultOption }),
-    ...(single.defaultOptions !== undefined && { defaultOptions: single.defaultOptions }),
-    ...(single.max !== undefined && { max: single.max }),
+    ...optionalFieldsOf(single),
   };
   if (single.kind === 'ask' && defaultOption !== undefined) {
     if (typeof defaultOption !== 'string') return undefined;
