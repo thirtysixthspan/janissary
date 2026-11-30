@@ -11,6 +11,19 @@ function item(id: string, header: string, overrides: Partial<BatchQuestion> = {}
   return { id, header, kind: 'ask', question: `${id}?`, ...overrides };
 }
 
+// Builds the answer record the way the client assembly does: a null-prototype object filled by assignment.
+function nullPrototypeRecord(entries: [string, string][]): Record<string, string | string[]> {
+  const record = Object.create(null) as Record<string, string | string[]>;
+  for (const [id, answer] of entries) record[id] = answer;
+  return record;
+}
+
+// The server receives the record as parsed JSON, an ordinary object with its own keys.
+function overTheWire(record: Record<string, string | string[]>): Record<string, string | string[]> {
+  // eslint-disable-next-line unicorn/prefer-structured-clone -- the wire is JSON; structuredClone would skip the serialized form
+  return JSON.parse(JSON.stringify(record)) as Record<string, string | string[]>;
+}
+
 const mixedBatch: BatchQuestion[] = [
   item('a', 'Ask', { defaultOption: 'Prefill' }),
   item('b', 'Approve', { kind: 'approve', options: ['Yes', 'No'], defaultOption: 'Yes' }),
@@ -78,14 +91,26 @@ describe('validateBatchAnswer', () => {
     expect(validateBatchAnswer(mixedBatch, complete)).toBe(true);
   });
 
-  it('accepts a prototype-shaped id held as an own key and refuses it when missing', () => {
+  it('accepts a prototype-shaped id held as an own key after a JSON round trip', () => {
     const items = [item('__proto__', 'Proto'), item('note', 'Note')];
-    const answers: Record<string, string | string[]> = Object.fromEntries([
-      ['__proto__', 'typed'],
-      ['note', 'memo'],
-    ]);
+    const answers = overTheWire(nullPrototypeRecord([['__proto__', 'typed'], ['note', 'memo']]));
+    expect(Object.entries(answers)).toEqual([['__proto__', 'typed'], ['note', 'memo']]);
     expect(validateBatchAnswer(items, answers)).toBe(true);
-    expect(validateBatchAnswer(items, { note: 'memo' })).toBe(false);
+  });
+
+  it('refuses a round tripped record missing its prototype-shaped id', () => {
+    const items = [item('__proto__', 'Proto'), item('note', 'Note')];
+    expect(validateBatchAnswer(items, overTheWire(nullPrototypeRecord([['note', 'memo']])))).toBe(false);
+  });
+
+  it('accepts constructor and toString ids as own keys and refuses either when only inherited', () => {
+    const items = [item('__proto__', 'Proto'), item('constructor', 'Ctor'), item('toString', 'Str'), item('note', 'Note')];
+    const complete = nullPrototypeRecord([['__proto__', 'a'], ['constructor', 'b'], ['toString', 'c'], ['note', 'd']]);
+    expect(validateBatchAnswer(items, overTheWire(complete))).toBe(true);
+    const missingToString = nullPrototypeRecord([['__proto__', 'a'], ['constructor', 'b'], ['note', 'd'], ['extra', 'e']]);
+    expect(validateBatchAnswer(items, overTheWire(missingToString))).toBe(false);
+    const missingConstructor = nullPrototypeRecord([['__proto__', 'a'], ['toString', 'c'], ['note', 'd'], ['extra', 'e']]);
+    expect(validateBatchAnswer(items, overTheWire(missingConstructor))).toBe(false);
   });
 
   it('refuses a record missing an id', () => {

@@ -35,6 +35,11 @@ function selection(labels: string[] = [], customText = ''): PickSelectionState {
   return { checked: labels, customText, customChecked: customText !== '' };
 }
 
+function overTheWire(record: Record<string, string | string[]>): Record<string, string | string[]> {
+  // eslint-disable-next-line unicorn/prefer-structured-clone -- the wire is JSON; structuredClone would skip the serialized form
+  return JSON.parse(JSON.stringify(record)) as Record<string, string | string[]>;
+}
+
 describe('isStepSubmitEnabled', () => {
   it('treats a blank ask answer as valid', () => {
     expect(isStepSubmitEnabled(askStep(), '')).toBe(true);
@@ -85,6 +90,15 @@ describe('assembleBatchAnswer', () => {
     expect(Object.hasOwn(record, '__proto__')).toBe(true);
     expect(Object.keys(record)).toEqual(['__proto__', 'notes']);
     expect(JSON.stringify(record)).toBe('{"__proto__":"typed","notes":"memo"}');
+    expect(Object.entries(overTheWire(record))).toEqual([['__proto__', 'typed'], ['notes', 'memo']]);
+  });
+
+  it('carries constructor and toString ids as own keys through a JSON round trip', () => {
+    const record = assembleBatchAnswer(
+      [askStep('__proto__'), askStep('constructor'), askStep('toString')],
+      ['a', 'b', 'c'],
+    );
+    expect(Object.entries(overTheWire(record))).toEqual([['__proto__', 'a'], ['constructor', 'b'], ['toString', 'c']]);
   });
 });
 

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the prototype-key tests use a null-prototype answer record and a JSON round trip.
-
-Existing Issue: The prototype-key tests for the batch validator and the batch steps module build ordinary-prototype records and check only the serialized string, so they do not exercise the null-prototype record and the JSON round trip that the repair plan names. Severity: 3/10
-
-Existing Risk: 3/10 - A later change that returns the answer through a path that drops or rewrites an own __proto__ key on a null-prototype record would still pass both tests.
-
-Proposal Risk: 1/10 - Testing the named record shape and round trip pins the validator and the step assembly on the same input a caller sends.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "make the prototype-key tests use a null-prototype record and a JSON round trip". In the batch validator's test module, build the answer record with a null prototype and an own __proto__ key instead of Object.fromEntries, and keep its existing acceptance and refusal assertions. In the batch steps test module of the shared questions feature, after JSON.stringify, parse the output and assert the parsed object owns __proto__ with the same value as before. Make a test-only change with no production code changes. Verify by reading both test modules after the change and confirming each named construction and round trip is present.
-
-
 * Remove the unreachable batch-id reseed effect from the batch form and rely on the panel key.
 
 Existing Issue: The batch form's effect that reseeds state when the batch id changes can never run its body, because the panel keys the form by the question id so each batch id mounts a new form, and the effect is dead code the diff adds. Severity: 3/10
