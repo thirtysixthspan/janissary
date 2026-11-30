@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the documentation debt by documenting the MCP questions batch in the in-app help and correcting the spec's stale required-field claim
-
-Existing Issue: The commit adds a `questions` batch form, an `Invalid question batch.` refusal, and optional `kind`/`question` to the advertised MCP contract, but `help/question.md`'s **MCP tool** section still lists only the four single-kind examples and a refusal list without the batch error, while `product/specs/mcp-server.md` still states the MCP layer validates `question` as a string and `kind` as the four-value enum for each call. Severity: 4/10
-
-Existing Risk: 4/10 - A harness author following in-app help never discovers batch calls and cannot find the exact `Invalid question batch.` text when debugging, and the spec's contract claim now contradicts the schema actually advertised by `tools/list`.
-
-Proposal Risk: 1/10 - The work is documentation-only; leaving the four existing worked examples, every existing exact refusal text, and all documented single-call behavior untouched keeps the current contract intact.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "document the MCP questions batch in the in-app help and correct the spec's stale required-field claim". In `help/question.md`'s **MCP tool** section, add a short paragraph teaching the `questions` list form: flat items carrying `id`, `header`, `kind`, `question`, and the per-kind fields, supplied instead of `kind` and `question`, with a compact id-keyed JSON object as the text result. Add one worked batch JSON example beside the four existing single-kind examples, and add `Invalid question batch.` to the exact-refusal list. In `product/specs/mcp-server.md`, revise the paragraph that describes what the MCP layer validates so it says `kind` and `question` are optional when `questions` is supplied and that `questions` is a list of flat items, without changing the four single-kind refusal texts or the existing schema-shape sentences for the other fields. Verify by reading both files against `src/mcp/tools.ts` and `src/mcp/question-tool.ts` and checking that the batch behavior shown is the one pinned by `src/mcp/question-tool.test.ts` and `src/mcp/executor.test.ts`; no behavior change is made, so those tests must keep passing untouched.
-
-
 * Close the contract-test gap for the advertised MCP questions batch schema
 
 Existing Issue: `src/mcp/tools.test.ts`, the suite that pins the advertised `question` schema, was not changed when `questionInputSchema` gained `questions` and made `kind` and `question` optional, so the new advertised field and that optionality have no assertion. Severity: 3/10
