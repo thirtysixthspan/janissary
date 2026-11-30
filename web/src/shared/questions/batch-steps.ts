@@ -65,7 +65,7 @@ export function assembleBatchAnswer(
   steps: PendingBatchQuestionView[],
   inputs: StepInput[],
 ): Record<string, string | string[]> {
-  const record: Record<string, string | string[]> = {};
+  const record = Object.create(null) as Record<string, string | string[]>;
   for (const [index, step] of steps.entries()) {
     record[step.id] = stepAnswer(step, inputs[index] ?? '') ?? '';
   }

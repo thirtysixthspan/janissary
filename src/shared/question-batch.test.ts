@@ -78,6 +78,16 @@ describe('validateBatchAnswer', () => {
     expect(validateBatchAnswer(mixedBatch, complete)).toBe(true);
   });
 
+  it('accepts a prototype-shaped id held as an own key and refuses it when missing', () => {
+    const items = [item('__proto__', 'Proto'), item('note', 'Note')];
+    const answers: Record<string, string | string[]> = Object.fromEntries([
+      ['__proto__', 'typed'],
+      ['note', 'memo'],
+    ]);
+    expect(validateBatchAnswer(items, answers)).toBe(true);
+    expect(validateBatchAnswer(items, { note: 'memo' })).toBe(false);
+  });
+
   it('refuses a record missing an id', () => {
     expect(validateBatchAnswer(mixedBatch, { b: 'Yes', c: 'Custom', d: ['One'] })).toBe(false);
   });

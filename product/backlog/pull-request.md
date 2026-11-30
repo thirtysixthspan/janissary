@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a caller-supplied question id that is a JavaScript prototype key so its batch can be submitted.
-
-Existing Issue: The client assembly builds each answer record with a plain object literal assignment keyed by caller id, so an id spelled `__proto__` sets the object's prototype instead of adding an answer and the server refuses the resulting empty record. Severity: 5/10
-
-Existing Risk: 5/10 - A legal non-blank id from an agent or typed command produces a panel whose Submit silently does nothing and leaves the batch pending until the human cancels, with no error shown.
-
-Proposal Risk: 2/10 - Building the record with a null prototype leaves every ordinary id unchanged and the server's exact-key validator still rejects anything malformed.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "support prototype-shaped ids in batch answer assembly". In web/src/shared/questions/batch-steps.ts, build the record in assembleBatchAnswer from a null-prototype object or define each key as an own data property so an id such as `__proto__` survives JSON serialization to the answerQuestion RPC; keep the rule that every step contributes exactly one value. Confirm the draft path in web/src/shared/questions/BatchQuestionForm.tsx already uses a computed-key spread that preserves such a key and leave it alone. Add a case to web/src/shared/questions/batch-steps.test.ts that assembles a batch with a `__proto__` id and expects an own key carrying that step's answer, and a server-side case in src/shared/question-batch.test.ts that validates the resulting record. The existing complete-record and blank-ask cases in those files cover the behavior that must not move.
-
-
 * Update the in-app help and the questions spec so the added batch form is reflected in the command and role inventories.
 
 Existing Issue: The question spec still says the human can issue the same four commands on a command line and three in-app help pages still enumerate the role's question forms and native-command counts as if `question batch` did not exist. Severity: 3/10

@@ -79,6 +79,13 @@ describe('assembleBatchAnswer', () => {
     expect(stepAnswer(steps[0], '')).toBeUndefined();
     expect(assembleBatchAnswer(steps, ['', ''])).toEqual({ a: '', b: '' });
   });
+
+  it('keeps a prototype-shaped id as an own key carrying that step\'s answer', () => {
+    const record = assembleBatchAnswer([askStep('__proto__'), askStep('notes')], ['typed', 'memo']);
+    expect(Object.hasOwn(record, '__proto__')).toBe(true);
+    expect(Object.keys(record)).toEqual(['__proto__', 'notes']);
+    expect(JSON.stringify(record)).toBe('{"__proto__":"typed","notes":"memo"}');
+  });
 });
 
 describe('seedStepFromDraft', () => {
