@@ -130,9 +130,11 @@ function readBatchItem(value: unknown, tab: unknown): BatchQuestion | undefined 
   return item;
 }
 
+const BATCH_REFUSED_TOP_LEVEL_FIELDS = ['kind', 'question', 'options', 'defaultOption', 'defaultOptions', 'max'] as const;
+
 function readBatch(args: Record<string, unknown>): QuestionArgs | { error: string } {
   const refusal = { error: QUESTION_ERROR.invalidBatch };
-  if (args.kind !== undefined || args.question !== undefined) return refusal;
+  if (BATCH_REFUSED_TOP_LEVEL_FIELDS.some((key) => args[key] !== undefined)) return refusal;
   if (!Array.isArray(args.questions)) return refusal;
   const items: BatchQuestion[] = [];
   for (const value of args.questions) {

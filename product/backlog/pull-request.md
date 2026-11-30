@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the batch call that gives top-level option fields, which the MCP question tool currently drops without any refusal.
-
-Existing Issue: A batch call that carries top-level options, defaultOption, defaultOptions, or max passes validation and registers the batch without those fields, so the human sees a free-text panel the agent did not ask for. Severity: 3/10
-
-Existing Risk: 4/10 - An agent that sends a choice-style batch with top-level options gets free-text answers and proceeds on them, a silent mismatch between what was asked and what the human was shown.
-
-Proposal Risk: 2/10 - Stray top-level fields would be refused with the exact invalid-batch text, so the mismatch becomes visible, though whether unknown top-level keys should be refused or tolerated remains a design choice for the plan.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "refuse a batch that gives top-level option fields rather than dropping them". In the batch branch of the MCP question tool validator in src/mcp/question-tool.ts, extend the refusal that already rejects a top-level kind or question so that it also rejects top-level options, defaultOption, defaultOptions, and max whenever questions is present, returning the existing invalidBatch refusal text. Add cases to the existing refusal table in src/mcp/question-tool.test.ts, using the mixed top-level call case as the pattern. The schema in src/mcp/tools.ts keeps accepting those keys, because the refusal belongs in the validator. Update the batch refusal sentence in product/specs/mcp-server.md to list the new case. The existing batch acceptance tests in src/mcp/question-tool.test.ts and src/mcp/handler-schema.test.ts must keep passing unchanged.
-
-
 * Correct the pull request description's parser anchor so it names the typed-command entry point rather than the token splitter.
 
 Existing Issue: The description's What section cites src/question-batch-command.ts:33 as the module that parses a typed command, but that line is the splitBatchSegments helper, and the exported entry point parseQuestionBatchCommand is declared further down the same file. Severity: 2/10

@@ -273,6 +273,10 @@ describe('validateQuestionArgs', () => {
     { label: 'non-string kind', extra: { kind: 7 } },
     { label: 'batch kind', extra: { kind: 'batch' } },
     { label: 'non-string question', extra: { question: 7 } },
+    { label: 'options', extra: { options: ['Staging'] } },
+    { label: 'defaultOption', extra: { defaultOption: 'Staging' } },
+    { label: 'defaultOptions', extra: { defaultOptions: ['Staging'] } },
+    { label: 'max', extra: { max: 1 } },
   ])('refuses a batch that also gives a top-level $label with exactly Invalid question batch.', ({ extra }) => {
     expect(validateQuestionArgs({
       tab: 'build',
