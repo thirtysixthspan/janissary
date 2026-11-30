@@ -7,9 +7,11 @@ type SchemaProperty = {
   type?: string;
   description?: string;
   enum?: string[];
-  anyOf?: { type?: string }[];
+  anyOf?: { type?: string; enum?: string[] }[];
   minimum?: number;
 };
+
+const ITEM = { id: 'release', header: 'Release', kind: 'ask', question: 'Which channel?' };
 
 type QuestionSchema = {
   properties: Record<'tab' | 'kind' | 'question' | 'questions' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
@@ -43,7 +45,7 @@ describe('question tool contract', () => {
   });
 
   it('advertises an enum of the four question kinds', () => {
-    expect(advertised().properties.kind.enum).toEqual(['ask', 'approve', 'choose', 'pick']);
+    expect(advertised().properties.kind.anyOf?.[0]?.enum).toEqual(['ask', 'approve', 'choose', 'pick']);
   });
 
   it.each(['options', 'defaultOption', 'defaultOptions', 'max'] as const)(
@@ -74,15 +76,36 @@ describe('question tool contract', () => {
     expect(() => questionInputSchema.parse(JSON.parse(example) as Record<string, unknown>)).not.toThrow();
   });
 
-  it('advertises a concrete type and description for questions', () => {
+  it('advertises an array branch and description for questions', () => {
     const property = advertised().properties.questions;
-    expect(property.type ?? property.anyOf).toBe('array');
+    expect(property.anyOf?.[0]?.type).toBe('array');
     expect(property.description).toBeTruthy();
   });
 
   it('accepts a batch call carrying tab and questions without kind or question', () => {
-    const questions = [{ id: 'release', header: 'Release', kind: 'ask', question: 'Which channel?' }];
+    const questions = [ITEM];
     expect(questionInputSchema.parse({ tab: 'build', questions })).toEqual({ tab: 'build', questions });
+  });
+
+  it.each([
+    { label: 'a batch kind', call: { kind: 'batch', questions: [ITEM] } },
+    { label: 'a questions string', call: { questions: 'release' } },
+    { label: 'a non-string kind', call: { kind: 7, questions: [ITEM] } },
+    { label: 'a non-string question', call: { question: 7, questions: [ITEM] } },
+  ])('passes a malformed batch with $label through the schema to the validator unchanged', ({ call }) => {
+    const parsed = questionInputSchema.parse({ tab: 'build', ...call });
+    expect(parsed).toEqual({ tab: 'build', ...call });
+    expect(validateQuestionArgs(parsed)).toEqual({ error: 'Invalid question batch.' });
+  });
+
+  it.each([
+    { label: 'a non-string kind', call: { kind: 7, question: 'Deploy?' }, error: 'kind must be "ask", "approve", "choose", or "pick".' },
+    { label: 'a batch kind without questions', call: { kind: 'batch', question: 'Deploy?' }, error: 'kind must be "ask", "approve", "choose", or "pick".' },
+    { label: 'a non-string question', call: { kind: 'ask', question: 7 }, error: 'question must not be empty.' },
+  ])('passes a single call with $label through the schema to the validator', ({ call, error }) => {
+    const parsed = questionInputSchema.parse({ tab: 'build', ...call });
+    expect(parsed).toEqual({ tab: 'build', ...call });
+    expect(validateQuestionArgs(parsed)).toEqual({ error });
   });
 
   it('parses a call with no kind, question, or questions and refuses it in the validator', () => {

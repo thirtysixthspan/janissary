@@ -13,13 +13,17 @@ const choiceOptionSchema = z.object({
   description: z.string().optional().describe('Optional short text shown beneath the label.'),
 });
 
+const lenient = <T extends z.ZodType>(branch: T) => z.union([branch, z.unknown()]);
+
 export const questionInputSchema = z.object({
   tab: z.string().describe(
     'The label of the harness tab asking the question; read it from the JANISSARY_TAB environment variable.',
   ),
-  kind: z.enum(['ask', 'approve', 'choose', 'pick']).optional().describe('The kind of question and answer expected.'),
-  question: z.string().optional().describe('The question shown in the panel; it must not be empty.'),
-  questions: z.array(z.unknown()).optional().describe(
+  kind: lenient(z.enum(['ask', 'approve', 'choose', 'pick'])).optional().describe(
+    'The kind of question and answer expected; a batch omits it.',
+  ),
+  question: lenient(z.string()).optional().describe('The question shown in the panel; it must not be empty.'),
+  questions: lenient(z.array(z.unknown())).optional().describe(
     'For a batch, a list of flat {id, header, kind, question, options?, defaultOption?, defaultOptions?, max?} items used instead of kind and question.',
   ),
   options: z.union([z.array(z.string()), z.array(choiceOptionSchema)]).optional().describe(

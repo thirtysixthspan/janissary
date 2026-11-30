@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's exact refusal for malformed batch calls, which the MCP question tool's input schema currently pre-empts with the SDK's own input validation error.
-
-Existing Issue: A batch-shaped MCP call whose top-level fields fail the advertised zod schema, such as kind set to batch or questions given as a string, is rejected by the SDK before the handler runs, so the agent receives the SDK's input validation error instead of the exact Invalid question batch. text that Requirement 14 of the plan requires. Severity: 5/10
-
-Existing Risk: 4/10 - An agent that receives an SDK schema error instead of the batch refusal may misread the failure as a transport problem and retry the same malformed call, so the refusal contract the plan pins for MCP is not what agents see.
-
-Proposal Risk: 2/10 - Once malformed batch calls reach the validator, the refusal text is exact, but loosening the advertised top-level types changes the schema contract that the tools tests pin, so that contract must be re-pinned in the same change.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "return the exact batch refusal for malformed batch-shaped MCP calls instead of the SDK input error". Decide the boundary between the zod schema in src/mcp/tools.ts and validateQuestionArgs in src/mcp/question-tool.ts so that a batch-shaped call with a wrong kind, a non-string question, or a non-array questions value reaches validateQuestionArgs and receives the exact Invalid question batch. text, while the advertised questions array type that src/mcp/tools.test.ts pins stays concrete. Update the handler-level assertions in src/mcp/handler.test.ts that pin zod rejection of a non-string kind or question so they pin the new exact texts, and keep every single-call refusal text that src/mcp/question-tool.test.ts pins unchanged except where the plan already changes a missing kind or question. Add a test that drives the real McpServer schema path in src/mcp/handler.ts with a batch-shaped mistake and asserts the exact Invalid question batch. text, since the existing handler tests bypass the schema by calling the callback directly.
-
-
 * Correct the completed plan's claim that the batch Tab wrap uses the tabbable dependency, which the shipped form does not use.
 
 Existing Issue: The plan filed under product/plans/complete/ says the batch form's step-level Tab wrap uses a new tabbable@6.5.0 direct dependency, while the shipped BatchQuestionForm hand-writes the wrap through form-tab-stops and package.json adds no such dependency. Severity: 3/10

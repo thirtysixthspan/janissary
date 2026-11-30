@@ -261,6 +261,8 @@ describe('validateQuestionArgs', () => {
     { label: 'an item with an unknown kind', questions: [{ id: 'a', header: 'A', kind: 'maybe', question: 'Q?' }] },
     { label: 'an item with a blank question', questions: [{ id: 'a', header: 'A', kind: 'ask', question: ' ' }] },
     { label: 'a non-string ask prefill', questions: [{ id: 'a', header: 'A', kind: 'ask', question: 'Q?', defaultOption: 3 }] },
+    { label: 'a questions string', questions: 'release' },
+    { label: 'a null questions value', questions: null },
   ])('refuses $label with exactly Invalid question batch.', ({ questions }) => {
     expect(validateQuestionArgs({ tab: 'build', questions })).toEqual({ error: 'Invalid question batch.' });
   });
@@ -268,6 +270,9 @@ describe('validateQuestionArgs', () => {
   it.each([
     { label: 'kind', extra: { kind: 'ask' } },
     { label: 'question', extra: { question: 'Q?' } },
+    { label: 'non-string kind', extra: { kind: 7 } },
+    { label: 'batch kind', extra: { kind: 'batch' } },
+    { label: 'non-string question', extra: { question: 7 } },
   ])('refuses a batch that also gives a top-level $label with exactly Invalid question batch.', ({ extra }) => {
     expect(validateQuestionArgs({
       tab: 'build',
@@ -337,6 +342,12 @@ describe('validateQuestionArgs', () => {
 
   it('returns the exact empty-question text for a single call missing question', () => {
     expect(validateQuestionArgs({ tab: 'build', kind: 'ask' })).toEqual({
+      error: QUESTION_ERROR.emptyQuestion,
+    });
+  });
+
+  it('returns the exact empty-question text for a single call whose question is not a string', () => {
+    expect(validateQuestionArgs({ tab: 'build', kind: 'ask', question: 7 })).toEqual({
       error: QUESTION_ERROR.emptyQuestion,
     });
   });
