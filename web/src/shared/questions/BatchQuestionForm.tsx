@@ -77,13 +77,13 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
       form.querySelector<HTMLInputElement>('input[aria-label="Answer"]')?.focus();
     } else if (question.kind === 'approve') {
       form.querySelector<HTMLInputElement>('input[type="radio"]')?.focus();
-    } else if (hasSelection) {
+    } else if (hasSelection && enabled) {
       advanceRef.current?.focus();
     } else {
       const selector = question.kind === 'pick' ? 'input[type="checkbox"]' : 'input[type="radio"]';
       form.querySelector<HTMLInputElement>(selector)?.focus();
     }
-  }, [stepKey, question, hasSelection]);
+  }, [stepKey, question, hasSelection, enabled]);
 
   if (!question) return null;
 

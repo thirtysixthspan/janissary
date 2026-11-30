@@ -426,6 +426,39 @@ describe('BatchQuestionForm keyboard and focus', () => {
     expect(screen.getByRole('button', { name: 'Next' })).toHaveFocus();
   });
 
+  it('focuses the first radio when a choose step arrives with an empty custom answer', async () => {
+    const user = userEvent.setup();
+    renderForm(makeBatch([
+      makeStep('a', 'ask'),
+      makeStep('b', 'choose', { choices: [{ label: 'One' }, { label: 'Two' }] }),
+    ]));
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('radio', { name: CUSTOM_ANSWER_LABEL }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'One' })).toHaveFocus();
+  });
+
+  it('focuses the first checkbox when a pick step arrives over its cap', async () => {
+    const user = userEvent.setup();
+    renderForm(makeBatch([
+      makeStep('a', 'ask'),
+      makeStep('b', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
+    ]));
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    await user.click(screen.getByRole('checkbox', { name: 'One' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Two' }));
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(screen.getByRole('button', { name: 'Submit' })).toBeDisabled();
+    expect(screen.getByRole('checkbox', { name: 'One' })).toHaveFocus();
+  });
+
   it('follows the next step kind on Next and Back but not while typing', async () => {
     const user = userEvent.setup();
     renderForm(makeBatch([

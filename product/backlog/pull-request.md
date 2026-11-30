@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a choose or pick step that arrives with a selection not yet valid by keeping keyboard focus on a usable control.
-
-Existing Issue: When Next or Back shows a choose or pick step whose selection is not valid, such as a selected custom alternative with its text cleared or more checkboxes than the cap, the focus rule in the batch form targets the footer's Next or Submit button, which is disabled, so focus is not moved to any control the human can use. Severity: 3/10
-
-Existing Risk: 3/10 - The human's keyboard position is lost on arrival, so a keyboard or screen-reader user must Tab through the step to find a control again.
-
-Proposal Risk: 1/10 - Focus always lands on a control that works, so arrival on an invalid step is recoverable at once.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "fall back to the step's first control when Next is disabled on arrival". In web/src/shared/questions/BatchQuestionForm.tsx the focus effect that runs on each step change chooses the Next or Submit button whenever the step has any selection; change it to choose that button only when it is enabled, using the submit-enabled value the form already computes for the step, and otherwise focus the step's first radio or checkbox with the selector the effect already uses for those kinds. Leave the ask and approve branches unchanged. Add a case to the keyboard and focus describe block in web/src/shared/questions/BatchQuestionForm.test.tsx: a two-step batch whose first step is an ask and whose second step is a choose with choices One and Two; press Next, select the custom alternative without typing, press Back, press Next again, and expect the first radio to have focus. Run $janissary/scripts/run.mjs check-diff.
-
-
 * Bring the roles, application-commands, and human-answer specs up to the twenty-nine native commands and the question batch form the implementation delivers.
 
 Existing Issue: product/specs/roles.md still gives the pre-batch totals, twenty-seven of twenty-eight for tell, twenty-eight native entries, and twenty-eight commands in the picker sentence, and its ask grant list omits question batch and counts twenty; product/specs/application-commands.md still says the native vocabulary has twenty-eight commands and leaves question batch out of the forms that get their own help row; and product/specs/harness.md names only four question commands as the human-answer channel. Severity: 3/10
