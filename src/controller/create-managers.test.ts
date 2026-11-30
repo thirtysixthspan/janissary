@@ -116,18 +116,22 @@ describe('createManagers question-pending wiring', () => {
     expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(true);
   });
 
-  it('records no notification and no unread badge when a batch draft is updated', () => {
+  it('records no notification and no unread badge when a batch draft is updated on a background tab', () => {
     const c = makeController();
     seedTestTab(c.managers.tab, 'bob');
     openNotificationsTab(c.managers);
-    c.setActiveTab(c.view().findIndex((t) => t.label === 'bob')); // bob is active, so registration notifies nothing
+    c.setActiveTab(c.view().findIndex((t) => t.label === 'janus')); // janus active; bob is the background tab
 
     void c.managers.questions.register(batchRequest('bob'));
+    c.managers.tab.clearUnread('bob'); // registration badged bob; clear it so the draft update starts from no badge
     const pending = c.managers.questions.pendingFor('bob')!;
+    const feedBefore = feedText(c);
+    expect(feedBefore.split('Question from bob')).toHaveLength(2);
+    expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(false);
 
     expect(c.managers.questions.updateDraft('bob', pending.id, 1, { a: 'one' })).toBe(true);
 
-    expect(feedText(c)).not.toContain('Question from bob');
+    expect(feedText(c)).toBe(feedBefore);
     expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(false);
   });
 });
