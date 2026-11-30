@@ -170,7 +170,8 @@ describe('RolesTab', () => {
     });
     renderTab(payload);
 
-    expect(NATIVE_ACP_COMMANDS).toHaveLength(28);
+    expect(NATIVE_ACP_COMMANDS).toHaveLength(29);
+    expect(NATIVE_ACP_COMMANDS).toContain('question batch');
     expect(NATIVE_ACP_COMMANDS).toContain('tab');
     expect(NATIVE_ACP_COMMANDS).toContain('notify');
     expect(NATIVE_ACP_COMMANDS).toContain('file grep');

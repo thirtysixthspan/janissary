@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { availableCommands, getOutput } from './commands.js';
 import { commands, findCommand } from './commands/index.js';
+import { COMMAND_FORMS } from './commands/forms.js';
 import { parseTabCommand } from './commands/parse-tab.js';
 import { findPriorityConflicts } from './commands/priority.js';
 import { listHelpPages } from './help-pages.js';
@@ -32,6 +33,20 @@ describe('availableCommands', () => {
 
   it('still carries the one built-in that has no registry entry', () => {
     expect(availableCommands).toContain('help');
+  });
+});
+
+describe('question command forms', () => {
+  it('keeps the four single forms in order and adds the batch form', () => {
+    expect(COMMAND_FORMS.question?.forms).toEqual([
+      'question ask', 'question approve', 'question choose', 'question pick', 'question batch',
+    ]);
+  });
+
+  it('resolves a typed batch to the question command', () => {
+    expect(resolveCommand('question batch --id a --header A ask "Q"')).toEqual({
+      kind: 'app', name: 'question', cmd: 'question batch --id a --header A ask "Q"',
+    });
   });
 });
 

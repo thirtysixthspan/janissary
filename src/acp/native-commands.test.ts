@@ -18,6 +18,7 @@ describe('native ACP commands', () => {
       'question approve',
       'question choose',
       'question pick',
+      'question batch',
       'file read',
       'file glob',
       'file grep',
@@ -54,6 +55,7 @@ describe('native ACP commands', () => {
     ['browser eval document.title', 'browser'],
     ['question ask How are you?', 'question'],
     ['question approve 123', 'question'],
+    ['question batch --id a --header A ask "Q"', 'question'],
     ['file read notes/a.md', 'file'],
     ['file glob **/*.ts', 'file'],
     ['file grep', 'file'],
@@ -131,7 +133,7 @@ describe('native ACP commands', () => {
     const tools = createAcpToolTable(NATIVE_ACP_COMMANDS);
     const recognizers = tools.filter((tool) => !tool.match('anything at all'));
     for (const nearMiss of [
-      'browser gotofoo x', 'file greps x', 'web searching x', 'question unknown x', 'db sqlitex list x', 'notify-x Build', 'tabs focus notes',
+      'browser gotofoo x', 'file greps x', 'web searching x', 'question unknown x', 'question batching x', 'db sqlitex list x', 'notify-x Build', 'tabs focus notes',
     ]) {
       expect(nativeCommandName(nearMiss)).toBeUndefined();
       expect(recognizers.some((tool) => tool.match(nearMiss))).toBe(false);
