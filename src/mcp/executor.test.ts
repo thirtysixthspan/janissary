@@ -157,6 +157,24 @@ describe('createLocalExecutor', () => {
     void result;
   });
 
+  it.each(['unregistered', 'constructor', 'toString', '__proto__'])(
+    'returns the unknown-tool error for %s without touching a tab or registering a question',
+    async (name) => {
+      const { execute, questions, tabs } = fixture();
+      const register = vi.spyOn(questions, 'register');
+      const emit = vi.spyOn(messageBus, 'emit');
+
+      const result = await execute(name, { tab: 'build', kind: 'ask', question: 'Which port?' }, new AbortController().signal);
+
+      expect(result).toEqual({ text: `Unknown MCP tool "${name}".`, isError: true });
+      expect(register).not.toHaveBeenCalled();
+      expect(questions.pendingFor('build')).toBeUndefined();
+      expect(tabs[0]?.harness?.mcpUsed).toBeUndefined();
+      expect(emit).not.toHaveBeenCalled();
+      emit.mockRestore();
+    },
+  );
+
   it('returns an exact no-tab error without registering or notifying', async () => {
     const { execute, questions } = fixture();
     const register = vi.spyOn(questions, 'register');

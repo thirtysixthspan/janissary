@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { validateQuestionArgs } from './question-tool.js';
 
 export type ToolResult = { text: string; isError: boolean };
 
@@ -44,6 +45,7 @@ export type ToolDefinition = {
   name: string;
   description: string;
   inputSchema: z.ZodTypeAny;
+  validate: (args: Record<string, unknown>) => (Record<string, unknown> & { error?: never }) | { error: string };
 };
 
 export const unknownToolError = (tool: string): string => `Unknown MCP tool "${tool}".`;
@@ -67,5 +69,6 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),
     inputSchema: questionInputSchema,
+    validate: validateQuestionArgs,
   },
 ];

@@ -48,6 +48,24 @@ describe('createHandler', () => {
     expect(executor.mock.calls[0]?.[1]).toEqual({ tab: 'build', kind: 'ask', question: 'Which port?' });
   });
 
+  it('validates a call with the validate of the definition it registered', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const validate = vi.spyOn(TOOLS[0]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
+
+    try {
+      const result = await capturedCallback(executor)(
+        { tab: 'build', kind: 'ask', question: 'Which port?' },
+        context(new AbortController().signal),
+      );
+
+      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
+      expect(executor).not.toHaveBeenCalled();
+      expect(validate).toHaveBeenCalledOnce();
+    } finally {
+      validate.mockRestore();
+    }
+  });
+
   it('maps an executor-reported error to an error tool result', async () => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Denied', isError: true }));
 

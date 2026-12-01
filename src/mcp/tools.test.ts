@@ -29,6 +29,16 @@ const EXAMPLES = [
   '{"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}',
 ];
 
+describe('tool registry validators', () => {
+  it('gives every registered tool a validate function', () => {
+    for (const definition of TOOLS) expect(definition.validate).toBeTypeOf('function');
+  });
+
+  it('sets the question entry validate to validateQuestionArgs', () => {
+    expect(TOOLS[0]?.validate).toBe(validateQuestionArgs);
+  });
+});
+
 describe('question tool contract', () => {
   it('advertises the JANISSARY_TAB source in the tool description', () => {
     expect(TOOLS[0]?.description).toContain('JANISSARY_TAB');

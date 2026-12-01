@@ -4,7 +4,6 @@ import {
   type CallToolResult,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
-import { validateQuestionArgs } from './question-tool.js';
 import { TOOLS, type ToolExecutor } from './tools.js';
 
 function toolResult(text: string, isError: boolean): CallToolResult {
@@ -19,8 +18,8 @@ export function createHandler(executor: ToolExecutor): McpHttpHandler {
         definition.name,
         { description: definition.description, inputSchema: definition.inputSchema },
         async (args, ctx) => {
-          const validated = validateQuestionArgs(args as Record<string, unknown>);
-          if ('error' in validated) return toolResult(validated.error, true);
+          const validated = definition.validate(args as Record<string, unknown>);
+          if (validated.error !== undefined) return toolResult(validated.error, true);
           const result = await executor(definition.name, validated, ctx.mcpReq.signal);
           return toolResult(result.text, result.isError);
         },
