@@ -48,11 +48,13 @@ export type ToolDefinition = {
   validate: (args: Record<string, unknown>) => (Record<string, unknown> & { error?: never }) | { error: string };
 };
 
+export const QUESTION_TOOL = 'question';
+
 export const unknownToolError = (tool: string): string => `Unknown MCP tool "${tool}".`;
 
 export const TOOLS: readonly ToolDefinition[] = [
   {
-    name: 'question',
+    name: QUESTION_TOOL,
     description: [
       'Ask the human a question in a tab and wait for the answer.',
       'Pass tab as your own harness tab label, read from the JANISSARY_TAB environment variable, so the question opens on your tab.',

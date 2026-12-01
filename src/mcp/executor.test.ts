@@ -5,6 +5,7 @@ import type { Tab } from '../tab/types.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../bus.js';
 import { createLocalExecutor } from './executor.js';
+import { QUESTION_TOOL, TOOLS, unknownToolError } from './tools.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
 
@@ -31,7 +32,25 @@ beforeEach(() => {
   vi.mocked(deliverNotification).mockClear();
 });
 
+const VALID_ARGS: Record<string, Record<string, unknown>> = {
+  [QUESTION_TOOL]: { tab: 'build', kind: 'ask', question: 'Which port?' },
+};
+
 describe('createLocalExecutor', () => {
+  it.each(TOOLS.map((tool) => tool.name))('has an executor handler for the registered tool %s', async (name) => {
+    const { execute } = fixture();
+    const args = VALID_ARGS[name];
+    expect(args, `add valid arguments for ${name} to VALID_ARGS`).toBeDefined();
+    const tool = TOOLS.find((candidate) => candidate.name === name);
+    expect(tool?.validate(args!)).not.toHaveProperty('error');
+    const aborted = new AbortController();
+    aborted.abort();
+
+    const result = await execute(name, args!, aborted.signal);
+
+    expect(result.text).not.toBe(unknownToolError(name));
+  });
+
   it('registers a valid ask on the resolved tab and returns the answer', async () => {
     const { execute, questions } = fixture();
 
