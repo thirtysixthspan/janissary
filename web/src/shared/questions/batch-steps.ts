@@ -111,11 +111,14 @@ export type BatchFormState = {
   answers: Record<string, string | string[]>;
 };
 
+export function seedStepIndex(batch: PendingBatchView): number {
+  return Math.min(Math.max(batch.draft?.step ?? 0, 0), Math.max(batch.questions.length - 1, 0));
+}
+
 export function seedFormState(batch: PendingBatchView): BatchFormState {
   const draft = batch.draft;
-  const step = Math.min(Math.max(draft?.step ?? 0, 0), Math.max(batch.questions.length - 1, 0));
   return {
-    step,
+    step: seedStepIndex(batch),
     inputs: batch.questions.map((question) => seedStepFromDraft(question, draft ?? { step: 0, answers: {} })),
     answers: { ...draft?.answers },
   };

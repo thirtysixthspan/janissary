@@ -254,14 +254,12 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
 
       Object.defineProperties(layer, {
         clientWidth: { configurable: true, value: 400 },
         clientHeight: { configurable: true, value: 200 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 175 } });
       Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
 
@@ -295,7 +293,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
@@ -304,7 +301,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 296 },
         clientHeight: { configurable: true, value: 491 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 15 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 404 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 375 } });
       Object.defineProperties(panel, {
@@ -347,7 +343,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
@@ -356,7 +351,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 296 },
         clientHeight: { configurable: true, value: 491 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 30 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 267 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 25 } });
       Object.defineProperties(panel, {
@@ -403,7 +397,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
 
@@ -411,7 +404,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 400 },
         clientHeight: { configurable: true, value: 200 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 60 } });
       Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
 
@@ -454,7 +446,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
 
@@ -462,7 +453,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 400 },
         clientHeight: { configurable: true, value: 200 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 100 } });
       Object.defineProperties(panel, {
         scrollHeight: { configurable: true, value: 100 },
@@ -494,7 +484,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
@@ -503,7 +492,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 1000 },
         clientHeight: { configurable: true, value: 600 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 180 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 40 } });
       Object.defineProperties(panel, {
@@ -925,14 +913,36 @@ describe('QuestionPanel', () => {
     });
   });
 
-  it('renders a batch under the title built from the batch tab', () => {
+  it('titles a batch with the step it shows and never with the tab name', () => {
     const { value } = client();
     render(<QuestionPanel question={batchView()} client={value} />);
 
-    expect(screen.getByText('Question from release')).toBeInTheDocument();
-    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+    expect(screen.queryByText('Question from release')).toBeNull();
     expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+  });
+
+  it('retitles a batch as Next and Back move between its steps', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Question 2 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+  });
+
+  it('renders a single question with no title line above its text', () => {
+    const { value } = client();
+    const { container } = render(
+      <QuestionPanel question={{ id: 'question-untitled', tab: 'build', kind: 'approve', question: 'Deploy?', options: ['Yes'] }} client={value} />,
+    );
+
+    expect(container.querySelector('.modal-title')).toBeNull();
+    expect(screen.queryByText(/Question from/)).toBeNull();
+    expect(screen.getByText('Deploy?')).toBeInTheDocument();
   });
 
   it('renders a batch as one question-panel-content form that takes the Escape cancel', () => {
@@ -1089,8 +1099,8 @@ describe('QuestionPanel', () => {
       </>,
     );
 
-    expect(screen.getByText('Question from release')).toBeInTheDocument();
-    expect(screen.getByText('Question from build')).toBeInTheDocument();
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+    expect(screen.queryByText(/Question from/)).toBeNull();
     expect(screen.getByText('Deploy?')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Yes' }));
     expect(send).toHaveBeenCalledWith({

@@ -8,6 +8,7 @@ import {
   isStepSubmitEnabled,
   seedFormState,
   seedStepFromDraft,
+  seedStepIndex,
   stepAnswer,
   withStepAnswer,
 } from './batch-steps';
@@ -151,6 +152,21 @@ describe('seedStepFromDraft', () => {
       customText: 'typed',
       customChecked: true,
     });
+  });
+});
+
+describe('seedStepIndex', () => {
+  it('returns the saved draft step when it is in range', () => {
+    expect(seedStepIndex(batchOf([askStep('a'), askStep('b'), askStep('c')], draft({}, 2)))).toBe(2);
+  });
+
+  it('returns the first question when there is no saved draft', () => {
+    expect(seedStepIndex(batchOf([askStep('a'), askStep('b')]))).toBe(0);
+  });
+
+  it('clamps a saved step above the last question and below zero', () => {
+    expect(seedStepIndex(batchOf([askStep('a'), askStep('b')], draft({}, 9)))).toBe(1);
+    expect(seedStepIndex(batchOf([askStep('a'), askStep('b')], draft({}, -4)))).toBe(0);
   });
 });
 

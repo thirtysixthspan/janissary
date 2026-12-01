@@ -128,8 +128,6 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
       <div onKeyDown={onStepKeyDown}>
         <BatchStepFields
           step={question}
-          index={state.step}
-          total={batch.questions.length}
           input={input}
           hintId={hintId}
           customFieldRef={customFieldRef}

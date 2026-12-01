@@ -8,8 +8,6 @@ import { stepAnswer } from './batch-steps';
 
 type RenderOptions = {
   input?: BatchStepInput;
-  index?: number;
-  total?: number;
   hintId?: string;
 };
 
@@ -25,8 +23,6 @@ function renderFields(step: PendingBatchQuestionView, options: RenderOptions = {
   render(
     <BatchStepFields
       step={step}
-      index={options.index ?? 0}
-      total={options.total ?? 1}
       input={options.input ?? ''}
       hintId={options.hintId}
       onInputChange={onInputChange}
@@ -47,17 +43,15 @@ describe('BatchStepFields', () => {
     expect(screen.queryByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).not.toBeInTheDocument();
   });
 
-  it('shows the step header and progress in a visible legend followed by the question', () => {
-    renderFields(makeStep('ask', { header: 'Deployment' }), { index: 1, total: 3 });
+  it('shows only the step header in a visible legend, followed by the question', () => {
+    renderFields(makeStep('ask', { header: 'Deployment' }));
 
     const group = screen.getByRole('group', { name: /Deployment/ });
     const legend = group.closest('fieldset')?.querySelector('legend');
     expect(legend).toHaveClass('choice-question-legend');
     expect(legend).not.toHaveClass('choice-question-legend--sr-only');
-    expect(legend).toHaveTextContent('Deployment');
-    const progress = screen.getByText('Question 2 of 3');
-    expect(progress).toHaveClass('pick-question-hint');
-    expect(legend).toContainElement(progress);
+    expect(legend).toHaveTextContent(/^Deployment$/);
+    expect(screen.queryByText(/Question \d+ of \d+/)).not.toBeInTheDocument();
     const question = screen.getByText('Which channel?');
     expect(legend?.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(question.compareDocumentPosition(screen.getByRole('textbox', { name: 'Answer' }))).toBe(

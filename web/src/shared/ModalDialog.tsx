@@ -2,7 +2,7 @@ import React from 'react';
 
 type Properties = {
   dialogRef?: React.RefObject<HTMLDivElement | null>;
-  title: string;
+  title?: string;
   children: React.ReactNode;
   modal?: boolean;
   className?: string;
@@ -17,7 +17,7 @@ export function ModalDialog({ dialogRef, title, children, modal = true, classNam
       aria-modal={modal ? 'true' : 'false'}
       tabIndex={modal ? -1 : undefined}
     >
-      <div className="modal-title">{title}</div>
+      {title !== undefined && <div className="modal-title">{title}</div>}
       {children}
     </div>
   );

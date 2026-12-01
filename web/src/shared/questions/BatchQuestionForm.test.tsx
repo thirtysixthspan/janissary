@@ -41,7 +41,6 @@ describe('BatchQuestionForm rendering', () => {
     ]));
 
     expect(screen.getByText('Header a')).toBeInTheDocument();
-    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
     expect(screen.getByText('Question a?')).toBeInTheDocument();
     expect(screen.queryByText('Question b?')).not.toBeInTheDocument();
 
@@ -49,7 +48,6 @@ describe('BatchQuestionForm rendering', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
     expect(screen.getByText('Header b')).toBeInTheDocument();
-    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
     expect(screen.getByText('Question b?')).toBeInTheDocument();
     expect(screen.queryByText('Question a?')).not.toBeInTheDocument();
   });
@@ -82,7 +80,7 @@ describe('BatchQuestionForm rendering', () => {
     await user.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
-    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question a?')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('radio', { name: 'Redo' })).toBeChecked();
   });
@@ -94,10 +92,10 @@ describe('BatchQuestionForm rendering', () => {
     );
     const { client, onCancel, rerender } = renderForm(view);
 
-    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question b?')).toBeInTheDocument();
 
     rerender(<BatchQuestionForm batch={makeBatch(view.questions, { step: 0, answers: {} })} client={client} onCancel={onCancel} />);
-    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question b?')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
   });
 
@@ -322,12 +320,12 @@ describe('BatchQuestionForm keyboard and focus', () => {
 
     fireEvent.keyDown(first, { key: 'Enter' });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question a?')).toBeInTheDocument();
 
     await user.click(first);
     fireEvent.keyDown(first, { key: 'Enter' });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question b?')).toBeInTheDocument();
   });
 
   it('submits on Enter on the last step only while Submit is enabled', async () => {
@@ -362,7 +360,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     await user.type(answer, 'Mauve');
     fireEvent.keyDown(answer, { key: 'Enter', ...init });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question a?')).toBeInTheDocument();
   });
 
   it.each([
@@ -380,7 +378,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     await user.type(field, 'Mauve');
     fireEvent.keyDown(field, { key: 'Enter', ...init });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByText('Question a?')).toBeInTheDocument();
   });
 
   it.each([
@@ -401,7 +399,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
 
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question 1 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Question a?')).toBeInTheDocument();
   });
 
   it('advances once on a held Enter and not again on its repeats', () => {
@@ -410,7 +408,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter' });
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: 'updateQuestionDraft' }));
-    expect(screen.getByText('Question 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText('Question b?')).toBeInTheDocument();
   });
 
   it('does not submit on a repeated Enter on the last step', () => {

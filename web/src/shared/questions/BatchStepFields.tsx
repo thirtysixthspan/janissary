@@ -18,8 +18,6 @@ export type { BatchStepInput } from './batch-steps';
 
 type Properties = {
   step: PendingBatchQuestionView;
-  index: number;
-  total: number;
   input: StepInput;
   hintId?: string;
   customFieldRef?: React.Ref<HTMLInputElement>;
@@ -30,8 +28,6 @@ type Properties = {
 
 export function BatchStepFields({
   step,
-  index,
-  total,
   input,
   hintId,
   customFieldRef,
@@ -39,12 +35,7 @@ export function BatchStepFields({
   onCustomLabelClick,
   onCustomKeyUp,
 }: Properties) {
-  const legend = (
-    <>
-      {step.header}
-      <span className="pick-question-hint">Question {index + 1} of {total}</span>
-    </>
-  );
+  const legend = step.header;
   const legendClassName = 'choice-question-legend';
   const questionText = <div className="question-panel-text">{step.question}</div>;
 

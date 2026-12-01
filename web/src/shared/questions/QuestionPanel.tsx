@@ -3,6 +3,7 @@ import type { PendingBatchView, PendingQuestionView } from '@shared/protocol';
 import type { JanusClient } from '../ws/ws';
 import { ModalDialog } from '../ModalDialog';
 import { BatchQuestionForm } from './BatchQuestionForm';
+import { seedStepIndex } from './batch-steps';
 import { useAnswerButtons } from './useAnswerButtons';
 import { ChoiceQuestionForm } from './ChoiceQuestionForm';
 import { FreeTextQuestionForm } from './FreeTextQuestionForm';
@@ -24,6 +25,9 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   const [reportedStep, setReportedStep] = useState<{ batchId: string; step: number } | null>(null);
   const reportedBatchStep = question?.kind === 'batch' && reportedStep?.batchId === question.id ? reportedStep.step : undefined;
   const fitKey = question?.kind === 'batch' ? `${question.id}:${reportedBatchStep ?? question.draft?.step ?? 0}` : question?.id ?? '';
+  const panelTitle = question?.kind === 'batch'
+    ? `Question ${(reportedBatchStep ?? seedStepIndex(question)) + 1} of ${question.questions.length}`
+    : undefined;
 
   useQuestionPanelFit({ layerRef, panelRef: dialogRef, questionId: fitKey });
 
@@ -79,7 +83,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
       ref={layerRef}
       style={{ gridColumn: pane === 'right' ? 2 : 1, gridRow: 2, pointerEvents: 'none' }}
     >
-      <ModalDialog dialogRef={dialogRef} title={`Question from ${question.tab}`} modal={false} className="question-panel">
+      <ModalDialog dialogRef={dialogRef} title={panelTitle} modal={false} className="question-panel">
         {/* The key remounts the batch form for each batch id, so a different batch starts from its own saved draft. */}
         {question.kind === 'batch' ? (
           <BatchQuestionForm
