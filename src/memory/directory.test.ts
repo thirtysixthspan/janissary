@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import type * as fsSync from 'node:fs';
 import type * as fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,11 @@ const OTHER_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const DAY_MS = 86_400_000;
 const LAUNCHED_AT = Date.parse('2026-06-01T00:00:00Z');
 
-const removals = vi.hoisted(() => ({ order: [] as string[], rejectPath: undefined as string | undefined }));
+const removals = vi.hoisted(() => ({
+  order: [] as string[],
+  rejectPath: undefined as string | undefined,
+  reverseListing: false,
+}));
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof fsPromises>();
@@ -20,6 +25,17 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       removals.order.push(target);
       if (target === removals.rejectPath) throw new Error(`EPERM: operation not permitted, rm '${target}'`);
       return actual.rm(...args);
+    },
+  };
+});
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof fsSync>();
+  return {
+    ...actual,
+    readdirSync: (...args: Parameters<typeof actual.readdirSync>) => {
+      const listing = actual.readdirSync(...args) as fsSync.Dirent[];
+      return removals.reverseListing ? listing.toSorted((a, b) => b.name.localeCompare(a.name)) : listing;
     },
   };
 });
@@ -118,6 +134,7 @@ describe('reapMemoryStores', () => {
   beforeEach(() => {
     removals.order = [];
     removals.rejectPath = undefined;
+    removals.reverseListing = false;
   });
 
   it('deletes store files, WAL, and shared-memory files last modified before the window', async () => {
@@ -181,6 +198,20 @@ describe('reapMemoryStores', () => {
     await reapMemoryStores(LAUNCHED_AT, 7);
 
     expect(removals.order).toEqual([wal, shm, main]);
+  });
+
+  it('sweeps stores in name order even when the directory lists them in reverse name order', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    removals.reverseListing = true;
+    const otherStore = [`${OTHER_ID}.sqlite-wal`, `${OTHER_ID}.sqlite-shm`, `${OTHER_ID}.sqlite`]
+      .map((name) => makeFile(path.join(memoryDir, name), tenDaysOld));
+    const idStore = [`${ID}.sqlite-wal`, `${ID}.sqlite-shm`, `${ID}.sqlite`]
+      .map((name) => makeFile(path.join(memoryDir, name), tenDaysOld));
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    expect(removals.order).toEqual([...otherStore, ...idStore]);
   });
 
   it('stops a store at a failed shared-memory removal and keeps its database and shared-memory files', async () => {
