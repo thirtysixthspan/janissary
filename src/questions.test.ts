@@ -329,7 +329,24 @@ describe('Questions', () => {
     expect(view.id).toBe(pending.id);
     expect(view.questions.map((q) => q.id)).toEqual(['a', 'b']);
     expect(view.draft).toEqual({ step: 1, answers: { a: 'one' } });
-    expect(changes).toHaveBeenCalledExactlyOnceWith('build', undefined, 'draft');
+    expect(changes).toHaveBeenCalledExactlyOnceWith('build', view, 'draft');
+  });
+
+  it('passes the pending batch view to the change callback on a draft save, as every other path does', () => {
+    const changes = vi.fn();
+    const questions = new Questions(changes);
+    void questions.register(batchRequest());
+    const pending = batchFor(questions, 'build');
+    changes.mockClear();
+
+    expect(questions.updateDraft('build', pending.id, 1, { a: 'one' })).toBe(true);
+
+    expect(changes).toHaveBeenCalledExactlyOnceWith('build', questions.pendingFor('build'), 'draft');
+    expect(questions.pendingFor('build')).toMatchObject({
+      kind: 'batch',
+      id: pending.id,
+      draft: { step: 1, answers: { a: 'one' } },
+    });
   });
 
   it('returns the pending batch with its saved step and answers from pendingFor', () => {

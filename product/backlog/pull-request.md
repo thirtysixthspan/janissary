@@ -79,17 +79,6 @@ Proposal Risk: 1/10 - Pinning both branches makes any change to their refusal te
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "Pin the choose and pick refusal texts for a non-string single question". In src/mcp/question-tool.test.ts add two cases beside "returns the exact empty-question text for a single call whose question is not a string": one with kind choose, labelled-object options, and a numeric question expecting QUESTION_ERROR.invalidChoice; one with kind pick, labelled-object options, and a numeric question expecting QUESTION_ERROR.invalidPick. No production change: readSingle already returns these texts. The ask and approve non-string tests and the malformed-batch tables stay as they are. If a new case fails, readSingle has drifted from the refusal plan, and that failure is the finding.
 
 
-* Report a batch draft save with the tab's pending batch view, so the change callback's pending argument keeps one meaning on every path (technical debt).
-
-Existing Issue: The updateDraft method in src/questions.ts reports a draft save to the change callback with no pending view while the batch is still pending, so that argument means "cleared" on the finish path and "still pending" on the draft path. Severity: 3/10
-
-Existing Risk: 3/10 - A future subscriber that treats an undefined pending as "answered" would dismiss a live batch panel.
-
-Proposal Risk: 1/10 - Only one test expectation changes, and the draft early return in src/controller/create-managers.ts stays as it is.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "Pass the tab's current pending batch view to the change callback on draft saves in Questions.updateDraft". In src/questions.ts, updateDraft passes this.pendingFor(tab) as the second argument on the 'draft' notification instead of undefined, keeping the 'draft' reason; the ChangeCallback type already admits a batch view. In src/controller/create-managers.ts the callback keeps its early return for reason 'draft', so notifications, unread badges, and the dirty emit do not change. The test "projects a saved batch draft and reports it with the draft reason" in src/questions.test.ts changes its expectation from undefined to the batch view with the draft attached. "records no notification and no unread badge when a batch draft is updated on a background tab" in src/controller/create-managers.test.ts keeps covering the no-notification behaviour.
-
-
 * Move the batch form's pure step logic into the pure batch module so the component keeps only state, focus, and markup (technical debt).
 
 Existing Issue: web/src/shared/questions/BatchQuestionForm.tsx holds pure seeding (seedState's step clamp and per-question seed), the hasSelectedAnswer predicate, and the answers-record update inside advance, although web/src/shared/questions/batch-steps.ts is the designated pure module for seeding from a draft and the layering rule in ai/guidelines/react-code-organization.md keeps pure computation out of components. Severity: 3/10

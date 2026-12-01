@@ -97,7 +97,7 @@ export class Questions {
     if (!entry || entry.id !== id || entry.kind !== 'batch') return false;
     if (!validateBatchDraft(entry.questions, step, answers)) return false;
     entry.draft = { step, answers };
-    this.onChange(tab, undefined, 'draft');
+    this.onChange(tab, this.pendingFor(tab), 'draft');
     return true;
   }
 
