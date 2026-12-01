@@ -7,7 +7,7 @@ export const QUESTION_USAGE = [
   '       question approve "<question>" <option> [<option> …]',
   '       question choose "<question>" [--default <label>] <option> [--description <text>] ...',
   '       question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
-  '       question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]',
+  '       question batch --id <id> <kind> "<question>" ... [--id <id> ...]',
 ].join('\n');
 
 const NO_VALUE_FLAGS: ReadonlySet<string> = new Set<string>();

@@ -44,8 +44,8 @@ describe('question command forms', () => {
   });
 
   it('resolves a typed batch to the question command', () => {
-    expect(resolveCommand('question batch --id a --header A ask "Q"')).toEqual({
-      kind: 'app', name: 'question', cmd: 'question batch --id a --header A ask "Q"',
+    expect(resolveCommand('question batch --id a ask "Q"')).toEqual({
+      kind: 'app', name: 'question', cmd: 'question batch --id a ask "Q"',
     });
   });
 });

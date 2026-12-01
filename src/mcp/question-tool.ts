@@ -51,8 +51,8 @@ function optionalQuestionFields(fields: OptionalQuestionFields): Record<string, 
 }
 
 function batchArguments(item: BatchQuestion): Record<string, unknown> {
-  const { id, header, kind, question } = item;
-  return { id, header, kind, question, ...optionalQuestionFields(item) };
+  const { id, kind, question } = item;
+  return { id, kind, question, ...optionalQuestionFields(item) };
 }
 
 export function questionArguments(args: QuestionArgs): Record<string, unknown> {
@@ -111,14 +111,13 @@ function readPick(
 
 function readBatchItem(value: unknown, tab: unknown): BatchQuestion | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined;
-  const { id, header, kind, question, options, defaultOption, defaultOptions, max } = value as Record<string, unknown>;
-  if (typeof id !== 'string' || typeof header !== 'string') return undefined;
+  const { id, kind, question, options, defaultOption, defaultOptions, max } = value as Record<string, unknown>;
+  if (typeof id !== 'string') return undefined;
   const single = validateQuestionArgs({ tab, kind, question, options, defaultOption, defaultOptions, max });
   if ('error' in single || single.kind === 'batch') return undefined;
   if (defaultOption !== undefined && (single.kind === 'approve' || single.kind === 'pick')) return undefined;
   const item: BatchQuestion = {
     id,
-    header,
     kind: single.kind,
     question: single.question,
     ...optionalFieldsOf(single),

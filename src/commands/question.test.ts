@@ -49,8 +49,8 @@ describe('question command', () => {
   });
 
   it('matches the batch form case-insensitively and rejects a near miss', () => {
-    expect(command.match('question batch --id a --header A ask "Q"')).toBe(true);
-    expect(command.match('QUESTION BATCH --id a --header A ask "Q"')).toBe(true);
+    expect(command.match('question batch --id a ask "Q"')).toBe(true);
+    expect(command.match('QUESTION BATCH --id a ask "Q"')).toBe(true);
     expect(command.match('question batching --id a')).toBe(false);
   });
 
@@ -203,7 +203,7 @@ describe('question command', () => {
   });
 
   it('echoes a typed batch once and its id-keyed JSON answer once beneath it', async () => {
-    const line = 'question batch --id a --header A ask "First?" --id b --header B ask "Second?"';
+    const line = 'question batch --id a ask "First?" --id b ask "Second?"';
     await managers.command.dispatchLineWithOutput('janus', line);
 
     const pending = managers.questions.pendingFor('janus')!;
@@ -219,7 +219,7 @@ describe('question command', () => {
   });
 
   it('echoes Question cancelled. once when a typed batch is cancelled', async () => {
-    const line = 'question batch --id a --header A ask "First?"';
+    const line = 'question batch --id a ask "First?"';
     await managers.command.dispatchLineWithOutput('janus', line);
 
     const pending = managers.questions.pendingFor('janus')!;
@@ -236,7 +236,7 @@ describe('question command', () => {
   });
 
   it('delivers a command-line batch answer as one id-keyed background reply', async () => {
-    const line = 'question batch --id a --header A ask "First?" --id b --header B ask "Second?"';
+    const line = 'question batch --id a ask "First?" --id b ask "Second?"';
     const dispatch = await managers.command.dispatchLineWithOutput('janus', line);
 
     expect(dispatch).toEqual({

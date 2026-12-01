@@ -11,10 +11,10 @@ type SchemaProperty = {
   minimum?: number;
 };
 
-const ITEM = { id: 'release', header: 'Release', kind: 'ask', question: 'Which channel?' };
+const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
 
 const BATCH_USE_SENTENCE =
-  'For a batch, pass questions, a list of {id, header, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.';
+  'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.';
 
 type QuestionSchema = {
   properties: Record<'tab' | 'kind' | 'question' | 'questions' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;

@@ -99,8 +99,8 @@ describe('createManagers question-pending wiring', () => {
     tab,
     kind: 'batch' as const,
     questions: [
-      { id: 'a', header: 'A', kind: 'ask' as const, question: 'First?' },
-      { id: 'b', header: 'B', kind: 'ask' as const, question: 'Second?' },
+      { id: 'a', kind: 'ask' as const, question: 'First?' },
+      { id: 'b', kind: 'ask' as const, question: 'Second?' },
     ],
   });
 

@@ -58,7 +58,7 @@ export const QUESTION_PRIMER = [
   '  question approve "<question>" <option> [<option> …]',
   '  question choose "<question>" [--default <label>] <option> [--description <text>] ...',
   '  question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
-  '  question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]',
+  '  question batch --id <id> <kind> "<question>" ... [--id <id> ...]',
   'Quote the question and any option containing spaces. To ask the human, put exactly one',
   '`question` command inside a final fenced block whose info string is exactly `janissary`,',
   'without a `janissary` prefix; prose may follow the block. The host waits for the human and',
@@ -71,5 +71,5 @@ export const QUESTION_PRIMER = [
   commandExample('question approve "Deploy to production?" yes no'),
   commandExample('question choose "Release?" --default stable stable --description "Stable release" beta'),
   commandExample('question pick "Which sections?" --max 2 --default Intro Intro Body --description "Main text" Conclusion'),
-  commandExample('question batch --id env --header Env choose "Deploy where?" staging prod --id notes --header Notes ask "Release notes?"'),
+  commandExample('question batch --id env choose "Deploy where?" staging prod --id notes ask "Release notes?"'),
 ].join('\n');

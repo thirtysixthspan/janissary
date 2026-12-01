@@ -427,7 +427,7 @@ describe('toolExtractor', () => {
   it('recognizes a question batch line through the production command-line predicate', () => {
     const { tools } = setup();
     const question = tools.find((tool) => tool.primer === 'question primer text')!;
-    expect(question.isCommandLine('question batch --id env --header Env choose "Deploy where?" staging prod')).toBe(true);
+    expect(question.isCommandLine('question batch --id env choose "Deploy where?" staging prod')).toBe(true);
     expect(question.isCommandLine('question batch')).toBe(true);
     expect(question.isCommandLine('Batches are useful.')).toBe(false);
     expect(question.isCommandLine('question batches are useful')).toBe(false);

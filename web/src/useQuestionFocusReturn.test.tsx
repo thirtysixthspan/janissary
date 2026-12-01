@@ -12,7 +12,7 @@ const question: PendingQuestionView = {
 
 const batch: PendingBatchView = {
   kind: 'batch', id: 'batch-1', tab: 'claude',
-  questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' }],
+  questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
 };
 
 function harnessTab(

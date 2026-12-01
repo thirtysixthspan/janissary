@@ -88,14 +88,12 @@ export type PendingQuestionView = {
   max?: number;
 };
 
-// One step of a pending batch: the caller's own per-question id, the header shown above the form,
-// and the same kind fields a single pending question carries. Unlike that view, `id` belongs to the
-// caller rather than the server, and `tab` lives on the batch instead of on each step.
+// One step of a pending batch: the caller's own per-question id and the same kind fields a single
+// pending question carries. Unlike that view, `id` belongs to the caller rather than the server, and
+// `tab` lives on the batch instead of on each step.
 export type PendingBatchQuestionView = {
   // The caller's per-question id, echoed back on answer and draft updates.
   id: string;
-  // Section header displayed above this step's question.
-  header: string;
   kind: QuestionKind;
   question: string;
   // Approve questions only; never set for `choose` questions.

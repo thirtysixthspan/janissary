@@ -186,7 +186,7 @@ describe('useFocusOnTabSwitch', () => {
       view: 'harness', harness: { ptyId: 'pty-1' },
       pendingQuestion: {
         kind: 'batch', id: 'batch-1', tab: 'release',
-        questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' }],
+        questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
       },
     } as unknown as TabView);
     const questionPanelRef = refOf<QuestionPanelHandle | null>({ focusCancel });

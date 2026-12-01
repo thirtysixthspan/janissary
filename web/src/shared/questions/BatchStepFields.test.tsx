@@ -15,7 +15,7 @@ function makeStep(
   kind: PendingBatchQuestionView['kind'],
   overrides: Partial<PendingBatchQuestionView> = {},
 ): PendingBatchQuestionView {
-  return { id: 'step-1', header: 'Deploy', kind, question: 'Which channel?', ...overrides };
+  return { id: 'step-1', kind, question: 'Which channel?', ...overrides };
 }
 
 function renderFields(step: PendingBatchQuestionView, options: RenderOptions = {}) {
@@ -43,10 +43,9 @@ describe('BatchStepFields', () => {
     expect(screen.queryByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).not.toBeInTheDocument();
   });
 
-  it('renders no step header and names the group after the question it shows once visibly', () => {
-    renderFields(makeStep('ask', { header: 'Deployment' }));
+  it('names the group after the question it shows once visibly', () => {
+    renderFields(makeStep('ask'));
 
-    expect(screen.queryByText('Deployment')).toBeNull();
     const group = screen.getByRole('group', { name: 'Which channel?' });
     const legend = group.closest('fieldset')?.querySelector('legend');
     expect(legend).toHaveClass('choice-question-legend--sr-only');

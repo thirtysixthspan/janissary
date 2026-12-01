@@ -136,7 +136,7 @@ describe('application command inventory', () => {
       .toMatchObject({ name: 'question ask', forms: ['question ask'] });
     expect(resolveApplicationCommand('question approve 1'))
       .toMatchObject({ name: 'question approve', forms: ['question approve'] });
-    expect(resolveApplicationCommand('question batch --id a --header A ask "Q"'))
+    expect(resolveApplicationCommand('question batch --id a ask "Q"'))
       .toMatchObject({ name: 'question batch', forms: ['question batch'] });
   });
 

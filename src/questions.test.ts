@@ -235,8 +235,8 @@ describe('Questions', () => {
     tab: 'build',
     kind: 'batch' as const,
     questions: [
-      { id: 'a', header: 'A', kind: 'ask' as const, question: 'First?' },
-      { id: 'b', header: 'B', kind: 'ask' as const, question: 'Second?' },
+      { id: 'a', kind: 'ask' as const, question: 'First?' },
+      { id: 'b', kind: 'ask' as const, question: 'Second?' },
     ],
   });
 
@@ -282,9 +282,9 @@ describe('Questions', () => {
       tab: 'build',
       kind: 'batch',
       questions: [
-        { id: 'release', header: 'R', kind: 'ask', question: 'Version?' },
+        { id: 'release', kind: 'ask', question: 'Version?' },
         {
-          id: 'sections', header: 'S', kind: 'pick', question: 'Sections?',
+          id: 'sections', kind: 'pick', question: 'Sections?',
           choices: [{ label: 'Intro' }, { label: 'Tests' }],
         },
       ],

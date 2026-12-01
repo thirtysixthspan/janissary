@@ -55,7 +55,7 @@ describe('native ACP commands', () => {
     ['browser eval document.title', 'browser'],
     ['question ask How are you?', 'question'],
     ['question approve 123', 'question'],
-    ['question batch --id a --header A ask "Q"', 'question'],
+    ['question batch --id a ask "Q"', 'question'],
     ['file read notes/a.md', 'file'],
     ['file glob **/*.ts', 'file'],
     ['file grep', 'file'],

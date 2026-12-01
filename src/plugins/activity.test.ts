@@ -131,7 +131,7 @@ describe('the tabActivity reader', () => {
   it('reports needs input for a tab with a pending batch', () => {
     const batch: PendingBatchView = {
       kind: 'batch', id: 'batch-1', tab: 'batching',
-      questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' }],
+      questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
     };
     const { managers: host } = managers(
       [tab({ label: 'batching' })],

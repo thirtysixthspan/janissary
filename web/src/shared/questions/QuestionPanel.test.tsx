@@ -59,10 +59,10 @@ function batchView(overrides: Partial<PendingBatchView> = {}): PendingBatchView 
     tab: 'release',
     questions: [
       {
-        id: 'release', header: 'Release', kind: 'choose', question: 'Channel?',
+        id: 'release', kind: 'choose', question: 'Channel?',
         choices: [{ label: 'stable' }, { label: 'beta' }],
       },
-      { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
+      { id: 'notes', kind: 'ask', question: 'Notes?' },
     ],
     ...overrides,
   };
@@ -1023,9 +1023,9 @@ describe('QuestionPanel', () => {
   it('keeps current-step typing on a repeated snapshot but discards it on remount', async () => {
     const user = userEvent.setup();
     const questions: PendingBatchView['questions'] = [
-      { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
+      { id: 'notes', kind: 'ask', question: 'Notes?' },
       {
-        id: 'release', header: 'Release', kind: 'choose', question: 'Channel?',
+        id: 'release', kind: 'choose', question: 'Channel?',
         choices: [{ label: 'stable' }],
       },
     ];

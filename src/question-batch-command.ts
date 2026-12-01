@@ -6,10 +6,8 @@ export type ParsedBatchQuestion = { kind: 'batch'; questions: BatchQuestion[] };
 
 function parseSegment(segment: string[]): BatchQuestion | undefined {
   const id = segment[0];
-  if (id === undefined || segment[1]?.toLowerCase() !== '--header') return undefined;
-  const header = segment[2];
-  if (header === undefined) return undefined;
-  const rest = segment.slice(3);
+  if (id === undefined) return undefined;
+  const rest = segment.slice(1);
   let kindTokens = rest;
   let prefill: string | undefined;
   if (rest[0]?.toLowerCase() === 'ask' && rest[2]?.toLowerCase() === '--default') {
@@ -19,13 +17,13 @@ function parseSegment(segment: string[]): BatchQuestion | undefined {
   }
   const parsed = dispatchQuestionTokens(['question', ...kindTokens]);
   if ('error' in parsed) return undefined;
-  const item: BatchQuestion = { ...parsed, id, header };
+  const item: BatchQuestion = { ...parsed, id };
   return prefill === undefined ? item : { ...item, defaultOption: prefill };
 }
 
 function armsValueEscape(segment: string[], flag: string): boolean {
-  if (segment.length < 5) return false;
-  return valueFlagsForKind(segment[3]?.toLowerCase()).has(flag);
+  if (segment.length < 3) return false;
+  return valueFlagsForKind(segment[1]?.toLowerCase()).has(flag);
 }
 
 function splitBatchSegments(tokens: string[]): string[][] | undefined {

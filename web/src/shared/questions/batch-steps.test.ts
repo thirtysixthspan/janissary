@@ -14,7 +14,7 @@ import {
 } from './batch-steps';
 
 function makeStep(kind: QuestionKind, id: string, overrides: Partial<PendingBatchQuestionView> = {}): PendingBatchQuestionView {
-  return { id, header: 'One', kind, question: 'Question?', ...overrides };
+  return { id, kind, question: 'Question?', ...overrides };
 }
 
 function askStep(id = 'a'): PendingBatchQuestionView {

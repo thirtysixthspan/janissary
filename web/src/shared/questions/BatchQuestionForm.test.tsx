@@ -12,7 +12,7 @@ function makeStep(
   kind: PendingBatchQuestionView['kind'],
   overrides: Partial<PendingBatchQuestionView> = {},
 ): PendingBatchQuestionView {
-  return { id, header: `Header ${id}`, kind, question: `Question ${id}?`, ...overrides };
+  return { id, kind, question: `Question ${id}?`, ...overrides };
 }
 
 function makeBatch(questions: PendingBatchQuestionView[], draft?: PendingBatchDraft): PendingBatchView {

@@ -1,11 +1,10 @@
 import type { PendingBatchDraft, PendingBatchView, QuestionChoice, QuestionKind } from '../protocol/tab.js';
 import { refusesQuestionAnswer } from './question-choice.js';
 
-// One step of a batch. The caller's id and header travel with the question fields a single
-// QuestionRequest carries; the tab belongs to the batch as a whole, not to each step.
+// One step of a batch. The caller's id travels with the question fields a single QuestionRequest
+// carries; the tab belongs to the batch as a whole, not to each step.
 export type BatchQuestion = {
   id: string;
-  header: string;
   kind: QuestionKind;
   question: string;
   options?: string[];
@@ -15,23 +14,9 @@ export type BatchQuestion = {
   max?: number;
 };
 
-const MAX_HEADER_CODE_POINTS = 12;
-
-// Counting through the string iterator keeps a supplementary character at one, where String.length
-// would count its two UTF-16 units as two.
-function headerExceedsLimit(header: string): boolean {
-  let count = 0;
-  const iterator = header[Symbol.iterator]();
-  while (iterator.next().done !== true) {
-    count += 1;
-    if (count > MAX_HEADER_CODE_POINTS) return true;
-  }
-  return false;
-}
-
 // Takes an ordered item list and returns it unchanged when it holds at least one item with unique,
-// non-blank ids and non-blank headers of at most twelve code points. The first refusal yields
-// undefined. Ids are compared exactly, so case and whitespace variants stay distinct.
+// non-blank ids. The first refusal yields undefined. Ids are compared exactly, so case and
+// whitespace variants stay distinct.
 export function validateBatchShape(items: BatchQuestion[]): BatchQuestion[] | undefined {
   if (items.length === 0) return undefined;
   const ids = new Set<string>();
@@ -39,8 +24,6 @@ export function validateBatchShape(items: BatchQuestion[]): BatchQuestion[] | un
     if (item.id.trim() === '') return undefined;
     if (ids.has(item.id)) return undefined;
     ids.add(item.id);
-    if (item.header.trim() === '') return undefined;
-    if (headerExceedsLimit(item.header)) return undefined;
   }
   return items;
 }
@@ -92,7 +75,6 @@ export function toPendingBatchView(entry: {
     tab: entry.tab,
     questions: entry.questions.map((item) => ({
       id: item.id,
-      header: item.header,
       kind: item.kind,
       question: item.question,
       options: item.options,

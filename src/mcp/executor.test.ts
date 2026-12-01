@@ -210,8 +210,8 @@ describe('createLocalExecutor', () => {
       tab: 'build',
       kind: 'batch',
       questions: [
-        { id: 'release', header: 'Release', kind: 'choose', question: 'Release?', choices: [{ label: 'Stable' }] },
-        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' },
+        { id: 'release', kind: 'choose', question: 'Release?', choices: [{ label: 'Stable' }] },
+        { id: 'notes', kind: 'ask', question: 'Notes?' },
       ],
     }, new AbortController().signal);
     const pending = questions.pendingFor('build');
@@ -227,7 +227,7 @@ describe('createLocalExecutor', () => {
     const result = execute('question', {
       tab: 'build',
       kind: 'batch',
-      questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?' }],
+      questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
     }, new AbortController().signal);
     expect(questions.answer('build', questions.pendingFor('build')!.id, null)).toBe(true);
 

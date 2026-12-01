@@ -984,8 +984,8 @@ describe('buildTabViews', () => {
     id: 'batch-1',
     tab: 'worker',
     questions: [
-      { id: 'port', header: 'Port', kind: 'ask', question: 'Which port?' },
-      { id: 'host', header: 'Host', kind: 'ask', question: 'Which host?' },
+      { id: 'port', kind: 'ask', question: 'Which port?' },
+      { id: 'host', kind: 'ask', question: 'Which host?' },
     ],
     draft: { step: 1, answers: { port: '8080' } },
   };

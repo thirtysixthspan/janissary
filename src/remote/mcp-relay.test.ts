@@ -362,9 +362,9 @@ describe('createMcpRelay', () => {
       args: JSON.stringify({
         tab: 'asker',
         questions: [
-          { id: 'release', header: 'Release', kind: 'ask', question: 'Release?' },
+          { id: 'release', kind: 'ask', question: 'Release?' },
           {
-            id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+            id: 'sections', kind: 'pick', question: 'Which?',
             options: [{ label: 'Intro' }, { label: 'Tests' }],
           },
         ],
@@ -377,8 +377,8 @@ describe('createMcpRelay', () => {
       tab: 'asker',
       kind: 'batch',
       questions: [
-        { id: 'release', header: 'Release', kind: 'ask', question: 'Release?' },
-        { id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?' },
+        { id: 'release', kind: 'ask', question: 'Release?' },
+        { id: 'sections', kind: 'pick', question: 'Which?' },
       ],
     });
     expect(questions.answer('asker', pending!.id, { release: 'stable', sections: ['Intro'] })).toBe(true);

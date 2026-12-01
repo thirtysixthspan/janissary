@@ -215,13 +215,13 @@ describe('validateQuestionArgs', () => {
     expect(validateQuestionArgs({
       tab: 'build',
       questions: [
-        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Release notes?', defaultOption: 'none' },
+        { id: 'notes', kind: 'ask', question: 'Release notes?', defaultOption: 'none' },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           options: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Stable',
         },
         {
-          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          id: 'sections', kind: 'pick', question: 'Which?',
           options: [{ label: 'Intro' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
         },
       ],
@@ -229,13 +229,13 @@ describe('validateQuestionArgs', () => {
       tab: 'build',
       kind: 'batch',
       questions: [
-        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Release notes?', defaultOption: 'none' },
+        { id: 'notes', kind: 'ask', question: 'Release notes?', defaultOption: 'none' },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           choices: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Stable',
         },
         {
-          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          id: 'sections', kind: 'pick', question: 'Which?',
           choices: [{ label: 'Intro' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
         },
       ],
@@ -247,20 +247,18 @@ describe('validateQuestionArgs', () => {
     { label: 'an empty questions array', questions: [] },
     { label: 'a non-object item', questions: ['nope'] },
     { label: 'a null item', questions: [null] },
-    { label: 'an item without an id', questions: [{ header: 'A', kind: 'ask', question: 'Q?' }] },
-    { label: 'a blank id', questions: [{ id: ' ', header: 'A', kind: 'ask', question: 'Q?' }] },
+    { label: 'an item without an id', questions: [{ kind: 'ask', question: 'Q?' }] },
+    { label: 'a blank id', questions: [{ id: ' ', kind: 'ask', question: 'Q?' }] },
     {
       label: 'a duplicate id',
       questions: [
-        { id: 'a', header: 'A', kind: 'ask', question: 'Q?' },
-        { id: 'a', header: 'B', kind: 'ask', question: 'R?' },
+        { id: 'a', kind: 'ask', question: 'Q?' },
+        { id: 'a', kind: 'ask', question: 'R?' },
       ],
     },
-    { label: 'an item without a header', questions: [{ id: 'a', kind: 'ask', question: 'Q?' }] },
-    { label: 'a 13-code-point header', questions: [{ id: 'a', header: 'ABCDEFGHIJKLM', kind: 'ask', question: 'Q?' }] },
-    { label: 'an item with an unknown kind', questions: [{ id: 'a', header: 'A', kind: 'maybe', question: 'Q?' }] },
-    { label: 'an item with a blank question', questions: [{ id: 'a', header: 'A', kind: 'ask', question: ' ' }] },
-    { label: 'a non-string ask prefill', questions: [{ id: 'a', header: 'A', kind: 'ask', question: 'Q?', defaultOption: 3 }] },
+    { label: 'an item with an unknown kind', questions: [{ id: 'a', kind: 'maybe', question: 'Q?' }] },
+    { label: 'an item with a blank question', questions: [{ id: 'a', kind: 'ask', question: ' ' }] },
+    { label: 'a non-string ask prefill', questions: [{ id: 'a', kind: 'ask', question: 'Q?', defaultOption: 3 }] },
     { label: 'a questions string', questions: 'release' },
     { label: 'a null questions value', questions: null },
   ])('refuses $label with exactly Invalid question batch.', ({ questions }) => {
@@ -280,7 +278,7 @@ describe('validateQuestionArgs', () => {
   ])('refuses a batch that also gives a top-level $label with exactly Invalid question batch.', ({ extra }) => {
     expect(validateQuestionArgs({
       tab: 'build',
-      questions: [{ id: 'a', header: 'A', kind: 'ask', question: 'Q?' }],
+      questions: [{ id: 'a', kind: 'ask', question: 'Q?' }],
       ...extra,
     })).toEqual({ error: 'Invalid question batch.' });
   });
@@ -288,11 +286,11 @@ describe('validateQuestionArgs', () => {
   it.each([
     {
       label: 'approve',
-      item: { id: 'a', header: 'A', kind: 'approve', question: 'Deploy?', options: ['Staging'], defaultOption: 'Staging' },
+      item: { id: 'a', kind: 'approve', question: 'Deploy?', options: ['Staging'], defaultOption: 'Staging' },
     },
     {
       label: 'pick',
-      item: { id: 'a', header: 'A', kind: 'pick', question: 'Sections?', options: [{ label: 'Intro' }], defaultOption: 'Intro' },
+      item: { id: 'a', kind: 'pick', question: 'Sections?', options: [{ label: 'Intro' }], defaultOption: 'Intro' },
     },
   ])('refuses a batch $label item carrying defaultOption with exactly Invalid question batch.', ({ item }) => {
     expect(validateQuestionArgs({ tab: 'build', questions: [item] })).toEqual({ error: 'Invalid question batch.' });
@@ -301,11 +299,11 @@ describe('validateQuestionArgs', () => {
   it('still accepts a batch ask item carrying a string defaultOption as its prefill', () => {
     expect(validateQuestionArgs({
       tab: 'build',
-      questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' }],
+      questions: [{ id: 'notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' }],
     })).toEqual({
       tab: 'build',
       kind: 'batch',
-      questions: [{ id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' }],
+      questions: [{ id: 'notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' }],
     });
   });
 
@@ -314,11 +312,11 @@ describe('validateQuestionArgs', () => {
       tab: 'build',
       questions: [
         {
-          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          id: 'sections', kind: 'pick', question: 'Which?',
           options: [{ label: 'Intro', description: 'Start here' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
         },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           options: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Beta',
         },
       ],
@@ -327,11 +325,11 @@ describe('validateQuestionArgs', () => {
       kind: 'batch',
       questions: [
         {
-          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          id: 'sections', kind: 'pick', question: 'Which?',
           choices: [{ label: 'Intro', description: 'Start here' }, { label: 'Tests' }], defaultOptions: ['Intro'], max: 2,
         },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           choices: [{ label: 'Stable' }, { label: 'Beta' }], defaultOption: 'Beta',
         },
       ],
@@ -361,18 +359,18 @@ describe('validateQuestionArgs', () => {
       tab: 'build',
       kind: 'batch',
       questions: [
-        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
+        { id: 'notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           choices: [{ label: 'Stable' }], defaultOption: 'Stable',
         },
       ],
     })).toEqual({
       tab: 'build',
       questions: [
-        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
+        { id: 'notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           options: [{ label: 'Stable' }], defaultOption: 'Stable',
         },
       ],
@@ -384,13 +382,13 @@ describe('validateQuestionArgs', () => {
       tab: 'build',
       kind: 'batch',
       questions: [
-        { id: 'notes', header: 'Notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
+        { id: 'notes', kind: 'ask', question: 'Notes?', defaultOption: 'none' },
         {
-          id: 'release', header: 'Release', kind: 'choose', question: 'Release?',
+          id: 'release', kind: 'choose', question: 'Release?',
           choices: [{ label: 'Stable' }], defaultOption: 'Stable',
         },
         {
-          id: 'sections', header: 'Sections', kind: 'pick', question: 'Which?',
+          id: 'sections', kind: 'pick', question: 'Which?',
           choices: [{ label: 'Intro' }], defaultOptions: ['Intro'], max: 2,
         },
       ],

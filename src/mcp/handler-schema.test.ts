@@ -4,7 +4,7 @@ import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';
 
 const DATA_PREFIX = 'data: ';
-const ITEM = { id: 'release', header: 'Release', kind: 'ask', question: 'Which channel?' };
+const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
 
 type CallResult = { content: { type: string; text: string }[]; isError: boolean };
 

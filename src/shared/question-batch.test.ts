@@ -7,8 +7,8 @@ import {
   validateBatchShape,
 } from './question-batch.js';
 
-function item(id: string, header: string, overrides: Partial<BatchQuestion> = {}): BatchQuestion {
-  return { id, header, kind: 'ask', question: `${id}?`, ...overrides };
+function item(id: string, overrides: Partial<BatchQuestion> = {}): BatchQuestion {
+  return { id, kind: 'ask', question: `${id}?`, ...overrides };
 }
 
 // Builds the answer record the way the client assembly does: a null-prototype object filled by assignment.
@@ -25,10 +25,10 @@ function overTheWire(record: Record<string, string | string[]>): Record<string, 
 }
 
 const mixedBatch: BatchQuestion[] = [
-  item('a', 'Ask', { defaultOption: 'Prefill' }),
-  item('b', 'Approve', { kind: 'approve', options: ['Yes', 'No'], defaultOption: 'Yes' }),
-  item('c', 'Choose', { kind: 'choose', choices: [{ label: 'One' }, { label: 'Two' }] }),
-  item('d', 'Pick', {
+  item('a', { defaultOption: 'Prefill' }),
+  item('b', { kind: 'approve', options: ['Yes', 'No'], defaultOption: 'Yes' }),
+  item('c', { kind: 'choose', choices: [{ label: 'One' }, { label: 'Two' }] }),
+  item('d', {
     kind: 'pick',
     choices: [{ label: 'One' }, { label: 'Two' }],
     defaultOptions: ['One'],
@@ -42,22 +42,12 @@ describe('validateBatchShape', () => {
   });
 
   it('accepts a batch with one item', () => {
-    const items = [item('only', 'Solo')];
-    expect(validateBatchShape(items)).toBe(items);
-  });
-
-  it('accepts a header of exactly twelve code points', () => {
-    const items = [item('a', 'x'.repeat(12))];
-    expect(validateBatchShape(items)).toBe(items);
-  });
-
-  it('accepts twelve code points when one is supplementary', () => {
-    const items = [item('a', `😀${'x'.repeat(11)}`)];
+    const items = [item('only')];
     expect(validateBatchShape(items)).toBe(items);
   });
 
   it('accepts a batch of fifty items without imposing a maximum', () => {
-    const items = Array.from({ length: 50 }, (_, index) => item(`q${index}`, `Header ${index}`));
+    const items = Array.from({ length: 50 }, (_, index) => item(`q${index}`));
     expect(validateBatchShape(items)).toBe(items);
   });
 
@@ -66,22 +56,14 @@ describe('validateBatchShape', () => {
   });
 
   it('refuses a blank id', () => {
-    expect(validateBatchShape([item(' '.repeat(3), 'Header')])).toBeUndefined();
+    expect(validateBatchShape([item(' '.repeat(3))])).toBeUndefined();
   });
 
   it('refuses a duplicate id, comparing case and whitespace exactly', () => {
-    expect(validateBatchShape([item('a', 'First'), item('a', 'Second')])).toBeUndefined();
-    expect(validateBatchShape([item('a', 'First'), item(' A ', 'Second')])).toBeDefined();
+    expect(validateBatchShape([item('a'), item('a')])).toBeUndefined();
+    expect(validateBatchShape([item('a'), item(' A ')])).toBeDefined();
   });
 
-  it('refuses a blank header', () => {
-    expect(validateBatchShape([item('a', ' '.repeat(3))])).toBeUndefined();
-  });
-
-  it('refuses a header of thirteen code points', () => {
-    expect(validateBatchShape([item('a', 'x'.repeat(13))])).toBeUndefined();
-    expect(validateBatchShape([item('a', `😀${'x'.repeat(12)}`)])).toBeUndefined();
-  });
 });
 
 describe('validateBatchAnswer', () => {
@@ -92,19 +74,19 @@ describe('validateBatchAnswer', () => {
   });
 
   it('accepts a prototype-shaped id held as an own key after a JSON round trip', () => {
-    const items = [item('__proto__', 'Proto'), item('note', 'Note')];
+    const items = [item('__proto__'), item('note')];
     const answers = overTheWire(nullPrototypeRecord([['__proto__', 'typed'], ['note', 'memo']]));
     expect(Object.entries(answers)).toEqual([['__proto__', 'typed'], ['note', 'memo']]);
     expect(validateBatchAnswer(items, answers)).toBe(true);
   });
 
   it('refuses a round tripped record missing its prototype-shaped id', () => {
-    const items = [item('__proto__', 'Proto'), item('note', 'Note')];
+    const items = [item('__proto__'), item('note')];
     expect(validateBatchAnswer(items, overTheWire(nullPrototypeRecord([['note', 'memo']])))).toBe(false);
   });
 
   it('accepts constructor and toString ids as own keys and refuses either when only inherited', () => {
-    const items = [item('__proto__', 'Proto'), item('constructor', 'Ctor'), item('toString', 'Str'), item('note', 'Note')];
+    const items = [item('__proto__'), item('constructor'), item('toString'), item('note')];
     const complete = nullPrototypeRecord([['__proto__', 'a'], ['constructor', 'b'], ['toString', 'c'], ['note', 'd']]);
     expect(validateBatchAnswer(items, overTheWire(complete))).toBe(true);
     const missingToString = nullPrototypeRecord([['__proto__', 'a'], ['constructor', 'b'], ['note', 'd'], ['extra', 'e']]);
@@ -160,16 +142,16 @@ describe('validateBatchDraft', () => {
 describe('toPendingBatchView', () => {
   const draft = { step: 1, answers: { a: 'saved' } };
 
-  it('carries the batch id, tab, per-question caller ids, headers and kinds', () => {
+  it('carries the batch id, tab, per-question caller ids and kinds', () => {
     const view = toPendingBatchView({ id: 'batch-1', tab: 'shell', questions: mixedBatch });
     expect(view.kind).toBe('batch');
     expect(view.id).toBe('batch-1');
     expect(view.tab).toBe('shell');
-    expect(view.questions.map(({ id, header, kind }) => ({ id, header, kind }))).toEqual([
-      { id: 'a', header: 'Ask', kind: 'ask' },
-      { id: 'b', header: 'Approve', kind: 'approve' },
-      { id: 'c', header: 'Choose', kind: 'choose' },
-      { id: 'd', header: 'Pick', kind: 'pick' },
+    expect(view.questions.map(({ id, kind }) => ({ id, kind }))).toEqual([
+      { id: 'a', kind: 'ask' },
+      { id: 'b', kind: 'approve' },
+      { id: 'c', kind: 'choose' },
+      { id: 'd', kind: 'pick' },
     ]);
     expect(view.draft).toBeUndefined();
   });

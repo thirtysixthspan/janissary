@@ -214,7 +214,7 @@ describe('shared option-tail parsing', () => {
 
 describe('extractQuestionCommand', () => {
   it('extracts a question batch command from the final agent reply line', () => {
-    const line = 'question batch --id env --header Env choose "Deploy where?" staging prod';
+    const line = 'question batch --id env choose "Deploy where?" staging prod';
     expect(extractQuestionCommand([
       'I need two decisions.',
       line,
@@ -222,8 +222,8 @@ describe('extractQuestionCommand', () => {
   });
 
   it('recognizes a question batch line as a command line', () => {
-    expect(isQuestionCommandLine('question batch --id a --header A ask "Q"')).toBe(true);
-    expect(isQuestionCommandLine('QUESTION BATCH --id a --header A ask "Q"')).toBe(true);
+    expect(isQuestionCommandLine('question batch --id a ask "Q"')).toBe(true);
+    expect(isQuestionCommandLine('QUESTION BATCH --id a ask "Q"')).toBe(true);
     expect(isQuestionCommandLine('question batching --id a')).toBe(false);
   });
 
@@ -269,9 +269,9 @@ describe('QUESTION_PRIMER', () => {
   });
 
   it('teaches the batch syntax, sentence, and example at their stated positions', () => {
-    const syntax = '  question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]';
+    const syntax = '  question batch --id <id> <kind> "<question>" ... [--id <id> ...]';
     const sentence = 'A batch asks several questions one after another in one panel; its answer is a JSON object keyed by each --id.';
-    const example = '```janissary\nquestion batch --id env --header Env choose "Deploy where?" staging prod --id notes --header Notes ask "Release notes?"\n```';
+    const example = '```janissary\nquestion batch --id env choose "Deploy where?" staging prod --id notes ask "Release notes?"\n```';
     expect(QUESTION_PRIMER).toContain(syntax);
     expect(QUESTION_PRIMER).toContain(sentence);
     expect(QUESTION_PRIMER).toContain(example);
@@ -283,7 +283,7 @@ describe('QUESTION_PRIMER', () => {
 
 describe('QUESTION_USAGE', () => {
   it('ends with the batch line', () => {
-    expect(QUESTION_USAGE.split('\n').at(-1)).toBe('       question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]');
+    expect(QUESTION_USAGE.split('\n').at(-1)).toBe('       question batch --id <id> <kind> "<question>" ... [--id <id> ...]');
   });
 });
 
