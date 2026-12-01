@@ -33,3 +33,17 @@ Reading a store's creation time, as the `memory list` command does, never create
 A call to the memory tool or command is checked before any store is opened, and the first failing check decides the refusal. The checks run in this order. A store id that is missing or not a lowercase UUID is refused with `Invalid memory store id "<id>".`, showing the id when it is text and nothing otherwise. An action other than `record`, `search`, `get`, `update`, or `remove` is refused with `action must be "record", "search", "get", "update", or "remove".`. A record whose content is missing or blank, and an update that gives blank content, is refused with `content must not be empty.`. An update that gives none of a title, content, or references is refused with `update needs title, content, or refs.`; an empty title or an empty list of references counts as given. A search limit, when one is given, must be a whole number from 1 to 50 and is otherwise refused with `limit must be a whole number from 1 to 50.`; a limit on any other action is ignored. A get, update, or remove whose record number is missing or not a whole number of zero or more is refused with `id must be a whole number.`.
 
 A search with no query, or a query of only whitespace, passes these checks. The refusal for an empty or malformed query belongs to the search itself. Checking a call never reads the disk, so a well-formed store id with no store file passes.
+
+## Record actions
+
+Four actions work on one record at a time. Each opens the store named by the call, does its work in one transaction, and closes the store, so a record written by one call is there for the next.
+
+`record` stores the content with an optional title and an optional list of references, and answers `{"id":<n>}` with the number of the new record. A missing title is stored as an empty title and a missing list as an empty list. The record's created and updated times are both the time of the call, as an ISO 8601 UTC string such as `2026-11-30T14:02:11.482Z`. The content is stored whole, with no size limit.
+
+`get` answers the record as compact JSON with the keys `id`, `title`, `content`, `refs`, `created`, and `updated`, in that order. `refs` is a list and is `[]` when the record has none.
+
+`update` replaces each of the title, the content, and the references that the call gives and keeps each one it does not give. A given list of references replaces the whole list, so an empty list clears it. The record's updated time becomes the time of the call and its created time does not change. The search index follows the merged title, content, and references. `update` answers `{"id":<n>}`. It reads the record and writes it in one write transaction, so a second writer is held back while it runs, and two updates to one record apply in the order they take the write lock, leaving the later one's values.
+
+`remove` deletes the record along with its search index entry and answers `{"id":<n>}`.
+
+A `get`, `update`, or `remove` for a record number the store lacks answers `No memory <n> in store <store id>.` as an error and changes nothing. Any other failure, such as a store that cannot be opened, is reported as it happens, with no retry, and a write that fails leaves the record as it was.
