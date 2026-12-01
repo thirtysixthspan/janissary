@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import type * as fsPromises from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,21 @@ const ID = '3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b';
 const OTHER_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
 const DAY_MS = 86_400_000;
 const LAUNCHED_AT = Date.parse('2026-06-01T00:00:00Z');
+
+const removals = vi.hoisted(() => ({ order: [] as string[], rejectPath: undefined as string | undefined }));
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof fsPromises>();
+  return {
+    ...actual,
+    rm: async (...args: Parameters<typeof actual.rm>) => {
+      const target = String(args[0]);
+      removals.order.push(target);
+      if (target === removals.rejectPath) throw new Error(`EPERM: operation not permitted, rm '${target}'`);
+      return actual.rm(...args);
+    },
+  };
+});
 
 let root: string;
 
@@ -99,6 +115,11 @@ describe('reapMemoryStores', () => {
   const tenDaysOld = LAUNCHED_AT - 10 * DAY_MS;
   const oneDayOld = LAUNCHED_AT - DAY_MS;
 
+  beforeEach(() => {
+    removals.order = [];
+    removals.rejectPath = undefined;
+  });
+
   it('deletes store files, WAL, and shared-memory files last modified before the window', async () => {
     const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
     initMemoryDirectory(root);
@@ -148,5 +169,49 @@ describe('reapMemoryStores', () => {
   it('does nothing and does not throw when no memory directory has been set', async () => {
     const { reapMemoryStores } = await loadDirectory();
     await expect(reapMemoryStores(LAUNCHED_AT, 7)).resolves.toBeUndefined();
+  });
+
+  it('removes the WAL, then the shared-memory, then the main file of a store older than the window', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const wal = makeFile(path.join(memoryDir, `${ID}.sqlite-wal`), tenDaysOld);
+    const shm = makeFile(path.join(memoryDir, `${ID}.sqlite-shm`), tenDaysOld);
+    const main = makeFile(path.join(memoryDir, `${ID}.sqlite`), tenDaysOld);
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    expect(removals.order).toEqual([wal, shm, main]);
+  });
+
+  it('stops a store at a failed shared-memory removal and keeps its database and shared-memory files', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const wal = makeFile(path.join(memoryDir, `${ID}.sqlite-wal`), tenDaysOld);
+    const shm = makeFile(path.join(memoryDir, `${ID}.sqlite-shm`), tenDaysOld);
+    const main = makeFile(path.join(memoryDir, `${ID}.sqlite`), tenDaysOld);
+    removals.rejectPath = shm;
+
+    await expect(reapMemoryStores(LAUNCHED_AT, 7)).resolves.toBeUndefined();
+
+    expect(removals.order).toEqual([wal, shm]);
+    expect(existsSync(wal)).toBe(false);
+    expect(existsSync(shm)).toBe(true);
+    expect(existsSync(main)).toBe(true);
+  });
+
+  it('removes one store entirely and keeps a second store in the same directory whose WAL is recent', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const first = [`${ID}.sqlite`, `${ID}.sqlite-wal`, `${ID}.sqlite-shm`]
+      .map((name) => makeFile(path.join(memoryDir, name), tenDaysOld));
+    const second = [
+      makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite`), tenDaysOld),
+      makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite-wal`), oneDayOld),
+    ];
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    for (const file of first) expect(existsSync(file)).toBe(false);
+    for (const file of second) expect(existsSync(file)).toBe(true);
   });
 });

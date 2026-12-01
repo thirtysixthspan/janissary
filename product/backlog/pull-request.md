@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Cover the memory store reaper's removal order and failed-removal stop with tests, closing a technical-debt gap in the error path the repair added.
-
-Existing Issue: The reaper's removal order and its stop-on-failure rule, which together keep a store's database from outliving its WAL, are covered by no test, and the grouping cases each exercise a single store, so two stores sharing one directory are never checked against each other. Severity: 4/10
-
-Existing Risk: 4/10 - A refactor that parallelizes the removals, reorders the extension list, or drops the failure catch would reintroduce a database removed while its WAL survives, the state the original defect left behind, and every current test would still pass.
-
-Proposal Risk: 2/10 - The order and the stop would be pinned by tests that fail on a reordering or a removed stop, though a real permission failure on a host can still only be approximated by a mocked removal.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "pin the memory store reaper's removal order and failed-removal stop with tests". In `src/memory/directory.test.ts`, add three cases under the `reapMemoryStores` describe block and leave the existing cases byte-for-byte untouched. First, add a `vi.mock` of `node:fs/promises` that wraps the real module and replaces `rm` with a passthrough spy which records each removed path in call order and can be told to reject for one chosen path; reset the recording in `beforeEach`. Case one: a store whose `.sqlite`, `.sqlite-wal`, and `.sqlite-shm` are all ten days old is removed, and the recorded order is the `-wal` path, then the `-shm` path, then the `.sqlite` path. Case two: the same store with the spy rejecting the `-shm` path, after which the `-wal` file is gone, the `-shm` and `.sqlite` files both survive, and the call resolves without throwing. Case three: two stores in one directory, the first with all three files ten days old and the second with a ten-day-old `.sqlite` beside a one-day-old `-wal`; after one call the first store is gone and every file of the second survives. Verify with `$janissary/scripts/run.mjs check-diff`, which runs the server tests for `src/memory/`. Expect all three cases to pass against the current `reapStore` in `src/memory/directory.ts`; if one fails, the guarantee is already broken, so fix `reapStore` in the same unit with the smallest change that makes the stated order and stop hold, and leave `STORE_FILE_EXTENSIONS` and the signature of `reapMemoryStores` unchanged.
