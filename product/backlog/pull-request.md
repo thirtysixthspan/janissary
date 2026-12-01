@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Reconcile the spec's unconditional statement that the memory directory and store files are owner-only with the opener, which sets those modes only when it creates them and leaves an existing looser directory or store file as it was.
-
-Existing Issue: The Store section of the agent memory spec says the directory and the store files are readable by their owner only, but the opener passes the owner-only modes only to the directory creation and to an exclusive file create whose EEXIST is swallowed, and a test pins that an existing directory at a looser mode and an existing store file keep their modes, so any store or directory created before the change stays readable by other local users while the spec claims otherwise. Severity: 4/10
-
-Existing Risk: 4/10 - On a shared machine another local account can still read the stored records of every store created before this change, or created by another tool with a looser mode, and the spec gives the user no hint that such a store needs a manual chmod.
-
-Proposal Risk: 3/10 - A chmod that follows a symlink would change the mode of whatever the link points at, and a directory or file owned by another user makes the call throw, so the tightening must skip non-regular entries and tolerate a failure instead of failing the open.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "tighten an existing memory directory and store file to owner-only on open". In src/memory/store.ts, after the directory creation and the owner-only file creation in openMemoryStore, add a small helper (extract it to a new module under src/memory if store.ts would pass the 200-line limit) that reads each of the directory and the store file with lstat, and only when the entry is a real directory or regular file owned by the current user and has group or other permission bits, applies chmod with the existing owner-only mode (0o700 for the directory, OWNER_ONLY_FILE_MODE from src/atomic-write.ts for the file); it skips symlinks and swallows a chmod failure so an unwritable entry never blocks the open. Then rewrite the test named "opens a pre-created owner-only file and keeps its mode and the looser mode of an existing directory" in src/memory/store.test.ts, which pins the opposite behavior, so a pre-created directory at 0o755 and a pre-created store file at 0o644 both end up at 0o700 and 0o600 after an open, and add a case where the store path is a symlink to a file with a looser mode and assert the target's mode is unchanged. Keep the tests for creation modes and the -wal and -shm modes passing, and adjust the sentence in the Store section of product/specs/agent-memory.md to say an existing directory or store file is tightened on open. Note that a -wal or -shm file left over from before keeps its old mode until the store's last connection closes and removes them, which the test for the existing file need not cover.
-
-
 * Correct the new comment above the close function, which says the checkpoint cannot truncate the log while another connection is open, since an idle connection does not block it.
 
 Existing Issue: The comment above the close function in the memory store says that while another connection is open the checkpoint cannot truncate the log, so the -wal and -shm files stay, but a TRUNCATE checkpoint is blocked only by a connection that is actively reading or writing, and the files stay beside an idle connection because SQLite deletes them only when the last connection closes. Severity: 2/10

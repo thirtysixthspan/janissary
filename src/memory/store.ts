@@ -1,4 +1,4 @@
-import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
@@ -37,7 +37,7 @@ function ensureSchema(handle: MemoryStoreHandle): void {
 }
 
 // Creates the store file readable by its owner only before SQLite opens it, because SQLite gives the `-wal`
-// and `-shm` files the main file's mode. A file that already exists is left as it is.
+// and `-shm` files the main file's mode. A file that already exists is left for `tightenToOwnerOnly`.
 function createOwnerOnlyFile(filePath: string): void {
   try {
     closeSync(openSync(filePath, 'wx', OWNER_ONLY_FILE_MODE));
@@ -46,13 +46,29 @@ function createOwnerOnlyFile(filePath: string): void {
   }
 }
 
-// Opens a store's file, creating its directory, journal mode, and schema when they are missing. The caller
+// Narrows an existing directory or store file that other users can read to the owner-only `mode`. A symlink,
+// an entry of another kind, or one owned by someone else is skipped, and a failed change never blocks the open.
+function tightenToOwnerOnly(target: string, mode: number, directory: boolean): void {
+  try {
+    const info = lstatSync(target);
+    const expectedKind = directory ? info.isDirectory() : info.isFile();
+    if (!expectedKind || typeof process.getuid !== 'function' || info.uid !== process.getuid() || (info.mode & 0o077) === 0) return;
+    chmodSync(target, mode);
+  } catch {
+    // An entry that cannot be inspected or changed stays as it is.
+  }
+}
+
+// Opens a store's file, creating its directory, journal mode, and schema when they are missing, and tightening
+// an existing directory or file to owner-only. The caller
 // closes the handle with `closeMemoryStore` in a `finally`; nothing caches a handle.
 // The busy timeout goes in the open options so it is set before any statement runs.
 export function openMemoryStore(id: string): MemoryStoreHandle {
   const filePath = memoryStorePath(id);
   mkdirSync(path.dirname(filePath), { recursive: true, mode: OWNER_ONLY_DIRECTORY_MODE });
   createOwnerOnlyFile(filePath);
+  tightenToOwnerOnly(path.dirname(filePath), OWNER_ONLY_DIRECTORY_MODE, true);
+  tightenToOwnerOnly(filePath, OWNER_ONLY_FILE_MODE, false);
   const handle: MemoryStoreHandle = { database: new DatabaseSync(filePath, { timeout: BUSY_TIMEOUT_MS }) };
   try {
     handle.database.exec('PRAGMA journal_mode=WAL');

@@ -1,8 +1,19 @@
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as FsModule from 'node:fs';
 import type * as SchemaModule from './schema.js';
 import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import {
@@ -14,6 +25,19 @@ import {
 } from './store.js';
 
 const schemaFailure = vi.hoisted(() => ({ armed: false, error: new Error('schema creation failed') }));
+
+const chmodFailure = vi.hoisted(() => ({ armed: false }));
+
+vi.mock('node:fs', async (importOriginal) => {
+  const original = await importOriginal<typeof FsModule>();
+  return {
+    ...original,
+    chmodSync: (...args: Parameters<typeof FsModule.chmodSync>): void => {
+      if (chmodFailure.armed) throw new Error('chmod refused');
+      original.chmodSync(...args);
+    },
+  };
+});
 
 vi.mock('./schema.js', async (importOriginal) => {
   const original = await importOriginal<typeof SchemaModule>();
@@ -62,6 +86,7 @@ beforeEach(() => {
   initMemoryDirectory(projectDir);
   handles = [];
   schemaFailure.armed = false;
+  chmodFailure.armed = false;
 });
 
 afterEach(() => {
@@ -126,17 +151,42 @@ describe('openMemoryStore', () => {
     expect(modeOf(`${filePath}-shm`)).toBe(0o600);
   });
 
-  it('opens a pre-created owner-only file and keeps its mode and the looser mode of an existing directory', () => {
+  it('tightens a pre-created looser directory and store file to owner-only on open', () => {
     const filePath = memoryStorePath(ID);
     mkdirSync(path.dirname(filePath), { recursive: true });
     chmodSync(path.dirname(filePath), 0o755);
-    writeFileSync(filePath, '', { mode: 0o600 });
+    writeFileSync(filePath, '');
+    chmodSync(filePath, 0o644);
     const handle = open();
     insertRecord(handle);
     expect(rows(handle, 'SELECT id FROM records')).toHaveLength(1);
+    expect(modeOf(path.dirname(filePath))).toBe(0o700);
     expect(modeOf(filePath)).toBe(0o600);
     expect(modeOf(`${filePath}-wal`)).toBe(0o600);
-    expect(modeOf(path.dirname(filePath))).toBe(0o755);
+  });
+
+  it('does not follow a symlink at the store path and leaves its target mode unchanged', () => {
+    const filePath = memoryStorePath(ID);
+    const target = path.join(projectDir, 'target.sqlite');
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    writeFileSync(target, '');
+    chmodSync(target, 0o644);
+    symlinkSync(target, filePath);
+    closeMemoryStore(open());
+    expect(modeOf(target)).toBe(0o644);
+  });
+
+  it('opens a looser store file normally when the mode change is refused', () => {
+    const filePath = memoryStorePath(ID);
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    writeFileSync(filePath, '');
+    chmodSync(filePath, 0o644);
+    chmodFailure.armed = true;
+    const handle = open();
+    chmodFailure.armed = false;
+    insertRecord(handle);
+    expect(rows(handle, 'SELECT id FROM records')).toHaveLength(1);
+    expect(modeOf(filePath)).toBe(0o644);
   });
 
   it('throws for a malformed id before creating any directory', () => {
