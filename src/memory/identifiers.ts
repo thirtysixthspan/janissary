@@ -33,10 +33,10 @@ function splitRun(run: string): string[] {
 }
 
 /**
- * A capital starts a part after any letter that is not uppercase, lowercase or caseless
- * such as Han, so a Latin camelCase part after a non-Latin word still splits. It also
- * starts a part after a digit, and after an acronym's last capital when a lowercase
- * letter follows that capital.
+ * A capital starts a part after any letter that is not uppercase, namely a lowercase
+ * letter or a caseless letter such as Han, so a Latin camelCase part after a non-Latin
+ * word still splits. It also starts a part after a digit, and after an acronym's last
+ * capital when a lowercase letter follows that capital.
  */
 function startsPart(chars: string[], index: number): boolean {
   if (!isUpper(chars[index] ?? '')) return false;
