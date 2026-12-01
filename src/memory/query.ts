@@ -6,6 +6,8 @@ type Cursor = { tokens: MemoryToken[]; index: number; depth: number };
 
 const OPERAND_KINDS = new Set<MemoryToken['kind']>(['word', 'prefix', 'phrase', 'open']);
 
+const MAX_GROUP_DEPTH = 100;
+
 class QueryProblem extends Error {
   readonly problem: MemoryQueryProblem;
 
@@ -76,6 +78,7 @@ function parsePrimary(cursor: Cursor): string {
 }
 
 function group(cursor: Cursor): string {
+  if (cursor.depth >= MAX_GROUP_DEPTH) throw new QueryProblem('nested too deeply');
   cursor.depth += 1;
   const inner = parseOr(cursor);
   cursor.depth -= 1;

@@ -1,4 +1,9 @@
-export type MemoryQueryProblem = 'unbalanced quote' | 'unbalanced parentheses' | 'dangling operator' | 'empty query';
+export type MemoryQueryProblem =
+  | 'unbalanced quote'
+  | 'unbalanced parentheses'
+  | 'dangling operator'
+  | 'empty query'
+  | 'nested too deeply';
 
 const OPERATORS = ['AND', 'OR', 'NOT'] as const;
 

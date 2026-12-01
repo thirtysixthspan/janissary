@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the security gap where a deeply nested memory query overflows the call stack and throws instead of returning a refusal.
-
-Existing Issue: The recursive parser has no nesting limit, so a query with thousands of open parentheses overflows the call stack, and `parseMemoryQuery` rethrows that `RangeError` rather than returning `{ error }`, breaking the refusal contract its test describes. Severity: 6/10
-
-Existing Risk: 5/10 - Untrusted query text that reaches the search path can raise an uncaught exception, which a caller that handles only returned refusals treats as a server fault, so one crafted query can fail the request every time it is sent.
-
-Proposal Risk: 2/10 - The parser refuses past a fixed nesting depth with a named problem before the recursion grows, though a legitimate query nested past that depth is refused too.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "refuse memory queries nested past a fixed depth instead of overflowing the call stack". In `src/memory/query.ts`, `group` increments `cursor.depth` and calls `parseOr`, which recurses through `parseAnd`, `parseNot`, and `parsePrimary` before `group` runs again; check the depth before each recursive call into `group`, and when it reaches a named maximum constant throw `QueryProblem` with a new problem name, for example `'nested too deeply'`. Add that name to the `MemoryQueryProblem` union in `src/memory/query-tokens.ts`, which declares it. Add two cases to the `parseMemoryQuery refusals` block in `src/memory/query.test.ts`: a query of several thousand `(` characters that must return `{ error: '<the new name>' }` without throwing, and a modest nesting such as `((a OR b))` that must still translate to its current output. The existing `translates` and `refusals` cases must keep passing unchanged. The parser has no caller at HEAD, so this lands before any search path wires it in.
-
-
 * Handle the security gap where a long run of closing parentheses makes memory query tokenizing quadratic in the run's length.
 
 Existing Issue: The trailing-close loop in `runTokens` recounts `(` and `)` over the whole remaining run with array spreads on every pass, so a run of n closing parentheses costs on the order of n squared work, and `tokenizeMemoryQuery` applies no length bound before doing so. Severity: 5/10

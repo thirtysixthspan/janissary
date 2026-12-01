@@ -76,6 +76,14 @@ describe('parseMemoryQuery refusals', () => {
     }
     expect(parseMemoryQuery('(-)')).toEqual({ error: 'dangling operator' });
   });
+
+  it('refuses a query nested past the depth limit instead of overflowing the stack', () => {
+    expect(parseMemoryQuery('('.repeat(5000) + 'a')).toEqual({ error: 'nested too deeply' });
+  });
+
+  it('still translates modest nesting within the depth limit', () => {
+    expect(translate('((a OR b))')).toBe('(("a" OR "b"))');
+  });
 });
 
 describe('parseMemoryQuery against FTS5', () => {
