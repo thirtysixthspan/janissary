@@ -1,3 +1,24 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Close the functionality gap where the remote relay still validates every known tool's arguments with the question validator instead of the tool's own definition.
+
+Existing Issue: The commit routes local server validation through each tool's own definition, but the remote relay's call decoder still checks that the tool name is registered and then validates the arguments with the question tool's validator whatever tool was named, so the second validation site was left behind and the two paths disagree as soon as a second tool is registered. Severity: 5/10
+
+Existing Risk: 6/10 - The first non-question tool added to the registry would pass the server handler's own validation, then be rejected or mis-validated against the question schema when it is relayed to a remote machine, and nothing in the current tests would catch it until that tool ships.
+
+Proposal Risk: 2/10 - Both paths would validate through the same definition, leaving only the chance that a relayed call now surfaces a validator error text slightly different from the old one for a malformed question, which the existing relay tests pin.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "validate relayed MCP calls with the registered tool definition's validate instead of the question validator". In the remote relay module (src/remote/mcp-relay.ts), the call decoder looks the tool up with a `TOOLS.every(...)` name check and then calls `validateQuestionArgs` directly. Replace both with a single `TOOLS.find((tool) => tool.name === frame.tool)`, return `unknownToolError(frame.tool)` when it is missing, and otherwise return `definition.validate(args)`, widening the decoder's return type to the validate result type from the tool registry (src/mcp/tools.ts) and dropping the now-unused `validateQuestionArgs` and `QuestionArgs` imports. Because the validate result's error member is typed `error?: never`, change the relay's `'error' in args` test to `args.error !== undefined`, matching the handler in src/mcp/handler.ts. The existing relay tests in src/remote/mcp-relay.test.ts (malformed JSON, unknown tool, invalid question arguments, batch calls) and the remote manager and serve-mcp tests must pass untouched. Add one relay test, modelled on the commit's handler test, that spies on the registered question definition's `validate` with `vi.spyOn(TOOLS[0]!, 'validate')`, stubs a refusal, relays a call, and asserts the stub's error is returned and the executor is never invoked.
+
+
+* Pin the dispatch registry's coupling to the tool registry, because the executor now keeps a second name-keyed table whose tool name is a separate string literal that nothing ties to the registry.
+
+Existing Issue: The local executor's new handler table is keyed by the literal `'question'` while the tool registry defines the same name independently, and no test requires every registered tool to have an executor handler, so adding a tool to the registry without a handler is only discovered at call time as an Unknown MCP tool error for a tool the server advertised. Severity: 4/10
+
+Existing Risk: 5/10 - A future tool added to the registry is listed to harnesses and passes validation, then every call fails at execution with a misleading unknown-tool message, an error found only by a user's agent in a running session.
+
+Proposal Risk: 2/10 - The tie is a test and a shared constant, so the remaining risk is that a contributor still has to remember to add both entries, but the missing one now fails the suite instead of failing in use.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "tie the MCP executor's handler table to the tool registry so a registered tool without a handler fails a test". Export a tool-name constant for the question tool from src/mcp/tools.ts, use it as the `name` of the question definition and as the key of the executor's handler table in src/mcp/executor.ts instead of the literal `'question'`. Then add a test in src/mcp/executor.test.ts that, for every entry in `TOOLS`, calls the local executor with that tool's name and arguments that pass its validator and asserts the result is not the unknown-tool error text produced by `unknownToolError`, using the fixture already in that file and a withdrawn or immediately aborted signal so the question is not left pending. Leave the existing unknown-tool test, the no-tab test, and the registry tests in src/mcp/tools.test.ts untouched, since they must still pass. Do not change the executor's behavior or the handler map's shape here, because merging the handler into the registry definition is a larger design change that belongs to the plan.
