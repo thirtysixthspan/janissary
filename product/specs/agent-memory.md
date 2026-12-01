@@ -10,7 +10,7 @@ Without parentheses, `NOT` binds tightest, then `AND` (which includes words writ
 
 A word that ends in `*` is a prefix. It finds a record holding a word that starts with the rest, so `foo*` finds `foo` and `foobar`. A quoted phrase finds its words in that order. A `*` written directly after the closing quote makes the phrase's last word a prefix, so `"exact phrase"*` finds `exact phrase here` but not `exactly phrased`. Only that one `*` belongs to the phrase. Any text after it is read as a separate word, so `"a"*b` searches for a prefix of `a` and for the word `b`.
 
-A word with no letter or digit, such as `-` or `*`, is dropped from the query before the search runs. So `alpha - beta` searches for `alpha` and `beta`. A query with no word left after the drop is refused with `empty query`, the same refusal a blank query gets. A group whose only word was dropped is refused with `dangling operator`, the same as an empty group `()`.
+A word or quoted phrase with no letter or digit, such as `-`, `*`, or `"&"`, is dropped from the query before the search runs. So `alpha - beta` searches for `alpha` and `beta`, and `alpha "&"` searches for `alpha`. A query with no word or phrase left after the drop is refused with `empty query`, the same refusal a blank query gets. A group whose only word or phrase was dropped is refused with `dangling operator`, the same as an empty group `()`.
 
 A query whose parentheses nest more than 100 groups deep is refused with `nested too deeply`. Such a query gets no partial result, and a shallower query is unaffected.
 

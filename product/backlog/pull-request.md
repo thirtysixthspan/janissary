@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where a quoted phrase holding no letter or digit still empties every AND query it joins.
-
-Existing Issue: The phrase branch of `tokenizeMemoryQuery` in `src/memory/query-tokens.ts` keeps any quoted text, so `alpha "&"` translates to `"alpha" AND "&"`, and FTS5 matches no row for a phrase that carries no token, so the whole query returns nothing with no error, although bare words with no letter or digit are already dropped. Severity: 4/10
-
-Existing Risk: 4/10 - An agent that quotes a symbol to search for it gets an empty memory search that reads as nothing stored, and the empty result raises no error to prompt a retry.
-
-Proposal Risk: 2/10 - A punctuation-only phrase is dropped the way a bare word is, so the query narrows instead of emptying, though a user who quoted a symbol on purpose loses that term.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "drop a quoted search phrase that holds no letter or digit, as a bare word is dropped". In `src/memory/query-tokens.ts`, the phrase branch of `tokenizeMemoryQuery` skips the `phrase` token when its text is non-empty and `TERM_CHARACTER` finds no letter or number in it, still moving `index` past the closing quote and any trailing `*`, and the doc comment on `wordToken` states the same rule for phrases. An empty `""` keeps its refusal as `empty query` through `phrase()` in `src/memory/query.ts`, which the refusals block in `src/memory/query.test.ts` pins. Add to the `translates` table in `src/memory/query.test.ts` a row for `alpha "&"` whose output is `"alpha"`, add `"&"` alone to the refusals block as `empty query`, and leave the `foo*`, `"exact phrase"*`, and `"a"*b` rows unchanged. Update the dropped-words paragraph in `product/specs/agent-memory.md` to name quoted phrases, because that spec describes this behavior.
-
-
 * Handle the functionality regression where a capital that follows a caseless-script letter is no longer split, so the Latin part of a mixed-script identifier stops matching.
 
 Existing Issue: The run pattern now reads Unicode letters, so `漢字Handler` is one run, and `startsPart` in `src/memory/identifiers.ts` splits a capital only after a lowercase letter, a digit, or the end of an acronym, so the run yields `漢字handler` alone where the ASCII-only reading yielded `handler`. Severity: 4/10

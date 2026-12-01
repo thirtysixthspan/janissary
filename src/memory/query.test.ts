@@ -15,6 +15,7 @@ describe('parseMemoryQuery translations', () => {
     ['foo*', '"foo"*'],
     ['"exact phrase"*', '"exact phrase"*'],
     ['"a"*b', '"a"* AND "b"'],
+    ['alpha "&"', '"alpha"'],
     ['a - b', '"a" AND "b"'],
     ['foo**', '"foo**"'],
     ['a AND (b OR c)', '"a" AND ("b" OR "c")'],
@@ -71,10 +72,11 @@ describe('parseMemoryQuery refusals', () => {
   });
 
   it('refuses a query whose words hold no letter or digit', () => {
-    for (const query of ['*', '-', '- * _']) {
+    for (const query of ['*', '-', '- * _', '"&"']) {
       expect(parseMemoryQuery(query)).toEqual({ error: 'empty query' });
     }
     expect(parseMemoryQuery('(-)')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('("&")')).toEqual({ error: 'dangling operator' });
   });
 
   it('refuses a query nested past the depth limit instead of overflowing the stack', () => {

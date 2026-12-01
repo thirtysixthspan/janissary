@@ -39,7 +39,8 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
       const close = query.indexOf('"', index + 1);
       if (close === -1) return { error: 'unbalanced quote' };
       const prefix = query.charAt(close + 1) === '*';
-      tokens.push({ kind: 'phrase', text: query.slice(index + 1, close), prefix });
+      const phrase = phraseToken(query.slice(index + 1, close), prefix);
+      if (phrase !== undefined) tokens.push(phrase);
       index = close + (prefix ? 2 : 1);
     } else {
       const end = wordEnd(query, index);
@@ -77,7 +78,8 @@ function runTokens(run: string): MemoryToken[] {
 /**
  * Maps one word run to its token. A run with no Unicode letter or number yields no token and is dropped,
  * because FTS5 indexes no term for punctuation. A phrase made of `-` or `*` would match no row and would
- * empty every AND query it joins. A query left with no tokens is refused as `empty query`.
+ * empty every AND query it joins. A query left with no tokens is refused as `empty query`. A quoted phrase
+ * follows the same rule, as `phraseToken` states.
  */
 function wordToken(text: string): MemoryToken | undefined {
   if (!TERM_CHARACTER.test(text)) return undefined;
@@ -87,6 +89,16 @@ function wordToken(text: string): MemoryToken | undefined {
     return { kind: 'prefix', text: text.slice(0, -1) };
   }
   return { kind: 'word', text };
+}
+
+/**
+ * Maps one quoted phrase to its token. The same rule as `wordToken` applies: a non-empty phrase with no Unicode
+ * letter or number yields no token and is dropped, so `"&"` cannot empty an AND query. An empty `""` is kept so
+ * `phrase()` still refuses it as `empty query`.
+ */
+function phraseToken(text: string, prefix: boolean): MemoryToken | undefined {
+  if (text !== '' && !TERM_CHARACTER.test(text)) return undefined;
+  return { kind: 'phrase', text, prefix };
 }
 
 function countOf(text: string, char: string): number {
