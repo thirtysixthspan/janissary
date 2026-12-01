@@ -4,6 +4,12 @@
 
 ## development
 
+* avoid Blind repo-tree dumps (find src, ls -R) using memory or agent 
+
+* reduce Verbose test/lint logs (vitest, tsc, eslint) dumping 250+ lines into context on every run
+
+* reduce Unnecessary multi-agent handoffs on small/medium work items
+
 * Persist the orchestrator's recorded state to a file. build-a-complex-feature.md Step 6.2 asks the orchestrator to keep the full text of every backlog entry and the head SHA in context before repairs. Across dozens of fresh subagents that is fragile. Have the task write them to ./temp/ (entry text, head SHA, classification) and read from there.
 
 * Save and restore workspace checkpoints. Cline can compare a saved checkpoint against project files and restore the files while keeping the conversation. Janissary's disposable workspace clones isolate changes, and the Diff tab shows their current Git changes (`product/specs/workspaced-agent.md`, `product/specs/diff-tab.md`). Let users mark a checkpoint in a workspaced harness, preview the changes a restore would make, and confirm restoring those files so they can try another approach in the same session. Estimated complexity is high because a restore must account for tracked and untracked changes and concurrent edits. [Cline checkpoints](https://github.com/cline/cline/blob/main/docs/core-workflows/checkpoints.mdx)
