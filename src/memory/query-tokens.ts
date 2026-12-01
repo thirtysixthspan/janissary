@@ -27,6 +27,8 @@ const WORD_BREAK = /[\s"]/;
 const SPACE = /\s/;
 const MINUS_RUN = /^-+$/;
 const LEADING_OPENS = /^\(+/;
+const LEADING_MINUSES = /^-+/;
+const NEGATED_GROUP_OPENER = /^-+\(/;
 const TERM_CHARACTER =/[\p{L}\p{N}]/u;
 const MAX_QUERY_LENGTH = 1000;
 
@@ -61,14 +63,16 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
 }
 
 /**
- * Reports whether the run before a quote is made only of minus characters, so it reads as `NOT` as it does before a
- * word, however many minus characters it holds. The run starts at the query start, after whitespace, or after a quoted
- * phrase. `splitOpens` strips its leading `(` as `groupTokens` does for a word, and `readsMinusAsNot` decides the
- * minus as `wordTokens` does, with the quoted phrase as the term that follows. A run that holds any other character, a
- * letter included, was already tokenized as a word, so it does not open a negation.
+ * Reports whether the run before a quote ends in a minus that opens a negation, so it reads as `NOT` as it does
+ * before a word, however many minus characters it holds. The run starts at the query start, after whitespace, or
+ * after a quoted phrase. `groupRun` drops the minus characters that already read as `NOT` for a negated group, and
+ * `splitOpens` strips the leading `(` as `groupTokens` does for a word, so the minus after the parenthesis in
+ * `-(-"beta"` opens its own negation. `readsMinusAsNot` decides the minus as `wordTokens` does, with the quoted
+ * phrase as the term that follows. A run that holds any other character, a letter included, was already tokenized
+ * as a word, so it does not open a negation.
  */
 function opensNegation(query: string, runStart: number, quoteAt: number): boolean {
-  const { rest } = splitOpens(query.slice(runStart, quoteAt));
+  const { rest } = splitOpens(groupRun(query.slice(runStart, quoteAt)));
   return MINUS_RUN.test(rest) && readsMinusAsNot(rest, true);
 }
 
@@ -92,17 +96,26 @@ function wordEnd(query: string, start: number): number {
 }
 
 function runTokens(run: string): MemoryToken[] {
-  if (opensNegatedGroup(run)) return [NOT, ...groupTokens(run.slice(1))];
+  if (opensNegatedGroup(run)) return [NOT, ...groupTokens(groupRun(run))];
   return groupTokens(run);
 }
 
 /**
- * Reports whether a run that starts with `-(` opens a group its own run never closes, as in `alpha -("beta")` or
- * `alpha -(beta OR gamma)`. Its minus then reads as `NOT` and its parenthesis as `OPEN`. A balanced `-(beta)` keeps
- * its word form, because its parentheses close inside the run.
+ * Drops the minus characters that read as the single `NOT` before the group a run opens, so a negated group's
+ * run is handled as `groupTokens` handles any run that starts with `(`. Any other run comes back as it is.
+ */
+function groupRun(run: string): string {
+  return opensNegatedGroup(run) ? run.replace(LEADING_MINUSES, '') : run;
+}
+
+/**
+ * Reports whether a run made of one or more minus characters and then `(` opens a group its own run never closes,
+ * as in `alpha -("beta")`, `alpha --("beta")`, or `alpha -(beta OR gamma)`. Its minus characters then read as one
+ * `NOT` and its parenthesis as `OPEN`. A balanced `-(beta)` keeps its word form, because its parentheses close
+ * inside the run.
  */
 function opensNegatedGroup(run: string): boolean {
-  return run.startsWith('-(') && countOf(run, '(') > countOf(run, ')');
+  return NEGATED_GROUP_OPENER.test(run) && countOf(run, '(') > countOf(run, ')');
 }
 
 function groupTokens(run: string): MemoryToken[] {

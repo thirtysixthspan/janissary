@@ -29,6 +29,9 @@ describe('parseMemoryQuery translations', () => {
     ['alpha -("beta")', '"alpha" NOT ("beta")'],
     ['alpha -("beta" OR "gamma")', '"alpha" NOT ("beta" OR "gamma")'],
     ['alpha -(beta OR gamma)', '"alpha" NOT ("beta" OR "gamma")'],
+    ['alpha --("beta")', '"alpha" NOT ("beta")'],
+    ['alpha ---(beta OR gamma)', '"alpha" NOT ("beta" OR "gamma")'],
+    ['alpha --(beta)', '"alpha" NOT "-(beta)"'],
     ['alpha -(beta)', '"alpha" NOT "(beta)"'],
     ['alpha-"beta"', '"alpha-" AND "beta"'],
     ['foo**', '"foo**"'],
@@ -67,6 +70,7 @@ describe('parseMemoryQuery refusals', () => {
     expect(parseMemoryQuery('b)')).toEqual({ error: 'unbalanced parentheses' });
     expect(parseMemoryQuery(')')).toEqual({ error: 'unbalanced parentheses' });
     expect(parseMemoryQuery('alpha -(beta')).toEqual({ error: 'unbalanced parentheses' });
+    expect(parseMemoryQuery('alpha --(beta')).toEqual({ error: 'unbalanced parentheses' });
   });
 
   it('reports a dangling operator or an empty group', () => {
@@ -81,6 +85,9 @@ describe('parseMemoryQuery refusals', () => {
     expect(parseMemoryQuery('--"beta"')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('alpha (-"beta")')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('alpha (--"beta")')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('alpha -(-"beta")')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('alpha --(--"beta")')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('--("beta")')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('a OR NOT b')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('a AND NOT')).toEqual({ error: 'dangling operator' });
   });
@@ -149,6 +156,7 @@ describe('parseMemoryQuery against FTS5', () => {
     expect(rowids(translate('alpha "-"'))).toEqual(rowids(translate('alpha')));
     expect(rowids(translate('alpha -("beta")'))).toEqual(rowids(translate('alpha AND NOT beta')));
     expect(rowids(translate('alpha -("beta" OR "gamma")'))).toEqual([6]);
+    expect(rowids(translate('alpha --("beta")'))).toEqual(rowids(translate('alpha AND NOT beta')));
     db.close();
   });
 });
