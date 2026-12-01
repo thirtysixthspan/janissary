@@ -4,7 +4,8 @@ import path from 'node:path';
 
 // `.janissary/memory/`, one SQLite file per memory store. Store files are kept across launches;
 // `reapMemoryStores` removes a store only when all of its files were last modified more than the
-// retention window before launch, and it removes those files together.
+// retention window before launch, and it removes those files one at a time, in a fixed order,
+// stopping at the first failed removal.
 // Nothing here creates the directory: the store creates it when it first opens a store.
 let memoryDirectory = '';
 
@@ -79,7 +80,8 @@ async function newestModifiedMs(files: StoreFiles): Promise<number> {
   return Math.max(...infos.map((info) => info.mtimeMs));
 }
 
-// Removes a store's files together, but only when the newest of them was last modified before `cutoffMs`.
+// Removes a store's files one at a time, in a fixed order, but only when the newest of them was last
+// modified before `cutoffMs`.
 // The WAL and shared-memory files go first, and a failed removal stops the store's sweep, so the database
 // is never removed while its WAL remains. A store that cannot be read is left for a later sweep.
 async function reapStore(files: StoreFiles, cutoffMs: number): Promise<void> {

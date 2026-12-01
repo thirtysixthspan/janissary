@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Resolve the technical debt of a state-directory spec that claims a memory store is removed as one unit, a claim its own ordered, stop-on-failure sentence contradicts.
-
-Existing Issue: The spec says a memory store's database and write-ahead and shared-memory files are removed as one unit, while the same paragraph and the reaper remove them one at a time in a fixed order and stop at the first failed removal, so a reader cannot tell whether a partial removal can happen. Severity: 3/10
-
-Existing Risk: 3/10 - A maintainer who takes "one unit" to mean atomic may parallelize or reorder the removals, which is the change that leaves a database removed while its write-ahead file survives, and nothing in the spec warns against it.
-
-Proposal Risk: 1/10 - The spec would state the fixed order and the stop on failure beside the claim, so the constraint is visible where a refactor would be judged, though the reaper's comments need the same correction to match.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "describe a memory store's removal as ordered and stop-on-failure rather than as one unit". In `product/specs/state-directory.md`, in the paragraph on memory store files under `.janissary/memory/`, replace the phrase "are removed as one unit, and only when" with wording that keeps the eligibility judgment for the store as a whole and states that its files are removed one at a time in a fixed order and that the first failed removal ends the sweep for that store; leave every other sentence of the paragraph as it is. In `src/memory/directory.ts`, the module header comment and the doc comment above `reapStore` both say the files are removed together; change those comments to the same ordered, stop-on-failure meaning and change no code. The existing cases in `src/memory/directory.test.ts` that pin the order and the stop must keep passing untouched, and no test change is needed. Verify by reading the revised paragraph against `reapStore` in `src/memory/directory.ts` and by running the diff-scoped checks.
-
-
 * Handle the failed-removal path's untested cases, covering a failed WAL or main-file removal, a failure that leaves other stores' sweeps running, and the later-launch retry the spec promises.
 
 Existing Issue: The failed-removal tests pin a single rejected removal, the shared-memory file of one store, so a failed WAL removal, a failed main-file removal, a second store swept after a failure, and the retry on a later sweep that the spec now promises are all unverified. Severity: 4/10
