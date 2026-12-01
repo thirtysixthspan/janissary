@@ -79,17 +79,6 @@ Proposal Risk: 1/10 - Pinning both branches makes any change to their refusal te
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "Pin the choose and pick refusal texts for a non-string single question". In src/mcp/question-tool.test.ts add two cases beside "returns the exact empty-question text for a single call whose question is not a string": one with kind choose, labelled-object options, and a numeric question expecting QUESTION_ERROR.invalidChoice; one with kind pick, labelled-object options, and a numeric question expecting QUESTION_ERROR.invalidPick. No production change: readSingle already returns these texts. The ask and approve non-string tests and the malformed-batch tables stay as they are. If a new case fails, readSingle has drifted from the refusal plan, and that failure is the finding.
 
 
-* Move the batch form's pure step logic into the pure batch module so the component keeps only state, focus, and markup (technical debt).
-
-Existing Issue: web/src/shared/questions/BatchQuestionForm.tsx holds pure seeding (seedState's step clamp and per-question seed), the hasSelectedAnswer predicate, and the answers-record update inside advance, although web/src/shared/questions/batch-steps.ts is the designated pure module for seeding from a draft and the layering rule in ai/guidelines/react-code-organization.md keeps pure computation out of components. Severity: 3/10
-
-Existing Risk: 3/10 - The seed clamp and draft bookkeeping are reachable only through full renders, so a change there can break resume or drop a saved answer without a unit test catching it.
-
-Proposal Risk: 1/10 - Pure functions moved with their own unit tests leave the component's behaviour unchanged.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "Move the batch form's pure seeding, selection check, and draft answer update out of the component into batch-steps". In web/src/shared/questions/batch-steps.ts add exported pure functions such as seedFormState(batch), hasStepSelection(question, input), and withStepAnswer(answers, question, input), where withStepAnswer drops the question id when the step is invalid and sets it otherwise. In web/src/shared/questions/BatchQuestionForm.tsx replace seedState, hasSelectedAnswer, and the answers computation in advance with calls to them, leaving useState, the focus effect, the key handlers, and the JSX in the component. Add unit cases to web/src/shared/questions/batch-steps.test.ts for the step clamp, a seed from a saved step, and the drop-when-invalid rule. The existing BatchQuestionForm.test.tsx render cases (Back keeps answers, resume from draft, Tab wraps within the step, per-kind focus) must pass unchanged; the step to watch is the Back path that clears an invalid answer, which must keep dropping the key, since the server refuses invalid draft values.
-
-
 * Re-point the malformed typed-batch transcript's anchor to the test that refuses an over-long header, a description-fidelity gap.
 
 Existing Issue: The malformed-batch transcript in the Behavior examples section and the matching edge-case step in How to verify use a header longer than twelve characters, but the anchor named for them, the test "returns usage without registering a malformed batch" in src/question-batch-command.test.ts, runs a blank choose option instead, and the over-long-header input is covered only by the table test "returns the shared usage text for a malformed batch" in that file, which the description does not cite. Severity: 3/10

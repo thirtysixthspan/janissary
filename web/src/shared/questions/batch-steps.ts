@@ -1,6 +1,7 @@
 import type {
   PendingBatchDraft,
   PendingBatchQuestionView,
+  PendingBatchView,
   PendingQuestionView,
 } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL, refusesQuestionAnswer } from '@shared/shared/question-choice';
@@ -102,4 +103,38 @@ export function seedStepFromDraft(step: PendingBatchQuestionView, draft: Pending
   if (step.kind === 'choose') return seedChoose(step, saved);
   const text = typeof saved === 'string' ? saved : undefined;
   return text ?? step.defaultOption ?? '';
+}
+
+export type BatchFormState = {
+  step: number;
+  inputs: StepInput[];
+  answers: Record<string, string | string[]>;
+};
+
+export function seedFormState(batch: PendingBatchView): BatchFormState {
+  const draft = batch.draft;
+  const step = Math.min(Math.max(draft?.step ?? 0, 0), Math.max(batch.questions.length - 1, 0));
+  return {
+    step,
+    inputs: batch.questions.map((question) => seedStepFromDraft(question, draft ?? { step: 0, answers: {} })),
+    answers: { ...draft?.answers },
+  };
+}
+
+export function hasStepSelection(step: PendingBatchQuestionView, input: StepInput): boolean {
+  if (step.kind === 'choose') return isChooseInput(input) && input.selection !== '';
+  if (step.kind === 'pick') return isPickInput(input) && (input.checked.length > 0 || input.customChecked);
+  return false;
+}
+
+export function withStepAnswer(
+  answers: Record<string, string | string[]>,
+  step: PendingBatchQuestionView,
+  input: StepInput,
+): Record<string, string | string[]> {
+  const answer = isStepSubmitEnabled(step, input) ? stepAnswer(step, input) : undefined;
+  if (answer === undefined) {
+    return Object.fromEntries(Object.entries(answers).filter(([id]) => id !== step.id));
+  }
+  return { ...answers, [step.id]: answer };
 }

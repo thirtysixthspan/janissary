@@ -1,14 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import type { PendingBatchQuestionView, PendingBatchView } from '@shared/protocol';
+import type { PendingBatchView } from '@shared/protocol';
 import type { JanusClient } from '../ws/ws';
 import { BatchStepFields } from './BatchStepFields';
 import {
   assembleBatchAnswer,
-  isChooseInput,
-  isPickInput,
+  hasStepSelection,
   isStepSubmitEnabled,
-  seedStepFromDraft,
-  stepAnswer,
+  seedFormState,
+  withStepAnswer,
   type StepInput,
 } from './batch-steps';
 import { formTabStops } from './form-tab-stops';
@@ -21,34 +20,8 @@ type Properties = {
   onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 };
 
-type FormState = {
-  step: number;
-  inputs: StepInput[];
-  answers: Record<string, string | string[]>;
-};
-
-function seedState(batch: PendingBatchView): FormState {
-  const draft = batch.draft;
-  const step = Math.min(Math.max(draft?.step ?? 0, 0), Math.max(batch.questions.length - 1, 0));
-  return {
-    step,
-    inputs: batch.questions.map((question) => seedStepFromDraft(question, draft ?? { step: 0, answers: {} })),
-    answers: { ...draft?.answers },
-  };
-}
-
-function hasSelectedAnswer(question: PendingBatchQuestionView, input: StepInput): boolean {
-  if (question.kind === 'choose') {
-    return isChooseInput(input) && input.selection !== '';
-  }
-  if (question.kind === 'pick') {
-    return isPickInput(input) && (input.checked.length > 0 || input.customChecked);
-  }
-  return false;
-}
-
 export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKeyDown }: Properties) {
-  const [state, setState] = useState<FormState>(() => seedState(batch));
+  const [state, setState] = useState(() => seedFormState(batch));
   const formRef = useRef<HTMLFormElement>(null);
   const advanceRef = useRef<HTMLButtonElement>(null);
   const customFieldRef = useRef<HTMLInputElement>(null);
@@ -59,7 +32,7 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
   const input = state.inputs[state.step] ?? '';
   const enabled = question ? isStepSubmitEnabled(question, input) : false;
   const isLast = state.step === batch.questions.length - 1;
-  const hasSelection = question ? hasSelectedAnswer(question, input) : false;
+  const hasSelection = question ? hasStepSelection(question, input) : false;
   const stepKey = question ? `${batch.id}:${question.id}` : '';
 
   useEffect(() => {
@@ -89,10 +62,7 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
   };
 
   const advance = (direction: -1 | 1) => {
-    const answer = enabled ? stepAnswer(question, input) : undefined;
-    const answers = answer === undefined
-      ? Object.fromEntries(Object.entries(state.answers).filter(([id]) => id !== question.id))
-      : { ...state.answers, [question.id]: answer };
+    const answers = withStepAnswer(state.answers, question, input);
     client.send({
       method: 'updateQuestionDraft',
       params: { tab: batch.tab, id: batch.id, step: state.step + direction, answers },

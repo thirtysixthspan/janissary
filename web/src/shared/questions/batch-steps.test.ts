@@ -1,8 +1,16 @@
-import type { PendingBatchDraft, PendingBatchQuestionView, QuestionKind } from '@shared/protocol';
+import type { PendingBatchDraft, PendingBatchQuestionView, PendingBatchView, QuestionKind } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import { describe, expect, it } from 'vitest';
 import type { PickSelectionState } from './pick-selection';
-import { assembleBatchAnswer, isStepSubmitEnabled, seedStepFromDraft, stepAnswer } from './batch-steps';
+import {
+  assembleBatchAnswer,
+  hasStepSelection,
+  isStepSubmitEnabled,
+  seedFormState,
+  seedStepFromDraft,
+  stepAnswer,
+  withStepAnswer,
+} from './batch-steps';
 
 function makeStep(kind: QuestionKind, id: string, overrides: Partial<PendingBatchQuestionView> = {}): PendingBatchQuestionView {
   return { id, header: 'One', kind, question: 'Question?', ...overrides };
@@ -33,6 +41,12 @@ function draft(answers: Record<string, string | string[]>, step = 0): PendingBat
 
 function selection(labels: string[] = [], customText = ''): PickSelectionState {
   return { checked: labels, customText, customChecked: customText !== '' };
+}
+
+function batchOf(questions: PendingBatchQuestionView[], saved?: PendingBatchDraft): PendingBatchView {
+  const view: PendingBatchView = { kind: 'batch', id: 'batch-1', tab: 'build', questions };
+  if (saved !== undefined) view.draft = saved;
+  return view;
 }
 
 function overTheWire(record: Record<string, string | string[]>): Record<string, string | string[]> {
@@ -137,5 +151,63 @@ describe('seedStepFromDraft', () => {
       customText: 'typed',
       customChecked: true,
     });
+  });
+});
+
+describe('seedFormState', () => {
+  it('clamps a saved step above the last question to the last question', () => {
+    expect(seedFormState(batchOf([askStep('a'), askStep('b')], draft({}, 5))).step).toBe(1);
+  });
+
+  it('clamps a saved step below zero to the first question', () => {
+    expect(seedFormState(batchOf([askStep('a'), askStep('b')], draft({}, -1))).step).toBe(0);
+  });
+
+  it('starts at step zero with empty answers when there is no saved draft', () => {
+    expect(seedFormState(batchOf([askStep('a')]))).toEqual({ step: 0, inputs: [''], answers: {} });
+  });
+
+  it('seeds the saved step, the saved answers, and each input from a saved draft', () => {
+    expect(seedFormState(batchOf([approveStep('a'), askStep('b')], draft({ a: 'yes', b: 'typed' }, 1)))).toEqual({
+      step: 1,
+      inputs: ['yes', 'typed'],
+      answers: { a: 'yes', b: 'typed' },
+    });
+  });
+});
+
+describe('hasStepSelection', () => {
+  it('reports a choose step with a selection and not an empty one', () => {
+    expect(hasStepSelection(chooseStep(), { selection: 'stable', customText: '' })).toBe(true);
+    expect(hasStepSelection(chooseStep(), { selection: '', customText: '' })).toBe(false);
+  });
+
+  it('reports a pick step with a checked label or a checked alternative and not an empty pick step', () => {
+    expect(hasStepSelection(pickStep(), selection(['Intro']))).toBe(true);
+    expect(hasStepSelection(pickStep(), selection([], 'mine'))).toBe(true);
+    expect(hasStepSelection(pickStep(), selection())).toBe(false);
+  });
+
+  it('reports false for ask and approve steps', () => {
+    expect(hasStepSelection(askStep(), 'typed')).toBe(false);
+    expect(hasStepSelection(approveStep(), 'yes')).toBe(false);
+  });
+});
+
+describe('withStepAnswer', () => {
+  it('sets the step id to its answer when the step is submit-enabled', () => {
+    expect(withStepAnswer({ b: 'kept' }, askStep('a'), 'hi')).toEqual({ b: 'kept', a: 'hi' });
+    expect(withStepAnswer({}, chooseStep('c'), { selection: 'stable', customText: '' })).toEqual({ c: 'stable' });
+  });
+
+  it('drops the step id when an approve label is absent from its options', () => {
+    const result = withStepAnswer({ a: 'yes', b: 'x' }, approveStep('a'), 'maybe');
+    expect(result).toEqual({ b: 'x' });
+    expect(Object.hasOwn(result, 'a')).toBe(false);
+  });
+
+  it('drops the step id when a custom choose answer is only whitespace', () => {
+    const result = withStepAnswer({ c: 'old' }, chooseStep('c'), { selection: CUSTOM_ANSWER_LABEL, customText: ' '.repeat(3) });
+    expect(Object.hasOwn(result, 'c')).toBe(false);
   });
 });
