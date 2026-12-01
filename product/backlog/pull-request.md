@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where a search word written with a leading minus, the usual exclusion form, is searched as an inclusion.
-
-Existing Issue: The translator quotes `-beta` as the word `"-beta"`, which FTS5 tokenizes to `beta`, so `alpha -beta` returns the rows holding `beta`, and the search spec says nothing about a minus written before a word. Severity: 3/10
-
-Existing Risk: 4/10 - An agent that writes `-term` to drop a topic gets the topic back with no error, so the search returns the rows it meant to remove and nothing signals the inversion.
-
-Proposal Risk: 2/10 - The minus becomes an exclusion or a named refusal, so the query either removes what it says or fails visibly, though a user who meant a literal hyphen before a word loses that reading.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "read a minus written before a search word as NOT rather than as part of the word". In `src/memory/query-tokens.ts`, `runTokens` splits one leading `-` off a word that still holds a letter or number and emits an `operator` token named `NOT` before the word's own token, leaving a lone `-` dropped as now, so `alpha -beta` tokenizes to `alpha NOT beta` and `parseNot` in `src/memory/query.ts` translates it to `"alpha" NOT "beta"` without a change there. A minus at the start of a query then reaches `parsePrimary` with no left operand and is refused as `dangling operator`, the same as a leading `NOT`. Add `alpha -beta` to the `translates` table in `src/memory/query.test.ts` with output `"alpha" NOT "beta"`, add `-beta` to the refusals block as `dangling operator`, and keep `alpha - beta` as `"alpha" AND "beta"`. Update the query section of `product/specs/agent-memory.md` to define the minus, since that spec states the query language.
-
-
 * Correct the technical debt where the lone quoted-punctuation assertion in the memory FTS5 test passes a raw MATCH string, so the translator is never run for it.
 
 Existing Issue: The `parseMemoryQuery against FTS5` case in `src/memory/query.test.ts` checks `rowids('"-"')` with the raw string instead of the translator's output, so its empty result comes from FTS5 alone and would still pass if the translator changed how it handles `"-"`. Severity: 3/10

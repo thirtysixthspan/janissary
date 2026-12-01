@@ -8,6 +8,8 @@ A query is made of words, quoted phrases, the operators `AND`, `OR`, and `NOT`, 
 
 Without parentheses, `NOT` binds tightest, then `AND` (which includes words written next to each other), then `OR`. So `a OR b AND c` finds a record holding `a`, or one holding both `b` and `c`. And `a OR b NOT c` finds a record holding `a`, or one holding `b` but not `c`.
 
+A minus written directly before a word reads as `NOT`, so `alpha -beta` finds a record holding `alpha` but not `beta`, the same as `alpha NOT beta`. A minus with no operand before it, such as one at the start of a query, at the start of a group, or straight after `OR`, is refused with `dangling operator`, the same as a leading `NOT`. A lone `-` with no letter or digit is dropped as described below, so `alpha - beta` finds a record holding both words.
+
 A word that ends in `*` is a prefix. It finds a record holding a word that starts with the rest, so `foo*` finds `foo` and `foobar`. A quoted phrase finds its words in that order. A `*` written directly after the closing quote makes the phrase's last word a prefix, so `"exact phrase"*` finds `exact phrase here` but not `exactly phrased`. Only that one `*` belongs to the phrase. Any text after it is read as a separate word, so `"a"*b` searches for a prefix of `a` and for the word `b`.
 
 A word or quoted phrase with no letter or digit, such as `-`, `*`, or `"&"`, is dropped from the query before the search runs. So `alpha - beta` searches for `alpha` and `beta`, and `alpha "&"` searches for `alpha`. A query with no word or phrase left after the drop is refused with `empty query`, the same refusal a blank query gets. A group whose only word or phrase was dropped is refused with `dangling operator`, the same as an empty group `()`.

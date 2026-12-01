@@ -22,6 +22,7 @@ export type TokenizeResult = { tokens: MemoryToken[] } | { error: 'unbalanced qu
 
 const OPEN: MemoryToken = { kind: 'open' };
 const CLOSE: MemoryToken = { kind: 'close' };
+const NOT: MemoryToken = { kind: 'operator', name: 'NOT' };
 const WORD_BREAK = /[\s"]/;
 const SPACE = /\s/;
 const TERM_CHARACTER = /[\p{L}\p{N}]/u;
@@ -71,8 +72,19 @@ function runTokens(run: string): MemoryToken[] {
     balance -= 1;
   }
   const closes = rest.length - end;
-  const word = wordToken(rest.slice(0, end));
-  return [...repeat(OPEN, opens), ...(word === undefined ? [] : [word]), ...repeat(CLOSE, closes)];
+  return [...repeat(OPEN, opens), ...wordTokens(rest.slice(0, end)), ...repeat(CLOSE, closes)];
+}
+
+/**
+ * Maps one word run to its tokens. A minus before a run that holds a Unicode letter or number reads as `NOT`, so
+ * `alpha -beta` excludes `beta` rather than searching for `"-beta"`, which FTS5 reads as `beta`. A lone `-` holds
+ * no letter or number, so it is dropped as `wordToken` drops any such run.
+ */
+function wordTokens(run: string): MemoryToken[] {
+  const minus = run.startsWith('-') && TERM_CHARACTER.test(run);
+  const word = wordToken(minus ? run.slice(1) : run);
+  if (word === undefined) return [];
+  return minus ? [NOT, word] : [word];
 }
 
 /**
