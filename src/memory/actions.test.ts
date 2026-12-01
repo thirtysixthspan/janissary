@@ -334,12 +334,13 @@ describe('runMemoryAction', () => {
     expect(runMemoryAction(requests[action](OTHER_ID))).toEqual(expected);
   });
 
-  it('is never reached for a malformed store id, and no memory file appears', () => {
-    const checked = validateMemoryArgs({ memory: 'ABC', action: 'search', query: 'x' });
-    expect(checked).toEqual({ error: 'Invalid memory store id "ABC".' });
-    if (!('error' in checked)) runMemoryAction(checked);
-    expect(existsSync(path.join(projectDir, '.janissary', 'memory'))).toBe(false);
-  });
+  it.each(['record', 'search', 'get', 'update', 'remove'] as const)(
+    'has the request checks refuse a malformed store id for %s before any action runs, creating no memory file',
+    (action) => {
+      expect(validateMemoryArgs(requests[action]('ABC'))).toEqual({ error: 'Invalid memory store id "ABC".' });
+      expect(existsSync(path.join(projectDir, '.janissary', 'memory'))).toBe(false);
+    },
+  );
 
   it.each([
     ['record', '{"id":1}', false],
