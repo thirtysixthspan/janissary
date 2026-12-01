@@ -10,12 +10,26 @@ export const QUESTION_USAGE = [
   '       question batch --id <id> --header <text> <kind> "<question>" ... [--id <id> ...]',
 ].join('\n');
 
-export const QUESTION_VALUE_FLAGS: ReadonlySet<string> = new Set([
-  '--default',
-  '--description',
-  '--max',
-  '--option',
-]);
+const NO_VALUE_FLAGS: ReadonlySet<string> = new Set<string>();
+
+const VALUE_FLAGS_BY_KIND: Readonly<Record<QuestionKind, ReadonlySet<string>>> = {
+  approve: NO_VALUE_FLAGS,
+  ask: new Set(['--default']),
+  choose: new Set(['--default', '--description', '--option']),
+  pick: new Set(['--default', '--description', '--max', '--option']),
+};
+
+export const QUESTION_VALUE_FLAGS: ReadonlySet<string> = new Set(
+  Object.values(VALUE_FLAGS_BY_KIND).flatMap((flags) => [...flags]),
+);
+
+function isQuestionKind(kind: string): kind is QuestionKind {
+  return Object.hasOwn(VALUE_FLAGS_BY_KIND, kind);
+}
+
+export function valueFlagsForKind(kind: string | undefined): ReadonlySet<string> {
+  return kind !== undefined && isQuestionKind(kind) ? VALUE_FLAGS_BY_KIND[kind] : NO_VALUE_FLAGS;
+}
 
 function questionFlag(token: string | undefined): string | undefined {
   if (token === undefined) return undefined;

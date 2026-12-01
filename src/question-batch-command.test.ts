@@ -195,6 +195,71 @@ describe('parseQuestionBatchCommand', () => {
   });
 });
 
+describe('value-flag escape per kind', () => {
+  const approveThenAsk = (flag: string) => ({
+    kind: 'batch',
+    questions: [
+      { id: 'a', header: 'A', kind: 'approve', question: 'Q', options: [flag] },
+      { id: 'b', header: 'B', kind: 'ask', question: 'R' },
+    ],
+  });
+  const rows = [
+    {
+      kind: 'choose', flag: '--option', tail: 'choose "Q" --option --id --option stable',
+      expected: { kind: 'batch', questions: [{ id: 'a', header: 'A', kind: 'choose', question: 'Q', choices: [{ label: '--id' }, { label: 'stable' }] }] },
+    },
+    {
+      kind: 'choose', flag: '--description', tail: 'choose "Q" stable --description --id',
+      expected: { kind: 'batch', questions: [{ id: 'a', header: 'A', kind: 'choose', question: 'Q', choices: [{ label: 'stable', description: '--id' }] }] },
+    },
+    {
+      kind: 'choose', flag: '--default', tail: 'choose "Q" --default --id --option --id',
+      expected: { kind: 'batch', questions: [{ id: 'a', header: 'A', kind: 'choose', question: 'Q', choices: [{ label: '--id' }], defaultOption: '--id' }] },
+    },
+    {
+      kind: 'choose', flag: '--max', tail: 'choose "Q" --max --id b --header B ask "R"',
+      expected: { error: QUESTION_USAGE },
+    },
+    {
+      kind: 'pick', flag: '--option', tail: 'pick "Q" --option --id --option stable',
+      expected: { kind: 'batch', questions: [{ id: 'a', header: 'A', kind: 'pick', question: 'Q', choices: [{ label: '--id' }, { label: 'stable' }] }] },
+    },
+    {
+      kind: 'pick', flag: '--description', tail: 'pick "Q" stable --description --id',
+      expected: { kind: 'batch', questions: [{ id: 'a', header: 'A', kind: 'pick', question: 'Q', choices: [{ label: 'stable', description: '--id' }] }] },
+    },
+    {
+      kind: 'pick', flag: '--default', tail: 'pick "Q" --default --id --option --id',
+      expected: { kind: 'batch', questions: [{ id: 'a', header: 'A', kind: 'pick', question: 'Q', choices: [{ label: '--id' }], defaultOptions: ['--id'] }] },
+    },
+    {
+      kind: 'pick', flag: '--max', tail: 'pick "Q" --max --id b --header B ask "R"',
+      expected: { error: QUESTION_USAGE },
+    },
+    {
+      kind: 'ask', flag: '--default', tail: 'ask "Q" --default --id --id b --header B ask "R"',
+      expected: {
+        kind: 'batch',
+        questions: [
+          { id: 'a', header: 'A', kind: 'ask', question: 'Q', defaultOption: '--id' },
+          { id: 'b', header: 'B', kind: 'ask', question: 'R' },
+        ],
+      },
+    },
+    { kind: 'ask', flag: '--option', tail: 'ask "Q" --option --id b --header B ask "R"', expected: { error: QUESTION_USAGE } },
+    { kind: 'ask', flag: '--description', tail: 'ask "Q" --description --id b --header B ask "R"', expected: { error: QUESTION_USAGE } },
+    { kind: 'ask', flag: '--max', tail: 'ask "Q" --max --id b --header B ask "R"', expected: { error: QUESTION_USAGE } },
+    { kind: 'approve', flag: '--option', tail: 'approve "Q" --option --id b --header B ask "R"', expected: approveThenAsk('--option') },
+    { kind: 'approve', flag: '--description', tail: 'approve "Q" --description --id b --header B ask "R"', expected: approveThenAsk('--description') },
+    { kind: 'approve', flag: '--default', tail: 'approve "Q" --default --id b --header B ask "R"', expected: approveThenAsk('--default') },
+    { kind: 'approve', flag: '--max', tail: 'approve "Q" --max --id b --header B ask "R"', expected: approveThenAsk('--max') },
+  ];
+
+  it.each(rows)('$kind $flag: an unescaped --id after the flag follows the kind grammar', ({ tail, expected }) => {
+    expect(parseQuestionCommand(`question batch --id a --header A ${tail}`)).toEqual(expected);
+  });
+});
+
 describe('runQuestionCommand for a batch', () => {
   it('registers one batch and formats its answer through the shared formatter', async () => {
     const register = vi.fn(async () => ({ release: 'stable', notes: 'Draft' }));

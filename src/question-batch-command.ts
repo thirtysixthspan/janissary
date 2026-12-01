@@ -1,4 +1,4 @@
-import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS } from './shared/question-single.js';
+import { dispatchQuestionTokens, QUESTION_USAGE, QUESTION_VALUE_FLAGS, valueFlagsForKind } from './shared/question-single.js';
 import type { BatchQuestion } from './shared/question-batch.js';
 import { validateBatchShape } from './shared/question-batch.js';
 
@@ -25,9 +25,7 @@ function parseSegment(segment: string[]): BatchQuestion | undefined {
 
 function armsValueEscape(segment: string[], flag: string): boolean {
   if (segment.length < 5) return false;
-  const kind = segment[3]?.toLowerCase();
-  if (kind === 'choose' || kind === 'pick') return true;
-  return kind === 'ask' && flag === '--default';
+  return valueFlagsForKind(segment[3]?.toLowerCase()).has(flag);
 }
 
 function splitBatchSegments(tokens: string[]): string[][] | undefined {
