@@ -214,4 +214,71 @@ describe('reapMemoryStores', () => {
     for (const file of first) expect(existsSync(file)).toBe(false);
     for (const file of second) expect(existsSync(file)).toBe(true);
   });
+
+  it('a rejected WAL removal leaves all three files of the store and resolves', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const wal = makeFile(path.join(memoryDir, `${ID}.sqlite-wal`), tenDaysOld);
+    const shm = makeFile(path.join(memoryDir, `${ID}.sqlite-shm`), tenDaysOld);
+    const main = makeFile(path.join(memoryDir, `${ID}.sqlite`), tenDaysOld);
+    removals.rejectPath = wal;
+
+    await expect(reapMemoryStores(LAUNCHED_AT, 7)).resolves.toBeUndefined();
+
+    expect(removals.order).toEqual([wal]);
+    for (const file of [wal, shm, main]) expect(existsSync(file)).toBe(true);
+  });
+
+  it('a rejected main-file removal keeps only the main file after the WAL and shared-memory are removed', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const wal = makeFile(path.join(memoryDir, `${ID}.sqlite-wal`), tenDaysOld);
+    const shm = makeFile(path.join(memoryDir, `${ID}.sqlite-shm`), tenDaysOld);
+    const main = makeFile(path.join(memoryDir, `${ID}.sqlite`), tenDaysOld);
+    removals.rejectPath = main;
+
+    await expect(reapMemoryStores(LAUNCHED_AT, 7)).resolves.toBeUndefined();
+
+    expect(removals.order).toEqual([wal, shm, main]);
+    expect(existsSync(wal)).toBe(false);
+    expect(existsSync(shm)).toBe(false);
+    expect(existsSync(main)).toBe(true);
+  });
+
+  it('a rejected removal in one store still removes a second old store in the same directory', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    // The sweep order follows directory listing, so this discriminates only when the failing store is listed first (OTHER_ID sorts first by name).
+    const failingShm = makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite-shm`), tenDaysOld);
+    makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite-wal`), tenDaysOld);
+    makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite`), tenDaysOld);
+    const second = [`${ID}.sqlite`, `${ID}.sqlite-wal`, `${ID}.sqlite-shm`]
+      .map((name) => makeFile(path.join(memoryDir, name), tenDaysOld));
+    removals.rejectPath = failingShm;
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    for (const file of second) expect(existsSync(file)).toBe(false);
+  });
+
+  it('a later sweep after a rejected shared-memory removal removes the remaining files', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const wal = makeFile(path.join(memoryDir, `${ID}.sqlite-wal`), tenDaysOld);
+    const shm = makeFile(path.join(memoryDir, `${ID}.sqlite-shm`), tenDaysOld);
+    const main = makeFile(path.join(memoryDir, `${ID}.sqlite`), tenDaysOld);
+    removals.rejectPath = shm;
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    expect(existsSync(wal)).toBe(false);
+    expect(existsSync(shm)).toBe(true);
+    expect(existsSync(main)).toBe(true);
+
+    removals.rejectPath = undefined;
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    expect(existsSync(shm)).toBe(false);
+    expect(existsSync(main)).toBe(false);
+  });
 });
