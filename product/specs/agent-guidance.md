@@ -7,3 +7,7 @@
 ### Claude Code compatibility
 
 `CLAUDE.md` contains exactly `@AGENTS.md`. Claude Code therefore receives the same instructions without maintaining a second copy that could drift from the canonical guide.
+
+### Asking the user questions
+
+The canonical guide tells agents to put questions to the user through the `question` tool on Janissary's MCP server, naming their own tab so the question opens in that tab's panel, and lists the tool's four kinds of question. Agents fall back to their harness's own way of asking only when the Janissary MCP server is not connected, when the `question` tool is not available, or when the tool lacks the functionality a question needs. A cancelled question counts as the user's answer rather than a reason to fall back, and the guidance never permits asking where a task forbids it.

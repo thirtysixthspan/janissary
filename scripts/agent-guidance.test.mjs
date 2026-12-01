@@ -37,4 +37,16 @@ describe('agent guidance', () => {
     expect(instructions).toContain('$root/.janissary/workspace');
     expect(instructions).toContain('`$workspace/<name>` is the clone named `<name>`');
   });
+
+  it('directs agents to the Janissary question tool with a fallback', () => {
+    const instructions = readProjectFile('AGENTS.md');
+
+    expect(instructions).toContain('## Asking the user questions');
+    expect(instructions).toContain('the `question` tool on the `janissary` MCP server');
+    expect(instructions).toContain('`JANISSARY_TAB`');
+    expect(instructions).toContain("Fall back to your harness's standard way of asking only when");
+    expect(instructions).toContain('The Janissary MCP server is not connected');
+    expect(instructions).toContain('The `question` tool is not available on that server.');
+    expect(instructions).toContain('lacks the functionality the question needs');
+  });
 });
