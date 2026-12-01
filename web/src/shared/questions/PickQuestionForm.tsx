@@ -11,6 +11,7 @@ import {
   setPickCustomText,
   togglePickLabel,
 } from './pick-selection';
+import { PickActions } from './PickActions';
 import { PickFieldset } from './PickFieldset';
 
 type Properties = {
@@ -89,13 +90,10 @@ export function PickQuestionForm({
           legendClassName="choice-question-legend choice-question-legend--sr-only"
           hintId={hintId}
           max={max}
-          selectAllVisible={selectAllVisible}
           customFieldRef={customFieldRef}
           onToggle={(label) => { setSelection((previous) => togglePickLabel(previous, label)); }}
           onCustomCheckedChange={(checked) => { setSelection((previous) => setPickCustomChecked(previous, checked)); }}
           onCustomTextChange={(text) => { setSelection((previous) => setPickCustomText(previous, text)); }}
-          onSelectAll={() => { setSelection((previous) => selectAllPickLabels(previous, pending)); }}
-          onClearAll={() => { setSelection((previous) => clearAllPickLabels(previous)); }}
           onOptionKeyDown={onOptionKeyDown}
           onCustomLabelClick={(event) => { if (event.detail > 0) customFieldRef.current?.focus(); }}
           onCustomKeyUp={(event) => { if (event.key === ' ') customFieldRef.current?.focus(); }}
@@ -103,6 +101,11 @@ export function PickQuestionForm({
       </div>
       <div className="question-panel-footer">
         <div className="modal-actions">
+          <PickActions
+            selectAllVisible={selectAllVisible}
+            onSelectAll={() => { setSelection((previous) => selectAllPickLabels(previous, pending)); }}
+            onClearAll={() => { setSelection((previous) => clearAllPickLabels(previous)); }}
+          />
           <button className="modal-button" type="submit" disabled={!submitEnabled} ref={submitRef}>Submit</button>
           <button className="modal-button" type="button" ref={cancelRef} onClick={onCancel} onKeyDown={onCancelKeyDown}>Cancel</button>
         </div>

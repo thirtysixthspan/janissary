@@ -727,6 +727,7 @@ button.tab-recording { cursor: pointer; }
   padding: 5px 7px; font-family: var(--mono); font-size: 13px;
 }
 .choice-question-form .modal-actions { flex-shrink: 0; }
+.pick-question-actions { display: flex; gap: 10px; margin-right: auto; }
 .harness-launch .harness-launch-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 14px; }
 .harness-launch-form label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--muted); }
 .harness-launch-form label.harness-launch-check { flex-direction: row; align-items: center; gap: 6px; color: var(--fg); }

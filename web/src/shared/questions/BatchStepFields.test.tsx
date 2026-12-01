@@ -90,7 +90,7 @@ describe('BatchStepFields', () => {
     expect(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).toBeInTheDocument();
   });
 
-  it('renders a pick step with the cap hint and both bulk buttons', () => {
+  it('renders a pick step with the cap hint and no bulk buttons in its body', () => {
     renderFields(makeStep('pick', {
       choices: [{ label: 'Intro' }, { label: 'Body' }, { label: 'Conclusion' }],
       max: 3,
@@ -104,8 +104,8 @@ describe('BatchStepFields', () => {
     const hint = screen.getByText('Choose up to 3.');
     expect(hint).toHaveAttribute('id', 'pick-hint');
     expect(screen.getByRole('group', { name: /Which channel/ })).toHaveAttribute('aria-describedby', 'pick-hint');
-    expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
   });
 
   it('sends the chosen approve label through the parent callback', () => {

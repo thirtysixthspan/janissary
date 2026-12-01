@@ -605,3 +605,62 @@ describe('BatchQuestionForm keyboard and focus', () => {
     expect(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).toHaveFocus();
   });
 });
+
+describe('BatchQuestionForm pick bulk actions', () => {
+  const pickChoices = [{ label: 'Intro' }, { label: 'Body' }];
+
+  function footerOf(container: HTMLElement): HTMLElement {
+    return container.querySelector<HTMLElement>('.question-panel-footer')!;
+  }
+
+  it('places Select all and Clear all in the footer, left of Back, Next, and Cancel', () => {
+    const { container } = renderForm(makeBatch([
+      makeStep('a', 'pick', { choices: pickChoices }),
+      makeStep('b', 'ask'),
+    ]));
+    const footer = footerOf(container);
+    const buttons = [...footer.querySelectorAll('button')].map((button) => button.textContent);
+
+    expect(buttons).toEqual(['Select all', 'Clear all', 'Back', 'Next', 'Cancel']);
+    expect(container.querySelector('.question-panel-body')!.querySelector('button')).toBeNull();
+  });
+
+  it('shows neither bulk button on ask, approve, or choose steps', () => {
+    const { container, unmount } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+    expect(footerOf(container).querySelectorAll('button')).toHaveLength(3);
+    unmount();
+
+    renderForm(makeBatch([makeStep('a', 'choose', { choices: pickChoices }), makeStep('b', 'ask')]));
+    expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
+  });
+
+  it('hides Select all over a cap below the option count and keeps Clear all', () => {
+    renderForm(makeBatch([
+      makeStep('a', 'pick', { choices: pickChoices, max: 1 }),
+      makeStep('b', 'ask'),
+    ]));
+
+    expect(screen.queryByRole('button', { name: 'Select all' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+  });
+
+  it('checks every label on Select all and unchecks every label on Clear all', async () => {
+    const user = userEvent.setup();
+    renderForm(makeBatch([
+      makeStep('a', 'pick', { choices: pickChoices, defaultOptions: ['Intro'] }),
+      makeStep('b', 'ask'),
+    ]));
+    const intro = screen.getByRole('checkbox', { name: 'Intro' });
+    const body = screen.getByRole('checkbox', { name: 'Body' });
+
+    await user.click(screen.getByRole('button', { name: 'Select all' }));
+    expect(intro).toBeChecked();
+    expect(body).toBeChecked();
+
+    await user.click(screen.getByRole('button', { name: 'Clear all' }));
+    expect(intro).not.toBeChecked();
+    expect(body).not.toBeChecked();
+  });
+});

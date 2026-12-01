@@ -5,10 +5,7 @@ import { ChoiceFieldset } from './ChoiceFieldset';
 import { PickFieldset } from './PickFieldset';
 import { asPickQuestion, type StepInput } from './batch-steps';
 import {
-  clearAllPickLabels,
   initialPickSelection,
-  isPickSelectAllVisible,
-  selectAllPickLabels,
   setPickCustomChecked,
   setPickCustomText,
   togglePickLabel,
@@ -79,10 +76,9 @@ export function BatchStepFields({
       break;
     }
     case 'pick': {
-      const pending = asPickQuestion(step);
       const pick = typeof input !== 'string' && 'checked' in input
         ? input
-        : initialPickSelection(pending);
+        : initialPickSelection(asPickQuestion(step));
       controls = (
         <PickFieldset
           choices={step.choices}
@@ -92,15 +88,12 @@ export function BatchStepFields({
           leading={questionText}
           hintId={hintId}
           max={step.max}
-          selectAllVisible={isPickSelectAllVisible(pending)}
           customFieldRef={customFieldRef}
           onToggle={(label) => { onInputChange(togglePickLabel(pick, label)); }}
           onCustomCheckedChange={(checked) => { onInputChange(setPickCustomChecked(pick, checked)); }}
           onCustomTextChange={(text) => { onInputChange(setPickCustomText(pick, text)); }}
           onCustomLabelClick={onCustomLabelClick}
           onCustomKeyUp={onCustomKeyUp}
-          onSelectAll={() => { onInputChange(selectAllPickLabels(pick, pending)); }}
-          onClearAll={() => { onInputChange(clearAllPickLabels(pick)); }}
         />
       );
       break;

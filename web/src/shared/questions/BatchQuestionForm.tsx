@@ -3,14 +3,19 @@ import type { PendingBatchView } from '@shared/protocol';
 import type { JanusClient } from '../ws/ws';
 import { BatchStepFields } from './BatchStepFields';
 import {
+  asPickQuestion,
   assembleBatchAnswer,
+  clearAllStepInput,
   hasStepSelection,
   isStepSubmitEnabled,
   seedFormState,
+  selectAllStepInput,
   withStepAnswer,
   type StepInput,
 } from './batch-steps';
 import { formTabStops } from './form-tab-stops';
+import { PickActions } from './PickActions';
+import { isPickSelectAllVisible } from './pick-selection';
 
 type Properties = {
   batch: PendingBatchView;
@@ -138,6 +143,13 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
       </div>
       <div className="question-panel-footer">
         <div className="modal-actions">
+          {question.kind === 'pick' && (
+            <PickActions
+              selectAllVisible={isPickSelectAllVisible(asPickQuestion(question))}
+              onSelectAll={() => { onInputChange(selectAllStepInput(question, input)); }}
+              onClearAll={() => { onInputChange(clearAllStepInput(question, input)); }}
+            />
+          )}
           <button className="modal-button" type="button" disabled={state.step === 0} onClick={() => { advance(-1); }}>Back</button>
           <button className="modal-button" type="submit" disabled={!enabled} ref={advanceRef}>{isLast ? 'Submit' : 'Next'}</button>
           <button className="modal-button" type="button" onClick={onCancel}>Cancel</button>

@@ -69,20 +69,22 @@ describe('PickQuestionForm rendering', () => {
     expect(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).toBeInTheDocument();
   });
 
-  it('offers Select all and Clear all inside the scrolling body', () => {
+  it('offers Select all and Clear all in the footer, outside the scrolling body', () => {
     const { container } = renderForm();
     const body = container.querySelector<HTMLElement>('.question-panel-body')!;
-
-    expect(within(body).getByRole('button', { name: 'Select all' })).toBeInTheDocument();
-    expect(within(body).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
-  });
-
-  it('pins only Submit and Cancel in the footer', () => {
-    const { container } = renderForm();
     const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
 
-    expect(within(footer).getByRole('button', { name: 'Submit' })).toBeInTheDocument();
-    expect(within(footer).getByRole('button', { name: 'Cancel' })).toBeInTheDocument();
+    expect(within(footer).getByRole('button', { name: 'Select all' })).toBeInTheDocument();
+    expect(within(footer).getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
+    expect(within(body).queryByRole('button')).toBeNull();
+  });
+
+  it('pins Select all, Clear all, Submit, and Cancel in the footer with no checkbox or fieldset', () => {
+    const { container } = renderForm();
+    const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
+    const buttons = [...footer.querySelectorAll('button')].map((button) => button.textContent);
+
+    expect(buttons).toEqual(['Select all', 'Clear all', 'Submit', 'Cancel']);
     expect(footer.querySelector('input, fieldset')).toBeNull();
   });
 

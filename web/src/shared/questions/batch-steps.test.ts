@@ -8,7 +8,9 @@ import {
   isStepSubmitEnabled,
   seedFormState,
   seedStepFromDraft,
+  clearAllStepInput,
   seedStepIndex,
+  selectAllStepInput,
   stepAnswer,
   withStepAnswer,
 } from './batch-steps';
@@ -225,5 +227,26 @@ describe('withStepAnswer', () => {
   it('drops the step id when a custom choose answer is only whitespace', () => {
     const result = withStepAnswer({ c: 'old' }, chooseStep('c'), { selection: CUSTOM_ANSWER_LABEL, customText: ' '.repeat(3) });
     expect(Object.hasOwn(result, 'c')).toBe(false);
+  });
+});
+
+describe('selectAllStepInput and clearAllStepInput', () => {
+  it('checks every declared label of a pick step and clears the alternative', () => {
+    const next = selectAllStepInput(pickStep(), selection([], 'mine'));
+    expect(next.checked).toEqual(['Intro', 'Body', 'Conclusion']);
+    expect(next.customText).toBe('');
+    expect(next.customChecked).toBe(false);
+  });
+
+  it('unchecks every label of a pick step and clears the alternative', () => {
+    const next = clearAllStepInput(pickStep(), selection(['Intro'], 'mine'));
+    expect(next.checked).toEqual([]);
+    expect(next.customText).toBe('');
+    expect(next.customChecked).toBe(false);
+  });
+
+  it('seeds from the default pick state when the step has no saved input yet', () => {
+    expect(selectAllStepInput(pickStep(), '').checked).toEqual(['Intro', 'Body', 'Conclusion']);
+    expect(clearAllStepInput(pickStep(), '').checked).toEqual([]);
   });
 });

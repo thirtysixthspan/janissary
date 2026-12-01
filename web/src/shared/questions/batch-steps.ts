@@ -10,6 +10,7 @@ import {
   initialPickSelection,
   isPickSubmitEnabled,
   pickAnswer,
+  selectAllPickLabels,
   setPickCustomText,
   togglePickLabel,
   type PickSelectionState,
@@ -140,4 +141,12 @@ export function withStepAnswer(
     return Object.fromEntries(Object.entries(answers).filter(([id]) => id !== step.id));
   }
   return { ...answers, [step.id]: answer };
+}
+
+export function selectAllStepInput(step: PendingBatchQuestionView, input: StepInput): PickSelectionState {
+  return selectAllPickLabels(pickState(step, input), asPickQuestion(step));
+}
+
+export function clearAllStepInput(step: PendingBatchQuestionView, input: StepInput): PickSelectionState {
+  return clearAllPickLabels(pickState(step, input));
 }
