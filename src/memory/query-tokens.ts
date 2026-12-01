@@ -79,6 +79,20 @@ function wordEnd(query: string, start: number): number {
 }
 
 function runTokens(run: string): MemoryToken[] {
+  if (opensNegatedGroup(run)) return [NOT, ...groupTokens(run.slice(1))];
+  return groupTokens(run);
+}
+
+/**
+ * Reports whether a run that starts with `-(` opens a group its own run never closes, as in `alpha -("beta")` or
+ * `alpha -(beta OR gamma)`. Its minus then reads as `NOT` and its parenthesis as `OPEN`. A balanced `-(beta)` keeps
+ * its word form, because its parentheses close inside the run.
+ */
+function opensNegatedGroup(run: string): boolean {
+  return run.startsWith('-(') && countOf(run, '(') > countOf(run, ')');
+}
+
+function groupTokens(run: string): MemoryToken[] {
   let rest = run;
   let opens = 0;
   while (rest.startsWith('(')) {

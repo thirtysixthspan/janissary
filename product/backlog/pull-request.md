@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where a minus before an opening parenthesis and a quoted phrase makes a valid query refuse as unbalanced parentheses.
-
-Existing Issue: In `alpha -("beta")` the run `-(` holds no letter or number, so `wordTokens` in `src/memory/query-tokens.ts` drops it and takes its open parenthesis with it, while the closing parenthesis still tokenizes, so the query is refused as `unbalanced parentheses` instead of translating to a negated group. Severity: 5/10
-
-Existing Risk: 3/10 - An agent that wraps a negated phrase in a group gets an error that names the wrong problem, so it may drop the parentheses and retry with a query whose meaning has changed.
-
-Proposal Risk: 1/10 - The negated group then translates and only genuinely unbalanced input is refused, though a later change to how a punctuation-only run is dropped must keep its open parenthesis.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "keep the open parenthesis of a punctuation-only run before a quoted phrase, so a minus before it negates the group". In `src/memory/query-tokens.ts`, the run handling in `runTokens` and `wordTokens` must keep each `(` of a run whose word is dropped as an OPEN token, and a run that begins with `-` and carries a `(` must read its minus as NOT, so `alpha -("beta")` tokenizes to a word, NOT, OPEN, a phrase, and CLOSE. Add `['alpha -("beta")', '"alpha" NOT ("beta")']` to the `translates` table in `src/memory/query.test.ts`, add `'-("beta")'` to the refusals block as `dangling operator`, and add `alpha -("beta" OR "gamma")` with output `"alpha" NOT ("beta" OR "gamma")`. The word form `alpha -(beta OR gamma)` goes through the same run path and is refused as `unbalanced parentheses` today, so the change must cover it too, while `alpha -(beta)` keeps its current translation. The existing rows `alpha (-"beta")` and `"x"-"beta"` must keep passing untouched.
-
-
 * Handle the functionality gap where a doubled minus before a quoted phrase includes the phrase, although a doubled minus before a word excludes it.
 
 Existing Issue: In `alpha --"beta"` the run `--` holds no letter or number, so `wordTokens` in `src/memory/query-tokens.ts` drops it, and `opensNegation` accepts only a single minus before the quote, so the query translates to `"alpha" AND "beta"` and returns the rows holding `beta`, while `alpha --beta` translates to `"alpha" NOT "-beta"` and excludes them. Severity: 3/10
