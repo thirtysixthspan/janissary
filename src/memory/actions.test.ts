@@ -10,7 +10,7 @@ import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import { splitIdentifiers } from './identifiers.js';
 import { searchMemory } from './search.js';
 import { closeMemoryStore, openMemoryStore, runInTransaction } from './store.js';
-import { validateMemoryArgs, type MemoryRequest } from './validate.js';
+import type { MemoryRequest } from './validate.js';
 
 const hooks = vi.hoisted(() => ({
   afterGet: undefined as (() => void) | undefined,
@@ -335,9 +335,9 @@ describe('runMemoryAction', () => {
   });
 
   it.each(['record', 'search', 'get', 'update', 'remove'] as const)(
-    'has the request checks refuse a malformed store id for %s before any action runs, creating no memory file',
+    'has the entry point refuse a malformed store id for %s before it creates any memory directory or file',
     (action) => {
-      expect(validateMemoryArgs(requests[action]('ABC'))).toEqual({ error: 'Invalid memory store id "ABC".' });
+      expect(() => runMemoryAction(requests[action]('ABC'))).toThrow('Not a memory store id: ABC');
       expect(existsSync(path.join(projectDir, '.janissary', 'memory'))).toBe(false);
     },
   );
