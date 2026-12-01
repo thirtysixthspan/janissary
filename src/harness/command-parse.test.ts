@@ -35,6 +35,7 @@ describe('parseHarnessCommand — launch form', () => {
       browser: true,
       autoResume: true,
       mcp: true,
+      memory: true,
     });
     expect(parseHarnessCommand('harness claude')).toEqual({
       name: 'claude',
@@ -44,6 +45,7 @@ describe('parseHarnessCommand — launch form', () => {
       browser: true,
       autoResume: false,
       mcp: true,
+      memory: true,
     });
   });
 
@@ -126,6 +128,7 @@ describe('parseHarnessCommand — launch form', () => {
       browser: true,
       autoResume: true,
       mcp: true,
+      memory: true,
       model: 'gpt-5',
       effort: 'low',
       label: 'bot',
@@ -217,6 +220,24 @@ describe('parseHarnessCommand — --no-mcp', () => {
   });
 });
 
+describe('parseHarnessCommand — --no-memory', () => {
+  it('defaults to true when the flag is absent', () => {
+    expect(parseHarnessCommand('harness claude')).toMatchObject({ memory: true });
+  });
+
+  it('turns memory off with --no-memory, in any case, without touching mcp', () => {
+    expect(parseHarnessCommand('harness claude --no-memory')).toMatchObject({ memory: false, mcp: true });
+    expect(parseHarnessCommand('harness codex --NO-MEMORY')).toMatchObject({ memory: false, mcp: true });
+    expect(parseHarnessCommand('harness claude --no-mcp')).toMatchObject({ memory: true, mcp: false });
+  });
+
+  it('is not scanned inside a with <prompt> clause', () => {
+    expect(parseHarnessCommand('harness claude with try --no-memory now')).toMatchObject({
+      memory: true, prompt: 'try --no-memory now',
+    });
+  });
+});
+
 describe('parseHarnessCommand — on <address> clause', () => {
   it('parses the address into its destination, bare host, and path', () => {
     expect(parseHarnessCommand('harness claude on admin@devbox:/srv/proj')).toMatchObject({
@@ -270,7 +291,7 @@ describe('parseHarnessCommand — on <address> clause', () => {
   // is never read as a clause.
   it('leaves an on inside a with <prompt> clause as prompt text', () => {
     expect(parseHarnessCommand('harness claude with turn it on devbox')).toEqual({
-      name: 'claude', workspace: true, offline: false, autoApprove: true, browser: true, autoResume: false, mcp: true,
+      name: 'claude', workspace: true, offline: false, autoApprove: true, browser: true, autoResume: false, mcp: true, memory: true,
       prompt: 'turn it on devbox',
     });
   });
@@ -329,6 +350,7 @@ describe('parseHarnessCommand — with <prompt> clause', () => {
       browser: true,
       autoResume: false,
       mcp: true,
+      memory: true,
       prompt: 'fix the -w flag',
     });
   });

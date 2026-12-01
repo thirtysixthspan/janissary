@@ -10,7 +10,7 @@ row, and the one place its behavior differs (the connections panel is shown, not
 
 ```
 harness
-harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
+harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
 harness capture <name>
 harness transcript <name>
 ```
@@ -439,6 +439,10 @@ A harness launched with MCP config gets the local server's connection details on
 Claude needs two more overrides alongside them. `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` keeps a waiting call in the foreground, and `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT=0` stops its five-minute idle abort. They are launch settings only, so the server sends no heartbeat traffic just to keep a question open.
 
 MCP is off when the launch carries `--no-mcp` or `--offline`, or when the local server is not running. Then the launch has neither the fragment nor any MCP environment variable. Each local or remote harness launch drops inherited values for `JANISSARY_TAB`, `JANISSARY_MCP_URL` and `JANISSARY_MCP_TOKEN`. The far host also drops forwarded values for those three variables. When MCP is enabled, the host running the harness supplies its own endpoint, token, and tab name. One decision at launch drives both the fragment and the environment, so they cannot disagree. The opt-out is available from both launch surfaces: the `harness` command and the **MCP server** checkbox in the New harness dialog.
+
+### Memory store id
+
+A harness launched on this machine with MCP config also gets `JANISSARY_MEMORY`, a new random lowercase UUID naming the memory store that every agent in its run shares. It is written together with the three MCP variables and never without them, so a launch with `--no-mcp` or `--offline`, or one made while the local server is not running, gets no memory variable. `--no-memory` (in any letter case) drops it from a launch that would otherwise have it and leaves MCP on. Every fresh launch gets a new id, so a later launch never reuses an earlier one. Each local harness launch drops an inherited `JANISSARY_MEMORY`, as it does the three MCP variables. The tab records only that the launch had memory, never the id. Nothing is written to disk at launch; a store file appears on the first memory call that names the id. Launching on another host with `on <address>` does not yet mint an id.
 
 ### Launch prompt (`with <prompt>`)
 

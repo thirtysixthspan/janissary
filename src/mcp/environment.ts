@@ -2,6 +2,7 @@ export const MCP_ENV = {
   tab: 'JANISSARY_TAB',
   url: 'JANISSARY_MCP_URL',
   token: 'JANISSARY_MCP_TOKEN',
+  memory: 'JANISSARY_MEMORY',
 };
 
 export function withoutMcpEnvironment(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {

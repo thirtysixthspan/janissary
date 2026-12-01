@@ -130,6 +130,18 @@ describe('harnessSpawnEnv with MCP', () => {
     });
   });
 
+  it('adds JANISSARY_MEMORY beside the three variables when the launch carries a store id', () => {
+    const memory = '0b9a6c1e-5d3f-4c7a-9e21-8f4d6a2b7c10';
+    const { env } = harnessSpawnEnv({
+      name: 'claude', cwd: '/ws/proj', label: 'asker', browser: false, mcp: { ...MCP, memory },
+      onBrowserGone: vi.fn(), onBrowserStarted: vi.fn(),
+    });
+    expect(env).toMatchObject({
+      JANISSARY_TAB: 'asker', JANISSARY_MCP_URL: MCP.url, JANISSARY_MCP_TOKEN: MCP.token, JANISSARY_MEMORY: memory,
+    });
+    expect(mcpSpawnEnv('claude', false).env).not.toHaveProperty('JANISSARY_MEMORY');
+  });
+
   it.each(['opencode', 'codex'])('adds only the three variables for %s', (name) => {
     expect(mcpSpawnEnv(name, false).env).toEqual({
       JANISSARY_TAB: 'asker',
@@ -156,6 +168,7 @@ describe('harnessSpawnEnv with MCP', () => {
     expect(env).not.toHaveProperty('JANISSARY_TAB');
     expect(env).not.toHaveProperty('JANISSARY_MCP_URL');
     expect(env).not.toHaveProperty('JANISSARY_MCP_TOKEN');
+    expect(env).not.toHaveProperty('JANISSARY_MEMORY');
     expect(env).not.toHaveProperty('CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS');
     expect(env).not.toHaveProperty('CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT');
   });

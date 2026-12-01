@@ -10,6 +10,8 @@ import { parseRemoteAddress } from '../remote/address.js';
 import { PseudoterminalManager } from '../pseudoterminal-manager.js';
 import { RemoteProcesses } from '../remote/serve-processes.js';
 import type { SpawnTabOptions } from './spawn-options.js';
+import { isMemoryStoreId } from '../memory/directory.js';
+import { memoryOn } from './tab-spawn.js';
 
 const MCP = { url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' };
 const REMOTE_MCP = { url: 'http://127.0.0.1:51235/mcp', token: 'remote-fixture-token' };
@@ -17,7 +19,7 @@ const terminalRuntimeManagers: TerminalRuntimeManager[] = [];
 type RemoteHandlers = { onReady: (dir: string, notice?: string) => void };
 type SpawnEnvOptions = {
   name: string; cwd: string; label: string; browser: boolean;
-  mcp?: { url: string; token: string };
+  mcp?: { url: string; token: string; memory?: string };
   onBrowserGone: (message: string, log?: string) => void;
 };
 
@@ -45,6 +47,7 @@ vi.mock('./scratch-dir.js', () => ({
       JANISSARY_TAB: options.label,
       JANISSARY_MCP_URL: options.mcp.url,
       JANISSARY_MCP_TOKEN: options.mcp.token,
+      ...(options.mcp.memory !== undefined && { JANISSARY_MEMORY: options.mcp.memory }),
     };
     if (!options.browser) return { env: { ...base, ...mcp } };
     return {
@@ -138,13 +141,13 @@ function remoteManagers(managers: Managers): { registerRemotePty: ReturnType<typ
 }
 
 // The options `startSessionAttach` hands over for a harness it is adopting under a recorded spawn id.
-function attachOptions(mcp: boolean): SpawnTabOptions {
+function attachOptions(mcp: boolean, memory?: boolean): SpawnTabOptions {
   const remote = parseRemoteAddress('devbox');
   if ('error' in remote) throw new Error(remote.error);
   return {
     name: 'claude', label: 'claude', cwd: '/srv/ws', workspaceDir: undefined, offline: false,
     group: 1, groupColor: '#111', dotColor: '#222', autoApprove: false, autoResume: false, browser: false,
-    remote, mcp, resumePtyId: 'rpty7',
+    remote, mcp, ...(memory !== undefined && { memory }), resumePtyId: 'rpty7',
     resume: { session: '11111111-2222-3333-4444-555555555555', workspaceDir: '/srv/ws', onResult: vi.fn() },
   };
 }
@@ -167,6 +170,7 @@ describe('MCP variables in the effective harness PTY environment', () => {
     JANISSARY_TAB: 'parent-fixture-tab',
     JANISSARY_MCP_URL: 'http://127.0.0.1:51236/mcp',
     JANISSARY_MCP_TOKEN: 'parent-fixture-token',
+    JANISSARY_MEMORY: '00000000-0000-4000-8000-000000000000',
   };
 
   function nativeEnvironment() {
@@ -186,6 +190,7 @@ describe('MCP variables in the effective harness PTY environment', () => {
       JANISSARY_MCP_URL: launch.url,
       JANISSARY_MCP_TOKEN: launch.token,
     });
+    expect(env.JANISSARY_MEMORY).not.toBe(inheritedMcp.JANISSARY_MEMORY);
   }
 
   beforeEach(() => {
@@ -261,6 +266,45 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(tabs.at(-1)).toMatchObject({ mcp: true });
   });
 
+  it('mints a different memory store id for each fresh local launch and records only the flag', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    const harness = new HarnessManager(managers);
+    expect(harness.run('harness claude --no-workspace --no-browser as first')).toBeUndefined();
+    expect(harness.run('harness claude --no-workspace --no-browser as second')).toBeUndefined();
+    const [first, second] = mocks.spawnEnvCalls.map((call) => call.mcp?.memory);
+    expect(isMemoryStoreId(first ?? '')).toBe(true);
+    expect(isMemoryStoreId(second ?? '')).toBe(true);
+    expect(first).not.toBe(second);
+    expect(tabs.filter((tab) => tab.label !== 'janus')).toHaveLength(2);
+    for (const tab of tabs.slice(1)) {
+      expect(tab.memory).toBe(true);
+      expect(Object.values(tab)).not.toContain(first);
+      expect(Object.values(tab)).not.toContain(second);
+    }
+    expect(MCP).not.toHaveProperty('memory');
+  });
+
+  it('passes the minted id as JANISSARY_MEMORY beside the three MCP variables', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser')).toBeUndefined();
+    const memory = mocks.spawnEnvCalls[0].mcp?.memory;
+    expect(spawnArgs(managers)[6]).toMatchObject({
+      JANISSARY_MCP_URL: MCP.url, JANISSARY_MCP_TOKEN: MCP.token, JANISSARY_MEMORY: memory,
+    });
+  });
+
+  it('passes no memory id and leaves the tab flag unset with --no-memory, keeping MCP on', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser --NO-MEMORY')).toBeUndefined();
+    expect(mocks.spawnEnvCalls[0].mcp).toEqual(MCP);
+    expect(spawnArgs(managers)[6]).not.toHaveProperty('JANISSARY_MEMORY');
+    expect(tabs.at(-1)).toMatchObject({ mcp: true });
+    expect(tabs.at(-1)).not.toHaveProperty('memory');
+  });
+
   it('passes no MCP variables or fragment with --no-mcp', () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);
@@ -269,6 +313,7 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(args[6]).toEqual({ CLAUDE_CODE_TMPDIR: '/project/.janissary/temp', DISABLE_AUTOUPDATER: '1' });
     expect(args[2]).not.toContain('--mcp-config');
     expect(tabs.at(-1)).toMatchObject({ mcp: false });
+    expect(tabs.at(-1)).not.toHaveProperty('memory');
   });
 
   it('passes no MCP variables or fragment with --offline', () => {
@@ -299,6 +344,31 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(mocks.spawnEnvCalls).toHaveLength(0);
     const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
     expect(args[2]).toMatchObject({ command: expect.stringContaining('--mcp-config'), harness: 'claude' });
+  });
+
+  it('mints no memory id and leaves the tab flag unset for a fresh remote launch', async () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    remoteManagers(managers);
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.spawnEnvCalls).toHaveLength(0);
+    expect(tabs.at(-1)).toMatchObject({ mcp: true });
+    expect(tabs.at(-1)).not.toHaveProperty('memory');
+  });
+
+  it('sets the tab memory flag only for an attach recorded with memory, and mints no id', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    remoteManagers(managers);
+    const harness = new HarnessManager(managers);
+    harness.attachRemote({ ...attachOptions(true, true), label: 'with' });
+    harness.attachRemote({ ...attachOptions(true, false), label: 'without' });
+    harness.attachRemote({ ...attachOptions(true), label: 'unrecorded' });
+    expect(tabs.find((tab) => tab.label === 'with')).toMatchObject({ memory: true });
+    expect(tabs.find((tab) => tab.label === 'without')).not.toHaveProperty('memory');
+    expect(tabs.find((tab) => tab.label === 'unrecorded')).not.toHaveProperty('memory');
+    expect(mocks.spawnEnvCalls).toHaveLength(0);
   });
 
   it('forwards mcp false for a remote launch while the local server is down', async () => {
@@ -353,5 +423,17 @@ describe('HarnessTabSpawn MCP environment', () => {
     await vi.advanceTimersByTimeAsync(0);
     const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
     expect(args[2]).toMatchObject({ mcp: true });
+  });
+});
+
+describe('memoryOn', () => {
+  it.each([
+    [true, undefined, true],
+    [true, true, true],
+    [true, false, false],
+    [false, undefined, false],
+    [false, true, false],
+  ])('with mcp %s and memory %s is %s', (mcp, memory, expected) => {
+    expect(memoryOn(mcp, memory)).toBe(expected);
   });
 });

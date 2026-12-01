@@ -18,7 +18,7 @@ export type McpStatus =
   | { status: 'running'; url: string; port: number }
   | { status: 'not running'; reason: string };
 
-export type McpLaunch = { url: string; token: string };
+export type McpLaunch = { url: string; token: string; memory?: string };
 
 type State = { port?: number; token: string };
 

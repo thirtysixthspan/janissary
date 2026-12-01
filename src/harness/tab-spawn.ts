@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { makeHarnessTab } from '../tab/index.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from './index.js';
 import { harnessSpawnEnv } from './scratch-dir.js';
@@ -17,6 +18,28 @@ import type { Managers } from '../managers.js';
 import type { McpLaunch } from '../mcp/manager.js';
 
 type McpDecision = { enabled: boolean; launch: McpLaunch | undefined };
+
+// A launch has a memory store id exactly when it has MCP and the caller did not opt out.
+export function memoryOn(mcpEnabled: boolean, memory: boolean | undefined): boolean {
+  return mcpEnabled && memory !== false;
+}
+
+// The MCP and memory decisions, made once per spawn. An attach adopting a recorded process reports
+// how that process was launched; the far side already holds its endpoint and store, so the local
+// server's current state has no say in it and no id is minted. A fresh local launch mints its id
+// here, before any workspace clone can defer the PTY spawn, onto a copy of the manager's own launch
+// value so no later spawn sees it. A fresh remote launch decides nothing about memory here.
+function launchDecision(
+  options: SpawnTabOptions,
+  launch: McpLaunch | undefined,
+): { mcp: McpDecision; memory: boolean } {
+  if (options.resumePtyId !== undefined) {
+    return { mcp: { enabled: options.mcp === true, launch }, memory: options.memory === true };
+  }
+  const enabled = options.mcp !== false && !options.offline && launch !== undefined;
+  const memory = options.remote === undefined && memoryOn(enabled, options.memory);
+  return { mcp: { enabled, launch: memory && launch ? { ...launch, memory: randomUUID() } : launch }, memory };
+}
 
 // Creating the harness tab and giving it a PTY: the half of a launch that touches the tab, PTY and
 // runtime registries, as opposed to the half that decides what to launch and what to call it. It
@@ -46,14 +69,9 @@ export class HarnessTabSpawn {
     tab.autoApprove = autoApprove;
     tab.autoResume = autoResume;
     tab.browser = options.browser;
-    const launch = this.managers.mcp?.localLaunch();
-    // An attach adopting a recorded process reports how that process was launched; the far side
-    // already holds its endpoint, so the local server's current state has no say in it.
-    const enabled = options.resumePtyId === undefined
-      ? options.mcp !== false && !offline && launch !== undefined
-      : options.mcp === true;
-    const mcp: McpDecision = { enabled, launch };
+    const { mcp, memory } = launchDecision(options, this.managers.mcp?.localLaunch());
     tab.mcp = mcp.enabled;
+    if (memory) tab.memory = true;
     // Deliberately left with no `workspaceDir`: a remote tab's clone lives on the other host, and
     // `src/tab/cleanup.ts` reads that field to schedule a recursive delete of the *local* path.
     if (remote) tab.remote = { address: remote.address, host: remote.host };
