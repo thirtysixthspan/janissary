@@ -120,6 +120,31 @@ describe('reapMemoryStores', () => {
     expect(existsSync(fresh)).toBe(true);
   });
 
+  it('keeps all three files of a store whose database is older than the window while its WAL is recent', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const files = [
+      makeFile(path.join(memoryDir, `${ID}.sqlite`), tenDaysOld),
+      makeFile(path.join(memoryDir, `${ID}.sqlite-wal`), oneDayOld),
+      makeFile(path.join(memoryDir, `${ID}.sqlite-shm`), tenDaysOld),
+    ];
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    for (const file of files) expect(existsSync(file)).toBe(true);
+  });
+
+  it('removes all three files of a store whose files are all older than the window', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const files = [`${ID}.sqlite`, `${ID}.sqlite-wal`, `${ID}.sqlite-shm`]
+      .map((name) => makeFile(path.join(memoryDir, name), tenDaysOld));
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    for (const file of files) expect(existsSync(file)).toBe(false);
+  });
+
   it('does nothing and does not throw when no memory directory has been set', async () => {
     const { reapMemoryStores } = await loadDirectory();
     await expect(reapMemoryStores(LAUNCHED_AT, 7)).resolves.toBeUndefined();

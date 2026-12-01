@@ -1,15 +1,20 @@
 import { readdirSync } from 'node:fs';
+import { rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { reapFilesOlderThanDays } from '../state/retention.js';
 
 // `.janissary/memory/`, one SQLite file per memory store. Store files are kept across launches;
-// `reapMemoryStores` removes those last modified more than the retention window before launch.
+// `reapMemoryStores` removes a store only when all of its files were last modified more than the
+// retention window before launch, and it removes those files together.
 // Nothing here creates the directory: the store creates it when it first opens a store.
 let memoryDirectory = '';
 
+const DAY_MS = 86_400_000;
 const STORE_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const STORE_EXTENSION = '.sqlite';
 const STORE_FILE_EXTENSIONS = [`${STORE_EXTENSION}-wal`, `${STORE_EXTENSION}-shm`, STORE_EXTENSION] as const;
+
+type StoreFileExtension = (typeof STORE_FILE_EXTENSIONS)[number];
+type StoreFiles = Map<StoreFileExtension, string>;
 
 export function isMemoryStoreId(value: string): boolean {
   return STORE_ID_PATTERN.test(value);
@@ -46,10 +51,53 @@ export function listMemoryStoreFiles(): string[] {
     .map((entry) => path.join(memoryDirectory, entry.name));
 }
 
-// Removes store files last modified more than `days` days before `launchedAt`. The WAL and shared-memory
-// files go first, so a crash partway through never leaves a WAL with no database under it.
+// The files of every store in the memory directory, keyed by store id. Names that are not a store file
+// with a well-formed id are left out. Lists nothing when the directory is unset or does not exist yet.
+function groupStoreFiles(): Map<string, StoreFiles> {
+  const stores = new Map<string, StoreFiles>();
+  if (!memoryDirectory) return stores;
+  let entries;
+  try {
+    entries = readdirSync(memoryDirectory, { withFileTypes: true });
+  } catch {
+    return stores;
+  }
+  for (const entry of entries) {
+    const extension = STORE_FILE_EXTENSIONS.find((candidate) => entry.name.endsWith(candidate));
+    if (!entry.isFile() || extension === undefined) continue;
+    const id = entry.name.slice(0, -extension.length);
+    if (!isMemoryStoreId(id)) continue;
+    const files = stores.get(id) ?? new Map<StoreFileExtension, string>();
+    files.set(extension, path.join(memoryDirectory, entry.name));
+    stores.set(id, files);
+  }
+  return stores;
+}
+
+async function newestModifiedMs(files: StoreFiles): Promise<number> {
+  const infos = await Promise.all([...files.values()].map((file) => stat(file)));
+  return Math.max(...infos.map((info) => info.mtimeMs));
+}
+
+// Removes a store's files together, but only when the newest of them was last modified before `cutoffMs`.
+// The WAL and shared-memory files go first, and a failed removal stops the store's sweep, so the database
+// is never removed while its WAL remains. A store that cannot be read is left for a later sweep.
+async function reapStore(files: StoreFiles, cutoffMs: number): Promise<void> {
+  try {
+    if ((await newestModifiedMs(files)) >= cutoffMs) return;
+    for (const extension of STORE_FILE_EXTENSIONS) {
+      const file = files.get(extension);
+      if (file !== undefined) await rm(file, { force: true });
+    }
+  } catch {
+    // Leave the rest of the store in place for the next sweep.
+  }
+}
+
+// Removes each store whose files were all last modified more than `days` days before `launchedAt`.
 export async function reapMemoryStores(launchedAt: number, days: number): Promise<void> {
-  for (const extension of STORE_FILE_EXTENSIONS) {
-    await reapFilesOlderThanDays(memoryDirectory, extension, launchedAt, days);
+  const cutoffMs = launchedAt - days * DAY_MS;
+  for (const files of groupStoreFiles().values()) {
+    await reapStore(files, cutoffMs);
   }
 }
