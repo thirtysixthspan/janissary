@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the technical debt where the lone quoted-punctuation assertion in the memory FTS5 test passes a raw MATCH string, so the translator is never run for it.
-
-Existing Issue: The `parseMemoryQuery against FTS5` case in `src/memory/query.test.ts` checks `rowids('"-"')` with the raw string instead of the translator's output, so its empty result comes from FTS5 alone and would still pass if the translator changed how it handles `"-"`. Severity: 3/10
-
-Existing Risk: 3/10 - A translator change that gives a punctuation-only phrase a matching term would leave the suite green while the drop rule the spec describes is broken.
-
-Proposal Risk: 1/10 - The assertion then runs the translator's own output, so the rule is pinned where it is implemented, though its expected value depends on how quoted punctuation-only phrases are handled.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "run the lone quoted-punctuation assertion through the translator instead of the raw FTS5 string". In the `parseMemoryQuery against FTS5` case of `src/memory/query.test.ts`, replace `expect(rowids('"-"')).toEqual([])` with an assertion over `parseMemoryQuery('"-"')` and an assertion that the rows of `translate('alpha "-"')` equal the rows of `translate('alpha')`. Under the current code the phrase is kept, so `alpha "-"` returns no rows and the second assertion fails, which is why this lands after the quoted-phrase entry above, so the expected values match the chosen rule. Keep the other translated-query assertions in that case unchanged.
-
-
 * Correct the technical debt where the combining-mark identifier test relies on an invisible decomposed character in its source.
 
 Existing Issue: The test named "keeps a combining mark inside its run" in `src/memory/identifiers.test.ts` spells its input with a literal U+0301 that the source shows as a plain `café`, so it reads as a duplicate of the precomposed accented-letter case two tests above. Severity: 2/10

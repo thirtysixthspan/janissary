@@ -123,7 +123,8 @@ describe('parseMemoryQuery against FTS5', () => {
     expect(rowids(translate('alpha AND NOT beta'))).toEqual([6, 8]);
     expect(rowids(translate('alpha -beta'))).toEqual([6, 8]);
     expect(rowids(translate('alpha beta'))).toEqual([1]);
-    expect(rowids('"-"')).toEqual([]);
+    expect(parseMemoryQuery('"-"')).toEqual({ error: 'empty query' });
+    expect(rowids(translate('alpha "-"'))).toEqual(rowids(translate('alpha')));
     db.close();
   });
 });
