@@ -248,7 +248,7 @@ describe('reapMemoryStores', () => {
   it('a rejected removal in one store still removes a second old store in the same directory', async () => {
     const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
     initMemoryDirectory(root);
-    // The sweep order follows directory listing, so this discriminates only when the failing store is listed first (OTHER_ID sorts first by name).
+    // Stores are swept in name order, so OTHER_ID, whose name sorts before ID, is always reached first.
     const failingShm = makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite-shm`), tenDaysOld);
     makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite-wal`), tenDaysOld);
     makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite`), tenDaysOld);
@@ -258,6 +258,7 @@ describe('reapMemoryStores', () => {
 
     await reapMemoryStores(LAUNCHED_AT, 7);
 
+    expect(removals.order).toContain(failingShm);
     for (const file of second) expect(existsSync(file)).toBe(false);
   });
 

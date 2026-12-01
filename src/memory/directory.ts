@@ -63,7 +63,8 @@ function groupStoreFiles(): Map<string, StoreFiles> {
   } catch {
     return stores;
   }
-  for (const entry of entries) {
+  const byName = entries.toSorted((a, b) => a.name.localeCompare(b.name));
+  for (const entry of byName) {
     const extension = STORE_FILE_EXTENSIONS.find((candidate) => entry.name.endsWith(candidate));
     if (!entry.isFile() || extension === undefined) continue;
     const id = entry.name.slice(0, -extension.length);
