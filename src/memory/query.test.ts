@@ -100,19 +100,23 @@ describe('parseMemoryQuery refusals', () => {
 });
 
 describe('parseMemoryQuery against FTS5', () => {
-  it('runs representative translations without a syntax error', () => {
+  it('matches the rows FTS5 returns for translated boolean operators', () => {
     const db = new DatabaseSync(':memory:');
     db.exec('CREATE VIRTUAL TABLE docs USING fts5(body)');
     db.exec(
-      "INSERT INTO docs(body) VALUES ('alpha beta'), ('src/mcp/handler.ts foo()'), ('prefix term'), ('plain - dash'), ('exact phrase here')",
+      "INSERT INTO docs(body) VALUES ('alpha beta'), ('src/mcp/handler.ts foo()'), ('prefix term'), ('plain - dash'), ('exact phrase here'), ('alpha'), ('beta'), ('alpha gamma'), ('beta gamma')",
     );
-    const statement = db.prepare('SELECT rowid FROM docs WHERE docs MATCH ?');
+    const statement = db.prepare('SELECT rowid FROM docs WHERE docs MATCH ? ORDER BY rowid');
     const rowids = (match: string) => statement.all(match).map((row) => row.rowid);
     for (const query of ['src/mcp/handler.ts', 'foo*', 'a OR b AND NOT c', '"exact phrase" OR prefix* AND NOT term', 'foo()']) {
       expect(() => statement.all(translate(query))).not.toThrow();
     }
     expect(rowids(translate('alpha - beta'))).toEqual([1]);
     expect(rowids(translate('"exact phrase"*'))).toEqual([5]);
+    expect(rowids(translate('alpha OR beta AND gamma'))).toEqual([1, 6, 8, 9]);
+    expect(rowids(translate('alpha OR beta NOT gamma'))).toEqual([1, 6, 7, 8]);
+    expect(rowids(translate('alpha AND NOT beta'))).toEqual([6, 8]);
+    expect(rowids(translate('alpha beta'))).toEqual([1]);
     expect(rowids('"-"')).toEqual([]);
     db.close();
   });
