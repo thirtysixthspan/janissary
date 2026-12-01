@@ -33,23 +33,22 @@ function answerCalls(send: ReturnType<typeof vi.fn>) {
 }
 
 describe('BatchQuestionForm rendering', () => {
-  it('presents one step at a time with its header and progress', async () => {
+  it('presents one step at a time with its question', async () => {
     const user = userEvent.setup();
     renderForm(makeBatch([
       makeStep('a', 'approve', { options: ['Yes', 'No'] }),
       makeStep('b', 'ask'),
     ]));
 
-    expect(screen.getByText('Header a')).toBeInTheDocument();
-    expect(screen.getByText('Question a?')).toBeInTheDocument();
-    expect(screen.queryByText('Question b?')).not.toBeInTheDocument();
+    expect(screen.queryByText('Header a')).toBeNull();
+    expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
+    expect(screen.queryByText('Question b?', { selector: '.question-panel-text' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('radio', { name: 'Yes' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
 
-    expect(screen.getByText('Header b')).toBeInTheDocument();
-    expect(screen.getByText('Question b?')).toBeInTheDocument();
-    expect(screen.queryByText('Question a?')).not.toBeInTheDocument();
+    expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
+    expect(screen.queryByText('Question a?', { selector: '.question-panel-text' })).not.toBeInTheDocument();
   });
 
   it('disables Back on the first step and Next until the step is valid', async () => {
@@ -80,7 +79,7 @@ describe('BatchQuestionForm rendering', () => {
     await user.click(screen.getByRole('button', { name: 'Back' }));
 
     expect(screen.getByRole('radio', { name: 'Yes' })).toBeChecked();
-    expect(screen.getByText('Question a?')).toBeInTheDocument();
+    expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next' }));
     expect(screen.getByRole('radio', { name: 'Redo' })).toBeChecked();
   });
@@ -92,10 +91,10 @@ describe('BatchQuestionForm rendering', () => {
     );
     const { client, onCancel, rerender } = renderForm(view);
 
-    expect(screen.getByText('Question b?')).toBeInTheDocument();
+    expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
 
     rerender(<BatchQuestionForm batch={makeBatch(view.questions, { step: 0, answers: {} })} client={client} onCancel={onCancel} />);
-    expect(screen.getByText('Question b?')).toBeInTheDocument();
+    expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
   });
 
@@ -320,12 +319,12 @@ describe('BatchQuestionForm keyboard and focus', () => {
 
     fireEvent.keyDown(first, { key: 'Enter' });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question a?')).toBeInTheDocument();
+    expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
 
     await user.click(first);
     fireEvent.keyDown(first, { key: 'Enter' });
     expect(send).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('Question b?')).toBeInTheDocument();
+    expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it('submits on Enter on the last step only while Submit is enabled', async () => {
@@ -360,7 +359,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     await user.type(answer, 'Mauve');
     fireEvent.keyDown(answer, { key: 'Enter', ...init });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question a?')).toBeInTheDocument();
+    expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it.each([
@@ -378,7 +377,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     await user.type(field, 'Mauve');
     fireEvent.keyDown(field, { key: 'Enter', ...init });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question a?')).toBeInTheDocument();
+    expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it.each([
@@ -399,7 +398,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
 
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
     expect(send).not.toHaveBeenCalled();
-    expect(screen.getByText('Question a?')).toBeInTheDocument();
+    expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it('advances once on a held Enter and not again on its repeats', () => {
@@ -408,7 +407,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter' });
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: 'updateQuestionDraft' }));
-    expect(screen.getByText('Question b?')).toBeInTheDocument();
+    expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it('does not submit on a repeated Enter on the last step', () => {

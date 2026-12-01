@@ -35,8 +35,8 @@ export function BatchStepFields({
   onCustomLabelClick,
   onCustomKeyUp,
 }: Properties) {
-  const legend = step.header;
-  const legendClassName = 'choice-question-legend';
+  const legend = step.question;
+  const legendClassName = 'choice-question-legend choice-question-legend--sr-only';
   const questionText = <div className="question-panel-text">{step.question}</div>;
 
   let controls: React.ReactNode;

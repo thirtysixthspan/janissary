@@ -35,7 +35,7 @@ describe('BatchStepFields', () => {
   it('renders one radio per approve option and no typed-answer row', () => {
     renderFields(makeStep('approve', { options: ['Approve', 'Reject'] }));
 
-    const group = screen.getByRole('group', { name: /Deploy/ });
+    const group = screen.getByRole('group', { name: /Which channel/ });
     expect(within(group).getAllByRole('radio')).toHaveLength(2);
     expect(screen.getByRole('radio', { name: 'Approve' })).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Reject' })).toBeInTheDocument();
@@ -43,17 +43,15 @@ describe('BatchStepFields', () => {
     expect(screen.queryByRole('textbox', { name: CUSTOM_ANSWER_LABEL })).not.toBeInTheDocument();
   });
 
-  it('shows only the step header in a visible legend, followed by the question', () => {
+  it('renders no step header and names the group after the question it shows once visibly', () => {
     renderFields(makeStep('ask', { header: 'Deployment' }));
 
-    const group = screen.getByRole('group', { name: /Deployment/ });
+    expect(screen.queryByText('Deployment')).toBeNull();
+    const group = screen.getByRole('group', { name: 'Which channel?' });
     const legend = group.closest('fieldset')?.querySelector('legend');
-    expect(legend).toHaveClass('choice-question-legend');
-    expect(legend).not.toHaveClass('choice-question-legend--sr-only');
-    expect(legend).toHaveTextContent(/^Deployment$/);
-    expect(screen.queryByText(/Question \d+ of \d+/)).not.toBeInTheDocument();
-    const question = screen.getByText('Which channel?');
-    expect(legend?.compareDocumentPosition(question)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(legend).toHaveClass('choice-question-legend--sr-only');
+    expect(screen.getAllByText('Which channel?')).toHaveLength(2);
+    const question = screen.getByText('Which channel?', { selector: '.question-panel-text' });
     expect(question.compareDocumentPosition(screen.getByRole('textbox', { name: 'Answer' }))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
@@ -66,7 +64,7 @@ describe('BatchStepFields', () => {
   ])('places the question text before the first control of a %s step', (kind, overrides, role, name) => {
     renderFields(makeStep(kind, overrides));
 
-    const question = screen.getByText('Which channel?');
+    const question = screen.getByText('Which channel?', { selector: '.question-panel-text' });
     expect(question.compareDocumentPosition(screen.getByRole(role, { name }))).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
@@ -106,7 +104,7 @@ describe('BatchStepFields', () => {
     expect(screen.getByRole('checkbox', { name: 'Intro' })).toBeChecked();
     const hint = screen.getByText('Choose up to 3.');
     expect(hint).toHaveAttribute('id', 'pick-hint');
-    expect(screen.getByRole('group', { name: /Deploy/ })).toHaveAttribute('aria-describedby', 'pick-hint');
+    expect(screen.getByRole('group', { name: /Which channel/ })).toHaveAttribute('aria-describedby', 'pick-hint');
     expect(screen.getByRole('button', { name: 'Select all' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear all' })).toBeInTheDocument();
   });
