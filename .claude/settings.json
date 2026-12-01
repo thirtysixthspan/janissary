@@ -40,7 +40,8 @@
       "Bash(nl *)",
       "Bash(sed *)",
       "Bash(awk *)",
-      "Bash(node *)"
+      "Bash(node *)",
+      "mcp__janissary"
     ]
   }
 }
