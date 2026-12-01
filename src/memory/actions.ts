@@ -1,7 +1,7 @@
 import type { ToolResult } from '../mcp/tools.js';
 import { splitIdentifiers } from './identifiers.js';
 import { getRecord, insertRecord, removeRecord, updateRecord, type StoredRecord } from './records.js';
-import { closeMemoryStore, openMemoryStore, runInTransaction } from './store.js';
+import { closeMemoryStore, openMemoryStore, runInTransaction, type MemoryStoreHandle } from './store.js';
 import type { MemoryRequest } from './validate.js';
 
 type RecordRequest = Extract<MemoryRequest, { action: 'record' }>;
@@ -21,74 +21,63 @@ function notFound(request: { memory: string; id: number }): ToolResult {
   return { text: `No memory ${request.id} in store ${request.memory}.`, isError: true };
 }
 
+function withMemoryStore<T>(memory: string, write: boolean, work: (handle: MemoryStoreHandle) => T): T {
+  const handle = openMemoryStore(memory);
+  try {
+    return runInTransaction(handle, write, () => work(handle));
+  } finally {
+    closeMemoryStore(handle);
+  }
+}
+
 function identifiersOf(title: string, content: string, refs: string[]): string {
   return splitIdentifiers([title, content, refs.join(' ')].join(' '));
 }
 
 export function recordMemory(request: RecordRequest): ToolResult {
-  const handle = openMemoryStore(request.memory);
-  try {
-    return runInTransaction(handle, true, () => {
-      const now = new Date().toISOString();
-      const title = request.title ?? '';
-      const refs = request.refs ?? [];
-      const id = insertRecord(handle, {
-        title,
-        content: request.content,
-        refs,
-        identifiers: identifiersOf(title, request.content, refs),
-        created: now,
-        updated: now,
-      });
-      return idResult(id);
+  return withMemoryStore(request.memory, true, (handle) => {
+    const now = new Date().toISOString();
+    const title = request.title ?? '';
+    const refs = request.refs ?? [];
+    const id = insertRecord(handle, {
+      title,
+      content: request.content,
+      refs,
+      identifiers: identifiersOf(title, request.content, refs),
+      created: now,
+      updated: now,
     });
-  } finally {
-    closeMemoryStore(handle);
-  }
+    return idResult(id);
+  });
 }
 
 export function getMemory(request: IdRequest): ToolResult {
-  const handle = openMemoryStore(request.memory);
-  try {
-    return runInTransaction(handle, false, () => {
-      const record = getRecord(handle, request.id);
-      return record === undefined ? notFound(request) : recordResult(request.id, record);
-    });
-  } finally {
-    closeMemoryStore(handle);
-  }
+  return withMemoryStore(request.memory, false, (handle) => {
+    const record = getRecord(handle, request.id);
+    return record === undefined ? notFound(request) : recordResult(request.id, record);
+  });
 }
 
 export function updateMemory(request: UpdateRequest): ToolResult {
-  const handle = openMemoryStore(request.memory);
-  try {
-    return runInTransaction(handle, true, () => {
-      const now = new Date().toISOString();
-      const stored = getRecord(handle, request.id);
-      if (stored === undefined) return notFound(request);
-      const title = request.title ?? stored.title;
-      const content = request.content ?? stored.content;
-      const refs = request.refs ?? stored.refs;
-      const changed = updateRecord(handle, {
-        id: request.id,
-        title,
-        content,
-        refs,
-        identifiers: identifiersOf(title, content, refs),
-        updated: now,
-      });
-      return changed ? idResult(request.id) : notFound(request);
+  return withMemoryStore(request.memory, true, (handle) => {
+    const now = new Date().toISOString();
+    const stored = getRecord(handle, request.id);
+    if (stored === undefined) return notFound(request);
+    const title = request.title ?? stored.title;
+    const content = request.content ?? stored.content;
+    const refs = request.refs ?? stored.refs;
+    const changed = updateRecord(handle, {
+      id: request.id,
+      title,
+      content,
+      refs,
+      identifiers: identifiersOf(title, content, refs),
+      updated: now,
     });
-  } finally {
-    closeMemoryStore(handle);
-  }
+    return changed ? idResult(request.id) : notFound(request);
+  });
 }
 
 export function removeMemory(request: IdRequest): ToolResult {
-  const handle = openMemoryStore(request.memory);
-  try {
-    return runInTransaction(handle, true, () => (removeRecord(handle, request.id) ? idResult(request.id) : notFound(request)));
-  } finally {
-    closeMemoryStore(handle);
-  }
+  return withMemoryStore(request.memory, true, (handle) => (removeRecord(handle, request.id) ? idResult(request.id) : notFound(request)));
 }
