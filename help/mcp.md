@@ -8,7 +8,7 @@ When the server is running, the block has four lines:
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
-tools: question
+tools: question, memory
 ```
 
 When the server is not running, only two lines appear:
@@ -17,6 +17,8 @@ When the server is not running, only two lines appear:
 status: not running
 reason: <reason>
 ```
+
+The `question` tool puts a question to you in a tab, and the `memory` tool lets agents in one harness session search and record shared notes. The server also sends the harness instructions that explain both.
 
 The server listens only on `127.0.0.1` at `/mcp`, over plain HTTP with no TLS certificate. Requests need its bearer token, which this command never prints. Requests with a missing or wrong token, a rejected `Origin`, or a POST body that isn't JSON are refused; other paths return `404 Not Found`.
 

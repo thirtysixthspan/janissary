@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { validateMemoryArgs } from '../memory/validate.js';
 import { validateQuestionArgs } from './question-tool.js';
 import { questionInputSchema, TOOLS } from './tools.js';
 
@@ -36,6 +37,69 @@ describe('tool registry validators', () => {
 
   it('sets the question entry validate to validateQuestionArgs', () => {
     expect(TOOLS[0]?.validate).toBe(validateQuestionArgs);
+  });
+});
+
+type MemorySchema = {
+  required?: string[];
+  properties: Record<string, SchemaProperty>;
+};
+
+const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+const MEMORY_ACTIONS = ['record', 'search', 'get', 'update', 'remove'];
+
+describe('memory tool contract', () => {
+  const memoryTool = TOOLS[1]!;
+  const schema = memoryTool.inputSchema;
+  const advertisedMemory = (): MemorySchema => z.toJSONSchema(schema) as MemorySchema;
+
+  it('registers memory directly after question', () => {
+    expect(TOOLS[0]?.name).toBe('question');
+    expect(memoryTool.name).toBe('memory');
+    expect(memoryTool.validate).toBe(validateMemoryArgs);
+  });
+
+  it.each(MEMORY_ACTIONS)('describes a worked %s call in the description', (action) => {
+    expect(memoryTool.description).toContain(`${action} example:`);
+  });
+
+  it('names JANISSARY_MEMORY, searching first, and refs in the description', () => {
+    expect(memoryTool.description).toContain('JANISSARY_MEMORY');
+    expect(memoryTool.description).toContain('Search before you explore the repository');
+    expect(memoryTool.description).toContain('name the files it is about in refs');
+  });
+
+  it('advertises memory as a required string', () => {
+    const advertised = advertisedMemory();
+    expect(advertised.required).toContain('memory');
+    expect(advertised.properties.memory?.type).toBe('string');
+  });
+
+  it('advertises the five actions first in the action anyOf', () => {
+    expect(advertisedMemory().properties.action?.anyOf?.[0]?.enum).toEqual(MEMORY_ACTIONS);
+  });
+
+  it('accepts any JSON type for action and limit', () => {
+    expect(schema.safeParse({ memory: STORE, action: 3, limit: 'x' }).success).toBe(true);
+  });
+
+  it.each([
+    { memory: 5 },
+    { memory: STORE, title: 5 },
+    { memory: STORE, content: 5 },
+    { memory: STORE, query: 5 },
+    { memory: STORE, refs: [1] },
+    { action: 'search' },
+  ])('refuses the ill-typed or incomplete call %j', (call) => {
+    expect(schema.safeParse(call).success).toBe(false);
+  });
+
+  it.each([{ id: 1.5 }, { id: 0 }, { id: -1 }])('accepts the numeric id in %j for the validator to judge', (call) => {
+    expect(schema.safeParse({ memory: STORE, ...call }).success).toBe(true);
+  });
+
+  it.each([{ id: '3' }, { id: null }])('refuses the non-number id in %j', (call) => {
+    expect(schema.safeParse({ memory: STORE, ...call }).success).toBe(false);
   });
 });
 

@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { MEMORY_DESCRIPTION, memoryInputSchema } from '../memory/tool.js';
+import { validateMemoryArgs } from '../memory/validate.js';
+import { lenient } from './lenient.js';
 import { validateQuestionArgs } from './question-tool.js';
 
 export type ToolResult = { text: string; isError: boolean };
@@ -13,8 +16,6 @@ const choiceOptionSchema = z.object({
   label: z.string().describe('The exact text shown on the option.'),
   description: z.string().optional().describe('Optional short text shown beneath the label.'),
 });
-
-const lenient = <T extends z.ZodType>(branch: T) => z.union([branch, z.unknown()]);
 
 export const questionInputSchema = z.object({
   tab: z.string().describe(
@@ -49,6 +50,7 @@ export type ToolDefinition = {
 };
 
 export const QUESTION_TOOL = 'question';
+export const MEMORY_TOOL = 'memory';
 
 export const unknownToolError = (tool: string): string => `Unknown MCP tool "${tool}".`;
 
@@ -72,5 +74,11 @@ export const TOOLS: readonly ToolDefinition[] = [
     ].join('\n'),
     inputSchema: questionInputSchema,
     validate: validateQuestionArgs,
+  },
+  {
+    name: MEMORY_TOOL,
+    description: MEMORY_DESCRIPTION,
+    inputSchema: memoryInputSchema,
+    validate: validateMemoryArgs,
   },
 ];

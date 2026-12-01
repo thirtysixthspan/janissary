@@ -4,6 +4,7 @@ import {
   type CallToolResult,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
+import { MCP_INSTRUCTIONS } from './instructions.js';
 import { TOOLS, type ToolExecutor } from './tools.js';
 
 function toolResult(text: string, isError: boolean): CallToolResult {
@@ -12,7 +13,7 @@ function toolResult(text: string, isError: boolean): CallToolResult {
 
 export function createHandler(executor: ToolExecutor): McpHttpHandler {
   return createMcpHandler(() => {
-    const server = new McpServer({ name: 'janissary', version: '1.0.0' });
+    const server = new McpServer({ name: 'janissary', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
     for (const definition of TOOLS) {
       server.registerTool(
         definition.name,

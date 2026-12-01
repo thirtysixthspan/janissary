@@ -1,0 +1,44 @@
+import { z } from 'zod';
+import { lenient } from '../mcp/lenient.js';
+
+export const memoryInputSchema = z.object({
+  memory: z.string().describe(
+    'The memory store id; read it from the JANISSARY_MEMORY environment variable.',
+  ),
+  action: lenient(z.enum(['record', 'search', 'get', 'update', 'remove'])).optional().describe(
+    'What to do: record a new memory, search the store, get one memory, update one, or remove one.',
+  ),
+  id: z.number().optional().describe('For get, update, and remove, the whole-number id of the memory.'),
+  title: z.string().optional().describe('For record and update, a short title.'),
+  content: z.string().optional().describe(
+    'For record, the text to remember; it must not be empty. For update, the new text.',
+  ),
+  refs: z.array(z.string()).optional().describe(
+    'For record and update, the files or symbols the memory is about. An update replaces the whole list.',
+  ),
+  query: z.string().optional().describe(
+    'For search, the words to look for. Use quoted phrases, prefix*, AND, OR, and NOT.',
+  ),
+  limit: lenient(z.number()).optional().describe(
+    'For search, the most hits to return, a whole number from 1 to 50. The default is 10.',
+  ),
+});
+
+export const MEMORY_DESCRIPTION = [
+  'Search and record notes that every agent in your harness session shares.',
+  'Pass memory as the value of the JANISSARY_MEMORY environment variable. If it is not set, do not use this tool.',
+  'Search before you explore the repository, and record what you learn so the next agent does not repeat the work.',
+  'When you record a memory, name the files it is about in refs.',
+  'References can go stale, so check them before you rely on a memory, and fix a wrong one with update.',
+  'action is one of record, search, get, update, or remove.',
+  'record example: {"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"record","title":"Question validation","content":"validateQuestionArgs is the single check for every question call.","refs":["src/mcp/question-tool.ts"]}',
+  'search example: {"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"search","query":"question validation","limit":5}',
+  'get example: {"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"get","id":1}',
+  'update example: {"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"update","id":1,"refs":["src/mcp/question-tool.ts","src/mcp/tools.ts"]}',
+  'remove example: {"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"remove","id":1}',
+  'record needs content, with optional title and refs, and answers {"id":<n>}.',
+  'search takes an optional query and limit, and answers a list of hits with id, title, refs, updated, and snippet.',
+  'get answers the whole memory.',
+  'update needs id and at least one of title, content, or refs, and replaces each one you give.',
+  'remove deletes the memory with that id.',
+].join('\n');

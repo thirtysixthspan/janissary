@@ -1,11 +1,13 @@
 import { messageBus } from '../bus.js';
+import { runMemoryAction } from '../memory/actions.js';
+import type { MemoryRequest } from '../memory/validate.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
-import { QUESTION_TOOL, unknownToolError, type ToolExecutor } from './tools.js';
+import { MEMORY_TOOL, QUESTION_TOOL, unknownToolError, type ToolExecutor } from './tools.js';
 
 export const MCP_CHANNEL_CLOSED = Symbol('MCP channel closed');
 
@@ -35,6 +37,7 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
       );
       return { text: formatQuestionAnswer(answer), isError: false };
     }],
+    [MEMORY_TOOL, async (_name, args) => runMemoryAction(args as MemoryRequest)],
   ]);
   return async (name, args, signal) => {
     const handler = handlers.get(name);

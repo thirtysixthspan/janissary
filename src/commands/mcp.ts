@@ -8,7 +8,7 @@ function render(status: McpStatus): string {
       'status: running',
       `url: ${status.url}`,
       `port: ${status.port}`,
-      'tools: question',
+      'tools: question, memory',
     ].join('\n');
   }
   return `status: not running\nreason: ${status.reason}`;

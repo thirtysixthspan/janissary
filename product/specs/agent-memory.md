@@ -54,4 +54,27 @@ A `get`, `update`, or `remove` for a record number the store lacks answers `No m
 
 A query that cannot be searched, including a missing or blank one, is refused as an error with `Invalid memory search: <problem>. Example: "exact phrase" OR prefix* AND NOT term`, where the problem is the name given under Search queries. A refused search opens no store and creates no file. A search for a well-formed store id with no store file creates the store, as every other action does, and returns `[]`. A search reads in a read transaction and changes nothing.
 
+## Tool
+
+The MCP server's `memory` tool (see [[mcp-server]]) exposes the five actions to an agent. Every call carries `memory`, the store id, which is the value of the harness's `JANISSARY_MEMORY` variable, and an `action`.
+
+- `record` takes `content`, and optionally `title` and `refs`, and answers `{"id":<n>}`.
+- `search` takes an optional `query` and an optional `limit` and answers a list of hits.
+- `get` takes `id` and answers the record.
+- `update` takes `id` and at least one of `title`, `content`, or `refs`, and answers `{"id":<n>}`.
+- `remove` takes `id` and answers `{"id":<n>}`.
+
+The refusal texts are the ones described above, each returned as a tool error:
+
+- `Invalid memory store id "<id>".` for a store id that is not a lowercase UUID.
+- `action must be "record", "search", "get", "update", or "remove".` for any other action.
+- `content must not be empty.` for a `record` with blank content or an `update` that gives blank content.
+- `update needs title, content, or refs.` for an `update` that gives none of them.
+- `limit must be a whole number from 1 to 50.` for a `search` limit outside that range.
+- `id must be a whole number.` for a `get`, `update`, or `remove` whose `id` is missing or is not a whole number of zero or more.
+- `No memory <n> in store <store id>.` for a record number the store lacks.
+- `Invalid memory search: <problem>. Example: "exact phrase" OR prefix* AND NOT term` for a query that cannot be searched.
+
+Over MCP, the schema refuses a missing or non-string `memory`, and a value of the wrong JSON type for `title`, `content`, `query`, `refs`, or `id`, before these checks run, with an `Input validation error:` text. The tool serves only the local Janissary. A harness on a remote host cannot use it yet.
+
 Every one of the five actions goes through one entry point that routes a checked request to its action and returns that action's answer unchanged. A request with a malformed store id is refused by the request checks before it reaches that entry point, so no file is created for it.

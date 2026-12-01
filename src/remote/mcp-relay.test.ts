@@ -1,4 +1,8 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import type { Managers } from '../managers.js';
+import { initMemoryDirectory } from '../memory/directory.js';
 import { deliverNotification } from '../notifications/deliver.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import type { Tab } from '../tab/types.js';
@@ -248,6 +252,27 @@ describe('createMcpRelay', () => {
       type: 'mcp-result', call: 'call-1', text: '3000', isError: false,
     }));
     expect(register).toHaveBeenCalledTimes(1);
+  });
+
+  it('refuses a relayed memory call by name and creates no memory file', () => {
+    const projectDir = mkdtempSync(path.join(tmpdir(), 'relay-memory-'));
+    initMemoryDirectory(projectDir);
+    try {
+      const { relay, register, send } = fixture();
+
+      relay.handle({
+        type: 'mcp-call', call: 'call-1', tool: 'memory',
+        args: JSON.stringify({ memory: '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47', action: 'search', query: 'handler' }),
+      });
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'call-1', text: 'Unknown MCP tool "memory".', isError: true,
+      });
+      expect(register).not.toHaveBeenCalled();
+      expect(existsSync(path.join(projectDir, '.janissary', 'memory'))).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
   });
 
   it('answers a non-string tab as the empty name without registering', async () => {

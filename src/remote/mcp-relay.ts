@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import { createLocalExecutor, MCP_CHANNEL_CLOSED, type RestoredMcpTab } from '../mcp/executor.js';
 import { validateQuestionArgs, type QuestionArgs } from '../mcp/question-tool.js';
-import { TOOLS, unknownToolError, type ToolResult } from '../mcp/tools.js';
+import { QUESTION_TOOL, unknownToolError, type ToolResult } from '../mcp/tools.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 
 type McpCallFrame = Extract<ServerFrame, { type: 'mcp-call' }>;
@@ -16,7 +16,7 @@ function decodeCall(frame: McpCallFrame): QuestionArgs | { error: string } {
     return malformed;
   }
   if (typeof args !== 'object' || args === null || Array.isArray(args)) return malformed;
-  if (TOOLS.every((tool) => tool.name !== frame.tool)) return { error: unknownToolError(frame.tool) };
+  if (frame.tool !== QUESTION_TOOL) return { error: unknownToolError(frame.tool) };
   return validateQuestionArgs(args as Record<string, unknown>);
 }
 
