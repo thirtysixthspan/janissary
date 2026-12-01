@@ -25,7 +25,9 @@ const CLOSE: MemoryToken = { kind: 'close' };
 const NOT: MemoryToken = { kind: 'operator', name: 'NOT' };
 const WORD_BREAK = /[\s"]/;
 const SPACE = /\s/;
-const TERM_CHARACTER = /[\p{L}\p{N}]/u;
+const MINUS_RUN = /^-+$/;
+const LEADING_OPENS = /^\(+/;
+const TERM_CHARACTER =/[\p{L}\p{N}]/u;
 const MAX_QUERY_LENGTH = 1000;
 
 export function tokenizeMemoryQuery(query: string): TokenizeResult {
@@ -59,17 +61,13 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
 }
 
 /**
- * Reports whether the `-` directly before a quote opens its run, so it reads as `NOT` as it does before a word. The
- * run starts at the query start, after whitespace, or after a quoted phrase, and only `(` may stand between its start
- * and the `-`, because `runTokens` strips a leading `(` before `wordTokens` reads a minus.
+ * Reports whether the run before a quote is made only of minus characters, so it reads as `NOT` as it does before a
+ * word, however many minus characters it holds. The run starts at the query start, after whitespace, or after a quoted
+ * phrase, and only leading `(` may stand before the minus characters, because `runTokens` strips a leading `(` before
+ * `wordTokens` reads a minus. A run that holds any other character, a letter included, does not open a negation.
  */
 function opensNegation(query: string, runStart: number, quoteAt: number): boolean {
-  const minusAt = quoteAt - 1;
-  return (
-    minusAt >= runStart &&
-    query.charAt(minusAt) === '-' &&
-    query.slice(runStart, minusAt).replaceAll('(', '') === ''
-  );
+  return MINUS_RUN.test(query.slice(runStart, quoteAt).replace(LEADING_OPENS, ''));
 }
 
 function wordEnd(query: string, start: number): number {

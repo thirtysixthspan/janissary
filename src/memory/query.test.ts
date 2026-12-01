@@ -21,6 +21,9 @@ describe('parseMemoryQuery translations', () => {
     ['alpha - beta', '"alpha" AND "beta"'],
     ['alpha -beta', '"alpha" NOT "beta"'],
     ['alpha -"beta"', '"alpha" NOT "beta"'],
+    ['alpha --"beta"', '"alpha" NOT "beta"'],
+    ['alpha ---"beta"', '"alpha" NOT "beta"'],
+    ['alpha -x"beta"', '"alpha" NOT "x" AND "beta"'],
     ['alpha -"&"', '"alpha"'],
     ['"x"-"beta"', '"x" NOT "beta"'],
     ['alpha -("beta")', '"alpha" NOT ("beta")'],
@@ -75,7 +78,9 @@ describe('parseMemoryQuery refusals', () => {
     expect(parseMemoryQuery('-beta')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('-"beta"')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('-("beta")')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('--"beta"')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('alpha (-"beta")')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('alpha (--"beta")')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('a OR NOT b')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('a AND NOT')).toEqual({ error: 'dangling operator' });
   });
@@ -137,6 +142,7 @@ describe('parseMemoryQuery against FTS5', () => {
     expect(rowids(translate('alpha AND NOT beta'))).toEqual([6, 8]);
     expect(rowids(translate('alpha -beta'))).toEqual([6, 8]);
     expect(rowids(translate('alpha -"beta"'))).toEqual(rowids(translate('alpha AND NOT beta')));
+    expect(rowids(translate('alpha --"beta"'))).toEqual(rowids(translate('alpha AND NOT beta')));
     expect(rowids(translate('alpha - "beta"'))).toEqual([1]);
     expect(rowids(translate('alpha beta'))).toEqual([1]);
     expect(parseMemoryQuery('"-"')).toEqual({ error: 'empty query' });

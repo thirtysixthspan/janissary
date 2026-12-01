@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where a doubled minus before a quoted phrase includes the phrase, although a doubled minus before a word excludes it.
-
-Existing Issue: In `alpha --"beta"` the run `--` holds no letter or number, so `wordTokens` in `src/memory/query-tokens.ts` drops it, and `opensNegation` accepts only a single minus before the quote, so the query translates to `"alpha" AND "beta"` and returns the rows holding `beta`, while `alpha --beta` translates to `"alpha" NOT "-beta"` and excludes them. Severity: 3/10
-
-Existing Risk: 4/10 - An agent that writes `--"term"` to drop a phrase gets back the rows it meant to remove, and the query raises no error that would reveal the inversion.
-
-Proposal Risk: 1/10 - Both forms then exclude the phrase and the translation no longer depends on how many minus characters precede a quote, though the run made only of minus characters needs its own row beside the single-minus case.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "read a run of minus characters before a quoted phrase as NOT, as a run of minus characters before a word already does". In `src/memory/query-tokens.ts`, `opensNegation` should treat the segment from the run start to the quote, with leading `(` characters removed, as opening a negation when it is non-empty and holds only `-` characters, so `--"beta"` tokenizes to NOT then the phrase. A segment that holds a letter, such as `-x"beta"`, stays unchanged. Add `['alpha --"beta"', '"alpha" NOT "beta"']` to the `translates` table in `src/memory/query.test.ts`, and add to the FTS5 case a row check that `alpha --"beta"` returns the rows of `alpha AND NOT beta`. The existing rows `alpha - "beta"`, `"x"-"beta"`, and `alpha-"beta"` must keep passing untouched.
-
-
 * Consolidate the technical debt where the quoted-phrase path re-derives the minus-opens-a-run rule beside the word path instead of sharing it.
 
 Existing Issue: `opensNegation` in `src/memory/query-tokens.ts` decides whether a minus opens a run before a quoted phrase by stripping `(` characters with its own `replaceAll` and checking the character before the quote, while `runTokens` and `wordTokens` in the same module decide the same question for words, so two copies of one rule must agree and the agreement is held only by a comment. Severity: 3/10
