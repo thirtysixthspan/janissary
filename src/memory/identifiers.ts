@@ -1,5 +1,6 @@
 const IDENTIFIER_RUN = /[\p{L}\p{M}\p{N}_]+/gu;
 const NAME_CHARACTER = /[\p{L}_]/u;
+const LETTER = /\p{L}/u;
 const UPPER_LETTER = /\p{Lu}/u;
 const LOWER_LETTER = /\p{Ll}/u;
 const DECIMAL_DIGIT = /\p{Nd}/u;
@@ -31,11 +32,21 @@ function splitRun(run: string): string[] {
   return parts;
 }
 
+/**
+ * A capital starts a part after any letter that is not uppercase, lowercase or caseless
+ * such as Han, so a Latin camelCase part after a non-Latin word still splits. It also
+ * starts a part after a digit, and after an acronym's last capital when a lowercase
+ * letter follows that capital.
+ */
 function startsPart(chars: string[], index: number): boolean {
   if (!isUpper(chars[index] ?? '')) return false;
   const before = chars[index - 1] ?? '';
   const after = chars[index + 1] ?? '';
-  return isLower(before) || isDigit(before) || (isUpper(before) && isLower(after));
+  return isNotUpperLetter(before) || isDigit(before) || (isUpper(before) && isLower(after));
+}
+
+function isNotUpperLetter(char: string): boolean {
+  return LETTER.test(char) && !isUpper(char);
 }
 
 function isUpper(char: string): boolean {

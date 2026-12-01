@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality regression where a capital that follows a caseless-script letter is no longer split, so the Latin part of a mixed-script identifier stops matching.
-
-Existing Issue: The run pattern now reads Unicode letters, so `漢字Handler` is one run, and `startsPart` in `src/memory/identifiers.ts` splits a capital only after a lowercase letter, a digit, or the end of an acronym, so the run yields `漢字handler` alone where the ASCII-only reading yielded `handler`. Severity: 4/10
-
-Existing Risk: 3/10 - A memory whose identifiers mix a non-Latin word with a camelCase name stops matching a search for the Latin part, and nothing signals the loss because the splitter still returns a plausible string.
-
-Proposal Risk: 2/10 - The Latin part splits again, though a capital after a caseless letter now starts a part, so an identifier such as `漢字Handler` also gains a `漢字` part it did not have before.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "split a capital that follows a caseless letter so a Latin camelCase part of a mixed-script identifier stays searchable". In `src/memory/identifiers.ts`, `startsPart` returns true for a capital whose preceding character is a letter that is not uppercase, which includes caseless scripts, alongside the digit and acronym cases it already handles, so `漢字Handler` yields `漢字handler 漢字 handler`, while `HTTPServer`, `validateQuestionArgs`, `ÉcoleNormale`, and `404Handler` keep their current outputs. Add the `漢字Handler` case to `src/memory/identifiers.test.ts` with that expected output, and state the new boundary in the doc comment on `startsPart`. The completed plan `product/plans/complete/shared-orchestration-scoped-agent-memory.md` records the old `漢字Handler` rule as a decision, so leave it as the record and name the change in the commit body.
-
-
 * Handle the functionality gap where a search word written with a leading minus, the usual exclusion form, is searched as an inclusion.
 
 Existing Issue: The translator quotes `-beta` as the word `"-beta"`, which FTS5 tokenizes to `beta`, so `alpha -beta` returns the rows holding `beta`, and the search spec says nothing about a minus written before a word. Severity: 3/10

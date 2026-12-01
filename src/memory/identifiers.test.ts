@@ -42,6 +42,10 @@ describe('splitIdentifiers', () => {
     expect(splitIdentifiers('ÉcoleNormale')).toBe('écolenormale école normale');
   });
 
+  it('splits a capital that follows a caseless letter so its Latin part stays searchable', () => {
+    expect(splitIdentifiers('漢字Handler')).toBe('漢字handler 漢字 handler');
+  });
+
   it('keeps a leading digit run whole and splits it at a camelCase boundary', () => {
     expect(splitIdentifiers('404Handler')).toBe('404handler 404 handler');
   });
