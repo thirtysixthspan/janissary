@@ -2,7 +2,8 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, sta
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as SchemaModule from './schema.js';
 import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import {
   closeMemoryStore,
@@ -11,6 +12,21 @@ import {
   runInTransaction,
   type MemoryStoreHandle,
 } from './store.js';
+
+const schemaFailure = vi.hoisted(() => ({ armed: false, error: new Error('schema creation failed') }));
+
+vi.mock('./schema.js', async (importOriginal) => {
+  const original = await importOriginal<typeof SchemaModule>();
+  return {
+    ...original,
+    createMemorySchema: (database: DatabaseSync): void => {
+      original.createMemorySchema(database);
+      if (!schemaFailure.armed) return;
+      schemaFailure.armed = false;
+      throw schemaFailure.error;
+    },
+  };
+});
 
 const ID = '3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b';
 const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
@@ -45,9 +61,11 @@ beforeEach(() => {
   projectDir = mkdtempSync(path.join(tmpdir(), 'janus-memory-store-'));
   initMemoryDirectory(projectDir);
   handles = [];
+  schemaFailure.armed = false;
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   for (const handle of handles) {
     try {
       handle.database.close();
@@ -130,7 +148,18 @@ describe('openMemoryStore', () => {
     const filePath = memoryStorePath(ID);
     openMemoryStore(ID).database.close();
     writeFileSync(filePath, 'not a database file, not a database file');
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
     expect(() => openMemoryStore(ID)).toThrow();
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('rolls back the schema and the creation time when the first open fails after creating the schema', () => {
+    schemaFailure.armed = true;
+    expect(() => openMemoryStore(ID)).toThrow(schemaFailure.error);
+    const check = new DatabaseSync(memoryStorePath(ID));
+    expect(check.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
+    check.close();
+    expect(rows(open(), 'SELECT id FROM meta')).toHaveLength(1);
   });
 });
 

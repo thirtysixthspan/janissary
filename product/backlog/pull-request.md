@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Pin in tests the failed-first-open rollback and the connection close that the store's spec and test names already claim.
-
-Existing Issue: The spec says a failed first open leaves no half-built schema and the test named "closes the connection and rethrows when the file is not a database" claims the connection is closed, yet that test only asserts that the call throws, and no test makes schema creation fail partway through or checks that the schema creation and the creation-time row are all-or-nothing. Severity: 3/10
-
-Existing Risk: 4/10 - A later change to the open path, such as moving the creation-time insert outside the transaction or dropping the close in the failure branch, would leave a store with a schema and no creation-time row (so it vanishes from the list) or a leaked connection, and no test would fail.
-
-Proposal Risk: 2/10 - The new tests must force a failure deterministically, and a test that depends on a SQLite error message or on file-descriptor counts can be brittle across Node releases, so they should assert on observable state (schema objects and the creation-time row) rather than on messages.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "add tests that pin the failed-first-open rollback and the close on a failed open". In the store's test file under src/memory (store.test.ts), add a test that makes the first open fail after the connection exists but before the transaction commits, for example by mocking the schema module's creation function to throw with a vitest module mock, then asserts that the call rethrows, that a fresh raw connection to the same file finds no records, meta, or records_fts objects in the schema catalog, and that a following open of the same id succeeds and writes exactly one meta row. In the same file, strengthen the "closes the connection and rethrows when the file is not a database" test so it proves the close: wrap the database constructor in a vitest module mock so the test can spy on the close method of the connection the failed open created and assert it was called once. Do not change the production code in store.ts or schema.ts, and keep the existing tests in the file unchanged apart from that one test's assertions.
-
-
 * Correct the spec's statement that a closed store is always one complete file with no write-ahead or shared-memory file beside it.
 
 Existing Issue: The Store section of the agent memory spec says closing writes the log into the main file so a closed store is one complete file with no `-wal` or `-shm` file, but a store is shared by several agents, so when another connection to the same store is open the checkpoint cannot truncate the log and those files stay until the last connection closes. Severity: 3/10
