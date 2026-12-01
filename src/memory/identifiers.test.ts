@@ -35,7 +35,7 @@ describe('splitIdentifiers', () => {
   });
 
   it('keeps a combining mark inside its run', () => {
-    expect(splitIdentifiers('café')).toBe('café');
+    expect(splitIdentifiers('cafe\u{301}')).toBe('cafe\u{301}');
   });
 
   it('splits a capital accented letter that follows a lowercase letter', () => {
@@ -69,7 +69,7 @@ describe('splitIdentifiers', () => {
   });
 
   it('keeps a combining mark or a non-decimal number inside a run that opens with it', () => {
-    expect(splitIdentifiers('́abc')).toBe('́abc');
+    expect(splitIdentifiers('\u{301}abc')).toBe('\u{301}abc');
     expect(splitIdentifiers('²fa')).toBe('²fa');
   });
 });
