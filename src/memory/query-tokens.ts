@@ -63,11 +63,26 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
 /**
  * Reports whether the run before a quote is made only of minus characters, so it reads as `NOT` as it does before a
  * word, however many minus characters it holds. The run starts at the query start, after whitespace, or after a quoted
- * phrase, and only leading `(` may stand before the minus characters, because `runTokens` strips a leading `(` before
- * `wordTokens` reads a minus. A run that holds any other character, a letter included, does not open a negation.
+ * phrase. `splitOpens` strips its leading `(` as `groupTokens` does for a word, and `readsMinusAsNot` decides the
+ * minus as `wordTokens` does, with the quoted phrase as the term that follows. A run that holds any other character, a
+ * letter included, was already tokenized as a word, so it does not open a negation.
  */
 function opensNegation(query: string, runStart: number, quoteAt: number): boolean {
-  return MINUS_RUN.test(query.slice(runStart, quoteAt).replace(LEADING_OPENS, ''));
+  const { rest } = splitOpens(query.slice(runStart, quoteAt));
+  return MINUS_RUN.test(rest) && readsMinusAsNot(rest, true);
+}
+
+/**
+ * Reports whether a run that starts with a minus reads it as `NOT`, which holds when a letter or number follows it,
+ * as `termFollows` states. Word runs and quoted phrases both decide the question here.
+ */
+function readsMinusAsNot(run: string, termFollows: boolean): boolean {
+  return run.startsWith('-') && termFollows;
+}
+
+function splitOpens(run: string): { opens: number; rest: string } {
+  const opens = LEADING_OPENS.exec(run)?.[0].length ?? 0;
+  return { opens, rest: run.slice(opens) };
 }
 
 function wordEnd(query: string, start: number): number {
@@ -91,12 +106,7 @@ function opensNegatedGroup(run: string): boolean {
 }
 
 function groupTokens(run: string): MemoryToken[] {
-  let rest = run;
-  let opens = 0;
-  while (rest.startsWith('(')) {
-    opens += 1;
-    rest = rest.slice(1);
-  }
+  const { opens, rest } = splitOpens(run);
   let end = rest.length;
   let balance = countOf(rest, ')') - countOf(rest, '(');
   while (end > 0 && rest.charAt(end - 1) === ')' && balance > 0) {
@@ -113,7 +123,7 @@ function groupTokens(run: string): MemoryToken[] {
  * no letter or number, so it is dropped as `wordToken` drops any such run.
  */
 function wordTokens(run: string): MemoryToken[] {
-  const minus = run.startsWith('-') && TERM_CHARACTER.test(run);
+  const minus = readsMinusAsNot(run, TERM_CHARACTER.test(run));
   const word = wordToken(minus ? run.slice(1) : run);
   if (word === undefined) return [];
   return minus ? [NOT, word] : [word];

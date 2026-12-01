@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Consolidate the technical debt where the quoted-phrase path re-derives the minus-opens-a-run rule beside the word path instead of sharing it.
-
-Existing Issue: `opensNegation` in `src/memory/query-tokens.ts` decides whether a minus opens a run before a quoted phrase by stripping `(` characters with its own `replaceAll` and checking the character before the quote, while `runTokens` and `wordTokens` in the same module decide the same question for words, so two copies of one rule must agree and the agreement is held only by a comment. Severity: 3/10
-
-Existing Risk: 3/10 - The next change to how `runTokens` strips parentheses or how `wordTokens` reads a minus can leave the quoted-phrase path reading a different run, and only the table rows that happen to cover that run shape would reveal it.
-
-Proposal Risk: 1/10 - One predicate then decides both paths, though the run shapes the tests cover must keep covering each case the predicate handles.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "share one predicate for whether a minus opens a run between the word and quoted-phrase paths". In `src/memory/query-tokens.ts`, extract the decision that `runTokens` makes when it strips leading `(` characters and that `wordTokens` makes when it reads a leading `-` into one helper, and have `opensNegation` call that helper on the slice from the run start to the quote instead of its own `replaceAll('(', '')`. Make no change to the tokens produced. The existing rows `alpha -"beta"`, `alpha -beta`, `alpha-"beta"`, `alpha (-"beta")`, and `"x"-"beta"` in `src/memory/query.test.ts`, with their FTS5 row checks, must keep passing untouched, and `src/memory/query-tokens.ts` must stay under the 200-line limit.
-
-
 * Correct the rewritten doc comment on the capital-splitting rule so it names titlecase letters, which the code also splits after.
 
 Existing Issue: The doc comment above `startsPart` in `src/memory/identifiers.ts` says a capital starts a part after "a lowercase letter or a caseless letter such as Han", but `isNotUpperLetter` accepts every letter that is not uppercase, so a titlecase letter such as `ǅ` (U+01C5), which is neither lowercase nor caseless, also starts a part and the comment misclassifies it. Severity: 2/10
