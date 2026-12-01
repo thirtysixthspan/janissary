@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Create the memory directory and store files readable by their owner only, as the other places that persist agent data do.
-
-Existing Issue: The store opener creates the memory directory with the default mode and lets SQLite create the database file, and its write-ahead and shared-memory companions, with the default file mode, so records an agent saved (which can hold tokens, paths, or other sensitive working notes) are readable by other local users, while the credentials, peer-record, workspace-state, and serve-lock code in this repository all restrict what they persist to owner-only modes. Severity: 4/10
-
-Existing Risk: 3/10 - On a shared machine another local account can read every stored memory record for the whole retention window, and the exposure is silent because nothing in the store or its spec mentions permissions.
-
-Proposal Risk: 2/10 - A store file pre-created with a restrictive mode must still be opened normally by SQLite and must keep the same mode for its companion files, which a test must pin, and a directory that already exists with a looser mode is not tightened unless the change does so explicitly.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "create the memory directory and store files with owner-only permissions". In the store opener module under src/memory (store.ts), pass an owner-only directory mode (the 0o700 used by the other persistence code under src/, for example src/remote/serve-root-lock.ts and src/acp/credentials.ts) to the recursive directory creation, and create the store file before constructing the connection with an exclusive-create open and an owner-only file mode (the pattern in src/atomic-write.ts and src/mcp/manager.ts that applies OWNER_ONLY_FILE_MODE), then close that descriptor and open the database as today. Reuse the existing owner-only mode constant rather than adding a new literal, and keep the creation inside the same code path so a malformed id still fails in the store path function before anything is created. SQLite gives the write-ahead and shared-memory files the main file's mode, so no extra step is needed for them. Add tests to the store's test file asserting that the directory mode and the database mode are owner-only after the first open and that the companion files created during an open connection carry the same mode, and keep the existing open, close, and creation-time tests passing untouched. Add one sentence to the Store section of product/specs/agent-memory.md stating that the directory and files are owner-only.
-
-
 * Pin in tests the failed-first-open rollback and the connection close that the store's spec and test names already claim.
 
 Existing Issue: The spec says a failed first open leaves no half-built schema and the test named "closes the connection and rethrows when the file is not a database" claims the connection is closed, yet that test only asserts that the call throws, and no test makes schema creation fail partway through or checks that the schema creation and the creation-time row are all-or-nothing. Severity: 3/10

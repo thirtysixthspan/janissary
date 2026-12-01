@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -22,6 +22,10 @@ function open(id = ID): MemoryStoreHandle {
   const handle = openMemoryStore(id);
   handles.push(handle);
   return handle;
+}
+
+function modeOf(target: string): number {
+  return statSync(target).mode & 0o777;
 }
 
 function rows(handle: MemoryStoreHandle, sql: string): Record<string, unknown>[] {
@@ -84,6 +88,37 @@ describe('openMemoryStore', () => {
     const second = open();
     expect(rows(second, 'SELECT * FROM meta')).toEqual(meta);
     expect(rows(second, 'SELECT * FROM records_fts_config')).toEqual(config);
+  });
+
+  it('creates the memory directory readable by its owner only', () => {
+    closeMemoryStore(open());
+    expect(modeOf(path.dirname(memoryStorePath(ID)))).toBe(0o700);
+  });
+
+  it('creates the store file readable by its owner only', () => {
+    closeMemoryStore(open());
+    expect(modeOf(memoryStorePath(ID))).toBe(0o600);
+  });
+
+  it('gives the -wal and -shm files of an open connection the same owner-only mode', () => {
+    const handle = open();
+    insertRecord(handle);
+    const filePath = memoryStorePath(ID);
+    expect(modeOf(`${filePath}-wal`)).toBe(0o600);
+    expect(modeOf(`${filePath}-shm`)).toBe(0o600);
+  });
+
+  it('opens a pre-created owner-only file and keeps its mode and the looser mode of an existing directory', () => {
+    const filePath = memoryStorePath(ID);
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    chmodSync(path.dirname(filePath), 0o755);
+    writeFileSync(filePath, '', { mode: 0o600 });
+    const handle = open();
+    insertRecord(handle);
+    expect(rows(handle, 'SELECT id FROM records')).toHaveLength(1);
+    expect(modeOf(filePath)).toBe(0o600);
+    expect(modeOf(`${filePath}-wal`)).toBe(0o600);
+    expect(modeOf(path.dirname(filePath))).toBe(0o755);
   });
 
   it('throws for a malformed id before creating any directory', () => {

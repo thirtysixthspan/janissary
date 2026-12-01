@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync } from 'node:fs';
+import { closeSync, existsSync, mkdirSync, openSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
 import { memoryStorePath } from './directory.js';
 import { createMemorySchema, hasRecordsTable } from './schema.js';
 
 const BUSY_TIMEOUT_MS = 5000;
+const OWNER_ONLY_DIRECTORY_MODE = 0o700;
 
 export type MemoryStoreHandle = { database: DatabaseSync };
 
@@ -34,12 +36,23 @@ function ensureSchema(handle: MemoryStoreHandle): void {
   });
 }
 
+// Creates the store file readable by its owner only before SQLite opens it, because SQLite gives the `-wal`
+// and `-shm` files the main file's mode. A file that already exists is left as it is.
+function createOwnerOnlyFile(filePath: string): void {
+  try {
+    closeSync(openSync(filePath, 'wx', OWNER_ONLY_FILE_MODE));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+}
+
 // Opens a store's file, creating its directory, journal mode, and schema when they are missing. The caller
 // closes the handle with `closeMemoryStore` in a `finally`; nothing caches a handle.
 // The busy timeout goes in the open options so it is set before any statement runs.
 export function openMemoryStore(id: string): MemoryStoreHandle {
   const filePath = memoryStorePath(id);
-  mkdirSync(path.dirname(filePath), { recursive: true });
+  mkdirSync(path.dirname(filePath), { recursive: true, mode: OWNER_ONLY_DIRECTORY_MODE });
+  createOwnerOnlyFile(filePath);
   const handle: MemoryStoreHandle = { database: new DatabaseSync(filePath, { timeout: BUSY_TIMEOUT_MS }) };
   try {
     handle.database.exec('PRAGMA journal_mode=WAL');

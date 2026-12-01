@@ -20,7 +20,7 @@ A query longer than 1000 characters is refused with `query too long`, whatever i
 
 ## Store
 
-Each memory store is one SQLite file named `<store id>.sqlite` in `.janissary/memory/` under the project directory. A store id is a lowercase UUID, and an id that is not one is refused before any directory or file is created. The first call of any memory action on a well-formed id creates the directory and the file when they are missing, so a harness that never calls memory leaves no file.
+Each memory store is one SQLite file named `<store id>.sqlite` in `.janissary/memory/` under the project directory. A store id is a lowercase UUID, and an id that is not one is refused before any directory or file is created. The first call of any memory action on a well-formed id creates the directory and the file when they are missing, so a harness that never calls memory leaves no file. The directory and the store files are readable by their owner only.
 
 The store runs in WAL mode, and a connection waits up to 5000 ms for a lock held by another connection. The first open of a new file creates the schema and records the creation time in one transaction, so two first opens never both create it and a failed first open leaves no half-built schema. The schema holds the records, one row that stores the store's creation time as an ISO 8601 UTC string, and a full-text index over each record's title, content, references, and split identifiers. A title match counts for most, then references, then content, then identifiers.
 
