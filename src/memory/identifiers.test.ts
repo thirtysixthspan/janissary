@@ -55,4 +55,17 @@ describe('splitIdentifiers', () => {
     expect(splitIdentifiers('   \t\n')).toBe('');
     expect(splitIdentifiers('123 -- ()')).toBe('');
   });
+
+  it('yields the empty string for a run of 100000 decimal digits', () => {
+    expect(splitIdentifiers('1'.repeat(100_000))).toBe('');
+  });
+
+  it('drops a digit-only run that sits beside a word', () => {
+    expect(splitIdentifiers('123 handler')).toBe('handler');
+  });
+
+  it('keeps a combining mark or a non-decimal number inside a run that opens with it', () => {
+    expect(splitIdentifiers('́abc')).toBe('́abc');
+    expect(splitIdentifiers('²fa')).toBe('²fa');
+  });
 });

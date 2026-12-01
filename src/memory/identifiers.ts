@@ -1,4 +1,5 @@
-const IDENTIFIER_RUN = /\p{Nd}*[\p{L}_][\p{L}\p{M}\p{N}_]*/gu;
+const IDENTIFIER_RUN = /[\p{L}\p{M}\p{N}_]+/gu;
+const NAME_CHARACTER = /[\p{L}_]/u;
 const UPPER_LETTER = /\p{Lu}/u;
 const LOWER_LETTER = /\p{Ll}/u;
 const DECIMAL_DIGIT = /\p{Nd}/u;
@@ -7,6 +8,7 @@ export function splitIdentifiers(text: string): string {
   const words = new Set<string>();
   const runs = text.match(IDENTIFIER_RUN) ?? [];
   for (const run of runs) {
+    if (!NAME_CHARACTER.test(run)) continue;
     words.add(run.toLowerCase());
     for (const part of splitRun(run)) words.add(part);
   }

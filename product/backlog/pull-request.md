@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the security gap where a long run of decimal digits makes the identifier splitter's regex take quadratic time.
-
-Existing Issue: The identifier run pattern `/\p{Nd}*[\p{L}_][\p{L}\p{M}\p{N}_]*/gu` in `src/memory/identifiers.ts` lets a run open with any number of digits, so a run of n digits with no letter costs the engine about n squared steps, because it retries from every start position and backtracks through every digit at each one, and `splitIdentifiers` applies no length bound. Severity: 7/10
-
-Existing Risk: 7/10 - Once the memory store passes record and update content through the splitter, one stored memory holding a long unbroken digit run stalls the synchronous Node event loop for every tab and agent, and the lint gate passes the pattern because it has no nested quantifier for `security/detect-unsafe-regex` to flag.
-
-Proposal Risk: 2/10 - A single linear scan cannot retry from each start position, though a digit-only run is then removed by a filter instead of by the pattern, so that filter must keep its letter-or-underscore test.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "make the identifier splitter linear in the length of a digit run". In `src/memory/identifiers.ts`, replace `IDENTIFIER_RUN` with a pattern matching each maximal run of `[\p{L}\p{M}\p{N}_]+`, drop the leading `\p{Nd}*` alternative, and keep only the runs containing a `\p{L}` or `_` character, checked with a plain test rather than a second quantified pattern, so `2fa` and `404Handler` stay whole, `123` and `123 -- ()` still yield nothing, and the existing `splitIdentifiers` cases in `src/memory/identifiers.test.ts` keep their outputs. Read the change for a run that opens with a combining mark or a non-decimal number, which the current pattern does not start a run on, and pin the chosen result in a test if it differs. Add a case to `src/memory/identifiers.test.ts` that splits a run of 100000 decimal digits and expects the empty string, a case the current quadratic pattern would not finish within the test timeout. No caller exists at HEAD, so this lands before the store wires the splitter in.
-
-
 * Handle the functionality gap where a quoted phrase holding no letter or digit still empties every AND query it joins.
 
 Existing Issue: The phrase branch of `tokenizeMemoryQuery` in `src/memory/query-tokens.ts` keeps any quoted text, so `alpha "&"` translates to `"alpha" AND "&"`, and FTS5 matches no row for a phrase that carries no token, so the whole query returns nothing with no error, although bare words with no letter or digit are already dropped. Severity: 4/10
