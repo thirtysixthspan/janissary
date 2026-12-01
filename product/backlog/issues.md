@@ -10,9 +10,6 @@
 Type your own answer.
 Type your own answer
 
-
-* update build-a-complex-feature.md so that after a round of fixes triggered by a pull request review, update-pull-request.md is called before another round of review is conducted.
-
 ## deferred
 
 ## declined
