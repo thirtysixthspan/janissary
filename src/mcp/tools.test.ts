@@ -13,6 +13,9 @@ type SchemaProperty = {
 
 const ITEM = { id: 'release', header: 'Release', kind: 'ask', question: 'Which channel?' };
 
+const BATCH_USE_SENTENCE =
+  'For a batch, pass questions, a list of {id, header, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.';
+
 type QuestionSchema = {
   properties: Record<'tab' | 'kind' | 'question' | 'questions' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
 };
@@ -80,6 +83,7 @@ describe('question tool contract', () => {
     const property = advertised().properties.questions;
     expect(property.anyOf?.[0]?.type).toBe('array');
     expect(property.description).toBeTruthy();
+    expect(TOOLS[0]?.description).toContain(BATCH_USE_SENTENCE);
   });
 
   it('accepts a batch call carrying tab and questions without kind or question', () => {
