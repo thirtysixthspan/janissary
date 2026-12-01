@@ -24,17 +24,6 @@ Proposal Risk: 2/10 - The production key and cancel wiring for pick panels would
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "Pin single pick panel Escape and Cancel at panel level". In web/src/shared/questions/QuestionPanel.test.tsx add a pick case to the existing it.each named "Escape on a $kind question sends answer: null and stops propagation", using the pickQuestion helper with the checkbox named Intro as the target; add a test that clicking Cancel on a pickQuestion sends answerQuestion with answer null for tab build and id question-pick; add a composing-Escape case for pick to the existing composition table in the same file, reusing its globalThis keydown listener pattern. Each new case must fail if the onKeyDown prop that QuestionPanel.tsx passes to PickQuestionForm is removed or if PickQuestionForm stops forwarding Escape.
 
 
-* Ignore auto-repeated Enter in the batch form so a held key cannot advance or submit several steps, a functionality gap in keyboard handling.
-
-Existing Issue: The step-level Enter handler in web/src/shared/questions/BatchQuestionForm.tsx advances on every Enter keydown without checking the repeat flag, and the Next or Submit button in the same file is activated by native click, so holding Enter walks through already-valid steps and can submit the whole batch. Severity: 4/10
-
-Existing Risk: 3/10 - A held Enter could send a batch the human did not finish, and a submitted answer cannot be recalled.
-
-Proposal Risk: 1/10 - Only auto-repeat keydowns are ignored, and a first press still advances.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "Ignore auto-repeated Enter in the batch form so a held key cannot advance or submit several steps". In web/src/shared/questions/BatchQuestionForm.tsx make the onStepKeyDown handler return early when the event's repeat flag is set, and make onFormKeyDown call preventDefault on any Enter keydown whose repeat flag is set, which suppresses the native click on Next or Submit and implicit submission. Add cases to web/src/shared/questions/BatchQuestionForm.test.tsx that fire a repeated Enter keydown on a valid text step and on the Next button and assert that neither updateQuestionDraft nor answerQuestion is sent, plus a first-press Enter that still advances. A first-press Enter on Next must still click, so gate the preventDefault on the repeat flag alone; no existing test covers the repeat flag, so the new cases are the only guard.
-
-
 * Pin the pick escape arm of the batch splitter with one parser test, a plan-fidelity gap in the approve escape requirement.
 
 Existing Issue: The approve plan's Requirement 4 says a pick option flag at or after the sixth token keeps an escaped --id as a label, and src/question-batch-command.ts arms the escape for pick, but no case in src/question-batch-command.test.ts parses a pick segment with an escaped --id, so removing the pick arm would leave every test green. Severity: 4/10

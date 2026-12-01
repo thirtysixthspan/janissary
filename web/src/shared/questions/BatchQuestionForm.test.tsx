@@ -396,6 +396,46 @@ describe('BatchQuestionForm keyboard and focus', () => {
     expect(answerCalls(send)).toEqual([]);
   });
 
+  it('does not advance on a repeated Enter in the ask field', () => {
+    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask'), makeStep('c', 'ask')]));
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
+    expect(send).not.toHaveBeenCalled();
+    expect(screen.getByText('Question 1 of 3')).toBeInTheDocument();
+  });
+
+  it('advances once on a held Enter and not again on its repeats', () => {
+    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask'), makeStep('c', 'ask')]));
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter' });
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
+    expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: 'updateQuestionDraft' }));
+    expect(screen.getByText('Question 2 of 3')).toBeInTheDocument();
+  });
+
+  it('does not submit on a repeated Enter on the last step', () => {
+    const { send } = renderForm(makeBatch([makeStep('a', 'ask')]));
+
+    fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
+    expect(answerCalls(send)).toEqual([]);
+  });
+
+  it.each([
+    { button: 'Next', questions: [makeStep('a', 'ask'), makeStep('b', 'ask')] },
+    { button: 'Submit', questions: [makeStep('a', 'ask')] },
+  ])('prevents the default of a repeated Enter on $button and sends nothing', ({ button, questions }) => {
+    const { send } = renderForm(makeBatch(questions));
+
+    expect(fireEvent.keyDown(screen.getByRole('button', { name: button }), { key: 'Enter', repeat: true })).toBe(false);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('leaves the default of a first-press Enter on Next alone', () => {
+    renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
+
+    expect(fireEvent.keyDown(screen.getByRole('button', { name: 'Next' }), { key: 'Enter' })).toBe(true);
+  });
+
   it('passes each keydown inside the form to onKeyDown, Escape included', () => {
     const onKeyDown = vi.fn();
     const client = { send: vi.fn() } as unknown as JanusClient;

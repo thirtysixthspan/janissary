@@ -113,7 +113,7 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
   };
 
   const onStepKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key !== 'Enter' || !enabled) return;
+    if (event.key !== 'Enter' || !enabled || event.repeat) return;
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.target instanceof Element && event.target.closest('button')) return;
     event.preventDefault();
@@ -123,6 +123,7 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
 
   const onFormKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
     onKeyDown?.(event);
+    if (event.key === 'Enter' && event.repeat) event.preventDefault();
     if (event.key !== 'Tab') return;
     const form = formRef.current;
     if (!form) return;
