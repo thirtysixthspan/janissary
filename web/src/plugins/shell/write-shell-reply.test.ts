@@ -150,10 +150,40 @@ describe('writeShellEcho', () => {
     expect(fake.reads).toEqual([]);
     expect(onMarker).not.toHaveBeenCalled();
   });
+  it('writes a typed question echo even when a reply to the same line was the last write', () => {
+    const fake = fakeTerminal();
+    const placement = new ReplyPlacement();
+    placement.reply('question batch');
+
+    expect(writeShellEcho(fake.terminal, placement, 'question batch', undefined, 'q1')).toBe(true);
+
+    expect(fake.writes).toEqual([{ data: formatEchoedCommand('question batch'), args: 1, callback: undefined }]);
+  });
 });
 
 describe('writeShellReply', () => {
   beforeEach(() => { insertBlock.mockReset(); });
+
+  it('writes a typed question answer beneath its echo with no line of its own after output came between', () => {
+    const fake = fakeTerminal();
+    const seen = blockSees(fake, true);
+    const placement = new ReplyPlacement();
+    writeShellEcho(fake.terminal, placement, 'question batch', undefined, 'q1');
+    placement.wrote();
+
+    expect(writeShellReply(fake.terminal, placement, 'question batch', 'Done', vi.fn(), undefined, 'q1')).toBe(false);
+
+    expect(seen).toEqual([{ head: undefined, writes: 1 }]);
+  });
+
+  it('repeats the line of a typed question answer whose echo was never written', () => {
+    const fake = fakeTerminal();
+    const seen = blockSees(fake, true);
+
+    expect(writeShellReply(fake.terminal, new ReplyPlacement(), 'question batch', 'Done', vi.fn(), undefined, 'q1')).toBe(true);
+
+    expect(seen).toEqual([{ head: 'question batch', writes: 0 }]);
+  });
 
   it('reports that a reply beneath its own echo wrote no line of its own', () => {
     const fake = fakeTerminal();

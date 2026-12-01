@@ -32,13 +32,13 @@ export function useShellReplyWriters({ terminalRef, placementRef, markersRef, re
   const labelRef = useRef(label);
   labelRef.current = label;
   const opening = useMemo<Opening>(() => ({ openConnection: openConnectionRef, label: labelRef }), []);
-  const echoCommand = useCallback((rawLine: string, receipt?: ShellAcpReceipt) => {
+  const echoCommand = useCallback((rawLine: string, receipt?: ShellAcpReceipt, questionId?: string) => {
     const terminal = terminalRef.current;
     if (!terminal) return;
     const state = markersRef.current;
     const entry = receipt ? begin(state, replyIds, receipt) : undefined;
     const onMarker = entry ? drawEcho(terminal, entry, opening) : undefined;
-    const wrote = writeShellEcho(terminal, placementRef.current, rawLine, onMarker);
+    const wrote = writeShellEcho(terminal, placementRef.current, rawLine, onMarker, questionId);
     if (!wrote && receipt && entry) state.entries.delete(receipt.replyId);
   }, [terminalRef, placementRef, markersRef, opening, replyIds]);
   const displayReply = useCallback((rawLine: string, rawMarkdown: string, reply?: ShellReplyOutcome) => {
@@ -56,7 +56,9 @@ export function useShellReplyWriters({ terminalRef, placementRef, markersRef, re
     const terminal = terminalRef.current;
     if (!terminal) return;
     const onHeadMarker = settle(markersRef.current, replyIds, reply, terminal, opening);
-    writeShellReply(terminal, placementRef.current, rawLine, rawMarkdown, (href) => { openLinkRef.current?.(href); }, onHeadMarker);
+    writeShellReply(
+      terminal, placementRef.current, rawLine, rawMarkdown, (href) => { openLinkRef.current?.(href); }, onHeadMarker, reply?.id,
+    );
   }, [terminalRef, placementRef, markersRef, opening, replyIds, echoCommand]);
   return { displayReply, echoCommand };
 }

@@ -25,7 +25,8 @@ function markFirstRow(terminal: Terminal, onMarker: (marker: IMarker) => void): 
 
 // A reply beneath its command line, rendered as Markdown where the terminal can lay a block out and
 // as styled terminal text where it cannot. The line is left out when the reply continues beneath an
-// echo of it that is still the last thing on screen. Returns whether the reply wrote its own line.
+// echo of it that is still the last thing on screen, or, with `replyId`, beneath the echo of the typed
+// question that reply id answers however much came between. Returns whether the reply wrote its own line.
 //
 // With `onHeadMarker`, a reply that writes its own line writes that line as a chunk of its own and
 // the handler gets a marker on its first row once the chunk has been parsed; the body follows as it
@@ -34,11 +35,11 @@ function markFirstRow(terminal: Terminal, onMarker: (marker: IMarker) => void): 
 // throw, and it may run before this function returns.
 export function writeShellReply(
   terminal: Terminal, placement: ReplyPlacement, rawLine: string, rawMarkdown: string, openLink: (href: string) => void,
-  onHeadMarker?: (marker: IMarker) => void,
+  onHeadMarker?: (marker: IMarker) => void, replyId?: string,
 ): boolean {
   const line = stripTerminalControls(rawLine);
   const markdown = stripTerminalControls(rawMarkdown);
-  const ownLine = placement.reply(line);
+  const ownLine = placement.reply(line, replyId);
   if (ownLine && onHeadMarker) terminal.write(commandHead(line), () => { markFirstRow(terminal, onHeadMarker); });
   const head = ownLine && !onHeadMarker ? line : undefined;
   if (!insertMarkdownBlock(terminal, head, markdown, openLink, onHeadMarker !== undefined)) {
@@ -53,9 +54,10 @@ export function writeShellReply(
 // throw, and it may run before this function returns. It is never called for a skipped echo.
 export function writeShellEcho(
   terminal: Terminal, placement: ReplyPlacement, rawLine: string, onMarker?: (marker: IMarker) => void,
+  questionId?: string,
 ): boolean {
   const line = stripTerminalControls(rawLine);
-  if (!placement.echo(line)) return false;
+  if (!placement.echo(line, questionId)) return false;
   const echo = formatEchoedCommand(line);
   if (onMarker) terminal.write(echo, () => { markFirstRow(terminal, onMarker); });
   else terminal.write(echo);
