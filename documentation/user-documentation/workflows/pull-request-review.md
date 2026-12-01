@@ -91,7 +91,7 @@ All the improved subplans are published to one open pull request before any impl
 
 On the single-plan route, the source plan is published first, then improved and built in place. It keeps its identity throughout, so a later update still finds it as the pull request's own plan. No second copy is made.
 
-A subplan skips the three closing stages a standalone feature build runs: it doesn't open a pull request, run the review-and-repair cycle, or finish with its own update. The complex-feature workflow runs focused reviews as each subplan lands and does one update for the whole feature at the end.
+A subplan skips the three closing stages a standalone feature build runs: it doesn't open a pull request, run the review-and-repair cycle, or finish with its own update. The complex-feature workflow runs focused reviews as each subplan lands, updates the pull request before each follow-up review, and does one update for the whole feature at the end that folds the subplans into the feature's plan.
 
 ### Focused reviews and resolution reviews
 
@@ -100,6 +100,8 @@ Once a subplan's implementation is pushed, that commit gets a review against its
 A resolution review follows when the repairs changed production code. It checks each repaired finding against what its entry proposed and looks for regressions the repairs introduced, without reviewing the subplan from scratch. Anything still unresolved, or broken by a repair, is recorded and repaired the same way, and another resolution review follows if those repairs changed production code. The next subplan starts only when a resolution review adds no findings or a round of repairs changes no production code, its predecessor and all its repairs are published, and the backlog is empty.
 
 When every subplan has finished that cycle and the feature's own plan and description match the finished code, the whole pull request gets a full review. Its findings are also repaired one at a time before another full review, and the cycles repeat until a review adds none. When a round of repairs changes no production code, only the description, plans, specs, help, or documentation, the work moves on without another review, as long as the description shows each correction.
+
+Whenever a round of repairs is followed by another review, a resolution review or a full review, the pull request is updated first. Its description, plan, specs, and help then match the repaired code before the next review reads them.
 
 ### Testing and final checks
 
