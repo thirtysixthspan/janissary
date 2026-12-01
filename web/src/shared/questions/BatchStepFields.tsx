@@ -1,0 +1,122 @@
+import React from 'react';
+import type { PendingBatchQuestionView } from '@shared/protocol';
+import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
+import { ChoiceFieldset } from './ChoiceFieldset';
+import { PickFieldset } from './PickFieldset';
+import { asPickQuestion, type StepInput } from './batch-steps';
+import {
+  initialPickSelection,
+  setPickCustomChecked,
+  setPickCustomText,
+  togglePickLabel,
+} from './pick-selection';
+
+export type { BatchStepInput } from './batch-steps';
+
+type Properties = {
+  step: PendingBatchQuestionView;
+  input: StepInput;
+  hintId?: string;
+  customFieldRef?: React.Ref<HTMLInputElement>;
+  onInputChange: (input: StepInput) => void;
+  onCustomLabelClick?: React.MouseEventHandler<HTMLLabelElement>;
+  onCustomKeyUp?: React.KeyboardEventHandler<HTMLInputElement>;
+};
+
+export function BatchStepFields({
+  step,
+  input,
+  hintId,
+  customFieldRef,
+  onInputChange,
+  onCustomLabelClick,
+  onCustomKeyUp,
+}: Properties) {
+  const legend = step.question;
+  const legendClassName = 'choice-question-legend choice-question-legend--sr-only';
+  const questionText = <div className="question-panel-text">{step.question}</div>;
+
+  let controls: React.ReactNode;
+  switch (step.kind) {
+    case 'approve': {
+      controls = (
+        <ChoiceFieldset
+          name={step.id}
+          choices={step.options?.map((label) => ({ label }))}
+          selection={typeof input === 'string' ? input : ''}
+          legend={legend}
+          legendClassName={legendClassName}
+          leading={questionText}
+          showCustom={false}
+          onSelect={onInputChange}
+        />
+      );
+      break;
+    }
+    case 'choose': {
+      const choose = typeof input !== 'string' && 'selection' in input
+        ? input
+        : { selection: '', customText: '' };
+      controls = (
+        <ChoiceFieldset
+          name={step.id}
+          choices={step.choices}
+          selection={choose.selection}
+          customText={choose.customText}
+          legend={legend}
+          legendClassName={legendClassName}
+          leading={questionText}
+          customFieldRef={customFieldRef}
+          onSelect={(label) => { onInputChange({ ...choose, selection: label }); }}
+          onCustomTextChange={(text) => { onInputChange({ ...choose, selection: CUSTOM_ANSWER_LABEL, customText: text }); }}
+          onCustomLabelClick={onCustomLabelClick}
+          onCustomKeyUp={onCustomKeyUp}
+        />
+      );
+      break;
+    }
+    case 'pick': {
+      const pick = typeof input !== 'string' && 'checked' in input
+        ? input
+        : initialPickSelection(asPickQuestion(step));
+      controls = (
+        <PickFieldset
+          choices={step.choices}
+          selection={pick}
+          legend={legend}
+          legendClassName={legendClassName}
+          leading={questionText}
+          hintId={hintId}
+          max={step.max}
+          customFieldRef={customFieldRef}
+          onToggle={(label) => { onInputChange(togglePickLabel(pick, label)); }}
+          onCustomCheckedChange={(checked) => { onInputChange(setPickCustomChecked(pick, checked)); }}
+          onCustomTextChange={(text) => { onInputChange(setPickCustomText(pick, text)); }}
+          onCustomLabelClick={onCustomLabelClick}
+          onCustomKeyUp={onCustomKeyUp}
+        />
+      );
+      break;
+    }
+    default: {
+      controls = (
+        <fieldset className="choice-question-fieldset">
+          <legend className={legendClassName}>{legend}</legend>
+          {questionText}
+          <input
+            aria-label="Answer"
+            value={typeof input === 'string' ? input : ''}
+            onChange={(event) => { onInputChange(event.target.value); }}
+          />
+        </fieldset>
+      );
+      break;
+    }
+  }
+
+  return (
+    <div className="question-panel-body">
+      {controls}
+    </div>
+  );
+}

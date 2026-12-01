@@ -61,4 +61,41 @@ describe('ReplyPlacement', () => {
     expect(placement.echo('acp second')).toBe(true);
     expect(placement.reply('acp second')).toBe(false);
   });
+
+  it('lets a typed question answer continue beneath its echo after output came between', () => {
+    const placement = new ReplyPlacement();
+    placement.echo('question batch', 'q1');
+    placement.wrote();
+
+    expect(placement.reply('question batch', 'q1')).toBe(false);
+  });
+
+  it('repeats the line of a question answer whose echo was never written', () => {
+    expect(new ReplyPlacement().reply('question batch', 'q1')).toBe(true);
+  });
+
+  it('releases a question echo when its answer is written, so a second delivery repeats the line', () => {
+    const placement = new ReplyPlacement();
+    placement.echo('question batch', 'q1');
+    placement.reply('question batch', 'q1');
+
+    expect(placement.reply('question batch', 'q1')).toBe(true);
+  });
+
+  it('keeps two question echoes of the same line apart by their ids', () => {
+    const placement = new ReplyPlacement();
+    placement.echo('question batch', 'q1');
+    placement.echo('question batch', 'q2');
+    placement.wrote();
+
+    expect(placement.reply('question batch', 'q2')).toBe(false);
+    expect(placement.reply('question batch', 'q1')).toBe(false);
+  });
+
+  it('writes a question echo even when a reply to the same line was the last write', () => {
+    const placement = new ReplyPlacement();
+    placement.reply('question batch');
+
+    expect(placement.echo('question batch', 'q1')).toBe(true);
+  });
 });

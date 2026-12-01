@@ -1,6 +1,6 @@
 import { queueProjection } from '../command-queue/support.js';
 import type { Tab } from './types.js';
-import type { ConnectionView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../protocol.js';
+import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../protocol.js';
 import type { TabPluginDeclaration } from '../plugins/api.js';
 import { abbreviateWorkspacePath } from '../paths.js';
 import { flattenBuffer } from './formatting.js';
@@ -47,7 +47,7 @@ export type BuildTabViewContext = {
   schedule: ScheduleView[];
   commandQueue: string[];
   shorten: (path: string) => string;
-  pendingQuestion?: PendingQuestionView;
+  pendingQuestion?: PendingQuestionView | PendingBatchView;
   workspaceOf?: (label: string) => string | undefined;
   // Resolved here rather than marked onto the tab: the channel's recovery state belongs to
   // `RemoteManager`, and a copy of it on the tab is a copy that can outlive the recovery.

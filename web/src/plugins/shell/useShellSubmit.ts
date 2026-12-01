@@ -25,7 +25,7 @@ export function useShellSubmit(input: {
   };
   capabilities: TabPluginClientCapabilities;
   displayReply: (line: string, markdown: string) => void;
-  echoCommand: (line: string, receipt?: ShellAcpReceipt) => void;
+  echoCommand: (line: string, receipt?: ShellAcpReceipt, questionId?: string) => void;
   setMatches: Dispatch<SetStateAction<string[]>>;
   setSent: Dispatch<SetStateAction<string[]>>;
   write: (data: string) => void;
@@ -98,7 +98,7 @@ export function useShellSubmit(input: {
           echoCommand(stripped, acpReceipt);
         }
         else if (isQuestionReceipt(result.result)) {
-          echoCommand(stripped);
+          echoCommand(stripped, undefined, result.result.replyId);
         }
         else displayReply(stripped, result.output);
         return false;

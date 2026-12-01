@@ -293,7 +293,7 @@ describe('createMcpRelay', () => {
 
     expect(changes.mock.calls).toEqual([
       ['survivor', undefined],
-      ['survivor', expect.objectContaining({ question: 'Unrelated?' })],
+      ['survivor', expect.objectContaining({ question: 'Unrelated?' }), 'new'],
     ]);
     const pending = questions.pendingFor('survivor');
     expect(pending?.question).toBe('Unrelated?');
@@ -352,5 +352,38 @@ describe('createMcpRelay', () => {
 
     expect(questions.pendingFor('asker')?.question).toBe('Which port?');
     expect(deliverNotification).not.toHaveBeenCalled();
+  });
+
+  it('registers a relayed batch on one tab and relays the JSON object text', async () => {
+    const { relay, register, questions, send } = fixture();
+
+    relay.handle({
+      type: 'mcp-call', call: 'batch-1', tool: 'question',
+      args: JSON.stringify({
+        tab: 'asker',
+        questions: [
+          { id: 'release', kind: 'ask', question: 'Release?' },
+          {
+            id: 'sections', kind: 'pick', question: 'Which?',
+            options: [{ label: 'Intro' }, { label: 'Tests' }],
+          },
+        ],
+      }),
+    });
+
+    expect(register).toHaveBeenCalledTimes(1);
+    const pending = questions.pendingFor('asker');
+    expect(pending).toMatchObject({
+      tab: 'asker',
+      kind: 'batch',
+      questions: [
+        { id: 'release', kind: 'ask', question: 'Release?' },
+        { id: 'sections', kind: 'pick', question: 'Which?' },
+      ],
+    });
+    expect(questions.answer('asker', pending!.id, { release: 'stable', sections: ['Intro'] })).toBe(true);
+    await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'mcp-result', call: 'batch-1', text: '{"release":"stable","sections":["Intro"]}', isError: false,
+    }));
   });
 });

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import DOMPurify from 'dompurify';
 import { FILE_READ_USAGE } from '@shared/file-read/command';
-import { QUESTION_USAGE } from '@shared/question-command';
+import { QUESTION_USAGE } from '@shared/shared/question-single';
 
 vi.mock('marked', () => ({ marked: { parse: vi.fn() } }));
 

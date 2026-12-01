@@ -26,6 +26,9 @@ describe('application command inventory', () => {
     expect(rows.find((row) => row.name === 'question approve')?.nativeTool).toBe('question');
     expect(rows.find((row) => row.name === 'question choose')?.nativeTool).toBe('question');
     expect(rows.find((row) => row.name === 'question pick')?.nativeTool).toBe('question');
+    expect(rows.find((row) => row.name === 'question batch')).toEqual({
+      name: 'question batch', kind: 'native', aliases: [], forms: ['question batch'], parent: 'question', nativeTool: 'question',
+    });
     expect(resolveApplicationCommand('question pick "Which sections?" Intro Body')?.name).toBe('question pick');
     expect(rows.find((row) => row.name === 'tab')).toEqual({
       name: 'tab', kind: 'native', aliases: [], forms: ['tab'], nativeTool: 'tab',
@@ -133,6 +136,8 @@ describe('application command inventory', () => {
       .toMatchObject({ name: 'question ask', forms: ['question ask'] });
     expect(resolveApplicationCommand('question approve 1'))
       .toMatchObject({ name: 'question approve', forms: ['question approve'] });
+    expect(resolveApplicationCommand('question batch --id a ask "Q"'))
+      .toMatchObject({ name: 'question batch', forms: ['question batch'] });
   });
 
   it('owns subagent in one parentless native row that resolves every input form', () => {

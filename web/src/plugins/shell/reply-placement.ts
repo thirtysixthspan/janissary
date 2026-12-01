@@ -13,23 +13,32 @@ type Placed = { kind: 'echo' | 'reply'; line: string; at: number };
 export class ReplyPlacement {
   private writes = 0;
   private last: Placed | undefined;
+  // Typed question echoes still waiting for their answer, by reply id. A question's answer continues
+  // beneath its echo however much output came between, because the command line is shown once.
+  private questions = new Set<string>();
 
   wrote(): void {
     this.writes += 1;
   }
 
-  // Answers whether the echo should be written; false when this line's reply was the last write.
-  echo(line: string): boolean {
+  // Answers whether the echo should be written; false when this line's reply was the last write. A
+  // question echo is always written, since its answer cannot precede it, and waits for its reply id.
+  echo(line: string, questionId?: string): boolean {
     const last = this.take();
-    if (last?.kind === 'reply' && last.line === line) return false;
+    if (questionId !== undefined) {
+      this.questions.add(questionId);
+    } else if (last?.kind === 'reply' && last.line === line) {
+      return false;
+    }
     this.place('echo', line);
     return true;
   }
 
-  // Answers whether the reply must carry its line; false when it continues beneath its own echo.
-  reply(line: string): boolean {
+  // Answers whether the reply must carry its line; false when it continues beneath its own echo. A
+  // question answer releases its echo here, so a later delivery for the same id is placed afresh.
+  reply(line: string, replyId?: string): boolean {
     const last = this.take();
-    if (last?.kind === 'echo' && last.line === line) {
+    if ((replyId !== undefined && this.questions.delete(replyId)) || (last?.kind === 'echo' && last.line === line)) {
       this.wrote();
       return false;
     }

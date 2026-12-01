@@ -3,11 +3,21 @@ import { readFileSync } from 'node:fs';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { PendingQuestionView } from '@shared/protocol';
+import type { PendingBatchView, PendingQuestionView } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
 import type { JanusClient } from '../ws/ws';
 import { QuestionPanel } from './QuestionPanel';
 import type { QuestionPanelHandle } from '../tab/handles';
+import { useQuestionPanelFit } from './useQuestionPanelFit';
+
+vi.mock('./useQuestionPanelFit', async (importOriginal) => {
+  const actual = await importOriginal<{ useQuestionPanelFit: typeof useQuestionPanelFit }>();
+  return { ...actual, useQuestionPanelFit: vi.fn(actual.useQuestionPanelFit) };
+});
+
+function lastFitKey(): string | undefined {
+  return vi.mocked(useQuestionPanelFit).mock.calls.at(-1)?.[0].questionId;
+}
 
 function client() {
   const send = vi.fn();
@@ -37,6 +47,22 @@ function pickQuestion(overrides: Partial<PendingQuestionView> = {}): PendingQues
     choices: [
       { label: 'Intro', description: 'The introduction' },
       { label: 'Conclusion', description: 'The conclusion' },
+    ],
+    ...overrides,
+  };
+}
+
+function batchView(overrides: Partial<PendingBatchView> = {}): PendingBatchView {
+  return {
+    kind: 'batch',
+    id: 'batch-1',
+    tab: 'release',
+    questions: [
+      {
+        id: 'release', kind: 'choose', question: 'Channel?',
+        choices: [{ label: 'stable' }, { label: 'beta' }],
+      },
+      { id: 'notes', kind: 'ask', question: 'Notes?' },
     ],
     ...overrides,
   };
@@ -228,14 +254,12 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
 
       Object.defineProperties(layer, {
         clientWidth: { configurable: true, value: 400 },
         clientHeight: { configurable: true, value: 200 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 175 } });
       Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
 
@@ -269,7 +293,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
@@ -278,7 +301,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 296 },
         clientHeight: { configurable: true, value: 491 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 15 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 404 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 375 } });
       Object.defineProperties(panel, {
@@ -321,7 +343,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
@@ -330,7 +351,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 296 },
         clientHeight: { configurable: true, value: 491 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 30 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 267 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 25 } });
       Object.defineProperties(panel, {
@@ -377,7 +397,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
 
@@ -385,7 +404,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 400 },
         clientHeight: { configurable: true, value: 200 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 60 } });
       Object.defineProperties(panel, { scrollHeight: { configurable: true, value: 220 } });
 
@@ -428,7 +446,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
 
@@ -436,7 +453,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 400 },
         clientHeight: { configurable: true, value: 200 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 100 } });
       Object.defineProperties(panel, {
         scrollHeight: { configurable: true, value: 100 },
@@ -468,7 +484,6 @@ describe('QuestionPanel', () => {
       const { container } = render(<QuestionPanel question={question} client={value} />);
       const layer = container.querySelector<HTMLElement>('.question-panel-layer')!;
       const panel = container.querySelector<HTMLElement>('.question-panel')!;
-      const title = container.querySelector<HTMLElement>('.modal-title')!;
       const content = container.querySelector<HTMLElement>('.question-panel-content')!;
       const footer = container.querySelector<HTMLElement>('.question-panel-footer')!;
       const body = container.querySelector<HTMLElement>('.question-panel-body')!;
@@ -477,7 +492,6 @@ describe('QuestionPanel', () => {
         clientWidth: { configurable: true, value: 1000 },
         clientHeight: { configurable: true, value: 600 },
       });
-      Object.defineProperties(title, { offsetHeight: { configurable: true, value: 20 } });
       Object.defineProperties(content, { offsetHeight: { configurable: true, value: 180 } });
       Object.defineProperties(footer, { offsetHeight: { configurable: true, value: 40 } });
       Object.defineProperties(panel, {
@@ -896,6 +910,202 @@ describe('QuestionPanel', () => {
     expect(send).toHaveBeenCalledWith({
       method: 'answerQuestion',
       params: { tab: 'build', id: 'question-pick', answer: 'other' },
+    });
+  });
+
+  it('titles a batch with the step it shows and never with the tab name', () => {
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+    expect(screen.queryByText('Question from release')).toBeNull();
+    expect(screen.getByRole('radio', { name: 'stable' })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Answer' })).toBeNull();
+  });
+
+  it('retitles a batch as Next and Back move between its steps', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Question 2 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+  });
+
+  it('renders a single question with no title line above its text', () => {
+    const { value } = client();
+    const { container } = render(
+      <QuestionPanel question={{ id: 'question-untitled', tab: 'build', kind: 'approve', question: 'Deploy?', options: ['Yes'] }} client={value} />,
+    );
+
+    expect(container.querySelector('.modal-title')).toBeNull();
+    expect(screen.queryByText(/Question from/)).toBeNull();
+    expect(screen.getByText('Deploy?')).toBeInTheDocument();
+  });
+
+  it('renders a batch as one question-panel-content form that takes the Escape cancel', () => {
+    const { value, send } = client();
+    const { container } = render(<QuestionPanel question={batchView()} client={value} />);
+
+    const contents = container.querySelectorAll('.question-panel-content');
+    expect(contents).toHaveLength(1);
+    expect(contents[0]).toBeInstanceOf(HTMLFormElement);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' });
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      method: 'answerQuestion',
+      params: { tab: 'release', id: 'batch-1', answer: null },
+    });
+  });
+
+  it('Escape sends one cancel answer addressed to the batch tab and id', () => {
+    const globalKeyDown = vi.fn();
+    globalThis.addEventListener('keydown', globalKeyDown);
+    try {
+      const { value, send } = client();
+      render(<QuestionPanel question={batchView()} client={value} />);
+      const target = screen.getByRole('radio', { name: 'stable' });
+      target.focus();
+      fireEvent.keyDown(target, { key: 'Escape' });
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        method: 'answerQuestion',
+        params: { tab: 'release', id: 'batch-1', answer: null },
+      });
+      expect(globalKeyDown).not.toHaveBeenCalled();
+    } finally {
+      globalThis.removeEventListener('keydown', globalKeyDown);
+    }
+  });
+
+  it.each([
+    { composition: 'isComposing', eventInit: { isComposing: true } },
+    { composition: 'keyCode 229', eventInit: { keyCode: 229 } },
+  ])('a composing Escape on a batch does not cancel ($composition)', ({ eventInit }) => {
+    const globalKeyDown = vi.fn();
+    globalThis.addEventListener('keydown', globalKeyDown);
+    try {
+      const { value, send } = client();
+      render(<QuestionPanel question={batchView()} client={value} />);
+      const target = screen.getByRole('radio', { name: 'stable' });
+      target.focus();
+      fireEvent.keyDown(target, { key: 'Escape', ...eventInit });
+
+      expect(send).not.toHaveBeenCalled();
+      expect(globalKeyDown).toHaveBeenCalledOnce();
+    } finally {
+      globalThis.removeEventListener('keydown', globalKeyDown);
+    }
+  });
+
+  it('seeds the saved step and answers when a remounted panel reads a batch snapshot', async () => {
+    const { value, send } = client();
+    const first = render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+
+    expect(send).toHaveBeenCalledWith({
+      method: 'updateQuestionDraft',
+      params: { tab: 'release', id: 'batch-1', step: 1, answers: { release: 'stable' } },
+    });
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    first.unmount();
+
+    const snapshot = batchView({ draft: { step: 1, answers: { release: 'stable' } } });
+    render(<QuestionPanel question={snapshot} client={value} />);
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('radio', { name: 'stable' })).toBeChecked();
+  });
+
+  it('keeps current-step typing on a repeated snapshot but discards it on remount', async () => {
+    const user = userEvent.setup();
+    const questions: PendingBatchView['questions'] = [
+      { id: 'notes', kind: 'ask', question: 'Notes?' },
+      {
+        id: 'release', kind: 'choose', question: 'Channel?',
+        choices: [{ label: 'stable' }],
+      },
+    ];
+    const { value } = client();
+    const first = render(<QuestionPanel question={batchView({ questions })} client={value} />);
+    await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'unadvanced');
+
+    const changedSnapshot = batchView({ questions, draft: { step: 1, answers: {} } });
+    first.rerender(<QuestionPanel question={changedSnapshot} client={value} />);
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('unadvanced');
+
+    first.unmount();
+    const remountSnapshot = batchView({ questions, draft: { step: 0, answers: {} } });
+    render(<QuestionPanel question={remountSnapshot} client={value} />);
+    expect(screen.getByRole('textbox', { name: 'Answer' })).toHaveValue('');
+  });
+
+  it('refits the batch panel to each step as Next and Back show it, without a new snapshot', async () => {
+    const { value } = client();
+    render(<QuestionPanel question={batchView()} client={value} />);
+    expect(lastFitKey()).toBe('batch-1:0');
+
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+    expect(lastFitKey()).toBe('batch-1:1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(lastFitKey()).toBe('batch-1:0');
+  });
+
+  it('fits a batch shown again from its saved draft step, not a step held before another question', async () => {
+    const { value } = client();
+    const between: PendingQuestionView = { id: 'question-between', tab: 'build', kind: 'ask', question: 'Between?' };
+    const { rerender } = render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(lastFitKey()).toBe('batch-1:1');
+
+    rerender(<QuestionPanel question={between} client={value} />);
+    rerender(<QuestionPanel question={batchView({ draft: { step: 0, answers: {} } })} client={value} />);
+
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(lastFitKey()).toBe('batch-1:0');
+  });
+
+  it('seeds a different batch from its own draft when it replaces the one shown', async () => {
+    const { value } = client();
+    const { rerender } = render(<QuestionPanel question={batchView()} client={value} />);
+    await userEvent.click(screen.getByRole('radio', { name: 'stable' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+
+    rerender(<QuestionPanel question={batchView({ id: 'batch-2', draft: { step: 0, answers: {} } })} client={value} />);
+
+    expect(screen.getByText('Question 1 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: 'stable' })).not.toBeChecked();
+    expect(lastFitKey()).toBe('batch-2:0');
+  });
+
+  it('renders a batch and a single question together without changing the single answer path', async () => {
+    const { value, send } = client();
+    const question: PendingQuestionView = {
+      id: 'q-single', tab: 'build', kind: 'approve', question: 'Deploy?', options: ['Yes'],
+    };
+    render(
+      <>
+        <QuestionPanel question={batchView()} client={value} />
+        <QuestionPanel question={question} client={value} />
+      </>,
+    );
+
+    expect(screen.getByText('Question 1 of 2', { selector: '.modal-title' })).toBeInTheDocument();
+    expect(screen.queryByText(/Question from/)).toBeNull();
+    expect(screen.getByText('Deploy?')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    expect(send).toHaveBeenCalledWith({
+      method: 'answerQuestion',
+      params: { tab: 'build', id: 'q-single', answer: 'Yes' },
     });
   });
 });

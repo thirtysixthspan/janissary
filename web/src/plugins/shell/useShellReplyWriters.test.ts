@@ -105,6 +105,41 @@ beforeEach(() => {
   });
 });
 
+describe('useShellReplyWriters typed questions', () => {
+  it('writes a typed question answer beneath its echo once, after output came between', () => {
+    const { fake, placement, result } = setup();
+
+    result.current.echoCommand(LINE, undefined, 'q1');
+    placement.wrote();
+    result.current.displayReply(LINE, 'Done', { id: 'q1' });
+
+    expect(written(fake)).toEqual([formatEchoedCommand(LINE), BODY]);
+  });
+
+  it('repeats the line of a typed question answer whose echo was never written', () => {
+    const { fake, result } = setup();
+
+    result.current.displayReply(LINE, 'Done', { id: 'q9' });
+
+    expect(written(fake)).toEqual([WHOLE]);
+  });
+
+  it('keeps two typed questions with the same line apart by their ids', () => {
+    const { fake, placement, result } = setup();
+
+    result.current.echoCommand(LINE, undefined, 'q1');
+    result.current.echoCommand(LINE, undefined, 'q2');
+    placement.wrote();
+    result.current.displayReply(LINE, 'First', { id: 'q1' });
+
+    expect(written(fake)).toEqual([
+      formatEchoedCommand(LINE),
+      formatEchoedCommand(LINE),
+      formatDispatchedCommand(undefined, markdownToAnsi('First')),
+    ]);
+  });
+});
+
 describe('useShellReplyWriters echoes', () => {
   it('draws a running view with the receipt name on the marker the echo hands back, before it returns', () => {
     const { fake, result } = setup();

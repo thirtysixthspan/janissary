@@ -101,6 +101,7 @@
 | `question` | Ask the user a question through an answer panel |
 | `question approve` | `question approve "<question>" <option> …` opens an option-button panel |
 | `question ask` | `question ask "<question>"` opens a free-text answer panel |
+| `question batch` | `question batch --id <id> <kind> "<question>" ... [--id <id> ...]` opens a step-by-step panel for several questions and returns one JSON object keyed by id |
 | `question choose` | `question choose "<question>" [--default <label>] <option> [--description <text>] ...` opens a single-select panel with optional descriptions and a default |
 | `question pick` | `question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...` opens a multi-select checkbox panel with optional descriptions, defaults, and a cap |
 | `queue` | Queue a command for a shell or another tab supporting queues (`queue <tab> <command>`); bare `queue` opens the interactive queue picker (Ctrl+E) |

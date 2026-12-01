@@ -19,14 +19,14 @@ function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcp
 
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {
   return async (_name, args, signal) => {
-    const { tab: requested, kind, question, options, choices, defaultOption, defaultOptions, max } = args as QuestionArgs;
-    const tab = resolveQuestionTab(managers.tab.tabs, requested, restoredTab);
-    if (!tab) return { text: QUESTION_ERROR.noTab(requested), isError: true };
+    const request = args as QuestionArgs;
+    const tab = resolveQuestionTab(managers.tab.tabs, request.tab, restoredTab);
+    if (!tab) return { text: QUESTION_ERROR.noTab(request.tab), isError: true };
     const label = tab.label;
     if (tab.harness) tab.harness.mcpUsed = true;
     messageBus.emit('state', { type: 'dirty' });
     const answer = await managers.questions.register(
-      { tab: label, kind, question, options, choices, defaultOption, defaultOptions, max },
+      { ...request, tab: label },
       signal,
       () => {
         if (signal.reason !== MCP_CHANNEL_CLOSED) notify(managers, 'question-withdrawn', label);

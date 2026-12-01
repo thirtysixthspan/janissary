@@ -1,4 +1,5 @@
 import type { CompletionResult } from './completion/types.js';
+import type { QuestionAnswer } from './questions.js';
 import type { Sinks } from './controller/types.js';
 import { complete as completeCommand } from './controller/completion.js';
 import { wireControllerEvents } from './controller/events.js';
@@ -71,8 +72,13 @@ export class ControllerCore {
     return this.managers.sessions.attachTab(label);
   }
 
-  answerQuestion(tab: string, id: string, answer: string | string[] | null): void {
+  answerQuestion(tab: string, id: string, answer: QuestionAnswer | null): void {
     if (!this.managers.questions.answer(tab, id, answer)) throw new Error('question not found');
+  }
+
+  // A stale id or step is refused by the manager, not by the wire: saving progress is a no-op there.
+  updateQuestionDraft(tab: string, id: string, step: number, answers: Record<string, string | string[]>): void {
+    this.managers.questions.updateDraft(tab, id, step, answers);
   }
 
   dispatch(text: string): void {

@@ -1,17 +1,23 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
+import { validateQuestionArgs } from './question-tool.js';
 import { questionInputSchema, TOOLS } from './tools.js';
 
 type SchemaProperty = {
   type?: string;
   description?: string;
   enum?: string[];
-  anyOf?: { type?: string }[];
+  anyOf?: { type?: string; enum?: string[] }[];
   minimum?: number;
 };
 
+const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
+
+const BATCH_USE_SENTENCE =
+  'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.';
+
 type QuestionSchema = {
-  properties: Record<'tab' | 'kind' | 'question' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
+  properties: Record<'tab' | 'kind' | 'question' | 'questions' | 'options' | 'defaultOption' | 'defaultOptions' | 'max', SchemaProperty>;
 };
 
 const advertised = (): QuestionSchema => z.toJSONSchema(questionInputSchema) as QuestionSchema;
@@ -42,7 +48,7 @@ describe('question tool contract', () => {
   });
 
   it('advertises an enum of the four question kinds', () => {
-    expect(advertised().properties.kind.enum).toEqual(['ask', 'approve', 'choose', 'pick']);
+    expect(advertised().properties.kind.anyOf?.[0]?.enum).toEqual(['ask', 'approve', 'choose', 'pick']);
   });
 
   it.each(['options', 'defaultOption', 'defaultOptions', 'max'] as const)(
@@ -71,5 +77,46 @@ describe('question tool contract', () => {
 
   it.each(EXAMPLES)('accepts a documented example through the advertised schema', (example) => {
     expect(() => questionInputSchema.parse(JSON.parse(example) as Record<string, unknown>)).not.toThrow();
+  });
+
+  it('advertises an array branch and description for questions', () => {
+    const property = advertised().properties.questions;
+    expect(property.anyOf?.[0]?.type).toBe('array');
+    expect(property.description).toBeTruthy();
+    expect(TOOLS[0]?.description).toContain(BATCH_USE_SENTENCE);
+  });
+
+  it('accepts a batch call carrying tab and questions without kind or question', () => {
+    const questions = [ITEM];
+    expect(questionInputSchema.parse({ tab: 'build', questions })).toEqual({ tab: 'build', questions });
+  });
+
+  it.each([
+    { label: 'a batch kind', call: { kind: 'batch', questions: [ITEM] } },
+    { label: 'a questions string', call: { questions: 'release' } },
+    { label: 'a non-string kind', call: { kind: 7, questions: [ITEM] } },
+    { label: 'a non-string question', call: { question: 7, questions: [ITEM] } },
+  ])('passes a malformed batch with $label through the schema to the validator unchanged', ({ call }) => {
+    const parsed = questionInputSchema.parse({ tab: 'build', ...call });
+    expect(parsed).toEqual({ tab: 'build', ...call });
+    expect(validateQuestionArgs(parsed)).toEqual({ error: 'Invalid question batch.' });
+  });
+
+  it.each([
+    { label: 'a non-string kind', call: { kind: 7, question: 'Deploy?' }, error: 'kind must be "ask", "approve", "choose", or "pick".' },
+    { label: 'a batch kind without questions', call: { kind: 'batch', question: 'Deploy?' }, error: 'kind must be "ask", "approve", "choose", or "pick".' },
+    { label: 'a non-string question', call: { kind: 'ask', question: 7 }, error: 'question must not be empty.' },
+  ])('passes a single call with $label through the schema to the validator', ({ call, error }) => {
+    const parsed = questionInputSchema.parse({ tab: 'build', ...call });
+    expect(parsed).toEqual({ tab: 'build', ...call });
+    expect(validateQuestionArgs(parsed)).toEqual({ error });
+  });
+
+  it('parses a call with no kind, question, or questions and refuses it in the validator', () => {
+    const parsed = questionInputSchema.parse({ tab: 'build' });
+    expect(parsed).toEqual({ tab: 'build' });
+    expect(validateQuestionArgs(parsed)).toEqual({
+      error: 'kind must be "ask", "approve", "choose", or "pick".',
+    });
   });
 });

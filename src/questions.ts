@@ -1,6 +1,8 @@
 import type { PendingQuestionView, QuestionKind } from './protocol.js';
-import type { QuestionChoice } from './protocol/tab.js';
-import { validatePickAnswer } from './shared/question-choice.js';
+import type { PendingBatchDraft, PendingBatchView, QuestionChoice } from './protocol/tab.js';
+import type { BatchQuestion } from './shared/question-batch.js';
+import { toPendingBatchView, validateBatchAnswer, validateBatchDraft } from './shared/question-batch.js';
+import { refusesQuestionAnswer } from './shared/question-choice.js';
 
 export const QUESTION_CANCELLED = 'Question cancelled.';
 
@@ -16,26 +18,43 @@ export type QuestionRequest = {
   max?: number;
 };
 
-type QueuedQuestion = QuestionRequest & {
-  id: string;
-  resolve: (value: string | string[]) => void;
-  cleanup?: () => void;
+// A batch occupies one queue entry. The caller's per-question ids remain the answer keys; the
+// entry's `id` is the server-generated queue id.
+export type BatchQuestionRequest = {
+  tab: string;
+  kind: 'batch';
+  questions: BatchQuestion[];
 };
 
-function refusesAnswer(entry: QueuedQuestion, answer: string | string[]): boolean {
-  if (Array.isArray(answer)) return entry.kind !== 'pick';
-  if (entry.kind === 'approve' && !entry.options?.includes(answer)) return true;
-  return entry.kind === 'choose' && answer.trim() === '';
+export type QuestionAnswer = string | string[] | Record<string, string | string[]>;
+
+function isAnswerRecord(answer: QuestionAnswer): answer is Record<string, string | string[]> {
+  return typeof answer === 'object' && !Array.isArray(answer);
 }
+
+type QueuedQuestion = (QuestionRequest | BatchQuestionRequest) & {
+  id: string;
+  resolve: (value: QuestionAnswer) => void;
+  cleanup?: () => void;
+  draft?: PendingBatchDraft;
+};
+
+export type QuestionChangeReason = 'new' | 'draft';
+
+type ChangeCallback = (
+  tab: string,
+  pending: PendingQuestionView | PendingBatchView | undefined,
+  reason?: QuestionChangeReason,
+) => void;
 
 export class Questions {
   private active = new Map<string, QueuedQuestion>();
   private queued = new Map<string, QueuedQuestion[]>();
   private nextId = 1;
 
-  constructor(private onChange: (tab: string, pending: PendingQuestionView | undefined) => void = () => {}) {}
+  constructor(private onChange: ChangeCallback = () => {}) {}
 
-  register(request: QuestionRequest, signal?: AbortSignal, onWithdraw?: () => void): Promise<string | string[]> {
+  register(request: QuestionRequest | BatchQuestionRequest, signal?: AbortSignal, onWithdraw?: () => void): Promise<QuestionAnswer> {
     if (signal?.aborted) return Promise.resolve(QUESTION_CANCELLED);
     return new Promise((resolve) => {
       const entry: QueuedQuestion = { ...request, id: `question-${this.nextId++}`, resolve };
@@ -56,9 +75,10 @@ export class Questions {
     });
   }
 
-  pendingFor(tab: string): PendingQuestionView | undefined {
+  pendingFor(tab: string): PendingQuestionView | PendingBatchView | undefined {
     const entry = this.active.get(tab);
     if (!entry) return undefined;
+    if (entry.kind === 'batch') return toPendingBatchView(entry);
     return {
       id: entry.id,
       tab: entry.tab,
@@ -72,18 +92,34 @@ export class Questions {
     };
   }
 
-  answer(tab: string, id: string, answer: string | string[] | null): boolean {
+  updateDraft(tab: string, id: string, step: number, answers: Record<string, string | string[]>): boolean {
+    const entry = this.active.get(tab);
+    if (!entry || entry.id !== id || entry.kind !== 'batch') return false;
+    if (!validateBatchDraft(entry.questions, step, answers)) return false;
+    entry.draft = { step, answers };
+    this.onChange(tab, this.pendingFor(tab), 'draft');
+    return true;
+  }
+
+  answer(tab: string, id: string, answer: QuestionAnswer | null): boolean {
     const entry = this.active.get(tab);
     if (!entry || entry.id !== id) return false;
-    if (answer !== null && refusesAnswer(entry, answer)) return false;
+    if (answer === null) {
+      this.finish(entry, QUESTION_CANCELLED);
+      return true;
+    }
+    if (entry.kind === 'batch') {
+      if (!isAnswerRecord(answer) || !validateBatchAnswer(entry.questions, answer)) return false;
+      this.finish(entry, answer);
+      return true;
+    }
+    if (isAnswerRecord(answer)) return false;
     if (
-      entry.kind === 'pick' &&
-      answer !== null &&
-      !validatePickAnswer(entry.choices ?? [], entry.max, answer)
+      refusesQuestionAnswer(entry.kind, entry.options, entry.choices ?? [], entry.max, answer)
     ) {
       return false;
     }
-    this.finish(entry, answer ?? QUESTION_CANCELLED);
+    this.finish(entry, answer);
     return true;
   }
 
@@ -111,7 +147,7 @@ export class Questions {
 
   private activate(entry: QueuedQuestion): void {
     this.active.set(entry.tab, entry);
-    this.onChange(entry.tab, this.pendingFor(entry.tab));
+    this.onChange(entry.tab, this.pendingFor(entry.tab), 'new');
   }
 
   private cancelEntry(entry: QueuedQuestion): boolean {
@@ -129,7 +165,7 @@ export class Questions {
     return true;
   }
 
-  private finish(entry: QueuedQuestion, value: string | string[]): void {
+  private finish(entry: QueuedQuestion, value: QuestionAnswer): void {
     if (this.active.get(entry.tab) !== entry) return;
     this.active.delete(entry.tab);
     entry.cleanup?.();

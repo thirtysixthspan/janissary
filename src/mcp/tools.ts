@@ -13,12 +13,19 @@ const choiceOptionSchema = z.object({
   description: z.string().optional().describe('Optional short text shown beneath the label.'),
 });
 
+const lenient = <T extends z.ZodType>(branch: T) => z.union([branch, z.unknown()]);
+
 export const questionInputSchema = z.object({
   tab: z.string().describe(
     'The label of the harness tab asking the question; read it from the JANISSARY_TAB environment variable.',
   ),
-  kind: z.enum(['ask', 'approve', 'choose', 'pick']).describe('The kind of question and answer expected.'),
-  question: z.string().describe('The question shown in the panel; it must not be empty.'),
+  kind: lenient(z.enum(['ask', 'approve', 'choose', 'pick'])).optional().describe(
+    'The kind of question and answer expected; a batch omits it.',
+  ),
+  question: lenient(z.string()).optional().describe('The question shown in the panel; it must not be empty.'),
+  questions: lenient(z.array(z.unknown())).optional().describe(
+    'For a batch, a list of flat {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items used instead of kind and question.',
+  ),
   options: z.union([z.array(z.string()), z.array(choiceOptionSchema)]).optional().describe(
     'For ask and approve, a list of strings. For choose and pick, a list of {label, description?} objects.',
   ),
@@ -57,6 +64,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For choose, options is a list of {label, description?} objects, defaultOption names one of those labels exactly, and the answer is the chosen label or typed text.',
       'For pick, options uses the same objects, defaultOptions lists labels to preselect, max is a whole number capping how many can be checked, and the answer is compact JSON such as ["Intro","Conclusion"] or typed plain text.',
       'Cancel in the panel returns Question cancelled.',
+      'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),
     inputSchema: questionInputSchema,
   },

@@ -94,6 +94,46 @@ describe('createManagers question-pending wiring', () => {
     void c.managers.questions.register({ tab: 'bob', kind: 'ask', question: 'ok?' });
     expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(true);
   });
+
+  const batchRequest = (tab: string) => ({
+    tab,
+    kind: 'batch' as const,
+    questions: [
+      { id: 'a', kind: 'ask' as const, question: 'First?' },
+      { id: 'b', kind: 'ask' as const, question: 'Second?' },
+    ],
+  });
+
+  it('records one notification and one unread badge when a batch becomes pending for a background tab', () => {
+    const c = makeController();
+    seedTestTab(c.managers.tab, 'bob');
+    openNotificationsTab(c.managers);
+    c.setActiveTab(c.view().findIndex((t) => t.label === 'janus')); // janus active; bob is the background tab
+
+    void c.managers.questions.register(batchRequest('bob'));
+
+    expect(feedText(c).split('Question from bob')).toHaveLength(2);
+    expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(true);
+  });
+
+  it('records no notification and no unread badge when a batch draft is updated on a background tab', () => {
+    const c = makeController();
+    seedTestTab(c.managers.tab, 'bob');
+    openNotificationsTab(c.managers);
+    c.setActiveTab(c.view().findIndex((t) => t.label === 'janus')); // janus active; bob is the background tab
+
+    void c.managers.questions.register(batchRequest('bob'));
+    c.managers.tab.clearUnread('bob'); // registration badged bob; clear it so the draft update starts from no badge
+    const pending = c.managers.questions.pendingFor('bob')!;
+    const feedBefore = feedText(c);
+    expect(feedBefore.split('Question from bob')).toHaveLength(2);
+    expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(false);
+
+    expect(c.managers.questions.updateDraft('bob', pending.id, 1, { a: 'one' })).toBe(true);
+
+    expect(feedText(c)).toBe(feedBefore);
+    expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(false);
+  });
 });
 
 describe('createManagers plugin host wiring', () => {

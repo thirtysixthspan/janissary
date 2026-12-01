@@ -117,13 +117,25 @@ describe('createHandler', () => {
     });
   });
 
-  it.each(['tab', 'kind', 'question'])('rejects a non-string %s through the zod schema', (field) => {
+  it('rejects a non-string tab through the zod schema', () => {
     expect(() => questionInputSchema.parse({
+      tab: 7,
+      kind: 'choose',
+      question: 'Release?',
+    })).toThrow();
+  });
+
+  it.each(['kind', 'question'])('passes a non-string %s through the zod schema to the validator', (field) => {
+    expect(questionInputSchema.parse({
       tab: 'build',
       kind: 'choose',
       question: 'Release?',
       [field]: 7,
-    })).toThrow();
+    })).toEqual({
+      tab: 'build',
+      kind: field === 'kind' ? 7 : 'choose',
+      question: field === 'question' ? 7 : 'Release?',
+    });
   });
 
   it('forwards the request abort signal to the executor', async () => {

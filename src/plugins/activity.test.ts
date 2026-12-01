@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { tabActivityRows, recordGateNeedsUser } from './activity.js';
 import type { Managers } from '../managers.js';
+import type { PendingBatchView } from '../protocol/tab.js';
 import type { Tab } from '../tab/types.js';
 
 // The managers the activity reader needs, stubbed to exactly what it asks for: the tab list, the launch
@@ -125,6 +126,21 @@ describe('the tabActivity reader', () => {
     const rows = tabActivityRows(host as unknown as Managers);
 
     expect(rows.map((row) => row.needsInput)).toEqual([true, true, false]);
+  });
+
+  it('reports needs input for a tab with a pending batch', () => {
+    const batch: PendingBatchView = {
+      kind: 'batch', id: 'batch-1', tab: 'batching',
+      questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
+    };
+    const { managers: host } = managers(
+      [tab({ label: 'batching' })],
+      (label) => (label === 'batching' ? batch : undefined),
+    );
+
+    const rows = tabActivityRows(host as unknown as Managers);
+
+    expect(rows[0]?.needsInput).toBe(true);
   });
 
   it('does not mark an ordinary tab as needing input when no question is pending', () => {

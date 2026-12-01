@@ -202,4 +202,35 @@ describe('createLocalExecutor', () => {
     await expect(result).resolves.toEqual({ text, isError: false });
     expect(deliverNotification).not.toHaveBeenCalled();
   });
+
+  it('registers a batch on the resolved tab and returns compact JSON object text', async () => {
+    const { execute, questions } = fixture();
+
+    const result = execute('question', {
+      tab: 'build',
+      kind: 'batch',
+      questions: [
+        { id: 'release', kind: 'choose', question: 'Release?', choices: [{ label: 'Stable' }] },
+        { id: 'notes', kind: 'ask', question: 'Notes?' },
+      ],
+    }, new AbortController().signal);
+    const pending = questions.pendingFor('build');
+    expect(pending).toMatchObject({ tab: 'build', kind: 'batch' });
+    expect(questions.answer('build', pending!.id, { release: 'Stable', notes: 'ship it' })).toBe(true);
+
+    await expect(result).resolves.toEqual({ text: '{"release":"Stable","notes":"ship it"}', isError: false });
+  });
+
+  it('returns Question cancelled. when a batch is cancelled in the panel', async () => {
+    const { execute, questions } = fixture();
+
+    const result = execute('question', {
+      tab: 'build',
+      kind: 'batch',
+      questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
+    }, new AbortController().signal);
+    expect(questions.answer('build', questions.pendingFor('build')!.id, null)).toBe(true);
+
+    await expect(result).resolves.toEqual({ text: QUESTION_CANCELLED, isError: false });
+  });
 });

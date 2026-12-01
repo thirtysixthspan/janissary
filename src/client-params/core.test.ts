@@ -19,6 +19,15 @@ const CASES: Array<[keyof typeof CORE_PARAMS, Record<string, unknown>, Array<Rec
     { tab: 'one', id: 'q1' },
     { tab: 'one', id: 'q1', answer: 7 },
     { tab: 'one', id: 'q1', answer: ['yes', 7] },
+    { tab: 'one', id: 'q1', answer: { release: 7 } },
+  ]],
+  ['updateQuestionDraft', {
+    tab: 'one', id: 'question-1', step: 1, answers: { release: 'stable', sections: ['Intro'] },
+  }, [
+    { tab: 'one', id: 'question-1', step: 1 },
+    { tab: 'one', id: 'question-1', step: 1.5, answers: { release: 'stable' } },
+    { tab: 'one', id: 'question-1', step: 1, answers: { release: 7 } },
+    { tab: 'one', id: 'question-1', step: 1, answers: ['stable'] },
   ]],
   ['complete', { text: 'shell RE', cursor: 8 }, [{ text: 'shell RE' }, { text: 'shell RE', cursor: '8' }]],
   ['resize', { cols: 80, rows: 24 }, [{ cols: 80 }, { cols: '80', rows: 24 }]],
@@ -78,6 +87,29 @@ describe('core RPC params decoders', () => {
 
   it('accepts a string list answer on answerQuestion', () => {
     expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: ['yes', 'no'] })).toBe(true);
+  });
+
+  it('accepts an id-keyed answer record on answerQuestion', () => {
+    expect(CORE_PARAMS.answerQuestion({
+      tab: 'one', id: 'q1', answer: { release: 'stable', sections: ['Intro'] },
+    })).toBe(true);
+  });
+
+  it('refuses an answer record with a value that is neither a string nor a string list', () => {
+    expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: { release: 7 } })).toBe(false);
+    expect(CORE_PARAMS.answerQuestion({ tab: 'one', id: 'q1', answer: { sections: ['Intro', 7] } })).toBe(false);
+  });
+
+  it('accepts a draft update with an integer step and string or string-list answers', () => {
+    expect(CORE_PARAMS.updateQuestionDraft({
+      tab: 'one', id: 'question-1', step: 1, answers: { release: 'stable', sections: ['Intro'] },
+    })).toBe(true);
+  });
+
+  it('refuses a draft update with a non-integer step', () => {
+    expect(CORE_PARAMS.updateQuestionDraft({
+      tab: 'one', id: 'question-1', step: 1.5, answers: { release: 'stable' },
+    })).toBe(false);
   });
 
   it('accepts a queue edit or delete that names no tab', () => {

@@ -170,7 +170,9 @@ export function PluginBody({
   return (
     <AppCommandBarTabScope label={label} active={active}>
       {contentForPlugin(plugin, agentRun, host.registry.get(pluginId), capabilities, fail)}
-      {dock !== null && active && pendingQuestion && <QuestionPanel question={pendingQuestion} client={client} />}
+      {dock !== null && active && pendingQuestion && (
+        <QuestionPanel question={pendingQuestion} client={client} />
+      )}
     </AppCommandBarTabScope>
   );
 }

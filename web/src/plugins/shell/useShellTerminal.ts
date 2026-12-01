@@ -65,8 +65,9 @@ export type ShellTerminalHandle = {
   // also settles the marker that command's echo carries: a link to the reply's record, or nothing.
   displayReply(line: string, markdown: string, reply?: ShellReplyOutcome): void;
   // Writes the line of a command whose reply arrives later through `displayReply`. With the `receipt`
-  // the command's dispatch returned, the line carries a running marker until that reply settles.
-  echoCommand(line: string, receipt?: ShellAcpReceipt): void;
+  // the command's dispatch returned, the line carries a running marker until that reply settles. With
+  // `questionId`, the line is a typed question's, and its answer continues beneath it without a repeat.
+  echoCommand(line: string, receipt?: ShellAcpReceipt, questionId?: string): void;
   focus(): void;
   selection(): string;
   clearSelection(): void;

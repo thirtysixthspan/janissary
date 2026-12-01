@@ -57,9 +57,11 @@ export function createManagers(managers: Managers, projectDir?: string): void {
   managers.notifications = new NotificationQueue();
   managers.database = new DatabaseManager();
   managers.tab = new TabManager(managers, projectDir);
-  managers.questions = new Questions((label, pending) => {
+  managers.questions = new Questions((label, pending, reason) => {
     messageBus.emit('state', { type: 'dirty' });
-    if (pending && managers.tab.cur().label !== label) {
+    if (reason === 'draft') return;
+    const visible = pending !== undefined;
+    if (visible && managers.tab.cur().label !== label) {
       managers.tab.markUnreadQuestion(label);
       notify(managers, 'question', label, undefined, { openTab: label });
     }

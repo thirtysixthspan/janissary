@@ -252,7 +252,8 @@ describe('PluginBody core docked questions without a plugin response hook', () =
         pendingQuestion={pendingQuestion} onClose={() => {}} />
     </>;
     const rendered = render(element(question));
-    expect(await screen.findByRole('dialog')).toHaveTextContent(`Question from owner-${dock}`);
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Which port?');
+    expect(screen.queryByText(`Question from owner-${dock}`)).toBeNull();
     fireEvent.change(screen.getByRole('textbox', { name: 'Answer' }), { target: { value: '8080' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
     expect(fixture.send).toHaveBeenLastCalledWith({ method: 'answerQuestion', params: { tab: question.tab, id: question.id, answer: '8080' } });

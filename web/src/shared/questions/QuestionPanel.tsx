@@ -1,7 +1,9 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react';
-import type { PendingQuestionView } from '@shared/protocol';
+import React, { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react';
+import type { PendingBatchView, PendingQuestionView } from '@shared/protocol';
 import type { JanusClient } from '../ws/ws';
 import { ModalDialog } from '../ModalDialog';
+import { BatchQuestionForm } from './BatchQuestionForm';
+import { seedStepIndex } from './batch-steps';
 import { useAnswerButtons } from './useAnswerButtons';
 import { ChoiceQuestionForm } from './ChoiceQuestionForm';
 import { FreeTextQuestionForm } from './FreeTextQuestionForm';
@@ -10,7 +12,7 @@ import type { QuestionPanelHandle } from '../tab/handles';
 import { useQuestionPanelFit } from './useQuestionPanelFit';
 
 export const QuestionPanel = forwardRef<QuestionPanelHandle, {
-  question: PendingQuestionView;
+  question?: PendingQuestionView | PendingBatchView;
   client: JanusClient;
   onBeforeRemove?: (hadFocus: boolean) => void;
   pane?: 'right';
@@ -18,10 +20,16 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   const cancelRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const layerRef = useRef<HTMLDivElement>(null);
-  const optionCount = (question.options?.length ?? 0) + 1;
+  const optionCount = (question && question.kind !== 'batch' ? question.options?.length ?? 0 : 0) + 1;
   const options = useAnswerButtons(optionCount);
+  const [reportedStep, setReportedStep] = useState<{ batchId: string; step: number } | null>(null);
+  const reportedBatchStep = question?.kind === 'batch' && reportedStep?.batchId === question.id ? reportedStep.step : undefined;
+  const fitKey = question?.kind === 'batch' ? `${question.id}:${reportedBatchStep ?? question.draft?.step ?? 0}` : question?.id ?? '';
+  const panelTitle = question?.kind === 'batch'
+    ? `Question ${(reportedBatchStep ?? seedStepIndex(question)) + 1} of ${question.questions.length}`
+    : undefined;
 
-  useQuestionPanelFit({ layerRef, panelRef: dialogRef, questionId: question.id });
+  useQuestionPanelFit({ layerRef, panelRef: dialogRef, questionId: fitKey });
 
   useImperativeHandle(ref, () => ({ focusCancel: () => cancelRef.current?.focus() }), []);
 
@@ -33,20 +41,37 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   }, [onBeforeRemove]);
 
   useEffect(() => {
-    if (question.kind === 'approve') cancelRef.current?.focus();
-  }, [question.id, question.kind]);
+    if (question?.kind === 'approve') cancelRef.current?.focus();
+  }, [question?.id, question?.kind]);
+
+  useEffect(() => {
+    if (question?.kind !== 'batch') setReportedStep(null);
+  }, [question?.kind]);
+
+  if (!question) return null;
 
   const respond = (value: string | string[] | null) => {
+    if (!question || question.kind === 'batch') return;
     client.send({
       method: 'answerQuestion',
       params: { tab: question.tab, id: question.id, answer: value },
     });
   };
 
+  const cancelBatch = () => {
+    if (question?.kind !== 'batch') return;
+    client.send({
+      method: 'answerQuestion',
+      params: { tab: question.tab, id: question.id, answer: null },
+    });
+  };
+
+  const onCancel = question.kind === 'batch' ? cancelBatch : () => respond(null);
+
   const onContentKeyDown: React.KeyboardEventHandler<HTMLElement> = (event) => {
     if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
     if (event.key !== 'Escape') return;
-    respond(null);
+    onCancel();
     event.preventDefault();
     event.stopPropagation();
   };
@@ -58,8 +83,18 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
       ref={layerRef}
       style={{ gridColumn: pane === 'right' ? 2 : 1, gridRow: 2, pointerEvents: 'none' }}
     >
-      <ModalDialog dialogRef={dialogRef} title={`Question from ${question.tab}`} modal={false} className="question-panel">
-        {question.kind === 'choose' ? (
+      <ModalDialog dialogRef={dialogRef} title={panelTitle} modal={false} className="question-panel">
+        {/* The key remounts the batch form for each batch id, so a different batch starts from its own saved draft. */}
+        {question.kind === 'batch' ? (
+          <BatchQuestionForm
+            key={question.id}
+            batch={question}
+            client={client}
+            onCancel={cancelBatch}
+            onStepChange={(step) => setReportedStep({ batchId: question.id, step })}
+            onKeyDown={onContentKeyDown}
+          />
+        ) : question.kind === 'choose' ? (
           <ChoiceQuestionForm
             key={question.id}
             question={question}

@@ -76,7 +76,7 @@ describe('reading the roles in effect', () => {
       ],
       commands: [
         'db sqlite list', 'db sqlite query', 'browser goto', 'browser content',
-        'question ask', 'question approve', 'question choose', 'question pick', 'file read', 'file glob', 'file grep',
+        'question ask', 'question approve', 'question choose', 'question pick', 'question batch', 'file read', 'file glob', 'file grep',
         'file list', 'file stat', 'file exists', 'file head', 'file tail',
         'web search', 'web fetch',
         'roles list', 'notify',
@@ -87,7 +87,7 @@ describe('reading the roles in effect', () => {
       entries: file['ask'].entries,
       commands: [
         'db sqlite create', 'db sqlite delete', 'db sqlite query', 'db sqlite list',
-        'browser goto', 'browser content', 'browser eval', 'question ask', 'question approve', 'question choose', 'question pick', 'file read',
+        'browser goto', 'browser content', 'browser eval', 'question ask', 'question approve', 'question choose', 'question pick', 'question batch', 'file read',
         'file glob', 'file grep', 'file write', 'file edit', 'file patch',
         'file list', 'file stat', 'file exists', 'file head', 'file tail',
         'web search', 'web fetch',
@@ -99,13 +99,16 @@ describe('reading the roles in effect', () => {
       entries: file['ask'].entries,
       commands: ['tab'],
     });
-    expect(file['ask'].commands).toHaveLength(20);
-    expect(file['tell'].commands).toHaveLength(27);
+    expect(file['ask'].commands).toHaveLength(21);
+    expect(file['tell'].commands).toHaveLength(28);
     expect(file['tell'].commands).toEqual(NATIVE_ACP_COMMANDS.filter((command) => command !== 'tab'));
     expect(file['tell'].commands).not.toContain('tab');
     expect(file['tell'].commands.filter((command) => command === 'subagent')).toHaveLength(1);
     expect(file['tell'].commands.at(-1)).toBe('notify');
-    expect(NATIVE_ACP_COMMANDS).toHaveLength(28);
+    expect(NATIVE_ACP_COMMANDS).toHaveLength(29);
+    expect(NATIVE_ACP_COMMANDS).toContain('question batch');
+    expect(file['ask'].commands).toContain('question batch');
+    expect(file['tell'].commands).toContain('question batch');
     const newNames = ['file list', 'file stat', 'file exists', 'file head', 'file tail'];
     for (const name of newNames) {
       expect(file['ask'].commands).toContain(name);
@@ -122,9 +125,9 @@ describe('reading the roles in effect', () => {
     expect(read.source).toBe('default');
     expect(read.problem).toBeUndefined();
     expect(read.roles).toEqual(DEFAULT_ROLES);
-    expect(read.roles.find((role) => role.name === 'ask')?.commands).toHaveLength(20);
+    expect(read.roles.find((role) => role.name === 'ask')?.commands).toHaveLength(21);
     const tell = read.roles.find((role) => role.name === 'tell')?.commands;
-    expect(tell).toHaveLength(27);
+    expect(tell).toHaveLength(28);
     expect(tell).toContain('subagent');
     expect(tell).toContain('notify');
     expect(existsSync(homeFile(home))).toBe(false);

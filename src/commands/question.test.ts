@@ -48,6 +48,12 @@ describe('question command', () => {
     expect(command.match('QUESTION CHOOSE "Release?" stable')).toBe(true);
   });
 
+  it('matches the batch form case-insensitively and rejects a near miss', () => {
+    expect(command.match('question batch --id a ask "Q"')).toBe(true);
+    expect(command.match('QUESTION BATCH --id a ask "Q"')).toBe(true);
+    expect(command.match('question batching --id a')).toBe(false);
+  });
+
   it('does not match unrelated input', () => {
     expect(command.match('questionnaire')).toBe(false);
     expect(command.match('clear')).toBe(false);
@@ -194,5 +200,62 @@ describe('question command', () => {
     await vi.waitFor(() => expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([{
       id: replyId, output, line,
     }]));
+  });
+
+  it('echoes a typed batch once and its id-keyed JSON answer once beneath it', async () => {
+    const line = 'question batch --id a ask "First?" --id b ask "Second?"';
+    await managers.command.dispatchLineWithOutput('janus', line);
+
+    const pending = managers.questions.pendingFor('janus')!;
+    expect(pending.kind).toBe('batch');
+    expect(managers.questions.answer('janus', pending.id, { a: 'one', b: 'two' })).toBe(true);
+
+    await vi.waitFor(() => {
+      const echoes = log(managers, 'janus').filter((entry) => entry.input === line && entry.background === undefined);
+      expect(echoes).toHaveLength(1);
+      expect(echoes[0].output).toBe('{"a":"one","b":"two"}');
+    });
+    expect(managers.tab.isBusy('janus')).toBe(false);
+  });
+
+  it('echoes Question cancelled. once when a typed batch is cancelled', async () => {
+    const line = 'question batch --id a ask "First?"';
+    await managers.command.dispatchLineWithOutput('janus', line);
+
+    const pending = managers.questions.pendingFor('janus')!;
+    expect(managers.questions.answer('janus', pending.id, null)).toBe(true);
+
+    await vi.waitFor(() => {
+      const echoes = log(managers, 'janus').filter((entry) => entry.input === line && entry.background === undefined);
+      expect(echoes).toHaveLength(1);
+      expect(echoes[0].output).toBe('Question cancelled.');
+    });
+    expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([{
+      id: expect.any(String), output: 'Question cancelled.', line,
+    }]);
+  });
+
+  it('delivers a command-line batch answer as one id-keyed background reply', async () => {
+    const line = 'question batch --id a ask "First?" --id b ask "Second?"';
+    const dispatch = await managers.command.dispatchLineWithOutput('janus', line);
+
+    expect(dispatch).toEqual({
+      dispatched: true,
+      output: '',
+      result: { replyId: expect.any(String), kind: 'question' },
+    });
+    expect(managers.tab.isBusy('janus')).toBe(true);
+    expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([]);
+
+    const pending = managers.questions.pendingFor('janus')!;
+    expect(managers.questions.answer('janus', pending.id, { a: 'one', b: 'two' })).toBe(true);
+
+    const replyId = (dispatch.result as { replyId: string }).replyId;
+    await vi.waitFor(() => expect(backgroundRepliesFor(managers.tab.byLabel('janus')!)).toEqual([{
+      id: replyId,
+      output: '{"a":"one","b":"two"}',
+      line,
+    }]));
+    expect(managers.tab.isBusy('janus')).toBe(false);
   });
 });

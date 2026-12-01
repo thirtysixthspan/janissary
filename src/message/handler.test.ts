@@ -20,6 +20,7 @@ const makeController = () =>
     },
     dispatch: vi.fn(),
     answerQuestion: vi.fn(),
+    updateQuestionDraft: vi.fn(),
     launchShellFor: vi.fn(),
     openDiffFor: vi.fn(),
     setActiveTab: vi.fn(),
@@ -512,6 +513,28 @@ describe('handle', () => {
       params: { tab: 'janus', id: 'question-1', answer: 'Yes' },
     });
     expect(controller.answerQuestion).toHaveBeenCalledWith('janus', 'question-1', 'Yes');
+  });
+
+  it('routes updateQuestionDraft through the controller façade', () => {
+    const controller = makeController();
+    const answers = { release: 'stable', sections: ['Intro'] };
+    const replies = dispatchCall(controller, 35, {
+      method: 'updateQuestionDraft',
+      params: { tab: 'janus', id: 'question-1', step: 1, answers },
+    });
+    expect(controller.updateQuestionDraft).toHaveBeenCalledWith('janus', 'question-1', 1, answers);
+    expect(replies).toEqual([{ t: 'rpc-reply', id: 35, result: 'ok' }]);
+  });
+
+  it('acknowledges an ignored draft with no error reply', () => {
+    const controller = makeController();
+    const replies = dispatchCall(controller, 36, {
+      method: 'updateQuestionDraft',
+      params: { tab: 'janus', id: 'stale-id', step: 3, answers: {} },
+    });
+    expect(controller.updateQuestionDraft).toHaveBeenCalledWith('janus', 'stale-id', 3, {});
+    expect(replies).toEqual([{ t: 'rpc-reply', id: 36, result: 'ok' }]);
+    expect(replies.some((reply) => 'error' in reply)).toBe(false);
   });
 
   it('routes openTranscriptFileFor through the controller façade', () => {

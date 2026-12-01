@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   CUSTOM_ANSWER_LABEL,
   formatQuestionAnswer,
+  refusesQuestionAnswer,
   validateChoiceRequest,
   validatePickAnswer,
   validatePickRequest,
@@ -177,6 +178,52 @@ describe('validatePickAnswer', () => {
   });
 });
 
+describe('refusesQuestionAnswer', () => {
+  const choices = [{ label: 'Introduction' }, { label: 'Conclusion' }];
+
+  it('accepts a blank ask string', () => {
+    expect(refusesQuestionAnswer('ask', undefined, [], undefined, '')).toBe(false);
+  });
+
+  it('accepts an empty pick list', () => {
+    expect(refusesQuestionAnswer('pick', undefined, choices, undefined, [])).toBe(false);
+  });
+
+  it('accepts nonblank choose text', () => {
+    expect(refusesQuestionAnswer('choose', undefined, choices, undefined, 'Custom')).toBe(false);
+  });
+
+  it('refuses an approve label absent from options', () => {
+    expect(refusesQuestionAnswer('approve', ['Yes', 'No'], [], undefined, 'Maybe')).toBe(true);
+  });
+
+  it('refuses a whitespace-only choose answer', () => {
+    expect(refusesQuestionAnswer('choose', undefined, choices, undefined, ' '.repeat(3))).toBe(true);
+  });
+
+  it('refuses a blank pick string', () => {
+    expect(refusesQuestionAnswer('pick', undefined, choices, undefined, ' '.repeat(3))).toBe(true);
+  });
+
+  it('refuses an over-cap pick list', () => {
+    expect(refusesQuestionAnswer('pick', undefined, choices, 1, ['Introduction', 'Conclusion'])).toBe(true);
+  });
+
+  it('refuses an undeclared pick label', () => {
+    expect(refusesQuestionAnswer('pick', undefined, choices, undefined, ['Missing'])).toBe(true);
+  });
+
+  it('refuses a repeated pick label', () => {
+    expect(refusesQuestionAnswer('pick', undefined, choices, undefined, ['Introduction', 'Introduction'])).toBe(true);
+  });
+
+  it('refuses an array on ask, approve, or choose', () => {
+    expect(refusesQuestionAnswer('ask', undefined, choices, undefined, ['Yes'])).toBe(true);
+    expect(refusesQuestionAnswer('approve', ['Yes', 'No'], [], undefined, ['Yes'])).toBe(true);
+    expect(refusesQuestionAnswer('choose', undefined, choices, undefined, ['Yes'])).toBe(true);
+  });
+});
+
 describe('formatQuestionAnswer', () => {
   it('returns a string answer unchanged', () => {
     expect(formatQuestionAnswer('8080')).toBe('8080');
@@ -188,5 +235,14 @@ describe('formatQuestionAnswer', () => {
 
   it('serializes an empty list as empty array text', () => {
     expect(formatQuestionAnswer([])).toBe('[]');
+  });
+
+  it('serializes a record as compact JSON object text with pick arrays intact', () => {
+    const answer = { release: 'stable', sections: ['Intro'], notes: 'ship it' };
+    expect(formatQuestionAnswer(answer)).toBe('{"release":"stable","sections":["Intro"],"notes":"ship it"}');
+  });
+
+  it('serializes a one-entry record as an id-keyed object', () => {
+    expect(formatQuestionAnswer({ release: 'stable' })).toBe('{"release":"stable"}');
   });
 });
