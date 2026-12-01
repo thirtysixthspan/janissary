@@ -217,3 +217,41 @@ describe('searchRecords', () => {
     expect(search('zebra')).toEqual([]);
   });
 });
+
+describe('malformed stored rows', () => {
+  const BLOB = new Uint8Array([1, 2, 3]);
+  const MALFORMED_REFS = 'A stored record has malformed references.';
+
+  function corrupt(column: string, value: string | Uint8Array): number {
+    const id = add({ content: 'zebra', refs: ['src/a.ts'] });
+    handle.database.prepare(`UPDATE records SET ${column} = ? WHERE id = ?`).run(value, id);
+    return id;
+  }
+
+  describe.each([
+    ['text that is not JSON', 'not json'],
+    ['JSON that is not an array', '{}'],
+    ['an array holding a non-string', '[1]'],
+    ['a value that is not text', BLOB],
+  ])('references column holding %s', (_label, value) => {
+    it('makes getRecord throw the malformed-references error', () => {
+      const id = corrupt('refs', value);
+      expect(() => read(() => getRecord(handle, id))).toThrow(MALFORMED_REFS);
+    });
+
+    it('makes searchRecords throw the malformed-references error', () => {
+      corrupt('refs', value);
+      expect(() => search('zebra')).toThrow(MALFORMED_REFS);
+    });
+  });
+
+  it.each(['title', 'content', 'created', 'updated'])('makes getRecord throw when the %s column is not text', (column) => {
+    const id = corrupt(column, BLOB);
+    expect(() => read(() => getRecord(handle, id))).toThrow(`A stored record has a malformed ${column}.`);
+  });
+
+  it.each(['title', 'updated'])('makes searchRecords throw when the %s column is not text', (column) => {
+    corrupt(column, BLOB);
+    expect(() => search('zebra')).toThrow(`A stored record has a malformed ${column}.`);
+  });
+});

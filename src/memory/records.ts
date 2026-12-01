@@ -49,8 +49,17 @@ function isString(value: unknown): value is string {
   return typeof value === 'string';
 }
 
+function parseJson(value: unknown): unknown {
+  if (typeof value !== 'string') return undefined;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return undefined;
+  }
+}
+
 function parseRefs(value: unknown): string[] {
-  const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : undefined;
+  const parsed = parseJson(value);
   if (!Array.isArray(parsed) || !parsed.every(isString)) throw new Error('A stored record has malformed references.');
   return parsed;
 }
