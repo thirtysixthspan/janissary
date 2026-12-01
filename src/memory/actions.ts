@@ -1,3 +1,4 @@
+import { errorText } from '../error-text.js';
 import type { ToolResult } from '../mcp/tools.js';
 import { splitIdentifiers } from './identifiers.js';
 import { getRecord, insertRecord, removeRecord, updateRecord, type StoredRecord } from './records.js';
@@ -21,12 +22,20 @@ function notFound(request: { memory: string; id: number }): ToolResult {
   return { text: `No memory ${request.id} in store ${request.memory}.`, isError: true };
 }
 
+function closeReportingFailure(handle: MemoryStoreHandle, memory: string): void {
+  try {
+    closeMemoryStore(handle);
+  } catch (error) {
+    process.stderr.write(`Memory store ${memory} could not be closed: ${errorText(error)}\n`);
+  }
+}
+
 function withMemoryStore<T>(memory: string, write: boolean, work: (handle: MemoryStoreHandle) => T): T {
   const handle = openMemoryStore(memory);
   try {
     return runInTransaction(handle, write, () => work(handle));
   } finally {
-    closeMemoryStore(handle);
+    closeReportingFailure(handle, memory);
   }
 }
 

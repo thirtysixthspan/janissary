@@ -4,6 +4,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as RecordsModule from './records.js';
+import type * as StoreModule from './store.js';
 import { getMemory, recordMemory, removeMemory, updateMemory } from './actions.js';
 import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import { splitIdentifiers } from './identifiers.js';
@@ -12,7 +13,21 @@ import { closeMemoryStore, openMemoryStore, runInTransaction } from './store.js'
 const hooks = vi.hoisted(() => ({
   afterGet: undefined as (() => void) | undefined,
   afterUpdate: undefined as (() => void) | undefined,
+  closeFailure: undefined as Error | undefined,
 }));
+
+vi.mock('./store.js', async (importOriginal) => {
+  const original = await importOriginal<typeof StoreModule>();
+  return {
+    ...original,
+    closeMemoryStore: (...args: Parameters<typeof StoreModule.closeMemoryStore>) => {
+      original.closeMemoryStore(...args);
+      const failure = hooks.closeFailure;
+      hooks.closeFailure = undefined;
+      if (failure) throw failure;
+    },
+  };
+});
 
 vi.mock('./records.js', async (importOriginal) => {
   const original = await importOriginal<typeof RecordsModule>();
@@ -86,6 +101,8 @@ beforeEach(() => {
 afterEach(() => {
   hooks.afterGet = undefined;
   hooks.afterUpdate = undefined;
+  hooks.closeFailure = undefined;
+  vi.restoreAllMocks();
   vi.useRealTimers();
   rmSync(projectDir, { recursive: true, force: true });
 });
@@ -233,5 +250,42 @@ describe('an absent record', () => {
     expect(remove(7)).toEqual(notFound);
     expect(rowCount()).toBe(1);
     expect(get(1).text).toBe(before);
+  });
+});
+
+describe('a failure while closing the store', () => {
+  const checkpointFailure = new Error('checkpoint failed');
+
+  function captureStderr() {
+    return vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+  }
+
+  it('keeps the id a record answers and stores the row', () => {
+    const stderr = captureStderr();
+    hooks.closeFailure = checkpointFailure;
+    expect(record('kept')).toEqual({ text: '{"id":1}', isError: false });
+    expect(rowCount()).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(`Memory store ${ID} could not be closed: checkpoint failed\n`);
+  });
+
+  it('keeps the id an update answers and stores the change', () => {
+    record('old content', { title: 'Old title' });
+    const stderr = captureStderr();
+    hooks.closeFailure = checkpointFailure;
+    expect(update(1, { title: 'New title' })).toEqual({ text: '{"id":1}', isError: false });
+    expect(stored(1).title).toBe('New title');
+    expect(stderr).toHaveBeenCalledWith(`Memory store ${ID} could not be closed: checkpoint failed\n`);
+  });
+
+  it('rejects with the work error when the close also fails', () => {
+    record('old content', { title: 'Old title' });
+    const stderr = captureStderr();
+    hooks.afterUpdate = () => {
+      throw new Error('write failed');
+    };
+    hooks.closeFailure = checkpointFailure;
+    expect(() => update(1, { title: 'lost' })).toThrow('write failed');
+    expect(stored(1).title).toBe('Old title');
+    expect(stderr).toHaveBeenCalledWith(`Memory store ${ID} could not be closed: checkpoint failed\n`);
   });
 });
