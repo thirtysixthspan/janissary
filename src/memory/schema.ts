@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 
 const RECORDS_TABLE = `CREATE TABLE IF NOT EXISTS records (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   title TEXT NOT NULL,
   content TEXT NOT NULL,
   refs TEXT NOT NULL,

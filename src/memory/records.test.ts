@@ -162,6 +162,15 @@ describe('removeRecord', () => {
   it('returns false for a missing id', () => {
     expect(write(() => removeRecord(handle, 999))).toBe(false);
   });
+
+  it('never gives a removed record id to a later record', () => {
+    add();
+    const second = add();
+    write(() => removeRecord(handle, second));
+    const third = add();
+    expect(third).toBeGreaterThan(second);
+    expect(read(() => getRecord(handle, second))).toBeUndefined();
+  });
 });
 
 describe('searchRecords', () => {
