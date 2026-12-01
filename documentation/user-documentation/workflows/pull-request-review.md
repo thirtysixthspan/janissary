@@ -95,7 +95,9 @@ A subplan skips the three closing stages a standalone feature build runs: it doe
 
 ### Focused reviews and resolution reviews
 
-Once a subplan's implementation is pushed, that commit gets a review against its subplan alone. The whole pull request isn't reviewed during these cycles. Every finding goes into the backlog and is repaired one at a time, in file order, before any other review runs.
+Once a subplan's implementation is pushed, that commit gets a review against its subplan alone. The whole pull request isn't reviewed during these cycles. Every finding goes into the backlog, and findings that a later subplan owns or the plan left out of the feature are declined. The rest are repaired one at a time, in file order, before any other review runs.
+
+Each cycle numbers its reviews. A subplan's focused review is run 1, and each resolution review after it is the next number. The full pull-request review works the same way: its first review is run 1, and each follow-up full review is the next number. The count restarts for every cycle. After a review, any finding whose existing risk score is below that run's number is removed from the backlog before any repair starts, so run 1 removes nothing and later rounds repair only increasingly risky findings. A finding whose risk can't be read is kept and repaired. Behavioral test findings are never removed this way.
 
 A resolution review follows when the repairs changed production code. It checks each repaired finding against what its entry proposed and looks for regressions the repairs introduced, without reviewing the subplan from scratch. Anything still unresolved, or broken by a repair, is recorded and repaired the same way, and another resolution review follows if those repairs changed production code. The next subplan starts only when a resolution review adds no findings or a round of repairs changes no production code, its predecessor and all its repairs are published, and the backlog is empty.
 
