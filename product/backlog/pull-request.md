@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where a query word with no letter or digit silently empties every AND query it joins.
-
-Existing Issue: The translator quotes a word such as `-` or `*` into an FTS5 phrase that carries no token, and FTS5 matches no row for it, so `alpha - beta` and `"exact phrase"*` (which becomes `"exact phrase" AND "*"`) return nothing with no error. Severity: 5/10
-
-Existing Risk: 5/10 - A user or agent who types a stray symbol or a prefix after a quoted phrase gets an empty memory search that reads as nothing stored, and the empty result raises no error to prompt a retry.
-
-Proposal Risk: 2/10 - Such a word is either dropped or refused with a named problem, so the query narrows or fails visibly, though a dropped `*` still means the user loses the prefix they asked for.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "stop a punctuation-only query word from zeroing an AND query". In `src/memory/query-tokens.ts`, `wordToken` decides each word's token and `runTokens` calls it for every word; make a word with no letter or digit produce no `word` or `prefix` token, either by dropping it or by returning a new problem name added to `MemoryQueryProblem` in the same file, and state the chosen behavior in a doc comment on `wordToken`. Also make a `*` run that directly follows a closing quote attach to that phrase as a prefix, or be refused, instead of becoming a standalone `"*"` word, which `tokenizeMemoryQuery` produces today. Carry any new problem name through `src/memory/query.ts`, where `parsePrimary` turns tokens into quoted text and `MemoryQueryResult` reports problems. Update `src/memory/query.test.ts`: the `['*', '"*"']` row of the `translates` table pins the current behavior and must change, and rows for `-`, `a - b`, and `"exact phrase"*` belong beside it. Extend the `parseMemoryQuery against FTS5` case so it asserts the matched rowids and not only that nothing throws, using a fixture row that a lone `"-"` phrase must not match. The translations for `foo*`, `"exact phrase" OR prefix* AND NOT term`, and `src/mcp/handler.ts` must keep their current output, and the parser has no caller at HEAD, so this lands before any search path wires it in.
-
-
 * Handle the functionality gap where identifiers that begin with a digit lose their leading characters in the identifier splitter.
 
 Existing Issue: The identifier run pattern requires a letter or underscore first, so `2fa` is indexed as `fa` and `404Handler` loses its whole form, and the identifier test file pins the `2fa` result as intended. Severity: 3/10

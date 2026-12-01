@@ -13,7 +13,9 @@ describe('parseMemoryQuery translations', () => {
     ['hello', '"hello"'],
     ['"exact phrase"', '"exact phrase"'],
     ['foo*', '"foo"*'],
-    ['*', '"*"'],
+    ['"exact phrase"*', '"exact phrase"*'],
+    ['"a"*b', '"a"* AND "b"'],
+    ['a - b', '"a" AND "b"'],
     ['foo**', '"foo**"'],
     ['a AND (b OR c)', '"a" AND ("b" OR "c")'],
     ['a OR b AND c', '"a" OR "b" AND "c"'],
@@ -67,17 +69,30 @@ describe('parseMemoryQuery refusals', () => {
     expect(parseMemoryQuery(' '.repeat(3))).toEqual({ error: 'empty query' });
     expect(parseMemoryQuery('""')).toEqual({ error: 'empty query' });
   });
+
+  it('refuses a query whose words hold no letter or digit', () => {
+    for (const query of ['*', '-', '- * _']) {
+      expect(parseMemoryQuery(query)).toEqual({ error: 'empty query' });
+    }
+    expect(parseMemoryQuery('(-)')).toEqual({ error: 'dangling operator' });
+  });
 });
 
 describe('parseMemoryQuery against FTS5', () => {
   it('runs representative translations without a syntax error', () => {
     const db = new DatabaseSync(':memory:');
     db.exec('CREATE VIRTUAL TABLE docs USING fts5(body)');
-    db.exec("INSERT INTO docs(body) VALUES ('alpha beta'), ('src/mcp/handler.ts foo()'), ('prefix term')");
+    db.exec(
+      "INSERT INTO docs(body) VALUES ('alpha beta'), ('src/mcp/handler.ts foo()'), ('prefix term'), ('plain - dash'), ('exact phrase here')",
+    );
     const statement = db.prepare('SELECT rowid FROM docs WHERE docs MATCH ?');
+    const rowids = (match: string) => statement.all(match).map((row) => row.rowid);
     for (const query of ['src/mcp/handler.ts', 'foo*', 'a OR b AND NOT c', '"exact phrase" OR prefix* AND NOT term', 'foo()']) {
       expect(() => statement.all(translate(query))).not.toThrow();
     }
+    expect(rowids(translate('alpha - beta'))).toEqual([1]);
+    expect(rowids(translate('"exact phrase"*'))).toEqual([5]);
+    expect(rowids('"-"')).toEqual([]);
     db.close();
   });
 });

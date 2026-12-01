@@ -7,7 +7,7 @@ export type MemoryOperator = (typeof OPERATORS)[number];
 export type MemoryToken =
   | { kind: 'word'; text: string }
   | { kind: 'prefix'; text: string }
-  | { kind: 'phrase'; text: string }
+  | { kind: 'phrase'; text: string; prefix: boolean }
   | { kind: 'operator'; name: MemoryOperator }
   | { kind: 'open' }
   | { kind: 'close' };
@@ -18,6 +18,7 @@ const OPEN: MemoryToken = { kind: 'open' };
 const CLOSE: MemoryToken = { kind: 'close' };
 const WORD_BREAK = /[\s"]/;
 const SPACE = /\s/;
+const TERM_CHARACTER = /[\p{L}\p{N}]/u;
 
 export function tokenizeMemoryQuery(query: string): TokenizeResult {
   const tokens: MemoryToken[] = [];
@@ -29,8 +30,9 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
     } else if (char === '"') {
       const close = query.indexOf('"', index + 1);
       if (close === -1) return { error: 'unbalanced quote' };
-      tokens.push({ kind: 'phrase', text: query.slice(index + 1, close) });
-      index = close + 1;
+      const prefix = query.charAt(close + 1) === '*';
+      tokens.push({ kind: 'phrase', text: query.slice(index + 1, close), prefix });
+      index = close + (prefix ? 2 : 1);
     } else {
       const end = wordEnd(query, index);
       tokens.push(...runTokens(query.slice(index, end)));
@@ -58,11 +60,17 @@ function runTokens(run: string): MemoryToken[] {
     closes += 1;
     rest = rest.slice(0, -1);
   }
-  const word = rest === '' ? [] : [wordToken(rest)];
-  return [...repeat(OPEN, opens), ...word, ...repeat(CLOSE, closes)];
+  const word = wordToken(rest);
+  return [...repeat(OPEN, opens), ...(word === undefined ? [] : [word]), ...repeat(CLOSE, closes)];
 }
 
-function wordToken(text: string): MemoryToken {
+/**
+ * Maps one word run to its token. A run with no Unicode letter or number yields no token and is dropped,
+ * because FTS5 indexes no term for punctuation. A phrase made of `-` or `*` would match no row and would
+ * empty every AND query it joins. A query left with no tokens is refused as `empty query`.
+ */
+function wordToken(text: string): MemoryToken | undefined {
+  if (!TERM_CHARACTER.test(text)) return undefined;
   const operator = OPERATORS.find((name) => name === text);
   if (operator !== undefined) return { kind: 'operator', name: operator };
   if (text.length > 1 && text.endsWith('*') && !text.slice(0, -1).includes('*')) {

@@ -19,6 +19,7 @@ export function parseMemoryQuery(query: string | undefined): MemoryQueryResult {
   if (query === undefined || query.trim() === '') return { error: 'empty query' };
   const tokenized = tokenizeMemoryQuery(query);
   if ('error' in tokenized) return tokenized;
+  if (tokenized.tokens.length === 0) return { error: 'empty query' };
   const cursor: Cursor = { tokens: tokenized.tokens, index: 0, depth: 0 };
   try {
     const match = parseOr(cursor);
@@ -69,7 +70,7 @@ function parsePrimary(cursor: Cursor): string {
   cursor.index += 1;
   if (token.kind === 'word') return quote(token.text);
   if (token.kind === 'prefix') return `${quote(token.text)}*`;
-  if (token.kind === 'phrase') return phrase(token.text);
+  if (token.kind === 'phrase') return phrase(token.text, token.prefix);
   if (token.kind === 'open') return group(cursor);
   throw new QueryProblem('dangling operator');
 }
@@ -83,9 +84,9 @@ function group(cursor: Cursor): string {
   return `(${inner})`;
 }
 
-function phrase(text: string): string {
+function phrase(text: string, prefix: boolean): string {
   if (text.trim() === '') throw new QueryProblem('empty query');
-  return quote(text);
+  return prefix ? `${quote(text)}*` : quote(text);
 }
 
 function quote(text: string): string {

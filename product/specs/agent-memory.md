@@ -1,0 +1,11 @@
+# Agent memory
+
+Agent memory is a store that the agents in one harness session share, and a search over it takes a short query. This spec describes the query language first. Later sections add the store, the tool, and the command as their behavior lands.
+
+## Search queries
+
+A query is made of words, quoted phrases, the operators `AND`, `OR`, and `NOT`, and parentheses. Operators count only in capitals, so `and` is an ordinary word. Words written next to each other must all match, so `alpha beta` finds a record that holds both. Parentheses group part of a query, as in `(a OR b) AND c`.
+
+A word that ends in `*` is a prefix. It finds a record holding a word that starts with the rest, so `foo*` finds `foo` and `foobar`. A quoted phrase finds its words in that order. A `*` written directly after the closing quote makes the phrase's last word a prefix, so `"exact phrase"*` finds `exact phrase here` but not `exactly phrased`. Only that one `*` belongs to the phrase. Any text after it is read as a separate word, so `"a"*b` searches for a prefix of `a` and for the word `b`.
+
+A word with no letter or digit, such as `-` or `*`, is dropped from the query before the search runs. So `alpha - beta` searches for `alpha` and `beta`. A query with no word left after the drop is refused with `empty query`, the same refusal a blank query gets. A group whose only word was dropped is refused with `dangling operator`, the same as an empty group `()`.
