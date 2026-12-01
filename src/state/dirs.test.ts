@@ -72,6 +72,7 @@ import {
   STATE_DIRECTORY_ENTRIES, STATE_DIRECTORY_ORDER_IS_COMPLETE,
 } from './dirs.js';
 import * as loggerModule from '../activity-log/logger.js';
+import { memoryStorePath } from '../memory/directory.js';
 
 const OPTIONS = { projectDir: '/project', packageRoot: '/package-root' };
 
@@ -103,7 +104,7 @@ describe('initStateDirectories', () => {
 
   it('covers exactly the keys the registry is pinned against', () => {
     expect(STATE_DIRECTORY_ORDER_IS_COMPLETE).toBe(true);
-    expect(STATE_DIRECTORY_ENTRIES).toHaveLength(15);
+    expect(STATE_DIRECTORY_ENTRIES).toHaveLength(16);
   });
 });
 
@@ -155,5 +156,20 @@ describe('clearStateDirectories', () => {
     const entry = STATE_DIRECTORY_ENTRIES.find((item) => item.name === 'activityLog');
     expect(entry).toBeDefined();
     expect(entry).not.toHaveProperty('clear');
+  });
+
+  it('never clears the memory directory', () => {
+    const entry = STATE_DIRECTORY_ENTRIES.find((item) => item.name === 'memory');
+    expect(entry).toBeDefined();
+    expect(entry).not.toHaveProperty('clear');
+  });
+});
+
+describe('memory directory entry', () => {
+  it('inits the memory directory under the project directory', () => {
+    const entry = STATE_DIRECTORY_ENTRIES.find((item) => item.name === 'memory');
+    entry?.init('/project', '/package-root');
+
+    expect(memoryStorePath('3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b')).toBe('/project/.janissary/memory/3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b.sqlite');
   });
 });

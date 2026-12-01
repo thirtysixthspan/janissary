@@ -2,6 +2,7 @@ import { initHarnessCaptureDirectory } from '../harness/capture/file.js';
 import { initHarnessRecordingDirectory } from '../harness/recording-file.js';
 import { initHarnessTranscriptDirectory } from '../harness/transcript-file.js';
 import { initShellTranscriptDirectory } from '../shell/transcript/transcript-file.js';
+import { initMemoryDirectory } from '../memory/directory.js';
 import { initServerLogDirectory } from '../server-log/directory.js';
 import { initBrowserLogDirectory, clearBrowserLogDirectory } from '../browser/browser-log.js';
 import { initGitFailureDirectory, clearGitFailureDirectory } from '../git/failure-output.js';
@@ -51,6 +52,12 @@ export const STATE_DIRECTORY_ENTRIES = [
     // ones by age instead.
     name: 'shellTranscript',
     init: (projectDir: string): void => { initShellTranscriptDirectory(projectDir); },
+  },
+  {
+    // No `clear`, deliberately: memory store files are kept for the `logRetentionInDays` window, and
+    // no launch clears them.
+    name: 'memory',
+    init: (projectDir: string): void => { initMemoryDirectory(projectDir); },
   },
   {
     // No `clear`, deliberately: server logs are kept for the `logRetentionInDays` window with a
@@ -120,7 +127,7 @@ export const STATE_DIRECTORY_ENTRIES = [
 export const KNOWN_STATE_DIRECTORY_KEYS = [
   'harnessCapture', 'harnessRecording', 'harnessTranscript', 'shellTranscript', 'serverLog',
   'browserLog', 'gitFailureOutput', 'globalHistory', 'connections', 'profiles', 'workspace',
-  'remoteFileCache', 'remoteSessions', 'notificationRecord', 'activityLog',
+  'remoteFileCache', 'remoteSessions', 'notificationRecord', 'activityLog', 'memory',
 ] as const;
 
 type RegisteredKey = (typeof STATE_DIRECTORY_ENTRIES)[number]['name'];

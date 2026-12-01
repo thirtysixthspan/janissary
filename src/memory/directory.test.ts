@@ -1,0 +1,127 @@
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const ID = '3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b';
+const OTHER_ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+const DAY_MS = 86_400_000;
+const LAUNCHED_AT = Date.parse('2026-06-01T00:00:00Z');
+
+let root: string;
+
+beforeEach(() => {
+  root = mkdtempSync(path.join(tmpdir(), 'janus-memory-'));
+});
+
+afterEach(() => {
+  rmSync(root, { recursive: true, force: true });
+});
+
+// The directory is module state, so each case that needs a fresh (unset) directory loads its own instance.
+function loadDirectory() {
+  vi.resetModules();
+  return import('./directory.js');
+}
+
+function makeFile(relative: string, mtimeMs: number = LAUNCHED_AT): string {
+  const target = path.join(root, relative);
+  mkdirSync(path.dirname(target), { recursive: true });
+  writeFileSync(target, 'x');
+  utimesSync(target, new Date(mtimeMs), new Date(mtimeMs));
+  return target;
+}
+
+describe('isMemoryStoreId', () => {
+  it('accepts a lowercase 8-4-4-4-12 hex id', async () => {
+    const { isMemoryStoreId } = await loadDirectory();
+    expect(isMemoryStoreId(ID)).toBe(true);
+  });
+
+  it('rejects uppercase hex, wrong lengths, and non-hex characters', async () => {
+    const { isMemoryStoreId } = await loadDirectory();
+    expect(isMemoryStoreId(ID.toUpperCase())).toBe(false);
+    expect(isMemoryStoreId(ID.slice(0, 35))).toBe(false);
+    expect(isMemoryStoreId(`${ID}0`)).toBe(false);
+    expect(isMemoryStoreId(ID.replace('a', 'g'))).toBe(false);
+  });
+});
+
+describe('memoryStorePath', () => {
+  it('returns the store path under the memory directory after init', async () => {
+    const { initMemoryDirectory, memoryStorePath } = await loadDirectory();
+    initMemoryDirectory(root);
+    expect(memoryStorePath(ID)).toBe(path.join(root, '.janissary', 'memory', `${ID}.sqlite`));
+  });
+
+  it('creates no .janissary directory on disk at init', async () => {
+    const { initMemoryDirectory } = await loadDirectory();
+    initMemoryDirectory(root);
+    expect(existsSync(path.join(root, '.janissary'))).toBe(false);
+  });
+
+  it('throws for a malformed id', async () => {
+    const { initMemoryDirectory, memoryStorePath } = await loadDirectory();
+    initMemoryDirectory(root);
+    expect(() => memoryStorePath('../escape')).toThrow();
+  });
+
+  it('throws when no memory directory has been set', async () => {
+    const { memoryStorePath } = await loadDirectory();
+    expect(() => memoryStorePath(ID)).toThrow();
+  });
+});
+
+describe('listMemoryStoreFiles', () => {
+  it('returns only regular files named with a well-formed id and .sqlite', async () => {
+    const { initMemoryDirectory, listMemoryStoreFiles } = await loadDirectory();
+    initMemoryDirectory(root);
+    const dir = path.join(root, '.janissary', 'memory');
+    const store = makeFile(path.join('.janissary', 'memory', `${ID}.sqlite`));
+    makeFile(path.join('.janissary', 'memory', `${ID}.sqlite-wal`));
+    makeFile(path.join('.janissary', 'memory', `${ID}.sqlite-shm`));
+    makeFile(path.join('.janissary', 'memory', 'notes.sqlite'));
+    mkdirSync(path.join(dir, `${OTHER_ID}.sqlite`));
+
+    expect(listMemoryStoreFiles()).toEqual([store]);
+  });
+
+  it('returns an empty array when the directory does not exist or is unset', async () => {
+    const { initMemoryDirectory, listMemoryStoreFiles } = await loadDirectory();
+    expect(listMemoryStoreFiles()).toEqual([]);
+    initMemoryDirectory(root);
+    expect(listMemoryStoreFiles()).toEqual([]);
+  });
+});
+
+describe('reapMemoryStores', () => {
+  const memoryDir = path.join('.janissary', 'memory');
+  const tenDaysOld = LAUNCHED_AT - 10 * DAY_MS;
+  const oneDayOld = LAUNCHED_AT - DAY_MS;
+
+  it('deletes store files, WAL, and shared-memory files last modified before the window', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const old = [`${ID}.sqlite`, `${ID}.sqlite-wal`, `${ID}.sqlite-shm`]
+      .map((name) => makeFile(path.join(memoryDir, name), tenDaysOld));
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    for (const file of old) expect(existsSync(file)).toBe(false);
+  });
+
+  it('leaves newer store files in place', async () => {
+    const { initMemoryDirectory, reapMemoryStores } = await loadDirectory();
+    initMemoryDirectory(root);
+    const fresh = makeFile(path.join(memoryDir, `${OTHER_ID}.sqlite`), oneDayOld);
+
+    await reapMemoryStores(LAUNCHED_AT, 7);
+
+    expect(existsSync(fresh)).toBe(true);
+  });
+
+  it('does nothing and does not throw when no memory directory has been set', async () => {
+    const { reapMemoryStores } = await loadDirectory();
+    await expect(reapMemoryStores(LAUNCHED_AT, 7)).resolves.toBeUndefined();
+  });
+});
