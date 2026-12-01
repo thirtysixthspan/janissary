@@ -225,7 +225,7 @@ Every step's build command is `$janissary/scripts/run.mjs check-diff`, and each 
 
 ## Tests
 
-- `src/memory/directory.test.ts`: lowercase UUIDs pass and uppercase, short, or non-hex ids fail; paths land under `.janissary/memory/`; the reaper removes a store whose three files are all older than the cutoff, keeps a store whose `.sqlite` is older while its `-wal` is newer, and does nothing without a memory directory (requirements 26, 27, 39).
+- `src/memory/directory.test.ts`: lowercase UUIDs pass and uppercase, short, or non-hex ids fail; paths land under `.janissary/memory/`; the reaper removes a store whose three files are all older than the cutoff, keeps a store whose `.sqlite` is older while its `-wal` is newer, and does nothing without a memory directory (requirements 26, 27, 39). It also pins the removal order, the `-wal` file, then the `-shm` file, then the main file, and that a failed `-shm` removal ends that store's sweep with its main file kept and the reaping call still resolving, the spy on `rm` failing one chosen path and delegating every other removal to the real `rm` (requirement 39). And it pins that, in a directory holding two stores, a store whose three files are old is removed entirely while a second store whose `-wal` is recent keeps all of its files (requirement 39).
 - `src/memory/query.test.ts`: keyword, phrase, prefix, Boolean with parentheses, implicit AND, lowercase operators as terms, punctuation-bearing terms quoted, and each refusal text for an unbalanced quote, unbalanced parentheses, a dangling operator including a leading `NOT`, and an empty query (requirements 11–15, 17).
 - `src/memory/identifiers.test.ts`: camelCase and snake_case splitting keeps the whole identifier (requirement 16).
 - `src/memory/store.test.ts` against a temp directory: WAL journal mode, the `meta` created row, file creation for a new id, and the closed store leaving no `-wal` or `-shm` file (requirements 26, 35).
@@ -263,6 +263,7 @@ Every step's build command is `$janissary/scripts/run.mjs check-diff`, and each 
 - Reaching a remote host's stores from a local `memory` command or `memory list` (user answer: "Always act on local stores").
 - `memory delete`, `memory export`, and record counts in `memory list` (unchecked scope extras).
 - Size limits on records (user answer: "No limits").
+- Reproducing a real filesystem permission failure in the reaper tests; the `rm` spy stands in for it, because such a failure cannot be produced reliably across hosts and users.
 - Granting `memory` to any shipped agent-run skill sidecar. An `agent` run reaches memory commands only through a sidecar that grants `memory` (Assumption 19; user answer to the final review: "Leave it; sidecars can opt in later").
 
 ## Verification
