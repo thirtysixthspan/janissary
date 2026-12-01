@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Bring the remote-server spec in line with the MCP endpoint now advertising a second tool that the local side deliberately refuses (a stale-specification finding under functionality gaps).
-
-Existing Issue: The remote-server spec still says the far-side endpoint "serves the same question tool a local harness sees" and that a relayed call whose tool name "is not one the local server advertises" is refused with `Unknown MCP tool`, but the far-side endpoint now advertises `memory` too and the local side refuses it with that same text even though the local server does advertise it, so both sentences contradict the behavior and the updated mcp-server spec. Severity: 3/10
-
-Existing Risk: 3/10 - A later change to the remote relay (for example the one that finally serves `memory` remotely) is judged against a spec that says the refusal rule is "not advertised" and that only the question tool exists, so the refusal can be mistaken for a bug or the real rule can be lost.
-
-Proposal Risk: 1/10 - Only specification prose changes, and a reader comparing it with the mcp-server spec's Remote relay section would see any remaining disagreement immediately.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "update the remote-server spec for the far-side endpoint's two advertised tools and the local refusal of every tool but question". In product/specs/remote-server.md, change the sentence in the protocol version 49 paragraph that says a call is refused when its tool name "is not one the local server advertises" so it says the local side serves only the `question` tool and answers a call naming any other tool, including the advertised `memory` tool, with `Unknown MCP tool "<tool>".`, matching the Remote relay section of product/specs/mcp-server.md. In the "MCP on the far side" section, change "The endpoint serves the same question tool a local harness sees" so it says the endpoint advertises the same tools as the local server but serves only `question`, and a `memory` call is relayed and refused locally with nothing stored on either host. Also qualify the sentence "so the local side reads exactly what the far-side harness sent" so it is clear it holds for `question` calls only. Do not change code or the behavior in this item. No test covers specification prose, so verify by reading the three passages against src/remote/mcp-relay.ts and the existing "refuses a relayed memory call by name" test in src/remote/mcp-relay.test.ts.
