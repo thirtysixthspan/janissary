@@ -153,9 +153,22 @@ describe('openMemoryStore', () => {
     expect(close).toHaveBeenCalledTimes(1);
   });
 
-  it('rolls back the schema and the creation time when the first open fails after creating the schema', () => {
+  it('rolls back the schema when the first open fails during schema creation', () => {
     schemaFailure.armed = true;
     expect(() => openMemoryStore(ID)).toThrow(schemaFailure.error);
+    const check = new DatabaseSync(memoryStorePath(ID));
+    expect(check.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
+    check.close();
+    expect(rows(open(), 'SELECT id FROM meta')).toHaveLength(1);
+  });
+
+  it('rolls back the schema when the first open fails recording the creation time', () => {
+    const failure = new Error('creation time failed');
+    const toISOString = vi.spyOn(Date.prototype, 'toISOString').mockImplementationOnce(() => {
+      throw failure;
+    });
+    expect(() => openMemoryStore(ID)).toThrow(failure);
+    expect(toISOString).toHaveBeenCalledTimes(1);
     const check = new DatabaseSync(memoryStorePath(ID));
     expect(check.prepare('SELECT name FROM sqlite_master').all()).toEqual([]);
     check.close();

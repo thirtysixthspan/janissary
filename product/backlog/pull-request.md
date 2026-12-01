@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the failed-first-open test prove that the creation-time row is part of the same all-or-nothing transaction as the schema, as its name and the spec claim.
-
-Existing Issue: The test named "rolls back the schema and the creation time when the first open fails after creating the schema" injects its failure inside the schema creation call, which runs before the creation-time row is inserted, so the insert never executes in the failing run and the test would still pass if the insert were moved outside the transaction, leaving the creation-time half of its name unproven. Severity: 3/10
-
-Existing Risk: 4/10 - A later change that commits the schema and then inserts the creation time separately would leave a store with a schema and no creation-time row after a crash or error between the two, which makes the store vanish from the memory list, and every test would stay green.
-
-Proposal Risk: 2/10 - The new failure has to be forced at the insert deterministically without depending on a SQLite error message, and a test that stubs a global such as the date constructor can leak into other tests if it is not restored, so it must restore in the existing afterEach.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "make the failed-first-open test cover the creation-time insert". In the memory store's test file (src/memory/store.test.ts), keep the existing schema-failure test as it is for the DDL case and add a second test that makes the creation-time insert itself fail after the schema statements have run, for example by spying on the date's ISO string method with vitest so it throws once when ensureSchema in src/memory/store.ts builds the insert argument, restored by the file's existing afterEach restore call. Assert that the open rethrows, that a fresh raw connection to the same file finds no entries in the schema catalog, and that a following open of the same id succeeds and holds exactly one meta row. Rename the existing test so its title says it covers a failure during schema creation, so each title matches what it proves. Do not change src/memory/store.ts; the existing open, close, and creation-time tests must keep passing untouched.
-
-
 * Reconcile the spec's unconditional statement that the memory directory and store files are owner-only with the opener, which sets those modes only when it creates them and leaves an existing looser directory or store file as it was.
 
 Existing Issue: The Store section of the agent memory spec says the directory and the store files are readable by their owner only, but the opener passes the owner-only modes only to the directory creation and to an exclusive file create whose EEXIST is swallowed, and a test pins that an existing directory at a looser mode and an existing store file keep their modes, so any store or directory created before the change stays readable by other local users while the spec claims otherwise. Severity: 4/10
