@@ -32,17 +32,23 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
   if (query.length > MAX_QUERY_LENGTH) return { error: 'query too long' };
   const tokens: MemoryToken[] = [];
   let index = 0;
+  let runStart = 0;
   while (index < query.length) {
     const char = query.charAt(index);
     if (SPACE.test(char)) {
       index += 1;
+      runStart = index;
     } else if (char === '"') {
       const close = query.indexOf('"', index + 1);
       if (close === -1) return { error: 'unbalanced quote' };
       const prefix = query.charAt(close + 1) === '*';
       const phrase = phraseToken(query.slice(index + 1, close), prefix);
-      if (phrase !== undefined) tokens.push(phrase);
+      if (phrase !== undefined) {
+        if (opensNegation(query, runStart, index)) tokens.push(NOT);
+        tokens.push(phrase);
+      }
       index = close + (prefix ? 2 : 1);
+      runStart = index;
     } else {
       const end = wordEnd(query, index);
       tokens.push(...runTokens(query.slice(index, end)));
@@ -50,6 +56,20 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
     }
   }
   return { tokens };
+}
+
+/**
+ * Reports whether the `-` directly before a quote opens its run, so it reads as `NOT` as it does before a word. The
+ * run starts at the query start, after whitespace, or after a quoted phrase, and only `(` may stand between its start
+ * and the `-`, because `runTokens` strips a leading `(` before `wordTokens` reads a minus.
+ */
+function opensNegation(query: string, runStart: number, quoteAt: number): boolean {
+  const minusAt = quoteAt - 1;
+  return (
+    minusAt >= runStart &&
+    query.charAt(minusAt) === '-' &&
+    query.slice(runStart, minusAt).replaceAll('(', '') === ''
+  );
 }
 
 function wordEnd(query: string, start: number): number {

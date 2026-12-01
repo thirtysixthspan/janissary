@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where a minus written directly before a quoted phrase is still searched as an inclusion, although a minus before a word now excludes it.
-
-Existing Issue: A minus written directly before a quoted phrase is dropped as punctuation, so `alpha -"beta"` translates to `"alpha" AND "beta"` and returns the rows holding `beta`, while the same minus before a word, as in `alpha -beta`, excludes those rows. Severity: 5/10
-
-Existing Risk: 5/10 - An agent that writes `-"term"` to drop a phrase gets back the rows it meant to remove, and the query raises no error that would reveal the inversion.
-
-Proposal Risk: 2/10 - A minus before a phrase then reads as `NOT`, the same as before a word, though a user who meant a literal hyphen directly before a quoted phrase loses that reading.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "read a minus written directly before a quoted phrase as NOT, as it already is before a word". In `src/memory/query-tokens.ts`, the quote branch of `tokenizeMemoryQuery` checks whether the character before the opening `"` is a `-` that starts a token, meaning the query's first character or a character after whitespace or `(`. When it does, it pushes the `NOT` operator token before the phrase token. A phrase dropped for holding no letter or number pushes neither token, so `alpha -"&"` still translates to `"alpha"`, matching how a lone `-` is dropped in `wordTokens`. Add to the `translates` table in `src/memory/query.test.ts` the row `alpha -"beta"` with output `"alpha" NOT "beta"` and the row `alpha -"&"` with output `"alpha"`. Add `-"beta"` to the refusals block as `dangling operator`. In the FTS5 case of that file, add a row check that `alpha -"beta"` returns the same rows as `alpha AND NOT beta`. Update the minus sentence in the query section of `product/specs/agent-memory.md` to name a quoted phrase as well as a word. Leave `alpha - "beta"` as an AND of its two terms, since a spaced minus is a lone `-` that is dropped.
-
-
 * Handle the functionality gap where an empty quoted phrase refuses the whole query while a blank phrase with no letter or digit is silently dropped.
 
 Existing Issue: The phrase branch of `tokenizeMemoryQuery` in `src/memory/query-tokens.ts` keeps `""` so that `phrase()` in `src/memory/query.ts` refuses the whole query, while `" "` is dropped, so `a ""` is refused as `empty query` but `a " "` translates to `"a"`, and the spec's sentence that a quoted phrase holding no letter or digit is dropped does not cover `""`. Severity: 2/10
