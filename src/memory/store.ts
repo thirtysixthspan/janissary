@@ -64,8 +64,9 @@ export function openMemoryStore(id: string): MemoryStoreHandle {
   return handle;
 }
 
-// Checkpoints the WAL into the main file before closing, so the file on disk is complete and no `-wal` or
-// `-shm` file remains.
+// Checkpoints the WAL into the main file before closing. When this is the last open connection to the store,
+// the file on disk is complete and no `-wal` or `-shm` file remains. While another connection is open the
+// checkpoint cannot truncate the log, so those files stay and belong to the store until the last one closes.
 export function closeMemoryStore(handle: MemoryStoreHandle): void {
   try {
     handle.database.exec('PRAGMA wal_checkpoint(TRUNCATE)');

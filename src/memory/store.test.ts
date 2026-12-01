@@ -200,6 +200,18 @@ describe('closeMemoryStore', () => {
     closeMemoryStore(handle);
     expect(readdirSync(path.dirname(memoryStorePath(ID)))).toEqual([`${ID}.sqlite`]);
   });
+
+  it('keeps the store readable through another open connection after one closes', () => {
+    const first = open();
+    const second = open();
+    insertRecord(first);
+    closeMemoryStore(second);
+    expect(rows(first, 'SELECT title FROM records')).toEqual([{ title: 't' }]);
+    closeMemoryStore(first);
+    const reopened = open();
+    expect(rows(reopened, 'SELECT title FROM records')).toEqual([{ title: 't' }]);
+    closeMemoryStore(reopened);
+  });
 });
 
 describe('readMemoryStoreCreated', () => {
