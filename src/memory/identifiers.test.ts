@@ -46,6 +46,10 @@ describe('splitIdentifiers', () => {
     expect(splitIdentifiers('漢字Handler')).toBe('漢字handler 漢字 handler');
   });
 
+  it('splits a capital that follows a titlecase letter', () => {
+    expect(splitIdentifiers('ǅHandler')).toBe('ǆhandler ǆ handler');
+  });
+
   it('keeps a leading digit run whole and splits it at a camelCase boundary', () => {
     expect(splitIdentifiers('404Handler')).toBe('404handler 404 handler');
   });
