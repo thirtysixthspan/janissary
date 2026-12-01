@@ -5,10 +5,12 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as RecordsModule from './records.js';
 import type * as StoreModule from './store.js';
-import { getMemory, recordMemory, removeMemory, updateMemory } from './actions.js';
+import { getMemory, recordMemory, removeMemory, runMemoryAction, updateMemory } from './actions.js';
 import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import { splitIdentifiers } from './identifiers.js';
+import { searchMemory } from './search.js';
 import { closeMemoryStore, openMemoryStore, runInTransaction } from './store.js';
+import { validateMemoryArgs, type MemoryRequest } from './validate.js';
 
 const hooks = vi.hoisted(() => ({
   afterGet: undefined as (() => void) | undefined,
@@ -287,5 +289,71 @@ describe('a failure while closing the store', () => {
     expect(() => update(1, { title: 'lost' })).toThrow('write failed');
     expect(stored(1).title).toBe('Old title');
     expect(stderr).toHaveBeenCalledWith(`Memory store ${ID} could not be closed: checkpoint failed\n`);
+  });
+
+  it('keeps the hits a search answers and reports the failure', () => {
+    record('findable');
+    const stderr = captureStderr();
+    hooks.closeFailure = checkpointFailure;
+    const result = searchMemory({ memory: ID, action: 'search', query: 'findable' });
+    expect(result.isError).toBe(false);
+    expect(JSON.parse(result.text)).toHaveLength(1);
+    expect(stderr).toHaveBeenCalledWith(`Memory store ${ID} could not be closed: checkpoint failed\n`);
+  });
+});
+
+describe('runMemoryAction', () => {
+  const OTHER_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
+
+  function seed(memory: string): void {
+    recordMemory({ memory, action: 'record', content: 'seeded content', title: 'Seed' });
+  }
+
+  const requests: Record<MemoryRequest['action'], (memory: string) => MemoryRequest> = {
+    record: (memory) => ({ memory, action: 'record', content: 'new content', title: 'New' }),
+    search: (memory) => ({ memory, action: 'search', query: 'seeded' }),
+    get: (memory) => ({ memory, action: 'get', id: 1 }),
+    update: (memory) => ({ memory, action: 'update', id: 1, title: 'Renamed' }),
+    remove: (memory) => ({ memory, action: 'remove', id: 1 }),
+  };
+
+  const direct = [
+    ['record', () => recordMemory({ memory: ID, action: 'record', content: 'new content', title: 'New' })],
+    ['search', () => searchMemory({ memory: ID, action: 'search', query: 'seeded' })],
+    ['get', () => getMemory({ memory: ID, action: 'get', id: 1 })],
+    ['update', () => updateMemory({ memory: ID, action: 'update', id: 1, title: 'Renamed' })],
+    ['remove', () => removeMemory({ memory: ID, action: 'remove', id: 1 })],
+  ] as const;
+
+  it.each(direct)('routes %s to its function and returns its result unchanged', (action, callDirectly) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(FIRST));
+    seed(ID);
+    seed(OTHER_ID);
+    const expected = callDirectly();
+    expect(runMemoryAction(requests[action](OTHER_ID))).toEqual(expected);
+  });
+
+  it('is never reached for a malformed store id, and no memory file appears', () => {
+    const checked = validateMemoryArgs({ memory: 'ABC', action: 'search', query: 'x' });
+    expect(checked).toEqual({ error: 'Invalid memory store id "ABC".' });
+    if (!('error' in checked)) runMemoryAction(checked);
+    expect(existsSync(path.join(projectDir, '.janissary', 'memory'))).toBe(false);
+  });
+
+  it.each([
+    ['record', '{"id":1}', false],
+    ['get', `No memory 1 in store ${ID}.`, true],
+    ['update', `No memory 1 in store ${ID}.`, true],
+    ['remove', `No memory 1 in store ${ID}.`, true],
+  ] as const)('creates the store on the first %s call for a well-formed id', (action, text, isError) => {
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
+    expect(runMemoryAction(requests[action](ID))).toEqual({ text, isError });
+    expect(existsSync(memoryStorePath(ID))).toBe(true);
+  });
+
+  it('creates the store on the first search call and returns []', () => {
+    expect(runMemoryAction(requests.search(ID))).toEqual({ text: '[]', isError: false });
+    expect(existsSync(memoryStorePath(ID))).toBe(true);
   });
 });

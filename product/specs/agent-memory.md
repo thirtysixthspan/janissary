@@ -47,3 +47,11 @@ Four actions work on one record at a time. Each opens the store named by the cal
 `remove` deletes the record along with its search index entry and answers `{"id":<n>}`.
 
 A `get`, `update`, or `remove` for a record number the store lacks answers `No memory <n> in store <store id>.` as an error and changes nothing. Any other failure, such as a store that cannot be opened, is reported as it happens, with no retry, and a write that fails leaves the record as it was. A failure to close the store after the work is not such a failure: it is reported on standard error and never replaces the action's result.
+
+## Search action
+
+`search` turns a query, written as described under Search queries, into a ranked list of hits. The list is compact JSON, best match first, and is `[]` when nothing matches. A search with no limit returns at most 10 hits, and a search with a limit from 1 to 50 returns at most that many. Each hit has the keys `id`, `title`, `refs`, `updated`, and `snippet`, in that order, and never the record's full content. The snippet is a short excerpt of the content, at most 32 tokens, with no highlight marks and `…` where text was cut. A word that appears in a title ranks above the same word in content. A search for `question args` finds a record that holds `validateQuestionArgs`, because identifiers are split into their parts for the index.
+
+A query that cannot be searched, including a missing or blank one, is refused as an error with `Invalid memory search: <problem>. Example: "exact phrase" OR prefix* AND NOT term`, where the problem is the name given under Search queries. A refused search opens no store and creates no file. A search for a well-formed store id with no store file creates the store, as every other action does, and returns `[]`. A search reads in a read transaction and changes nothing.
+
+Every one of the five actions goes through one entry point that routes a checked request to its action and returns that action's answer unchanged. A request with a malformed store id is refused by the request checks before it reaches that entry point, so no file is created for it.
