@@ -1,0 +1,84 @@
+import { existsSync, mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { memoryStorePath } from './directory.js';
+import { createMemorySchema, hasRecordsTable } from './schema.js';
+
+const BUSY_TIMEOUT_MS = 5000;
+
+export type MemoryStoreHandle = { database: DatabaseSync };
+
+// Runs `work` in one transaction: a write transaction takes the write lock up front, a read one does not.
+// Transactions do not nest, so `work` must not start one. A throw rolls everything back and is rethrown as is.
+export function runInTransaction<T>(handle: MemoryStoreHandle, write: boolean, work: () => T): T {
+  handle.database.exec(write ? 'BEGIN IMMEDIATE' : 'BEGIN');
+  try {
+    const result = work();
+    handle.database.exec('COMMIT');
+    return result;
+  } catch (error) {
+    try {
+      handle.database.exec('ROLLBACK');
+    } catch {
+      // The original error is the one worth reporting.
+    }
+    throw error;
+  }
+}
+
+function ensureSchema(handle: MemoryStoreHandle): void {
+  runInTransaction(handle, true, () => {
+    if (hasRecordsTable(handle.database)) return;
+    createMemorySchema(handle.database);
+    handle.database.prepare('INSERT INTO meta (id, created) VALUES (1, ?)').run(new Date().toISOString());
+  });
+}
+
+// Opens a store's file, creating its directory, journal mode, and schema when they are missing. The caller
+// closes the handle with `closeMemoryStore` in a `finally`; nothing caches a handle.
+// The busy timeout goes in the open options so it is set before any statement runs.
+export function openMemoryStore(id: string): MemoryStoreHandle {
+  const filePath = memoryStorePath(id);
+  mkdirSync(path.dirname(filePath), { recursive: true });
+  const handle: MemoryStoreHandle = { database: new DatabaseSync(filePath, { timeout: BUSY_TIMEOUT_MS }) };
+  try {
+    handle.database.exec('PRAGMA journal_mode=WAL');
+    ensureSchema(handle);
+  } catch (error) {
+    handle.database.close();
+    throw error;
+  }
+  return handle;
+}
+
+// Checkpoints the WAL into the main file before closing, so the file on disk is complete and no `-wal` or
+// `-shm` file remains.
+export function closeMemoryStore(handle: MemoryStoreHandle): void {
+  try {
+    handle.database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  } finally {
+    handle.database.close();
+  }
+}
+
+function readCreated(filePath: string): string | undefined {
+  const database = new DatabaseSync(filePath, { timeout: BUSY_TIMEOUT_MS });
+  try {
+    const row = database.prepare('SELECT created FROM meta').get();
+    return typeof row?.created === 'string' ? row.created : undefined;
+  } finally {
+    database.close();
+  }
+}
+
+// The creation time of an existing store file, read without creating a schema or changing the file.
+// A missing path is checked first because opening one creates an empty file. The connection is read-write
+// because a read-only one leaves `-wal` and `-shm` files behind. A file that is not a store gives `undefined`.
+export function readMemoryStoreCreated(filePath: string): string | undefined {
+  if (!existsSync(filePath)) return undefined;
+  try {
+    return readCreated(filePath);
+  } catch {
+    return undefined;
+  }
+}

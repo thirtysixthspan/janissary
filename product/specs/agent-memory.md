@@ -17,3 +17,13 @@ A word or quoted phrase with no letter or digit, such as `-`, `*`, `"&"`, or `""
 A query whose parentheses nest more than 100 groups deep is refused with `nested too deeply`. Such a query gets no partial result, and a shallower query is unaffected.
 
 A query longer than 1000 characters is refused with `query too long`, whatever its content. Such a query gets no partial result, and a query of up to 1000 characters is unaffected.
+
+## Store
+
+Each memory store is one SQLite file named `<store id>.sqlite` in `.janissary/memory/` under the project directory. A store id is a lowercase UUID, and an id that is not one is refused before any directory or file is created. The first call of any memory action on a well-formed id creates the directory and the file when they are missing, so a harness that never calls memory leaves no file.
+
+The store runs in WAL mode, and a connection waits up to 5000 ms for a lock held by another connection. The first open of a new file creates the schema and records the creation time in one transaction, so two first opens never both create it and a failed first open leaves no half-built schema. The schema holds the records, one row that stores the store's creation time as an ISO 8601 UTC string, and a full-text index over each record's title, content, references, and split identifiers. A title match counts for most, then references, then content, then identifiers.
+
+Every action opens its own connection, runs in a single transaction that commits when the action succeeds and rolls back when it fails, and closes the connection when it is done. Closing writes the log into the main file first, so a closed store is one complete file with no `-wal` or `-shm` file beside it. No connection outlives an action, so a store stays on disk after the tab that used it closes.
+
+Reading a store's creation time, as the `memory list` command does, never creates a file or a schema and never changes the store. A file that is not a store, or has no creation time, gives no time and is left out of the list.
