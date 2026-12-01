@@ -1,3 +1,24 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Resolve the technical debt of a state-directory spec that claims a memory store is removed as one unit, a claim its own ordered, stop-on-failure sentence contradicts.
+
+Existing Issue: The spec says a memory store's database and write-ahead and shared-memory files are removed as one unit, while the same paragraph and the reaper remove them one at a time in a fixed order and stop at the first failed removal, so a reader cannot tell whether a partial removal can happen. Severity: 3/10
+
+Existing Risk: 3/10 - A maintainer who takes "one unit" to mean atomic may parallelize or reorder the removals, which is the change that leaves a database removed while its write-ahead file survives, and nothing in the spec warns against it.
+
+Proposal Risk: 1/10 - The spec would state the fixed order and the stop on failure beside the claim, so the constraint is visible where a refactor would be judged, though the reaper's comments need the same correction to match.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "describe a memory store's removal as ordered and stop-on-failure rather than as one unit". In `product/specs/state-directory.md`, in the paragraph on memory store files under `.janissary/memory/`, replace the phrase "are removed as one unit, and only when" with wording that keeps the eligibility judgment for the store as a whole and states that its files are removed one at a time in a fixed order and that the first failed removal ends the sweep for that store; leave every other sentence of the paragraph as it is. In `src/memory/directory.ts`, the module header comment and the doc comment above `reapStore` both say the files are removed together; change those comments to the same ordered, stop-on-failure meaning and change no code. The existing cases in `src/memory/directory.test.ts` that pin the order and the stop must keep passing untouched, and no test change is needed. Verify by reading the revised paragraph against `reapStore` in `src/memory/directory.ts` and by running the diff-scoped checks.
+
+
+* Handle the failed-removal path's untested cases, covering a failed WAL or main-file removal, a failure that leaves other stores' sweeps running, and the later-launch retry the spec promises.
+
+Existing Issue: The failed-removal tests pin a single rejected removal, the shared-memory file of one store, so a failed WAL removal, a failed main-file removal, a second store swept after a failure, and the retry on a later sweep that the spec now promises are all unverified. Severity: 4/10
+
+Existing Risk: 4/10 - A refactor that moves the per-store catch outside the sweep loop would let one failed removal abort every later store, and one that caches the stores already swept would turn the promised retry into a permanent leak of a half-removed store, while every current test still passed.
+
+Proposal Risk: 2/10 - The per-store stop and the retry would be pinned by cases that fail on either regression, though a real permission failure can still only be approximated by the mocked removal.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "cover the failed-removal path's WAL, main-file, cross-store, and retry behavior with tests". In `src/memory/directory.test.ts`, add four cases inside the existing `describe('reapMemoryStores')` block after its current cases, leaving those cases byte-for-byte untouched, using the existing `rm` spy with `removals.rejectPath`, `makeFile`, and `loadDirectory`. Case one: reject the `.sqlite-wal` path of an old store; the recorded order is that path alone, all three files survive, and the call resolves. Case two: reject the main `.sqlite` path of an old store; the recorded order is the WAL path, the shared-memory path, then the main path, the first two files are gone, and the main file survives. Case three: in one directory, an old store whose shared-memory removal is rejected beside a second store whose files are all old; after the call every file of the second store is gone. The sweep visits stores in directory listing order, which this test does not control, so state in a comment that the case discriminates only when the failing store is listed first. Case four: reject the shared-memory path of an old store, call the reaper, clear `removals.rejectPath`, call it again; the second call removes the remaining shared-memory and main files. Expect all four to pass against `reapStore` in `src/memory/directory.ts` as it stands. If one fails, the guarantee the spec states is already broken, so fix `reapStore` with the smallest change that restores it and leave `STORE_FILE_EXTENSIONS` and the signature of `reapMemoryStores` unchanged. Verify with the diff-scoped server tests.
