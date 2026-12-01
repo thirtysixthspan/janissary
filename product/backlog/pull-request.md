@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the description's How to verify citation for the pick-value array shape so it names a test that pins that shape.
-
-Existing Issue: The Happy paths step 3 Expect line says a pick value comes back as a JSON array and cites the batch executor test "registers a batch on the resolved tab and returns compact JSON object text", whose batch holds only a choose item and an ask item, so the cited test does not show the pick shape. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer who runs the cited check sees only choose and ask values and cannot confirm the array shape the description promises for pick answers.
-
-Proposal Risk: 1/10 - The array shape is pinned by a formatting test in src/shared/question-choice.test.ts, so citing that test closes the gap and no behavior changes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2279 "re-point the How to verify pick-array citation to the test that pins the array shape". In the description's How to verify Happy paths step 3, keep the expectation and replace the executor-test citation with the question-choice formatting test in src/shared/question-choice.test.ts that asserts pick arrays stay intact in a compact JSON record, verifying that test's title by reading the file. Keep the executor test only for the choose and ask values it actually covers. Do not change any code or test.
-
-
 * Deliver the plan's advertised-schema promise by pinning the batch-use description sentence, which the MCP schema test currently checks only for being non-empty.
 
 Existing Issue: The advertised questions description is asserted only to be truthy in src/mcp/tools.test.ts, and the batch-use sentence that Requirement 44 of the plan names is pinned by no test, so the tool description could be reduced to any text and the suite would still pass. Severity: 3/10
