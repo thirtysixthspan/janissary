@@ -124,12 +124,11 @@ function wordToken(text: string): MemoryToken | undefined {
 }
 
 /**
- * Maps one quoted phrase to its token. The same rule as `wordToken` applies: a non-empty phrase with no Unicode
- * letter or number yields no token and is dropped, so `"&"` cannot empty an AND query. An empty `""` is kept so
- * `phrase()` still refuses it as `empty query`.
+ * Maps one quoted phrase to its token. The same rule as `wordToken` applies: a phrase with no Unicode letter or
+ * number, `""` included, yields no token and is dropped, so `"&"` and `""` cannot empty an AND query.
  */
 function phraseToken(text: string, prefix: boolean): MemoryToken | undefined {
-  if (text !== '' && !TERM_CHARACTER.test(text)) return undefined;
+  if (!TERM_CHARACTER.test(text)) return undefined;
   return { kind: 'phrase', text, prefix };
 }
 

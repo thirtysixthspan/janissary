@@ -16,6 +16,7 @@ describe('parseMemoryQuery translations', () => {
     ['"exact phrase"*', '"exact phrase"*'],
     ['"a"*b', '"a"* AND "b"'],
     ['alpha "&"', '"alpha"'],
+    ['alpha ""', '"alpha"'],
     ['a - b', '"a" AND "b"'],
     ['alpha - beta', '"alpha" AND "beta"'],
     ['alpha -beta', '"alpha" NOT "beta"'],
@@ -86,6 +87,7 @@ describe('parseMemoryQuery refusals', () => {
     }
     expect(parseMemoryQuery('(-)')).toEqual({ error: 'dangling operator' });
     expect(parseMemoryQuery('("&")')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('("")')).toEqual({ error: 'dangling operator' });
   });
 
   it('refuses a query nested past the depth limit instead of overflowing the stack', () => {

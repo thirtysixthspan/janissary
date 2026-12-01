@@ -88,7 +88,6 @@ function group(cursor: Cursor): string {
 }
 
 function phrase(text: string, prefix: boolean): string {
-  if (text.trim() === '') throw new QueryProblem('empty query');
   return prefix ? `${quote(text)}*` : quote(text);
 }
 

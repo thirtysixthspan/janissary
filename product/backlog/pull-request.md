@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where an empty quoted phrase refuses the whole query while a blank phrase with no letter or digit is silently dropped.
-
-Existing Issue: The phrase branch of `tokenizeMemoryQuery` in `src/memory/query-tokens.ts` keeps `""` so that `phrase()` in `src/memory/query.ts` refuses the whole query, while `" "` is dropped, so `a ""` is refused as `empty query` but `a " "` translates to `"a"`, and the spec's sentence that a quoted phrase holding no letter or digit is dropped does not cover `""`. Severity: 2/10
-
-Existing Risk: 3/10 - The two inputs take different paths, so a later change to either rule can make one of them search and the other fail, and no test pins the pair against each other.
-
-Proposal Risk: 1/10 - One rule then decides every phrase with no letter or digit, though a query whose only term is `""` still ends in `empty query` because no token is left.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "drop an empty quoted phrase as a blank one is dropped, so one rule covers every phrase with no letter or digit". In `src/memory/query-tokens.ts`, `phraseToken` drops every phrase whose text holds no `TERM_CHARACTER`, which removes its `text !== ''` exception and the doc comment sentence that describes it, and it calls the same predicate that `wordTokens` and `wordToken` use. In `src/memory/query.ts`, the `text.trim() === ''` check in `phrase()` then has no caller that can reach it, so remove that check and its `empty query` throw. Add `alpha ""` to the `translates` table in `src/memory/query.test.ts` with output `"alpha"`, and add `("")` to the refusals block beside `("&")` as `dangling operator`. Leave the existing `'""'` row of the `empty query` assertions unchanged, since a query with no tokens still refuses as `empty query`.
-
-
 * Correct the technical debt where the doc comment on the capital-splitting rule reads as excluding the caseless letters that the code now splits after.
 
 Existing Issue: The doc comment on `startsPart` in `src/memory/identifiers.ts` says a capital starts a part after "any letter that is not uppercase, lowercase or caseless such as Han", which a literal reader takes as excluding the lowercase and caseless letters that `isNotUpperLetter` includes, so the one comment describing the mixed-script rule states the opposite of the code to such a reader. Severity: 2/10
