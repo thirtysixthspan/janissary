@@ -22,9 +22,24 @@ describe('splitIdentifiers', () => {
     expect(splitIdentifiers('parseV2Frame')).toBe('parsev2frame parse v2 frame');
   });
 
-  it('reads an identifier run as ASCII letters, digits, and underscores', () => {
+  it('splits on punctuation and keeps a digit-led token whole', () => {
     expect(splitIdentifiers('src/mcp/handler.ts')).toBe('src mcp handler ts');
     expect(splitIdentifiers('2fa')).toBe('2fa');
+  });
+
+  it('reads accented and non-Latin letters as part of a run', () => {
+    expect(splitIdentifiers('café')).toBe('café');
+    expect(splitIdentifiers('naïve')).toBe('naïve');
+    expect(splitIdentifiers('Привет')).toBe('привет');
+    expect(splitIdentifiers('漢字')).toBe('漢字');
+  });
+
+  it('keeps a combining mark inside its run', () => {
+    expect(splitIdentifiers('café')).toBe('café');
+  });
+
+  it('splits a capital accented letter that follows a lowercase letter', () => {
+    expect(splitIdentifiers('ÉcoleNormale')).toBe('écolenormale école normale');
   });
 
   it('keeps a leading digit run whole and splits it at a camelCase boundary', () => {

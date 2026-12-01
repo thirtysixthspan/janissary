@@ -1,4 +1,7 @@
-const IDENTIFIER_RUN = /\d*[A-Za-z_]\w*/g;
+const IDENTIFIER_RUN = /\p{Nd}*[\p{L}_][\p{L}\p{M}\p{N}_]*/gu;
+const UPPER_LETTER = /\p{Lu}/u;
+const LOWER_LETTER = /\p{Ll}/u;
+const DECIMAL_DIGIT = /\p{Nd}/u;
 
 export function splitIdentifiers(text: string): string {
   const words = new Set<string>();
@@ -34,13 +37,13 @@ function startsPart(chars: string[], index: number): boolean {
 }
 
 function isUpper(char: string): boolean {
-  return char >= 'A' && char <= 'Z';
+  return UPPER_LETTER.test(char);
 }
 
 function isLower(char: string): boolean {
-  return char >= 'a' && char <= 'z';
+  return LOWER_LETTER.test(char);
 }
 
 function isDigit(char: string): boolean {
-  return char >= '0' && char <= '9';
+  return DECIMAL_DIGIT.test(char);
 }

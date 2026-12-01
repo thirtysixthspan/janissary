@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where identifiers containing non-ASCII letters are split into fragments or dropped by the identifier splitter.
-
-Existing Issue: The identifier run pattern reads only ASCII letters, digits, and underscores, so `café` is indexed as `caf`, `naïve` as `na` and `ve`, and a word written only in a non-Latin script yields the empty string, and the identifier test file pins the ASCII-only reading as intended. Severity: 4/10
-
-Existing Risk: 4/10 - Memories written in non-English languages, or naming identifiers with accented letters, become unfindable through the identifier channel, and nothing signals the loss because the function still returns a plausible-looking string.
-
-Proposal Risk: 2/10 - Unicode letters stay inside identifier runs, so recall stops depending on the script, though the camelCase boundary checks must still be verified for accented capitals and for scripts with no case at all.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "read Unicode letters as part of identifier runs in the identifier splitter". In `src/memory/identifiers.ts`, replace the ASCII-only run pattern with one built on Unicode property escapes and the `u` flag, such as `[\p{L}\p{N}_]`, keeping the leading-digit rule from the digit-led identifier entry in the same pattern, and switch `isUpper`, `isLower`, and `isDigit` to `\p{Lu}`, `\p{Ll}`, and `\p{Nd}` checks so `startsPart` still splits `ÉcoleNormale` at the capital. In `src/memory/identifiers.test.ts`, replace the test named for reading runs as ASCII letters, digits, and underscores with cases for `café` and a non-Latin word, each expecting the whole word and its lowercase form, and compute each expected string from the splitter's rules before writing it. The `validateQuestionArgs`, `snake_case_name`, `HTTPServer`, `handler Handler`, and empty-input cases must keep their outputs and pass unchanged.
-
-
 * Handle the security gap where a deeply nested memory query overflows the call stack and throws instead of returning a refusal.
 
 Existing Issue: The recursive parser has no nesting limit, so a query with thousands of open parentheses overflows the call stack, and `parseMemoryQuery` rethrows that `RangeError` rather than returning `{ error }`, breaking the refusal contract its test describes. Severity: 6/10
