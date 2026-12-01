@@ -1,0 +1,83 @@
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import { parseMemoryQuery } from './query.js';
+
+function translate(query: string): string {
+  const result = parseMemoryQuery(query);
+  if (!('match' in result)) throw new Error(result.error);
+  return result.match;
+}
+
+describe('parseMemoryQuery translations', () => {
+  it.each([
+    ['hello', '"hello"'],
+    ['"exact phrase"', '"exact phrase"'],
+    ['foo*', '"foo"*'],
+    ['*', '"*"'],
+    ['foo**', '"foo**"'],
+    ['a AND (b OR c)', '"a" AND ("b" OR "c")'],
+    ['a OR b AND c', '"a" OR "b" AND "c"'],
+    ['a b', '"a" AND "b"'],
+    ['and or not', '"and" AND "or" AND "not"'],
+    ['a OR b AND NOT c', '"a" OR "b" NOT "c"'],
+    ['a AND NOT b', '"a" NOT "b"'],
+    ['a NOT b', '"a" NOT "b"'],
+    ['"exact phrase" OR prefix* AND NOT term', '"exact phrase" OR "prefix"* NOT "term"'],
+    ['src/mcp/handler.ts', '"src/mcp/handler.ts"'],
+    ['foo()', '"foo()"'],
+    ['(foo())', '("foo()")'],
+    ['(a OR b)', '("a" OR "b")'],
+    ['(a b)', '("a" AND "b")'],
+  ])('translates %j', (query, expected) => {
+    expect(translate(query)).toBe(expected);
+  });
+
+  it('never emits a match for a refused query', () => {
+    for (const query of ['"unbalanced', 'AND "unclosed', '(a OR b', 'b)', '()', 'NOT term']) {
+      expect(parseMemoryQuery(query)).not.toHaveProperty('match');
+    }
+  });
+});
+
+describe('parseMemoryQuery refusals', () => {
+  it('reports an unclosed quote', () => {
+    expect(parseMemoryQuery('"unbalanced')).toEqual({ error: 'unbalanced quote' });
+    expect(parseMemoryQuery('AND "unclosed')).toEqual({ error: 'unbalanced quote' });
+  });
+
+  it('reports unbalanced parentheses', () => {
+    expect(parseMemoryQuery('(a OR b')).toEqual({ error: 'unbalanced parentheses' });
+    expect(parseMemoryQuery('b)')).toEqual({ error: 'unbalanced parentheses' });
+    expect(parseMemoryQuery(')')).toEqual({ error: 'unbalanced parentheses' });
+  });
+
+  it('reports a dangling operator or an empty group', () => {
+    expect(parseMemoryQuery('()')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('(NOT a)')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('AND b')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('a OR')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('NOT term')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('a OR NOT b')).toEqual({ error: 'dangling operator' });
+    expect(parseMemoryQuery('a AND NOT')).toEqual({ error: 'dangling operator' });
+  });
+
+  it('reports an empty query for a missing, blank, or empty phrase', () => {
+    expect(parseMemoryQuery(undefined)).toEqual({ error: 'empty query' });
+    expect(parseMemoryQuery('')).toEqual({ error: 'empty query' });
+    expect(parseMemoryQuery(' '.repeat(3))).toEqual({ error: 'empty query' });
+    expect(parseMemoryQuery('""')).toEqual({ error: 'empty query' });
+  });
+});
+
+describe('parseMemoryQuery against FTS5', () => {
+  it('runs representative translations without a syntax error', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE VIRTUAL TABLE docs USING fts5(body)');
+    db.exec("INSERT INTO docs(body) VALUES ('alpha beta'), ('src/mcp/handler.ts foo()'), ('prefix term')");
+    const statement = db.prepare('SELECT rowid FROM docs WHERE docs MATCH ?');
+    for (const query of ['src/mcp/handler.ts', 'foo*', 'a OR b AND NOT c', '"exact phrase" OR prefix* AND NOT term', 'foo()']) {
+      expect(() => statement.all(translate(query))).not.toThrow();
+    }
+    db.close();
+  });
+});
