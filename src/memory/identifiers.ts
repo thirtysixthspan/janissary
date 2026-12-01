@@ -1,4 +1,4 @@
-const IDENTIFIER_RUN = /[A-Za-z_]\w*/g;
+const IDENTIFIER_RUN = /\d*[A-Za-z_]\w*/g;
 
 export function splitIdentifiers(text: string): string {
   const words = new Set<string>();

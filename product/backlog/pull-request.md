@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the functionality gap where identifiers that begin with a digit lose their leading characters in the identifier splitter.
-
-Existing Issue: The identifier run pattern requires a letter or underscore first, so `2fa` is indexed as `fa` and `404Handler` loses its whole form, and the identifier test file pins the `2fa` result as intended. Severity: 3/10
-
-Existing Risk: 3/10 - A search for a digit-led term such as `2fa` finds nothing through the identifier channel, and the pinned expectation makes the truncation look deliberate to the next reader.
-
-Proposal Risk: 2/10 - Digit-led runs stay whole and split at their own boundaries, so the channel recalls them, though a purely numeric run such as `123` still produces nothing, as the `123 -- ()` case requires.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "keep identifiers that begin with a digit whole in the identifier splitter". In `src/memory/identifiers.ts`, the pattern `IDENTIFIER_RUN` is currently `/[A-Za-z_]\w*/g`; change it to allow a leading run of ASCII digits before the first letter or underscore, for example `/\d*[A-Za-z_]\w*/g`, so a run still has to contain a letter to match. `splitRun` and `startsPart` need no change for these runs, but verify by reading them that a digit prefix stays with the first part when a camelCase boundary follows it, so `404Handler` yields `404handler 404 handler`. In `src/memory/identifiers.test.ts`, change the `2fa` expectation from `fa` to `2fa` and add a `404Handler` case with that output. The `123 -- ()` case, the `parseV2Frame` case, and the `src/mcp/handler.ts` case must keep their current outputs and pass unchanged.
-
-
 * Handle the functionality gap where identifiers containing non-ASCII letters are split into fragments or dropped by the identifier splitter.
 
 Existing Issue: The identifier run pattern reads only ASCII letters, digits, and underscores, so `café` is indexed as `caf`, `naïve` as `na` and `ve`, and a word written only in a non-Latin script yields the empty string, and the identifier test file pins the ASCII-only reading as intended. Severity: 4/10

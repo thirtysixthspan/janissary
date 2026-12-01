@@ -24,7 +24,11 @@ describe('splitIdentifiers', () => {
 
   it('reads an identifier run as ASCII letters, digits, and underscores', () => {
     expect(splitIdentifiers('src/mcp/handler.ts')).toBe('src mcp handler ts');
-    expect(splitIdentifiers('2fa')).toBe('fa');
+    expect(splitIdentifiers('2fa')).toBe('2fa');
+  });
+
+  it('keeps a leading digit run whole and splits it at a camelCase boundary', () => {
+    expect(splitIdentifiers('404Handler')).toBe('404handler 404 handler');
   });
 
   it('keeps each word once, at its first appearance', () => {
