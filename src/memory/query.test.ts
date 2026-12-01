@@ -78,11 +78,24 @@ describe('parseMemoryQuery refusals', () => {
   });
 
   it('refuses a query nested past the depth limit instead of overflowing the stack', () => {
-    expect(parseMemoryQuery('('.repeat(5000) + 'a')).toEqual({ error: 'nested too deeply' });
+    expect(parseMemoryQuery('('.repeat(500) + 'a')).toEqual({ error: 'nested too deeply' });
   });
 
   it('still translates modest nesting within the depth limit', () => {
     expect(translate('((a OR b))')).toBe('(("a" OR "b"))');
+  });
+
+  it('refuses a query longer than the length limit before tokenizing it', () => {
+    expect(parseMemoryQuery('a'.repeat(1001))).toEqual({ error: 'query too long' });
+    expect(parseMemoryQuery(')'.repeat(50_000))).toEqual({ error: 'query too long' });
+  });
+
+  it('still translates a query of exactly the length limit', () => {
+    expect(translate('a'.repeat(1000))).toBe(`"${'a'.repeat(1000)}"`);
+  });
+
+  it('strips a long run of unmatched closing parentheses in one pass', () => {
+    expect(parseMemoryQuery(`a${')'.repeat(999)}`)).toEqual({ error: 'unbalanced parentheses' });
   });
 });
 

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the security gap where a long run of closing parentheses makes memory query tokenizing quadratic in the run's length.
-
-Existing Issue: The trailing-close loop in `runTokens` recounts `(` and `)` over the whole remaining run with array spreads on every pass, so a run of n closing parentheses costs on the order of n squared work, and `tokenizeMemoryQuery` applies no length bound before doing so. Severity: 5/10
-
-Existing Risk: 6/10 - A query of tens of thousands of closing parentheses holds the synchronous Node event loop for seconds, so one crafted search stalls every other request the server is handling.
-
-Proposal Risk: 2/10 - Tokenizing takes time linear in the query length and the length is capped, so a long query costs bounded time, though a legitimately long query is refused.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "make memory query tokenizing linear in query length and cap the query length". In `src/memory/query-tokens.ts`, `runTokens` strips trailing `)` in a loop that calls `countOf` on the shrinking string twice per pass; replace it with one count of `(` and `)` for the run and an index walk from the end that decrements a balance, so each character is visited once. Add a maximum query length checked at the top of `tokenizeMemoryQuery`, returning a new problem name that is added to the `TokenizeResult` error union and to `MemoryQueryProblem`, both in the same file. Add a case to `src/memory/query.test.ts` that feeds a run of several tens of thousands of `)` characters and asserts a refusal returned promptly, and keep the `b)`, `(foo())`, and `foo()` translations passing unchanged. The recursion on nested `(` is a separate defect with its own entry, so this change does not touch `group` in `src/memory/query.ts`.
-
-
 * Correct the technical debt where the FTS5 test in the memory query suite checks only that translations do not throw, leaving the boolean matching semantics unverified.
 
 Existing Issue: The `parseMemoryQuery against FTS5` case in `src/memory/query.test.ts` runs representative translations and asserts only that each call does not throw, so the AND, OR, and NOT precedence the translations encode is never checked against the rows FTS5 actually returns. Severity: 3/10

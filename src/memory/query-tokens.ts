@@ -3,7 +3,8 @@ export type MemoryQueryProblem =
   | 'unbalanced parentheses'
   | 'dangling operator'
   | 'empty query'
-  | 'nested too deeply';
+  | 'nested too deeply'
+  | 'query too long';
 
 const OPERATORS = ['AND', 'OR', 'NOT'] as const;
 
@@ -17,15 +18,17 @@ export type MemoryToken =
   | { kind: 'open' }
   | { kind: 'close' };
 
-export type TokenizeResult = { tokens: MemoryToken[] } | { error: 'unbalanced quote' };
+export type TokenizeResult = { tokens: MemoryToken[] } | { error: 'unbalanced quote' | 'query too long' };
 
 const OPEN: MemoryToken = { kind: 'open' };
 const CLOSE: MemoryToken = { kind: 'close' };
 const WORD_BREAK = /[\s"]/;
 const SPACE = /\s/;
 const TERM_CHARACTER = /[\p{L}\p{N}]/u;
+const MAX_QUERY_LENGTH = 1000;
 
 export function tokenizeMemoryQuery(query: string): TokenizeResult {
+  if (query.length > MAX_QUERY_LENGTH) return { error: 'query too long' };
   const tokens: MemoryToken[] = [];
   let index = 0;
   while (index < query.length) {
@@ -60,12 +63,14 @@ function runTokens(run: string): MemoryToken[] {
     opens += 1;
     rest = rest.slice(1);
   }
-  let closes = 0;
-  while (rest.endsWith(')') && countOf(rest, ')') > countOf(rest, '(')) {
-    closes += 1;
-    rest = rest.slice(0, -1);
+  let end = rest.length;
+  let balance = countOf(rest, ')') - countOf(rest, '(');
+  while (end > 0 && rest.charAt(end - 1) === ')' && balance > 0) {
+    end -= 1;
+    balance -= 1;
   }
-  const word = wordToken(rest);
+  const closes = rest.length - end;
+  const word = wordToken(rest.slice(0, end));
   return [...repeat(OPEN, opens), ...(word === undefined ? [] : [word]), ...repeat(CLOSE, closes)];
 }
 

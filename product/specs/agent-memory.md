@@ -11,3 +11,5 @@ A word that ends in `*` is a prefix. It finds a record holding a word that start
 A word with no letter or digit, such as `-` or `*`, is dropped from the query before the search runs. So `alpha - beta` searches for `alpha` and `beta`. A query with no word left after the drop is refused with `empty query`, the same refusal a blank query gets. A group whose only word was dropped is refused with `dangling operator`, the same as an empty group `()`.
 
 A query whose parentheses nest more than 100 groups deep is refused with `nested too deeply`. Such a query gets no partial result, and a shallower query is unaffected.
+
+A query longer than 1000 characters is refused with `query too long`, whatever its content. Such a query gets no partial result, and a query of up to 1000 characters is unaffected.
