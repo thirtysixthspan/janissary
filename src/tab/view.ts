@@ -237,7 +237,7 @@ function browserFlag(tab: Tab): string[] {
   return tab.harness?.browserRunning ? ['browserInUse'] : ['browser'];
 }
 
-// The metadata row's MCP flag. `mcpInUse` once the harness first calls the MCP server, left set for
+// The metadata row's MCP flag. `mcpInUse` once the harness first asks a question, left set for
 // the tab's life; otherwise it reports the launch: `tab.mcp` is set when the tab was launched with
 // MCP config. See the Metadata row in `product/specs/tabs.md`.
 function mcpFlag(tab: Tab): string[] {
