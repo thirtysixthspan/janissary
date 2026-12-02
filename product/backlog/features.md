@@ -2,7 +2,6 @@
 
 ## ready
 
-* reduce verbose logs (for example vitest, tsc, eslint) called from ai tasks dumping unnecessary content into context on every run by creating quite versions and setting these up as the default versions called bu ai agents but leaving the more verbose calls currently used for users and ci jobs. 
 
 ## development
 
