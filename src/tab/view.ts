@@ -209,6 +209,7 @@ function tabFlags(tab: Tab, provisioning: string[]): string[] {
     ...autoResumeFlag(tab),
     ...browserFlag(tab),
     ...mcpFlag(tab),
+    ...memoryFlag(tab),
   ];
 }
 
@@ -242,4 +243,11 @@ function browserFlag(tab: Tab): string[] {
 function mcpFlag(tab: Tab): string[] {
   if (!tab.mcp) return [];
   return tab.harness?.mcpUsed ? ['mcpInUse'] : ['mcp'];
+}
+
+// The metadata row's memory flag. `memory` for the tab's whole life when it was launched with a
+// memory store id; it reads only `tab.memory`, so it shows from the tab's first build and no memory
+// call changes it. See the Metadata row in `product/specs/tabs.md`.
+function memoryFlag(tab: Tab): string[] {
+  return tab.memory ? ['memory'] : [];
 }
