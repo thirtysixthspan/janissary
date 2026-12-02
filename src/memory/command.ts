@@ -2,6 +2,7 @@ import { commandExample } from '../acp/command-example.js';
 import { quotedWords } from '../command/quoted-words.js';
 import type { MemoryRunArgs } from './command-args.js';
 import { readOpenId, readRunArgs } from './command-args.js';
+import { AGENT_MEMORY_FORMS, memoryUsage, PEOPLE_MEMORY_FORMS } from './forms.js';
 
 export type ParsedMemoryCommand =
   | MemoryRunArgs
@@ -9,15 +10,7 @@ export type ParsedMemoryCommand =
   | { action: 'open'; memory: string }
   | { error: string };
 
-export const MEMORY_USAGE = [
-  'Usage: memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"',
-  '       memory search <memory-id> [--limit <n>] [--] "<query>"',
-  '       memory get <memory-id> <n>',
-  '       memory update <memory-id> <n> [--title <title>] [--content <text>] [--ref <ref>]... [--no-refs]',
-  '       memory remove <memory-id> <n>',
-  '       memory list',
-  '       memory open <memory-id>',
-].join('\n');
+export const MEMORY_USAGE = memoryUsage([...AGENT_MEMORY_FORMS, ...PEOPLE_MEMORY_FORMS]);
 
 const RUN_ACTIONS = new Set(['record', 'search', 'get', 'update', 'remove']);
 
@@ -43,28 +36,7 @@ export function isMemoryCommandLine(line: string): boolean {
   return /^memory\s+(record|search|get|update|remove|list)\b/i.test(line);
 }
 
-const MEMORY_FORMS = [
-  {
-    name: 'record',
-    syntax: 'memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"',
-    example: 'memory record <memory-id> --title "Build tool" --ref src/build.ts "The build uses esbuild."',
-  },
-  {
-    name: 'search',
-    syntax: 'memory search <memory-id> [--limit <n>] [--] "<query>"',
-    example: 'memory search <memory-id> --limit 5 "build tool"',
-  },
-  { name: 'get', syntax: 'memory get <memory-id> <n>', example: 'memory get <memory-id> 3' },
-  {
-    name: 'update',
-    syntax: 'memory update <memory-id> <n> [--title <title>] [--content <text>] [--ref <ref>]... [--no-refs]',
-    example: 'memory update <memory-id> 3 --content "The build uses Vite." --no-refs',
-  },
-  { name: 'remove', syntax: 'memory remove <memory-id> <n>', example: 'memory remove <memory-id> 3' },
-  { name: 'list', syntax: 'memory list', example: 'memory list' },
-];
-
-const ALL_MEMORY_COMMANDS = MEMORY_FORMS.map((form) => `memory ${form.name}`);
+const ALL_MEMORY_COMMANDS = AGENT_MEMORY_FORMS.map((form) => `memory ${form.name}`);
 
 function formNames(names: readonly string[]): string {
   if (names.length === 1) return `the form ${names[0]}`;
@@ -93,7 +65,7 @@ function memoryContentRule(allowed: readonly string[]): string[] {
 }
 
 export function memoryPrimer(allowed: readonly string[]): string {
-  const forms = MEMORY_FORMS.filter((form) => allowed.includes(`memory ${form.name}`));
+  const forms = AGENT_MEMORY_FORMS.filter((form) => allowed.includes(`memory ${form.name}`));
   return [
     'This host keeps a memory store that the agents in this session share. Use `memory` commands with',
     `${formNames(forms.map((form) => form.name))}. ${memoryIdPrimer(allowed)}`,
