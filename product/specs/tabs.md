@@ -169,7 +169,7 @@ tab launched with MCP config (harness tabs only), **Memory** (a brain icon), sho
 launched with memory and lit for the tab's whole life, and **recording** (a film icon), shown on every
 tab kind whose session is recorded — harness, ssh, and shell tabs, and no others (see
 `harness-recording.md` § The recording flag).
-They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
+They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
 icon shows a tooltip naming it ("Workspaced", "Auto-permitting", "Auto-resume" or "Auto-resuming",
 "E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). More flags of the
 same kind are expected in the future. The workspaced flag is drawn in the same green as the
