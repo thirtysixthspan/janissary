@@ -10,6 +10,8 @@ Agent memory is a store that the agents in one harness session share, and a sear
 
 One harness tab is one orchestration run. A harness launched with MCP config gets one store id in `JANISSARY_MEMORY`, and `--no-memory` opts out (see [[harness]]). The harness's native subagents inherit the parent's environment, so they reach the same store without any wiring. A context reset inside the harness keeps the store, because the environment does not change.
 
+In a trusted project using the standard Codex configuration, commands run by Codex can read `JANISSARY_MEMORY` when the harness has memory enabled. Running `janus init` with the updated release refreshes the standard configuration for an existing project.
+
 Every fresh launch mints a new id, so a new launch never reuses an earlier one. A store is not carried into a later run automatically: its file stays on disk until the retention sweep removes it (see [Retention](#retention)), and nothing hands its contents to the next launch. The `memory` tool and command never start or reset a run. A run begins when a harness tab launches.
 
 ## Store
