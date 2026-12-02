@@ -72,7 +72,7 @@ A word that ends in `*` is a prefix. It finds a record holding a word that start
 
 A word or quoted phrase with no letter or digit, such as `-`, `*`, `"&"`, or `""`, is dropped from the query before the search runs. So `alpha - beta` searches for `alpha` and `beta`, and `alpha "&"` or `alpha ""` searches for `alpha`. A query with no word or phrase left after the drop is refused with `empty query`, the same refusal a blank query gets. A group whose only word or phrase was dropped is refused with `dangling operator`, the same as an empty group `()`.
 
-A query whose parentheses nest more than 100 groups deep is refused with `nested too deeply`. Such a query gets no partial result, and a shallower query is unaffected.
+A query whose parentheses nest more than 100 groups deep is refused with `nested too deeply`. So is a query with a long run of negations, because the full-text engine cannot search a chain of them past a fixed depth. Each `NOT`, or minus that reads as `NOT`, in a run counts one, and so does each group, or run of negations, that encloses it, so more than 200 in all is refused, as in `alpha` followed by 201 `-b` terms or by a shorter run inside enough groups. A run ends at an `AND` or an `OR` that is not followed by `NOT`, and at a closing parenthesis, so negations in separate runs are counted separately. Such a query gets no partial result, and a shallower query is unaffected.
 
 A query longer than 1000 characters is refused with `query too long`, whatever its content. Such a query gets no partial result, and a query of up to 1000 characters is unaffected.
 

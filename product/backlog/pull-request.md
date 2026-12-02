@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Refuse a search query whose chain of negations would exceed the full-text engine's expression depth with the corrective refusal instead of a raw engine error.
-
-Existing Issue: The search query translator bounds nesting by parenthesized groups and by total length, but a flat run of negations such as `alpha -b -c -d` becomes a left-nested chain of `NOT` operators that costs only three characters each, so a query under the 1000-character cap can exceed the depth FTS5 allows for an expression tree and fail inside the search with a raw engine error instead of the `Invalid memory search` refusal the spec promises for every query that cannot be searched. Severity: 3/10
-
-Existing Risk: 3/10 - An agent or person that sends a long generated exclusion list gets an opaque engine message with no example of a valid query, and the failure signal the plan itself names for this feature, an engine error text in place of the corrective message, becomes reachable.
-
-Proposal Risk: 1/10 - The refusal reuses an existing problem name and limit style, and it misfires only if the budget is set so low that an ordinary query with a few exclusions is refused, which the boundary test at the accepted size would show.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "refuse a search query whose negation chain exceeds the FTS5 expression depth as nested too deeply". First confirm the gap in the FTS5-backed case of src/memory/query.test.ts by translating `alpha` followed by about 330 repetitions of ` -x`, which stays under the length cap, and passing the result to the existing `statement.all`; FTS5 limits an expression tree to a depth of 256, so the unmodified translator should make it throw `fts5 expression tree is too large`, and if it does not, drop the work. Then in `parseNot` in src/memory/query.ts, count the operands chained by `NOT` toward the same budget that `group` checks with `MAX_GROUP_DEPTH`, tracking group depth plus chain length so the combined depth of the emitted tree stays under the engine's limit with headroom, and throw the existing `nested too deeply` problem when the budget is passed; lower the group limit or add a separate constant if 100 nested groups plus a chain cannot stay under 256. Add tests beside the existing depth cases: the over-budget negation chain is refused as `nested too deeply` with no match, a chain at the accepted size translates and `statement.all` does not throw, and `((a OR b))` still translates. Update the depth paragraph under Search queries in product/specs/agent-memory.md to say the refusal also covers a long run of negations. The existing parser cases and the length-limit tests must keep passing untouched.
-
-
 * Add memory stores to the retention-setting and startup-sweep descriptions that still list only the older swept artifacts.
 
 Existing Issue: The `logRetentionInDays` row of the application-config spec and the startup sweep step of the CLI spec list the artifacts the launch sweep deletes and leave out memory stores, so the pages that describe the retention setting never say that it also deletes whole stores, judged as one unit across three files, or that a value of `0` removes every store from earlier runs. Severity: 3/10

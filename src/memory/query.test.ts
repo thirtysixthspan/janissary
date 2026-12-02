@@ -116,6 +116,37 @@ describe('parseMemoryQuery refusals', () => {
     expect(translate('((a OR b))')).toBe('(("a" OR "b"))');
   });
 
+  it('refuses a chain of negations past the expression depth, however it is written', () => {
+    const tooDeep = { error: 'nested too deeply' };
+    expect(parseMemoryQuery(`alpha${' -b'.repeat(201)}`)).toEqual(tooDeep);
+    expect(parseMemoryQuery(`alpha${' NOT b'.repeat(100)}${' -b'.repeat(101)}`)).toEqual(tooDeep);
+    expect(parseMemoryQuery(`alpha${' -b'.repeat(331)}`)).toEqual(tooDeep);
+  });
+
+  it('counts a chain of negations that explicit AND NOT continues as one chain', () => {
+    const segment = (negations: number) => `${' -b'.repeat(negations)} AND NOT b`;
+    expect(parseMemoryQuery(`alpha${segment(66)}${segment(66)}${segment(66)}`)).toEqual({ error: 'nested too deeply' });
+    expect(translate(`alpha${segment(66)}${segment(66)}${segment(65)}`)).toContain(' NOT "b"');
+    expect(translate(`alpha${' AND NOT b'.repeat(45)} AND c${' AND NOT d'.repeat(45)}`)).toContain(' AND "c" NOT "d"');
+  });
+
+  it('counts the nesting of groups toward the same depth as a chain of negations', () => {
+    const query = (negations: number) => `${'('.repeat(10)}alpha${' -b'.repeat(negations)}${')'.repeat(10)}`;
+    expect(parseMemoryQuery(query(191))).toEqual({ error: 'nested too deeply' });
+    expect(translate(query(190))).toContain(' NOT "b"');
+  });
+
+  it('counts a chain of negations inside a group on top of the chain that holds the group', () => {
+    expect(parseMemoryQuery(`alpha${' -b'.repeat(100)} -(c${' -d'.repeat(101)})`)).toEqual({
+      error: 'nested too deeply',
+    });
+    expect(translate(`alpha${' -b'.repeat(100)} -(c${' -d'.repeat(98)})`)).toContain(' NOT ("c" NOT "d"');
+  });
+
+  it('counts separate chains of negations separately', () => {
+    expect(translate('(a -b -c -d) '.repeat(70))).toContain('("a" NOT "b" NOT "c" NOT "d") AND');
+  });
+
   it('refuses a query longer than the length limit before tokenizing it', () => {
     expect(parseMemoryQuery('a'.repeat(1001))).toEqual({ error: 'query too long' });
     expect(parseMemoryQuery(')'.repeat(50_000))).toEqual({ error: 'query too long' });
@@ -157,6 +188,22 @@ describe('parseMemoryQuery against FTS5', () => {
     expect(rowids(translate('alpha -("beta")'))).toEqual(rowids(translate('alpha AND NOT beta')));
     expect(rowids(translate('alpha -("beta" OR "gamma")'))).toEqual([6]);
     expect(rowids(translate('alpha --("beta")'))).toEqual(rowids(translate('alpha AND NOT beta')));
+    db.close();
+  });
+
+  it('searches the longest chain of negations the depth limit accepts and refuses the next one', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('CREATE VIRTUAL TABLE docs USING fts5(body)');
+    db.exec("INSERT INTO docs(body) VALUES ('alpha beta'), ('alpha gamma'), ('alpha')");
+    const statement = db.prepare('SELECT rowid FROM docs WHERE docs MATCH ? ORDER BY rowid');
+    const chain = (negations: number) => `alpha${' -x'.repeat(negations)}`;
+    expect(statement.all(translate(chain(200))).map((row) => row.rowid)).toEqual([1, 2, 3]);
+    expect(statement.all(translate(`${chain(199)} -beta`)).map((row) => row.rowid)).toEqual([2, 3]);
+    expect(() => statement.all(translate(`${'('.repeat(10)}${chain(190)}${')'.repeat(10)}`))).not.toThrow();
+    expect(() => statement.all(translate('(a -b -c -d) '.repeat(70)))).not.toThrow();
+    const segment = (negations: number) => `${' -x'.repeat(negations)} AND NOT x`;
+    expect(() => statement.all(translate(`alpha${segment(66)}${segment(66)}${segment(65)}`))).not.toThrow();
+    expect(parseMemoryQuery(chain(201))).toEqual({ error: 'nested too deeply' });
     db.close();
   });
 });

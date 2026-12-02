@@ -2,11 +2,13 @@ import { type MemoryOperator, type MemoryQueryProblem, type MemoryToken, tokeniz
 
 export type MemoryQueryResult = { match: string } | { error: MemoryQueryProblem };
 
-type Cursor = { tokens: MemoryToken[]; index: number; depth: number };
+type Cursor = { tokens: MemoryToken[]; index: number; depth: number; chain: number; tail: number };
 
 const OPERAND_KINDS = new Set<MemoryToken['kind']>(['word', 'prefix', 'phrase', 'open']);
 
 const MAX_GROUP_DEPTH = 100;
+
+const MAX_EXPRESSION_DEPTH = 200;
 
 class QueryProblem extends Error {
   readonly problem: MemoryQueryProblem;
@@ -22,7 +24,7 @@ export function parseMemoryQuery(query: string | undefined): MemoryQueryResult {
   const tokenized = tokenizeMemoryQuery(query);
   if ('error' in tokenized) return tokenized;
   if (tokenized.tokens.length === 0) return { error: 'empty query' };
-  const cursor: Cursor = { tokens: tokenized.tokens, index: 0, depth: 0 };
+  const cursor: Cursor = { tokens: tokenized.tokens, index: 0, depth: 0, chain: 0, tail: 0 };
   try {
     const match = parseOr(cursor);
     return cursor.index < cursor.tokens.length ? { error: 'unbalanced parentheses' } : { match };
@@ -47,17 +49,26 @@ function parseAnd(cursor: Cursor): string {
     const explicit = isOperator(peek(cursor), 'AND');
     if (explicit) cursor.index += 1;
     text =
-      explicit && isOperator(peek(cursor), 'NOT') ? parseNot(cursor, text) : `${text} AND ${parseNot(cursor)}`;
+      explicit && isOperator(peek(cursor), 'NOT')
+        ? parseNot(cursor, text, cursor.tail)
+        : `${text} AND ${parseNot(cursor)}`;
   }
   return text;
 }
 
-function parseNot(cursor: Cursor, left?: string): string {
+function parseNot(cursor: Cursor, left?: string, carried = 0): string {
   let text = left ?? parsePrimary(cursor);
+  let chained = carried;
+  cursor.chain += carried;
   while (isOperator(peek(cursor), 'NOT')) {
     cursor.index += 1;
+    chained += 1;
+    cursor.chain += 1;
+    if (cursor.depth + cursor.chain > MAX_EXPRESSION_DEPTH) throw new QueryProblem('nested too deeply');
     text += ` NOT ${parsePrimary(cursor)}`;
   }
+  cursor.chain -= chained;
+  cursor.tail = chained;
   return text;
 }
 
