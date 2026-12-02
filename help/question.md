@@ -35,7 +35,9 @@ An agent uses these commands from a final fenced block whose info string is `jan
 
 **MCP tool**
 
-A harness calls `question` through the [local MCP server](/user-documentation/advanced-agents/mcp-server) instead of typing the command. Supply `tab` as your own harness tab label from the `JANISSARY_TAB` environment variable, so the question opens on your tab on the first call. `tools/list` advertises `kind` as `ask`, `approve`, `choose`, or `pick`, describes every field, and includes one worked call per kind:
+A harness calls `question` through the [local MCP server](/user-documentation/advanced-agents/mcp-server) instead of typing the command. Supply `tab` as your own harness tab label from the `JANISSARY_TAB` environment variable, so the question opens on your tab on the first call. Codex can read the label with `printenv JANISSARY_TAB` when the project uses the Codex configuration installed by `janus init`.
+
+`tools/list` advertises `kind` as `ask`, `approve`, `choose`, or `pick`, describes every field, and includes one worked call per kind:
 
 ```json
 {"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}

@@ -56,7 +56,7 @@ describe('scaffoldProject', () => {
     expect(config).toContain('GITHUB_TOKEN = "include"');
   });
 
-  it.each(['new', 'existing'])('includes spawn paths and shared memory in %s Codex shell configuration', (state) => {
+  it.each(['new', 'existing'])('includes spawn paths, shared memory, and tab labels in %s Codex shell configuration', (state) => {
     const configPath = path.join(projectDir, '.codex', 'config.toml');
     if (state === 'existing') {
       mkdirSync(path.dirname(configPath), { recursive: true });
@@ -68,7 +68,7 @@ describe('scaffoldProject', () => {
     const config = readFileSync(configPath, 'utf8');
     const filters = config.split('[shell_environment_policy.filters]', 2)[1].split('[features]', 1)[0];
     const filterLines = filters.split('\n');
-    for (const variable of ['janissary', 'root', 'workspace', 'JANISSARY_MEMORY']) {
+    for (const variable of ['janissary', 'root', 'workspace', 'JANISSARY_MEMORY', 'JANISSARY_TAB']) {
       expect(filterLines).toContain(`${variable} = "include"`);
     }
   });

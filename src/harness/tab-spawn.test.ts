@@ -231,6 +231,21 @@ describe('MCP variables in the effective harness PTY environment', () => {
     }
   });
 
+  it.each([false, true])('passes the Codex tab label to the PTY with MCP enabled=%s', (enabled) => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const terminals = new PseudoterminalManager(managers);
+    managers.pty = terminals;
+    try {
+      const label = 'codex-fixture-tab';
+      const command = `harness codex --no-workspace --no-browser as ${label}${enabled ? '' : ' --no-mcp'}`;
+      expect(new HarnessManager(managers).run(command)).toBeUndefined();
+      expectMcpEnvironment(enabled ? MCP : undefined, label);
+    } finally {
+      terminals.dispose();
+    }
+  });
+
   it.each([false, true])('uses the far-side launch decision with MCP enabled=%s', async (enabled) => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'remote-claude');
     try {

@@ -88,6 +88,8 @@ MCP injection is on by default, so a harness launched with the server running ge
 
 The harness lists the server as `janissary` and receives `JANISSARY_TAB` with its own tab label, `JANISSARY_MCP_URL` with the server URL, and `JANISSARY_MCP_TOKEN` with the bearer token. The token comes from the environment, never from the command line, so it stays out of the process list. The question tool gets a week to wait, which keeps a call in the foreground while you answer.
 
+In a Codex harness, run `printenv JANISSARY_TAB` through the shell tool to get the label. If an older project configuration filters out that variable, run `janus init` to refresh the shipped configuration, then start a new Codex harness.
+
 In the **New harness** dialog, **MCP server** is checked by default and turns unavailable when **Offline** is checked.
 
 A harness tab with MCP configured shows a flag in its [metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). It reads `MCP server` until the harness first calls the server, then turns green with the tooltip `MCP server in use`.
