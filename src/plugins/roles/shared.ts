@@ -29,6 +29,12 @@ export const NATIVE_ACP_COMMANDS = [
   'roles list',
   'subagent',
   'tab',
+  'memory record',
+  'memory search',
+  'memory get',
+  'memory update',
+  'memory remove',
+  'memory list',
   'notify',
 ] as const;
 

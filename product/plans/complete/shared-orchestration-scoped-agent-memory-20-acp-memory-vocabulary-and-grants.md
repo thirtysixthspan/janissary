@@ -91,7 +91,7 @@ Every step names `$janissary/scripts/run.mjs check-diff` as its build command an
    - `help/tell.md:26` changes "twenty-eight of the twenty-nine" to "thirty-four of the thirty-five" and lists the six memory commands with the others.
    - `product/specs/roles.md:70` to `:72` names the three ask reads and the six tell memory commands, and counts ask as twenty-four and tell as thirty-four. The line at `:121` changes "twenty-nine" to "thirty-five".
    - `product/specs/acp.md:107` lists the memory entry after `notify` and before the database entry. `:164` and `:298` take the new counts.
-   - `product/specs/application-commands.md` has no count to change. It gains a sentence beside its native-row paragraphs (lines 9 to 17) that says the six `memory` rows have the parent `memory` and their own Enabled and Agent access settings, and that `memory open` has no native row.
+   - `product/specs/application-commands.md` changes its "twenty-nine commands" sentence to "thirty-five" (the plan missed that count when written). It also gains a sentence beside its native-row paragraphs (lines 9 to 17) that says the six `memory` rows have the parent `memory` and their own Enabled and Agent access settings, and that `memory open` has no native row.
 
 ## UI design
 
@@ -114,11 +114,14 @@ Every step names `$janissary/scripts/run.mjs check-diff` as its build command an
   - A new case: a `memory record` block with no content is still owned, so the command answers it with usage text (Requirement 10).
   - A new case: a `memory open` block and a `memory bogus` block are each a mistake (Requirement 13).
   - A new case in the `gateCommand` block, modeled on the role-refusal test at `src/acp/tool-table.test.ts:230`: a snapshot granting only `memory search` refuses a `memory record` line with `Command not allowed for role "ask": memory record.` (Requirement 12).
+  - "runs the file and web entries on the workspace and the others on the caller side" gains one more `'caller'` for the memory entry, between the `notify` and database entries. The full-grant table now has nine entries.
   - "keeps the database entry last when it is included" passes unchanged (Preserved behavior 3).
+- `src/acp/ask-role.test.ts`: the literal `ASK_COMMANDS` and `TELL_COMMANDS` lists at the top of the file gain the same memory grants, in the same positions, as the default roles. The file was missed when the plan was written; its `readRoleSettings` and `knownRoleSettings` cases compare the built-in `ask` and `tell` grants to these lists, so they fail until the lists match.
 - `src/plugins/roles/roles-file.test.ts`:
   - "creates eight default roles with the exact ask, tell, and user-interface entries and grants" gains the memory grants in its literal `ask` and `tell` lists, and its counts change to 24, 34, and 35 (Requirements 5, 6, and 14). The same change updates the count assertions at lines 102, 103, 108, 128, and 130 of that file.
   - Preserved behavior 5 is pinned by the existing "leaves a saved ask and tell role with older default grants untouched on disk", which needs no edit.
 - No edit needed: `src/plugins/commands/domains.test.ts` "accepts every declared kind, native tool, and source" loops over `APPLICATION_COMMAND_NATIVE_TOOLS`, so `memory` is covered once it is added (Requirement 4). `src/application-commands.test.ts:148` derives its count from `NATIVE_ACP_COMMANDS.length`.
+- `web/src/plugins/roles/RolesTab.test.tsx`: the `hides Add command when all native commands are present` case asserts `NATIVE_ACP_COMMANDS` has length 29 and changes to 35, and the `offers subagent in appended vocabulary order` case expects `tab` at `length - 2` and `subagent` at `length - 3`, which become `length - 8` and `length - 9` because the six memory names now sit between them and `notify`. The file was missed when the plan was written; the web tests it belongs to run with the web project, not with the server tests the plan names.
 - Requirement 15 changes documentation only and gets no test.
 
 ## Out of scope

@@ -47,7 +47,7 @@ export const DEFAULT_ROLES: readonly Role[] = [
       'question ask', 'question approve', 'question choose', 'question pick', 'question batch', 'file read', 'file glob', 'file grep',
       'file list', 'file stat', 'file exists', 'file head', 'file tail',
       'web search', 'web fetch',
-      'roles list', 'notify',
+      'roles list', 'memory search', 'memory get', 'memory list', 'notify',
     ],
   },
   {
@@ -64,7 +64,7 @@ export const DEFAULT_ROLES: readonly Role[] = [
       'file glob', 'file grep', 'file write', 'file edit', 'file patch',
       'file list', 'file stat', 'file exists', 'file head', 'file tail',
       'web search', 'web fetch',
-      'roles list', 'subagent', 'notify',
+      'roles list', 'subagent', 'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'notify',
     ],
   },
   {
