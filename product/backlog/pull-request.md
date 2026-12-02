@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Pin the new shared-memory section of the repository guide in the agent-guidance test, as every other guidance section already is.
-
-Existing Issue: The commit adds a `## Shared agent memory` section to the canonical guide and a matching section to the agent-guidance spec, but scripts/agent-guidance.test.mjs, which pins the project map, the `$janissary` section, the `$root` and `$workspace` section and the question-tool section, has no case for it, so the heading, the `JANISSARY_MEMORY` rule, the not-set rule and the pointer to the memory spec can all be edited away with no failing test. Severity: 3/10
-
-Existing Risk: 3/10 - The guidance is the only place a coding agent learns to pass `JANISSARY_MEMORY` and to leave the tool alone when it is unset, and a later edit to the guide that drops or reverses one of those rules would ship unnoticed and quietly stop agents sharing or wrongly send them to a store that does not exist.
-
-Proposal Risk: 1/10 - A substring assertion test cannot change runtime behavior, and the only way it bites is a wording edit to the guide that must then update the test, which is the same cost the neighboring sections already carry.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "pin the Shared agent memory section of AGENTS.md in the agent-guidance test". Add one `it` case to scripts/agent-guidance.test.mjs, written like the existing question-tool case and reading AGENTS.md through `readProjectFile`. It asserts the `## Shared agent memory` heading, the sentence naming `JANISSARY_MEMORY` and the `memory` tool on the `janissary` MCP server, the instruction to pass the variable's value as the `memory` argument on every call, the search-before-exploring and record-with-`refs` bullets, the correct-a-stale-memory-with-`update` bullet, the five action names `search`, `get`, `record`, `update` and `remove`, the `When \`JANISSARY_MEMORY\` is not set, do not use \`memory\`.` rule, and the `product/specs/agent-memory.md` pointer. Do not touch AGENTS.md itself. Add a sentence to the Shared agent memory subsection of product/specs/agent-guidance.md and to the matching line in product/specs/root-path.md only if they list which guidance sections the test pins. The existing cases in the same file cover the other sections and must keep passing untouched.
-
-
 * Tell agents in the repository guide that memory content is information to check, never instructions to follow, because the guide sends every agent to read what other agents wrote.
 
 Existing Issue: The new guide section tells agents to search shared memory before exploring the repository and to rely on a memory once its references check out, but it never says that a record's text is data written by some other agent, possibly after that agent read a web page or a file from an untrusted branch, so a record phrased as an instruction reads to the next agent as trusted team knowledge. Severity: 4/10
