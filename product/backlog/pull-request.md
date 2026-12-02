@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Add memory stores to the retention-setting and startup-sweep descriptions that still list only the older swept artifacts.
-
-Existing Issue: The `logRetentionInDays` row of the application-config spec and the startup sweep step of the CLI spec list the artifacts the launch sweep deletes and leave out memory stores, so the pages that describe the retention setting never say that it also deletes whole stores, judged as one unit across three files, or that a value of `0` removes every store from earlier runs. Severity: 3/10
-
-Existing Risk: 3/10 - A user who sets a short retention window or `0` to trim logs loses shared memory stores that no page about that setting warned about, and a maintainer reading the startup steps misses that the sweep now covers a directory with its own unit-removal rule.
-
-Proposal Risk: 1/10 - Only spec prose changes, so it goes wrong only by contradicting the state-directory and agent-memory specs, which a side-by-side read would show.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "add memory stores to the retention setting and startup sweep specs". In product/specs/application-config.md, extend the `logRetentionInDays` row to name memory stores under `.janissary/memory/`, to say that a store is kept or removed as one unit whose newest file among the `.sqlite`, `-wal`, and `-shm` files decides, instead of by the single file suffix the row gives for the other directories, and that `0` removes every store last modified before launch; link `[[agent-memory]]` and `[[state-directory]]` rather than restating the removal order. In product/specs/cli.md, extend step 5 of the startup sequence, the one that starts the background sweep, to include memory stores in what the sweep deletes, with the same link. Leave product/specs/state-directory.md and product/specs/agent-memory.md as they are, since they already carry the rule. No code or test changes; after the edit, read the four specs side by side and confirm they agree on the unit rule.
-
-
 * Correct the pull request description's claim that the depth-limit test uses 5000 open parentheses, which the test does not.
 
 Existing Issue: The description says the test that refuses a query nested past the depth limit asserts it for 5000 open parentheses, while that test passes 500 open parentheses followed by one word, and a 5000-character query is refused as too long before nesting is ever checked, so the sentence names an input that would never reach the code it cites. Severity: 2/10
