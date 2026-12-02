@@ -69,6 +69,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For approve, options is a list of strings and the answer is the chosen label.',
       'For choose, options is a list of {label, description?} objects, defaultOption names one of those labels exactly, and the answer is the chosen label or typed text.',
       'For pick, options uses the same objects, defaultOptions lists labels to preselect, max is a whole number capping how many can be checked, and the answer is compact JSON such as ["Intro","Conclusion"] or typed plain text.',
+      'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
       'Cancel in the panel returns Question cancelled.',
       'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),

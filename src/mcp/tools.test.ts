@@ -149,6 +149,12 @@ describe('question tool contract', () => {
     expect(TOOLS[0]?.description).toContain('Question cancelled.');
   });
 
+  it('tells callers not to duplicate the built-in custom answer option', () => {
+    expect(TOOLS[0]?.description).toContain(
+      'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
+    );
+  });
+
   it.each(EXAMPLES)('accepts a documented example through the advertised schema', (example) => {
     expect(() => questionInputSchema.parse(JSON.parse(example) as Record<string, unknown>)).not.toThrow();
   });
