@@ -56,6 +56,8 @@ Add `scripts/quiet-npm.test.mjs`. Drive the module with a stub `npm` on `PATH` t
 
 Every alias points at a script that exists in `package.json` at this commit, and no later subplan is required for these aliases to run: the shared runner comes from `reduce-verbose-logs-from-ai-tasks-1-check-process-runner.md`, which lands first. Build and verify with `$janissary/scripts/run.mjs check-diff`.
 
+Update `product/specs/testing.md`'s "Retained check logs" section with the standalone quiet-alias status-line contract. Build-a-feature Step 5 requires the functional spec to describe the new user-visible behavior, and this is the spec that already owns retained check logs.
+
 ## UI design
 
 1. A quiet alias prints one status line on stdout and nothing else on success; on failure it adds ` · log: <path>` pointing at the retained file, in a unique subdirectory under `temp/quiet-checks/`.
