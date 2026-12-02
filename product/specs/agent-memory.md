@@ -79,6 +79,12 @@ Over MCP, the schema refuses a missing or non-string `memory`, and a value of th
 
 Every one of the five actions goes through one entry point that routes a checked request to its action and returns that action's answer unchanged. A request with a malformed store id is refused by the request checks before it reaches that entry point, so no file is created for it.
 
+## Command
+
+The `memory` command runs the same five actions in any tab: `memory record`, `memory search`, `memory get`, `memory update`, and `memory remove`. Each takes the store id first. `record` and `search` take their content or query as the last word, `--title`, `--ref`, and `--limit` take a value, and a bare `--` before the content or query makes it read as text even when it starts with two hyphens. The command checks its request with the same checks as the tool and prints the same compact JSON, or the same refusal text, that the tool returns, so a person reads what an agent gets. The text lands in the tab's transcript as ordinary command output, and a line an agent sends goes back to that agent.
+
+A line belongs to the command when its first word is `memory` in any letter case. A bare `memory`, a line that does not fit a form, and, until their behavior lands, `memory list` and `memory open` print the seven-line usage text. The command always acts on the local project's `.janissary/memory/` and never reads a remote host's store.
+
 ## Remote
 
 A harness launched on a remote host keeps its memory store on that host, in the remote project's `.janissary/memory/`, never on the local machine. The remote host mints the store id when it starts the harness, and only when the spawn request carries both MCP and memory. A request with memory and without MCP starts no endpoint and mints no id, and the harness gets no `JANISSARY_MEMORY`.
