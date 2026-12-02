@@ -1,11 +1,13 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import { runMemoryAction } from '../memory/actions.js';
 import { MEMORY_USAGE } from '../memory/command.js';
 import { initMemoryDirectory, memoryStorePath } from '../memory/directory.js';
+import { closeMemoryStore, openMemoryStore } from '../memory/store.js';
 import { COMMAND_FORMS } from './forms.js';
 import { coreCommands, findCommand } from './index.js';
 import { command } from './memory.js';
@@ -100,8 +102,95 @@ describe('memory command usage', () => {
     expect(MEMORY_USAGE.split('\n')).toHaveLength(7);
   });
 
-  it.each(['memory list', `memory open ${STORE}`])('prints the usage text for %s until list and open land', (input) => {
+  it.each(['memory open', `memory open ${STORE} extra`])('prints the usage text for %s', (input) => {
     expect(printed(input)).toBe(MEMORY_USAGE);
+  });
+});
+
+function makeStore(id: string, created: string): void {
+  const handle = openMemoryStore(id);
+  handle.database.prepare('UPDATE meta SET created = ?').run(created);
+  closeMemoryStore(handle);
+}
+
+describe('memory list', () => {
+  it('prints this project\'s stores newest first, one line each', () => {
+    makeStore(STORE, '2026-11-29T10:00:00.000Z');
+    makeStore(OTHER_STORE, '2026-12-01T10:00:00.000Z');
+    const lines = printed('memory list').split('\n');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toMatch(new RegExp(String.raw`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d {2}${OTHER_STORE}$`));
+    expect(lines[1]).toMatch(new RegExp(String.raw`^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d {2}${STORE}$`));
+  });
+
+  it('prints No memory stores. when there are none', () => {
+    expect(printed('memory list')).toBe('No memory stores.');
+  });
+
+  it('leaves out a file without a meta table and leaves no -wal or -shm file', () => {
+    makeStore(STORE, '2026-11-29T10:00:00.000Z');
+    const damaged = new DatabaseSync(memoryStorePath(OTHER_STORE));
+    damaged.exec('CREATE TABLE records (id INTEGER)');
+    damaged.close();
+    const output = printed('memory list');
+    expect(output).toContain(STORE);
+    expect(output).not.toContain(OTHER_STORE);
+    const directory = path.dirname(memoryStorePath(STORE));
+    expect(readdirSync(directory).filter((name) => /-(wal|shm)$/.test(name))).toEqual([]);
+  });
+
+  it('prints the usage text for an argument and lists nothing', () => {
+    makeStore(STORE, '2026-11-29T10:00:00.000Z');
+    expect(printed('memory list x')).toBe(MEMORY_USAGE);
+  });
+
+  it('lists only the current directory\'s stores', () => {
+    makeStore(STORE, '2026-11-29T10:00:00.000Z');
+    useProject();
+    makeStore(OTHER_STORE, '2026-11-30T10:00:00.000Z');
+    const output = printed('memory list');
+    expect(output).toContain(OTHER_STORE);
+    expect(output).not.toContain(STORE);
+  });
+
+  it('sends an invoked list to the invocation record', () => {
+    const { append, appendForInvocation } = run('memory list', { invocationId: 'inv-2' });
+    expect(append).not.toHaveBeenCalled();
+    expect(appendForInvocation).toHaveBeenCalledWith('janus', { input: 'memory list', output: 'No memory stores.' }, 'inv-2');
+  });
+});
+
+describe('memory open', () => {
+  function open(input: string) {
+    const executeCommand = vi.fn<(name: string, text: string, label: string, index: number) => Promise<unknown>>();
+    const append = vi.fn<(label: string, entry: Entry) => void>();
+    const managers = { tab: { append, appendForInvocation: vi.fn() }, command: { executeCommand } } as unknown as Managers;
+    command.run(input, { label: 'janus', index: 3 }, managers);
+    return { append, executeCommand };
+  }
+
+  it('prints the store-id text for a malformed id and dispatches nothing', () => {
+    const { append, executeCommand } = open('memory open ABC');
+    expect(append.mock.calls[0][1].output).toBe('Invalid memory store id "ABC".');
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('prints No memory store for a missing file and dispatches nothing', () => {
+    const { append, executeCommand } = open(`memory open ${STORE}`);
+    expect(append.mock.calls[0][1].output).toBe(`No memory store "${STORE}".`);
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('dispatches sql file with the unquoted absolute path, even when it holds a space', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'janus memory open '));
+    roots.push(root);
+    initMemoryDirectory(root);
+    makeStore(STORE, '2026-11-29T10:00:00.000Z');
+    const { append, executeCommand } = open(`memory open ${STORE}`);
+    expect(executeCommand).toHaveBeenCalledTimes(1);
+    expect(executeCommand).toHaveBeenCalledWith('sql', `sql file ${memoryStorePath(STORE)}`, 'janus', 3);
+    expect(memoryStorePath(STORE)).toContain('janus memory open ');
+    expect(append).not.toHaveBeenCalled();
   });
 });
 

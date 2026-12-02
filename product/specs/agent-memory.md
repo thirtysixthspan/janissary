@@ -83,7 +83,13 @@ Every one of the five actions goes through one entry point that routes a checked
 
 The `memory` command runs the same five actions in any tab: `memory record`, `memory search`, `memory get`, `memory update`, and `memory remove`. Each takes the store id first. `record` and `search` take their content or query as the one word that is not an option or an option's value, and `--title`, `--ref`, and `--limit` take a value. The options may come before or after the content or query. A bare `--` makes the single word after it the content or query, even when it starts with two hyphens, and no option may follow the bare `--`. The command checks its request with the same checks as the tool and prints the same compact JSON, or the same refusal text, that the tool returns, so a person reads what an agent gets. The text lands in the tab's transcript as ordinary command output, and a line an agent sends goes back to that agent.
 
-A line belongs to the command when its first word is `memory` in any letter case. A bare `memory`, a line that does not fit a form, and, until their behavior lands, `memory list` and `memory open` print the seven-line usage text. The command always acts on the local project's `.janissary/memory/` and never reads a remote host's store.
+`memory list` and `memory open` are for people and are not tool actions. Over MCP, `list` is refused as an unknown action.
+
+`memory list` prints one line per local store, newest first, in the form `<created date and time>  <store id>`, with two spaces between the two. The time is the store's stored creation time shown in local time as `YYYY-MM-DD HH:MM:SS`. Stores with the same creation time are ordered by store id, descending. Only files named `<store id>.sqlite` are listed, and one whose creation time cannot be read or is not a date is left out. With nothing to show it prints `No memory stores.`, including when the memory directory does not exist yet. Listing creates no store and leaves no `-wal` or `-shm` file. `memory list` takes no argument, and with one it prints the usage text.
+
+`memory open <store id>` opens the store's file in the SQL browser as `sql file <path>` would, in a new tab titled with the store id. A successful open prints nothing in the current tab. A store id that is not a lowercase UUID prints `Invalid memory store id "<id>".`, and a well-formed id with no store file prints `No memory store "<id>".`. Both open no tab. A file that exists but is not a readable store is left to the SQL browser to report. When the `sql` command is disabled, the open is refused with that command's own refusal.
+
+A line belongs to the command when its first word is `memory` in any letter case. A bare `memory` and a line that does not fit a form print the seven-line usage text. The command always acts on the local project's `.janissary/memory/` and never reads a remote host's store.
 
 ## Remote
 

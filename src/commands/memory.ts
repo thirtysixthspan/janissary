@@ -1,13 +1,19 @@
 import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
 import { runMemoryAction } from '../memory/actions.js';
-import { MEMORY_USAGE, parseMemoryCommand } from '../memory/command.js';
+import type { ParsedMemoryCommand } from '../memory/command.js';
+import { parseMemoryCommand } from '../memory/command.js';
+import { listMemoryStoreFiles } from '../memory/directory.js';
+import { memoryStoreListText } from '../memory/list.js';
+import { memoryOpenTarget } from '../memory/open.js';
+import { readMemoryStoreCreated } from '../memory/store.js';
 import { validateMemoryArgs } from '../memory/validate.js';
 
-function outputFor(input: string): string {
-  const parsed = parseMemoryCommand(input);
+type PrintedForm = Exclude<ParsedMemoryCommand, { action: 'open' }>;
+
+function outputFor(parsed: PrintedForm): string {
   if ('error' in parsed) return parsed.error;
-  if (parsed.action === 'list' || parsed.action === 'open') return MEMORY_USAGE;
+  if (parsed.action === 'list') return memoryStoreListText(listMemoryStoreFiles(), readMemoryStoreCreated);
   const request = validateMemoryArgs(parsed);
   if ('error' in request) return request.error;
   return runMemoryAction(request).text;
@@ -26,6 +32,13 @@ export const command: Command = {
     'memory open <memory-id>',
   ],
   run: (command_, tab, managers, invocation) => {
-    appendCommandOutput(managers, tab.label, { input: command_, output: outputFor(command_) }, invocation);
+    const parsed = parseMemoryCommand(command_);
+    const print = (output: string) => appendCommandOutput(managers, tab.label, { input: command_, output }, invocation);
+    if ('action' in parsed && parsed.action === 'open') {
+      const target = memoryOpenTarget(parsed.memory);
+      if ('error' in target) return print(target.error);
+      return managers.command.executeCommand('sql', `sql file ${target.path}`, tab.label, tab.index);
+    }
+    return print(outputFor(parsed));
   },
 };

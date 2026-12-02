@@ -75,6 +75,14 @@
 | `layout split` | `layout split <percent>` sets the left pane's share of the center area |
 | `layout window` | `layout window <width> <height>` sets the application window size |
 | `mcp` | Print the local MCP server's state as a key/value block, never the token |
+| `memory` | Run a memory store action: `memory <record\|search\|get\|update\|remove\|list\|open>`; a bare `memory` prints the usage |
+| `memory get` | `memory get <memory-id> <n>` prints one record as JSON |
+| `memory list` | Print the local memory stores, newest first, as `<created date and time>  <uuid>` |
+| `memory open` | `memory open <memory-id>` opens a store file in the SQL browser |
+| `memory record` | `memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"` adds a record and prints its id |
+| `memory remove` | `memory remove <memory-id> <n>` deletes one record |
+| `memory search` | `memory search <memory-id> [--limit <n>] [--] "<query>"` prints matching records |
+| `memory update` | `memory update <memory-id> <n>` changes a record's title, content, or refs |
 | `models` | Open the model catalog |
 | `models left` | Dock the model catalog in the left sidebar |
 | `models right` | Dock the model catalog in the right sidebar |
