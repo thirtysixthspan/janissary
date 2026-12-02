@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the agent-run command gate refuse `memory open`, so the spec's rule that the people-only form is never offered to agents holds for skill-granted agent runs as well as for roles.
-
-Existing Issue: The memory spec now says `memory open` is for people only, is in no default grant, and that no role can grant it, yet an `agent` run whose skill sidecar grants the whole command name `memory` passes the grant gate for every `memory` line, because the gate matches by command name and refuses only the subagent, file-write, file-glob, file-grep and web line shapes, so that run can open a SQL browser tab on a store. Severity: 4/10
-
-Existing Risk: 4/10 - A sidecar written to let an agent run read or write memory also lets it run the people-only form, which opens a tab in the user's session, and the spec's own out-of-scope bullet about sidecar grants points readers at a route the stated boundary does not cover.
-
-Proposal Risk: 2/10 - Only the one people-only form is refused for agent runs while the six vocabulary forms keep working under a `memory` grant, so the residual risk is that an existing sidecar relying on `memory open` stops working, which the spec already says is not offered to agents.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "refuse memory open in the agent-run command gate". In the agent-run gate in src/agent/command-tools.ts, `runGrantedAgentCommand` returns `Agent: command not permitted: <command>.` for the subagent, file-mutation, file-glob, file-grep and web line predicates before it looks up the granted command name. Add one more predicate in the memory module in src/memory/command.ts that is true for a line whose parse through `parseMemoryCommand` is the `open` action, export it beside `isMemoryCommandLine`, and call it in that same first check so a `memory open` line gets the identical refusal text whatever the sidecar grants. Leave the six vocabulary forms alone so a sidecar granting `memory` still runs them. Add cases to src/agent/command-tools.test.ts for a `memory open <id>` line with a `memory` grant (refused, and nothing dispatched) and a `memory search <id> "x"` line with the same grant (dispatched), and a case for the new predicate in src/memory/command.test.ts. Then add one sentence to the Out of scope bullet about sidecars in product/specs/agent-memory.md and to the Who can run the forms subsection saying an agent run's `memory` grant covers the six vocabulary forms and never `memory open`, and a matching line in product/specs/agent-command.md where the whole-command grant check is described. Existing tests in src/agent/command-tools.test.ts for the other refused shapes and in src/memory/command.test.ts for `isMemoryCommandLine` must keep passing untouched.
-
-
 * Pin the new shared-memory section of the repository guide in the agent-guidance test, as every other guidance section already is.
 
 Existing Issue: The commit adds a `## Shared agent memory` section to the canonical guide and a matching section to the agent-guidance spec, but scripts/agent-guidance.test.mjs, which pins the project map, the `$janissary` section, the `$root` and `$workspace` section and the question-tool section, has no case for it, so the heading, the `JANISSARY_MEMORY` rule, the not-set rule and the pointer to the memory spec can all be edited away with no failing test. Severity: 3/10
