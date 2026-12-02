@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Pin the memory rows of the commands inventory and their disabled-command behavior with tests, since this change adds six native rows and a tool group that no test reads.
-
-Existing Issue: The change adds `memory record`, `memory search`, `memory get`, `memory update`, `memory remove`, and `memory list` to the native vocabulary and the `memory` value to the native tool group list, but no test in the inventory, settings policy, or Commands tab suites asserts the new rows, their `memory` parent and `nativeTool`, or that a disabled native row refuses the typed command, even though the application-commands spec now states those behaviors. Severity: 3/10
-
-Existing Risk: 4/10 - Resolution of a typed `memory` line depends on a rank tie-break between the builtin `memory` row, whose forms list all seven forms, and the new native rows, and a later change to that ordering would let a disabled `memory record` run, or hide the agent-access checkbox for memory rows, with every test still passing.
-
-Proposal Risk: 2/10 - The tests only assert behavior already present, so the main remaining exposure is that they are written against the current rank rule and will need updating if that rule is deliberately changed.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "add inventory and disabled-command tests for the native memory rows". In src/application-commands.test.ts, following the existing `question batch` and `web fetch` assertions, add expectations that `listApplicationCommands` returns a native row for each of the six memory commands with `parent: 'memory'` and `nativeTool: 'memory'`, that no native row exists for `memory open`, that `resolveApplicationCommand('memory record <id> "x"')` and the other five resolve to their native rows, and that `memory open <id>` resolves to the builtin `memory` row. In src/native-commands/policy.test.ts, following the typed `web fetch` cases, add cases that `disabledApplicationCommand` refuses a typed `memory record` when only that native row is disabled, refuses the typed line when the `memory` parent is disabled, and does not refuse `memory search` when only `memory record` is disabled. If the Commands tab payload tests in src/plugins/commands cover the set of native tool values, add `memory` to them so the shared constant and the validators stay agreed. These are test-only additions: no source file should change, and the existing assertions for the other native rows must keep passing untouched.

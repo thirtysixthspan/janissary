@@ -48,6 +48,24 @@ describe('command inventory domains', () => {
     expect(isCommandsData({ commands: [], source: 'other', path: '' })).toBe(false);
   });
 
+  it('accepts every real native memory row through the Commands guards after toPayload', () => {
+    const memoryRows = listApplicationCommands().filter((row) => row.nativeTool === 'memory');
+    expect(memoryRows).toHaveLength(6);
+    const data = {
+      commands: memoryRows.map((row) => ({
+        ...row, enabled: true, agentAccess: true, effectiveEnabled: true, effectiveAgentAccess: true,
+      })),
+      source: 'home', path: '',
+    };
+    expect(isCommandsData(data)).toBe(true);
+    const payload = toPayload(data);
+    expect(payload.commands).toHaveLength(6);
+    for (const command of payload.commands) {
+      expect(command).toMatchObject({ parent: 'memory', nativeTool: 'memory' });
+    }
+    expect(isCommandsPayload(payload)).toBe(true);
+  });
+
   it('accepts the real parentless subagent row through the Commands guards after toPayload', () => {
     const native = listApplicationCommands().find((row) => row.name === 'subagent');
     expect(native).toBeDefined();
