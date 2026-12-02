@@ -13,6 +13,9 @@ import type * as LaunchSweeps from '../launch-sweeps.js';
 import type * as StateDirs from '../state/dirs.js';
 import { clearStateDirectories } from '../state/dirs.js';
 import { janissaryRoot } from '../janissary-root.js';
+import { ActivityLogger } from '../activity-log/logger.js';
+import { messageBus } from '../bus.js';
+import type { Tab } from '../tab/types.js';
 
 vi.mock('../launch-sweeps.js', async (importOriginal) => {
   const original = await importOriginal<typeof LaunchSweeps>();
@@ -120,6 +123,19 @@ describe('settleRoot', () => {
     const root = repository(path.join(tmpDir, 'swept-root'), ORIGIN);
     withHome(home, () => settleRoot(root));
     expect(initSweptDirectories).toHaveBeenCalledExactlyOnceWith({ projectDir: root, packageRoot: janissaryRoot() });
+  });
+
+  it('points the activity log at the root without recording the transcripts that follow', () => {
+    const root = repository(path.join(tmpDir, 'activity-root'), ORIGIN);
+    withHome(home, () => settleRoot(root));
+    const activityDirectory = path.join(root, '.janissary', 'logs', 'activity');
+    expect(ActivityLogger.logDir).toBe(activityDirectory);
+
+    const tab = { label: 'janus', log: [] } as unknown as Readonly<Tab>;
+    messageBus.emit('transcript', { type: 'entry:appended', tabLabel: 'janus', entry: { input: 'secret', output: 'out' }, tab });
+
+    expect(getConfig().logEnabled).toBe(true);
+    expect(existsSync(activityDirectory)).toBe(false);
   });
 
   it('starts the launch sweeps once with the root\'s own logRetentionInDays', () => {

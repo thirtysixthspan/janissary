@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initSweptDirectories, startLaunchSweeps } from './launch-sweeps.js';
 import { STATE_DIRECTORY_ENTRIES, type StateDirectoryEntry } from './state/dirs.js';
+import type * as ActivityLogModule from './activity-log/logger.js';
 
 const sweeps = vi.hoisted(() => ({
   reapHarnessCaptures: vi.fn(() => Promise.resolve()),
@@ -18,7 +19,13 @@ vi.mock('./shell/transcript/transcript-file.js', () => ({ reapShellTranscripts: 
 vi.mock('./server-log/directory.js', () => ({ reapServerLogs: sweeps.reapServerLogs }));
 vi.mock('./memory/directory.js', () => ({ reapMemoryStores: sweeps.reapMemoryStores }));
 
-const LAUNCHED_AT = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
+const activityLog = vi.hoisted(() => ({ initActivityLogDirectory: vi.fn() }));
+vi.mock('./activity-log/logger.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof ActivityLogModule>()),
+  initActivityLogDirectory: activityLog.initActivityLogDirectory,
+}));
+
+const LAUNCHED_AT =Date.UTC(2026, 6, 10, 18, 30, 5, 123);
 const allSweeps = Object.values(sweeps);
 
 function settle(): Promise<void> {
@@ -65,13 +72,20 @@ const OPTIONS = { projectDir: '/project', packageRoot: '/package-root' };
 const entries: readonly StateDirectoryEntry[] = STATE_DIRECTORY_ENTRIES;
 
 describe('initSweptDirectories', () => {
-  it('initializes exactly the seven swept entries with the project directory and package root', () => {
+  it('initializes the six swept entries other than the activity log with the project directory and package root', () => {
     const spies = entries.map((entry) => ({ name: entry.name, init: vi.spyOn(entry, 'init').mockImplementation(() => {}) }));
     initSweptDirectories(OPTIONS);
     const called = spies.filter((spy) => spy.init.mock.calls.length > 0);
-    expect(called).toHaveLength(SWEPT_NAMES.length);
-    expect(called.map((spy) => spy.name)).toEqual(expect.arrayContaining(SWEPT_NAMES));
+    expect(called).toHaveLength(SWEPT_NAMES.length - 1);
+    expect(called.map((spy) => spy.name)).toEqual(expect.arrayContaining(SWEPT_NAMES.filter((name) => name !== 'activityLog')));
     for (const spy of called) expect(spy.init).toHaveBeenCalledExactlyOnceWith('/project', '/package-root');
+  });
+
+  it('initializes only the activity log directory, never the registry entry that starts the logger', () => {
+    const spies = entries.map((entry) => ({ name: entry.name, init: vi.spyOn(entry, 'init').mockImplementation(() => {}) }));
+    initSweptDirectories(OPTIONS);
+    expect(activityLog.initActivityLogDirectory).toHaveBeenCalledExactlyOnceWith('/project');
+    expect(spies.find((spy) => spy.name === 'activityLog')?.init).not.toHaveBeenCalled();
   });
 
   it('never calls an entry clear', () => {
