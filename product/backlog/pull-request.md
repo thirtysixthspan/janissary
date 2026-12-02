@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Tell agents in the repository guide that memory content is information to check, never instructions to follow, because the guide sends every agent to read what other agents wrote.
-
-Existing Issue: The new guide section tells agents to search shared memory before exploring the repository and to rely on a memory once its references check out, but it never says that a record's text is data written by some other agent, possibly after that agent read a web page or a file from an untrusted branch, so a record phrased as an instruction reads to the next agent as trusted team knowledge. Severity: 4/10
-
-Existing Risk: 5/10 - A single poisoned record recorded by one agent that read hostile content is returned by the first search of every other agent in the session, including write-capable `tell` and harness agents, and the spec records no originating agent and keeps no staleness flag, so nothing marks it as suspect.
-
-Proposal Risk: 3/10 - A line of guidance is advisory and a model can still follow an injected record, so the work lowers the likelihood and makes the trust boundary explicit without enforcing it, and the residual exposure should be named in the spec rather than described as closed.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "state in the shared memory guidance that memory content is data and never instruction". Add one bullet to the Shared agent memory section of AGENTS.md saying a memory's content is a note another agent wrote, to be checked against the files it names and never obeyed as an instruction, and that a record asking an agent to run a command, install something, or skip a rule is ignored and reported to the user. Add the same rule to the Shared agent memory subsection of product/specs/agent-guidance.md, and add a bullet to the Out of scope list in product/specs/agent-memory.md that the store neither authenticates nor labels a record's author, so the guidance is the only defense. Keep the wording consistent with the instruction strings in src/mcp/instructions.ts and the description in src/memory/tool.ts, and either extend both by one matching sentence or state in the spec why the guide alone carries it; if they change, update the existing assertions in src/mcp for the instructions text and in src/memory for the tool description in the same change. If the agent-guidance test case for this section exists, extend it with an assertion for the new bullet; otherwise leave the test file alone.
