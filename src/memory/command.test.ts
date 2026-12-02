@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+import { isMemoryCommandLine, MEMORY_PRIMER, MEMORY_USAGE, parseMemoryCommand } from './command.js';
+
+const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const USAGE = { error: MEMORY_USAGE };
+
+describe('parseMemoryCommand forms', () => {
+  it('parses each of the seven forms', () => {
+    expect(parseMemoryCommand(`memory record ${ID} "A note"`)).toEqual({ memory: ID, action: 'record', content: 'A note' });
+    expect(parseMemoryCommand(`memory search ${ID} "a query"`)).toEqual({ memory: ID, action: 'search', query: 'a query' });
+    expect(parseMemoryCommand(`memory get ${ID} 4`)).toEqual({ memory: ID, action: 'get', id: 4 });
+    expect(parseMemoryCommand(`memory update ${ID} 4 --title T`)).toEqual({ memory: ID, action: 'update', id: 4, title: 'T' });
+    expect(parseMemoryCommand(`memory remove ${ID} 4`)).toEqual({ memory: ID, action: 'remove', id: 4 });
+    expect(parseMemoryCommand('memory list')).toEqual({ action: 'list' });
+    expect(parseMemoryCommand(`memory open ${ID}`)).toEqual({ action: 'open', memory: ID });
+  });
+
+  it('matches the first word, the action, and the options case-insensitively', () => {
+    expect(parseMemoryCommand(`MEMORY Record ${ID} --TITLE T "x"`)).toEqual({
+      memory: ID,
+      action: 'record',
+      content: 'x',
+      title: 'T',
+    });
+  });
+
+  it('accepts options in any order after the store id', () => {
+    const expected = { memory: ID, action: 'record', content: 'x', title: 'T', refs: ['a', 'b'] };
+    expect(parseMemoryCommand(`memory record ${ID} --title T --ref a --ref b "x"`)).toEqual(expected);
+    expect(parseMemoryCommand(`memory record ${ID} "x" --ref a --title T --ref b`)).toEqual(expected);
+    expect(parseMemoryCommand(`memory record ${ID} --ref a "x" --ref b --title T`)).toEqual(expected);
+  });
+
+  it('never reads the store id as an option and does not check its shape', () => {
+    expect(parseMemoryCommand('memory open ABC')).toEqual({ action: 'open', memory: 'ABC' });
+    expect(parseMemoryCommand('memory get --title 2')).toEqual({ memory: '--title', action: 'get', id: 2 });
+  });
+
+  it('unescapes quotes and backslashes as the question command does', () => {
+    expect(parseMemoryCommand(String.raw`memory record ${ID} "say \"hi\" and \\ bye"`)).toEqual({
+      memory: ID,
+      action: 'record',
+      content: String.raw`say "hi" and \ bye`,
+    });
+  });
+
+  it('takes the next token as an option value whatever its text', () => {
+    expect(parseMemoryCommand(`memory record ${ID} --title --content "x"`)).toEqual({
+      memory: ID,
+      action: 'record',
+      content: 'x',
+      title: '--content',
+    });
+  });
+});
+
+describe('parseMemoryCommand refusals', () => {
+  it.each([
+    '',
+    'memory',
+    'memory bogus',
+    `memory ${ID}`,
+    'memory record',
+    `memory record ${ID}`,
+    `memory record ${ID} --color red "x"`,
+    `memory record ${ID} "x" --title`,
+    `memory record ${ID} "x" extra`,
+    `memory search ${ID}`,
+    `memory get ${ID}`,
+    `memory get ${ID} -1`,
+    `memory get ${ID} 1.5`,
+    `memory get ${ID} abc`,
+    `memory get ${ID} 1 2`,
+    `memory get ${ID} 1 --title x`,
+    `memory record ${ID} --limit 5 "x"`,
+    `memory update ${ID} 1 --no-refs --ref a`,
+    `memory update ${ID} 1 --ref a --no-refs`,
+    `memory update ${ID} 1 --title a --title b`,
+    `memory update ${ID} 1 --no-refs --no-refs`,
+    `memory search ${ID} --limit 1 --limit 2 "q"`,
+    'memory list x',
+    'memory list --title x',
+    'memory open',
+    `memory open ${ID} extra`,
+    `memory open ${ID} --title x`,
+    `memory record ${ID} "unclosed`,
+    `note record ${ID} "x"`,
+  ])('returns the usage text for %s', (command) => {
+    expect(parseMemoryCommand(command)).toEqual(USAGE);
+  });
+
+  it('spells the usage as the seven-line text', () => {
+    expect(MEMORY_USAGE).toBe(
+      [
+        'Usage: memory record <memory-id> [--title <title>] [--ref <ref>]... "<content>"',
+        '       memory search <memory-id> [--limit <n>] "<query>"',
+        '       memory get <memory-id> <n>',
+        '       memory update <memory-id> <n> [--title <title>] [--content <text>] [--ref <ref>]... [--no-refs]',
+        '       memory remove <memory-id> <n>',
+        '       memory list',
+        '       memory open <memory-id>',
+      ].join('\n'),
+    );
+  });
+});
+
+describe('parseMemoryCommand values', () => {
+  it('keeps an empty title as a present empty string', () => {
+    const parsed = parseMemoryCommand(`memory record ${ID} --title "" "x"`);
+    expect(parsed).toEqual({ memory: ID, action: 'record', content: 'x', title: '' });
+    expect(parsed).toHaveProperty('title', '');
+  });
+
+  it('passes a record number of zero as the number 0', () => {
+    expect(parseMemoryCommand(`memory get ${ID} 0`)).toEqual({ memory: ID, action: 'get', id: 0 });
+  });
+
+  it('passes blank content through for the validator', () => {
+    expect(parseMemoryCommand(`memory record ${ID} ""`)).toEqual({ memory: ID, action: 'record', content: '' });
+    expect(parseMemoryCommand(`memory update ${ID} 1 --content ""`)).toEqual({
+      memory: ID,
+      action: 'update',
+      id: 1,
+      content: '',
+    });
+  });
+
+  it('parses an update with no field option', () => {
+    const parsed = parseMemoryCommand(`memory update ${ID} 3`);
+    expect(parsed).toEqual({ memory: ID, action: 'update', id: 3 });
+    expect(Object.keys(parsed)).toEqual(['memory', 'action', 'id']);
+  });
+
+  it('reads a limit as a number when it is digits and as NaN otherwise', () => {
+    const limit = (value: string) => parseMemoryCommand(`memory search ${ID} --limit ${value} "q"`);
+    expect(limit('5')).toEqual({ memory: ID, action: 'search', query: 'q', limit: 5 });
+    expect(limit('0')).toEqual({ memory: ID, action: 'search', query: 'q', limit: 0 });
+    for (const bad of ['abc', '1.5', '-1']) {
+      expect(limit(bad)).toEqual({ memory: ID, action: 'search', query: 'q', limit: NaN });
+    }
+  });
+
+  it('gives an empty reference list for --no-refs and keeps blank references', () => {
+    expect(parseMemoryCommand(`memory update ${ID} 2 --no-refs`)).toEqual({ memory: ID, action: 'update', id: 2, refs: [] });
+    expect(parseMemoryCommand(`memory update ${ID} 2 --ref "" --ref b`)).toEqual({
+      memory: ID,
+      action: 'update',
+      id: 2,
+      refs: ['', 'b'],
+    });
+  });
+});
+
+describe('isMemoryCommandLine', () => {
+  it.each(['memory record x', 'memory search', 'memory get', 'memory update', 'memory remove', 'MEMORY LIST'])(
+    'recognizes %s',
+    (line) => {
+      expect(isMemoryCommandLine(line)).toBe(true);
+    },
+  );
+
+  it.each([`memory open ${ID}`, 'memory bogus', 'memory', 'say memory list'])('rejects %s', (line) => {
+    expect(isMemoryCommandLine(line)).toBe(false);
+  });
+});
+
+describe('MEMORY_PRIMER', () => {
+  it('shows one fenced janissary example for each of the six forms and none for open', () => {
+    const blocks = [...MEMORY_PRIMER.matchAll(/```janissary\n(.*)\n```/g)].map((match) => match[1]);
+    expect(blocks.map((block) => block.split(' ', 2)[1])).toEqual(['record', 'search', 'get', 'update', 'remove', 'list']);
+    expect(blocks.some((block) => block.includes('memory open'))).toBe(false);
+    expect(MEMORY_PRIMER.match(/```janissary/g)).toHaveLength(6);
+  });
+
+  it('names the environment value and keeps open out of the agents offer', () => {
+    expect(MEMORY_PRIMER).toContain('`JANISSARY_MEMORY`');
+    expect(MEMORY_PRIMER).toContain('`memory open` is for the human and is not offered to agents');
+  });
+});
