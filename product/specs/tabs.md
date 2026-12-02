@@ -229,7 +229,8 @@ launch: it shows the MCP flag when that harness was launched with MCP config and
 launched with `--no-mcp`, with `--offline`, or while the local server was down, whatever the local
 MCP server's state at attach time. The
 flag starts plain after the attach, even if the harness had already called the server, and turns
-green on its next question.
+green on its next question. The rebuilt tab shows the Memory flag when the far harness was launched
+with memory and no Memory flag otherwise.
 
 Harness and shell tabs also show a file-navigator button (a folder icon) in an action group at
 the right edge of the metadata row. Its tooltip is "Open file navigator in this workspace" when the

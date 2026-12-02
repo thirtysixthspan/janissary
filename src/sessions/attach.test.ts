@@ -146,7 +146,19 @@ describe('startSessionAttach', () => {
     const h = harness();
     await startSessionAttach(h.managers, record());
     expect(h.managers.harness.attachRemote).toHaveBeenCalledWith(expect.objectContaining({
-      resumePtyId: 'rpty1', mcp: false, offline: false,
+      resumePtyId: 'rpty1', mcp: false, offline: false, memory: false,
+    }));
+  });
+
+  it('passes the recorded harness memory flag to the harness attach', async () => {
+    const h = harness();
+    const saved = {
+      ...record(),
+      processes: [{ id: 'rpty1', label: 'claude', kind: 'harness' as const, harness: 'claude', mcp: true, memory: true }],
+    };
+    await startSessionAttach(h.managers, saved);
+    expect(h.managers.harness.attachRemote).toHaveBeenCalledWith(expect.objectContaining({
+      resumePtyId: 'rpty1', mcp: true, memory: true,
     }));
   });
 

@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { spawn as spawnNativePty } from 'node-pty';
 import * as config from '../config.js';
 import type { Managers } from '../managers.js';
@@ -346,15 +349,66 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(args[2]).toMatchObject({ command: expect.stringContaining('--mcp-config'), harness: 'claude' });
   });
 
-  it('mints no memory id and leaves the tab flag unset for a fresh remote launch', async () => {
+  it('mints no memory id, sends the flag, and lights the tab flag for a fresh remote launch', async () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);
-    remoteManagers(managers);
+    const { registerRemotePty, ready } = remoteManagers(managers);
     expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+    expect(tabs.at(-1)).toMatchObject({ mcp: true, memory: true });
+    ready('/srv/ws');
     await vi.advanceTimersByTimeAsync(0);
     expect(mocks.spawnEnvCalls).toHaveLength(0);
-    expect(tabs.at(-1)).toMatchObject({ mcp: true });
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(args[2]).toMatchObject({ mcp: true, memory: true });
+    expect(JSON.stringify(args[2])).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/);
+  });
+
+  it.each([
+    ['--no-memory', MCP],
+    ['--no-mcp', MCP],
+    ['--offline', MCP],
+    ['', undefined],
+  ])('sends no memory and leaves the tab flag unset for a remote launch with %s', async (flag, launch) => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, launch);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    expect(new HarnessManager(managers).run(`harness claude on devbox --no-browser ${flag}`)).toBeUndefined();
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mocks.spawnEnvCalls).toHaveLength(0);
     expect(tabs.at(-1)).not.toHaveProperty('memory');
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(Object.hasOwn(args[2] as object, 'memory')).toBe(false);
+  });
+
+  it('keeps MCP on and sends no memory for a remote launch with --no-memory', async () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --no-memory')).toBeUndefined();
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tabs.at(-1)).toMatchObject({ mcp: true });
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(args[2]).toMatchObject({ mcp: true });
+  });
+
+  it('creates no store file under the local project for a remote launch', async () => {
+    const project = mkdtempSync(path.join(tmpdir(), 'remote-memory-'));
+    try {
+      const { managers } = makeManagers();
+      managers.tab.cwdOf = () => project;
+      withMcp(managers, MCP);
+      const { ready } = remoteManagers(managers);
+      expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+      ready('/srv/ws');
+      await vi.advanceTimersByTimeAsync(0);
+      const directory = path.join(project, '.janissary', 'memory');
+      const files = existsSync(directory) ? readdirSync(directory) : [];
+      expect(files.filter((file) => file.endsWith('.sqlite'))).toEqual([]);
+    } finally {
+      rmSync(project, { recursive: true, force: true });
+    }
   });
 
   it('sets the tab memory flag only for an attach recorded with memory, and mints no id', () => {
