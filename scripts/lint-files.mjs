@@ -68,10 +68,11 @@ if (!existsSync(eslintBin)) {
 const eslintArgs = [...flags, '--cache', '--concurrency=auto', ...targets];
 if (quiet) {
   const child = spawn(eslintBin, eslintArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+  let startError = false;
   child.stdout.on('data', (chunk) => { process.stdout.write(chunk); });
   child.stderr.on('data', (chunk) => { process.stderr.write(chunk); });
-  child.on('error', () => { process.exitCode = 1; });
-  child.on('close', (code) => { process.exitCode = typeof code === 'number' ? code : 1; });
+  child.on('error', () => { startError = true; process.exitCode = 1; });
+  child.on('close', (code) => { process.exitCode = !startError && typeof code === 'number' && code >= 0 ? code : 1; });
 } else {
   try {
     execFileSync(eslintBin, eslintArgs, { stdio: 'inherit' });

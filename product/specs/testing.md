@@ -46,7 +46,7 @@ A successful quiet check prints one status line and nothing else, with no path t
 
 ### Quiet lint wrapper
 
-`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path.
+`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path. When ESLint is present but cannot be started, the quiet wrapper exits 1 with no wrapper-added output, so a startup failure is distinguishable from the lint failure's own nonzero status.
 
 `--eslint-quiet` is the spelling for ESLint's own warning suppression and reaches ESLint as `--quiet`. A bare `--quiet` belongs to the wrapper and never reaches ESLint; the two flags can be used together. Explicit paths, `--fix`, base-ref handling, and the `--cache --concurrency=auto` arguments behave exactly as they do in a detailed run.
 

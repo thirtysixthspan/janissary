@@ -138,6 +138,17 @@ describe('lint-files', () => {
     expect(result.stderr).toBe('failure detail\n');
   });
 
+  it('exits 1 without wrapper output when a quiet run cannot start ESLint', () => {
+    plantEslint(project, '#!/bin/sh\necho "eslint stdout"\n');
+    chmodSync(path.join(project, 'node_modules', '.bin', 'eslint'), 0o644);
+
+    const result = run(project, ['--quiet', 'a.ts']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toBe('');
+  });
+
   it('reports the retained log through the lint:quiet alias when ESLint fails', () => {
     const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts;
     expect(scripts['lint:quiet']).toBe('node scripts/quiet-npm.mjs lint:files --quiet');
