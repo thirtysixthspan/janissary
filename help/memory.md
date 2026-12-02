@@ -23,8 +23,8 @@ Read and write the memory store that agents in a harness session share, and find
 - Record a note in a store with `memory record`, and read it back with `memory get`. Each answers compact JSON, the same text an agent gets from the `memory` tool.
 - Search a store's notes with `memory search`. The options may come before or after the query, and a bare `--` makes the word after it the query even when it starts with two hyphens.
 - Change or delete a note with `memory update` and `memory remove`.
-- Find the id of a run's store with `memory list`. It prints one line per local store, newest first, as `<created date and time>  <uuid>` in local time. It prints `No memory stores.` when there are none. Files that are not readable stores are left out.
-- Read a store's records in the SQL browser with `memory open <memory-id>`. A new tab opens, titled with the store id. Like `memory list`, this form is for you and is not offered to agents.
+- Find the id of a run's store with `memory list`. It prints one line per local store, newest first, as `<created date and time>  <uuid>` in local time. It prints `No memory stores.` when there are none. Files that are not readable stores are left out. An agent may run it only where a role grants it.
+- Read a store's records in the SQL browser with `memory open <memory-id>`. A new tab opens, titled with the store id. This form is for you and is not offered to agents.
 
 **Examples**
 
