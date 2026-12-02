@@ -943,6 +943,8 @@ no `origin`, they resolve it by the rules above alone. Until the root is settled
 processes answers with an empty list, and any request that needs a workspace is refused. Losing the
 ssh session before then ends the server instead of parking it, since there is nothing to park.
 
+Once the root settles, `remote-serve` runs the launch sweeps once against it, with that host's own `logRetentionInDays`, so old captures, recordings, transcripts, activity logs, server logs, and memory stores on the remote host are deleted the way they are on the local one (see [[state-directory]]).
+
 Its capability surface is deliberately closed: it provisions one workspace clone, runs processes
 inside it, drives one ACP agent per tab sharing its channel, tails a harness transcript, reads and watches files inside
 that workspace, applies the navigator's filesystem mutations there, reads that workspace's own change set against

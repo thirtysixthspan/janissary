@@ -1,7 +1,8 @@
 import { loadConfig } from '../config.js';
 import { loadProjectTokens } from '../project/tokens.js';
 import { loadGitIdentity } from '../git/identity.js';
-import { initMemoryDirectory } from '../memory/directory.js';
+import { janissaryRoot } from '../janissary-root.js';
+import { initSweptDirectories, startLaunchSweeps } from '../launch-sweeps.js';
 import { initWorkspaceDir } from '../workspace/index.js';
 import { WorkspaceManager } from '../workspace/manager.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
@@ -75,10 +76,11 @@ export async function startPeer(root: string, session: string, ...hooks: PeerHoo
 // first `provision` rather than at startup, in the order startup used to run it. Injectable on the
 // server so tests can settle a root without loading this process's config or touching its home.
 export function settleRoot(root: string): WorkspaceManager {
-  loadConfig(root);
+  const config = loadConfig(root);
   loadProjectTokens(root);
   loadGitIdentity(root);
   initWorkspaceDir(root);
-  initMemoryDirectory(root);
+  initSweptDirectories({ projectDir: root, packageRoot: janissaryRoot() });
+  startLaunchSweeps(Date.now(), config.logRetentionInDays);
   return new WorkspaceManager(root);
 }

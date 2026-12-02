@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { startLaunchSweeps } from './launch-sweeps.js';
+import { initSweptDirectories, startLaunchSweeps } from './launch-sweeps.js';
+import { STATE_DIRECTORY_ENTRIES, type StateDirectoryEntry } from './state/dirs.js';
 
 const sweeps = vi.hoisted(() => ({
   reapHarnessCaptures: vi.fn(() => Promise.resolve()),
@@ -7,6 +8,7 @@ const sweeps = vi.hoisted(() => ({
   reapHarnessTranscripts: vi.fn(() => Promise.resolve()),
   reapShellTranscripts: vi.fn(() => Promise.resolve()),
   reapServerLogs: vi.fn(() => Promise.resolve()),
+  reapMemoryStores: vi.fn(() => Promise.resolve()),
 }));
 
 vi.mock('./harness/capture/file.js', () => ({ reapHarnessCaptures: sweeps.reapHarnessCaptures }));
@@ -14,6 +16,7 @@ vi.mock('./harness/recording-file.js', () => ({ reapHarnessRecordings: sweeps.re
 vi.mock('./harness/transcript-file.js', () => ({ reapHarnessTranscripts: sweeps.reapHarnessTranscripts }));
 vi.mock('./shell/transcript/transcript-file.js', () => ({ reapShellTranscripts: sweeps.reapShellTranscripts }));
 vi.mock('./server-log/directory.js', () => ({ reapServerLogs: sweeps.reapServerLogs }));
+vi.mock('./memory/directory.js', () => ({ reapMemoryStores: sweeps.reapMemoryStores }));
 
 const LAUNCHED_AT = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
 const allSweeps = Object.values(sweeps);
@@ -23,6 +26,7 @@ function settle(): Promise<void> {
 }
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.clearAllMocks();
 });
 
@@ -53,5 +57,28 @@ describe('startLaunchSweeps', () => {
     startLaunchSweeps(LAUNCHED_AT, 7);
     await settle();
     for (const sweep of allSweeps) expect(sweep).toHaveBeenCalledWith(LAUNCHED_AT, 7);
+  });
+});
+
+const SWEPT_NAMES = ['harnessCapture', 'harnessRecording', 'harnessTranscript', 'shellTranscript', 'serverLog', 'activityLog', 'memory'];
+const OPTIONS = { projectDir: '/project', packageRoot: '/package-root' };
+const entries: readonly StateDirectoryEntry[] = STATE_DIRECTORY_ENTRIES;
+
+describe('initSweptDirectories', () => {
+  it('initializes exactly the seven swept entries with the project directory and package root', () => {
+    const spies = entries.map((entry) => ({ name: entry.name, init: vi.spyOn(entry, 'init').mockImplementation(() => {}) }));
+    initSweptDirectories(OPTIONS);
+    const called = spies.filter((spy) => spy.init.mock.calls.length > 0);
+    expect(called).toHaveLength(SWEPT_NAMES.length);
+    expect(called.map((spy) => spy.name)).toEqual(expect.arrayContaining(SWEPT_NAMES));
+    for (const spy of called) expect(spy.init).toHaveBeenCalledExactlyOnceWith('/project', '/package-root');
+  });
+
+  it('never calls an entry clear', () => {
+    for (const entry of entries) vi.spyOn(entry, 'init').mockImplementation(() => {});
+    const clears = entries.flatMap((entry) => (entry.clear ? [vi.spyOn(entry, 'clear').mockImplementation(() => {})] : []));
+    expect(clears.length).toBeGreaterThan(0);
+    initSweptDirectories(OPTIONS);
+    for (const clear of clears) expect(clear).not.toHaveBeenCalled();
   });
 });

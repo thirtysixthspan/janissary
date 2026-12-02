@@ -84,3 +84,7 @@ Every one of the five actions goes through one entry point that routes a checked
 A harness launched on a remote host keeps its memory store on that host, in the remote project's `.janissary/memory/`, never on the local machine. The remote host mints the store id when it starts the harness, and only when the spawn request carries both MCP and memory. A request with memory and without MCP starts no endpoint and mints no id, and the harness gets no `JANISSARY_MEMORY`.
 
 The remote host answers the harness's `memory` calls itself and never relays them to the local Janissary. They work the same way while the link between the two hosts is down. A `question` call is unchanged: it still travels to the local Janissary and waits there for the human. See [[remote-server]].
+
+## Retention
+
+The launch sweep deletes memory store files, the `.sqlite` database and its `-wal` and `-shm` files, that were last modified more than `logRetentionInDays` days before launch. A `logRetentionInDays` of `0` deletes every store last modified before launch, as it does transcripts. The sweep runs at every launch of the local app and, for a remote host's stores, when that host's `remote-serve` settles its project root, using that host's own setting. See [[state-directory]].
