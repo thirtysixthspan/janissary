@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's claim that the depth-limit test uses 5000 open parentheses, which the test does not.
-
-Existing Issue: The description says the test that refuses a query nested past the depth limit asserts it for 5000 open parentheses, while that test passes 500 open parentheses followed by one word, and a 5000-character query is refused as too long before nesting is ever checked, so the sentence names an input that would never reach the code it cites. Severity: 2/10
-
-Existing Risk: 3/10 - A reviewer relying on the description believes the depth refusal was exercised at ten times the size that the test really uses, and the stated input would in fact be answered by the length refusal, so the claim misdescribes which limit the test pins.
-
-Proposal Risk: 1/10 - Only one number in the description changes, and the remaining risk is a future edit to the test that again drifts from the sentence, which the anchor beside it would expose.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "correct the description's 5000-parenthesis claim for the depth-limit test". In the pull request description's Behavior examples, in the bullet that begins "A query nested past 100 groups is refused as `nested too deeply`", the sentence about the test "refuses a query nested past the depth limit instead of overflowing the stack" says it asserts the refusal for 5000 open parentheses. The test in src/memory/query.test.ts passes 500 open parentheses followed by `a`. Replace the figure with 500 and name no larger one, since the length limit refuses anything past 1000 characters first. Leave the rest of the bullet, including the pointer to `group` and `MAX_GROUP_DEPTH` in src/memory/query.ts, as it is. Do not change the test or any code, and read the other numeric claims in the same section against their tests while editing.
-
-
 * Name the code path or test assertion that proves each Do and Expect line of the scratch-instance verification step in the pull request description.
 
 Existing Issue: Step 15 of the description's How to verify is a long walkthrough of dialog clicks and `memory` commands with expected outputs, and none of its Do or Expect lines names the code path or test assertion that proves it, so a reader cannot check a claim such as the one-hit search result or the SQL browser tab title against the code. Severity: 2/10
