@@ -134,6 +134,22 @@ describe('searchMemory refusals', () => {
     expect(existsSync(memoryStorePath(ID))).toBe(false);
   });
 
+  it.each([
+    ['99 opening parentheses around one word', `${'('.repeat(99)}a${')'.repeat(99)}`],
+    ['100 opening parentheses around one word', `${'('.repeat(100)}a${')'.repeat(100)}`],
+    ['30 mixed OR and AND groups', `${'(a OR b AND '.repeat(30)}c${')'.repeat(30)}`],
+    ['40 nested negated groups', `${'a NOT ('.repeat(40)}c${')'.repeat(40)}`],
+  ])('refuses %s that the engine cannot parse and creates no store file', (_name, query) => {
+    expect(search(query)).toEqual({ text: `Invalid memory search: nested too deeply. ${REFUSAL_EXAMPLE}`, isError: true });
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
+  });
+
+  it('still searches 97 nested parentheses and a chain of 200 negations', () => {
+    record('alpha beta');
+    expect(idsOf(`${'('.repeat(97)}alpha${')'.repeat(97)}`)).toEqual([1]);
+    expect(idsOf(`alpha${' -b'.repeat(200)}`)).toEqual([1]);
+  });
+
   it('creates the store and returns [] for a well-formed id with no store file', () => {
     expect(existsSync(memoryStorePath(ID))).toBe(false);
     expect(search('anything')).toEqual({ text: '[]', isError: false });

@@ -1,4 +1,5 @@
 import type { ToolResult } from '../mcp/tools.js';
+import { matchExceedsEngineDepth } from './probe.js';
 import { parseMemoryQuery } from './query.js';
 import { searchRecords, type SearchHit } from './records.js';
 import type { MemoryRequest } from './validate.js';
@@ -19,6 +20,7 @@ function toHit(row: SearchHit): SearchHit {
 export function searchMemory(request: SearchRequest): ToolResult {
   const parsed = parseMemoryQuery(request.query);
   if ('error' in parsed) return refusal(parsed.error);
+  if (matchExceedsEngineDepth(parsed.match)) return refusal('nested too deeply');
   const limit = request.limit ?? DEFAULT_SEARCH_LIMIT;
   const hits = withMemoryStore(request.memory, false, (handle) => searchRecords(handle, parsed.match, limit).map((row) => toHit(row)));
   return { text: JSON.stringify(hits), isError: false };
