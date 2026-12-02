@@ -438,13 +438,13 @@ describe('buildTabView', () => {
       expect(flagsOf(mcpTab())).toEqual(['mcp']);
     });
 
-    it('reports \'mcpInUse\' in place of \'mcp\' once the harness first calls the MCP server', () => {
+    it('reports \'mcpInUse\' in place of \'mcp\' once the harness first asks a question', () => {
       const tab = mcpTab();
       tab.harness!.mcpUsed = true;
       expect(flagsOf(tab)).toEqual(['mcpInUse']);
     });
 
-    it('reports neither flag for a tab not launched with MCP config, even once its harness uses the server', () => {
+    it('reports neither flag for a tab not launched with MCP config, even once its harness has asked a question', () => {
       const tab = makeTab('claude', '#fff');
       tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running', mcpUsed: true };
       expect(flagsOf(tab)).toEqual([]);
