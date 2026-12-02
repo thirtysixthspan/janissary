@@ -352,7 +352,7 @@ Protocol version 47 adds `acp-session-started`, a server-only frame carrying a t
 
 Protocol version 48 adds the read-only `list-directory`, `stat-path`, `path-exists`, `head-lines`, and `tail-lines` operations, so typed `file list`, `file stat`, `file exists`, `file head`, and `file tail` on a remote tab run against the remote clone and answer with finished output text rather than raw navigator data. The first three carry a `path`, the last two a `path` and a `count`; any other argument shape is an invalid request. The far side validates containment and the secret rules before formatting and answers `{ text }` with the finished output, so local and remote wording cannot drift. A version-47 peer would refuse the new operations as unknown only after the handshake had passed, so the exact-version handshake refuses that pairing first.
 
-Protocol version 49 adds the `mcp-call` and `mcp-result` frames, the request-and-answer pair for passing an MCP tool call back to the local Janissary process to execute over the session's existing connection. `mcp-call` carries a correlation id, a tool name, and the arguments as base64-encoded JSON; `mcp-result` carries the same correlation id, the result text as base64, and whether the call was an error. Arguments that decode to anything other than a JSON object — `null`, a string, a number, a boolean, or an array — are answered as errors reading `Malformed MCP arguments: <the arguments as sent>`, leave no call pending, and let a later valid call with the same id register and answer normally. A call whose tool name is not one the local server advertises, or whose arguments fail the `question` tool's validation, is refused the same way: it is answered as an error with `Unknown MCP tool "<tool>".` or the validation text given in [[mcp-server]], and leaves no call pending. Version 49 also admits `mcp-cancel`. A cancellation carries the original correlation id as a non-empty plain string and tells the local side the caller has abandoned the call. A missing or empty id makes the frame malformed. A cancellation for an unknown id or for a call already answered changes nothing. The optional `received: true` field acknowledges a result and releases only its cached reply. An accepted `attach-result` can also include `mcpPending`, the list of call ids still eligible for replay. Earlier version-49 peers can omit either field and keep exchanging the original frame forms. The launch frame also carries an `mcp` flag so the far side starts its own endpoint for that harness; a remote launch never receives the local server's connection details, and a remote harness launched while the local server is not running is given no MCP. A version-48 peer would refuse these frames as unknown only after the handshake had passed, so the exact-version handshake refuses that pairing first.
+Protocol version 49 adds the `mcp-call` and `mcp-result` frames, the request-and-answer pair for passing an MCP tool call back to the local Janissary process to execute over the session's existing connection. `mcp-call` carries a correlation id, a tool name, and the arguments as base64-encoded JSON; `mcp-result` carries the same correlation id, the result text as base64, and whether the call was an error. Arguments that decode to anything other than a JSON object — `null`, a string, a number, a boolean, or an array — are answered as errors reading `Malformed MCP arguments: <the arguments as sent>`, leave no call pending, and let a later valid call with the same id register and answer normally. The local side serves only the `question` tool. A call naming any other tool, including the advertised `memory` tool, or whose arguments fail the `question` tool's validation, is refused the same way: it is answered as an error with `Unknown MCP tool "<tool>".` or the validation text given in [[mcp-server]], and leaves no call pending, matching the Remote relay section of [[mcp-server]]. Version 49 also admits `mcp-cancel`. A cancellation carries the original correlation id as a non-empty plain string and tells the local side the caller has abandoned the call. A missing or empty id makes the frame malformed. A cancellation for an unknown id or for a call already answered changes nothing. The optional `received: true` field acknowledges a result and releases only its cached reply. An accepted `attach-result` can also include `mcpPending`, the list of call ids still eligible for replay. Earlier version-49 peers can omit either field and keep exchanging the original frame forms. The launch frame also carries an `mcp` flag so the far side starts its own endpoint for that harness; a remote launch never receives the local server's connection details, and a remote harness launched while the local server is not running is given no MCP. A version-48 peer would refuse these frames as unknown only after the handshake had passed, so the exact-version handshake refuses that pairing first. The optional `memory` flag rides on the spawn frame and on a session-state process as a field on existing frames, so the version stays 49.
 
 The local channel admits `mcp-call` only while a locally recorded online harness in that session has MCP enabled. On Attach, the saved launch record supports replay before the harness tab finishes rebuilding. An attached channel without an eligible harness replies with `MCP is not enabled for this remote session.` using the call's correlation id. An `mcp-cancel` still reaches a call accepted earlier, even after the last eligible harness exits or is stopped.
 
@@ -409,7 +409,7 @@ newlines, which JSON escaping keeps from being read as the end of a frame. A ses
 must carry an array of process entries, each with a nonempty spawn id and program and a declared
 mode, and an auto-approve setting that is either absent or a boolean — a valid setting is kept, not
 dropped on the way in. `autoResume` follows the same rule, and so does `mcp`, the MCP decision a
-harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. A shell process carries a `shell` object
+harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side mints the memory store id at spawn only when the frame carries both `mcp` and `memory`, and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
 with a 32-character lowercase hexadecimal nonce, an optional offline flag, and an optional working
 directory; the decoder preserves these fields and refuses malformed shell metadata. One malformed
 entry makes the whole reply malformed rather than shortening the list, because a
@@ -943,6 +943,8 @@ no `origin`, they resolve it by the rules above alone. Until the root is settled
 processes answers with an empty list, and any request that needs a workspace is refused. Losing the
 ssh session before then ends the server instead of parking it, since there is nothing to park.
 
+Once the root settles, `remote-serve` runs the launch sweeps once against it, with that host's own `logRetentionInDays`, so old captures, recordings, transcripts, activity logs, server logs, and memory stores on the remote host are deleted the way they are on the local one (see [[state-directory]]). For the activity log the host only points at the root's activity directory so that its old files can be reaped; it starts no activity recorder, so it never writes transcript text there.
+
 Its capability surface is deliberately closed: it provisions one workspace clone, runs processes
 inside it, drives one ACP agent per tab sharing its channel, tails a harness transcript, reads and watches files inside
 that workspace, applies the navigator's filesystem mutations there, reads that workspace's own change set against
@@ -980,15 +982,17 @@ is answered with exit code 1, as any launch that could not start is. Input typed
 during the wait are not lost. Once the harness starts, it gets the latest size and then the input in
 the order it was typed.
 
-The endpoint serves the same question tool a local harness sees. Each call is passed back to the
-local Janissary over the session's existing connection, where the question is put to the human, and
-the answer travels back to the harness that asked for it. Nothing about an MCP call is answered on
+The endpoint advertises the same tools as the local server. Each
+question call is passed back to the local Janissary over the session's existing connection, where the question is put to the human, and
+the answer travels back to the harness that asked for it. A question is never answered on
 the remote host, so the remote harness sees the same question panel and the same cancellation or
-error text as any other harness. A harness launched without MCP gets no endpoint and no MCP
-variables in its environment.
+error text as any other harness. A `memory` call is the opposite: the remote host answers it from the
+memory store in the remote project's `.janissary/memory/` and sends nothing over the session, so it
+works while the link is down. A harness launched without MCP gets no endpoint and no MCP
+variables in its environment, and a harness launched with MCP but without memory gets no memory store id.
 
-Arguments cross the session as one encoded JSON value, so the local side reads exactly what the
-far-side harness sent. A call whose arguments are not valid JSON is answered on the spot with an
+For a question call, arguments cross the session as one encoded JSON value, so the local side reads
+exactly what the far-side harness sent. A call whose arguments are not valid JSON is answered on the spot with an
 error naming the bad arguments: no question is opened, and the call id is left unclaimed, so a later
 valid call using that id starts a fresh question and receives its own answer rather than replaying
 the error.

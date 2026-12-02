@@ -13,6 +13,12 @@ let abandoned = false;
 
 const DAY_MS = 86_400_000;
 
+// Points the activity log at a project's directory without subscribing to transcript events, so a
+// process that only reaps old logs can name the directory and record nothing.
+export function initActivityLogDirectory(projectDir: string): void {
+  logDir = path.join(projectDir, '.janissary', 'logs', 'activity');
+}
+
 export class ActivityLogger {
   static get logDir(): string {
     return logDir;
@@ -34,9 +40,7 @@ export class ActivityLogger {
 
   constructor(projectDir?: string) {
     abandoned = false;
-    if (projectDir) {
-      logDir = path.join(projectDir, '.janissary', 'logs', 'activity');
-    }
+    if (projectDir) initActivityLogDirectory(projectDir);
     this.sub = messageBus.on('transcript', 'entry:appended', (event) => {
       if (event.type !== 'entry:appended') return;
       const { tabLabel, entry } = event;

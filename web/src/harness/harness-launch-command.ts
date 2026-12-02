@@ -13,6 +13,8 @@ export type HarnessLaunchFields = {
   // is no per-harness disabling.
   browser: boolean;
   mcp: boolean;
+  // The `--no-memory` opt-out: on by default, and false whenever MCP is off.
+  memory: boolean;
   model: string;
   effort: string;
 };
@@ -33,6 +35,7 @@ export function buildHarnessLaunchCommand(fields: HarnessLaunchFields): string {
   if (fields.offline) parts.push('--offline');
   if (!fields.browser) parts.push('--no-browser');
   if (!fields.mcp && !fields.offline) parts.push('--no-mcp');
+  if (fields.mcp && !fields.offline && !fields.memory) parts.push('--no-memory');
   if (!fields.autoApprove) parts.push('--no-auto-approve');
   if (!fields.autoResume) parts.push('--no-auto-resume');
   if (fields.model) parts.push('--model', fields.model);

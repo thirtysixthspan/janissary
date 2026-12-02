@@ -309,6 +309,95 @@ describe('HarnessLaunchDialog', () => {
     });
   });
 
+  it('renders the Memory checkbox after MCP server with the check class, defaulted on', () => {
+    const { getByLabelText } = renderDialog();
+    const mcpLabel = getByLabelText(/MCP server/).closest('label')!;
+    const memory = getByLabelText('Memory (--no-memory to disable)') as HTMLInputElement;
+    expect(memory.checked).toBe(true);
+    expect(memory.closest('label')!.classList.contains('harness-launch-check')).toBe(true);
+    expect(mcpLabel.nextElementSibling).toBe(memory.closest('label'));
+  });
+
+  it('unchecking MCP server clears and disables Memory', () => {
+    const { getByLabelText } = renderDialog();
+    fireEvent.click(getByLabelText(/MCP server/));
+    const memory = getByLabelText(/Memory/) as HTMLInputElement;
+    expect(memory.checked).toBe(false);
+    expect(memory.disabled).toBe(true);
+    expect(memory.closest('label')!.classList.contains('disabled')).toBe(true);
+  });
+
+  it('checking Offline clears and disables Memory', () => {
+    const { getByLabelText } = renderDialog();
+    fireEvent.click(getByLabelText(/Offline/));
+    const memory = getByLabelText(/Memory/) as HTMLInputElement;
+    expect(memory.checked).toBe(false);
+    expect(memory.disabled).toBe(true);
+    expect(memory.closest('label')!.classList.contains('disabled')).toBe(true);
+  });
+
+  it('checking MCP server again re-checks Memory', () => {
+    const { getByLabelText } = renderDialog();
+    fireEvent.click(getByLabelText(/MCP server/));
+    fireEvent.click(getByLabelText(/MCP server/));
+    const memory = getByLabelText(/Memory/) as HTMLInputElement;
+    expect(memory.checked).toBe(true);
+    expect(memory.disabled).toBe(false);
+  });
+
+  it('unchecking Offline re-checks Memory', () => {
+    const { getByLabelText } = renderDialog();
+    fireEvent.click(getByLabelText(/Offline/));
+    fireEvent.click(getByLabelText(/Offline/));
+    const memory = getByLabelText(/Memory/) as HTMLInputElement;
+    expect(memory.checked).toBe(true);
+    expect(memory.disabled).toBe(false);
+  });
+
+  it('keeps Memory cleared and disabled while MCP stays off and another field changes', () => {
+    const { getByLabelText } = renderDialog();
+    fireEvent.click(getByLabelText(/MCP server/));
+    fireEvent.change(getByLabelText('Label'), { target: { value: 'quality' } });
+    const memory = getByLabelText(/Memory/) as HTMLInputElement;
+    expect(memory.checked).toBe(false);
+    expect(memory.disabled).toBe(true);
+  });
+
+  it('unchecking Memory with MCP on adds --no-memory to the built command', () => {
+    const { getByText, getByLabelText, send } = renderDialog();
+    fireEvent.click(getByLabelText(/Memory/));
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, {
+      method: 'command', params: { text: 'harness claude --no-memory --no-auto-resume' },
+    });
+  });
+
+  it('adds no --no-memory to an offline command after Memory was unchecked', () => {
+    const { getByText, getByLabelText, send } = renderDialog();
+    fireEvent.click(getByLabelText(/Memory/));
+    fireEvent.click(getByLabelText(/Offline/));
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, {
+      method: 'command', params: { text: 'harness claude --offline --no-auto-resume' },
+    });
+  });
+
+  it('places Memory directly after MCP server in the checkbox order', () => {
+    const { container } = renderDialog();
+    const boxes = [...container.querySelectorAll('input[type="checkbox"]')].map((box) => box.closest('label')!.textContent);
+    const mcp = boxes.findIndex((text) => text?.includes('MCP server'));
+    expect(boxes[mcp + 1]).toContain('Memory (--no-memory to disable)');
+  });
+
+  it('remembers an unchecked Memory checkbox across reopen', () => {
+    const first = renderDialog();
+    fireEvent.click(first.getByLabelText(/Memory/));
+    first.unmount();
+
+    const second = renderDialog();
+    expect((second.getByLabelText(/Memory/) as HTMLInputElement).checked).toBe(false);
+  });
+
   it('builds no --model for blank or whitespace-only text', () => {
     const { getByText, getByLabelText, send } = renderDialog();
     fireEvent.click(getByText('Create'));

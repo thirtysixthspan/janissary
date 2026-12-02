@@ -200,6 +200,21 @@ describe('HarnessTabMeta', () => {
     expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
   });
 
+  it('renders the memory flag as a lit brain icon that is a picture, not a control', () => {
+    const { getByRole } = render(<HarnessTabMeta cwd="~/project" flags={['memory']} />);
+    const flag = getByRole('img', { name: 'Memory' });
+    expect(flag).toHaveAttribute('title', 'Memory');
+    expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
+    expect(flag.querySelector('svg[data-icon="brain"]')).not.toBeNull();
+    expect(flag.tagName).toBe('SPAN');
+    expect(flag).not.toHaveAttribute('tabindex');
+  });
+
+  it('draws the memory flag after the MCP flag in document order', () => {
+    const { getAllByRole } = render(<HarnessTabMeta cwd="~/project" flags={['mcpInUse', 'memory']} />);
+    expect(getAllByRole('img').map((flag) => flag.getAttribute('aria-label'))).toEqual(['MCP server in use', 'Memory']);
+  });
+
   it('renders the auto-permit flag as a bolt icon with its accessible label', () => {
     const { getByRole } = render(<HarnessTabMeta cwd="~/project" flags={['autoApprove']} />);
     const flag = getByRole('img', { name: 'Auto-permitting' });

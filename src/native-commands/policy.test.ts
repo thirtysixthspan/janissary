@@ -207,6 +207,49 @@ describe('file mutation rows', () => {
   });
 });
 
+describe('memory rows', () => {
+  it('refuses a typed memory record through its disabled native row and no other memory form', () => {
+    const settings = current({ 'memory record': { enabled: false } });
+    expect(effectiveCommandSetting(settings, 'memory record').effectiveEnabled).toBe(false);
+    expect(disabledApplicationCommand('memory record mem-1 "x"', settings)?.name).toBe('memory record');
+    expect(disabledApplicationCommand('memory search x', settings)).toBeUndefined();
+    expect(disabledApplicationCommand('memory list', settings)).toBeUndefined();
+    expect(disabledApplicationCommand('memory open mem-1', settings)).toBeUndefined();
+    expect(effectiveCommandSetting(settings, 'memory').effectiveEnabled).toBe(true);
+  });
+
+  it('refuses every typed memory line when the memory parent is disabled', () => {
+    const settings = current({ memory: { enabled: false } });
+    for (const name of ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list']) {
+      expect(effectiveCommandSetting(settings, name).effectiveEnabled).toBe(false);
+      expect(disabledApplicationCommand(`${name} mem-1`, settings)?.name).toBe(name);
+    }
+    expect(disabledApplicationCommand('memory open mem-1', settings)?.name).toBe('memory');
+  });
+
+  it('keeps the saved fields of a memory child when the memory parent is disabled', () => {
+    const settings = current({ memory: { enabled: false }, 'memory record': { enabled: true, agentAccess: true } });
+    expect(settings.commands.find(({ name }) => name === 'memory record'))
+      .toMatchObject({ enabled: true, agentAccess: true, effectiveEnabled: false, effectiveAgentAccess: false });
+  });
+
+  it('keeps a memory row enabled for people while denying it to agents', () => {
+    const settings = current({ 'memory remove': { agentAccess: false } });
+    expect(effectiveCommandSetting(settings, 'memory remove'))
+      .toEqual({ effectiveEnabled: true, effectiveAgentAccess: false });
+    expect(effectiveCommandSetting(settings, 'memory get'))
+      .toEqual({ effectiveEnabled: true, effectiveAgentAccess: true });
+    expect(disabledApplicationCommand('memory remove mem-1', settings)).toBeUndefined();
+  });
+
+  it('gives the builtin memory row no agent-access restriction of its own', () => {
+    const settings = current({ memory: { agentAccess: false } });
+    expect(effectiveCommandSetting(settings, 'memory')).toEqual({ effectiveEnabled: true, effectiveAgentAccess: true });
+    expect(effectiveCommandSetting(settings, 'memory record'))
+      .toEqual({ effectiveEnabled: true, effectiveAgentAccess: true });
+  });
+});
+
 describe('web rows', () => {
   it('refuses a typed web search through its disabled native row', () => {
     const settings = current({ 'web search': { enabled: false } });

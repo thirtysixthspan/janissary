@@ -2,9 +2,14 @@ import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import type { Tab } from '../tab/types.js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../bus.js';
+import { initMemoryDirectory } from '../memory/directory.js';
 import { createLocalExecutor } from './executor.js';
+import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError } from './tools.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
 
@@ -27,11 +32,56 @@ function fixture(title?: string) {
   return { managers, questions, tabs, execute: createLocalExecutor(managers) };
 }
 
+let projectDir = '';
+
 beforeEach(() => {
   vi.mocked(deliverNotification).mockClear();
+  projectDir = mkdtempSync(path.join(tmpdir(), 'executor-memory-'));
+  initMemoryDirectory(projectDir);
 });
 
+afterEach(() => {
+  rmSync(projectDir, { recursive: true, force: true });
+});
+
+const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+const VALID_ARGS: Record<string, Record<string, unknown>> = {
+  [QUESTION_TOOL]: { tab: 'build', kind: 'ask', question: 'Which port?' },
+  [MEMORY_TOOL]: { memory: STORE, action: 'search', query: 'handler' },
+};
+
 describe('createLocalExecutor', () => {
+  it.each(TOOLS.map((tool) => tool.name))('has an executor handler for the registered tool %s', async (name) => {
+    const { execute } = fixture();
+    const args = VALID_ARGS[name];
+    expect(args, `add valid arguments for ${name} to VALID_ARGS`).toBeDefined();
+    const tool = TOOLS.find((candidate) => candidate.name === name);
+    expect(tool?.validate(args!)).not.toHaveProperty('error');
+    const aborted = new AbortController();
+    aborted.abort();
+
+    const result = await execute(name, args!, aborted.signal);
+
+    expect(result.text).not.toBe(unknownToolError(name));
+  });
+
+  it('runs a memory record call and leaves the harness MCP flag unset and the panel state untouched', async () => {
+    const { execute, tabs } = fixture();
+    const emit = vi.spyOn(messageBus, 'emit');
+
+    const result = await execute(
+      MEMORY_TOOL,
+      { memory: STORE, action: 'record', content: 'The handler validates first.' },
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual({ text: '{"id":1}', isError: false });
+    expect(tabs[0]?.harness?.mcpUsed).toBeUndefined();
+    expect(emit).not.toHaveBeenCalled();
+    emit.mockRestore();
+  });
+
   it('registers a valid ask on the resolved tab and returns the answer', async () => {
     const { execute, questions } = fixture();
 
@@ -156,6 +206,24 @@ describe('createLocalExecutor', () => {
     emit.mockRestore();
     void result;
   });
+
+  it.each(['unregistered', 'constructor', 'toString', '__proto__'])(
+    'returns the unknown-tool error for %s without touching a tab or registering a question',
+    async (name) => {
+      const { execute, questions, tabs } = fixture();
+      const register = vi.spyOn(questions, 'register');
+      const emit = vi.spyOn(messageBus, 'emit');
+
+      const result = await execute(name, { tab: 'build', kind: 'ask', question: 'Which port?' }, new AbortController().signal);
+
+      expect(result).toEqual({ text: `Unknown MCP tool "${name}".`, isError: true });
+      expect(register).not.toHaveBeenCalled();
+      expect(questions.pendingFor('build')).toBeUndefined();
+      expect(tabs[0]?.harness?.mcpUsed).toBeUndefined();
+      expect(emit).not.toHaveBeenCalled();
+      emit.mockRestore();
+    },
+  );
 
   it('returns an exact no-tab error without registering or notifying', async () => {
     const { execute, questions } = fixture();

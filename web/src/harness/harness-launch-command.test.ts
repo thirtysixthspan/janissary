@@ -3,7 +3,7 @@ import { buildHarnessLaunchCommand, type HarnessLaunchFields } from './harness-l
 
 function fields(overrides: Partial<HarnessLaunchFields> = {}): HarnessLaunchFields {
   return {
-    name: 'claude', label: '', workspace: true, offline: false, browser: true, mcp: true,
+    name: 'claude', label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
     autoApprove: true, autoResume: true, model: '', effort: '', ...overrides,
   };
 }
@@ -59,6 +59,18 @@ describe('buildHarnessLaunchCommand', () => {
 
   it('appends no redundant --no-mcp for an offline launch', () => {
     expect(buildHarnessLaunchCommand(fields({ mcp: false, offline: true }))).toBe('harness claude --offline');
+  });
+
+  it('adds --no-memory when MCP is on and memory is off', () => {
+    expect(buildHarnessLaunchCommand(fields({ memory: false }))).toBe('harness claude --no-memory');
+  });
+
+  it('adds no --no-memory when MCP is off', () => {
+    expect(buildHarnessLaunchCommand(fields({ mcp: false, memory: false }))).toBe('harness claude --no-mcp');
+  });
+
+  it('adds no --no-memory for an offline launch', () => {
+    expect(buildHarnessLaunchCommand(fields({ offline: true, mcp: false, memory: false }))).toBe('harness claude --offline');
   });
 
   it('adds --model with the value verbatim (not quoted, so it round-trips through the parser)', () => {

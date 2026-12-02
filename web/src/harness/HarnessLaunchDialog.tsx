@@ -91,6 +91,15 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
             />
             MCP server (--no-mcp to disable)
           </label>
+          <label className={`harness-launch-check${fields.mcp ? '' : ' disabled'}`}>
+            <input
+              type="checkbox"
+              checked={fields.memory}
+              disabled={!fields.mcp}
+              onChange={(e) => update({ memory: e.target.checked })}
+            />
+            Memory (--no-memory to disable)
+          </label>
           <label className={`harness-launch-check${autoApproveEnabled ? '' : ' disabled'}`}>
             <input
               type="checkbox"

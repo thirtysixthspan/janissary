@@ -8,6 +8,7 @@ export {
   faStopwatch as autoResumeIcon,
   faGlobe as browserIcon,
   faServer as mcpIcon,
+  faBrain as memoryIcon,
   faThumbsUp as approveIcon,
   faThumbsDown as rejectIcon,
   faClipboard as snapshotIcon,

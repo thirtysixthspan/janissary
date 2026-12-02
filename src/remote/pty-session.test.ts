@@ -104,6 +104,18 @@ describe('createRemotePtySession', () => {
     }]);
   });
 
+  it('sends memory on the spawn frame only when the option is true', () => {
+    const base = { id: 'r1', program: 'claude', command: 'claude', harness: 'claude', mcp: true, cols: 80, rows: 24 };
+    const frames = [true, false, undefined].map((memory) => {
+      const { channel, sent } = attachedChannel();
+      createRemotePtySession(channel, makeManagers([]), { ...base, ...(memory !== undefined && { memory }) }, vi.fn());
+      return sent[0];
+    });
+    expect(frames[0]).toMatchObject({ type: 'spawn', mcp: true, memory: true });
+    expect(Object.hasOwn(frames[1], 'memory')).toBe(false);
+    expect(Object.hasOwn(frames[2], 'memory')).toBe(false);
+  });
+
   it('sends plugin shell launch options and environment in the spawn frame', () => {
     const { channel, sent } = attachedChannel();
     createRemotePtySession(channel, makeManagers([]), {

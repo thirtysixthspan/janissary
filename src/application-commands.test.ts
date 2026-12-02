@@ -75,6 +75,46 @@ describe('application command inventory', () => {
     expect(resolveApplicationCommand('file ls notes.md')?.name).toBe('file list');
   });
 
+  it('gives each agent memory form its own native row under the memory parent', () => {
+    const names = ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list'];
+    for (const name of names) {
+      expect(rows.find((row) => row.name === name)).toEqual({
+        name, kind: 'native', aliases: [], forms: [name], parent: 'memory', nativeTool: 'memory',
+      });
+    }
+    expect(rows.filter((row) => row.nativeTool === 'memory').map((row) => row.name).toSorted((a, b) => a.localeCompare(b)))
+      .toEqual(names.toSorted((a, b) => a.localeCompare(b)));
+  });
+
+  it('keeps the builtin memory row without a native tool and gives memory open no native row', () => {
+    const memory = rows.find((row) => row.kind === 'builtin' && row.name === 'memory');
+    expect(memory?.forms).toEqual([
+      'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'memory open',
+    ]);
+    expect(memory?.parent).toBeUndefined();
+    expect(memory?.nativeTool).toBeUndefined();
+    expect(rows.some((row) => row.name === 'memory open')).toBe(false);
+  });
+
+  it('resolves each typed memory form to its native row and memory open to the builtin memory row', () => {
+    const names = ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list'];
+    for (const name of names) {
+      expect(resolveApplicationCommand(name)).toMatchObject({ name, kind: 'native', forms: [name], nativeTool: 'memory' });
+      expect(resolveApplicationCommand(`${name.toUpperCase()}  mem-1 "x"`))
+        .toMatchObject({ name, kind: 'native', forms: [name] });
+    }
+    expect(resolveApplicationCommand('memory record mem-1 "x"')?.name).toBe('memory record');
+    expect(resolveApplicationCommand('memory open mem-1')).toMatchObject({
+      name: 'memory', kind: 'builtin', forms: ['memory open'],
+    });
+    expect(resolveApplicationCommand('memory open mem-1')?.nativeTool).toBeUndefined();
+  });
+
+  it('falls back to the memory command for words that only start with a memory form', () => {
+    expect(resolveApplicationCommand('memory recorded x')).toMatchObject({ name: 'memory', kind: 'builtin' });
+    expect(resolveApplicationCommand('memory recorded x')?.forms).toEqual([]);
+  });
+
   it('falls back to the file command for words that only start with file grep', () => {
     expect(resolveApplicationCommand('file greps x'))
       .toMatchObject({ name: 'file', kind: 'builtin', forms: ['file'] });

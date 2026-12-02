@@ -11,6 +11,16 @@ vi.mock('../pty.js');
 vi.mock('../shell/index.js');
 vi.mock('../harness/scratch-dir.js', () => ({ harnessSpawnEnv: vi.fn() }));
 
+const farSide = vi.hoisted(() => ({ launch: vi.fn(), created: vi.fn() }));
+vi.mock('./serve-mcp.js', () => ({
+  FarSideMcp: class {
+    constructor() { farSide.created(); }
+    launch = farSide.launch;
+    dispose = vi.fn();
+    linkChanged = vi.fn();
+  },
+}));
+
 const TOKEN = 'github_pat_forwarded';
 const CLAUDE_TOKEN = 'sk-ant-oat01-forwarded';
 const OPENCODE_TOKEN = 'oc_live_forwarded';
@@ -538,5 +548,52 @@ describe('RemoteProcesses harness detection', () => {
     await vi.advanceTimersByTimeAsync(1500);
 
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'busy-transition' }));
+  });
+});
+
+describe('RemoteProcesses memory decision', () => {
+  const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+  function harnessFrame(flags: { mcp?: boolean; memory?: boolean }): Parameters<RemoteProcesses['spawn']>[0] {
+    return {
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude',
+      cols: 80, rows: 24, ...flags,
+    };
+  }
+
+  beforeEach(() => {
+    farSide.launch.mockReset().mockImplementation(async (_id: string, memory: boolean) => (
+      memory ? { url: 'http://127.0.0.1:1/mcp', token: 't', memory: STORE } : { url: 'http://127.0.0.1:1/mcp', token: 't' }
+    ));
+    farSide.created.mockClear();
+    vi.mocked(spawnPty).mockReset().mockReturnValue({
+      id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    });
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
+  });
+
+  it('asks the endpoint for a store id and hands it to the harness environment when mcp and memory are both set', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(harnessFrame({ mcp: true, memory: true }));
+
+    expect(farSide.launch).toHaveBeenCalledWith('r1', true);
+    expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toMatchObject({ memory: STORE });
+  });
+
+  it('asks for no store id when the frame has mcp but no memory', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(harnessFrame({ mcp: true }));
+
+    expect(farSide.launch).toHaveBeenCalledWith('r1', false);
+    expect(Object.hasOwn(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp ?? {}, 'memory')).toBe(false);
+  });
+
+  it('creates no endpoint and mints no id for a frame with memory but no mcp', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(harnessFrame({ memory: true }));
+
+    expect(farSide.created).not.toHaveBeenCalled();
+    expect(farSide.launch).not.toHaveBeenCalled();
+    expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toBeUndefined();
   });
 });

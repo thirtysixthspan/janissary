@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -7,6 +7,24 @@ import { rootForRelay, startPeer, settleRoot } from './serve-root-settle.js';
 import { getProjectTokens } from '../project/tokens.js';
 import { getGitIdentity } from '../git/identity.js';
 import { getConfig } from '../config.js';
+import { runMemoryAction } from '../memory/actions.js';
+import { initSweptDirectories, startLaunchSweeps } from '../launch-sweeps.js';
+import type * as LaunchSweeps from '../launch-sweeps.js';
+import type * as StateDirs from '../state/dirs.js';
+import { clearStateDirectories } from '../state/dirs.js';
+import { janissaryRoot } from '../janissary-root.js';
+import { ActivityLogger } from '../activity-log/logger.js';
+import { messageBus } from '../bus.js';
+import type { Tab } from '../tab/types.js';
+
+vi.mock('../launch-sweeps.js', async (importOriginal) => {
+  const original = await importOriginal<typeof LaunchSweeps>();
+  return { initSweptDirectories: vi.fn(original.initSweptDirectories), startLaunchSweeps: vi.fn() };
+});
+vi.mock('../state/dirs.js', async (importOriginal) => {
+  const original = await importOriginal<typeof StateDirs>();
+  return { ...original, clearStateDirectories: vi.fn() };
+});
 
 const ORIGIN = 'git@github.com:owner/repo.git';
 
@@ -21,6 +39,7 @@ function repository(directory: string, origin: string): string {
 }
 
 beforeEach(() => {
+  vi.clearAllMocks();
   tmpDir = realpathSync(mkdtempSync(path.join(tmpdir(), 'serve-root-settle-test-')));
   home = path.join(tmpDir, 'home');
   mkdirSync(home);
@@ -87,6 +106,50 @@ describe('settleRoot', () => {
     const expected = { ...getConfig() };
     delete expected.notifications;
     expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(expected);
+  });
+
+  it('points the memory store at the root so a memory call creates its file there', () => {
+    const root = repository(path.join(tmpDir, 'memory-root'), ORIGIN);
+    withHome(home, () => settleRoot(root));
+    const store = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+    const result = runMemoryAction({ memory: store, action: 'record', content: 'a note' });
+
+    expect(result.isError).toBe(false);
+    expect(existsSync(path.join(root, '.janissary', 'memory', `${store}.sqlite`))).toBe(true);
+  });
+
+  it('initializes the swept directories for the root with this install\'s package root', () => {
+    const root = repository(path.join(tmpDir, 'swept-root'), ORIGIN);
+    withHome(home, () => settleRoot(root));
+    expect(initSweptDirectories).toHaveBeenCalledExactlyOnceWith({ projectDir: root, packageRoot: janissaryRoot() });
+  });
+
+  it('points the activity log at the root without recording the transcripts that follow', () => {
+    const root = repository(path.join(tmpDir, 'activity-root'), ORIGIN);
+    withHome(home, () => settleRoot(root));
+    const activityDirectory = path.join(root, '.janissary', 'logs', 'activity');
+    expect(ActivityLogger.logDir).toBe(activityDirectory);
+
+    const tab = { label: 'janus', log: [] } as unknown as Readonly<Tab>;
+    messageBus.emit('transcript', { type: 'entry:appended', tabLabel: 'janus', entry: { input: 'secret', output: 'out' }, tab });
+
+    expect(getConfig().logEnabled).toBe(true);
+    expect(existsSync(activityDirectory)).toBe(false);
+  });
+
+  it('starts the launch sweeps once with the root\'s own logRetentionInDays', () => {
+    const root = path.join(tmpDir, 'retention-root');
+    mkdirSync(path.join(root, '.janissary'), { recursive: true });
+    writeFileSync(path.join(root, '.janissary', 'config.json'), JSON.stringify({ logRetentionInDays: 3 }));
+    withHome(home, () => settleRoot(root));
+    expect(startLaunchSweeps).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 3);
+  });
+
+  it('never clears the per-run state directories, which may belong to a live session', () => {
+    const root = repository(path.join(tmpDir, 'no-clear-root'), ORIGIN);
+    withHome(home, () => settleRoot(root));
+    expect(clearStateDirectories).not.toHaveBeenCalled();
   });
 
   it("takes a token from the root's own .janissary before the home's", () => {

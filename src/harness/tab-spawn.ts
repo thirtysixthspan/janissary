@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { makeHarnessTab } from '../tab/index.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from './index.js';
 import { harnessSpawnEnv } from './scratch-dir.js';
@@ -16,7 +17,28 @@ import { failHarnessSpawn, startRemoteTab } from './remote-launch.js';
 import type { Managers } from '../managers.js';
 import type { McpLaunch } from '../mcp/manager.js';
 
-type McpDecision = { enabled: boolean; launch: McpLaunch | undefined };
+type McpDecision = { enabled: boolean; launch: McpLaunch | undefined; memory: boolean };
+
+// A launch has a memory store id exactly when it has MCP and the caller did not opt out.
+export function memoryOn(mcpEnabled: boolean, memory: boolean | undefined): boolean {
+  return mcpEnabled && memory !== false;
+}
+
+// The MCP and memory decisions, made once per spawn. An attach adopting a recorded process reports
+// how that process was launched; the far side already holds its endpoint and store, so the local
+// server's current state has no say in it and no id is minted. A fresh local launch mints its id
+// here, before any workspace clone can defer the PTY spawn, onto a copy of the manager's own launch
+// value so no later spawn sees it. A fresh remote launch records the same decision for the tab and
+// the spawn frame but mints nothing: the far side owns its store.
+function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined): McpDecision {
+  if (options.resumePtyId !== undefined) {
+    return { enabled: options.mcp === true, launch, memory: options.memory === true };
+  }
+  const enabled = options.mcp !== false && !options.offline && launch !== undefined;
+  const memory = memoryOn(enabled, options.memory);
+  const mint = memory && options.remote === undefined && launch !== undefined;
+  return { enabled, memory, launch: mint ? { ...launch, memory: randomUUID() } : launch };
+}
 
 // Creating the harness tab and giving it a PTY: the half of a launch that touches the tab, PTY and
 // runtime registries, as opposed to the half that decides what to launch and what to call it. It
@@ -46,14 +68,9 @@ export class HarnessTabSpawn {
     tab.autoApprove = autoApprove;
     tab.autoResume = autoResume;
     tab.browser = options.browser;
-    const launch = this.managers.mcp?.localLaunch();
-    // An attach adopting a recorded process reports how that process was launched; the far side
-    // already holds its endpoint, so the local server's current state has no say in it.
-    const enabled = options.resumePtyId === undefined
-      ? options.mcp !== false && !offline && launch !== undefined
-      : options.mcp === true;
-    const mcp: McpDecision = { enabled, launch };
+    const mcp = launchDecision(options, this.managers.mcp?.localLaunch());
     tab.mcp = mcp.enabled;
+    if (mcp.memory) tab.memory = true;
     // Deliberately left with no `workspaceDir`: a remote tab's clone lives on the other host, and
     // `src/tab/cleanup.ts` reads that field to schedule a recursive delete of the *local* path.
     if (remote) tab.remote = { address: remote.address, host: remote.host };
@@ -112,6 +129,7 @@ export class HarnessTabSpawn {
       const id = channel
         ? this.managers.pty.registerRemotePty(label, channel, {
           program, command, harness: name, offline, browser, autoApprove, autoResume, mcp: mcp.enabled,
+          ...(mcp.memory && { memory: true }),
         }, options.resumePtyId)
         : this.managers.pty.spawn(label, program, command, cwd, workspaceDir, offline, spawnEnv.env, { harness: true });
        this.managers.terminalRuntime.install(

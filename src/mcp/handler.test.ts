@@ -20,13 +20,13 @@ vi.mock('@modelcontextprotocol/server', () => ({
   },
 }));
 
-function capturedCallback(executor: ToolExecutor): ToolCallback {
+function capturedCallback(executor: ToolExecutor, index = 0): ToolCallback {
   vi.clearAllMocks();
   createHandler(executor);
-  expect(registerToolSpy).toHaveBeenCalledOnce();
-  const call = registerToolSpy.mock.calls[0];
-  expect(call?.[0]).toBe(TOOLS[0]?.name);
-  expect(call?.[1]).toEqual({ description: TOOLS[0]?.description, inputSchema: TOOLS[0]?.inputSchema });
+  expect(registerToolSpy).toHaveBeenCalledTimes(TOOLS.length);
+  const call = registerToolSpy.mock.calls[index];
+  expect(call?.[0]).toBe(TOOLS[index]?.name);
+  expect(call?.[1]).toEqual({ description: TOOLS[index]?.description, inputSchema: TOOLS[index]?.inputSchema });
   return call?.[2] as ToolCallback;
 }
 
@@ -46,6 +46,59 @@ describe('createHandler', () => {
     expect(result).toEqual({ content: [{ type: 'text', text: 'Which port?' }], isError: false });
     expect(executor.mock.calls[0]?.[0]).toBe('question');
     expect(executor.mock.calls[0]?.[1]).toEqual({ tab: 'build', kind: 'ask', question: 'Which port?' });
+  });
+
+  it('validates a call with the validate of the definition it registered', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const validate = vi.spyOn(TOOLS[0]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
+
+    try {
+      const result = await capturedCallback(executor)(
+        { tab: 'build', kind: 'ask', question: 'Which port?' },
+        context(new AbortController().signal),
+      );
+
+      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
+      expect(executor).not.toHaveBeenCalled();
+      expect(validate).toHaveBeenCalledOnce();
+    } finally {
+      validate.mockRestore();
+    }
+  });
+
+  it('does not run the memory validator for a question call carrying memory fields', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+    const validate = vi.spyOn(TOOLS[1]!, 'validate');
+
+    try {
+      const result = await capturedCallback(executor)(
+        { tab: 'build', kind: 'ask', question: 'Which port?', memory: 'x', action: 'record', content: 'c' },
+        context(new AbortController().signal),
+      );
+
+      expect(result.isError).toBe(false);
+      expect(validate).not.toHaveBeenCalled();
+    } finally {
+      validate.mockRestore();
+    }
+  });
+
+  it('validates a memory call with the validate of the memory definition when it arrives', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const validate = vi.spyOn(TOOLS[1]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
+
+    try {
+      const result = await capturedCallback(executor, 1)(
+        { memory: 'x', action: 'search' },
+        context(new AbortController().signal),
+      );
+
+      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
+      expect(executor).not.toHaveBeenCalled();
+      expect(validate).toHaveBeenCalledOnce();
+    } finally {
+      validate.mockRestore();
+    }
   });
 
   it('maps an executor-reported error to an error tool result', async () => {

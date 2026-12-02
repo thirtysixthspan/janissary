@@ -438,16 +438,54 @@ describe('buildTabView', () => {
       expect(flagsOf(mcpTab())).toEqual(['mcp']);
     });
 
-    it('reports \'mcpInUse\' in place of \'mcp\' once the harness first calls the MCP server', () => {
+    it('reports \'mcpInUse\' in place of \'mcp\' once the harness first asks a question', () => {
       const tab = mcpTab();
       tab.harness!.mcpUsed = true;
       expect(flagsOf(tab)).toEqual(['mcpInUse']);
     });
 
-    it('reports neither flag for a tab not launched with MCP config, even once its harness uses the server', () => {
+    it('reports neither flag for a tab not launched with MCP config, even once its harness has asked a question', () => {
       const tab = makeTab('claude', '#fff');
       tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running', mcpUsed: true };
       expect(flagsOf(tab)).toEqual([]);
+    });
+  });
+
+  describe('memory flag', () => {
+    const flagsOf = (tab: ReturnType<typeof makeTab>) => buildTabView(tab, defaultContext).flags;
+
+    function memoryTab() {
+      const tab = makeTab('claude', '#fff');
+      tab.mcp = true;
+      tab.memory = true;
+      tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' };
+      return tab;
+    }
+
+    it('lists \'memory\' directly after \'mcp\' for a harness tab launched with memory', () => {
+      expect(flagsOf(memoryTab())).toEqual(['mcp', 'memory']);
+    });
+
+    it('lists \'memory\' directly after \'mcpInUse\' once the harness has asked a question', () => {
+      const tab = memoryTab();
+      tab.harness!.mcpUsed = true;
+      expect(flagsOf(tab)).toEqual(['mcpInUse', 'memory']);
+    });
+
+    it('lists \'memory\' alone before the tab has a harness view', () => {
+      const tab = makeTab('claude', '#fff');
+      tab.memory = true;
+      expect(flagsOf(tab)).toEqual(['memory']);
+    });
+
+    it('lists no memory flag for a harness tab with MCP but no memory', () => {
+      const tab = memoryTab();
+      tab.memory = undefined;
+      expect(flagsOf(tab)).toEqual(['mcp']);
+    });
+
+    it('lists no memory flag for a plain tab with no harness view', () => {
+      expect(flagsOf(makeTab('agent-1', '#fff'))).toEqual([]);
     });
   });
 

@@ -1,5 +1,6 @@
 import { findLastCommandLine } from './acp/command-line.js';
 import { commandExample } from './acp/command-example.js';
+import { quotedWords } from './command/quoted-words.js';
 import type { ParsedBatchQuestion } from './question-batch-command.js';
 import { parseQuestionBatchCommand } from './question-batch-command.js';
 import type { Questions } from './questions.js';
@@ -9,20 +10,8 @@ import { dispatchQuestionTokens, QUESTION_USAGE } from './shared/question-single
 
 type ParsedQuestionCommand = ParsedSingleQuestion | ParsedBatchQuestion;
 
-function words(input: string): string[] | undefined {
-  const tokens: string[] = [];
-  const pattern = /"((?:\\.|[^"\\])*)"|'([^']*)'|([^\s"']+)/g;
-  let end = 0;
-  for (const match of input.matchAll(pattern)) {
-    if (input.slice(end, match.index).trim()) return undefined;
-    tokens.push(match[1]?.replaceAll(String.raw`\"`, '"').replaceAll(String.raw`\\`, '\\') ?? match[2] ?? match[3]);
-    end = match.index + match[0].length;
-  }
-  return input.slice(end).trim() ? undefined : tokens;
-}
-
 export function parseQuestionCommand(input: string): ParsedQuestionCommand | { error: string } {
-  const tokens = words(input.trim());
+  const tokens = quotedWords(input.trim());
   if (!tokens || tokens[0]?.toLowerCase() !== 'question') return { error: QUESTION_USAGE };
   if (tokens[1]?.toLowerCase() === 'batch') return parseQuestionBatchCommand(tokens);
   return dispatchQuestionTokens(tokens);

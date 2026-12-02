@@ -26,6 +26,7 @@ export function nativeCommandTool(command: string): NativeCommandTool | undefine
   if (native === 'subagent') return 'subagent';
   if (native === 'tab') return 'tab';
   if (native === 'notify') return 'notify';
+  if (native.startsWith('memory ')) return 'memory';
   return 'question';
 }
 

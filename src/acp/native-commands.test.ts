@@ -35,6 +35,12 @@ describe('native ACP commands', () => {
       'roles list',
       'subagent',
       'tab',
+      'memory record',
+      'memory search',
+      'memory get',
+      'memory update',
+      'memory remove',
+      'memory list',
       'notify',
     ]);
   });
@@ -73,10 +79,21 @@ describe('native ACP commands', () => {
     ['TAB DOCK "review notes" left', 'tab'],
     ['notify Build finished', 'notify'],
     ['NOTIFY Hello', 'notify'],
+    ['memory record <id> "x"', 'memory'],
+    ['memory list', 'memory'],
   ] as const)('assigns %s to %s, including trailing arguments', (command, tool) => {
     expect(nativeCommandTool(command)).toBe(tool);
     expect(isNativeCommand(command)).toBe(true);
     expect(nativeCommandName(command)).toBe(NATIVE_ACP_COMMANDS.find((candidate) => command.toLowerCase().startsWith(candidate)));
+  });
+
+  it('gives memory open and memory bogus no native name and no tool', () => {
+    for (const line of ['memory open 1f0c', 'memory bogus x', 'memory']) {
+      expect(nativeCommandName(line)).toBeUndefined();
+      expect(nativeCommandTool(line)).toBeUndefined();
+      expect(isNativeCommand(line)).toBe(false);
+    }
+    expect(NATIVE_ACP_COMMANDS).not.toContain('memory open');
   });
 
   it('matches command words case-insensitively and returns the canonical vocabulary value', () => {

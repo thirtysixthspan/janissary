@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { MEMORY_DESCRIPTION, memoryInputSchema } from '../memory/tool.js';
+import { validateMemoryArgs } from '../memory/validate.js';
+import { lenient } from './lenient.js';
+import { validateQuestionArgs } from './question-tool.js';
 
 export type ToolResult = { text: string; isError: boolean };
 
@@ -12,8 +16,6 @@ const choiceOptionSchema = z.object({
   label: z.string().describe('The exact text shown on the option.'),
   description: z.string().optional().describe('Optional short text shown beneath the label.'),
 });
-
-const lenient = <T extends z.ZodType>(branch: T) => z.union([branch, z.unknown()]);
 
 export const questionInputSchema = z.object({
   tab: z.string().describe(
@@ -44,13 +46,17 @@ export type ToolDefinition = {
   name: string;
   description: string;
   inputSchema: z.ZodTypeAny;
+  validate: (args: Record<string, unknown>) => (Record<string, unknown> & { error?: never }) | { error: string };
 };
+
+export const QUESTION_TOOL = 'question';
+export const MEMORY_TOOL = 'memory';
 
 export const unknownToolError = (tool: string): string => `Unknown MCP tool "${tool}".`;
 
 export const TOOLS: readonly ToolDefinition[] = [
   {
-    name: 'question',
+    name: QUESTION_TOOL,
     description: [
       'Ask the human a question in a tab and wait for the answer.',
       'Pass tab as your own harness tab label, read from the JANISSARY_TAB environment variable, so the question opens on your tab.',
@@ -67,5 +73,12 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),
     inputSchema: questionInputSchema,
+    validate: validateQuestionArgs,
+  },
+  {
+    name: MEMORY_TOOL,
+    description: MEMORY_DESCRIPTION,
+    inputSchema: memoryInputSchema,
+    validate: validateMemoryArgs,
   },
 ];

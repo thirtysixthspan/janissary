@@ -228,6 +228,21 @@ describe('harness sessions round trip', () => {
     expect(h.remoteSpawns).toHaveBeenCalledOnce();
   });
 
+  it('keeps a harness launched with memory flagged through two detach and attach cycles', async () => {
+    const h = await launch(true);
+    expect(managers.tab.byLabel('claude')?.memory).toBe(true);
+    expect(h.processes.states()[0]).toMatchObject({ memory: true });
+    for (let cycle = 0; cycle < 2; cycle++) {
+      expect(managers.sessions.detach('claude')).toBe(true);
+      expect(saved.records[0]?.processes[0]).toMatchObject({ kind: 'harness', mcp: true, memory: true });
+      expect(managers.sessions.attach(SESSION)).toBe(true);
+      await vi.advanceTimersByTimeAsync(PROVISION_FAILURE_CLOSE_DELAY_MS + 10);
+      expect(managers.tab.harnessTab('claude')?.harness.status).toBe('running');
+      expect(managers.tab.byLabel('claude')?.memory).toBe(true);
+    }
+    expect(h.remoteSpawns).toHaveBeenCalledOnce();
+  });
+
   it('keeps a restored MCP harness targeting its rebuilt tab when its original label is occupied', async () => {
     const h = await launch(true);
     expect(h.processes.states()[0]).toMatchObject({ mcp: true });

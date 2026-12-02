@@ -165,6 +165,14 @@ describe('recordOf process rows', () => {
     expect(record?.processes).toEqual([{ id: 'p1', label: 'claude', kind: 'harness', harness: 'claude', mcp: false, offline: true }]);
   });
 
+  it('carries the memory flag when the process state has it and leaves the key out otherwise', () => {
+    const withMemory = recordOf(managers([harnessTab('claude')]), withProcesses([{ id: 'p1', mode: 'pty', harness: 'claude', mcp: true, memory: true }]), 7);
+    const without = recordOf(managers([harnessTab('claude')]), withProcesses([{ id: 'p1', mode: 'pty', harness: 'claude', mcp: true }]), 7);
+
+    expect(withMemory?.processes[0]).toMatchObject({ mcp: true, memory: true });
+    expect(Object.hasOwn(without!.processes[0], 'memory')).toBe(false);
+  });
+
   it('records a shell nonce and offline mode with its live cwd from tab runtime', () => {
     const shell = tab('claude', {
       plugin: { id: 'shell' } as never,

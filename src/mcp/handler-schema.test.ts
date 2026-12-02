@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
+import { MCP_INSTRUCTIONS } from './instructions.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';
 
@@ -8,7 +9,7 @@ const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
 
 type CallResult = { content: { type: string; text: string }[]; isError: boolean };
 
-async function callQuestionTool(executor: ToolExecutor, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
+async function rpc(executor: ToolExecutor, method: string, params: Record<string, unknown>): Promise<unknown> {
   const response = await createHandler(executor).fetch(new Request('http://localhost/mcp', {
     method: 'POST',
     headers: {
@@ -16,14 +17,82 @@ async function callQuestionTool(executor: ToolExecutor, args: Record<string, unk
       accept: 'application/json, text/event-stream',
       'mcp-protocol-version': '2025-11-25',
     },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'question', arguments: args } }),
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
   }));
   const body = await response.text();
   const line = body.split('\n').find((row) => row.startsWith(DATA_PREFIX)) ?? '{}';
-  const { result } = JSON.parse(line.slice(DATA_PREFIX.length)) as { result: CallResult };
+  return (JSON.parse(line.slice(DATA_PREFIX.length)) as { result: unknown }).result;
+}
+
+async function callTool(
+  executor: ToolExecutor,
+  name: string,
+  args: Record<string, unknown>,
+): Promise<{ text: string; isError: boolean }> {
+  const result = (await rpc(executor, 'tools/call', { name, arguments: args })) as CallResult;
   return { text: result.content[0]?.text ?? '', isError: result.isError };
 }
 
+const callQuestionTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'question', args);
+const callMemoryTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'memory', args);
+const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+describe('memory tool through the real MCP input schema', () => {
+  it.each([
+    { label: 'a non-string memory', args: { memory: 5, action: 'search' } },
+    { label: 'a string id', args: { memory: STORE, action: 'get', id: '3' } },
+    { label: 'a null id', args: { memory: STORE, action: 'get', id: null } },
+    { label: 'a non-string title', args: { memory: STORE, action: 'record', title: 5, content: 'c' } },
+    { label: 'a refs list holding a number', args: { memory: STORE, action: 'record', content: 'c', refs: [1] } },
+    { label: 'no memory', args: { action: 'search' } },
+  ])('refuses $label with the SDK input-validation text without calling the executor', async ({ args }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    const result = await callMemoryTool(executor, args);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/^Input validation error: Invalid arguments for tool memory:/);
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: 'a fractional id', args: { memory: STORE, action: 'get', id: 1.5 }, text: 'id must be a whole number.' },
+    { label: 'a missing id', args: { memory: STORE, action: 'remove' }, text: 'id must be a whole number.' },
+    { label: 'a non-string action', args: { memory: STORE, action: 3 }, text: 'action must be "record", "search", "get", "update", or "remove".' },
+    { label: 'a non-number limit', args: { memory: STORE, action: 'search', limit: 'x' }, text: 'limit must be a whole number from 1 to 50.' },
+  ])('passes $label to the validator and refuses it with its own text', async ({ args, text }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    expect(await callMemoryTool(executor, args)).toEqual({ text, isError: true });
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it('forwards a valid call to the executor under the memory name', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: '[]', isError: false }));
+
+    expect(await callMemoryTool(executor, { memory: STORE, action: 'search', query: 'handler' })).toEqual({
+      text: '[]',
+      isError: false,
+    });
+    expect(executor.mock.calls[0]?.[0]).toBe('memory');
+    expect(executor.mock.calls[0]?.[1]).toEqual({ memory: STORE, action: 'search', query: 'handler' });
+  });
+});
+
+describe('MCP server instructions', () => {
+  it('carries the approved instructions in the initialize result', async () => {
+    const executor = vi.fn<ToolExecutor>();
+
+    const result = await rpc(executor, 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1.0.0' },
+    });
+
+    expect((result as { instructions?: string }).instructions).toBe(MCP_INSTRUCTIONS);
+    expect(MCP_INSTRUCTIONS).toContain('When JANISSARY_MEMORY is not set, do not use `memory`.');
+  });
+});
 describe('question tool through the real MCP input schema', () => {
   it.each([
     { label: 'kind set to batch', extra: { kind: 'batch', questions: [ITEM] } },

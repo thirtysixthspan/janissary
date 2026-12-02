@@ -25,6 +25,17 @@ describe('parseQuestionCommand', () => {
     });
   });
 
+  it('unescapes quotes and backslashes inside a double-quoted question', () => {
+    expect(parseQuestionCommand(String.raw`question ask "say \"hi\" and \\ bye"`)).toEqual({
+      kind: 'ask',
+      question: String.raw`say "hi" and \ bye`,
+    });
+  });
+
+  it('refuses a question whose quote is never closed', () => {
+    expect(parseQuestionCommand('question ask "unclosed')).toEqual({ error: QUESTION_USAGE });
+  });
+
   it.each([
     'question',
     'question ask',

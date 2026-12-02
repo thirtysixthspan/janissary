@@ -159,18 +159,19 @@ selection is preserved so the selected text can be copied.
 The tab strip's own labels are not selectable with the mouse — clicking and dragging across a
 tab's name behaves like clicking any other UI control rather than highlighting text.
 
-Today there are six possible flags: **workspaced** (a box icon), shown when the tab has its own isolated
+Today there are seven possible flags: **workspaced** (a box icon), shown when the tab has its own isolated
 git clone (including a remote tab, whose clone lives on the other host), **auto-permitting** (a bolt icon), shown when harness auto-approval is enabled (harness tabs
 only — see Auto-approve permissions in `harness.md`), **auto-resuming** (a stopwatch icon of its own), shown when
 auto-resume is enabled on a harness tab (see Auto-resume after a usage limit in `harness.md`), **E2E browser** (a globe icon), shown for a tab
 launched with the e2e browser, which is every harness tab not launched with `--no-browser` (harness
 tabs only — see End-to-end browser in `harness.md`), **MCP server** (a server icon), shown for a harness
-tab launched with MCP config (harness tabs only), and **recording** (a film icon), shown on every
+tab launched with MCP config (harness tabs only), **Memory** (a brain icon), shown for a harness tab
+launched with memory and lit for the tab's whole life, and **recording** (a film icon), shown on every
 tab kind whose session is recorded — harness, ssh, and shell tabs, and no others (see
 `harness-recording.md` § The recording flag).
-They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others and the MCP icon to the right of the browser. Hovering a flag's
+They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
 icon shows a tooltip naming it ("Workspaced", "Auto-permitting", "Auto-resume" or "Auto-resuming",
-"E2E browser", "MCP server" or "MCP server in use", "recording" or "not recording"). More flags of the
+"E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). More flags of the
 same kind are expected in the future. The workspaced flag is drawn in the same green as the
 browser-in-use flag. While a tab's workspace is still being provisioned, a transient provisioning
 indicator takes the workspaced flag's place, and the workspaced flag replaces it once provisioning
@@ -212,18 +213,24 @@ so a browser already running on the far side before that attach leaves the flag 
 start.
 
 The MCP flag has two looks. A harness tab launched with MCP config shows the plain server with the
-"MCP server" tooltip from the moment it opens. Once the harness first calls the MCP server, the icon
+"MCP server" tooltip from the moment it opens. Once the harness first asks a question, the icon
 turns green and its tooltip reads "MCP server in use"; it stays green for the rest of the tab's life,
 for a local tab and a remote one alike. A remote reconnect does not change either state — the
 connection plug reports the reconnect, and the flag keeps reporting the launch and first use. A tab
 not launched with MCP config shows no MCP flag at all.
+
+The memory flag has one state. A harness tab launched with memory shows the green brain with the
+"Memory" tooltip right after the MCP flag from the moment it opens, and it stays for the rest of the
+tab's life. It is a picture, not a button, and no memory call changes it or the MCP flag. A tab not
+launched with memory shows no memory flag at all. A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the launch decision. The far host keeps the store, and the flag does not change when the link goes down.
 
 A remote harness tab rebuilt by attaching from the Sessions tab reports the far harness's own
 launch: it shows the MCP flag when that harness was launched with MCP config and no flag when it was
 launched with `--no-mcp`, with `--offline`, or while the local server was down, whatever the local
 MCP server's state at attach time. The
 flag starts plain after the attach, even if the harness had already called the server, and turns
-green on its next call.
+green on its next question. The rebuilt tab shows the Memory flag when the far harness was launched
+with memory and no Memory flag otherwise.
 
 Harness and shell tabs also show a file-navigator button (a folder icon) in an action group at
 the right edge of the metadata row. Its tooltip is "Open file navigator in this workspace" when the

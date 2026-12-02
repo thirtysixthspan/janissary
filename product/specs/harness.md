@@ -10,7 +10,7 @@ row, and the one place its behavior differs (the connections panel is shown, not
 
 ```
 harness
-harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
+harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
 harness capture <name>
 harness transcript <name>
 ```
@@ -64,7 +64,7 @@ dialog over the command bar instead of returning a usage error. The dialog is a 
 choosing the harness and its launch flags with controls rather than typing the command by hand. It
 offers: a harness selector (claude, opencode, codex), a **Label** field (the `as <label>` name), a
 **Workspace** toggle (`-w`), an **Offline** toggle (`--offline`), an **E2E browser** toggle (`-b`),
-an **MCP server** toggle (`--no-mcp` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
+an **MCP server** toggle (`--no-mcp` to opt out), a **Memory** toggle (`--no-memory` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
 toggle (`--auto-resume`), a **Model** search field, and an **Effort** dropdown.
 
 The form enforces the flag constraints so it can only ever build a valid command: **Auto-approve** is
@@ -78,7 +78,12 @@ enabled for every harness, since none rejects it. It starts checked, matching th
 and unchecking it adds `--no-browser` to the built command. **MCP server** likewise starts checked and
 unchecking it adds `--no-mcp`; it is available for every harness. Checking **Offline** clears and
 disables **MCP server**, since an offline launch carries no MCP config, and unchecking **Offline**
-re-enables it. The **Model** field is a search input:
+re-enables it. **Memory** sits directly after **MCP server** and starts checked; unchecking it adds
+`--no-memory`. It follows **MCP server**: unchecking **MCP server** or checking **Offline** clears and
+disables **Memory**, the built command then carries no `--no-memory`, and turning MCP back on
+(checking **MCP server** or unchecking **Offline**) checks **Memory** again. Like every other
+selection, an unchecked **Memory** is remembered when the dialog is reopened during the same app run.
+The **Model** field is a search input:
 you type to filter the selected harness's enabled models, `Tab` completes a single match, or fills
 the longest common prefix when several match, and the matching models appear in a dropdown whose
 rows you can click to pick one and whose highlighted row `Return` accepts. A blank field means the harness's default model, adding no
@@ -438,7 +443,11 @@ A harness launched with MCP config gets the local server's connection details on
 
 Claude needs two more overrides alongside them. `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` keeps a waiting call in the foreground, and `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT=0` stops its five-minute idle abort. They are launch settings only, so the server sends no heartbeat traffic just to keep a question open.
 
-MCP is off when the launch carries `--no-mcp` or `--offline`, or when the local server is not running. Then the launch has neither the fragment nor any MCP environment variable. Each local or remote harness launch drops inherited values for `JANISSARY_TAB`, `JANISSARY_MCP_URL` and `JANISSARY_MCP_TOKEN`. The far host also drops forwarded values for those three variables. When MCP is enabled, the host running the harness supplies its own endpoint, token, and tab name. One decision at launch drives both the fragment and the environment, so they cannot disagree. The opt-out is available from both launch surfaces: the `harness` command and the **MCP server** checkbox in the New harness dialog.
+MCP is off when the launch carries `--no-mcp` or `--offline`, or when the local server is not running. Then the launch has neither the fragment nor any MCP environment variable. Each local or remote harness launch drops inherited values for `JANISSARY_TAB`, `JANISSARY_MCP_URL`, `JANISSARY_MCP_TOKEN` and `JANISSARY_MEMORY`. The far host also drops forwarded values for those four variables. When MCP is enabled, the host running the harness supplies its own endpoint, token, and tab name. One decision at launch drives both the fragment and the environment, so they cannot disagree. The opt-out is available from both launch surfaces: the `harness` command and the **MCP server** checkbox in the New harness dialog.
+
+### Memory store id
+
+A harness launched on this machine with MCP config also gets `JANISSARY_MEMORY`, a new random lowercase UUID naming the memory store that every agent in its run shares. It is written together with the three MCP variables and never without them, so a launch with `--no-mcp` or `--offline`, or one made while the local server is not running, gets no memory variable. `--no-memory` (in any letter case) drops it from a launch that would otherwise have it and leaves MCP on. The opt-out is available from both launch surfaces: the `harness` command and the **Memory** checkbox in the New harness dialog, which follows the **MCP server** checkbox. Every fresh launch gets a new id, so a later launch never reuses an earlier one. Each local harness launch drops an inherited `JANISSARY_MEMORY`, as it does the three MCP variables. A remote launch drops it too, and the far host drops a forwarded one. The tab records only that the launch had memory, never the id. Nothing is written to disk at launch; a store file appears on the first memory call that names the id. Launching on another host with `on <address>` mints no id on this machine. The launch records the same memory decision for the tab, so the tab shows the Memory flag, and sends that decision to the far host with the spawn request. The far host mints the id for its harness, only when the request carries both MCP and memory, and keeps the store in the remote project's `.janissary/memory/`. `--no-memory`, `--no-mcp`, `--offline`, and a launch made while the local server is not running send no memory and show no flag. The far harness's `memory` calls are answered on the far host, even while the link is down (see [[agent-memory]]).
 
 ### Launch prompt (`with <prompt>`)
 

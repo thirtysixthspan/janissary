@@ -95,6 +95,22 @@ describe('remote session store round trip', () => {
     expect(loadRemoteSessions()).toEqual([entry]);
   });
 
+  it('persists a harness process\'s memory flag and accepts a process with none', () => {
+    project();
+    const withMemory = record({
+      activity: Date.now(),
+      processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', harness: 'claude', mcp: true, memory: true }],
+    });
+    const without = record({
+      session: 'other', activity: Date.now(),
+      processes: [{ id: 'spawn-2', label: 'claude', kind: 'harness', harness: 'claude', mcp: true }],
+    });
+
+    saveRemoteSessions([withMemory, without]);
+
+    expect(loadRemoteSessions()).toEqual([withMemory, without]);
+  });
+
   it('writes the record under the project\'s own .janissary directory', () => {
     const dir = project();
     saveRemoteSessions([record({ activity: Date.now() })]);
@@ -145,6 +161,11 @@ describe('remote session store parsing', () => {
 
   it('refuses a record whose process MCP flag is not a boolean', () => {
     const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcp: 'yes' }] as never })]);
+    expect(parseRemoteSessions(text)).toEqual([]);
+  });
+
+  it('refuses a record whose process memory flag is not a boolean', () => {
+    const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', memory: 'yes' }] as never })]);
     expect(parseRemoteSessions(text)).toEqual([]);
   });
 

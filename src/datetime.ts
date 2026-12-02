@@ -6,6 +6,14 @@ export function getDateStr(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function formatLocalDateTime(iso: string): string | undefined {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return undefined;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  const day = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return `${day} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 export function getTimeStr(): string {
   const now = new Date();
   const h = String(now.getHours()).padStart(2, '0');
