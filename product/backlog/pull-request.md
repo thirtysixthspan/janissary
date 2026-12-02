@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Share one tool-dispatch table between the local and far-side MCP executors so the memory handler and unknown-tool fallback are defined once, closing a technical-debt gap the commit introduced.
-
-Existing Issue: The new far-side executor copies the memory handler entry, the handler map lookup, and the unknown-tool fallback from the local executor line for line, so two dispatch tables now have to be kept in step with the one shared tool list both endpoints advertise. Severity: 3/10
-
-Existing Risk: 3/10 - A tool added to the shared definitions and wired into only one of the two tables is advertised on both hosts yet answered as an unknown tool on the other, and the existing tests would not notice because each table is tested on its own.
-
-Proposal Risk: 2/10 - The refactor touches the dispatch of the local question path and the new far-side path at once, so a slip would change what every harness sees, though the existing tests on both sides pin the behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "share the MCP tool dispatch table between the local and far-side executors". The local executor in src/mcp/executor.ts builds a Map of tool name to handler with a memory entry that calls runMemoryAction and a lookup that returns unknownToolError, and src/remote/serve-mcp-executor.ts repeats the same memory entry and lookup with only the question handler differing. Add a small helper beside the tool definitions in src/mcp/tools.ts, or in a new module under src/mcp/, that takes the question handler and returns the ToolExecutor including the shared memory handler and the unknown-tool fallback, then have createLocalExecutor and createFarSideExecutor each pass only their own question handler and delete the duplicated entry and lookup from src/remote/serve-mcp-executor.ts. Keep the behavior identical: a name with no handler still answers Unknown MCP tool "<name>" as a tool error, the memory call still runs on the host that received it, and the far-side question call still goes only to the relay. The existing tests in src/mcp/executor.test.ts, src/remote/serve-mcp.test.ts (the memory calls group, including the constructor-name unknown tool case), and src/remote/mcp-relay.test.ts must keep passing unchanged, and a small test for the new helper should pin that a tool missing from the table is refused and that the memory handler is present without the caller supplying it.
