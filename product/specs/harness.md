@@ -64,7 +64,7 @@ dialog over the command bar instead of returning a usage error. The dialog is a 
 choosing the harness and its launch flags with controls rather than typing the command by hand. It
 offers: a harness selector (claude, opencode, codex), a **Label** field (the `as <label>` name), a
 **Workspace** toggle (`-w`), an **Offline** toggle (`--offline`), an **E2E browser** toggle (`-b`),
-an **MCP server** toggle (`--no-mcp` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
+an **MCP server** toggle (`--no-mcp` to opt out), a **Memory** toggle (`--no-memory` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
 toggle (`--auto-resume`), a **Model** search field, and an **Effort** dropdown.
 
 The form enforces the flag constraints so it can only ever build a valid command: **Auto-approve** is
@@ -78,7 +78,12 @@ enabled for every harness, since none rejects it. It starts checked, matching th
 and unchecking it adds `--no-browser` to the built command. **MCP server** likewise starts checked and
 unchecking it adds `--no-mcp`; it is available for every harness. Checking **Offline** clears and
 disables **MCP server**, since an offline launch carries no MCP config, and unchecking **Offline**
-re-enables it. The **Model** field is a search input:
+re-enables it. **Memory** sits directly after **MCP server** and starts checked; unchecking it adds
+`--no-memory`. It follows **MCP server**: unchecking **MCP server** or checking **Offline** clears and
+disables **Memory**, the built command then carries no `--no-memory`, and turning MCP back on
+(checking **MCP server** or unchecking **Offline**) checks **Memory** again. Like every other
+selection, an unchecked **Memory** is remembered when the dialog is reopened during the same app run.
+The **Model** field is a search input:
 you type to filter the selected harness's enabled models, `Tab` completes a single match, or fills
 the longest common prefix when several match, and the matching models appear in a dropdown whose
 rows you can click to pick one and whose highlighted row `Return` accepts. A blank field means the harness's default model, adding no
