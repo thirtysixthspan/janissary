@@ -56,6 +56,11 @@ describe('mcpArgs — codex', () => {
     expect(fragment).toContain(`-c 'mcp_servers.janissary.bearer_token_env_var=JANISSARY_MCP_TOKEN'`);
     expect(fragment).toContain(`-c 'mcp_servers.janissary.tool_timeout_sec=604800'`);
   });
+
+  it('pre-approves only the Janissary memory tool', () => {
+    const approvalOverrides = mcpArgs('codex').split(' -c ').filter((argument) => argument.includes('approval_mode'));
+    expect(approvalOverrides).toEqual([`'mcp_servers.janissary.tools.memory.approval_mode="approve"'`]);
+  });
 });
 
 describe('mcpArgs — opencode', () => {
