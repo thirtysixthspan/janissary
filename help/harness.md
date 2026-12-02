@@ -37,3 +37,5 @@ The **Effort** dropdown in the dialog offers a default, which adds no `--effort`
 MCP injection is on by default, giving the harness the Janissary MCP server connection. `--no-mcp` opts out. A launch with `--offline`, or one made while the local MCP server is not running, also gets no MCP config.
 
 A harness launched with MCP also gets a fresh memory store id in `JANISSARY_MEMORY`, which every agent in that run shares. A harness launched on another host keeps its store on that host. `--no-memory` opts out and leaves MCP on, and so does the **Memory** checkbox in the New harness dialog, which follows **MCP server**. Memory needs MCP, so a launch without MCP gets no store id either.
+
+Codex pre-approves calls to the Janissary `memory` tool when launched with MCP, including with `--no-auto-approve`.
