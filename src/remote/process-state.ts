@@ -15,6 +15,7 @@ export function spawnFrameState(frame: SpawnFrame): RemoteProcessState {
     ...(frame.autoApprove !== undefined && { autoApprove: frame.autoApprove }),
     ...(frame.autoResume !== undefined && { autoResume: frame.autoResume }),
     ...(frame.mcp !== undefined && { mcp: frame.mcp }),
+    ...(frame.memory !== undefined && { memory: frame.memory }),
     ...(frame.agentName !== undefined && { agentName: frame.agentName }),
     ...(frame.shell !== undefined && { shell: frame.shell }),
     ...(frame.offline !== undefined && { offline: frame.offline }),

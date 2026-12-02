@@ -280,6 +280,8 @@
 // carry `mcpPending` to reconcile results whose acknowledgements were lost with the transport.
 // A `session-state-result` process also reports its spawn's optional `mcp` flag, so an attach
 // rebuilds the tab from the far harness's own launch rather than from the local server's state.
+// The spawn's optional `memory` flag is carried the same way, as a field on the existing spawn
+// frame and process state, which extends this note without moving the constant.
 export const REMOTE_PROTOCOL_VERSION = 49;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

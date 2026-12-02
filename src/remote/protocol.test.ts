@@ -801,6 +801,7 @@ describe('frame codec', () => {
     ['spawn with a non-boolean offline flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, offline: 'yes' }],
     ['spawn with a non-boolean browser flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, browser: 'yes' }],
     ['spawn with a non-boolean autoApprove flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, autoApprove: 'yes' }],
+    ['spawn with a non-boolean memory flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, memory: 'yes' }],
     ['capture-request without a session', { type: 'capture-request', id: 'r1' }],
     ['capture-request with a malformed session', { type: 'capture-request', session: 'not-a-uuid', id: 'r1' }],
     ['capture-request without an id', { type: 'capture-request', session: '12345678-1234-1234-1234-123456789abc' }],
@@ -960,6 +961,34 @@ describe('frame codec', () => {
     expect(Object.hasOwn(decoded, 'mcp')).toBe(true);
   });
 
+  it.each([true, false])('round-trips a spawn frame carrying memory: %s', (memory) => {
+    const frame = {
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true, memory,
+    } as const;
+    const decoded = decodeFrame(encodeFrame(frame));
+    expect(decoded).toEqual(frame);
+    expect(Object.hasOwn(decoded, 'memory')).toBe(true);
+  });
+
+  it('decodes a spawn frame without memory with no memory key', () => {
+    const decoded = decodeFrame(encodeFrame({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true,
+    }));
+    expect(Object.hasOwn(decoded, 'memory')).toBe(false);
+  });
+
+  it('decodes a spawn frame carrying memory without mcp as given', () => {
+    expect(decodeFrame(encodeFrame({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, memory: true,
+    }))).toEqual({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, memory: true,
+    });
+  });
+
   it('round-trips a browser-exited frame', () => {
     expect(decodeFrame(encodeFrame({ type: 'browser-exited', id: 'r1' }))).toEqual({
       type: 'browser-exited', id: 'r1',
@@ -1072,6 +1101,24 @@ describe('session-state frames', () => {
     expect(roundTrip(frame)).toEqual(frame);
   });
 
+  it.each([true, false])('round-trips a process carrying memory: %s', (memory) => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', mcp: true, memory }],
+    } as const;
+    const decoded = roundTrip(frame);
+    expect(decoded).toEqual(frame);
+    expect(Object.hasOwn((decoded as typeof frame).processes[0], 'memory')).toBe(true);
+  });
+
+  it('decodes a process without memory with no memory key', () => {
+    const decoded = roundTrip({
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', mcp: true }],
+    } as const) as { processes: object[] };
+    expect(Object.hasOwn(decoded.processes[0], 'memory')).toBe(false);
+  });
+
   it('round-trips an empty answer, which is a peer holding nothing', () => {
     const frame = { type: 'session-state-result', processes: [] } as const;
     expect(roundTrip(frame)).toEqual(frame);
@@ -1099,6 +1146,10 @@ describe('session-state frames', () => {
     {
       what: 'a process whose MCP flag is not a boolean',
       record: { type: 'session-state-result', processes: [{ id: 'a', program: 'claude', mode: 'pty', harness: 'claude', mcp: 'yes' }] },
+    },
+    {
+      what: 'a process whose memory flag is not a boolean',
+      record: { type: 'session-state-result', processes: [{ id: 'a', program: 'claude', mode: 'pty', harness: 'claude', mcp: true, memory: 'yes' }] },
     },
   ])('refuses $what by name', ({ record }) => {
     expect(decodeFrame(JSON.stringify(record))).toEqual({
@@ -1138,7 +1189,7 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'clone-answer': { type: 'clone-answer', accept: true },
   'spawn': {
     type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude',
-    cols: 100, rows: 40, offline: true, agentName: 'joined', browser: true, autoApprove: true,
+    cols: 100, rows: 40, offline: true, agentName: 'joined', browser: true, autoApprove: true, memory: true,
   },
   'input': { type: 'input', id: 'r1', data: 'hello' },
   'resize': { type: 'resize', id: 'r1', cols: 120, rows: 50 },
@@ -1169,7 +1220,7 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'attach-result': { type: 'attach-result', accepted: true, truncated: true, mcpPending: ['call-1'] },
   'session-state-result': {
     type: 'session-state-result',
-    processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', autoApprove: true, mcp: true, agentName: 'bekir' }],
+    processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', autoApprove: true, mcp: true, memory: true, agentName: 'bekir' }],
   },
   'workspace-ready': {
     type: 'workspace-ready', dir: '/srv/ws/claude', notice: 'isolation on', cleaned: '/srv/ws/claude',

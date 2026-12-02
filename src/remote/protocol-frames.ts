@@ -143,6 +143,8 @@ export type ClientFrame =
     // publishes that endpoint's own URL and token in the harness environment; the local side only
     // carries the decision, never its own MCP connection details.
     mcp?: boolean;
+    // Whether this harness was launched with agent memory on; absence means off.
+    memory?: boolean;
     // Whether this harness process should auto-approve its own permission gates on the far side.
     // Meaningful only alongside `harness`; ignored for a plain PTY takeover or inline terminal card.
     autoApprove?: boolean;
@@ -346,6 +348,7 @@ export type RemoteProcessState = {
   autoApprove?: boolean;
   autoResume?: boolean;
   mcp?: boolean;
+  memory?: boolean;
   agentName?: string;
   shell?: { nonce: string };
   offline?: boolean;
