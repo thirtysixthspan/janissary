@@ -11,3 +11,7 @@
 ### Asking the user questions
 
 The canonical guide tells agents to put questions to the user through the `question` tool on Janissary's MCP server, naming their own tab so the question opens in that tab's panel, and lists the tool's four kinds of question. Agents fall back to their harness's own way of asking only when the Janissary MCP server is not connected, when the `question` tool is not available, or when the tool lacks the functionality a question needs. A cancelled question counts as the user's answer rather than a reason to fall back, and the guidance never permits asking where a task forbids it.
+
+### Shared agent memory
+
+The canonical guide tells agents to search the shared memory store before they explore the repository, to record each reusable discovery as they learn it, with the files it is about as references, and to check a memory's references before they rely on it, correcting a stale one with `update`. Agents pass the value of `JANISSARY_MEMORY` as the `memory` argument of every call to the `memory` tool. The guide applies these rules only when `JANISSARY_MEMORY` is set, and tells agents not to use `memory` otherwise. It names the five actions, `search`, `get`, `record`, `update`, and `remove`, and says that each has a `memory` command of the same name. See [[agent-memory]] for the forms, failure texts, and boundaries.
