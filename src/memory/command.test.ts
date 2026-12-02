@@ -54,6 +54,64 @@ describe('parseMemoryCommand forms', () => {
   });
 });
 
+describe('parseMemoryCommand literal terminator', () => {
+  it('records content that starts with two hyphens after a bare terminator', () => {
+    expect(parseMemoryCommand(`memory record ${ID} -- "--no-verify skips the hooks"`)).toEqual({
+      memory: ID,
+      action: 'record',
+      content: '--no-verify skips the hooks',
+    });
+  });
+
+  it('searches for a query that starts with two hyphens after a bare terminator', () => {
+    expect(parseMemoryCommand(`memory search ${ID} --limit 3 -- "--no-verify"`)).toEqual({
+      memory: ID,
+      action: 'search',
+      query: '--no-verify',
+      limit: 3,
+    });
+  });
+
+  it('keeps options before the terminator and reads one literal word after it', () => {
+    expect(parseMemoryCommand(`memory record ${ID} --title T --ref a -- --plain`)).toEqual({
+      memory: ID,
+      action: 'record',
+      content: '--plain',
+      title: 'T',
+      refs: ['a'],
+    });
+    expect(parseMemoryCommand(`memory record ${ID} -- plain`)).toEqual({ memory: ID, action: 'record', content: 'plain' });
+  });
+
+  it('lets an option value be the terminator text and still reads the terminator after it', () => {
+    expect(parseMemoryCommand(`memory record ${ID} --title -- -- "--x"`)).toEqual({
+      memory: ID,
+      action: 'record',
+      content: '--x',
+      title: '--',
+    });
+  });
+
+  it.each([
+    `memory record ${ID} --`,
+    `memory record ${ID} "x" --`,
+    `memory record ${ID} -- "a" -- "b"`,
+    `memory record ${ID} -- -- "a"`,
+    `memory record ${ID} -- "a" --title T`,
+    `memory record ${ID} "a" -- "b"`,
+    `memory search ${ID} --`,
+    `memory search ${ID} -- "a" "b"`,
+    `memory get ${ID} -- 1`,
+    `memory update ${ID} 1 -- --title`,
+    `memory open ${ID} --`,
+    `memory list --`,
+    `memory record ${ID} --color "x"`,
+    `memory search ${ID} -- --color "x"`,
+  ])('returns the usage text for %s', (command) => {
+    expect(parseMemoryCommand(command)).toEqual(USAGE);
+  });
+});
+
 describe('parseMemoryCommand refusals', () => {
   it.each([
     '',
@@ -92,8 +150,8 @@ describe('parseMemoryCommand refusals', () => {
   it('spells the usage as the seven-line text', () => {
     expect(MEMORY_USAGE).toBe(
       [
-        'Usage: memory record <memory-id> [--title <title>] [--ref <ref>]... "<content>"',
-        '       memory search <memory-id> [--limit <n>] "<query>"',
+        'Usage: memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"',
+        '       memory search <memory-id> [--limit <n>] [--] "<query>"',
         '       memory get <memory-id> <n>',
         '       memory update <memory-id> <n> [--title <title>] [--content <text>] [--ref <ref>]... [--no-refs]',
         '       memory remove <memory-id> <n>',
@@ -170,6 +228,12 @@ describe('MEMORY_PRIMER', () => {
     expect(blocks.map((block) => block.split(' ', 2)[1])).toEqual(['record', 'search', 'get', 'update', 'remove', 'list']);
     expect(blocks.some((block) => block.includes('memory open'))).toBe(false);
     expect(MEMORY_PRIMER.match(/```janissary/g)).toHaveLength(6);
+  });
+
+  it('shows the terminator in the record and search syntax and explains it', () => {
+    expect(MEMORY_PRIMER).toContain('  memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"');
+    expect(MEMORY_PRIMER).toContain('  memory search <memory-id> [--limit <n>] [--] "<query>"');
+    expect(MEMORY_PRIMER).toContain('write a bare `--` before it');
   });
 
   it('names the environment value and keeps open out of the agents offer', () => {

@@ -9,8 +9,8 @@ type MemoryFormAction = MemoryRunArgs['action'] | 'open';
 type Read = { positionals: string[]; values: Map<string, string>; refs: string[]; noRefs: boolean };
 
 const OPTIONS: Record<MemoryFormAction, readonly string[]> = {
-  record: ['--title', '--ref'],
-  search: ['--limit'],
+  record: ['--title', '--ref', '--'],
+  search: ['--limit', '--'],
   get: [],
   update: ['--title', '--content', '--ref', '--no-refs'],
   remove: [],
@@ -26,6 +26,7 @@ const POSITIONALS: Record<MemoryFormAction, number> = {
   open: 0,
 };
 
+const TERMINATOR = '--';
 const NO_REFS = '--no-refs';
 const REF = '--ref';
 
@@ -47,13 +48,21 @@ function startOption(read: Read, name: string, allowed: readonly string[]): { pe
   return {};
 }
 
+function readLiteralTail(read: Read, tail: string[]): boolean {
+  read.positionals.push(...tail);
+  return tail.length > 0;
+}
+
 function readOptions(tokens: string[], allowed: readonly string[]): Read | undefined {
   const read: Read = { positionals: [], values: new Map(), refs: [], noRefs: false };
   let pending: string | undefined;
-  for (const token of tokens) {
+  for (const [index, token] of tokens.entries()) {
     if (pending !== undefined) {
       if (!storeValue(read, pending, token)) return undefined;
       pending = undefined;
+    } else if (token === TERMINATOR && allowed.includes(TERMINATOR)) {
+      if (!readLiteralTail(read, tokens.slice(index + 1))) return undefined;
+      break;
     } else if (token.startsWith('--')) {
       const started = startOption(read, token.toLowerCase(), allowed);
       if (!started) return undefined;
