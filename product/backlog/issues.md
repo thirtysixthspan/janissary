@@ -2,7 +2,7 @@
 
 ## ready
 
-* update codex config to allow janissary memory usage without a permission prompt.
+* update codex config to allow janissary memory tool usage without a permission prompt.
 
 ## deferred
 
