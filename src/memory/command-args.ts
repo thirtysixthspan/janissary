@@ -6,11 +6,13 @@ export type MemoryRunArgs =
 
 type MemoryFormAction = MemoryRunArgs['action'] | 'open';
 
+type Grammar = { allowed: readonly string[]; literalTail: boolean };
+
 type Read = { positionals: string[]; values: Map<string, string>; refs: string[]; noRefs: boolean };
 
 const OPTIONS: Record<MemoryFormAction, readonly string[]> = {
-  record: ['--title', '--ref', '--'],
-  search: ['--limit', '--'],
+  record: ['--title', '--ref'],
+  search: ['--limit'],
   get: [],
   update: ['--title', '--content', '--ref', '--no-refs'],
   remove: [],
@@ -25,6 +27,8 @@ const POSITIONALS: Record<MemoryFormAction, number> = {
   remove: 1,
   open: 0,
 };
+
+const LITERAL_TAIL: ReadonlySet<MemoryFormAction> = new Set(['record', 'search']);
 
 const TERMINATOR = '--';
 const NO_REFS = '--no-refs';
@@ -53,23 +57,24 @@ function readLiteralTail(read: Read, tail: string[]): boolean {
   return tail.length > 0;
 }
 
-function readOptions(tokens: string[], allowed: readonly string[]): Read | undefined {
+type Step = { pending?: string; stop?: boolean } | undefined;
+
+function readToken(read: Read, grammar: Grammar, pending: string | undefined, token: string, tail: string[]): Step {
+  if (pending !== undefined) return storeValue(read, pending, token) ? {} : undefined;
+  if (token === TERMINATOR && grammar.literalTail) return readLiteralTail(read, tail) ? { stop: true } : undefined;
+  if (token.startsWith('--')) return startOption(read, token.toLowerCase(), grammar.allowed);
+  read.positionals.push(token);
+  return {};
+}
+
+function readOptions(tokens: string[], grammar: Grammar): Read | undefined {
   const read: Read = { positionals: [], values: new Map(), refs: [], noRefs: false };
   let pending: string | undefined;
   for (const [index, token] of tokens.entries()) {
-    if (pending !== undefined) {
-      if (!storeValue(read, pending, token)) return undefined;
-      pending = undefined;
-    } else if (token === TERMINATOR && allowed.includes(TERMINATOR)) {
-      if (!readLiteralTail(read, tokens.slice(index + 1))) return undefined;
-      break;
-    } else if (token.startsWith('--')) {
-      const started = startOption(read, token.toLowerCase(), allowed);
-      if (!started) return undefined;
-      pending = started.pending;
-    } else {
-      read.positionals.push(token);
-    }
+    const step = readToken(read, grammar, pending, token, tokens.slice(index + 1));
+    if (!step) return undefined;
+    if (step.stop) break;
+    pending = step.pending;
   }
   if (pending !== undefined || (read.noRefs && read.refs.length > 0)) return undefined;
   return read;
@@ -129,7 +134,7 @@ function buildRun(action: MemoryFormAction, memory: string, read: Read): MemoryR
 function readForm(action: MemoryFormAction, tokens: string[]): { memory: string; read: Read } | undefined {
   const [memory, ...rest] = tokens;
   if (memory === undefined) return undefined;
-  const read = readOptions(rest, OPTIONS[action]);
+  const read = readOptions(rest, { allowed: OPTIONS[action], literalTail: LITERAL_TAIL.has(action) });
   if (!read || read.positionals.length !== POSITIONALS[action]) return undefined;
   return { memory, read };
 }
