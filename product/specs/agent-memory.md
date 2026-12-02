@@ -117,7 +117,7 @@ The remote host answers the harness's `memory` calls itself and never relays the
 
 ## Retention
 
-The launch sweep deletes memory store files, the `.sqlite` database and its `-wal` and `-shm` files, that were last modified more than `logRetentionInDays` days before launch. A `logRetentionInDays` of `0` deletes every store last modified before launch, as it does transcripts. The sweep runs at every launch of the local app and, for a remote host's stores, when that host's `remote-serve` settles its project root, using that host's own setting. See [[state-directory]].
+A memory store is judged as one unit by the launch sweep, not file by file: its `.sqlite` database and its `-wal` and `-shm` files are removed only when the most recently modified of them was last modified more than `logRetentionInDays` days before launch, and a store with any file modified within that window is kept whole. The write-ahead file is removed first, then the shared-memory file, then the database file, and a failed removal ends that store's sweep, so a store is never left with its WAL and no database, and a later launch retries what remains. A `logRetentionInDays` of `0` removes every store last modified before launch, as it deletes transcripts. The sweep runs at every launch of the local app and, for a remote host's stores, when that host's `remote-serve` settles its project root, using that host's own setting. See [[state-directory]].
 
 ## Out of scope
 
