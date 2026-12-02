@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Name the code path or test assertion that proves each Do and Expect line of the scratch-instance verification step in the pull request description.
-
-Existing Issue: Step 15 of the description's How to verify is a long walkthrough of dialog clicks and `memory` commands with expected outputs, and none of its Do or Expect lines names the code path or test assertion that proves it, so a reader cannot check a claim such as the one-hit search result or the SQL browser tab title against the code. Severity: 2/10
-
-Existing Risk: 3/10 - The only steps a reviewer can follow end to end carry no pointer to the behavior they claim, so a mismatch between the expected text and the code, like the one found in the depth-limit sentence, would go unnoticed until someone runs the instance by hand.
-
-Proposal Risk: 1/10 - Adding anchors changes no behavior, and the only way it goes wrong is naming a test that does not assert the expected text, which opening the named test would show.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "add code and test anchors to the scratch-instance step of the description's How to verify". In step 15, follow each expectation with its anchor: the Memory checkbox placed right after MCP server and cleared and disabled when MCP is unchecked map to the tests "places Memory directly after MCP server in the checkbox order" and "unchecking MCP server clears and disables Memory" in web/src/harness/HarnessLaunchDialog.test.tsx and to `nextFields` in web/src/harness/harness-launch-selection.ts; `No memory stores.` maps to the test "prints No memory stores. when no line survives" in src/memory/list.test.ts and `memoryStoreListText`; the `{"id":1}` answer maps to "records a title, content, and references and reads them back" in src/memory/actions.test.ts and `recordMemory`; the list line of local date, two spaces, and id maps to "prints datetime, two spaces, and uuid, newest first" in the same list test file; the one-hit search result maps to the hit-shape cases in src/memory/search.test.ts and `searchRecords` in src/memory/records.ts; the SQL browser tab titled with the id maps to "dispatches sql file with the unquoted absolute path, even when it holds a space" in src/commands/memory.test.ts and `memoryOpenTarget` in src/memory/open.ts; and the seven-line usage for `memory bogus` maps to the "returns the usage text for %s" cases in src/memory/command.test.ts and `MEMORY_USAGE`. Open each named test before citing it and cite only assertions that really check the stated text. Do not change code or tests.
-
-
 * Build the memory usage text and the agent primer's syntax lines from one table so the two cannot drift.
 
 Existing Issue: The seven-line usage text and the per-form syntax strings of the agent primer repeat the same command lines verbatim in two constants of one module, and only the usage text is pinned in full, so a change to one form's syntax can leave the printed usage and the syntax an agent is taught disagreeing. Severity: 2/10
