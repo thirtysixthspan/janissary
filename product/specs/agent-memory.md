@@ -75,6 +75,12 @@ The refusal texts are the ones described above, each returned as a tool error:
 - `No memory <n> in store <store id>.` for a record number the store lacks.
 - `Invalid memory search: <problem>. Example: "exact phrase" OR prefix* AND NOT term` for a query that cannot be searched.
 
-Over MCP, the schema refuses a missing or non-string `memory`, and a value of the wrong JSON type for `title`, `content`, `query`, `refs`, or `id`, before these checks run, with an `Input validation error:` text. The tool serves only the local Janissary. A harness on a remote host cannot use it yet.
+Over MCP, the schema refuses a missing or non-string `memory`, and a value of the wrong JSON type for `title`, `content`, `query`, `refs`, or `id`, before these checks run, with an `Input validation error:` text. A harness on a remote host uses the same tool against its own host (see [Remote](#remote)).
 
 Every one of the five actions goes through one entry point that routes a checked request to its action and returns that action's answer unchanged. A request with a malformed store id is refused by the request checks before it reaches that entry point, so no file is created for it.
+
+## Remote
+
+A harness launched on a remote host keeps its memory store on that host, in the remote project's `.janissary/memory/`, never on the local machine. The remote host mints the store id when it starts the harness, and only when the spawn request carries both MCP and memory. A request with memory and without MCP starts no endpoint and mints no id, and the harness gets no `JANISSARY_MEMORY`.
+
+The remote host answers the harness's `memory` calls itself and never relays them to the local Janissary. They work the same way while the link between the two hosts is down. A `question` call is unchanged: it still travels to the local Janissary and waits there for the human. See [[remote-server]].

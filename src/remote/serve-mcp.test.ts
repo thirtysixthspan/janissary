@@ -1,7 +1,11 @@
 import type * as Crypto from 'node:crypto';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import type * as Http from 'node:http';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
+import { initMemoryDirectory } from '../memory/directory.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import { spawnPty } from '../pty.js';
@@ -53,6 +57,7 @@ vi.mock('../pty.js');
 
 const ARGS = { tab: 'build', kind: 'approve', question: 'Ship it?' };
 const LOCAL_TOKEN = 'local-persisted-token';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 let send: ReturnType<typeof vi.fn>;
 
@@ -68,11 +73,12 @@ function cancelFrames(): Array<Extract<ServerFrame, { type: 'mcp-cancel' }>> {
   );
 }
 
-function spawnHarness(mcp: boolean, env?: Record<string, string>): RemoteProcesses {
+function spawnHarness(mcp: boolean, env?: Record<string, string>, memory?: boolean): RemoteProcesses {
   const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
   processes.spawn({
     type: 'spawn', id: 'r1', program: 'opencode', command: 'opencode', mode: 'pty',
     harness: 'opencode', cols: 80, rows: 24, ...(mcp && { mcp: true }), ...(env && { env }),
+    ...(memory !== undefined && { memory }),
   });
   return processes;
 }
@@ -195,6 +201,90 @@ describe('the far-side MCP endpoint', () => {
     expect(processes.states()).toHaveLength(1);
   });
 
+  it('returns a launch with no memory key unless memory is requested', async () => {
+    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    try {
+      expect(Object.hasOwn(await mcp.launch(), 'memory')).toBe(false);
+      expect(Object.hasOwn(await mcp.launch('r1', false), 'memory')).toBe(false);
+    } finally {
+      mcp.dispose();
+    }
+  });
+
+  it('mints a fresh store id for each launch that asks for memory', async () => {
+    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    try {
+      const first = await mcp.launch('r1', true);
+      const second = await mcp.launch('r2', true);
+      expect(first.memory).toMatch(UUID);
+      expect(second.memory).toMatch(UUID);
+      expect(first.memory).not.toBe(second.memory);
+    } finally {
+      mcp.dispose();
+    }
+  });
+
+  it('puts the minted store id in the harness environment only when mcp and memory are both set', async () => {
+    spawnHarness(true, undefined, true);
+    await vi.advanceTimersByTimeAsync(0);
+    const env = vi.mocked(spawnPty).mock.calls[0]?.[7] as Record<string, string>;
+    expect(env.JANISSARY_MEMORY).toMatch(UUID);
+
+    vi.mocked(spawnPty).mockClear();
+    spawnHarness(true, undefined, false);
+    await vi.advanceTimersByTimeAsync(0);
+    const without = vi.mocked(spawnPty).mock.calls[0]?.[7] as Record<string, string>;
+    expect(Object.hasOwn(without, 'JANISSARY_MEMORY')).toBe(false);
+  });
+
+  it('starts no endpoint and mints no id for a spawn with memory but no mcp', () => {
+    spawnHarness(false, undefined, true);
+
+    expect(httpMock.createServer).not.toHaveBeenCalled();
+    const env = vi.mocked(spawnPty).mock.calls[0]?.[7] as Record<string, string> | undefined;
+    expect(env === undefined || !Object.hasOwn(env, 'JANISSARY_MEMORY')).toBe(true);
+  });
+
+  describe('memory calls', () => {
+    let project: string;
+    const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+    const RECORD = { memory: STORE, action: 'record', content: 'handlers live in src/mcp' };
+
+    beforeEach(() => {
+      project = mkdtempSync(path.join(tmpdir(), 'serve-mcp-memory-'));
+      initMemoryDirectory(project);
+    });
+
+    afterEach(() => { rmSync(project, { recursive: true, force: true }); });
+
+    it('answers a memory call on this host and sends no frame', async () => {
+      spawnHarness(true);
+      const result = await mcpMock.executor?.('memory', RECORD, new AbortController().signal);
+
+      expect(result?.isError).toBe(false);
+      expect(existsSync(path.join(project, '.janissary', 'memory', `${STORE}.sqlite`))).toBe(true);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('answers a memory call while the link is down and sends no frame', async () => {
+      const processes = spawnHarness(true);
+      processes.linkChanged(performance.now());
+      const result = await mcpMock.executor?.('memory', RECORD, new AbortController().signal);
+
+      expect(result?.isError).toBe(false);
+      expect(existsSync(path.join(project, '.janissary', 'memory', `${STORE}.sqlite`))).toBe(true);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('answers a name with no handler as an unknown tool', async () => {
+      spawnHarness(true);
+      const result = await mcpMock.executor?.('constructor', {}, new AbortController().signal);
+
+      expect(result).toEqual({ text: 'Unknown MCP tool "constructor".', isError: true });
+      expect(send).not.toHaveBeenCalled();
+    });
+  });
+
   it('acknowledges a late result without restoring an aborted call', async () => {
     const processes = spawnHarness(true);
     const executor = mcpMock.executor;
@@ -310,6 +400,30 @@ describe('the far-side MCP endpoint', () => {
     mcp.dispose();
     cryptoMock.randomInt = undefined;
     blocker.close();
+  });
+
+  it('rejects a launch that asks for memory when the bind failed, and mints no id', async () => {
+    vi.useRealTimers();
+    const actual = await vi.importActual<typeof Http>('node:http');
+
+    const probe = new FarSideMcp(vi.fn(), 'probe');
+    const probeLaunch = await probe.launch();
+    const port = Number(new URL(probeLaunch.url).port);
+    probe.dispose();
+    cryptoMock.randomInt = () => port;
+
+    const blocker = actual.createServer();
+    await new Promise<void>((resolve) => blocker.listen(port, '127.0.0.1', () => resolve()));
+    httpMock.createServer.mockImplementationOnce((handler: Http.RequestListener) => actual.createServer(handler));
+
+    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    try {
+      await expect(mcp.launch('r1', true)).rejects.toThrow(/MCP endpoint could not bind/);
+    } finally {
+      mcp.dispose();
+      cryptoMock.randomInt = undefined;
+      blocker.close();
+    }
   });
 
   // Other cases leave endpoints reserved, so each of these reads the port the endpoint actually got

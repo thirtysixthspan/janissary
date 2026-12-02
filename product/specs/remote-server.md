@@ -409,7 +409,7 @@ newlines, which JSON escaping keeps from being read as the end of a frame. A ses
 must carry an array of process entries, each with a nonempty spawn id and program and a declared
 mode, and an auto-approve setting that is either absent or a boolean — a valid setting is kept, not
 dropped on the way in. `autoResume` follows the same rule, and so does `mcp`, the MCP decision a
-harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. A shell process carries a `shell` object
+harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side mints the memory store id at spawn only when the frame carries both `mcp` and `memory`, and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
 with a 32-character lowercase hexadecimal nonce, an optional offline flag, and an optional working
 directory; the decoder preserves these fields and refuses malformed shell metadata. One malformed
 entry makes the whole reply malformed rather than shortening the list, because a
@@ -980,13 +980,14 @@ is answered with exit code 1, as any launch that could not start is. Input typed
 during the wait are not lost. Once the harness starts, it gets the latest size and then the input in
 the order it was typed.
 
-The endpoint advertises the same tools as the local server but serves only the question tool. Each
+The endpoint advertises the same tools as the local server. Each
 question call is passed back to the local Janissary over the session's existing connection, where the question is put to the human, and
-the answer travels back to the harness that asked for it. Nothing about an MCP call is answered on
+the answer travels back to the harness that asked for it. A question is never answered on
 the remote host, so the remote harness sees the same question panel and the same cancellation or
-error text as any other harness. A `memory` call is relayed and refused by the local side with
-`Unknown MCP tool "memory".`, and nothing is stored on either host. A harness launched without MCP gets no endpoint and no MCP
-variables in its environment.
+error text as any other harness. A `memory` call is the opposite: the remote host answers it from the
+memory store in the remote project's `.janissary/memory/` and sends nothing over the session, so it
+works while the link is down. A harness launched without MCP gets no endpoint and no MCP
+variables in its environment, and a harness launched with MCP but without memory gets no memory store id.
 
 For a question call, arguments cross the session as one encoded JSON value, so the local side reads
 exactly what the far-side harness sent. A call whose arguments are not valid JSON is answered on the spot with an

@@ -1,6 +1,7 @@
 import { loadConfig } from '../config.js';
 import { loadProjectTokens } from '../project/tokens.js';
 import { loadGitIdentity } from '../git/identity.js';
+import { initMemoryDirectory } from '../memory/directory.js';
 import { initWorkspaceDir } from '../workspace/index.js';
 import { WorkspaceManager } from '../workspace/manager.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
@@ -78,5 +79,6 @@ export function settleRoot(root: string): WorkspaceManager {
   loadProjectTokens(root);
   loadGitIdentity(root);
   initWorkspaceDir(root);
+  initMemoryDirectory(root);
   return new WorkspaceManager(root);
 }

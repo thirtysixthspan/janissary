@@ -84,7 +84,7 @@ export class RemoteProcesses {
   private async spawnWithMcp(frame: SpawnFrame, endpoint: FarSideMcp): Promise<void> {
     let mcp: McpLaunch;
     try {
-      mcp = await endpoint.launch(frame.id);
+      mcp = await endpoint.launch(frame.id, frame.memory === true);
     } catch (error) {
       this.pending.end(frame.id);
       throw error;

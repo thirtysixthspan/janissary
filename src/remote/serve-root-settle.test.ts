@@ -7,6 +7,7 @@ import { rootForRelay, startPeer, settleRoot } from './serve-root-settle.js';
 import { getProjectTokens } from '../project/tokens.js';
 import { getGitIdentity } from '../git/identity.js';
 import { getConfig } from '../config.js';
+import { runMemoryAction } from '../memory/actions.js';
 
 const ORIGIN = 'git@github.com:owner/repo.git';
 
@@ -87,6 +88,17 @@ describe('settleRoot', () => {
     const expected = { ...getConfig() };
     delete expected.notifications;
     expect(JSON.parse(readFileSync(configPath, 'utf8'))).toEqual(expected);
+  });
+
+  it('points the memory store at the root so a memory call creates its file there', () => {
+    const root = repository(path.join(tmpDir, 'memory-root'), ORIGIN);
+    withHome(home, () => settleRoot(root));
+    const store = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+    const result = runMemoryAction({ memory: store, action: 'record', content: 'a note' });
+
+    expect(result.isError).toBe(false);
+    expect(existsSync(path.join(root, '.janissary', 'memory', `${store}.sqlite`))).toBe(true);
   });
 
   it("takes a token from the root's own .janissary before the home's", () => {

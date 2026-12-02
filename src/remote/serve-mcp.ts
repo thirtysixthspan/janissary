@@ -9,6 +9,7 @@ import { questionArguments, type QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolResult } from '../mcp/tools.js';
 import { makeToken } from '../security.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
+import { createFarSideExecutor } from './serve-mcp-executor.js';
 
 const GRACE_MS = 60_000;
 const NOT_CONNECTED = 'Janissary is not connected.';
@@ -55,7 +56,7 @@ export class FarSideMcp {
   ) {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
-    this.handler = createHandler(this.relay);
+    this.handler = createHandler(createFarSideExecutor(this.relay));
     this.server = createMcpServer(this.handler, this.token);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;
@@ -72,14 +73,15 @@ export class FarSideMcp {
     this.linkChanged(disconnectedAt);
   }
 
-  async launch(id: string = this.id): Promise<McpLaunch> {
+  async launch(id: string = this.id, memory = false): Promise<McpLaunch> {
     try {
       await this.ready;
     } catch (error: unknown) {
       this.send({ type: 'output', id, data: `${this.failure}\n` });
       throw error;
     }
-    return { url: mcpUrl(this.port), token: this.token };
+    const launch = { url: mcpUrl(this.port), token: this.token };
+    return memory ? { ...launch, memory: randomUUID() } : launch;
   }
 
   result(frame: ResultFrame): void {
