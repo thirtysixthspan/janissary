@@ -1,3 +1,24 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Refuse `memory list` and `memory open` when an agent's line sends them, so an agent cannot enumerate the other stores' ids that are the only scope each store has.
+
+Existing Issue: `memory list` now prints every local store's id and `memory open` opens any store in the SQL browser, yet the command's `run` never consults the invocation, so a line an agent sends (invocation flagged `acpTool`) runs both exactly as it does for a person, while the spec and help say these two forms are for people only. Severity: 6/10
+
+Existing Risk: 6/10 - A store id is the only thing separating one run's shared memory from another's (the request validator checks only the id's shape), so an agent that lists ids can read, rewrite, or delete other runs' records with `memory get`, `memory update`, and `memory remove`, and `memory open` pops a read-write SQL tab on a store from an agent-driven line.
+
+Proposal Risk: 2/10 - Agents lose a convenience they were never meant to have, and the gate rests on the `acpTool` flag, so any agent route that fails to set it would still pass; a test on each agent route would make that visible.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "refuse memory list and memory open for agent-originated invocations". In `src/commands/memory.ts`, the `run` function already receives the optional `invocation`; follow the way `src/commands/db.ts`, `src/commands/browser.ts`, and `src/commands/question.ts` branch on `invocation?.acpTool`, and when it is true and the parsed form is `list` or `open`, print a short refusal through `appendCommandOutput` (for example the usage text of the five run forms, or a fixed sentence saying the form is for people) and return before `listMemoryStoreFiles`, `memoryOpenTarget`, or `executeCommand('sql', ...)` is reached. Keep the record, search, get, update, and remove forms unchanged for agents. Extend `src/commands/memory.test.ts` with cases that pass `{ invocationId, acpTool: true }` for `memory list` and `memory open <store id>` against an existing store, asserting the refusal text, that `executeCommand` is not called, and that a store listing is not produced, and keep the existing human-path cases for both forms untouched. Update the sentence in `product/specs/agent-memory.md` that says list and open are for people so it states the refusal for an agent's line, and keep `help/memory.md` consistent with it. Decide the exact refusal text once and use it in the test and the spec.
+
+
+* Align the agent-facing memory primer and line matcher with the spec and help, which say `memory list` is for people, not agents.
+
+Existing Issue: `MEMORY_PRIMER` tells agents to use the forms record, search, get, update, remove, and list and ends with a `memory list` example, and `isMemoryCommandLine` accepts `list`, while `product/specs/agent-memory.md` and `help/memory.md` (which says "Like `memory list`, this form is for you and is not offered to agents") now say `memory list` is for people only. Severity: 4/10
+
+Existing Risk: 4/10 - Agents are instructed to run a form that the spec says they do not get, and whichever side is later brought in line, the other keeps misleading the next reader or the next agent, and the test that pins six `janissary` blocks in the primer keeps the contradiction in place.
+
+Proposal Risk: 2/10 - Removing the form from agent-facing text could drop a use an agent had, such as finding its own store, but the primer already hands agents their store id through `JANISSARY_MEMORY`, so little is lost; the remaining risk is a wording slip in the primer that the colocated primer test would not catch.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "remove memory list from the agent-facing primer and line matcher". In `src/memory/command.ts`, drop `list` from the sentence naming the forms in `MEMORY_PRIMER`, remove its `  memory list` syntax line and its `commandExample('memory list')` example, and say in the primer, beside the existing `memory open` sentence, that `memory list` is for the human too; remove `list` from the alternation in `isMemoryCommandLine`. Update `src/memory/command.test.ts`, whose `MEMORY_PRIMER` block asserts six `janissary` blocks and the `isMemoryCommandLine` cases, to expect five blocks and to treat `memory list` as not an agent line, and leave the `memory open` assertion in place. Leave `MEMORY_USAGE` and the command's `list` and `open` parsing untouched, because people still use them. If the previous entry's refusal of agent-sent `list` is also being worked, do the two in one pass so the primer, the matcher, the command guard, `product/specs/agent-memory.md`, and `help/memory.md` all say the same thing.
