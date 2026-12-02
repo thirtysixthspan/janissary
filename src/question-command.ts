@@ -48,6 +48,7 @@ export const QUESTION_PRIMER = [
   '  question choose "<question>" [--default <label>] <option> [--description <text>] ...',
   '  question pick "<question>" [--max <n>] [--default <label>]... <option> [--description <text>] ...',
   '  question batch --id <id> <kind> "<question>" ... [--id <id> ...]',
+  'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
   'Quote the question and any option containing spaces. To ask the human, put exactly one',
   '`question` command inside a final fenced block whose info string is exactly `janissary`,',
   'without a `janissary` prefix; prose may follow the block. The host waits for the human and',

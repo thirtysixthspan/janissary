@@ -265,6 +265,12 @@ describe('extractQuestionCommand', () => {
 });
 
 describe('QUESTION_PRIMER', () => {
+  it('tells callers not to duplicate the built-in custom answer option', () => {
+    expect(QUESTION_PRIMER).toContain(
+      'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
+    );
+  });
+
   it('teaches the labelled block rule and keeps the no-trailing-command rule', () => {
     expect(QUESTION_PRIMER).toContain('inside a final fenced block whose info string is exactly `janissary`');
     expect(QUESTION_PRIMER).toContain('NO trailing command.');
