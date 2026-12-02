@@ -44,6 +44,14 @@ Typecheck, test, and build have `:quiet` variants for routine agent runs. Each r
 
 A successful quiet check prints one status line and nothing else, with no path to a log. A failed one prints that same single line with the cause and a path to the retained log; the full tool output, including npm's launch banner, stays in the file for searching. Ctrl+C stops a quiet check, names the signal on the failure line, keeps a partial log, and exits 130. A check whose log cannot be opened reports the problem without starting the underlying command. The full commands used by people and CI are unchanged.
 
+### Quiet lint wrapper
+
+`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path.
+
+`--eslint-quiet` is the spelling for ESLint's own warning suppression and reaches ESLint as `--quiet`. A bare `--quiet` belongs to the wrapper and never reaches ESLint; the two flags can be used together. Explicit paths, `--fix`, base-ref handling, and the `--cache --concurrency=auto` arguments behave exactly as they do in a detailed run.
+
+`npm --silent run lint:quiet -- <path>` and `npm --silent run lint:diff:quiet -- --base <ref>` wrap the two detailed lint commands in that captured mode. The full `lint`, `lint:files`, and `lint:diff` commands stay detailed for people and CI: a successful detailed call still prints `lint-files: linting N file(s)` and ESLint's warning details. With no lintable files, lint prints `lint-files: no lintable files to check.` and exits 0 without starting ESLint; the wrapper allocates no log.
+
 ### Diff-scoped checks against a base ref
 
 `--base <ref>` (or `--base=<ref>`) adds the files the branch committed since that ref to the uncommitted and untracked ones, leaving out files the branch deleted. The lint check then lints that same set and shows as `$janissary/scripts/run.mjs lint-files --base <ref>`. The server and web tests run the tests related to it, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`. With nothing changed against the ref it prints `check:diff: no changes against <ref>` and exits 0. A ref git cannot resolve prints `check:diff: cannot diff against <ref>` with git's message and exits 1, so a bad base never passes as unchanged. `--base` without a ref prints `check:diff: --base needs a git ref` and exits 1. Without `--base`, committed branch changes are never checked.

@@ -6,12 +6,15 @@
 //   node scripts/lint-files.mjs --fix            # autofix the uncommitted set
 //   node scripts/lint-files.mjs --fix src/foo.ts # flags and files can be combined
 //   node scripts/lint-files.mjs --base origin/master  # also the files committed since that ref
+//   node scripts/lint-files.mjs --quiet src/foo.ts    # captured output for an enclosing runner
+//   node scripts/lint-files.mjs --eslint-quiet        # ESLint's own warning suppression
 //
-// Arguments starting with `-` are forwarded to ESLint; everything else is treated as a
-// path. With no paths given, the uncommitted set is derived from git. Only files ESLint
+// `--quiet` selects captured output for this wrapper; `--eslint-quiet` reaches ESLint as its
+// native `--quiet`. Other dash arguments are forwarded to ESLint; everything else is a path.
+// With no paths given, the uncommitted set is derived from git. Only files ESLint
 // can lint (.ts/.tsx/.js/.jsx/.mjs/.cjs) are passed on; anything else (.md, .json, dirs)
 // is left to ESLint's own handling.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseBaseRef } from './base-ref.mjs';
@@ -24,7 +27,10 @@ if (baseError) {
   console.error(`lint-files: ${baseError}`);
   process.exit(1);
 }
-const flags = arguments_.filter((a) => a.startsWith('-'));
+const quiet = arguments_.includes('--quiet');
+const eslintQuiet = arguments_.includes('--eslint-quiet');
+const flags = arguments_.filter((a) => a.startsWith('-') && a !== '--quiet' && a !== '--eslint-quiet');
+if (eslintQuiet) flags.push('--quiet');
 let paths = arguments_.filter((a) => !a.startsWith('-'));
 
 if (paths.length === 0) {
@@ -48,7 +54,7 @@ if (targets.length === 0) {
   process.exit(0);
 }
 
-console.error(`lint-files: linting ${targets.length} file(s)`);
+if (!quiet) console.error(`lint-files: linting ${targets.length} file(s)`);
 
 // Invoke the project's own ESLint via its bin shim, resolved from the working directory. This
 // script is reached through `$janissary/scripts/run.mjs`, so its own directory is the Janissary
@@ -59,8 +65,17 @@ if (!existsSync(eslintBin)) {
   console.error(`lint-files: no ESLint at ${eslintBin}; run npm install in this project first.`);
   process.exit(1);
 }
-try {
-  execFileSync(eslintBin, [...flags, '--cache', '--concurrency=auto', ...targets], { stdio: 'inherit' });
-} catch (error) {
-  process.exit(typeof error.status === 'number' ? error.status : 1);
+const eslintArgs = [...flags, '--cache', '--concurrency=auto', ...targets];
+if (quiet) {
+  const child = spawn(eslintBin, eslintArgs, { stdio: ['ignore', 'pipe', 'pipe'] });
+  child.stdout.on('data', (chunk) => { process.stdout.write(chunk); });
+  child.stderr.on('data', (chunk) => { process.stderr.write(chunk); });
+  child.on('error', () => { process.exitCode = 1; });
+  child.on('close', (code) => { process.exitCode = typeof code === 'number' ? code : 1; });
+} else {
+  try {
+    execFileSync(eslintBin, eslintArgs, { stdio: 'inherit' });
+  } catch (error) {
+    process.exit(typeof error.status === 'number' ? error.status : 1);
+  }
 }
