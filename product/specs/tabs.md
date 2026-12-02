@@ -222,7 +222,7 @@ not launched with MCP config shows no MCP flag at all.
 The memory flag has one state. A harness tab launched with memory shows the green brain with the
 "Memory" tooltip right after the MCP flag from the moment it opens, and it stays for the rest of the
 tab's life. It is a picture, not a button, and no memory call changes it or the MCP flag. A tab not
-launched with memory shows no memory flag at all.
+launched with memory shows no memory flag at all. A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the launch decision, not whether the far host has a memory store, and the far host has none yet.
 
 A remote harness tab rebuilt by attaching from the Sessions tab reports the far harness's own
 launch: it shows the MCP flag when that harness was launched with MCP config and no flag when it was
