@@ -34,6 +34,10 @@ The summary starts with a blank line, prints one line per check in run order, an
 
 With `--seq` the checks run one at a time and the run stops at the first failure. That failure's block prints before the summary, and every check after it is reported as `<name> - skipped` without a timing. The rerun commands are the npm invocations a user would type, such as `npm run typecheck:diff` or `npm run test:server -- src/commands.test.ts`.
 
+### Retained check logs
+
+Routine checks can keep their full output in a log instead of sending it to the caller. Every run gets its own log, including the final output written just before the check closes, and the log stays available after the run so a failure can be searched later. A passing run gives the caller no log location and no child output. A failed run gives the caller the log location rather than an excerpt, keeps the check's failure status, and names a signal when the check was interrupted. If the log cannot be opened the check is not started, and a failure while writing the log still fails the check and points at the partial log. The detailed output shown to people and CI is unchanged.
+
 ### Diff-scoped checks against a base ref
 
 `--base <ref>` (or `--base=<ref>`) adds the files the branch committed since that ref to the uncommitted and untracked ones, leaving out files the branch deleted. The lint check then lints that same set and shows as `$janissary/scripts/run.mjs lint-files --base <ref>`. The server and web tests run the tests related to it, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`. With nothing changed against the ref it prints `check:diff: no changes against <ref>` and exits 0. A ref git cannot resolve prints `check:diff: cannot diff against <ref>` with git's message and exits 1, so a bad base never passes as unchanged. `--base` without a ref prints `check:diff: --base needs a git ref` and exits 1. Without `--base`, committed branch changes are never checked.

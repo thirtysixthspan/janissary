@@ -7,9 +7,9 @@
 //   npm run check:diff -- --seq  # sequential (fail-fast) for debugging
 //   npm run check:diff -- --base origin/master  # also the changes committed since that ref
 
-import { spawn } from 'node:child_process';
 import { parseBaseRef } from './base-ref.mjs';
 import { changedFiles } from './changed-files.mjs';
+import { runCheck } from './check-process.mjs';
 import { selectChecks } from './diff-checks.mjs';
 
 const { base, rest: options, error: baseError } = parseBaseRef(process.argv.slice(2));
@@ -57,43 +57,10 @@ function printFailure(result) {
   console.log(lines.slice(-200).join('\n'));
 }
 
-function runCheck(check, start) {
-  return new Promise((resolve) => {
-    const child = spawn(check.executable, check.args, { stdio: ['ignore', 'pipe', 'pipe'] });
-    let output = '';
-    let settled = false;
-    child.stdout.setEncoding('utf8');
-    child.stderr.setEncoding('utf8');
-    child.stdout.on('data', (chunk) => {
-      output += chunk;
-    });
-    child.stderr.on('data', (chunk) => {
-      output += chunk;
-    });
-
-    const settle = (outcome) => {
-      // A failed spawn also emits `close`; ignore it so a check that could not start is always
-      // reported as such and its failure block is printed only once.
-      if (settled) return;
-      settled = true;
-      const result = { ...check, ...outcome, output, time: Date.now() - start };
-      if (result.status === 'fail') printFailure(result);
-      resolve(result);
-    };
-
-    child.on('error', (error) => {
-      settle({ status: 'fail', cause: `could not start (${error.message})` });
-    });
-    child.on('close', (code, signal) => {
-      if (code === 0) {
-        settle({ status: 'pass', cause: null });
-      } else if (signal === null) {
-        settle({ status: 'fail', cause: `exit ${code}` });
-      } else {
-        settle({ status: 'fail', cause: `exit ${signal}` });
-      }
-    });
-  });
+async function runDetailed(check, start) {
+  const result = await runCheck(check, start, 'detailed');
+  if (result.status === 'fail') printFailure(result);
+  return result;
 }
 
 function summaryLine(result) {
@@ -114,13 +81,13 @@ if (seq) {
       results.push({ ...check, status: 'skipped', cause: null, output: '', time: 0 });
       continue;
     }
-    const result = await runCheck(check, Date.now());
+    const result = await runDetailed(check, Date.now());
     results.push(result);
     if (result.status === 'fail') failed = true;
   }
 } else {
   results = await Promise.all(
-    checks.map((check) => runCheck(check, Date.now())),
+    checks.map((check) => runDetailed(check, Date.now())),
   );
 }
 
