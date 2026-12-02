@@ -18,7 +18,7 @@ This is an **interactive** task. Unlike the autonomous `ai/tasks/*.md` playbooks
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo to ground a plan in real code. Delegate `ai/tasks/feature/research-a-feature.md` to a fresh subagent in Step 2b. Create new plan files under `./product/plans/draft/`. Move the completed plan to `./product/plans/ready/` in Step 2j. Edit `./product/backlog/features.md` to remove a `### ` entry from the `## ready` section once its plan has been drafted and confirmed. Ask the user clarifying questions — this is expected, not an interruption to avoid.
+Read any file in the repo to ground a plan in real code. Delegate `ai/tasks/feature/research-a-feature.md` to a fresh subagent in Step 2b. Create new plan files under `./product/plans/draft/`. Move the completed plan to `./product/plans/ready/` in Step 2j. Edit `./product/backlog/features.md` to remove the selected bullet entry from `## ready` in Step 2k. Ask the user clarifying questions — this is expected, not an interruption to avoid.
 
 ### Forbidden — no exceptions
 
@@ -38,11 +38,11 @@ Execute `ai/tasks/workspace/prepare-workspace.md` in full before doing anything 
 
 ## Step 1 — Pick a feature from the ready backlog
 
-1. Read `./product/backlog/features.md` in full. Each entry under the `## ready` heading, up to the next `## ` heading, is a `### <title>` followed by its description body.
+1. Read `./product/backlog/features.md` in full. Within `## ready`, up to the next `## ` heading or end of file, each top-level bullet starts a feature. The title is the text of the opening bullet line after the marker (`*`, `-`, or `+`) and its separating space. The description body includes any following lines through the last nonblank line before the next top-level bullet, the next `## ` heading, or end of file. Indented bullets belong to the description body.
 2. Pick the feature to plan:
-   - **If a specific feature is named in the task invocation** (e.g. `execute ai/tasks/feature/plan-a-new-feature.md "<feature title>"`), plan that one. First look for its `### ` entry under `## ready` — the argument may be quoted text, a paraphrase, or a position such as "the second one". **If no entry matches, the named text is itself the feature**: take it at face value and plan it exactly as if it had been listed, without stopping and without adding it to the features file. A named feature is never rejected for being absent from the backlog; it simply arrives with no description body, so treat the named text as its entire description everywhere the steps below read one — and expect to ask about every question category in 2e, since nothing is pre-answered.
-   - **Otherwise**, take the first `### ` entry listed under `## ready` (top of the section).
-3. If `## ready` is empty **and** the invocation named no feature, report "No ready features in `./product/backlog/features.md`" and stop.
+   - **If a specific feature is named in the task invocation** (e.g. `execute ai/tasks/feature/plan-a-new-feature.md "<feature title>"`), plan that one. First match the argument against the bullet entries under `## ready`. The argument may be quoted text, a paraphrase, or a position such as "the second one". **If no entry matches, the named text is itself the feature**: take it at face value and plan it exactly as if it had been listed, without stopping and without adding it to the features file. A named feature is never rejected for being absent from the backlog; it simply arrives with no description body, so treat the named text as its entire description everywhere the steps below read one — and expect to ask about every question category in 2e, since nothing is pre-answered.
+   - **Otherwise**, take the first top-level bullet under `## ready`.
+3. If `## ready` has no feature bullets **and** the invocation named no feature, report "No ready features in `./product/backlog/features.md`" and stop.
 4. Copy the feature's title verbatim — do not paraphrase or shorten it; for a feature named at invocation, that is the named text as given. Say in one sentence which feature you're planning, and whether it came from the features file or from the invocation, before starting Step 2.
 
 ---
@@ -88,7 +88,7 @@ If you are unsure whether a check is "yes" or "no," treat it as "no" — the def
 
 ### 2d. Write the initial draft
 
-Write `./product/plans/draft/<slug>.md`, where `<slug>` is a kebab-case name derived from the feature's `### ` title (lowercase, spaces to hyphens, strip punctuation — e.g. "profile launcher" → `profile-launcher.md`). Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan. `./product/plans/ready/sql-path.md` is the plan currently in `ready/` if you want a sense of the house tone and level of detail, but the template governs structure.
+Write `./product/plans/draft/<slug>.md`, where `<slug>` is a kebab-case name derived from the feature title copied in Step 1 (lowercase, spaces to hyphens, strip punctuation — e.g. "profile launcher" → `profile-launcher.md`). Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan. `./product/plans/ready/sql-path.md` is the plan currently in `ready/` if you want a sense of the house tone and level of detail, but the template governs structure.
 
 The initial draft records only the feature text, facts established in Step 2a, and the research suggestions 2b sorted as adopt. Record each adopted suggestion as one bullet under `Design decisions`, naming what it is, how this feature uses it, and its supporting source URLs. Do not invent a design decision that needs the user's input. Use every section the template requires, in the template's order, with the content it prescribes for a draft at this stage. In particular, record just the UI facts Step 2a established in the `UI design` section (the surface the feature extends and the existing components it resembles), and leave that section out entirely when the feature has no UI, as the template specifies.
 
@@ -221,7 +221,7 @@ mv ./product/plans/draft/<slug>.md ./product/plans/ready/<slug>.md
 
 ### 2k. Remove the entry from the backlog
 
-Edit `./product/backlog/features.md` to remove that feature's `### ` entry (title and body) from the `## ready` section. Leave every other section, heading, and entry byte-for-byte untouched — do not reformat or reflow surrounding text. If the feature came from the task invocation and was never listed in the file, there is nothing to remove: leave the file untouched.
+After the plan moves to `ready/`, edit `./product/backlog/features.md` to remove the selected bullet and its description body from `## ready`, using the entry boundaries from Step 1. Leave surrounding blank lines, headings, and other entries byte-for-byte untouched. If the invocation did not match a listed feature, leave the file untouched.
 
 ### 2l. Merge the completed plan
 

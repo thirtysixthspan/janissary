@@ -13,6 +13,34 @@ const questionFormat = section('### Question format');
 const preservation = section('#### Preserved-behavior checklist');
 const extras = section('#### Scope-extras checklist');
 
+describe('feature planning backlog entries', () => {
+  const selection = section('## Step 1 — Pick a feature from the ready backlog');
+  const draft = section('### 2d. Write the initial draft');
+  const removal = section('### 2k. Remove the entry from the backlog');
+
+  it('chooses the first ready bullet or matches the named feature against ready bullets', () => {
+    expect(selection).toContain('take the first top-level bullet under `## ready`');
+    expect(selection).toContain('match the argument against the bullet entries under `## ready`');
+    expect(selection).toContain('If no entry matches, the named text is itself the feature');
+    expect(selection).toContain('No ready features in `./product/backlog/features.md`');
+  });
+
+  it('takes the title from the opening bullet and keeps the continuation in its body', () => {
+    expect(selection).toContain('title is the text of the opening bullet line after the marker');
+    expect(selection).toContain('before the next top-level bullet, the next `## ` heading, or end of file');
+    expect(selection).toContain('Indented bullets belong to the description body');
+    expect(draft).toContain('derived from the feature title copied in Step 1');
+  });
+
+  it('removes only the selected ready bullet and its body after plan promotion', () => {
+    expect(removal).toContain('After the plan moves to `ready/`');
+    expect(removal).toContain('remove the selected bullet and its description body from `## ready`');
+    expect(removal).toContain('using the entry boundaries from Step 1');
+    expect(removal).toContain('Leave surrounding blank lines, headings, and other entries byte-for-byte untouched');
+    expect(removal).toContain('If the invocation did not match a listed feature, leave the file untouched');
+  });
+});
+
 describe('feature planning preservation checklist', () => {
   it('gives each candidate its own checkbox and prechecks recommendations', () => {
     expect(questionFormat).toContain('Preserved-behavior and scope-extras questions use checklists.');
