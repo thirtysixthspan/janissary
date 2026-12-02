@@ -254,4 +254,48 @@ describe('MEMORY_PRIMER', () => {
   it('keeps open out of the agents offer', () => {
     expect(MEMORY_PRIMER).toContain('`memory open` is for the human and is not offered to agents');
   });
+
+  it('equals the builder over every memory command and names all six forms', () => {
+    const all = ['record', 'search', 'get', 'update', 'remove', 'list'].map((form) => `memory ${form}`);
+    expect(MEMORY_PRIMER).toBe(memoryPrimer(all));
+    expect(MEMORY_PRIMER).toContain('the forms record, search, get, update, remove, and list');
+  });
+});
+
+describe('memoryPrimer for a partial grant', () => {
+  const fenced = (primer: string) => [...primer.matchAll(/```janissary\n(.*)\n```/g)].map((match) => match[1]);
+  const syntaxLines = (primer: string) => primer.split('\n').filter((line) => /^ {2}memory /.test(line));
+
+  it('shows only the search, get, and list forms for a read-only grant', () => {
+    const primer = memoryPrimer(['memory search', 'memory get', 'memory list']);
+    expect(fenced(primer).map((block) => block.split(' ', 2)[1])).toEqual(['search', 'get', 'list']);
+    expect(syntaxLines(primer).map((line) => line.trim().split(' ', 2)[1])).toEqual(['search', 'get', 'list']);
+    expect(primer).toContain('the forms search, get, and list');
+    for (const refused of ['record', 'update', 'remove']) {
+      expect(primer).not.toContain(`memory ${refused} `);
+    }
+    expect(primer).toContain('The store id is a lowercase UUID. Run `memory list` to see the local stores');
+  });
+
+  it('shows one syntax line and one example for a single-command grant', () => {
+    const primer = memoryPrimer(['memory search']);
+    expect(fenced(primer)).toEqual(['memory search <memory-id> --limit 5 "build tool"']);
+    expect(syntaxLines(primer)).toEqual(['  memory search <memory-id> [--limit <n>] [--] "<query>"']);
+    expect(primer).toContain('the form search. The store id');
+    expect(primer).toContain('you cannot list the stores');
+    expect(primer).not.toContain('memory list');
+  });
+
+  it('names two granted forms with and and keeps the shared guidance', () => {
+    const primer = memoryPrimer(['memory get', 'memory remove']);
+    expect(primer).toContain('the forms get and remove.');
+    expect(fenced(primer)).toHaveLength(2);
+    expect(primer).toContain('write a bare `--` before it');
+    expect(primer).toContain('`memory open` is for the human and is not offered to agents');
+  });
+
+  it('lists forms in vocabulary order whatever the order of the grant', () => {
+    const primer = memoryPrimer(['memory remove', 'memory record']);
+    expect(fenced(primer).map((block) => block.split(' ', 2)[1])).toEqual(['record', 'remove']);
+  });
 });

@@ -47,7 +47,7 @@ describe('createAcpToolTable', () => {
       SUBAGENT_PRIMER,
       TAB_PRIMER,
       NOTIFY_PRIMER,
-      MEMORY_PRIMER,
+      memoryPrimer(NATIVE_ACP_COMMANDS),
       DB_PRIMER,
       `Only these commands are allowed: ${NATIVE_ACP_COMMANDS.join(', ')}.`,
     ].join('\n\n'));
@@ -1116,6 +1116,20 @@ describe('memory tool', () => {
     expect(tool.primer).toContain('that the task or the user gives you; you cannot list the stores');
     expect(tool.primer).not.toContain('Run `memory list`');
     expect(tool.primer).not.toContain('JANISSARY_MEMORY');
+  });
+
+  it('teaches a read-only grant only the search, get, and list forms', () => {
+    const [tool] = toolsFor(['memory search', 'memory get', 'memory list']);
+    expect(tool.primer).toBe(memoryPrimer(['memory search', 'memory get', 'memory list']));
+    expect(tool.primer).toContain('memory search <memory-id>');
+    expect(tool.primer).not.toContain('memory record');
+    expect(tool.primer).not.toContain('memory update');
+    expect(tool.primer).not.toContain('memory remove');
+  });
+
+  it('keeps the full-grant primer for a role granted all six memory commands', () => {
+    const [tool] = toolsFor(['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list']);
+    expect(tool.primer).toBe(MEMORY_PRIMER);
   });
 
   it('builds no memory entry when no memory command is granted', () => {

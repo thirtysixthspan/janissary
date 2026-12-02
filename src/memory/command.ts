@@ -43,7 +43,34 @@ export function isMemoryCommandLine(line: string): boolean {
   return /^memory\s+(record|search|get|update|remove|list)\b/i.test(line);
 }
 
-const ALL_MEMORY_COMMANDS = ['record', 'search', 'get', 'update', 'remove', 'list'].map((form) => `memory ${form}`);
+const MEMORY_FORMS = [
+  {
+    name: 'record',
+    syntax: 'memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"',
+    example: 'memory record <memory-id> --title "Build tool" --ref src/build.ts "The build uses esbuild."',
+  },
+  {
+    name: 'search',
+    syntax: 'memory search <memory-id> [--limit <n>] [--] "<query>"',
+    example: 'memory search <memory-id> --limit 5 "build tool"',
+  },
+  { name: 'get', syntax: 'memory get <memory-id> <n>', example: 'memory get <memory-id> 3' },
+  {
+    name: 'update',
+    syntax: 'memory update <memory-id> <n> [--title <title>] [--content <text>] [--ref <ref>]... [--no-refs]',
+    example: 'memory update <memory-id> 3 --content "The build uses Vite." --no-refs',
+  },
+  { name: 'remove', syntax: 'memory remove <memory-id> <n>', example: 'memory remove <memory-id> 3' },
+  { name: 'list', syntax: 'memory list', example: 'memory list' },
+];
+
+const ALL_MEMORY_COMMANDS = MEMORY_FORMS.map((form) => `memory ${form.name}`);
+
+function formNames(names: readonly string[]): string {
+  if (names.length === 1) return `the form ${names[0]}`;
+  if (names.length === 2) return `the forms ${names[0]} and ${names[1]}`;
+  return `the forms ${names.slice(0, -1).join(', ')}, and ${names.at(-1)}`;
+}
 
 function memoryIdPrimer(allowed: readonly string[]): string {
   if (!allowed.includes('memory list')) {
@@ -57,28 +84,19 @@ function memoryIdPrimer(allowed: readonly string[]): string {
 }
 
 export function memoryPrimer(allowed: readonly string[]): string {
+  const forms = MEMORY_FORMS.filter((form) => allowed.includes(`memory ${form.name}`));
   return [
     'This host keeps a memory store that the agents in this session share. Use `memory` commands with',
-    `the forms record, search, get, update, remove, and list. ${memoryIdPrimer(allowed)}`,
+    `${formNames(forms.map((form) => form.name))}. ${memoryIdPrimer(allowed)}`,
     '`memory open` is for the human and is not offered to agents. Syntax:',
-    '  memory record <memory-id> [--title <title>] [--ref <ref>]... [--] "<content>"',
-    '  memory search <memory-id> [--limit <n>] [--] "<query>"',
-    '  memory get <memory-id> <n>',
-    '  memory update <memory-id> <n> [--title <title>] [--content <text>] [--ref <ref>]... [--no-refs]',
-    '  memory remove <memory-id> <n>',
-    '  memory list',
+    ...forms.map((form) => `  ${form.syntax}`),
     'Quote the content, the query, and any value containing spaces; wrap text with an apostrophe in',
     'double quotes. When a content or query starts with two hyphens, write a bare `--` before it so it',
     'is read as text and not as an option. Put exactly one `memory` command inside a final fenced block',
     'whose info string is exactly `janissary`, without a `janissary` prefix; prose may follow the block. The host runs it and',
     'returns the result to you. When the task is done, reply with the final answer and NO trailing command.',
     'Examples:',
-    commandExample('memory record <memory-id> --title "Build tool" --ref src/build.ts "The build uses esbuild."'),
-    commandExample('memory search <memory-id> --limit 5 "build tool"'),
-    commandExample('memory get <memory-id> 3'),
-    commandExample('memory update <memory-id> 3 --content "The build uses Vite." --no-refs'),
-    commandExample('memory remove <memory-id> 3'),
-    commandExample('memory list'),
+    ...forms.map((form) => commandExample(form.example)),
   ].join('\n');
 }
 

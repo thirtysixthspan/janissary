@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Filter the memory primer by the role's grants so a read-only ask role is not shown record, update, and remove examples it cannot run.
-
-Existing Issue: The memory tool entry in the ACP tool table always carries the whole `MEMORY_PRIMER` with all six forms and six fenced examples, unlike the file and web entries that build their primers from the granted commands, so the default `ask` role, which grants only `memory search`, `memory get`, and `memory list`, is taught to run `memory record`, `memory update`, and `memory remove`. Severity: 3/10
-
-Existing Risk: 4/10 - A read-only role's model follows the primer's examples, each refused write comes back as a tool result that consumes one of the configured steps, and the model may report a memory write it never made.
-
-Proposal Risk: 3/10 - A grant-aware primer builder is one more place to keep in step with the vocabulary, so a new memory form added later without a primer line would silently be left out of the agent's instructions.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "build the memory primer from the granted memory commands". In src/memory/command.ts add a `memoryPrimer(allowed: readonly string[])` builder that emits the syntax line and the fenced example for only those of the six forms present in `allowed`, keeping the shared guidance about quoting, the bare `--`, the single fenced block, and `memory open` being human-only, and keep exporting a full-grant `MEMORY_PRIMER` equal to `memoryPrimer` over every memory command so existing importers keep working. In src/acp/tool-table.ts replace `primer: MEMORY_PRIMER` in the memory entry of `createAcpToolTable` with `memoryPrimer(allowed)`, matching how the file entry calls `filePrimer(allowed)` and the web entry calls `webPrimer(allowed)`. Update product/specs/acp.md, which now states that the memory primer is not filtered by grant, to say it lists only the granted forms and that the allow-list line still names what the role may run. Extend src/memory/command.test.ts (the `MEMORY_PRIMER` describe block, which pins six fenced examples) with cases for a read-only grant and a single-command grant, and update the `MEMORY_PRIMER` expectations in src/acp/tool-table.test.ts, including the full-grant primer assertion at the top of its `createAcpToolTable` tests and the `memory tool` describe block, to use the builder for the granted set. The extraction and gating tests for `memory open` and `memory bogus` must keep passing untouched because the predicates do not change.
-
-
 * Pin the memory rows of the commands inventory and their disabled-command behavior with tests, since this change adds six native rows and a tool group that no test reads.
 
 Existing Issue: The change adds `memory record`, `memory search`, `memory get`, `memory update`, `memory remove`, and `memory list` to the native vocabulary and the `memory` value to the native tool group list, but no test in the inventory, settings policy, or Commands tab suites asserts the new rows, their `memory` parent and `nativeTool`, or that a disabled native row refuses the typed command, even though the application-commands spec now states those behaviors. Severity: 3/10
