@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isMemoryCommandLine, MEMORY_PRIMER, MEMORY_USAGE, parseMemoryCommand } from './command.js';
+import { isMemoryCommandLine, MEMORY_PRIMER, memoryPrimer, MEMORY_USAGE, parseMemoryCommand } from './command.js';
 
 const ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
 const USAGE = { error: MEMORY_USAGE };
@@ -236,8 +236,22 @@ describe('MEMORY_PRIMER', () => {
     expect(MEMORY_PRIMER).toContain('write a bare `--` before it');
   });
 
-  it('names the environment value and keeps open out of the agents offer', () => {
-    expect(MEMORY_PRIMER).toContain('`JANISSARY_MEMORY`');
+  it('tells agents to find the store id with memory list and never names the environment value', () => {
+    expect(MEMORY_PRIMER).toContain('The store id is a lowercase UUID. Run `memory list` to see the local stores');
+    expect(MEMORY_PRIMER).toContain('`<created date and time>  <uuid>`');
+    expect(MEMORY_PRIMER).toContain('use the newest store only when you are told to');
+    expect(MEMORY_PRIMER).not.toContain('JANISSARY_MEMORY');
+  });
+
+  it('says the id comes from the prompt when memory list is not granted', () => {
+    const primer = memoryPrimer(['memory search', 'memory get']);
+    expect(primer).toContain('The store id is a lowercase UUID that the task or the user gives you');
+    expect(primer).toContain('you cannot list the stores');
+    expect(primer).not.toContain('Run `memory list`');
+    expect(primer).not.toContain('JANISSARY_MEMORY');
+  });
+
+  it('keeps open out of the agents offer', () => {
     expect(MEMORY_PRIMER).toContain('`memory open` is for the human and is not offered to agents');
   });
 });

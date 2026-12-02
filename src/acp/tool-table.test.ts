@@ -26,7 +26,7 @@ import { WEB_FETCH_PRIMER } from '../web/fetch/command.js';
 import { SUBAGENT_PRIMER } from '../subagent/primer.js';
 import { TAB_PRIMER } from '../commands/tab-primer.js';
 import { NOTIFY_PRIMER } from '../notifications/primer.js';
-import { MEMORY_PRIMER } from '../memory/command.js';
+import { MEMORY_PRIMER, memoryPrimer } from '../memory/command.js';
 
 const setup = (grants: readonly string[] = NATIVE_ACP_COMMANDS) => ({ tools: createAcpToolTable(grants) });
 const block = (command: string): string => '```janissary\n' + command + '\n```';
@@ -1098,11 +1098,24 @@ describe('memory tool', () => {
   it('builds one caller entry between the notify and database entries from a single memory grant', () => {
     const tools = toolsFor(['memory search']);
     expect(tools).toHaveLength(1);
-    expect(tools[0]).toMatchObject({ primer: MEMORY_PRIMER, runsOn: 'caller' });
+    expect(tools[0]).toMatchObject({ primer: memoryPrimer(['memory search']), runsOn: 'caller' });
     expect(tools[0].match('memory search 1f0c "x"')).toBe(true);
     expect(tools[0].match('question ask x')).toBe(false);
     const ordered = toolsFor(['notify', 'memory list', 'db sqlite list']);
-    expect(ordered.map((tool) => tool.primer)).toEqual([NOTIFY_PRIMER, MEMORY_PRIMER, DB_PRIMER]);
+    expect(ordered.map((tool) => tool.primer)).toEqual([NOTIFY_PRIMER, memoryPrimer(['memory list']), DB_PRIMER]);
+  });
+
+  it('tells a role granted memory list to find the store id with it', () => {
+    const [tool] = toolsFor(['memory search', 'memory list']);
+    expect(tool.primer).toContain('Run `memory list` to see the local stores');
+    expect(tool.primer).not.toContain('JANISSARY_MEMORY');
+  });
+
+  it('tells a role granted memory search without memory list that the id comes from the prompt', () => {
+    const [tool] = toolsFor(['memory search']);
+    expect(tool.primer).toContain('that the task or the user gives you; you cannot list the stores');
+    expect(tool.primer).not.toContain('Run `memory list`');
+    expect(tool.primer).not.toContain('JANISSARY_MEMORY');
   });
 
   it('builds no memory entry when no memory command is granted', () => {

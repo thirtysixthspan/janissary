@@ -1,4 +1,4 @@
-import { isMemoryCommandLine, MEMORY_PRIMER } from '../memory/command.js';
+import { isMemoryCommandLine, memoryPrimer } from '../memory/command.js';
 import { isBrowserCommandLine, BROWSER_PRIMER } from '../browser/command.js';
 import { isQuestionCommandLine, QUESTION_PRIMER } from '../question-command.js';
 import { DB_PRIMER, isDatabaseCommandLine } from '../database/primer.js';
@@ -118,7 +118,7 @@ export function createAcpToolTable(grants: readonly string[]): AcpTool[] {
     {
       owner: 'memory',
       tool: {
-        primer: MEMORY_PRIMER,
+        primer: memoryPrimer(allowed),
         match: (command) => nativeCommandTool(command) === 'memory',
         isCommandLine: (line) => isMemoryCommandLine(line),
         runsOn: 'caller',

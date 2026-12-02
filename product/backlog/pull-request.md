@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Tell the ask and tell agents how to find a memory store id, because the memory primer they now receive points them at an environment variable they cannot read.
-
-Existing Issue: The memory primer attached to the ask and tell tool tables says the store id is the `JANISSARY_MEMORY` value "this harness was given", but a core ACP session has no shell and no harness environment (that variable is set only on harness launches) and the primer never mentions `memory list`, so an agent granted these commands has no stated way to learn a valid id and every example it is shown carries a `<memory-id>` placeholder it cannot fill. Severity: 5/10
-
-Existing Risk: 5/10 - Ask and tell agents guess or invent ids, collect `Invalid memory store id` or `No memory store` refusals, and spend steps from the `maxToolTurns` budget on every prompt that touches memory, so the default grants ship but the commands are largely unusable from ask and tell.
-
-Proposal Risk: 3/10 - Agents learn to run `memory list`, but that command prints every local store newest first with nothing tying one to the current session, so an agent can still choose the wrong store until some other signal names the right one.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "make the memory primer tell core ask and tell agents how to obtain a store id". `MEMORY_PRIMER` in src/memory/command.ts is consumed only by the ACP tool table in src/acp/tool-table.ts, so rewrite its second sentence block to drop the `JANISSARY_MEMORY` claim and instead say that the id is a lowercase UUID found with `memory list` (one line per local store, newest first, `<created date and time>  <uuid>`) and that the agent should use the id the task or the user names, falling back to the newest store only when told to. When `memory list` is not granted, say that the id must come from the prompt. Because the primer is shared by role grants of any subset, build the sentence from the allowed commands in the same way `filePrimer` in src/acp/file-primer.ts reads its `allowed` argument, rather than naming `memory list` unconditionally. Update the pinned assertions in src/memory/command.test.ts (the `JANISSARY_MEMORY` containment check and the example-count checks) and the primer assertions in src/acp/tool-table.test.ts so they pin the discovery wording, and add a test that a role granted `memory search` without `memory list` gets the "id comes from the prompt" wording. Update the primer paragraph in product/specs/acp.md and the memory section of product/specs/agent-memory.md if they quote the old wording. The `memory` command itself, the MCP `memory` tool in src/memory/tool.ts, and the harness instructions in src/mcp/instructions.ts keep `JANISSARY_MEMORY` unchanged because harness agents do see that variable.
-
-
 * Filter the memory primer by the role's grants so a read-only ask role is not shown record, update, and remove examples it cannot run.
 
 Existing Issue: The memory tool entry in the ACP tool table always carries the whole `MEMORY_PRIMER` with all six forms and six fenced examples, unlike the file and web entries that build their primers from the granted commands, so the default `ask` role, which grants only `memory search`, `memory get`, and `memory list`, is taught to run `memory record`, `memory update`, and `memory remove`. Severity: 3/10
