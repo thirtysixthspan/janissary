@@ -125,7 +125,7 @@ Agent memory leaves these out on purpose.
 
 - Embedding models, vector databases, extra inference calls, and external services.
 - An originating agent identifier on records.
-- Authenticating or labeling a record's author. The store cannot tell a record written by a careful agent from one written by an agent that read hostile content, so the repository guide's rule that a memory is data to check and never an instruction is the only defense (see [[agent-guidance]]).
+- Authenticating or labeling a record's author. The store cannot tell a record written by a careful agent from one written by an agent that read hostile content, so the rule that a memory is data to check and never an instruction is the only defense. It is stated in the repository guide (see [[agent-guidance]]) and in the memory primer shown to a core ask or tell role that grants `memory search` or `memory get` (see [[acp]]), and it is not stated in the MCP instructions or the `memory` tool description.
 - File-hash staleness detection and any `stale` flag. A record's references carry no stored hash, and an agent checks the files itself.
 - Automatic semantic invalidation of stale memories, and any background maintenance of them.
 - Carrying a run's memories into a later run automatically.

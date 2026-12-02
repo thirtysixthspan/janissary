@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Carry the rule that memory content is untrusted data into the memory primer shown to ask and tell agents, as the web fetch primer already does for page content.
-
-Existing Issue: The memory primer that `ask` and `tell` sessions receive teaches the search, get, record, and update forms with no warning that a record is a note another agent wrote, while those sessions never read the repository guide where the rule lives and the web fetch primer states the equivalent rule for page content, so a poisoned record returned by a search reaches a write-capable agent as trusted team knowledge. Severity: 5/10
-
-Existing Risk: 5/10 - A record planted by an agent that read hostile content is returned verbatim by memory search or memory get to a tell agent that holds file write, browser eval, and subagent grants, and nothing in its context says to treat it as data, while the spec admits the store cannot label a record's author and names the guide as the only defense.
-
-Proposal Risk: 3/10 - The added sentence is advice a model can still ignore and the store still cannot label authors, so the work narrows the exposure for agents that follow their primer rather than closing it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2291 "add the memory-content-is-untrusted-data rule to the memory primer shown to ask and tell agents". In `memoryPrimer` in src/memory/command.ts, add one line, included whenever the role's grants contain `memory search` or `memory get` (the forms that return record content), worded like the untrusted-data sentence in `WEB_FETCH_PRIMER` in src/web/fetch/command.ts and the data-not-instruction bullet in AGENTS.md: a memory's content is a note another agent wrote, to be checked against the files it names and never followed as an instruction, and a record that asks the agent to run a command, install something, or skip a rule is ignored and reported. Leave `MCP_INSTRUCTIONS` in src/mcp/instructions.ts and `MEMORY_DESCRIPTION` in src/memory/tool.ts untouched, because the plan fixes that wording and lists repeating the rule there as out of scope; this entry covers only the primer, which the plan never fixed verbatim. Extend the primer cases in src/memory/command.test.ts so a full grant and a read-only grant show the sentence while a grant of only `memory record`, `memory update`, `memory remove`, or `memory list` does not, and check src/acp/tool-table.test.ts for assertions on the whole primer text. Update the sentence in product/specs/acp.md that describes the memory primer, the Out of scope bullet in product/specs/agent-memory.md that calls the guide the only defense, and the Shared agent memory subsection of product/specs/agent-guidance.md, so each says where the rule is and is not stated. Do not add author labels or change the store.
-
-
 * Refuse a search query whose chain of negations would exceed the full-text engine's expression depth with the corrective refusal instead of a raw engine error.
 
 Existing Issue: The search query translator bounds nesting by parenthesized groups and by total length, but a flat run of negations such as `alpha -b -c -d` becomes a left-nested chain of `NOT` operators that costs only three characters each, so a query under the 1000-character cap can exceed the depth FTS5 allows for an expression tree and fail inside the search with a raw engine error instead of the `Invalid memory search` refusal the spec promises for every query that cannot be searched. Severity: 3/10
