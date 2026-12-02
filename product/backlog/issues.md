@@ -2,8 +2,7 @@
 
 ## ready
 
-
-* grant all harnesses the memory tool usage permission.
+* update codex config to allow janissary memory usage without a permission prompt.
 
 ## deferred
 
