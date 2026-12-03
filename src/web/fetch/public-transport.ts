@@ -16,6 +16,7 @@ import {
   resolveHostAddresses,
   type DestinationResolver,
 } from './public-destination.js';
+import { urlHost } from './url-host.js';
 
 export type PublicRequest = (url: URL, options: RequestOptions) => ClientRequest;
 
@@ -23,11 +24,6 @@ export type CreatePublicFetchDeps = {
   resolve?: DestinationResolver;
   request?: PublicRequest;
 };
-
-function hostOf(url: URL): string {
-  const host = url.hostname;
-  return host.startsWith('[') ? host.slice(1, -1) : host;
-}
 
 function outgoingHeaders(headers: HeadersInit | undefined): OutgoingHttpHeaders | undefined {
   if (headers === undefined) return undefined;
@@ -108,7 +104,7 @@ export function createPublicFetch(deps: CreatePublicFetchDeps = {}): typeof fetc
       throw new ProviderRequestError(PUBLIC_FETCH_REFUSAL);
     }
     const url = new URL(value);
-    const hostname = hostOf(url);
+    const hostname = urlHost(url);
     const options: RequestOptions = {
       method: init?.method ?? 'GET',
       headers: outgoingHeaders(init?.headers),
