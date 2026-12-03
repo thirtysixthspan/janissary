@@ -60,6 +60,10 @@ Quiet server and web tests add Vitest's minimal reporter after their existing se
 
 The clean-tree, no-applicable-check and bad-base lines are unchanged and reserve no log. A check whose log cannot be opened reports `could not open log (<reason>)` without a path and starts no child. A write failure reports `could not write log (<reason>) · log: <path>` when a partial log exists. An interrupted check keeps its partial log and shows the signal, such as `exit SIGINT`; Ctrl+C exits 130, while checks that never started print as skipped.
 
+### Quiet PR gate
+
+`pr-check-gate.sh --quiet` runs typecheck, lint and test in that order through the same retained-log runner as the other quiet checks. It opens with `pr-check-gate: running typecheck, lint, test`, prints one status line per check, and ends with `total: Nms`. A passing line reads `typecheck:quiet ✓ (812ms)` with no log path. A failing line reads `lint:quiet ✗ (910ms) exit 1 · log: /path/to/log`, naming the cause and the retained log instead of pasting the check's output. Every check is attempted even after an ordinary failure, so a red first check still shows results for the other two. The gate exits 1 when any check fails. Without `--quiet`, the detailed `==> npm run <step>` lines, failure lines and `Check gate: passed` or `Check gate: FAILED (hard errors above)` summary are unchanged.
+
 ### Diff-scoped checks against a base ref
 
 `--base <ref>` (or `--base=<ref>`) adds the files the branch committed since that ref to the uncommitted and untracked ones, leaving out files the branch deleted. The lint check then lints that same set and shows as `$janissary/scripts/run.mjs lint-files --base <ref>`. The server and web tests run the tests related to it, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`. With nothing changed against the ref it prints `check:diff: no changes against <ref>` and exits 0. A ref git cannot resolve prints `check:diff: cannot diff against <ref>` with git's message and exits 1, so a bad base never passes as unchanged. `--base` without a ref prints `check:diff: --base needs a git ref` and exits 1. Without `--base`, committed branch changes are never checked.
@@ -69,6 +73,8 @@ The clean-tree, no-applicable-check and bad-base lines are unchanged and reserve
 ### Merge rebase checks
 
 When the merge workflow rebases a conflicting pull request onto `master`, it re-verifies the result with the diff-scoped checks against the freshly fetched `master` rather than the full typecheck, lint, and test gate. A pull request that changes no lintable file, project source, or test passes that step in seconds. The rebase step keeps running the full gate for every other workflow that uses it unless they ask for the scoped checks. A red result stops the rebase step before it pushes.
+
+`pr-rebase --quiet` forwards quiet mode to whichever gate the rebase selects. With `--check-diff` it gets the quiet diff report; otherwise it gets the quiet gate's one status line per check. The flag is never read as the remote or branch, and the branch choice, fetch and rebase work, conflict handling, and stop-before-push behavior are the same as without it.
 
 ### Diff-scoped help tests
 
