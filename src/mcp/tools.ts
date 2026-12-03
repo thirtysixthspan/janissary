@@ -3,6 +3,7 @@ import { MEMORY_DESCRIPTION, memoryInputSchema } from '../memory/tool.js';
 import { validateMemoryArgs } from '../memory/validate.js';
 import { lenient } from './lenient.js';
 import { validateQuestionArgs } from './question-tool.js';
+import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './web-tool.js';
 
 export type ToolResult = { text: string; isError: boolean };
 
@@ -87,5 +88,11 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: MEMORY_DESCRIPTION,
     inputSchema: memoryInputSchema,
     validate: validateMemoryArgs,
+  },
+  {
+    name: WEB_TOOL,
+    description: WEB_DESCRIPTION,
+    inputSchema: webInputSchema,
+    validate: validateWebArgs,
   },
 ];

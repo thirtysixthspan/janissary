@@ -3,6 +3,8 @@ import { createHandler } from './handler.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';
+import { WEB_FETCH_USAGE } from '../web/fetch/command.js';
+import { WEB_SEARCH_USAGE } from '../web/search/command.js';
 
 const DATA_PREFIX = 'data: ';
 const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
@@ -40,6 +42,7 @@ async function callTool(
 
 const callQuestionTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'question', args);
 const callMemoryTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'memory', args);
+const callWebTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'web', args);
 const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
 
 async function listQuestionTool(): Promise<ToolMetadata | undefined> {
@@ -152,5 +155,42 @@ describe('question tool through the real MCP input schema', () => {
       isError: true,
     });
     expect(executor).not.toHaveBeenCalled();
+  });
+});
+
+describe('web tool through the real MCP input schema', () => {
+  it.each([
+    { label: 'an unknown field', args: { action: 'search', query: 'IANA example domains', bogus: 1 } },
+    { label: 'a search carrying url', args: { action: 'search', query: 'IANA example domains', url: 'https://example.com/' } },
+    { label: 'a fractional results', args: { action: 'search', query: 'IANA example domains', results: 1.5 } },
+  ])('refuses $label with the SDK validation text without calling the executor', async ({ args }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    const result = await callWebTool(executor, args);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/^Input validation error: Invalid arguments for tool web:/);
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: 'a blank query', args: { action: 'search', query: ' '.repeat(3) }, text: WEB_SEARCH_USAGE },
+    { label: 'a fetch without a url', args: { action: 'fetch' }, text: WEB_FETCH_USAGE },
+  ])('refuses $label with its exact usage text without calling the executor', async ({ args, text }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    expect(await callWebTool(executor, args)).toEqual({ text, isError: true });
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it('forwards a valid call to the executor under the web name', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'results', isError: false }));
+
+    expect(await callWebTool(executor, { action: 'search', query: 'IANA example domains' })).toEqual({
+      text: 'results',
+      isError: false,
+    });
+    expect(executor.mock.calls[0]?.[0]).toBe('web');
+    expect(executor.mock.calls[0]?.[1]).toMatchObject({ action: 'search', query: 'IANA example domains' });
   });
 });
