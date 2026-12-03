@@ -24,6 +24,13 @@ function quietResult(check, checkOutcome, start, log, cancelled) {
   };
 }
 
+export function quietStatusLine(result) {
+  if (result.status === 'skipped') return `${result.name} - skipped`;
+  if (result.status === 'pass') return `${result.name} ✓ (${result.time}ms)`;
+  const log = result.log === undefined ? '' : ` · log: ${result.log}`;
+  return `${result.name} ✗ (${result.time}ms) ${result.cause}${log}`;
+}
+
 function runDetailed(check, start) {
   return new Promise((resolve) => {
     const child = spawn(check.executable, check.args, { stdio: ['ignore', 'pipe', 'pipe'] });

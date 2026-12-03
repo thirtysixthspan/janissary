@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { runCheck } from './check-process.mjs';
+import { quietStatusLine, runCheck } from './check-process.mjs';
 
 const TEST_SCRIPTS = new Set(['test', 'test:diff', 'test:diff:server', 'test:diff:web']);
 
@@ -18,9 +18,7 @@ export function makeDescriptor(script, selection = []) {
 }
 
 export function statusLine(result) {
-  if (result.status === 'pass') return `${result.name} ✓ (${result.time}ms)`;
-  const log = result.log === undefined ? '' : ` · log: ${result.log}`;
-  return `${result.name} ✗ (${result.time}ms) ${result.cause}${log}`;
+  return quietStatusLine(result);
 }
 
 export async function main(argv = process.argv.slice(2)) {

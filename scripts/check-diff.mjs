@@ -13,15 +13,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseBaseRef } from './base-ref.mjs';
 import { changedFiles } from './changed-files.mjs';
-import { runCheck } from './check-process.mjs';
+import { quietStatusLine as formatStatusLine, runCheck } from './check-process.mjs';
 import { selectChecks } from './diff-checks.mjs';
 
 // eslint-disable-next-line unicorn/no-exports-in-scripts
 export function quietStatusLine(result) {
-  if (result.status === 'skipped') return `${result.name} - skipped`;
-  if (result.status === 'pass') return `${result.name} ✓ (${result.time}ms)`;
-  const log = result.log === undefined ? '' : ` · log: ${result.log}`;
-  return `${result.name} ✗ (${result.time}ms) ${result.cause}${log}`;
+  return formatStatusLine(result);
 }
 
 function outputLines(output) {

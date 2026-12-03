@@ -2,7 +2,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import path from 'node:path';
 import { Writable } from 'node:stream';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { runCheck } from './check-process.mjs';
+import { quietStatusLine, runCheck } from './check-process.mjs';
 
 const roots = [];
 
@@ -136,5 +136,27 @@ describe('runCheck detailed mode', () => {
     } finally {
       logSpy.mockRestore();
     }
+  });
+});
+
+describe('quietStatusLine', () => {
+  it('renders a pass line with no log path', () => {
+    expect(quietStatusLine({ name: 'lint', status: 'pass', cause: null, time: 812 }))
+      .toBe('lint ✓ (812ms)');
+  });
+
+  it('renders a failure line with its cause and retained log', () => {
+    expect(quietStatusLine({ name: 'lint', status: 'fail', cause: 'exit 2', time: 4210, log: '/tmp/log' }))
+      .toBe('lint ✗ (4210ms) exit 2 · log: /tmp/log');
+  });
+
+  it('renders a failure line without a log suffix when no log was retained', () => {
+    expect(quietStatusLine({ name: 'lint', status: 'fail', cause: 'could not open log (EACCES)', time: 7 }))
+      .toBe('lint ✗ (7ms) could not open log (EACCES)');
+  });
+
+  it('renders a skipped line without timing or log', () => {
+    expect(quietStatusLine({ name: 'test:web', status: 'skipped', cause: null, time: 0, log: '/tmp/log' }))
+      .toBe('test:web - skipped');
   });
 });
