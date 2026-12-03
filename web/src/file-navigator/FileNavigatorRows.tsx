@@ -53,11 +53,11 @@ export function FileNavigatorRows({
           onMouseDown={(event) => rowEvents.onRowMouseDown(row, event)}
           onContextMenu={(event) => {
             if (!rowEvents.onRowContextMenu(row, event)) return;
-            // Only a menu raised on a row inside a multi-row selection can carry an entry that
-            // acts on the whole selection; every other menu asks nothing and shows none.
-            selectionAction.query(
-              selection.selected.has(row.path) ? selection.operationPaths : [],
-            );
+            if (files.remote || row.dir) {
+              selectionAction.clear();
+              return;
+            }
+            selectionAction.query(selection.selected.has(row.path) ? selection.operationPaths : [row.path]);
           }}
         />
       ))}

@@ -63,5 +63,6 @@ export function selectionActionFor(
   const owner = owningPluginId(paths);
   if (owner === undefined) return null;
   const contributed = declarations.find((declaration) => declaration.id === owner)?.selectionAction;
-  return contributed ? { plugin: owner, label: contributed.label, action: contributed.action, paths } : null;
+  if (!contributed || (paths.length === 1 && !contributed.includeSingleFile)) return null;
+  return { plugin: owner, label: contributed.label, action: contributed.action, paths };
 }

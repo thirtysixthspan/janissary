@@ -195,11 +195,12 @@ export type TabPluginTabUpdate = {
 
 // What a plugin contributes for a whole selection of file navigator rows. The navigator offers it
 // only when every selected row is a file whose extension this one declaration claims, so a plugin
-// never sees a path it does not own. Deliberately a label and an action name and nothing else: the
-// plugin describes the entry, the host decides when it is offered and resolves the paths.
+// never sees a path it does not own. The host resolves the paths and offers the entry for multiple
+// selected files by default.
 export type TabPluginSelectionAction = {
   label: string;
   action: string;
+  includeSingleFile?: boolean;
 };
 
 // Valid only for the call that received it: the host builds a fresh object for every guarded call,

@@ -33,9 +33,9 @@ The chosen presentation of the selected opener is then invoked.
 
 ### `edit` dispatches by file type
 
-`edit <file>` normally bypasses the opener registry entirely and hands the file to the plain-text editor — that bypass is how markdown and extensionless files (`Makefile`, `.gitignore`) get edited. One check runs first: an opener may declare that it edits its own files, and for those extensions `edit` reaches that opener's **edit presentation** instead. Two openers do so today — the image opener and the PDF opener — so `edit photo.png` opens the image editor and `edit paper.pdf` opens the PDF viewer, while `edit src/index.ts` and `edit Makefile` still open the plain-text editor.
+`edit <file>` selects an editor by extension. `edit photo.png` opens the image editor, `edit paper.pdf` opens the PDF viewer, and `edit shop.sqlite` opens the SQL browser. Markdown, extensionless files such as `Makefile`, and other types without an edit action open in the plain-text editor.
 
-Resolution reads the opener registry, which is built from static declarations, so asking whether a plugin owns the verb never activates it. One consequence is accepted rather than worked around: **`edit photo.png` can no longer open a PNG as raw text**, and the same now holds for `edit paper.pdf`; there is no escape hatch for either. A `:line` suffix still parses as it does for any file; neither an image nor a PDF has lines, so the suffix is discarded and the path still opens.
+The navigator's **Open with** → **Edit as text** choice opens the plain-text editor explicitly. A `:line` suffix on `edit` applies to the plain-text editor. The image, PDF, and SQL tabs ignore it.
 
 Every existing sender of `edit <path>` reaches the same place without changing: the command line, the quick-open picker, a transcript file link, and the transcript line's own open control. A file navigator's shift-activated row is the one sender that asks the registry instead: it sends the same edit gesture double-clicking with Shift sends, so an ordinary file and an image reach the same two places, while a Markdown row reaches its rendered preview and a video or audio row reaches the external presentation. See [[file-navigator-tab]].
 

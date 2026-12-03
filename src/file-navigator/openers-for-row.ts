@@ -4,7 +4,7 @@ import type { FileOpenerChoice, FileOpenerResolution } from '../protocol.js';
 
 // What a row with no registered opener offers, and the tail of every forced chooser.
 const FALLBACK_CHOICES: FileOpenerChoice[] = [
-  { label: 'Edit as text', command: 'edit' },
+  { label: 'Edit as text', command: 'edit text' },
   { label: 'Open externally', command: 'open external' },
 ];
 

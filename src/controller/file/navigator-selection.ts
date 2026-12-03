@@ -3,9 +3,11 @@ import type { Managers } from '../../managers.js';
 import type { FileSelectionAction } from '../../protocol.js';
 
 function matchSelectionAction(managers: Managers, index: number, paths: string[]) {
-  const label = managers.tab.tabs[index]?.label;
-  const root = label === undefined ? undefined : managers.fileNavigator.rootOf(label);
-  if (label === undefined || root === undefined) return null;
+  const tab = managers.tab.tabs[index];
+  if (!tab || tab.files?.remote) return null;
+  const { label } = tab;
+  const root = managers.fileNavigator.rootOf(label);
+  if (root === undefined) return null;
   const match = selectionActionFor(managers.plugins.declarations, root, paths);
   return match && { label, match };
 }

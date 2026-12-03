@@ -554,7 +554,7 @@ describe('FileNavigatorTab', () => {
   it('shows opener choices for an unsupported file and edits it when chosen', async () => {
     const send = vi.fn();
     const request = vi.fn().mockResolvedValue({ ok: true, value: { choices: [
-      { label: 'Edit as text', command: 'edit' },
+      { label: 'Edit as text', command: 'edit text' },
       { label: 'Open externally', command: 'open external' },
     ] } });
     const client = { send, request } as unknown as JanusClient;
@@ -563,7 +563,7 @@ describe('FileNavigatorTab', () => {
     fireEvent.dblClick(screen.getByText('data.xyz'));
     await waitFor(() => expect(screen.getByRole('dialog', { name: 'Open data.xyz' })).toBeInTheDocument());
     fireEvent.click(screen.getByText('Edit as text'));
-    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 3, relPath: 'data.xyz', command: 'edit' } });
+    expect(send).toHaveBeenCalledWith({ method: 'fileNavigatorOpen', params: { index: 3, relPath: 'data.xyz', command: 'edit text' } });
   });
 
   it('collapse-all button sends fileNavigatorCollapseAll', () => {
@@ -2247,7 +2247,7 @@ describe('FileNavigatorTab', () => {
         value: {
           choices: [
             { label: 'Open as markdown', command: 'open' },
-            { label: 'Edit as text', command: 'edit' },
+            { label: 'Edit as text', command: 'edit text' },
             { label: 'Open externally', command: 'open external' },
           ],
         },
@@ -2271,7 +2271,7 @@ describe('FileNavigatorTab', () => {
         value: {
           choices: [
             { label: 'Open as markdown', command: 'open' },
-            { label: 'Edit as text', command: 'edit' },
+            { label: 'Edit as text', command: 'edit text' },
             { label: 'Open externally', command: 'open external' },
           ],
         },
@@ -2284,10 +2284,10 @@ describe('FileNavigatorTab', () => {
       await act(async () => { fireEvent.click(screen.getByText('Open with')); });
       fireEvent.click(screen.getByText('Edit as text'));
       expect(send).toHaveBeenNthCalledWith(1, {
-        method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src', command: 'edit' },
+        method: 'fileNavigatorOpen', params: { index: 0, relPath: 'src', command: 'edit text' },
       });
       expect(send).toHaveBeenNthCalledWith(2, {
-        method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'edit' },
+        method: 'fileNavigatorOpen', params: { index: 0, relPath: 'README.md', command: 'edit text' },
       });
     });
 

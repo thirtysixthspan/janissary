@@ -66,5 +66,6 @@ function openMaterialized(
   managers: Managers, label: string, file: string, command: FileOpenerChoice['command'],
 ): void {
   if (command === 'edit') { managers.openFile.edit(`edit ${file}`, file, label); return; }
+  if (command === 'edit text') { managers.openFile.editAsText(file, label); return; }
   void managers.openFile.run(`${command} ${file}`, label);
 }

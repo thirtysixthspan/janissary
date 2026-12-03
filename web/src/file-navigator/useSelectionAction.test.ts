@@ -30,14 +30,19 @@ describe('useSelectionAction', () => {
     expect(result.current.entry).toEqual({ label: 'Add to playlist', action: 'queue' });
   });
 
-  it('issues no request at all for a single-row menu', async () => {
-    const { client, request } = makeClient();
+  it('runs the SQL action for the file that was right-clicked', async () => {
+    const { client, request, send } = makeClient({ label: 'Open in SQL tab', action: 'open' });
     const { result } = renderHook(() => useSelectionAction(client, 0));
 
-    await act(async () => { result.current.query(['a.mp3']); });
+    await act(async () => { result.current.query(['shop.sqlite']); });
+    act(() => { result.current.run(); });
 
-    expect(request).not.toHaveBeenCalled();
-    expect(result.current.entry).toBeNull();
+    expect(request).toHaveBeenCalledWith({
+      method: 'fileNavigatorSelectionAction', params: { index: 0, paths: ['shop.sqlite'] },
+    });
+    expect(send).toHaveBeenCalledWith({
+      method: 'runFileNavigatorSelectionAction', params: { index: 0, paths: ['shop.sqlite'], action: 'open' },
+    });
   });
 
   it('clears a previous entry when the next menu resolves to nothing', async () => {
@@ -87,7 +92,7 @@ describe('useSelectionAction', () => {
     const { result } = renderHook(() => useSelectionAction(client, 2));
     await act(async () => { result.current.query(['a.mp3', 'b.mp3']); });
 
-    act(() => { result.current.run(['a.mp3', 'b.mp3']); });
+    act(() => { result.current.run(); });
 
     expect(send).toHaveBeenCalledWith({
       method: 'runFileNavigatorSelectionAction',
@@ -99,7 +104,7 @@ describe('useSelectionAction', () => {
     const { client, send } = makeClient();
     const { result } = renderHook(() => useSelectionAction(client, 0));
 
-    act(() => { result.current.run(['a.mp3', 'b.mp3']); });
+    act(() => { result.current.run(); });
 
     expect(send).not.toHaveBeenCalled();
   });

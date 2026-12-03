@@ -71,6 +71,10 @@ export class OpenFileManager {
     return await this.editResolved(command, target, label, line, runId, registerTab);
   }
 
+  editAsText(file: string, label: string): void {
+    this.openTextFile(file, label, this.buildContext(`edit ${file}`, label));
+  }
+
   private editResolved(
     command: string, target: string, label: string, line?: number, runId?: string,
     registerTab?: (label: string) => void,
@@ -79,6 +83,10 @@ export class OpenFileManager {
     const context = this.buildContext(command, label, runId, registerTab);
     const opener = openerForExtension(path.extname(file));
     if (opener?.editsOwnFiles) return this.openPluginEdit(opener.name, file, context);
+    return this.openTextFile(file, label, context, line);
+  }
+
+  private openTextFile(file: string, label: string, context: OpenContext, line?: number): EditResult | undefined {
     if (this.isSyncPath(file, label)) return this.openSynced(file, context, line);
     const editorLabel = openInEditor(file, context, line);
     return editorLabel === undefined ? undefined : { label: editorLabel };

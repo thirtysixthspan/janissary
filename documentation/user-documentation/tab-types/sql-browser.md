@@ -18,6 +18,8 @@ It works on the same databases the [`db` command](/user-documentation/command-ba
 
 `sql file <path>` opens a SQLite file at that path instead. Use an absolute path, or a relative path that Janissary resolves against the project directory. The value is taken verbatim, so interior spaces survive and a trailing `left` or `right` stays part of the path. A path-backed tab shows a read-only label with the file's basename in place of the database dropdown.
 
+For `.sqlite`, `.sqlite3`, and `.db` files, you can also type `open <path>` or choose **Open**, **Edit**, or **Open in SQL tab** from the local file navigator. Opening the same path again focuses its existing SQL tab. [Opening files](/user-documentation/tab-types/opening-files)
+
 Bare `sql` opens the database whose connection Janissary opened most recently. Any `db` command in any tab can open one, and so can opening a database in an SQL browser tab. Reaching a database that's already open doesn't move it up the order, and closing a connection takes that database out of the running. If no connection is open, bare `sql` opens the first database by name.
 
 Every tab opens in the centre. There's no dock word: keywords are lower case only and must be followed by whitespace. An old bare name, a `left` or `right` dock word, an upper-case keyword, or a keyword with no value prints a usage line and opens no tab.

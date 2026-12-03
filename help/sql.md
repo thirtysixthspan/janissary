@@ -19,6 +19,7 @@ Open a database browser with table filtering, sorting, paging, editing, export, 
 **Examples**
 
 - `sql file /data/reports/quarterly.sqlite` opens the SQL browser on that file in the centre, titled `quarterly`.
+- `open quarterly.sqlite` also opens or focuses that file's SQL tab when the file is in the current tab's working directory. This works for `.sqlite`, `.sqlite3`, and `.db` files.
 - `sql file fixtures/sales 2024.sqlite` opens the file at that relative path; the value is taken verbatim, so interior spaces survive.
 - `sql database inventory` opens the database named `inventory`.
 - `sql` opens the database whose connection was opened most recently.

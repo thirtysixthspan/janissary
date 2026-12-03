@@ -1,7 +1,7 @@
 // File-navigator-domain wire types and RPCs, composed into the shared contract by ../protocol.ts.
 import type { FileNavigatorDetail } from '../tab/types.js';
 
-export type FileOpenerChoice = { label: string; command: 'open' | 'edit' | 'open external' };
+export type FileOpenerChoice = { label: string; command: 'open' | 'edit' | 'edit text' | 'open external' };
 // How activating one file navigator row resolves (see the `fileNavigatorOpeners` RPC): either a
 // single command the client runs straight away, or the fallback options it renders as a chooser.
 // A declaration may replace the normal edit gesture with `open external`; video uses it because a

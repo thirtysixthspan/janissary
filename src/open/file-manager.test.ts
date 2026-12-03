@@ -583,6 +583,24 @@ describe('OpenFileManager.run (unclaimed extension)', () => {
     );
     expect(notifications.notify).not.toHaveBeenCalled();
   });
+
+  it.each(['shop.SQLITE', 'shop.sqlite3', 'shop.db'])('dispatches %s to SQL for open and edit', async (name) => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'janus-sql-opener-'));
+    const file = path.join(dir, name);
+    writeFileSync(file, '');
+    const managers = makeManagers(dir, [], []);
+    const manager = new OpenFileManager(managers);
+
+    await manager.run(`open ${name}`, 'janus');
+    await manager.editForCommand(`edit ${name}`, name, 'janus');
+
+    expect(managers.plugins.runOpener).toHaveBeenNthCalledWith(
+      1, 'sql', 'inline', file, { label: 'janus', command: `open ${name}` },
+    );
+    expect(managers.plugins.runOpener).toHaveBeenNthCalledWith(
+      2, 'sql', 'edit', file, { label: 'janus', command: `edit ${name}` },
+    );
+  });
 });
 
 describe('OpenFileManager.edit (synced path)', () => {

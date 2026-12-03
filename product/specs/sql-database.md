@@ -2,8 +2,8 @@
 
 A dockable tab that browses a SQLite database — one of the project's named databases, or a file
 reached by path: a metadata row naming the database and the object, and a data grid with filtering,
-ordering, paging, cell editing, row insert and delete, export, and a SQL console. Reached by the
-`sql` command. It is a bundled tab plugin like the other
+ordering, paging, cell editing, row insert and delete, export, and a SQL console. Reach it through
+`sql`, `open`, `edit`, or the file navigator. It is a bundled tab plugin like the other
 file and list views, so everything about how it
 is loaded, docked, and broken is described in [[tab-plugins]]; this describes what it does.
 
@@ -49,6 +49,12 @@ anything in the application — a `db` command in any tab counts as much as a `s
 reaching a database whose connection is already open does not change which one that is. With no
 connection open it opens the first database by name. With no database named and none in the registry
 at all, it reports `No databases. Create one with: db sqlite create <name>`.
+
+### Open a SQLite file by extension
+
+`open <path>` and `edit <path>` open existing `.sqlite`, `.sqlite3`, and `.db` files in the SQL tab. Matching is case-insensitive. A relative path in either command starts at the issuing tab's working directory. Opening the same path with `sql file <path>` focuses the same SQL tab and keeps its current view. A missing file passed to `edit` reports `No database file at "<path>".`
+
+The file navigator's **Open** and **Edit** entries open the same SQL tab. **Open with** offers **Open as sql**. **Open in SQL tab** appears for a single local SQLite file or a selection consisting entirely of those files. It opens the eligible files in selection order. The SQL browser requires a local database file. When opening one from a remote tree, the notification reads `Open a local copy to browse a remote SQLite database.`
 
 One tab per opened database, titled after it, so two databases can be browsed side by side and
 `sql database notes` twice focuses the tab already open rather than opening a second one. Reopening
@@ -427,9 +433,7 @@ the empty database back.
 
 ### What it does not do
 
-- The `sql` command is the only surface that reaches a database by path: `sql file <path>` opens any
-  SQLite file on disk. The metadata-row dropdown still lists only the named databases the registry
-  has, so a path-backed tab cannot be reopened from another tab's dropdown by name.
+- The metadata-row dropdown lists only named databases. Use `sql file <path>` for a database with an extension that `open` and `edit` do not recognize.
 - It does not make a database. Its switcher offers the ones the registry has and refuses an unknown
   name, because reading a schema opens a connection and that would create the file behind a name
   that is more likely a typo than a wish. `db sqlite create <name>` is the way to make one, and

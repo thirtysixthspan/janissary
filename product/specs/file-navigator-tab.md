@@ -349,6 +349,7 @@ Open does what double-clicking the row does. Edit is offered only for a file and
 file's edit outright, without the row's own gesture: ordinary files reach the plain-text editor
 and images reach the image editor because editing dispatches by file type (see [[open]]). It is
 the plain entry, so a Markdown row still reaches the editor and a video is not handed to a player.
+Both **Open** and **Edit** open `.sqlite`, `.sqlite3`, and `.db` files in the SQL tab. **Open with** lists **Open as sql** first for those extensions.
 When the clicked row is part of a multi-row selection containing only images, **Open** and **Edit**
 each apply to every selected image in selection order instead; mixed selections keep the normal
 right-clicked-row behavior.
@@ -382,13 +383,7 @@ context: **Paste** is absent when nothing has been copied or cut, **Edit** is ab
 **Open with**, **Duplicate**, **Rename**, and **Commit to origin** are absent on the `..` row.
 If the app-wide clipboard is armed or cleared while the menu is open, **Paste** appears or disappears immediately.
 
-One further entry can appear, and it is the only one that acts on the whole selection rather than on
-the clicked row: a **tab plugin's contributed selection entry**, drawn in a group of its own between
-the Open group and the Copy group. It is offered only when the menu was raised on a row inside a
-multi-row selection, every selected row is a file whose type one and the same plugin claims, and that
-plugin contributes such an entry. The bundled audio plugin contributes **Add to playlist**, which
-queues every selected audio file in order (see [[audio-tab]]). A mixed selection, a selection
-containing a directory, or a single row is offered nothing, and no request is made on its behalf.
+One further entry can appear between the Open and Copy groups. A plugin may contribute an action for a local selection containing only files of types it opens. **Add to playlist** queues multiple selected audio files in order (see [[audio-tab]]). **Open in SQL tab** opens the clicked SQLite file or all selected SQLite files when invoked on one of those rows. Mixed selections and selections containing a directory have no contributed entry.
 The label comes from the plugin; the navigator itself knows nothing about what kind of files it is
 looking at. Activating the entry re-resolves the selection against the tree's own root before the
 plugin ever sees it, so the paths a plugin acts on are always inside the tree being browsed.
