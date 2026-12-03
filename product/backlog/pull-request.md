@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's quiet default for routine agent checks still invoked verbosely across the agent playbooks.
-
-Existing Issue: The plan promises quiet as the default for agents' routine diff checks and pass/fail gates and the description says agent guidance now names the quiet commands, yet AGENTS.md's AI-workflow prose and summary table, ai/tasks/feature/build-a-complex-feature.md's subplan checks, ai/tasks/feature/build-a-feature.md, ai/tasks/feature/work-pull-request-issue.md, ai/tasks/work-an-issue.md, ai/tasks/fix-a-bug.md, ai/tasks/resolve-technical-debt.md, ai/tasks/feature/remove-an-existing-feature.md, ai/tasks/update-documentation.md, and the intro, evidence, and report-template lines of ai/tasks/workspace/fix-build.md and ai/tasks/workspace/resolve-conflicts.md still direct agents to the detailed runner, build, or gate. Severity: 6/10
-
-Existing Risk: 6/10 - Subagents following those playbooks keep dumping full lint, typecheck, and test output into their context on every routine check, which is the exact cost the plan exists to remove, and the mixed guidance leaves the quiet contract ambiguous.
-
-Proposal Risk: 2/10 - Once the spellings align, the detailed commands stay available for people and CI and the agent-guidance tests pin the exact quiet forms, so the residual risk is an overlooked prose occurrence in a playbook.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2301 "switch remaining agent playbook routine checks to quiet command spellings". Replace the detailed routine verification commands in those files with `npm --silent run check:diff -- --quiet` for routine diff checks, `npm --silent run build:quiet` for the production build, and `$janissary/scripts/run.mjs pr-check-gate --quiet` for the hard gate, and in ai/tasks/hygiene/improve-modularity.md and ai/tasks/hygiene/reduce-complexity.md make the Step 6 "TypeScript is clean" text name the quiet typecheck alias the step actually runs. Keep the generic script-runner examples in AGENTS.md's Running scripts section, the detailed Step 1 diagnostic commands and the Step 6 detailed `npm run lint:diff` in the two hygiene playbooks, and every CI job command unchanged, since those are outside the plan's scope. Extend scripts/agent-guidance.test.mjs to assert the quiet spellings in the named guidance files while keeping its assertions that the runner documentation and CI workflow stay detailed. The existing check-diff, gate, and rebase tests cover the underlying commands and must keep passing untouched.
-
-
 * Handle interruption of the quiet diff runner when the interrupted check still passes, so cancellation always yields exit 130 and stops pending work.
 
 Existing Issue: The cancellation flag set when the check-diff process receives SIGINT is consulted only after the all-pass shortcut and only to choose between exit 130 and exit 1, so a runner interrupted during a check that exits successfully returns 0 and the sequential loop still schedules the remaining checks. Severity: 5/10

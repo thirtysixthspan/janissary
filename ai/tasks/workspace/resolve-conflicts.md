@@ -14,14 +14,14 @@ Your job: take a pull request that is **already open**, bring its head branch ba
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Check out the pull request's head branch and rebase it onto `master`. Edit source, tests, CSS, and spec files as conflict resolution and the plan's goal require. Append an adaptation note to the plan file the pull request carries. Run `$janissary/scripts/run.mjs check-diff` while iterating and `$janissary/scripts/run.mjs pr-check-gate` as the build gate. Commit to and push the pull request's own head branch. Force-push — but only through `$janissary/scripts/run.mjs pr-rebase`, which uses `--force-with-lease`.
+Read any file in the repo. Check out the pull request's head branch and rebase it onto `master`. Edit source, tests, CSS, and spec files as conflict resolution and the plan's goal require. Append an adaptation note to the plan file the pull request carries. Run `npm --silent run check:diff -- --quiet` while iterating and `$janissary/scripts/run.mjs pr-check-gate --quiet` as the build gate. Commit to and push the pull request's own head branch. Force-push — but only through `$janissary/scripts/run.mjs pr-rebase`, which uses `--force-with-lease`.
 
 ### Forbidden — no exceptions
 
 1. **Merging or closing the pull request.** Never run `gh pr merge`, never execute `ai/tasks/workspace/merge-change-to-master.md`, never open a replacement pull request, and never push the work to a different branch. The pull request must still be open when you finish.
 2. **Working a pull request that is not `OPEN`.** If the target does not exist or its state is not `OPEN`, report that and stop. Do not substitute another pull request or branch.
 3. **Proceeding on an ambiguous target.** If no value was passed and the context does not resolve to exactly one open pull request, report the candidates and stop.
-4. **Running `npm run check`.** That is the human's end-of-work gate. Use `$janissary/scripts/run.mjs check-diff` while iterating and `$janissary/scripts/run.mjs pr-check-gate` to prove the build.
+4. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` while iterating and `$janissary/scripts/run.mjs pr-check-gate --quiet` to prove the build.
 5. **A bare `git push --force`.** The only rewrite permitted is `pr-rebase`'s `--force-with-lease`, which aborts rather than discarding commits someone else pushed.
 6. **Resolving a conflict by discarding one side wholesale.** Preserve the intent of *both* sides — never blindly drop `master`'s changes, never drop the pull request's feature.
 7. **Expanding beyond the pull request's plan.** Fix what the rebase broke and what the plan requires. Unrelated cleanups, refactors, and drive-by improvements are out of scope.
@@ -156,7 +156,7 @@ Then push through the upstream `gh pr checkout` configured:
 $janissary/scripts/run.mjs pr-push-branch origin <branch>
 ```
 
-If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, re-run `$janissary/scripts/run.mjs pr-check-gate`, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a bare force-push. If the third attempt fails, leave the local commit intact and report the failure.
+If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, re-run `$janissary/scripts/run.mjs pr-check-gate --quiet`, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a bare force-push. If the third attempt fails, leave the local commit intact and report the failure.
 
 ---
 

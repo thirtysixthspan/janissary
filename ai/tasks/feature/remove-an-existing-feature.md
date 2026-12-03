@@ -14,7 +14,7 @@ Your job: take the feature the user names, settle the scope of its removal with 
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Ask the user questions. Delete and edit source, tests, styles, specs, documentation, applicable pages under `help/`, docs-site configuration, screenshot definitions and assets, dependency lines, and `./product/backlog/*.md` entries as the settled plan directs. Write the plan and move it through `./product/plans/draft/` → `./product/plans/ready/` → `./product/plans/complete/`. Create and delete anything under `./temp/remove-an-existing-feature/`. Run the check commands Step 2 discovers and `$janissary/scripts/run.mjs check-diff`. Execute the four workspace tasks. The one `temp/` line `start-application.md` Step 2 may append to `.gitignore` ships in the PR.
+Read any file in the repo. Ask the user questions. Delete and edit source, tests, styles, specs, documentation, applicable pages under `help/`, docs-site configuration, screenshot definitions and assets, dependency lines, and `./product/backlog/*.md` entries as the settled plan directs. Write the plan and move it through `./product/plans/draft/` → `./product/plans/ready/` → `./product/plans/complete/`. Create and delete anything under `./temp/remove-an-existing-feature/`. Run the check commands Step 2 discovers and `npm --silent run check:diff -- --quiet`. Execute the four workspace tasks. The one `temp/` line `start-application.md` Step 2 may append to `.gitignore` ships in the PR.
 
 ### Forbidden — no exceptions
 
@@ -70,7 +70,7 @@ On Janissary the typecheck is `npm run typecheck`, not `npx tsc --noEmit`: only 
 - **No test command:** stop before anything is removed, with `Status: stopped: no test command`. Nothing could then show that the remaining features still work.
 - **No typecheck, lint, dead-code, or docs-build command:** that check is skipped for the whole run, and the report names each one that was missing.
 
-Also settle the **fast check** you will run after each removal step. On a Janissary checkout, recognized by `bin/janus.mjs` at the root, it is `$janissary/scripts/run.mjs check-diff`. On any other project it is the discovered typecheck, because `check-diff` only knows Janissary's `src/`, `scripts/`, and `web/src/` layout and would check nothing elsewhere.
+Also settle the **fast check** you will run after each removal step. On a Janissary checkout, recognized by `bin/janus.mjs` at the root, it is `npm --silent run check:diff -- --quiet`. On any other project it is the discovered typecheck, because `check-diff` only knows Janissary's `src/`, `scripts/`, and `web/src/` layout and would check nothing elsewhere.
 
 Now run the baseline, fresh, before asking the user anything:
 

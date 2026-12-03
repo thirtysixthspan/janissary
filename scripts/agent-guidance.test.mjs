@@ -182,4 +182,54 @@ describe('agent guidance', () => {
     }
     expect(ci).not.toContain(':quiet');
   });
+
+  it('names the quiet diff runner in AGENTS.md workflow prose and summary', () => {
+    const instructions = readProjectFile('AGENTS.md');
+
+    expect(instructions).toContain('or just run **`npm --silent run check:diff -- --quiet`** which automatically:');
+    expect(instructions).toContain('| `npm --silent run check:diff -- --quiet` | After each change | AI (always) | ~10-40s |');
+  });
+
+  it('names the quiet diff runner in the remaining agent playbooks', () => {
+    for (const name of [
+      'ai/tasks/feature/build-a-feature.md',
+      'ai/tasks/feature/build-a-complex-feature.md',
+      'ai/tasks/feature/work-pull-request-issue.md',
+      'ai/tasks/work-an-issue.md',
+      'ai/tasks/fix-a-bug.md',
+      'ai/tasks/resolve-technical-debt.md',
+      'ai/tasks/feature/remove-an-existing-feature.md',
+      'ai/tasks/update-documentation.md',
+    ]) {
+      const text = readProjectFile(name);
+      expect(text).toContain('npm --silent run check:diff -- --quiet');
+      expect(text).not.toContain('$janissary/scripts/run.mjs check-diff');
+    }
+  });
+
+  it('names the quiet diff, build, and gate in the build-repair and conflict playbooks', () => {
+    const fixBuild = readProjectFile('ai/tasks/workspace/fix-build.md');
+    const resolveConflicts = readProjectFile('ai/tasks/workspace/resolve-conflicts.md');
+
+    expect(fixBuild).toContain('Run `npm --silent run check:diff -- --quiet` after each repair, `npm --silent run build:quiet`, and `$janissary/scripts/run.mjs pr-check-gate --quiet` before publishing.');
+    expect(fixBuild).toContain('Also run the production build and `$janissary/scripts/run.mjs pr-check-gate --quiet` as appropriate');
+    expect(fixBuild).toContain('Prove `npm --silent run build:quiet` locally');
+    expect(fixBuild).toContain('<focused commands, npm --silent run build:quiet, and pr-check-gate outcomes>');
+    expect(fixBuild).not.toContain('`npm run build`');
+
+    expect(resolveConflicts).toContain('Run `npm --silent run check:diff -- --quiet` while iterating and `$janissary/scripts/run.mjs pr-check-gate --quiet` as the build gate.');
+    expect(resolveConflicts).toContain('Use `npm --silent run check:diff -- --quiet` while iterating and `$janissary/scripts/run.mjs pr-check-gate --quiet` to prove the build.');
+    expect(resolveConflicts).toContain('re-run `$janissary/scripts/run.mjs pr-check-gate --quiet`, and retry the push.');
+  });
+
+  it('names the quiet typecheck alias in the hygiene Step 6 TypeScript checks', () => {
+    for (const name of ['ai/tasks/hygiene/improve-modularity.md', 'ai/tasks/hygiene/reduce-complexity.md']) {
+      const text = readProjectFile(name);
+      const verificationStart = text.indexOf('## Step 6 — Verify');
+      const verification = text.slice(verificationStart, text.indexOf('\n## ', verificationStart + 1));
+
+      expect(verification).toContain('**TypeScript is clean.** `npm --silent run typecheck:diff:quiet` must have no errors.');
+      expect(verification).not.toContain('`npm run typecheck:diff` must have no errors');
+    }
+  });
 });

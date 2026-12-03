@@ -18,13 +18,13 @@ This overrides AGENTS.md's "Capturing command output" guidance (write the output
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo. Edit source, tests, CSS, and spec files as the fix requires. Update the matching command row in `help/commands.md` and command page in `help/<command>.md` when command behavior changes; update `help/keys.md` when a key binding changes. Update `documentation/user-documentation/` when the fix changes behavior it already documents. Write and promote the fix plan. Remove only the fixed issue from `./product/backlog/issues.md` when listed. Run `$janissary/scripts/run.mjs check-diff` after each change. Execute `ai/tasks/workspace/merge-change-to-master.md` when implementation is done.
+Read any file in the repo. Edit source, tests, CSS, and spec files as the fix requires. Update the matching command row in `help/commands.md` and command page in `help/<command>.md` when command behavior changes; update `help/keys.md` when a key binding changes. Update `documentation/user-documentation/` when the fix changes behavior it already documents. Write and promote the fix plan. Remove only the fixed issue from `./product/backlog/issues.md` when listed. Run `npm --silent run check:diff -- --quiet` after each change. Execute `ai/tasks/workspace/merge-change-to-master.md` when implementation is done.
 
 ### Forbidden — no exceptions
 
 1. **Editing files the fix does not touch.** Stay in scope. If you discover a fix requires changes beyond what you planned, update the plan first — do not silently expand scope.
-2. **Running `npm run check`.** That is the human's end-of-work gate. Use `$janissary/scripts/run.mjs check-diff` during development.
-3. **Skipping tests.** Every fix needs tests that cover the changed behavior. Verify with `$janissary/scripts/run.mjs check-diff`.
+2. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` during development.
+3. **Skipping tests.** Every fix needs tests that cover the changed behavior. Verify with `npm --silent run check:diff -- --quiet`.
 4. **Choosing an issue that requires significant new architecture.** If an issue would require high complexity error or prone work, pick a simpler issue instead and report why.
 5. **Editing `./product/backlog/issues.md` beyond removing the fixed entry.** Only remove the line for the issue you fixed — do not reorder, rephrase, or otherwise modify the remaining entries. Never add a work item named at invocation to the file.
 6. **Merging before all checks pass.** The `ai/tasks/workspace/merge-change-to-master.md` workflow handles merge; do not bypass it.
@@ -66,7 +66,7 @@ Execute `ai/tasks/workspace/prepare-workspace.md` in full. It checks out and pul
 
 Follow the plan's implementation steps **in order**. After each step:
 
-1. Run `$janissary/scripts/run.mjs check-diff` to catch lint, typecheck, and test failures immediately.
+1. Run `npm --silent run check:diff -- --quiet` to catch lint, typecheck, and test failures immediately.
 2. Fix any failures before moving to the next step.
 3. If a step produces a file over the 200-line limit, extract into a new module per `ai/guidelines/code-guidelines.md` — do not compact code, strip comments, or delete spacing.
 
@@ -82,7 +82,7 @@ Key rules during implementation:
 
 If the plan has a Tests section, implement every test case listed. Mirror the test style of the referenced test files (imports, helper patterns, assertion style).
 
-Run `$janissary/scripts/run.mjs check-diff` after writing tests. All tests must pass.
+Run `npm --silent run check:diff -- --quiet` after writing tests. All tests must pass.
 
 ---
 
