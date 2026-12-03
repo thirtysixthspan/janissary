@@ -174,6 +174,16 @@ describe('check-diff quiet reporting', () => {
     expect(text).toContain(DIAGNOSTIC);
   });
 
+  it('forwards the minimal reporter to the direct quiet test check through the npm separator', () => {
+    repo = controlledRepo('exit 0');
+    const result = run(repo, ['--quiet'], shimEnv(repo));
+    expect(result.status).toBe(0);
+    const started = readFileSync(path.join(repo, 'npm-started'), 'utf8').trim().split('\n');
+    expect(started).toContain('run typecheck:diff');
+    expect(started.filter((line) => line.includes('--reporter=minimal')))
+      .toEqual(['run test:diff:server -- --reporter=minimal']);
+  });
+
   it('starts the second check while the first is still running', async () => {
     repo = controlledRepo(BLOCKING);
     const started = start(repo, ['--quiet'], shimEnv(repo));

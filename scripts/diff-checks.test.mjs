@@ -68,8 +68,8 @@ describe('selectChecks quiet mode', () => {
 
   it('appends the minimal reporter after server, web and help test arguments', () => {
     const direct = argSets(selectChecks(FILES, undefined, true));
-    expect(direct['test:server']).toEqual(['run', 'test:diff:server', '--reporter=minimal']);
-    expect(direct['test:web']).toEqual(['run', 'test:diff:web', '--reporter=minimal']);
+    expect(direct['test:server']).toEqual(['run', 'test:diff:server', '--', '--reporter=minimal']);
+    expect(direct['test:web']).toEqual(['run', 'test:diff:web', '--', '--reporter=minimal']);
     expect(direct['test:help']).toEqual(['run', 'test:server', '--', 'src/commands.test.ts', '--reporter=minimal']);
 
     const scoped = argSets(selectChecks(FILES, 'origin/master', true));

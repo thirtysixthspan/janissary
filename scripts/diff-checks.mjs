@@ -33,7 +33,10 @@ function testCheck(name, diffScript, projectScript, base, quiet) {
   const display = base === undefined
     ? `npm run ${diffScript}`
     : `npm run ${projectScript} -- --changed ${base}`;
-  if (quiet) args.push('--reporter=minimal');
+  if (quiet) {
+    if (base === undefined) args.push('--');
+    args.push('--reporter=minimal');
+  }
   return makeCheck(name, 'npm', args, display);
 }
 
