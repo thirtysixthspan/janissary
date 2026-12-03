@@ -98,6 +98,8 @@ An `agent` run refuses `janissary web fetch …` with `Agent: command not permit
 
 A harness can fetch a page through the `web` MCP tool (see [[mcp-server]]). Its `tools/list` description introduces the tool and includes a worked `fetch` call. The advertised fields, their descriptions, and validation behavior are defined by the advertised input schema `webInputSchema` in `src/mcp/web-tool.ts`; the grammar and output are those recorded for the typed command in [[web-fetch]] above, and the companion `search` action is described in [[web-search]].
 
+A remote harness reaches the same tool on its own far-side endpoint (see [[mcp-server]]). The fetch runs on the remote host through that host's network with the workspace's merged tokens and is answered there rather than relayed, so it keeps working through a link outage, including after the grace window has expired. The tool's schema and refusals are those recorded in [[mcp-server]]. The endpoint keeps its own `fetch` cache instance for its calls, separate from the remote host's serving process's own cache (see [Cache](#cache)). A remote harness launched with `--offline` is given no MCP endpoint and therefore no `web` tool.
+
 ### Out of scope
 
 Writing files or multi-step navigation; a `--prompt` instruction; summarizing a page; a `--mode` flag or a hosted-only mode; converting a direct body to Markdown or text, or extracting PDF text; domain allowlists or blocklists; address checks on `local`; custom headers, cookies, authentication, or a method other than GET; several URLs per call; a cache bypass or a persistent cache; inferring freshness or year guidance.

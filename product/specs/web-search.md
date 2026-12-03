@@ -81,3 +81,5 @@ A search runs only when the role grants `web search` and the command's settings 
 ### MCP tool
 
 A harness can run a search through the `web` MCP tool (see [[mcp-server]]). Its `tools/list` description introduces the tool and includes a worked `search` call. The advertised fields, their descriptions, and validation behavior are defined by the advertised input schema `webInputSchema` in `src/mcp/web-tool.ts`; the grammar and output are those recorded for the typed command in [[web-search]] above, and the companion `fetch` action is described in [[web-fetch]].
+
+A remote harness reaches the same tool on its own far-side endpoint (see [[mcp-server]]). The search runs on the remote host with that workspace's merged tokens and is answered there rather than relayed, so it keeps working through a link outage. The tool's schema and refusals are those recorded in [[mcp-server]]. A remote harness launched with `--offline` is given no MCP endpoint and therefore no `web` tool.

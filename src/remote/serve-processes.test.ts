@@ -11,10 +11,13 @@ vi.mock('../pty.js');
 vi.mock('../shell/index.js');
 vi.mock('../harness/scratch-dir.js', () => ({ harnessSpawnEnv: vi.fn() }));
 
-const farSide = vi.hoisted(() => ({ launch: vi.fn(), created: vi.fn() }));
+const farSide = vi.hoisted(() => ({ launch: vi.fn(), created: vi.fn(), constructedWith: vi.fn() }));
 vi.mock('./serve-mcp.js', () => ({
   FarSideMcp: class {
-    constructor() { farSide.created(); }
+    constructor(send: unknown, id: unknown, disconnectedAt: unknown, tokens: unknown) {
+      farSide.created();
+      farSide.constructedWith(send, id, disconnectedAt, tokens);
+    }
     launch = farSide.launch;
     dispose = vi.fn();
     linkChanged = vi.fn();
@@ -595,5 +598,71 @@ describe('RemoteProcesses memory decision', () => {
     expect(farSide.created).not.toHaveBeenCalled();
     expect(farSide.launch).not.toHaveBeenCalled();
     expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toBeUndefined();
+  });
+});
+
+describe('RemoteProcesses offline spawn and endpoint tokens', () => {
+  const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+  function frame(extra: Partial<Parameters<RemoteProcesses['spawn']>[0]> = {}): Parameters<RemoteProcesses['spawn']>[0] {
+    return {
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, ...extra,
+    };
+  }
+
+  beforeEach(() => {
+    farSide.launch.mockReset().mockImplementation(async (_id: string, memory: boolean) => (
+      memory ? { url: 'http://127.0.0.1:1/mcp', token: 't', memory: STORE } : { url: 'http://127.0.0.1:1/mcp', token: 't' }
+    ));
+    farSide.created.mockClear();
+    farSide.constructedWith.mockClear();
+    vi.mocked(spawnPty).mockReset().mockReturnValue({
+      id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    });
+    vi.mocked(spawnShell).mockReset().mockReturnValue(fakeShell() as never);
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
+  });
+
+  it('creates no endpoint, mints no id, and records no MCP for an offline frame asking for both', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn(frame({ offline: true, mcp: true, memory: true }));
+
+    expect(farSide.created).not.toHaveBeenCalled();
+    expect(farSide.launch).not.toHaveBeenCalled();
+    expect(processes.states()).toEqual([
+      { id: 'r1', program: 'claude', mode: 'pty', harness: 'claude', mcp: false, offline: true },
+    ]);
+    expect(Object.hasOwn(processes.states()[0]!, 'memory')).toBe(false);
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[6]).toMatchObject({ offline: true });
+    expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toBeUndefined();
+  });
+
+  it('mints no store id for an offline frame carrying memory', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn(frame({ offline: true, memory: true }));
+
+    expect(farSide.created).not.toHaveBeenCalled();
+    expect(farSide.launch).not.toHaveBeenCalled();
+    expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toBeUndefined();
+  });
+
+  it('gives no MCP to an offline frame even when an endpoint already exists', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(frame({ mcp: true }));
+    processes.spawn(frame({ id: 'r2', offline: true, mcp: true, memory: true }));
+
+    expect(farSide.created).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(harnessSpawnEnv).mock.calls.at(-1)?.[0].mcp).toBeUndefined();
+    expect(processes.states().find((state) => state.id === 'r2')).toEqual({
+      id: 'r2', program: 'claude', mode: 'pty', harness: 'claude', mcp: false, offline: true,
+    });
+  });
+
+  it('passes the merged workspace tokens to the far-side endpoint', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude', CREDENTIALS);
+    processes.spawn(frame({ mcp: true }));
+
+    expect(farSide.constructedWith).toHaveBeenCalledWith(expect.any(Function), 'r1', undefined, CREDENTIALS);
   });
 });

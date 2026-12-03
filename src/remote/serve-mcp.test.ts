@@ -8,8 +8,16 @@ import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports
 import { initMemoryDirectory } from '../memory/directory.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
+import { WEB_CANCELLED } from '../mcp/web-executor.js';
+import type { ProjectTokens } from '../project/tokens.js';
 import { spawnPty } from '../pty.js';
 import { BROWSER_PORT_BAND_FIRST, isBrowserBandPort } from '../sandbox/browser/ports.js';
+import type { WebFetchCommand } from '../web/fetch/command.js';
+import { webProviderRegistry } from '../web/providers/default-registry.js';
+import type { WebSearchCommand } from '../web/search/command.js';
+import type { WebSearchDeps } from '../web/search/search.js';
+import type * as FetchModule from '../web/fetch/fetch.js';
+import type * as SearchModule from '../web/search/search.js';
 import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { FarSideMcp } from './serve-mcp.js';
@@ -54,6 +62,19 @@ vi.mock('../mcp/handler.js', () => ({
   },
 }));
 vi.mock('../pty.js');
+
+const webMocks = vi.hoisted(() => ({
+  runWebFetch: vi.fn(),
+  runWebSearch: vi.fn(),
+}));
+vi.mock('../web/fetch/fetch.js', async (importOriginal) => {
+  const original = await importOriginal<typeof FetchModule>();
+  return { ...original, runWebFetch: webMocks.runWebFetch };
+});
+vi.mock('../web/search/search.js', async (importOriginal) => {
+  const original = await importOriginal<typeof SearchModule>();
+  return { ...original, runWebSearch: webMocks.runWebSearch };
+});
 
 const ARGS = { tab: 'build', kind: 'approve', question: 'Ship it?' };
 const LOCAL_TOKEN = 'local-persisted-token';
@@ -100,6 +121,8 @@ beforeEach(() => {
   vi.mocked(spawnPty).mockReset().mockReturnValue({
     id: 'pty1', program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
   });
+  webMocks.runWebFetch.mockReset().mockResolvedValue({ kind: 'ok', text: 'fetch text' });
+  webMocks.runWebSearch.mockReset().mockResolvedValue({ kind: 'ok', text: 'search text' });
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -784,5 +807,152 @@ describe('an MCP spawn waiting on its endpoint bind', () => {
 
     expect(spawnPty).toHaveBeenCalledTimes(1);
     expect(processes.states()).toHaveLength(1);
+  });
+});
+
+describe('far-side web calls', () => {
+  const TOKENS = { tavily: 'tavily-key' };
+  const SEARCH = {
+    action: 'search', query: 'IANA example domains', numResults: 3, maxChars: 10_000,
+    depth: 'basic', provider: 'auto',
+  } as WebSearchCommand & { action: 'search' };
+  const FETCH = {
+    action: 'fetch', url: 'http://8.8.8.8/page', format: 'markdown', timeoutSeconds: 30,
+    maxChars: 10_000, offset: 0, provider: 'auto',
+  } as WebFetchCommand & { action: 'fetch' };
+
+  function executorFor(tokens: ProjectTokens = {}): ToolExecutor {
+    const endpoint = new FarSideMcp(send, 'r1', undefined, tokens);
+    const executor = mcpMock.executor;
+    endpoint.dispose();
+    if (executor === undefined) throw new Error('expected a web-capable executor');
+    return executor;
+  }
+
+  function farSideExecutor(): ToolExecutor {
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected a web-capable executor');
+    return executor;
+  }
+
+  it('answers a search on the far side with the endpoint tokens in the runner deps', async () => {
+    const result = await executorFor(TOKENS)('web', SEARCH, new AbortController().signal);
+
+    expect(result).toEqual({ text: 'search text', isError: false });
+    expect(webMocks.runWebSearch).toHaveBeenCalledTimes(1);
+    expect(webMocks.runWebSearch.mock.calls[0]?.[2]).toMatchObject({ tokens: TOKENS });
+    expect(relayedCalls()).toEqual([]);
+  });
+
+  it('answers a fetch on the far side with the endpoint tokens in the runner deps', async () => {
+    const result = await executorFor(TOKENS)('web', FETCH, new AbortController().signal);
+
+    expect(result).toEqual({ text: 'fetch text', isError: false });
+    expect(webMocks.runWebFetch).toHaveBeenCalledTimes(1);
+    expect(webMocks.runWebFetch.mock.calls[0]?.[3]).toMatchObject({ tokens: TOKENS });
+    expect(relayedCalls()).toEqual([]);
+  });
+
+  it('passes an empty token record to the runner deps unchanged', async () => {
+    await executorFor()('web', SEARCH, new AbortController().signal);
+
+    expect(webMocks.runWebSearch.mock.calls[0]?.[2].tokens).toEqual({});
+  });
+
+  it('answers a web call during link loss and sends no mcp-call frame', async () => {
+    const processes = spawnHarness(true);
+    processes.linkChanged(performance.now());
+
+    const result = await farSideExecutor()('web', SEARCH, new AbortController().signal);
+
+    expect(result).toEqual({ text: 'search text', isError: false });
+    expect(relayedCalls()).toEqual([]);
+    expect(processes.mcpPendingCalls()).toEqual([]);
+  });
+
+  it('answers a web call made after the grace window expired', async () => {
+    const processes = spawnHarness(true);
+    processes.linkChanged(performance.now());
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const result = await farSideExecutor()('web', SEARCH, new AbortController().signal);
+
+    expect(result).toEqual({ text: 'search text', isError: false });
+    expect(relayedCalls()).toEqual([]);
+  });
+
+  it('keeps mcpPendingCalls empty across a web call', async () => {
+    const processes = spawnHarness(true);
+
+    expect(processes.mcpPendingCalls()).toEqual([]);
+    await farSideExecutor()('web', SEARCH, new AbortController().signal);
+    expect(processes.mcpPendingCalls()).toEqual([]);
+  });
+
+  it('no longer answers Unknown MCP tool "web"', async () => {
+    const result = await executorFor()('web', SEARCH, new AbortController().signal);
+
+    expect(result).toEqual({ text: 'search text', isError: false });
+  });
+
+  it('gives the fetch runner the guarded registry while search receives the process registry', async () => {
+    const execute = executorFor(TOKENS);
+
+    await execute('web', SEARCH, new AbortController().signal);
+    await execute('web', FETCH, new AbortController().signal);
+
+    expect(webMocks.runWebSearch.mock.calls[0]?.[0]).toBe(webProviderRegistry);
+    expect(webMocks.runWebFetch.mock.calls[0]?.[0]).not.toBe(webProviderRegistry);
+  });
+
+  it('returns the cancelled text for an already-aborted signal without calling a runner', async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    const result = await executorFor(TOKENS)('web', SEARCH, controller.signal);
+
+    expect(result).toEqual({ text: WEB_CANCELLED, isError: true });
+    expect(webMocks.runWebSearch).not.toHaveBeenCalled();
+    expect(webMocks.runWebFetch).not.toHaveBeenCalled();
+  });
+
+  it('returns the cancelled text when a runner rejects while the signal is aborted', async () => {
+    const controller = new AbortController();
+    const execute = executorFor(TOKENS);
+    webMocks.runWebSearch.mockImplementation(async (_registry: unknown, _request: unknown, deps: WebSearchDeps) => {
+      controller.abort();
+      throw deps.signal?.reason;
+    });
+
+    const result = await execute('web', SEARCH, controller.signal);
+
+    expect(result).toEqual({ text: WEB_CANCELLED, isError: true });
+  });
+
+  it('lets a runner rejection for another reason through', async () => {
+    const failure = new Error('provider exploded');
+    webMocks.runWebFetch.mockRejectedValue(failure);
+
+    await expect(executorFor(TOKENS)('web', FETCH, new AbortController().signal)).rejects.toBe(failure);
+  });
+
+  it('shares one fetch cache across calls on one endpoint and gives a second endpoint its own', async () => {
+    const first = executorFor(TOKENS);
+    await first('web', FETCH, new AbortController().signal);
+    await first('web', FETCH, new AbortController().signal);
+    const second = executorFor(TOKENS);
+    await second('web', FETCH, new AbortController().signal);
+
+    expect(webMocks.runWebFetch.mock.calls[1]?.[1]).toBe(webMocks.runWebFetch.mock.calls[0]?.[1]);
+    expect(webMocks.runWebFetch.mock.calls[2]?.[1]).not.toBe(webMocks.runWebFetch.mock.calls[0]?.[1]);
+  });
+
+  it('returns the fetch continuation note verbatim', async () => {
+    const note = 'Fetched https://example.com/ (local).\n\npage text\n(showing characters 1-100 of 5000; continue with --offset 100)';
+    webMocks.runWebFetch.mockResolvedValueOnce({ kind: 'ok', text: note });
+
+    const result = await executorFor(TOKENS)('web', FETCH, new AbortController().signal);
+
+    expect(result).toEqual({ text: note, isError: false });
   });
 });

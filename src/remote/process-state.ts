@@ -22,3 +22,10 @@ export function spawnFrameState(frame: SpawnFrame): RemoteProcessState {
     ...(frame.cwd !== undefined && { cwd: frame.cwd }),
   };
 }
+
+export function normalizeSpawnFrame(frame: SpawnFrame): SpawnFrame {
+  if (frame.offline !== true) return frame;
+  const normalized: SpawnFrame = { ...frame, mcp: false };
+  delete normalized.memory;
+  return normalized;
+}
