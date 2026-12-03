@@ -107,7 +107,14 @@ describe('agent guidance', () => {
 
     expect(readProjectFile('ai/tasks/workspace/fix-build.md')).toContain('npm --silent run check:diff -- --quiet');
     expect(readProjectFile('ai/tasks/workspace/fix-build.md')).toContain('npm --silent run build:quiet');
-    expect(readProjectFile('ai/tasks/workspace/start-application.md')).toContain('npm --silent run build:quiet');
+    const startTask = readProjectFile('ai/tasks/workspace/start-application.md');
+    const buildStart = startTask.indexOf('**The build is ');
+    const buildParagraph = startTask.slice(buildStart, startTask.indexOf('\n\n', buildStart));
+
+    expect(buildStart).toBeGreaterThan(-1);
+    expect(buildParagraph).toContain('npm --silent run build:quiet');
+    expect(buildParagraph).toContain('npm run build:web');
+    expect(startTask).not.toContain('`npm run build`');
     expect(readProjectFile('ai/tasks/workspace/resolve-conflicts.md')).toContain('npm --silent run check:diff -- --quiet');
   });
 
