@@ -1,6 +1,6 @@
 # MCP server
 
-Janissary runs a local-only MCP server so AI harnesses can put a question to the human through Janissary's own question panel instead of through the harness's UI. The server is intended to grow into exposing every Janissary command, but today it exposes two, `question` (see [[agent-questions]]) and `memory` (see [[agent-memory]]).
+Janissary runs a local-only MCP server so AI harnesses can put a question to the human through Janissary's own question panel instead of through the harness's UI. The server is intended to grow into exposing every Janissary command, but today it exposes three, `question` (see [[agent-questions]]), `memory` (see [[agent-memory]]), and `web` (see [[web-search]] and [[web-fetch]]).
 
 ### Server
 
@@ -14,7 +14,7 @@ A saved state file that is broken also stops the server from starting, on every 
 
 ### The `question` tool
 
-The server advertises two tools, `question` first and `memory` second (see [The `memory` tool](#the-memory-tool)). The `question` tool's `tools/list` entry enumerates `kind` as `ask`, `approve`, `choose`, or `pick`, describes every field by kind, and carries one worked JSON call per kind (see [[agent-questions]]). `tab` is the calling harness's own label from `JANISSARY_TAB`, though any open tab's label or alias also works because the token is not bound to a tab. For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of `{label, description?}` objects, `defaultOption` names one of those labels exactly, and the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` lists labels to preselect, `max` is a whole number of at least 1 capping how many labels can be checked, and the answer is compact JSON array text for checked labels or typed plain text. The question opens on the tab named by `tab`, and any authenticated caller can name any tab. The tool call blocks until the human answers and returns that answer as its text result; a **Cancel** in the panel returns `Question cancelled.`
+The server advertises three tools, `question` first, `memory` second (see [The `memory` tool](#the-memory-tool)), and `web` third (see [The `web` tool](#the-web-tool)). The `question` tool's `tools/list` entry enumerates `kind` as `ask`, `approve`, `choose`, or `pick`, describes every field by kind, and carries one worked JSON call per kind (see [[agent-questions]]). `tab` is the calling harness's own label from `JANISSARY_TAB`, though any open tab's label or alias also works because the token is not bound to a tab. For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of `{label, description?}` objects, `defaultOption` names one of those labels exactly, and the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` lists labels to preselect, `max` is a whole number of at least 1 capping how many labels can be checked, and the answer is compact JSON array text for checked labels or typed plain text. The question opens on the tab named by `tab`, and any authenticated caller can name any tab. The tool call blocks until the human answers and returns that answer as its text result; a **Cancel** in the panel returns `Question cancelled.`
 
 A caller can ask several questions in one call by passing `questions` instead of `kind` and `question`. `questions` is a list of flat items, each carrying `id`, `kind`, `question`, and the same per-kind `options`, `defaultOption`, `defaultOptions`, and `max` fields a single call uses. An `ask` item's `defaultOption` is the text prefilled in that step. One batch opens on the tab named by `tab`, and the text result is a compact JSON object keyed by the caller's ids, such as `{"release":"stable","notes":"ship it"}`.
 
@@ -44,7 +44,11 @@ The MCP layer checks each call against the advertised schema before anything els
 
 A `memory` call is not a question, so it never marks a tab as using MCP and never changes a panel. Only a `question` call turns the harness's server flag from plain to green.
 
-The server also sends instructions to the harness when a session starts, so the harness learns the rules even when it defers the tool descriptions. They tell the agent to ask the human with `question` and its own tab label. They say that when `JANISSARY_MEMORY` is set it names a memory store shared by every agent in the session, that the agent searches it before exploring the repository, and that it records reusable findings with the files in `refs`. They also say that a memory's references may have changed, so the agent checks them and corrects the memory with `update`, and that when `JANISSARY_MEMORY` is not set the agent does not use `memory`.
+The server also sends instructions to the harness when a session starts, so the harness learns the rules even when it defers the tool descriptions. They tell the agent to ask the human with `question` and its own tab label. They say that when `JANISSARY_MEMORY` is set it names a memory store shared by every agent in the session, that the agent searches it before exploring the repository, and that it records reusable findings with the files in `refs`. They also say that a memory's references may have changed, so the agent checks them and corrects the memory with `update`, and that when `JANISSARY_MEMORY` is not set the agent does not use `memory`. The last sentence introduces `web`: ``Use `web` with action `search` to search the public web or action `fetch` to read a public page.``
+
+### The `web` tool
+
+The `web` tool is the third entry in `tools/list`. Its advertised description opens with that same startup sentence and then carries exactly one worked JSON call per action, each on its own line: `search example: {"action":"search","query":"IANA example domains","results":3}` and `fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}`. The first line of the description and the last startup sentence are the same text, so the two surfaces cannot drift. The tool's fields, their descriptions, and what a call returns belong to the web commands' contract (see [[web-search]] and [[web-fetch]]).
 
 ### Cancellation and withdrawal
 
@@ -58,7 +62,7 @@ An MCP cancellation withdraws the pending question. Closing the HTTP connection 
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
-tools: question, memory
+tools: question, memory, web
 ```
 
 While it is not running it prints only:

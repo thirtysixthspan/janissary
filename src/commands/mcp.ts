@@ -1,6 +1,7 @@
 import type { Command } from './types.js';
 import type { McpStatus } from '../mcp/manager.js';
 import { appendCommandOutput } from '../command/append.js';
+import { TOOLS } from '../mcp/tools.js';
 
 function render(status: McpStatus): string {
   if (status.status === 'running') {
@@ -8,7 +9,7 @@ function render(status: McpStatus): string {
       'status: running',
       `url: ${status.url}`,
       `port: ${status.port}`,
-      'tools: question, memory',
+      `tools: ${TOOLS.map((tool) => tool.name).join(', ')}`,
     ].join('\n');
   }
   return `status: not running\nreason: ${status.reason}`;

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { WEB_STARTUP_SENTENCE } from './instructions.js';
 import {
   isWebFetchFormat,
   isWebFetchUrl,
@@ -30,7 +31,11 @@ import type { WebSearchCommand } from '../web/search/command.js';
 
 export const WEB_TOOL = 'web';
 
-export const WEB_DESCRIPTION = 'Search the web or fetch a page through one web tool: pass action as search or fetch with the fields that action needs.';
+export const WEB_DESCRIPTION = [
+  WEB_STARTUP_SENTENCE,
+  'search example: {"action":"search","query":"IANA example domains","results":3}',
+  'fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}',
+].join('\n');
 
 const SEARCH_ONLY_FIELDS = ['query', 'results', 'depth'];
 const FETCH_ONLY_FIELDS = ['url', 'format', 'timeout', 'offset'];

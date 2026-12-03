@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
-import { MCP_INSTRUCTIONS } from './instructions.js';
+import { MCP_INSTRUCTIONS, WEB_STARTUP_SENTENCE } from './instructions.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';
 import { WEB_FETCH_USAGE } from '../web/fetch/command.js';
@@ -43,11 +43,18 @@ async function callTool(
 const callQuestionTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'question', args);
 const callMemoryTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'memory', args);
 const callWebTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'web', args);
+const SEARCH_EXAMPLE = 'search example: {"action":"search","query":"IANA example domains","results":3}';
+const FETCH_EXAMPLE = 'fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}';
 const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
 
 async function listQuestionTool(): Promise<ToolMetadata | undefined> {
   const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
   return result.tools.find(({ name }) => name === 'question');
+}
+
+async function listWebTool(): Promise<ToolMetadata | undefined> {
+  const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+  return result.tools.find(({ name }) => name === 'web');
 }
 
 describe('memory tool through the real MCP input schema', () => {
@@ -104,6 +111,11 @@ describe('MCP server instructions', () => {
 
     expect((result as { instructions?: string }).instructions).toBe(MCP_INSTRUCTIONS);
     expect(MCP_INSTRUCTIONS).toContain('When JANISSARY_MEMORY is not set, do not use `memory`.');
+  });
+
+  it('introduces the web tool as the last startup sentence', () => {
+    expect(MCP_INSTRUCTIONS).toContain(WEB_STARTUP_SENTENCE);
+    expect(MCP_INSTRUCTIONS.endsWith(WEB_STARTUP_SENTENCE)).toBe(true);
   });
 });
 describe('question tool through the real MCP input schema', () => {
@@ -192,5 +204,17 @@ describe('web tool through the real MCP input schema', () => {
     });
     expect(executor.mock.calls[0]?.[0]).toBe('web');
     expect(executor.mock.calls[0]?.[1]).toMatchObject({ action: 'search', query: 'IANA example domains' });
+  });
+});
+
+describe('web tool description through tools/list', () => {
+  it('starts with the startup sentence and carries one worked example per action', async () => {
+    const tool = await listWebTool();
+    const lines = tool?.description.split('\n');
+
+    expect(lines?.[0]).toBe(WEB_STARTUP_SENTENCE);
+    expect(lines).toHaveLength(3);
+    expect(lines?.filter((line) => line === SEARCH_EXAMPLE)).toEqual([SEARCH_EXAMPLE]);
+    expect(lines?.filter((line) => line === FETCH_EXAMPLE)).toEqual([FETCH_EXAMPLE]);
   });
 });
