@@ -29,6 +29,7 @@ function makeManagers() {
   const editor = { label: 'editor-1', log: [], editor: { path: '' } };
   const tabs = [active, notifications, editor];
   const edit = vi.fn((_command: string, _file: string, _label: string) => editor);
+  const editAsText = vi.fn();
   const run = vi.fn();
   const append = vi.fn();
   const workspaceLabelOf = vi.fn(() => 'creator' as string | undefined);
@@ -37,11 +38,11 @@ function makeManagers() {
   }));
   const managers = {
     tab: { tabs, cur: () => active, byLabel: () => active, append },
-    openFile: { edit, run },
+    openFile: { edit, editAsText, run },
     remote: { workspaceLabelOf, entryOf },
     notifications: new NotificationQueue(),
   } as unknown as Managers;
-  return { managers, edit, run, append, workspaceLabelOf, entryOf, editor };
+  return { managers, edit, editAsText, run, append, workspaceLabelOf, entryOf, editor };
 }
 
 function stateFor(filesystem: Partial<FileSystemPort>, ownerLabel?: string): FilesTabState {
@@ -79,6 +80,15 @@ describe('openNavigatorFile', () => {
     openNavigatorFile(managers, state, 'files', 'src/a.ts', 'edit');
     const absolute = path.join(state.root, 'src/a.ts');
     expect(edit).toHaveBeenCalledWith(`edit ${absolute}`, absolute, 'files');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('bypasses the normal edit action when the chooser requests a plain-text edit', () => {
+    const { managers, edit, editAsText, run } = makeManagers();
+    const state = stateFor({});
+    openNavigatorFile(managers, state, 'files', 'store.sqlite', 'edit text');
+    expect(editAsText).toHaveBeenCalledWith(path.join(state.root, 'store.sqlite'), 'files');
+    expect(edit).not.toHaveBeenCalled();
     expect(run).not.toHaveBeenCalled();
   });
 

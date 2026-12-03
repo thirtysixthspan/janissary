@@ -53,6 +53,7 @@ const CASES: Array<[
   ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'open external' }, [
     { index: 0, relPath: 'a', command: 'launch' },
   ]],
+  ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'edit text' }, []],
   ['fileNavigatorCreateFile', { label: 'files', destination: '.' }, [{ label: 'files' }, { index: 0, destination: '.' }]],
   ['fileNavigatorCreateDirectory', { label: 'files', destination: '.' }, [{ label: 'files', destination: 1 }, { index: 0, destination: '.' }]],
   ['fileNavigatorSelectionAction', { index: 0, paths: ['a'] }, [{ index: 0, paths: [1] }]],

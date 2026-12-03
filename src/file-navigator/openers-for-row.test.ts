@@ -45,7 +45,7 @@ describe('openersForRow', () => {
     const result = openersForRow('/root', 'archive.tar.gz', false);
     expect(result.command).toBeUndefined();
     expect(result.choices).toEqual([
-      { label: 'Edit as text', command: 'edit' },
+      { label: 'Edit as text', command: 'edit text' },
       { label: 'Open externally', command: 'open external' },
     ]);
   });
@@ -55,9 +55,20 @@ describe('openersForRow', () => {
     expect(result.command).toBeUndefined();
     expect(result.choices).toEqual([
       { label: 'Open as markdown', command: 'open' },
-      { label: 'Edit as text', command: 'edit' },
+      { label: 'Edit as text', command: 'edit text' },
       { label: 'Open externally', command: 'open external' },
     ]);
+  });
+
+  it('opens a SQLite row directly and offers the SQL opener first in its chooser', () => {
+    const file = 'data/SHOP.SQLITE';
+    expect(openersForRow('/root', file, false)).toEqual({ command: 'open', choices: [] });
+    expect(openersForRow('/root', file, true)).toEqual({ command: 'edit', choices: [] });
+    expect(openersForRow('/root', file, false, true)).toEqual({ choices: [
+      { label: 'Open as sql', command: 'open' },
+      { label: 'Edit as text', command: 'edit text' },
+      { label: 'Open externally', command: 'open external' },
+    ] });
   });
 
   it('gives an inverted edit gesture the same uniform forced chooser', () => {

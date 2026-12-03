@@ -10,12 +10,17 @@ export const sqlManifest = {
   apiVersion: TAB_PLUGIN_API_VERSION,
   payloadSchemaVersion: SQL_PAYLOAD_SCHEMA_VERSION,
   tabLabelPrefix: 'sql',
-  // No extensions, deliberately. The `open` route is still unclaimed — the `sql` command now serves
-  // a path as well as a registry name, but no file extension claim routes one here.
-  fileExtensions: {},
+  fileExtensions: {
+    '.sqlite': undefined,
+    '.sqlite3': undefined,
+    '.db': undefined,
+  },
+  editsOwnFiles: true,
   command: 'sql',
+  selectionAction: { label: 'Open in SQL tab', action: 'open', includeSingleFile: true },
   notifications: ['databases'],
   capabilities: [
+    'note',
     'openOrFocusTab',
     'updateTab',
     'ownTabKeys',
@@ -23,6 +28,8 @@ export const sqlManifest = {
     'topicData',
     'topicAction',
     'notifyUser',
+    'openExternally',
+    'originTab',
     'rejectRequest',
     'reportFailure',
   ],

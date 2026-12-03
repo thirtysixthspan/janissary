@@ -40,7 +40,7 @@ function makeManagers(tree?: string) {
 
 function makeTree() {
   const root = mkdtempSync(path.join(tmpdir(), 'janus-navigator-adapter-'));
-  writeFileSync(path.join(root, 'a.mp3'), 'x');
+  writeFileSync(path.join(root, 'shop.sqlite'), '');
   return root;
 }
 
@@ -147,12 +147,12 @@ describe('createFileNavigatorControllerAdapter', () => {
     const { managers, runSelectionAction } = makeManagers(root);
     const adapter = createFileNavigatorControllerAdapter(managers);
 
-    expect(adapter.fileNavigatorSelectionAction(0, ['a.mp3']))
-      .toEqual({ label: 'Add to playlist', action: 'queue' });
-    adapter.runFileNavigatorSelectionAction(0, ['a.mp3'], 'queue');
+    expect(adapter.fileNavigatorSelectionAction(0, ['shop.sqlite']))
+      .toEqual({ label: 'Open in SQL tab', action: 'open' });
+    adapter.runFileNavigatorSelectionAction(0, ['shop.sqlite'], 'open');
 
     expect(runSelectionAction).toHaveBeenCalledWith(
-      'audio', 'queue', [path.join(root, 'a.mp3')], { label: 'agent', command: 'Add to playlist' },
+      'sql', 'open', [path.join(root, 'shop.sqlite')], { label: 'agent', command: 'Open in SQL tab' },
     );
   });
 

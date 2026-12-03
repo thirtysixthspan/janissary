@@ -9,7 +9,7 @@ import { resolveSelectionPaths, selectionActionFor } from './selection-action.js
 // does not, and `notes.txt` belongs to core's editor opener.
 function makeTree() {
   const root = mkdtempSync(path.join(tmpdir(), 'janus-selection-'));
-  for (const name of ['a.mp3', 'b.flac', 'cover.png', 'notes.txt']) {
+  for (const name of ['a.mp3', 'b.flac', 'cover.png', 'notes.txt', 'shop.sqlite', 'catalog.DB']) {
     writeFileSync(path.join(root, name), 'x');
   }
   mkdirSync(path.join(root, 'album'));
@@ -32,6 +32,17 @@ describe('selectionActionFor', () => {
   it('offers nothing for a selection that mixes two plugins\' file types', () => {
     const root = makeTree();
     expect(selectionActionFor(declarations, root, ['a.mp3', 'cover.png'])).toBeNull();
+  });
+
+  it.each([['shop.sqlite'], ['shop.sqlite', 'catalog.DB']])('offers SQL for %j', (...names) => {
+    const root = makeTree();
+    expect(selectionActionFor(declarations, root, names)).toEqual({
+      plugin: 'sql', label: 'Open in SQL tab', action: 'open', paths: names.map((name) => path.join(root, name)),
+    });
+  });
+
+  it('offers no playlist action for a single audio file', () => {
+    expect(selectionActionFor(declarations, makeTree(), ['a.mp3'])).toBeNull();
   });
 
   it('offers nothing when the selection contains a directory', () => {
@@ -58,7 +69,7 @@ describe('selectionActionFor', () => {
   it('resolves from declarations alone, never reaching a plugin activation', () => {
     const root = makeTree();
     const declared = [...declarations].map((declaration) => ({ ...declaration }));
-    expect(selectionActionFor(declared, root, ['a.mp3'])?.plugin).toBe('audio');
+    expect(selectionActionFor(declared, root, ['a.mp3', 'b.flac'])?.plugin).toBe('audio');
   });
 });
 

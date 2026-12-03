@@ -10,13 +10,14 @@ open clip.mp4                 video, played in a video tab
 open track.mp3                audio, queued in the audio tab
 open notes.md                 Markdown, rendered in a markdown tab
 open paper.pdf                PDF, rendered in a PDF tab
+open shop.sqlite              SQLite database, opened in a SQL tab
 open https://example.com      web page, embedded in a page tab
 open page example.com         same, for a bare address
 ```
 
 Full form: `open [external] [page] <target>`. The `external` and `page` keywords can come in either order, so `open page external example.com` does the same as `open external page example.com`. Relative paths resolve against the tab's working directory. What kind of tab you get depends on the file type — see [Image viewer](/user-documentation/tab-types/image-viewer), [Video player](/user-documentation/tab-types/video-player), [Audio player](/user-documentation/tab-types/audio-player), [Markdown preview](/user-documentation/tab-types/markdown-preview), [PDF viewer](/user-documentation/tab-types/pdf-viewer), and [Embedded web pages](/user-documentation/tab-types/web-pages). Every tab it opens joins the current tab's [group](/user-documentation/getting-started/groups) and can be closed from the strip with its × button.
 
-Files opened from a remote [file navigator](/user-documentation/tab-types/file-navigator) use the same viewer or editor as local files. Janissary reads the remote content into its session cache first; saving an editor tab writes the change back to the remote host. If that write fails, the editor remains marked as changed and the notifications feed reports the failure.
+Files opened from a remote [file navigator](/user-documentation/tab-types/file-navigator) use the same viewer or editor as local files when the viewer supports remote files. Janissary reads the remote content into its session cache first. Saving an editor tab writes the change back to the remote host. If that write fails, the editor remains marked as changed and the notifications feed reports the failure. To open a remote SQLite database in a SQL tab, first make a local copy.
 
 The target stays together, including spaces. For example, `open meeting notes.md` opens one file named `meeting notes.md`; you don't need to split it into arguments or add quotes.
 
@@ -35,6 +36,7 @@ These bundled viewers match extensions without regard to letter case:
 | Audio, external only | `.wma` | Configured audio player |
 | Markdown | `.md`, `.markdown` | Markdown tab |
 | PDF | `.pdf` | PDF tab |
+| SQLite | `.sqlite`, `.sqlite3`, `.db` | SQL tab |
 | Plain text | `.txt`, `.text`, `.log`, `.json`, `.yaml`, `.yml`, `.toml`, `.ini`, `.conf`, `.cfg`, `.env`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.py`, `.rb`, `.go`, `.rs`, `.c`, `.h`, `.cpp`, `.hpp`, `.java`, `.sh`, `.bash`, `.zsh`, `.css`, `.html`, `.xml`, `.sql`, `.csv` | Editor tab |
 
 `open` only knows the extensions in this table. A file with no extension, such as `Makefile` or `.gitignore`, has no viewer, so `open Makefile` reports `No opener for "(none)" files.` Use `edit Makefile` to open any file as text (see [Opening a file to change it](#opening-a-file-to-change-it-edit)). You can also hand an unrecognized type to your operating system with `open external <file>`.
@@ -73,10 +75,11 @@ edit src/index.ts                 the plain-text editor
 edit Makefile                     the plain-text editor, extension or not
 edit diagram.png                  the image editor
 edit paper.pdf                    the PDF viewer
+edit shop.sqlite                  the SQL tab
 edit notes.md:42                  the plain-text editor, cursor on line 42
 ```
 
-Images and PDFs are the file types with an editor of their own. Everything else, including Markdown, opens as text. That does mean `edit diagram.png` can't show you a PNG's raw bytes, and `edit paper.pdf` opens the [PDF viewer](/user-documentation/tab-types/pdf-viewer) rather than the document's text. There's no way to ask for either as text. A `:<line>` suffix is a `edit` feature: it is ignored by the other openers where it makes no sense, and `open` rejects it outright, as [Errors](#errors) below describes.
+Images, PDFs, and SQLite files have their own edit actions. For any of those files, use the file navigator's **Open with** → **Edit as text** when you want the text editor. Other types, including Markdown, open as text with `edit`. A `:<line>` suffix applies to the plain-text editor. `open` rejects the suffix, as [Errors](#errors) below describes.
 
 The editor holds the whole file in memory, so `edit` refuses anything over 2 MB and opens no tab at all:
 

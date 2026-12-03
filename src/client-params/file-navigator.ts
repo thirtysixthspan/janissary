@@ -6,7 +6,7 @@ import {
 
 const POLICIES = ['overwrite-all', 'skip-conflicts'];
 const DETAILS = ['name', 'size', 'modified', 'permissions'];
-const OPENER_COMMANDS = ['open', 'edit', 'open external'];
+const OPENER_COMMANDS = ['open', 'edit', 'edit text', 'open external'];
 const PASTE_MODES = ['copy', 'cut'];
 
 // One navigator's reported selection: the tab label it belongs to, its selected tree-relative

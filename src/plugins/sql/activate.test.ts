@@ -104,7 +104,8 @@ function fakeCapabilities(initial: DatabasesView = emptyView(), respond?: Respon
     topicData: () => state.view,
     topicAction: (action: TabPluginTopicAction) => { actions.push(action); respondFrom(action); },
     configuredViewer: () => '',
-    openExternally: () => false,
+    openExternally: vi.fn(() => false),
+    originTab: vi.fn<TabPluginServerCapabilities['originTab']>(() => null),
     rejectRequest: (reason: string): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason: unknown): never => { throw new Error(String(reason)); },
   } as unknown as TabPluginServerCapabilities;
@@ -1219,12 +1220,50 @@ describe("a statement's result reported to the notifications feed", () => {
 });
 
 describe('sql plugin opener', () => {
-  it('rejects both presentations, since this plugin opens on a command and not a file', () => {
+  it('opens each database selected in the context menu in order', () => {
     const fixture = fakeCapabilities();
-    const opener = fixture.activation.opener;
-    expect(() => opener.inline('/tmp/a.sqlite', fixture.capabilities))
-      .toThrow(new TabPluginRejection('sql opens no files'));
-    expect(() => opener.external('/tmp/a.sqlite', fixture.capabilities))
-      .toThrow(new TabPluginRejection('sql opens no files'));
+    fixture.activation.selectionAction?.([firstShopFile, secondShopFile], fixture.capabilities);
+    expect(fixture.opened.map(({ key }) => key)).toEqual([
+      `sqlite:${firstShopFile}`, `sqlite:${secondShopFile}`,
+    ]);
+  });
+
+  it('opens one path-backed tab across inline, edit, and sql file', () => {
+    const fixture = fakeCapabilities();
+    const { opener } = fixture.activation;
+    opener.inline(shopFile, fixture.capabilities);
+    opener.edit?.(shopFile, fixture.capabilities);
+    fixture.activation.command?.(`file ${shopFile}`, fixture.capabilities);
+
+    expect(fixture.opened.map(({ key }) => key)).toEqual(Array.from({ length: 3 }, () => `sqlite:${shopFile}`));
+    expect(fixture.actions).toEqual([expect.objectContaining({ action: 'schema', database: shopFile })]);
+  });
+
+  it('refuses a missing file on edit', () => {
+    const fixture = fakeCapabilities();
+    const missing = path.join(tempDir, 'missing.sqlite');
+    expect(() => fixture.activation.opener.edit?.(missing, fixture.capabilities))
+      .toThrow(new TabPluginRejection(`No database file at "${missing}".`));
+    expect(fixture.opened).toHaveLength(0);
+  });
+
+  it('reports that a remote navigator database needs a local copy', () => {
+    const fixture = fakeCapabilities();
+    vi.mocked(fixture.capabilities.originTab).mockReturnValue({
+      label: 'navigator', view: 'files', cwd: '/remote', root: projectDir,
+      workspace: { host: 'devbox', dir: '/remote', label: 'remote', display: '/remote' },
+    });
+
+    fixture.activation.opener.inline(shopFile, fixture.capabilities);
+
+    expect(fixture.notifyUser).toHaveBeenCalledWith('Open a local copy to browse a remote SQLite database.');
+    expect(fixture.opened).toHaveLength(0);
+  });
+
+  it('hands an external open to the OS viewer', () => {
+    const fixture = fakeCapabilities();
+    fixture.activation.opener.external(shopFile, fixture.capabilities);
+    expect(fixture.capabilities.openExternally).toHaveBeenCalledWith(shopFile);
+    expect(fixture.opened).toHaveLength(0);
   });
 });

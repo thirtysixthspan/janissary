@@ -44,8 +44,8 @@ export function useFileNavigatorOpener(client: JanusClient, index: number) {
   const choose = (choiceIndex: number) => {
     if (!pending) return;
     const choice = pending.choices[choiceIndex];
-    if (choice?.command === 'edit') {
-      for (const path of pending.paths) sendOpen(client, index, path, 'edit');
+    if (choice?.command === 'edit text') {
+      for (const path of pending.paths) sendOpen(client, index, path, choice.command);
     } else if (choice) sendOpen(client, index, pending.path, choice.command);
     setPending(null);
   };

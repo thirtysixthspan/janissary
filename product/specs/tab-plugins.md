@@ -193,9 +193,9 @@ A plugin may keep a small set of preferences across restarts, in its own entry o
 
 ### Contributing an action for a file navigator selection
 
-A declaration may contribute one entry for a **selection** of file navigator rows: a label to draw and an action name. It is the only route by which a plugin acts on more than one file at once, and the only navigator entry that acts on the selection rather than on the clicked row.
+A declaration may contribute one entry for a file navigator selection. It supplies a label and an action name and can opt into single-file menus.
 
-The application decides entirely when the entry is offered. It appears in a row's context menu only when the menu was raised on a row inside a multi-row selection, every selected row is a file whose type that one plugin claims, and the plugin contributes such an entry. Resolving this never activates the plugin — opening a menu is not a use of it. Activating it does: the application re-resolves the selected rows against that navigator's own root, refuses anything that is not a file inside it, and hands the plugin only absolute paths it already owns. The client never names a plugin or an action the application did not just offer it.
+The application offers the entry in a local tree when all target rows are files claimed by the same plugin. The target is the selection when the clicked row belongs to it and the clicked file otherwise. By default the menu requires multiple files. Looking up the entry uses the declaration alone. On activation the application resolves the offered paths again against the navigator's root, verifies the file types, and passes absolute paths to the plugin.
 
 A declaration that contributes an entry but supplies nothing to run it never activates successfully, and is reported as disabled with that reason — a label the application would otherwise draw for a user before anything could discover it does not work. An action name the declaration does not carry is refused as one bad request and leaves the plugin running.
 
@@ -267,7 +267,7 @@ Its tab is a terminal of the plugin's own, which is why it needs two capabilitie
 
 ### Bundled SQL database plugin
 
-SQL is the bundled plugin that browses a database rather than opening a file, and the first one that **writes**. It claims no extensions — a database is reachable by the name the registry holds it under or by a path the `sql` command resolves, without claiming a file extension — and contributes only the `sql` command, so it is reached solely that way and costs nothing until someone asks for it. It is told when a database request finishes and redraws from the answer, since the host's topic action returns nothing and the answer can only arrive on the next announcement.
+The bundled SQL plugin claims `.sqlite`, `.sqlite3`, and `.db` for both `open` and `edit`. It contributes **Open in SQL tab** for one or more SQLite files in a local file navigator. The `sql` command also opens database files by path and registry databases by name. The browser updates when a database request finishes.
 
 It is the first plugin with one tab per subject rather than one tab, so `sql database <name>` focuses the tab already open instead of opening a second, and the first whose tab's own state is a whole payload the plugin rebuilds rather than a list the host recomputes. Its row-level writes carry an identity the server issued rather than a primary key the client chose, which is what makes an edit address exactly the row that was on screen.
 

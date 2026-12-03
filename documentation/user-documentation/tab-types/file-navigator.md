@@ -198,9 +198,9 @@ and **Open externally**. Choose the action you want, or press `Escape` to close 
 with — a `.zip` goes to your system's archive utility.
 
 Right-click a row for **Open**, **Edit**, and **Open with**, followed by the usual file actions. The menu has up to twelve entries in four groups, plus a plugin-contributed selection entry when one applies. Most entries act on the clicked row even when it is part of a selection. **Delete** and **Commit to origin** act on the whole selection when the clicked row is selected, and just that row otherwise. **Edit as text** in the **Open with** chooser also opens every selected file in that case; its other choices still act on the clicked row. When a selection contains only images, **Open** and **Edit** apply to every selected image. The audio plugin adds **Add to playlist** for a multi-row selection made entirely of audio files. The `..` row omits actions that cannot apply to it.
-**Edit** runs the same `edit` command as the command bar: ordinary files open in the text editor,
-while images open directly in the image editor and PDFs open in the
-[PDF viewer](/user-documentation/tab-types/pdf-viewer). With multiple images selected, right-clicking one
+**Open** and **Edit** both open local `.sqlite`, `.sqlite3`, and `.db` files in the SQL tab. Use **Open with** → **Open as sql** to choose it explicitly. The row menu also offers **Open in SQL tab** for one file or a selection of SQLite files. To browse a remote SQLite database, first make a local copy. [SQL database browser](/user-documentation/tab-types/sql-browser)
+
+**Edit** uses the same file-type actions as the command bar. Text files open in the text editor, images in the image editor, and PDFs in the PDF viewer. With multiple images selected, right-clicking one
 of them makes **Open** or **Edit** apply to every selected image. Otherwise, each action affects
 only the row you right-clicked, and **Edit** is not shown for directories. **Open with** lets you choose the registered viewer, text editor, or
 external application instead. The menu also provides Copy, Paste (when the clipboard is armed),

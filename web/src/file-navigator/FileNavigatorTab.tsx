@@ -173,7 +173,7 @@ export function FileNavigatorTab({
         hasBranch={Boolean(files.branch)}
         selectionEntry={!files.remote && selectionAction.entry ? {
           label: selectionAction.entry.label,
-          onActivate: () => { selectionAction.run(selection.operationPaths); },
+          onActivate: selectionAction.run,
         } : undefined}
         onCloseMenu={() => { selectionAction.clear(); rowEvents.closeMenu(); }}
         focusTree={() => containerRef.current?.focus()}

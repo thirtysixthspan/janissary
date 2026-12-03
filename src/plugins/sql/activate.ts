@@ -1,11 +1,11 @@
 import path from 'node:path';
-import { existsSync } from 'node:fs';
+import { statSync } from 'node:fs';
 import {
-  noFileOpener,
   type DatabaseResultView,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
 } from '../api.js';
+import { openFileExternally } from '../files.js';
 import { isSqlPayload, type SqlPayload, type SqlPending } from './shared.js';
 import { databasesFrom, NO_DATABASES, resultFor, SqlTabs } from './tabs.js';
 import { dispatch, planRequest } from './request.js';
@@ -22,6 +22,14 @@ import { intentsFor } from './intents.js';
 // `SqlTabs` mirror exists solely because a notification carries no payloads to fold into.
 export function activate(): TabPluginActivation {
   const tabs = new SqlTabs();
+  const openFile = (file: string, capabilities: TabPluginServerCapabilities): void => {
+    const origin = capabilities.originTab();
+    if (origin?.view === 'files' && (origin.workspace?.host || origin.provisioning)) {
+      capabilities.notifyUser('Open a local copy to browse a remote SQLite database.');
+      return;
+    }
+    openExistingFile(file, capabilities, tabs);
+  };
   return {
     isPayload: isSqlPayload,
     command: (argument, capabilities) => {
@@ -38,7 +46,14 @@ export function activate(): TabPluginActivation {
     },
     intent: intentsFor(tabs),
     dispose: () => { tabs.dispose(); },
-    opener: noFileOpener('sql'),
+    opener: {
+      inline: openFile,
+      edit: openFile,
+      external: (file, capabilities) => openFileExternally(file, capabilities, 'viewer'),
+    },
+    selectionAction: (files, capabilities) => {
+      for (const file of files) openFile(file, capabilities);
+    },
   };
 }
 
@@ -86,7 +101,13 @@ function runCommand(
 function openExistingFile(
   database: string, capabilities: TabPluginServerCapabilities, tabs: SqlTabs,
 ): void {
-  if (!existsSync(database)) return capabilities.rejectRequest(`No database file at "${database}".`);
+  let exists: boolean;
+  try {
+    exists = statSync(database).isFile();
+  } catch {
+    exists = false;
+  }
+  if (!exists) return capabilities.rejectRequest(`No database file at "${database}".`);
   openDatabase(database, capabilities, tabs);
 }
 

@@ -11,7 +11,7 @@ import type { FileOpenerChoice, FileOpenerResolution } from '@shared/protocol';
 
 const CHOICES: FileOpenerChoice[] = [
   { label: 'Open', command: 'open' },
-  { label: 'Edit', command: 'edit' },
+  { label: 'Edit as text', command: 'edit text' },
   { label: 'Open external', command: 'open external' },
 ];
 
@@ -168,10 +168,10 @@ describe('useFileNavigatorOpener choose', () => {
 
     expect(h.send).toHaveBeenCalledTimes(2);
     expect(h.send).toHaveBeenNthCalledWith(1, {
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'a.txt', command: 'edit' },
+      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'a.txt', command: 'edit text' },
     });
     expect(h.send).toHaveBeenNthCalledWith(2, {
-      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'b.txt', command: 'edit' },
+      method: 'fileNavigatorOpen', params: { index: 2, relPath: 'b.txt', command: 'edit text' },
     });
   });
 
@@ -221,7 +221,7 @@ describe('useFileNavigatorOpener onKeyDown', () => {
     act(() => { h.result.current.onKeyDown(key('Enter')); });
 
     expect(h.send).toHaveBeenCalledWith(expect.objectContaining({
-      params: expect.objectContaining({ command: 'edit' }),
+      params: expect.objectContaining({ command: 'edit text' }),
     }));
     expect(h.result.current.pending).toBeNull();
   });

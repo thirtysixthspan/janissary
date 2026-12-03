@@ -36,7 +36,7 @@
 | `db sqlite list` | `db sqlite list` lists the available SQLite databases |
 | `db sqlite query` | `db sqlite query <name> <sql>` runs SQL against a SQLite database |
 | `diff` | `diff` opens the diff tab on the project's changes versus HEAD; `diff <path>` scopes it to that directory's changes; `diff on <tab name>` opens that tab's workspace diff |
-| `edit` | Open a file for editing (`edit <file>[:line]`); a bare existing runscript name opens it when no exact file exists |
+| `edit` | Open a file for editing by type (`edit <file>[:line]`). SQLite files open in the SQL tab. A bare runscript name opens the existing script when no exact file exists |
 | `execute` | Run an existing project runscript immediately in the managed system shell (`execute <name>`) |
 | `file` | Use a `file` subcommand to read, search, write, and patch project files, or to inspect a path with `list`/`ls`, `stat`, `exists`, `head`/`tail [-n]`; bare `file` prints its usage |
 | `file edit` | `file edit <JSON>` applies a single-file edit |
@@ -97,7 +97,7 @@
 | `notifications left` | Dock the notifications tab in the left sidebar |
 | `notifications right` | Dock the notifications tab in the right sidebar |
 | `notify` | `notify <message>` pushes a custom line into the notifications feed |
-| `open` | Open images and files in a tab or web pages embedded; sites that refuse framing still render |
+| `open` | Open a file in its viewer, including SQLite files in the SQL tab, or show a web page in an embedded tab. Sites that refuse framing still render |
 | `open external` | Open a file or URL in the OS viewer or browser |
 | `open page` | Open a web page in an embedded tab |
 | `pdf` | `pdf <path>` opens a PDF through the bundled PDF tab plugin; accepts the same paths and wildcards as `open` |
