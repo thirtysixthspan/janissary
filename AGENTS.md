@@ -23,14 +23,14 @@ Before writing code, review [`eslint.config.mjs`](eslint.config.mjs) to understa
 **Always use the fast diff-scoped commands** after each change:
 
 ```bash
-$janissary/scripts/run.mjs lint-files   # lint changed files
-npm run typecheck:diff                 # typecheck affected projects (incremental)
-npm run test:diff:server               # server tests for changes
-npm run test:diff:web                  # web tests for changes
-$janissary/scripts/run.mjs check-diff   # orchestrator: runs all four above concurrently
+npm --silent run lint:diff:quiet        # lint changed files
+npm --silent run typecheck:diff:quiet   # typecheck affected projects (incremental)
+npm --silent run test:diff:server:quiet # server tests for changes
+npm --silent run test:diff:web:quiet    # web tests for changes
+npm --silent run check:diff -- --quiet  # orchestrator: runs all four above concurrently
 ```
 
-Pick the one(s) you want, or just run **`$janissary/scripts/run.mjs check-diff`** which automatically:
+Pick the one(s) you want, or just run **`npm --silent run check:diff -- --quiet`** which automatically:
 
 - Lints only the files you changed
 - Typechecks the affected project(s) incrementally (fast on repeated runs)
@@ -55,7 +55,7 @@ This completes in seconds and is the entire development loop. `check-diff` is sc
 
 | Command | When | Who | Speed |
 | --- | --- | --- | --- |
-| `$janissary/scripts/run.mjs check-diff` | After each change | AI (always) | ~10-40s |
+| `npm --silent run check:diff -- --quiet` | After each change | AI (always) | ~10-40s |
 | `npm run check` | Once, end of work | Human only | ~2min |
 
 ## Capturing command output

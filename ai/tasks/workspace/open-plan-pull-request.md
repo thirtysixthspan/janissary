@@ -41,10 +41,10 @@ Prints the working-tree status and any commits ahead of `master`, and **exits no
 Run the full check:
 
 ```bash
-$janissary/scripts/run.mjs pr-check-gate
+$janissary/scripts/run.mjs pr-check-gate --quiet
 ```
 
-The hard checks **must pass**. If they fail because of the changes, fix the offending files and re-run until green. If you cannot get them green, **STOP** — do not open a PR on a red gate — and report exactly what failed. Never weaken a test or lint rule to make a hard check pass.
+The hard checks **must pass**. If they fail because of the changes, fix the offending files and re-run until green. Search the reported log path with `rg -n` or read the original log instead of quoting a tool excerpt. If you cannot get them green, **STOP** — do not open a PR on a red gate — and report exactly what failed. Never weaken a test or lint rule to make a hard check pass.
 
 ---
 

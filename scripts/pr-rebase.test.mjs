@@ -85,4 +85,34 @@ describe('pr-rebase.sh', () => {
     expect(result.stdout).not.toContain('check:diff');
     expect(remoteHasFeature(fixture.remote)).toBe(false);
   });
+
+  it('forwards --quiet to the full gate without treating it as a positional', () => {
+    const fixture = createClone(root, ['notes.md']);
+    clone = fixture.clone;
+
+    const result = run(root, clone, ['origin', '--quiet', 'feature']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('pr-check-gate: running typecheck, lint, test');
+    expect(result.stdout).toMatch(/typecheck:quiet ✗ \(\d+ms\) exit 1 · log: /);
+    expect(result.stdout).not.toContain('==> npm run');
+    expect(result.stdout).not.toContain('fake npm');
+    expect(result.stderr).toContain('Check gate is red after rebase');
+    expect(remoteHasFeature(fixture.remote)).toBe(false);
+  });
+
+  it('forwards --quiet to the diff gate and stops before pushing when it is red', () => {
+    const fixture = createClone(root, ['tool.mjs']);
+    clone = fixture.clone;
+
+    const result = run(root, clone, ['origin', 'feature', '--check-diff', '--quiet']);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('check:diff: running lint');
+    expect(result.stdout).toMatch(/lint ✗ \(\d+ms\) exit 1 · log: /);
+    expect(result.stdout).not.toContain('--- lint ✗');
+    expect(result.stdout).not.toContain('fake npm');
+    expect(result.stderr).toContain('check-diff is red after rebase');
+    expect(remoteHasFeature(fixture.remote)).toBe(false);
+  });
 });

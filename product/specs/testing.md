@@ -34,6 +34,46 @@ The summary starts with a blank line, prints one line per check in run order, an
 
 With `--seq` the checks run one at a time and the run stops at the first failure. That failure's block prints before the summary, and every check after it is reported as `<name> - skipped` without a timing. The rerun commands are the npm invocations a user would type, such as `npm run typecheck:diff` or `npm run test:server -- src/commands.test.ts`.
 
+### Retained check logs
+
+Routine checks can keep their full output in a log instead of sending it to the caller. Every run gets its own log, including the final output written just before the check closes, and the log stays available after the run so a failure can be searched later. A passing run gives the caller no log location and no child output. A failed run gives the caller the log location rather than an excerpt, keeps the check's failure status, and names a signal when the check was interrupted. If the log cannot be opened the check is not started, and a failure while writing the log still fails the check and points at the partial log. The detailed output shown to people and CI is unchanged.
+
+### Quiet standalone checks
+
+Typecheck, test, and build have `:quiet` variants for routine agent runs. Each reruns the same underlying command as its full counterpart, so a quiet test uses Vitest's minimal reporter and a quiet build still compiles the server before the web app. Selection arguments passed after the alias reach the underlying command unchanged, and a reporter supplied by the caller takes precedence over the minimal one.
+
+A successful quiet check prints one status line and nothing else, with no path to a log. A failed one prints that same single line with the cause and a path to the retained log; the full tool output, including npm's launch banner, stays in the file for searching. Ctrl+C stops a quiet check, names the signal on the failure line, keeps a partial log, and exits 130. A check whose log cannot be opened reports the problem without starting the underlying command. The full commands used by people and CI are unchanged.
+
+### Quiet lint wrapper
+
+`lint-files --quiet` gives a caller captured lint output. ESLint's stdout and stderr reach the caller unchanged, and the wrapper adds no `lint-files: linting N file(s)` line, no status line, and no log path. The command that owns capture prints the only status line and, on failure, the path to the retained log. Lint errors still exit nonzero, and a clean run reports no log path. When ESLint is present but cannot be started, the quiet wrapper exits 1 with no wrapper-added output, so a startup failure is distinguishable from the lint failure's own nonzero status.
+
+`--eslint-quiet` is the spelling for ESLint's own warning suppression and reaches ESLint as `--quiet`. A bare `--quiet` belongs to the wrapper and never reaches ESLint; the two flags can be used together. Explicit paths, `--fix`, base-ref handling, and the `--cache --concurrency=auto` arguments behave exactly as they do in a detailed run.
+
+`npm --silent run lint:quiet -- <path>` and `npm --silent run lint:diff:quiet -- --base <ref>` wrap the two detailed lint commands in that captured mode. The full `lint`, `lint:files`, and `lint:diff` commands stay detailed for people and CI: a successful detailed call still prints `lint-files: linting N file(s)` and ESLint's warning details. With no lintable files, lint prints `lint-files: no lintable files to check.` and exits 0 without starting ESLint; the wrapper allocates no log.
+
+### Quiet diff-scoped checks
+
+`check:diff --quiet` keeps the same check selection, base-ref scope, parallel default and `--seq` fail-fast policy, but replaces the detailed report with one status line per check. The start line and `total: Nms` ending stay unchanged, with a blank line before the summary. A passing line reads `lint ✓ (812ms)` and carries no log path. A failing line reads `tsc ✗ (4210ms) exit 2 · log: /path/to/log`, naming the cause returned by the check and its retained log instead of pasting any tool output. A check skipped by `--seq` reads `test:web - skipped` with no timing and no log. All status lines go to stdout, and no child output appears there.
+
+Quiet server and web tests add Vitest's minimal reporter after their existing selection or base-ref arguments, and the lint check uses the wrapper's captured mode. The displayed rerun commands remain the detailed ones. The standalone `:quiet` aliases are not used here. A quiet run exits 1 when any selected check fails, and 130 when the runner itself is interrupted before it finishes, even when the interrupted check passes.
+
+The clean-tree, no-applicable-check and bad-base lines are unchanged and reserve no log. A check whose log cannot be opened reports `could not open log (<reason>)` without a path and starts no child. A write failure reports `could not write log (<reason>) · log: <path>` when a partial log exists. An interrupted check keeps its partial log and shows the signal, such as `exit SIGINT`; Ctrl+C exits 130, while checks that never started print as skipped. Runner cancellation takes precedence over an all-pass result, so an interrupted check that still succeeds does not turn the run green. With `--seq`, the runner stops scheduling further checks as soon as one is cancelled and reports the ones that never started as skipped. An ordinary failure without runner cancellation still exits 1 with the same fail-fast skip lines.
+
+### Quiet PR gate
+
+`pr-check-gate.sh --quiet` runs typecheck, lint and test in that order through the same retained-log runner as the other quiet checks. It opens with `pr-check-gate: running typecheck, lint, test`, prints one status line per check, and ends with `total: Nms`. A passing line reads `typecheck:quiet ✓ (812ms)` with no log path. A failing line reads `lint:quiet ✗ (910ms) exit 1 · log: /path/to/log`, naming the cause and the retained log instead of pasting the check's output. Every check is attempted even after an ordinary failure, so a red first check still shows results for the other two. The gate exits 1 when any check fails. Without `--quiet`, the detailed `==> npm run <step>` lines, failure lines and `Check gate: passed` or `Check gate: FAILED (hard errors above)` summary are unchanged.
+
+### Quiet checks in agent playbooks
+
+Routine pass/fail checks in agent guidance use the quiet commands, named explicitly at each check so an agent never falls back to the detailed runner, build, or gate. The aliases are `lint:diff:quiet`, `typecheck:diff:quiet`, `test:diff:server:quiet`, `test:diff:web:quiet`, `test:diff:quiet`, `build:quiet`, `typecheck:quiet`, `test:quiet` and `lint:quiet`. Playbooks call each one as `npm --silent run <script>:quiet`, so npm's launch banner never reaches the response. They run the same checks as their detailed counterparts, and a quiet test adds Vitest's minimal reporter on top of its existing selection or base-ref arguments.
+
+A passing quiet check prints one status line and no log path. A failing one prints that same line with the cause and the path of the retained log, keeps the check's failure status, and leaves the full output in the log. `--quiet` reaches `lint-files` as captured output, `check:diff` through `npm --silent run check:diff -- --quiet` as the quiet diff report, and `pr-check-gate` through `$janissary/scripts/run.mjs pr-check-gate --quiet` as one status line per check. `pr-rebase --quiet` forwards the flag to whichever gate the rebase selects, whether the quiet diff report or the quiet hard gate.
+
+When a check fails, the playbook searches the reported log path with `rg -n` or reads the original log instead of quoting a tool excerpt. A red gate or a failed build still stops the workflow. The detailed commands used by people and CI keep their full output.
+
+A playbook that consumes warning counts keeps a detailed lint at its verification step: both hygiene playbooks run `npm run lint:diff` in Step 6, while their typecheck and test gates stay quiet. A passing quiet check gives the caller no log path and no child output, so it cannot supply the `✖ … problems (… errors, … warnings)` totals those tasks compare against their baseline and report. The routine pass/fail checks elsewhere stay quiet.
+
 ### Diff-scoped checks against a base ref
 
 `--base <ref>` (or `--base=<ref>`) adds the files the branch committed since that ref to the uncommitted and untracked ones, leaving out files the branch deleted. The lint check then lints that same set and shows as `$janissary/scripts/run.mjs lint-files --base <ref>`. The server and web tests run the tests related to it, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`. With nothing changed against the ref it prints `check:diff: no changes against <ref>` and exits 0. A ref git cannot resolve prints `check:diff: cannot diff against <ref>` with git's message and exits 1, so a bad base never passes as unchanged. `--base` without a ref prints `check:diff: --base needs a git ref` and exits 1. Without `--base`, committed branch changes are never checked.
@@ -43,6 +83,8 @@ With `--seq` the checks run one at a time and the run stops at the first failure
 ### Merge rebase checks
 
 When the merge workflow rebases a conflicting pull request onto `master`, it re-verifies the result with the diff-scoped checks against the freshly fetched `master` rather than the full typecheck, lint, and test gate. A pull request that changes no lintable file, project source, or test passes that step in seconds. The rebase step keeps running the full gate for every other workflow that uses it unless they ask for the scoped checks. A red result stops the rebase step before it pushes.
+
+`pr-rebase --quiet` forwards quiet mode to whichever gate the rebase selects. With `--check-diff` it gets the quiet diff report; otherwise it gets the quiet gate's one status line per check. The flag is never read as the remote or branch, and the branch choice, fetch and rebase work, conflict handling, and stop-before-push behavior are the same as without it.
 
 ### Diff-scoped help tests
 

@@ -14,19 +14,33 @@ function makeCheck(name, executable, args, display) {
   return { name, executable, args, display: display ?? [executable, ...args].join(' ') };
 }
 
-function lintCheck(base) {
-  if (base === undefined) return makeCheck('lint', 'node', [LINT_FILES], '$janissary/scripts/run.mjs lint-files');
-  return makeCheck('lint', 'node', [LINT_FILES, '--base', base], `$janissary/scripts/run.mjs lint-files --base ${base}`);
+function lintCheck(base, quiet) {
+  const args = base === undefined ? [] : ['--base', base];
+  if (quiet) args.push('--quiet');
+  const display = base === undefined
+    ? '$janissary/scripts/run.mjs lint-files'
+    : `$janissary/scripts/run.mjs lint-files --base ${base}`;
+  return makeCheck('lint', 'node', [LINT_FILES, ...args], display);
 }
 
 // The `test:diff:*` scripts end in a bare `--changed`, so a base ref goes to the plain project
-// scripts instead; appending it to `test:diff:*` would hand vitest the flag twice.
-function testCheck(name, diffScript, projectScript, base) {
-  if (base === undefined) return makeCheck(name, 'npm', ['run', diffScript]);
-  return makeCheck(name, 'npm', ['run', projectScript, '--', '--changed', base]);
+// scripts instead; appending it to `test:diff:*` would hand vitest the flag twice. In quiet mode
+// the minimal reporter is appended after those arguments, while `display` stays the user command.
+function testCheck(name, diffScript, projectScript, base, quiet) {
+  const args = base === undefined
+    ? ['run', diffScript]
+    : ['run', projectScript, '--', '--changed', base];
+  const display = base === undefined
+    ? `npm run ${diffScript}`
+    : `npm run ${projectScript} -- --changed ${base}`;
+  if (quiet) {
+    if (base === undefined) args.push('--');
+    args.push('--reporter=minimal');
+  }
+  return makeCheck(name, 'npm', args, display);
 }
 
-export function selectChecks(files, base) {
+export function selectChecks(files, base, quiet = false) {
   const hasLintable = files.some((f) => {
     const name = f.split('/').pop() ?? f;
     return !name.includes('.') || LINTABLE.test(f);
@@ -39,12 +53,14 @@ export function selectChecks(files, base) {
 
   // `display` is the command a user would type to rerun a check by hand.
   const checks = [];
-  if (hasLintable) checks.push(lintCheck(base));
+  if (hasLintable) checks.push(lintCheck(base, quiet));
   if (touchesSrc || touchesWeb) checks.push(makeCheck('tsc', 'npm', ['run', 'typecheck:diff']));
-  if (touchesSrc || touchesScripts) checks.push(testCheck('test:server', 'test:diff:server', 'test:server', base));
-  if (touchesWeb) checks.push(testCheck('test:web', 'test:diff:web', 'test:client', base));
+  if (touchesSrc || touchesScripts) checks.push(testCheck('test:server', 'test:diff:server', 'test:server', base, quiet));
+  if (touchesWeb) checks.push(testCheck('test:web', 'test:diff:web', 'test:client', base, quiet));
   if (hasHelpMarkdownChanges(files)) {
-    checks.push(makeCheck('test:help', 'npm', ['run', 'test:server', '--', 'src/commands.test.ts']));
+    const args = ['run', 'test:server', '--', 'src/commands.test.ts'];
+    if (quiet) args.push('--reporter=minimal');
+    checks.push(makeCheck('test:help', 'npm', args, 'npm run test:server -- src/commands.test.ts'));
   }
   return checks;
 }
