@@ -48,7 +48,7 @@ The server also sends instructions to the harness when a session starts, so the 
 
 ### The `web` tool
 
-The `web` tool is the third entry in `tools/list`. Its advertised description opens with that same startup sentence and then carries exactly one worked JSON call per action, each on its own line: `search example: {"action":"search","query":"IANA example domains","results":3}` and `fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}`. The first line of the description and the last startup sentence are the same text, so the two surfaces cannot drift. The tool's fields, their descriptions, and what a call returns belong to the web commands' contract (see [[web-search]] and [[web-fetch]]).
+The `web` tool is the third entry in `tools/list`. Its advertised description opens with that same startup sentence and then carries exactly one worked JSON call per action, each on its own line: `search example: {"action":"search","query":"IANA example domains","results":3}` and `fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}`. The first line of the description and the last startup sentence are the same text, so the two surfaces cannot drift. The advertised input schema `webInputSchema` in `src/mcp/web-tool.ts` is the single source of truth for the tool's field names, their descriptions, and validation behavior.
 
 ### Cancellation and withdrawal
 

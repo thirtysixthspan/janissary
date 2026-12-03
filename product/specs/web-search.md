@@ -80,4 +80,4 @@ A search runs only when the role grants `web search` and the command's settings 
 
 ### MCP tool
 
-A harness can run a search through the `web` MCP tool (see [[mcp-server]]). Its `tools/list` description introduces the tool and includes a worked `search` call. The advertised fields and the refusal texts are described in [[mcp-server]]; the grammar and output are those recorded for the typed command in [[web-search]] above, and the companion `fetch` action is described in [[web-fetch]].
+A harness can run a search through the `web` MCP tool (see [[mcp-server]]). Its `tools/list` description introduces the tool and includes a worked `search` call. The advertised fields, their descriptions, and validation behavior are defined by the advertised input schema `webInputSchema` in `src/mcp/web-tool.ts`; the grammar and output are those recorded for the typed command in [[web-search]] above, and the companion `fetch` action is described in [[web-fetch]].

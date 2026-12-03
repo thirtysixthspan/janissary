@@ -96,7 +96,7 @@ An `agent` run refuses `janissary web fetch …` with `Agent: command not permit
 
 ### MCP tool
 
-A harness can fetch a page through the `web` MCP tool (see [[mcp-server]]). Its `tools/list` description introduces the tool and includes a worked `fetch` call. The advertised fields and the refusal texts are described in [[mcp-server]]; the grammar and output are those recorded for the typed command in [[web-fetch]] above, and the companion `search` action is described in [[web-search]].
+A harness can fetch a page through the `web` MCP tool (see [[mcp-server]]). Its `tools/list` description introduces the tool and includes a worked `fetch` call. The advertised fields, their descriptions, and validation behavior are defined by the advertised input schema `webInputSchema` in `src/mcp/web-tool.ts`; the grammar and output are those recorded for the typed command in [[web-fetch]] above, and the companion `search` action is described in [[web-search]].
 
 ### Out of scope
 
