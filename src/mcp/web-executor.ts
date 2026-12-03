@@ -1,3 +1,4 @@
+import { firstLine } from '../models/providers/result.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { webProviderRegistry } from '../web/providers/default-registry.js';
 import type { ProviderRegistry } from '../web/providers/registry.js';
@@ -27,8 +28,14 @@ export function createWebExecutor(tokens: ProjectTokens): ToolExecutor {
   return async (_name, args, signal) => {
     if (signal.aborted) return { text: WEB_CANCELLED, isError: true };
     const request = args as WebRequest;
-    if (request.action === 'fetch' && !(await isPublicFetchDestination(request.url))) {
-      return { text: PUBLIC_FETCH_REFUSAL, isError: true };
+    if (request.action === 'fetch') {
+      let isPublic: boolean;
+      try {
+        isPublic = await isPublicFetchDestination(request.url);
+      } catch (error) {
+        return { text: firstLine(error), isError: true };
+      }
+      if (!isPublic) return { text: PUBLIC_FETCH_REFUSAL, isError: true };
     }
     const deps = { tokens, fetch: globalThis.fetch, signal };
     try {

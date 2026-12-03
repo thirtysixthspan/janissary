@@ -5,6 +5,7 @@ import type { WebFetchDeps } from '../web/fetch/fetch.js';
 import { PUBLIC_FETCH_REFUSAL } from '../web/fetch/public-destination.js';
 import type { WebSearchCommand } from '../web/search/command.js';
 import type { WebSearchDeps } from '../web/search/search.js';
+import type * as DestinationModule from '../web/fetch/public-destination.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
 import { createWebExecutor, WEB_CANCELLED } from './web-executor.js';
@@ -12,7 +13,18 @@ import { createWebExecutor, WEB_CANCELLED } from './web-executor.js';
 const mocks = vi.hoisted(() => ({
   runWebFetch: vi.fn(),
   runWebSearch: vi.fn(),
+  isPublicFetchDestination: vi.fn<(value: string) => Promise<boolean>>(),
+  realDestination: null as ((value: string) => Promise<boolean>) | null,
 }));
+
+vi.mock('../web/fetch/public-destination.js', async (importOriginal) => {
+  const original = await importOriginal<typeof DestinationModule>();
+  mocks.realDestination = original.isPublicFetchDestination;
+  return {
+    ...original,
+    isPublicFetchDestination: (value: string) => mocks.isPublicFetchDestination(value),
+  };
+});
 
 vi.mock('../web/fetch/fetch.js', async (importOriginal) => {
   const original = await importOriginal<typeof FetchModule>();
@@ -67,6 +79,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.runWebSearch.mockResolvedValue({ kind: 'ok', text: 'search text' });
   mocks.runWebFetch.mockResolvedValue({ kind: 'ok', text: 'fetch text' });
+  mocks.isPublicFetchDestination.mockImplementation((value) => mocks.realDestination!(value));
 });
 
 describe('createWebExecutor', () => {
@@ -122,6 +135,19 @@ describe('createWebExecutor', () => {
     }, signal);
 
     expect(result).toEqual({ text: PUBLIC_FETCH_REFUSAL, isError: true });
+    expect(mocks.runWebFetch).not.toHaveBeenCalled();
+  });
+
+  it('returns a typed failure when the destination resolver rejects', async () => {
+    mocks.isPublicFetchDestination.mockRejectedValueOnce(
+      new Error('getaddrinfo ENOTFOUND bad.example.\nlookup failed'),
+    );
+
+    const result = await createWebExecutor(TOKENS)('web', {
+      ...FETCH, url: 'https://bad.example/page',
+    }, signal);
+
+    expect(result).toEqual({ text: 'getaddrinfo ENOTFOUND bad.example', isError: true });
     expect(mocks.runWebFetch).not.toHaveBeenCalled();
   });
 
