@@ -48,7 +48,7 @@ The user interface section states as a numbered list, the user interface surface
 
 ### Tests
 
-Name what should be covered and where, mirroring the test conventions of the touched area (`src/**/*.test.ts`, `web/src/**/*.test.tsx`). Tie each entry back to a requirement in `Requirements` rather than listing tests in the abstract. If the plan changes no application behavior and introduces no code, say so explicitly here instead of inventing tests. Tests of documentation should not be introduced.
+Follow [Testing practices](testing-practices.md#planning-and-verifying-changes) for naming test files, tying cases to requirements, and handling documentation-only plans.
 
 ### Out of scope
 
@@ -56,7 +56,5 @@ The boundaries of this version: what the feature deliberately does not do, what 
 
 ### Verification
 
-How to confirm the implementation is correct. Every plan ends with the diff-scoped check command `$janissary/scripts/run.mjs check-diff`, followed by at least one concrete manual check a reader can actually perform. The diff-scoped command alone proves only that there is no lint, typecheck, or test regression; the manual check is what proves the change really does what the plan promised, so `check-diff` is never sufficient proof on its own. The manual check's form is set by the plan's surface:
-
-A plan that adds or changes application behavior ends with a concrete end-to-end check against the running app: the exact command or interaction, what the reader should see, and what a failure looks like. A plan that changes no application behavior and adds no code ends with a concrete reading-based check instead: the exact files to read and the specific consistency claims to confirm in them, stating what a reader should find and what would show the change was not made correctly. Both forms exist because a documentation-, spec-, or configuration-only plan has no running app to exercise, but every plan still needs one concrete, reader-performable manual check. 
+How to confirm the implementation is correct. Follow [Testing practices](testing-practices.md#planning-and-verifying-changes) for the required diff check and the manual check a reader can perform.
 

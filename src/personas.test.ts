@@ -1,5 +1,5 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { loadPersona, listPersonas } from './personas.js';
@@ -53,42 +53,6 @@ describe('loadPersona', () => {
     const persona = loadPersona('scout', 'monitor', root);
     expect(persona.role).toBe('ask');
     expect(persona.body).toBe('[//]: # tools: web_search, web_fetch\n\nWatch and look things up.');
-  });
-});
-
-describe('the shipped personas', () => {
-  it.each([
-    ['monitor', 'assistant'],
-    ['monitor', 'activity'],
-    ['monitor', 'security'],
-    ['monitor', 'algorithm'],
-    ['monitor', 'researcher'],
-    ['monitor', 'link-scout'],
-    ['editor', 'assistant'],
-  ] as const)('loads %s/%s with the ask role', (kind, name) => {
-    const persona = loadPersona(name, kind);
-    expect(persona.role).toBe('ask');
-    expect(persona.body.length).toBeGreaterThan(0);
-  });
-
-  it('names the ask role in the launcher persona and carries no tools line', () => {
-    const raw = readFileSync(path.join(process.cwd(), 'ai', 'personas', 'launcher', 'summarizer.md'), 'utf8');
-    expect(raw.split('\n', 1)[0]).toBe('[//]: # role:ask');
-    expect(raw).not.toContain('[//]: # tools:');
-  });
-
-  it('names the ask role in the assistant persona and summarizes rather than suggests', () => {
-    const persona = loadPersona('assistant', 'monitor');
-    expect(persona.role).toBe('ask');
-    expect(persona.body.toLowerCase()).toContain('harness');
-    expect(persona.body.toLowerCase()).toContain('summarize');
-  });
-
-  it('names the ask role in the activity persona', () => {
-    const persona = loadPersona('activity', 'monitor');
-    expect(persona.role).toBe('ask');
-    expect(persona.body.toLowerCase()).toContain('summarize');
-    expect(persona.body.toLowerCase()).toContain('never make suggestions');
   });
 });
 

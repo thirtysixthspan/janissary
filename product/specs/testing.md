@@ -1,5 +1,9 @@
 # Automated testing
 
+### Coverage of agent guidance
+
+Review changes to shipped agent playbooks, guidelines, personas, and templates by reading the affected documents and following their references. The automated suite exercises task discovery, persona parsing, and sandbox file access with fixture input that can use the same directory layout. See [Testing practices](../../ai/guidelines/testing-practices.md).
+
 ### Server durable-history isolation
 
 Running unrelated controller tests leaves existing project ACP history unchanged, including open sessions and expired records. Tests use isolated scratch projects and await shutdown before removing their storage. Tests that depend on the checkout's working directory preserve those directory semantics while isolating record storage.

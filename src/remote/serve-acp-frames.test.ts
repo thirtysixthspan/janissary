@@ -25,6 +25,7 @@ const TOOL_RESULT = { type: 'acp-tool-result', id: 's1', request: 3, output: '42
 const CLOSE = { type: 'acp-close', id: 's1' } as const;
 const CANCEL = { type: 'acp-cancel', id: 's1' } as const;
 const RESOLVE = { type: 'agent-resolve', id: 'run-1', task: 'missing-task.md', skills: [] } as const;
+const TASK = { ...RESOLVE, task: 'ai/tasks/example.md' };
 const CREATE = { type: 'run-clone', id: 'clone-1', action: 'create', label: 'subagent-run1' } as const;
 const RELEASE = { type: 'run-clone', id: 'clone-2', action: 'release', label: 'subagent-run1' } as const;
 
@@ -63,18 +64,6 @@ describe('dispatchAcpFrame', () => {
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it('resolves a task against the provisioned main directory', () => {
-    const { workspace } = owner();
-    const emit = vi.fn<(frame: ServerFrame) => void>();
-
-    expect(dispatchAcpFrame({ ...RESOLVE, task: 'ai/tasks/feature/work-pull-request-issue.md' }, workspace, emit)).toBe(true);
-
-    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'agent-resolve-result', id: 'run-1',
-      snapshot: expect.objectContaining({ taskText: expect.stringContaining('# Work a Pull Request Issue') }),
-    }));
-  });
-
   it('returns the resolver error on its result frame rather than faulting', () => {
     const { workspace } = owner();
     const emit = vi.fn();
@@ -89,15 +78,15 @@ describe('dispatchAcpFrame', () => {
   it('resolves a selected task through the provisioned owner clone lookup', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'frames-selected-'));
     try {
-      const taskPath = path.join(root, 'ai', 'tasks', 'feature');
-      mkdirSync(taskPath, { recursive: true });
-      writeFileSync(path.join(taskPath, 'work-pull-request-issue.md'), '# Selected clone task');
+      const taskFile = path.join(root, TASK.task);
+      mkdirSync(path.dirname(taskFile), { recursive: true });
+      writeFileSync(taskFile, '# Selected clone task');
       const { runClones, workspace } = owner();
       runClones.lookup.mockReturnValue(root);
       const emit = vi.fn<(frame: ServerFrame) => void>();
 
       expect(dispatchAcpFrame({
-        ...RESOLVE, task: 'ai/tasks/feature/work-pull-request-issue.md', workspace: 'agent-run1',
+        ...TASK, workspace: 'agent-run1',
       }, workspace, emit)).toBe(true);
 
       expect(runClones.lookup).toHaveBeenCalledExactlyOnceWith('agent-run1');
@@ -111,18 +100,24 @@ describe('dispatchAcpFrame', () => {
   });
 
   it('uses the main directory and skips lookup when the selector is absent', () => {
-    const { runClones, workspace } = owner();
-    const emit = vi.fn<(frame: ServerFrame) => void>();
+    const root = mkdtempSync(path.join(tmpdir(), 'frames-main-'));
+    try {
+      const taskFile = path.join(root, TASK.task);
+      mkdirSync(path.dirname(taskFile), { recursive: true });
+      writeFileSync(taskFile, '# Main workspace task');
+      const { runClones, workspace } = owner(root);
+      const emit = vi.fn<(frame: ServerFrame) => void>();
 
-    expect(dispatchAcpFrame({
-      ...RESOLVE, task: 'ai/tasks/feature/work-pull-request-issue.md',
-    }, workspace, emit)).toBe(true);
+      expect(dispatchAcpFrame(TASK, workspace, emit)).toBe(true);
 
-    expect(runClones.lookup).not.toHaveBeenCalled();
-    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'agent-resolve-result', id: 'run-1',
-      snapshot: expect.objectContaining({ taskText: expect.stringContaining('# Work a Pull Request Issue') }),
-    }));
+      expect(runClones.lookup).not.toHaveBeenCalled();
+      expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+        type: 'agent-resolve-result', id: 'run-1',
+        snapshot: expect.objectContaining({ taskText: '# Main workspace task' }),
+      }));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it('refuses a selected resolution with no workspace just like an unselected one', () => {

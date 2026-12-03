@@ -180,7 +180,7 @@ If you find a behavior change you cannot pin back — the new version simply can
 
 ## Step 7 — Add the tests the upgrade proved were missing
 
-Every spec statement that Step 3 found unprotected, and every behavior you pinned back in Step 6, gets a test now — in the colocated test file for the module involved, matching the surrounding test style.
+Cover every spec statement that Step 3 found unprotected and every behavior you pinned back in Step 6 using [Testing practices](../../guidelines/testing-practices.md#writing-and-placing-tests).
 
 These tests are the durable output of this task. The upgrade is a one-time event; the test that pins the sanitizer's escaping rule, or the renderer's output shape, or the error type a `catch` depends on, is what stops the *next* upgrade from silently undoing it. Write the assertion against the behavior the spec describes, not against whatever the library currently emits.
 

@@ -1,12 +1,14 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, realpathSync } from 'node:fs';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
 import { setGitIdentity } from '../git/identity.js';
-import { janissaryRoot } from '../janissary-root.js';
+import * as installation from '../janissary-root.js';
 import { confinedHarnessSpawn, type HarnessSpawnOptions } from './harness-spawn.js';
 import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE } from './profile.js';
 import { initWorkspaceDir } from '../workspace/index.js';
+
+const { janissaryRoot } = installation;
 
 // The confined harness spawn's arguments and environment, built without asking whether this host
 // can confine anything — so these run on every platform, CI's Linux runners included. Only the
@@ -120,12 +122,20 @@ describe('confinedHarnessSpawn', () => {
   // workspaced agent has to be able to open the file that names. An install under $HOME — a global
   // npm prefix, or a development checkout — falls under the $HOME content deny without this.
   it('carves the install\'s ai/ directory into the read allow-list, literal and resolved', () => {
-    const result = build();
-    const aiDir = path.join(janissaryRoot(), 'ai');
-    expect(result.args).toContain(`JANISSARY_AI_L=${aiDir}`);
-    expect(result.args).toContain(`JANISSARY_AI_R=${realpathSync(aiDir)}`);
-    expect(SANDBOX_PROFILE).toContain('(subpath (param "JANISSARY_AI_L"))');
-    expect(SANDBOX_PROFILE).toContain('(subpath (param "JANISSARY_AI_R"))');
+    const aiDir = path.join(workspaceDir, 'ai');
+    const guidance = path.join(workspaceDir, 'guidance');
+    mkdirSync(guidance);
+    symlinkSync(guidance, aiDir, 'dir');
+    const aiPath = vi.spyOn(installation, 'janissaryAiDir').mockReturnValue(aiDir);
+    try {
+      const result = build();
+      expect(result.args).toContain(`JANISSARY_AI_L=${aiDir}`);
+      expect(result.args).toContain(`JANISSARY_AI_R=${realpathSync(guidance)}`);
+      expect(SANDBOX_PROFILE).toContain('(subpath (param "JANISSARY_AI_L"))');
+      expect(SANDBOX_PROFILE).toContain('(subpath (param "JANISSARY_AI_R"))');
+    } finally {
+      aiPath.mockRestore();
+    }
   });
 
   // Those same task prompts tell the agent to run `$janissary/scripts/run.mjs`, so the runner and

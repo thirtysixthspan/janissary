@@ -11,7 +11,6 @@ describe('janissaryRoot', () => {
     const root = janissaryRoot();
     expect(path.isAbsolute(root)).toBe(true);
     expect(existsSync(path.join(root, 'package.json'))).toBe(true);
-    expect(existsSync(path.join(root, 'ai', 'tasks'))).toBe(true);
     expect(existsSync(path.join(root, 'scripts', 'run.mjs'))).toBe(true);
     expect(existsSync(path.join(root, 'security', 'known-malicious-packages.json'))).toBe(true);
   });

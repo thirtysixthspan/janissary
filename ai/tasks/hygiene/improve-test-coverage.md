@@ -32,7 +32,7 @@ Safe work is:
 
 ### Blocked work — skip and pick a different target
 
-Do **not** attempt any of the following. If your plan for the chosen file requires one of these, **go back to Step 3** and pick the next-lowest file instead. Never ask the user — just skip and move on.
+Apply the target boundaries in [Testing practices](../../guidelines/testing-practices.md#what-to-cover). Do **not** attempt any of the following. If your plan for the chosen file requires one of these, **go back to Step 3** and pick the next-lowest file instead. Never ask the user — just skip and move on.
 
 1. Editing, deleting, or rewriting an **existing test**.
 2. Changing **any file that is not a `*.test.ts(x)` file** (for example, editing real source code "to make it testable").
@@ -111,9 +111,7 @@ State your pick in one short paragraph: the file path, its current `% Lines`, an
 
 Jot down a short, plain list of the tests you will add. This is a note for yourself, not a message to send to the user — do **not** post it and wait for a reply.
 
-- One bullet per test: its name, the input you give it, and the output or behavior you expect.
-- Say which test file they go in. If no `*.test.ts` file exists next to the source file, you will create one.
-- If a test needs a mock, name the one function or value you will mock and what it returns. Keep mocks as small as possible so the real code still runs.
+Use the per-test checklist in [Testing practices](../../guidelines/testing-practices.md#writing-and-placing-tests).
 
 Now check your plan against **What you may and may not do** above:
 
@@ -124,25 +122,7 @@ Now check your plan against **What you may and may not do** above:
 
 ## Step 5 — Write the tests
 
-Create or extend the test file. Match the project's existing style exactly:
-
-- Import test tools from vitest: `import { describe, it, expect } from 'vitest';` (add `vi` only if you mock).
-- **`src/` files:** Relative imports must end in `.js`, even though the source file is `.ts`. Example: to test `src/foo.ts`, import `from './foo.js'`.
-- **`web/src/` files:** Relative imports drop the extension. Example: to test `web/src/foo.ts`, import `from './foo'`.
-- Put the test file right next to the source file (same folder), named `<name>.test.ts` (or `.test.tsx` for a React component).
-
-Skeleton to copy:
-
-```ts
-import { describe, it, expect } from 'vitest';
-import { functionUnderTest } from './FILENAME.js'; // .js on purpose
-
-describe('functionUnderTest', () => {
-  it('returns X when given Y', () => {
-    expect(functionUnderTest(Y)).toBe(X);
-  });
-});
-```
+Create or extend the test file using [Testing practices](../../guidelines/testing-practices.md#writing-and-placing-tests).
 
 ---
 

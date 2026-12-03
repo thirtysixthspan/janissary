@@ -14,7 +14,6 @@ const documentation = readFileSync(
   new URL('../../documentation/developer-documentation/tab-plugins.md', import.meta.url), 'utf8',
 );
 const specification = readFileSync(new URL('../../product/specs/tab-plugins.md', import.meta.url), 'utf8');
-const guideline = readFileSync(new URL('../../ai/guidelines/plugins-tabs.md', import.meta.url), 'utf8');
 
 const COUNT_WORDS = [
   'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven',
@@ -61,13 +60,10 @@ describe('tab plugin developer documentation', () => {
     }
   });
 
-  // The topic count is hand-kept in three docs, so each doc's own sentence is pinned to the topic
-  // list the code declares.
-  it('states the notification topic count in each doc that carries it', () => {
+  it('states the notification topic count in the reference and spec', () => {
     const word = COUNT_WORDS[TAB_PLUGIN_NOTIFICATION_TOPICS.length];
     expect(documentation).toContain(`v3 defines ${word} topics`);
     expect(specification).toContain(`This version defines ${word} kinds of host state`);
-    expect(guideline).toContain(`v3 defines ${word} topics`);
   });
 
   it('keeps the current counts only in the v3 changelog', () => {

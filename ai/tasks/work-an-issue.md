@@ -24,7 +24,7 @@ Read any file in the repo. Edit source, tests, CSS, and spec files as the fix re
 
 1. **Editing files the fix does not touch.** Stay in scope. If you discover a fix requires changes beyond what you planned, update the plan first — do not silently expand scope.
 2. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` during development.
-3. **Skipping tests.** Every fix needs tests that cover the changed behavior. Verify with `npm --silent run check:diff -- --quiet`.
+3. **Skipping tests of changed application behavior.** Follow [Testing practices](../guidelines/testing-practices.md#what-to-cover). Verify with `npm --silent run check:diff -- --quiet`.
 4. **Choosing an issue that requires significant new architecture.** If an issue would require high complexity error or prone work, pick a simpler issue instead and report why.
 5. **Editing `./product/backlog/issues.md` beyond removing the fixed entry.** Only remove the line for the issue you fixed — do not reorder, rephrase, or otherwise modify the remaining entries. Never add a work item named at invocation to the file.
 6. **Merging before all checks pass.** The `ai/tasks/workspace/merge-change-to-master.md` workflow handles merge; do not bypass it.
@@ -51,7 +51,7 @@ Execute `ai/tasks/workspace/prepare-workspace.md` in full. It checks out and pul
 
 ## Step 2 — Develop a plan
 
-1. Read the project constraints in [`AGENTS.md`](../../AGENTS.md): ESLint rules (200-line `max-lines`, `.js` import extensions in `src/`, type-aware rules), test conventions (`src/**/*.test.ts`, `web/src/**/*.test.tsx`).
+1. Read the project constraints in [`AGENTS.md`](../../AGENTS.md) and the conventions in [Testing practices](../guidelines/testing-practices.md).
 2. Read every file relevant to the fix to understand the code involved.
 3. Write a plan file to `./product/plans/draft/<fix-name>.md`. Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan.
 4. Judge the plan's complexity by opening `ai/tasks/planning/rate-plan-complexity.md` and executing every step in order, except `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`. Your target is the plan you just wrote, and the task records the `**Complexity: N/10** — <rationale>` line directly under its `#` title. Use that rating as the plan's complexity rating and in the Step 9 report; do not assign one by judgment. If the rating is 7 or higher, the fix requires significant new architecture: apply the same rule as Step 1 (when the issue was picked from the backlog, pick a simpler one instead and report why; when it was named in the invocation, report the rating and stop).
@@ -80,7 +80,7 @@ Key rules during implementation:
 
 ## Step 4 — Write the tests
 
-If the plan has a Tests section, implement every test case listed. Mirror the test style of the referenced test files (imports, helper patterns, assertion style).
+Implement the cases named in the plan using [Testing practices](../guidelines/testing-practices.md#writing-and-placing-tests).
 
 Run `npm --silent run check:diff -- --quiet` after writing tests. All tests must pass.
 

@@ -85,13 +85,13 @@ afterEach(() => {
 describe('resolveRemoteAgentRequest', () => {
   it('resolves task content on the execution host', () => {
     const frames: ServerFrame[] = [];
-    resolveRemoteAgentRequest({ type: 'agent-resolve', id: 'run-2', task: 'ai/tasks/feature/work-pull-request-issue.md', skills: [] },
-      process.cwd(), (frame) => { frames.push(frame); });
+    resolveRemoteAgentRequest({ type: 'agent-resolve', id: 'run-2', task: 'ai/tasks/shared-task.md', skills: [] },
+      main, (frame) => { frames.push(frame); });
 
     expect(frames).toHaveLength(1);
     expect(frames[0]).toMatchObject({
       type: 'agent-resolve-result', id: 'run-2',
-      snapshot: { taskText: expect.stringContaining('# Work a Pull Request Issue'), grants: [], skills: [] },
+      snapshot: { taskText: 'shared from main', grants: [], skills: [] },
     });
   });
 

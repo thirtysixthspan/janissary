@@ -49,7 +49,7 @@ State your pick and its complexity in one sentence.
 ## Step 2 — Read the plan and the project constraints
 
 1. Read the entire chosen plan.
-2. Read the project constraints that shape implementation: the ESLint rules and file-size limit in [`AGENTS.md`](../../../AGENTS.md) (200-line `max-lines`, `.js` import extensions in `src/`, type-aware rules), and the test conventions (`src/**/*.test.ts`, `web/src/**/*.test.tsx`).
+2. Read the project constraints in [`AGENTS.md`](../../../AGENTS.md) and the conventions in [Testing practices](../../guidelines/testing-practices.md).
 3. Read every file the plan references to confirm the line anchors and code fragments still match. If a reference is stale, locate the correct position by the quoted code fragment — line numbers drift.
 
 ---
@@ -73,7 +73,7 @@ Key rules during implementation:
 
 ## Step 4 — Write the tests
 
-If the plan has a Tests section, implement every test case listed. Mirror the test style of the referenced test files (imports, helper patterns, assertion style).
+Implement the cases named in the plan using [Testing practices](../../guidelines/testing-practices.md#writing-and-placing-tests).
 
 Run `npm --silent run check:diff -- --quiet` after writing tests. All tests must pass.
 
