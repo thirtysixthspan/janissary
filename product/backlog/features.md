@@ -2,7 +2,6 @@
 
 ## ready
 
-* expose the web search and web fetch commands over janissary mcp so that harnesses may use that functionality.
 
 * introduce ability for a harness tab to launch another harness tab in janissary via the janissary harness command exposed over mcp. the caller would need to provide context and a command to execute and the response would need to be returned asynchronously to the caller and the harness tab closed upon completion. the caller should also be able to provide a memory id which is injected into the harness. the caller should be able to select harness type, model, and effort. The harness must be workspaced, be online, with a E2E browser available enabled, with MCP server enabled, with Memory enabled, with Auto-approve and Auto-resume enabled.
 
