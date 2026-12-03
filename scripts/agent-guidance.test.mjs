@@ -101,7 +101,8 @@ describe('agent guidance', () => {
       const text = readProjectFile(name);
       expect(text).toContain('npm --silent run typecheck:diff:quiet 2>&1');
       expect(text).toContain('npm --silent run test:diff:quiet 2>&1');
-      expect(text).toContain('npm --silent run lint:diff:quiet 2>&1');
+      expect(text).toContain('npm run lint:diff 2>&1');
+      expect(text).not.toContain('npm --silent run lint:diff:quiet 2>&1');
     }
 
     expect(readProjectFile('ai/tasks/workspace/fix-build.md')).toContain('npm --silent run check:diff -- --quiet');
@@ -151,6 +152,23 @@ describe('agent guidance', () => {
     }
     expect(readProjectFile('ai/tasks/hygiene/reduce-complexity.md')).toContain('sonarjs/cognitive-complexity');
     expect(readProjectFile('ai/tasks/hygiene/improve-modularity.md')).toContain('✖ 16 problems (0 errors, 16 warnings)');
+  });
+
+  it('keeps the hygiene verification lint output countable', () => {
+    for (const name of ['ai/tasks/hygiene/improve-modularity.md', 'ai/tasks/hygiene/reduce-complexity.md']) {
+      const text = readProjectFile(name);
+      const verificationStart = text.indexOf('## Step 6 — Verify');
+      const verification = text.slice(verificationStart, text.indexOf('\n## ', verificationStart + 1));
+
+      expect(verificationStart).toBeGreaterThan(-1);
+      expect(verification).toContain('npm run lint:diff 2>&1');
+      expect(verification).not.toContain('lint:diff:quiet');
+      expect(verification).toContain('npm --silent run typecheck:diff:quiet 2>&1');
+      expect(verification).toContain('npm --silent run test:diff:quiet 2>&1');
+      expect(verification).toContain('after-numbers come from Step 6');
+      expect(verification).toContain('✖ … problems (… errors, … warnings)');
+      expect(text).toContain('Fill the after-values in');
+    }
   });
 
   it('keeps the detailed runner command and the full CI commands intact', () => {

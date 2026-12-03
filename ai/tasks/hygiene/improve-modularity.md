@@ -163,7 +163,7 @@ Perform the extraction or move. Keep the diff focused and do not reformat or tid
 ```bash
 npm --silent run typecheck:diff:quiet 2>&1
 npm --silent run test:diff:quiet 2>&1
-npm --silent run lint:diff:quiet 2>&1
+npm run lint:diff 2>&1
 npm run quality 2>&1
 ```
 
@@ -171,7 +171,7 @@ Check each, in order:
 
 1. **TypeScript is clean.** `npm run typecheck:diff` must have no errors. A type error here almost always means a moved symbol's type is missing an import in the new file, or a re-export was forgotten — fix it in your source files. Search the reported log path with `rg -n` or read the original log instead of quoting a tool excerpt. If you cannot make it clean quickly, restore the original code and report.
 2. **Tests pass.** If a test now fails: try a quick, obvious fix in your source files (do **not** edit the test). If it does not pass quickly, **restore the original code** and delete only the new module file(s) you added and report what blocked you. Never edit a test to make it pass.
-3. **Lint is no worse.** Look at the `✖ … problems (… errors, … warnings)` line again. **Errors must be 0** (if you were clearing a `max-lines` error, it should now be gone). **Warnings must be the same or fewer** than Step 1, never higher. If a new warning or error appeared — often a missing `.js` import extension, a now-unused import, or complexity that rode along into the new file — fix it in your source files. Never silence a warning with an `eslint-disable` comment.
+3. **Lint is no worse.** The after-numbers come from Step 6's detailed `npm run lint:diff` output: read its `✖ … problems (… errors, … warnings)` line and compare it with Step 1. **Errors must be 0** (if you were clearing a `max-lines` error, it should now be gone). **Warnings must be the same or fewer** than Step 1, never higher. If a new warning or error appeared — often a missing `.js` import extension, a now-unused import, or complexity that rode along into the new file — fix it in your source files. Never silence a warning with an `eslint-disable` comment.
 4. **Quality improved for an extraction.** The original file's FTA score and line count should be **lower** than Step 1. The new module file should land at a reasonable score and stay under 200 lines. If the original's score did not drop, the extraction was too small to matter — restore the original code and pick a more substantial group (or a different file).
 
 For a location-only move, compare the destination’s FTA score and line count with the original: they should remain unchanged apart from mechanical path edits. Verify that imports resolve and no old-path references remain. If verification fails, restore the moved file and every edited consumer to their original paths and contents and remove only the destination files you created.
@@ -191,5 +191,7 @@ Lint problems:    <before> -> <after>   (errors: <before> -> <after>)
 TypeScript:       clean / <errors, if any>
 Tests:            all pass / <what failed>
 ```
+
+Fill the after-values in `Lint problems` and `FTA score` from Step 6's detailed lint summary and `npm run quality` table; the before-values come from Step 1.
 
 Keep it brief. Done.

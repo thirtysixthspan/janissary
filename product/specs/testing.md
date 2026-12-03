@@ -72,6 +72,8 @@ A passing quiet check prints one status line and no log path. A failing one prin
 
 When a check fails, the playbook searches the reported log path with `rg -n` or reads the original log instead of quoting a tool excerpt. A red gate or a failed build still stops the workflow. The detailed commands used by people and CI keep their full output.
 
+A playbook that consumes warning counts keeps a detailed lint at its verification step: both hygiene playbooks run `npm run lint:diff` in Step 6, while their typecheck and test gates stay quiet. A passing quiet check gives the caller no log path and no child output, so it cannot supply the `✖ … problems (… errors, … warnings)` totals those tasks compare against their baseline and report. The routine pass/fail checks elsewhere stay quiet.
+
 ### Diff-scoped checks against a base ref
 
 `--base <ref>` (or `--base=<ref>`) adds the files the branch committed since that ref to the uncommitted and untracked ones, leaving out files the branch deleted. The lint check then lints that same set and shows as `$janissary/scripts/run.mjs lint-files --base <ref>`. The server and web tests run the tests related to it, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`. With nothing changed against the ref it prints `check:diff: no changes against <ref>` and exits 0. A ref git cannot resolve prints `check:diff: cannot diff against <ref>` with git's message and exits 1, so a bad base never passes as unchanged. `--base` without a ref prints `check:diff: --base needs a git ref` and exits 1. Without `--base`, committed branch changes are never checked.
