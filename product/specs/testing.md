@@ -52,6 +52,14 @@ A successful quiet check prints one status line and nothing else, with no path t
 
 `npm --silent run lint:quiet -- <path>` and `npm --silent run lint:diff:quiet -- --base <ref>` wrap the two detailed lint commands in that captured mode. The full `lint`, `lint:files`, and `lint:diff` commands stay detailed for people and CI: a successful detailed call still prints `lint-files: linting N file(s)` and ESLint's warning details. With no lintable files, lint prints `lint-files: no lintable files to check.` and exits 0 without starting ESLint; the wrapper allocates no log.
 
+### Quiet diff-scoped checks
+
+`check:diff --quiet` keeps the same check selection, base-ref scope, parallel default and `--seq` fail-fast policy, but replaces the detailed report with one status line per check. The start line and `total: Nms` ending stay unchanged, with a blank line before the summary. A passing line reads `lint ✓ (812ms)` and carries no log path. A failing line reads `tsc ✗ (4210ms) exit 2 · log: /path/to/log`, naming the cause returned by the check and its retained log instead of pasting any tool output. A check skipped by `--seq` reads `test:web - skipped` with no timing and no log. All status lines go to stdout, and no child output appears there.
+
+Quiet server and web tests add Vitest's minimal reporter after their existing selection or base-ref arguments, and the lint check uses the wrapper's captured mode. The displayed rerun commands remain the detailed ones. The standalone `:quiet` aliases are not used here. A quiet run exits 1 when any selected check fails.
+
+The clean-tree, no-applicable-check and bad-base lines are unchanged and reserve no log. A check whose log cannot be opened reports `could not open log (<reason>)` without a path and starts no child. A write failure reports `could not write log (<reason>) · log: <path>` when a partial log exists. An interrupted check keeps its partial log and shows the signal, such as `exit SIGINT`; Ctrl+C exits 130, while checks that never started print as skipped.
+
 ### Diff-scoped checks against a base ref
 
 `--base <ref>` (or `--base=<ref>`) adds the files the branch committed since that ref to the uncommitted and untracked ones, leaving out files the branch deleted. The lint check then lints that same set and shows as `$janissary/scripts/run.mjs lint-files --base <ref>`. The server and web tests run the tests related to it, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`. With nothing changed against the ref it prints `check:diff: no changes against <ref>` and exits 0. A ref git cannot resolve prints `check:diff: cannot diff against <ref>` with git's message and exits 1, so a bad base never passes as unchanged. `--base` without a ref prints `check:diff: --base needs a git ref` and exits 1. Without `--base`, committed branch changes are never checked.

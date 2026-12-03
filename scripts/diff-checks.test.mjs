@@ -3,6 +3,7 @@ import { selectChecks } from './diff-checks.mjs';
 
 const FILES = ['src/a.ts', 'web/src/b.tsx', 'help/commands.md'];
 const displays = (checks) => Object.fromEntries(checks.map((check) => [check.name, check.display]));
+const argSets = (checks) => Object.fromEntries(checks.map((check) => [check.name, check.args]));
 
 describe('selectChecks', () => {
   it("runs today's commands without a base", () => {
@@ -32,5 +33,53 @@ describe('selectChecks', () => {
 
   it('selects no checks for files no check covers', () => {
     expect(selectChecks(['product/plans/ready/x.md'], 'origin/master')).toEqual([]);
+  });
+
+  it('keeps the original arguments in verbose mode', () => {
+    expect(argSets(selectChecks(FILES))).toEqual({
+      lint: [expect.stringContaining('lint-files.mjs')],
+      tsc: ['run', 'typecheck:diff'],
+      'test:server': ['run', 'test:diff:server'],
+      'test:web': ['run', 'test:diff:web'],
+      'test:help': ['run', 'test:server', '--', 'src/commands.test.ts'],
+    });
+    expect(argSets(selectChecks(FILES, 'origin/master'))).toEqual({
+      lint: [expect.stringContaining('lint-files.mjs'), '--base', 'origin/master'],
+      tsc: ['run', 'typecheck:diff'],
+      'test:server': ['run', 'test:server', '--', '--changed', 'origin/master'],
+      'test:web': ['run', 'test:client', '--', '--changed', 'origin/master'],
+      'test:help': ['run', 'test:server', '--', 'src/commands.test.ts'],
+    });
+  });
+});
+
+describe('selectChecks quiet mode', () => {
+  it('keeps every display unchanged', () => {
+    expect(displays(selectChecks(FILES, undefined, true))).toEqual(displays(selectChecks(FILES)));
+    expect(displays(selectChecks(FILES, 'origin/master', true))).toEqual(displays(selectChecks(FILES, 'origin/master')));
+  });
+
+  it('adds --quiet to direct and base-scoped lint', () => {
+    const direct = selectChecks(['scripts/x.mjs'], undefined, true).find((check) => check.name === 'lint');
+    const scoped = selectChecks(['scripts/x.mjs'], 'origin/master', true).find((check) => check.name === 'lint');
+    expect(direct.args.at(-1)).toBe('--quiet');
+    expect(scoped.args.slice(1)).toEqual(['--base', 'origin/master', '--quiet']);
+  });
+
+  it('appends the minimal reporter after server, web and help test arguments', () => {
+    const direct = argSets(selectChecks(FILES, undefined, true));
+    expect(direct['test:server']).toEqual(['run', 'test:diff:server', '--reporter=minimal']);
+    expect(direct['test:web']).toEqual(['run', 'test:diff:web', '--reporter=minimal']);
+    expect(direct['test:help']).toEqual(['run', 'test:server', '--', 'src/commands.test.ts', '--reporter=minimal']);
+
+    const scoped = argSets(selectChecks(FILES, 'origin/master', true));
+    expect(scoped['test:server']).toEqual(['run', 'test:server', '--', '--changed', 'origin/master', '--reporter=minimal']);
+    expect(scoped['test:web']).toEqual(['run', 'test:client', '--', '--changed', 'origin/master', '--reporter=minimal']);
+    expect(scoped['test:help']).toEqual(['run', 'test:server', '--', 'src/commands.test.ts', '--reporter=minimal']);
+  });
+
+  it('leaves the typecheck arguments alone', () => {
+    const checks = selectChecks(FILES, undefined, true);
+    expect(checks.find((check) => check.name === 'tsc').args).toEqual(['run', 'typecheck:diff']);
   });
 });
