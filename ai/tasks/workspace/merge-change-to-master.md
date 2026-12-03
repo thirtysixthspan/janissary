@@ -106,7 +106,7 @@ $janissary/scripts/run.mjs pr-check-mergeable "$BRANCH" "$OWNER_REPO"
 `pr:rebase` fetches `master`, rebases your branch onto it, and force-pushes (with `--force-with-lease`) when the result is clean. With `--check-diff` it re-verifies the rebase with `check-diff --base origin/master`, which lints, typechecks, and tests only what the branch changed since `master`, in place of the full check gate:
 
 ```bash
-$janissary/scripts/run.mjs pr-rebase origin my-branch-name --check-diff
+$janissary/scripts/run.mjs pr-rebase origin my-branch-name --check-diff --quiet
 ```
 
 This is the last check before `master`, since this task merges without waiting on PR checks. CI runs the full suite only after the merge, so breakage the import graph can't see, such as config or fixtures read from disk, shows up on `master` rather than here.

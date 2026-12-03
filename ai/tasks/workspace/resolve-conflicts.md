@@ -82,7 +82,7 @@ $janissary/scripts/run.mjs pr-check-mergeable <branch> <owner/repo>
 `pr-rebase` fetches `master`, rebases the branch onto it, re-runs the check gate, and force-pushes with `--force-with-lease` when the result is clean:
 
 ```bash
-$janissary/scripts/run.mjs pr-rebase origin <branch>
+$janissary/scripts/run.mjs pr-rebase origin <branch> --quiet
 ```
 
 - **Exit 0** → rebased cleanly, gate green, branch pushed. Re-check the conflict status (Step 3); when it reports `MERGEABLE`, go to Step 5.
@@ -122,16 +122,16 @@ A resolved conflict silently loses hunks. This step is the reason the task exist
 Iterate on uncommitted repairs with the fast gate:
 
 ```bash
-$janissary/scripts/run.mjs check-diff
+npm --silent run check:diff -- --quiet
 ```
 
 Then prove the branch with the hard gate — typecheck, lint errors, tests, CSS:
 
 ```bash
-$janissary/scripts/run.mjs pr-check-gate
+$janissary/scripts/run.mjs pr-check-gate --quiet
 ```
 
-`check-diff` is scoped to the **uncommitted** working tree, so straight after a clean rebase it finds nothing and reports success over a branch it never examined. It is a fast loop while you are editing, never the proof. `pr-check-gate` must be green before Step 7 pushes. If you cannot get it green, **STOP** and report exactly what failed — never weaken a test or a lint rule to pass it.
+`check-diff` is scoped to the **uncommitted** working tree, so straight after a clean rebase it finds nothing and reports success over a branch it never examined. It is a fast loop while you are editing, never the proof. `pr-check-gate` must be green before Step 7 pushes. Search the reported log path with `rg -n` or read the original log instead of quoting a tool excerpt. If you cannot get it green, **STOP** and report exactly what failed — never weaken a test or a lint rule to pass it.
 
 ---
 

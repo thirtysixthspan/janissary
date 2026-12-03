@@ -83,7 +83,7 @@ Change only implementation and tests needed to correct established causes. Make 
 After each repair, run:
 
 ```bash
-$janissary/scripts/run.mjs check-diff
+npm --silent run check:diff -- --quiet
 ```
 
 Fix failures caused by that repair before moving on. If it reveals a new failure, return to Step 3 and diagnose it before making another change. Keep source files within the repository's 200-line limit by extracting cohesive logic into a new module when needed. Follow the repository's import and code conventions.
@@ -93,8 +93,8 @@ Fix failures caused by that repair before moving on. If it reveals a new failure
 Before publishing, require all of the following to pass:
 
 1. Every focused command that reproduced a failure.
-2. The production build, which in this repository is `npm run build`; discover the equivalent in another project.
-3. The full local hard gate, `$janissary/scripts/run.mjs pr-check-gate`.
+2. The production build, which in this repository is `npm --silent run build:quiet`; discover the equivalent in another project.
+3. The full local hard gate, `$janissary/scripts/run.mjs pr-check-gate --quiet`.
 4. Other applicable failing workflow commands that can run locally.
 
 The local gate runs typecheck, lint, and tests. The production build is separate evidence. `check-diff` only checks uncommitted changes and can report success without examining a committed branch; it is an iteration tool, not completion evidence. If a needed tool or environment check is unavailable, report it as unverified. Do not rerun broad gates unless a later edit, changed commit, or new failure invalidates their results.

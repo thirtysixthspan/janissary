@@ -80,12 +80,12 @@ Prints the working-tree status and any commits ahead of `master`, and **exits no
 This is the end-of-work gate. Run the full check:
 
 ```bash
-$janissary/scripts/run.mjs pr-check-gate
+$janissary/scripts/run.mjs pr-check-gate --quiet
 ```
 
 The gate runs **hard** checks only: typecheck, lint errors, tests, CSS. It does not run the advisory quality checks (complexity, duplication, dead code) — those belong to the human end-of-work gate (`npm run check:full`), not this automated step.
 
-The hard checks **must pass**. If they fail **because of the changes**, fix the offending code and re-run until green. If you cannot get them green, **STOP** — do not open a PR on a red gate — and report exactly what failed. Never weaken a test or lint rule to make a hard check pass.
+The hard checks **must pass**. If they fail **because of the changes**, fix the offending code and re-run until green. Search the reported log path with `rg -n` or read the original log instead of quoting a tool excerpt. If you cannot get them green, **STOP** — do not open a PR on a red gate — and report exactly what failed. Never weaken a test or lint rule to make a hard check pass.
 
 ---
 

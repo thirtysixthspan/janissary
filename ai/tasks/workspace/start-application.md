@@ -98,7 +98,7 @@ Create a home directory and a working directory inside the scratch root, both pr
 
 ## Step 3 — Build
 
-Build the checked-out code with the recipe from Step 1. Record the commit under test with `git rev-parse HEAD` before building, and confirm it has not moved afterwards. Inspect what the build changed: restore tracked source or configuration the build rewrote, and keep generated runtime artifacts for the app to run against. An interpreted tool that needs no build skips this step, and says so in the report. For this project that is `npm run build`, and **Janissary, specifically** above says which of its outputs are required and why the tree stays clean.
+Build the checked-out code with the recipe from Step 1. Record the commit under test with `git rev-parse HEAD` before building, and confirm it has not moved afterwards. Inspect what the build changed: restore tracked source or configuration the build rewrote, and keep generated runtime artifacts for the app to run against. An interpreted tool that needs no build skips this step, and says so in the report. For this project that is `npm --silent run build:quiet`, and **Janissary, specifically** above says which of its outputs are required and why the tree stays clean.
 
 ## Step 4 — Start it and wait for it
 

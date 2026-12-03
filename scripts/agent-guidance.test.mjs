@@ -80,4 +80,88 @@ describe('agent guidance', () => {
     expect(sharedInstructions).toContain('every subagent to report its count of successful `record` calls');
     expect(sharedInstructions).toContain('including zero when it adds none');
   });
+
+  it('switches routine agent checks to the exact quiet spellings', () => {
+    const instructions = readProjectFile('AGENTS.md');
+    const workflowStart = instructions.indexOf('**Always use the fast diff-scoped commands**');
+    const fenceStart = instructions.indexOf('```', workflowStart);
+    const workflow = instructions.slice(fenceStart + 3, instructions.indexOf('```', fenceStart + 3));
+
+    expect(workflow).toContain('npm --silent run lint:diff:quiet');
+    expect(workflow).toContain('npm --silent run typecheck:diff:quiet');
+    expect(workflow).toContain('npm --silent run test:diff:server:quiet');
+    expect(workflow).toContain('npm --silent run test:diff:web:quiet');
+    expect(workflow).toContain('npm --silent run check:diff -- --quiet');
+    expect(workflow).not.toContain('$janissary/scripts/run.mjs lint-files');
+    expect(workflow).not.toContain('npm run typecheck:diff');
+    expect(workflow).not.toContain('npm run test:diff:');
+    expect(workflow).not.toContain('$janissary/scripts/run.mjs check-diff');
+
+    for (const name of ['ai/tasks/hygiene/improve-modularity.md', 'ai/tasks/hygiene/reduce-complexity.md']) {
+      const text = readProjectFile(name);
+      expect(text).toContain('npm --silent run typecheck:diff:quiet 2>&1');
+      expect(text).toContain('npm --silent run test:diff:quiet 2>&1');
+      expect(text).toContain('npm --silent run lint:diff:quiet 2>&1');
+    }
+
+    expect(readProjectFile('ai/tasks/workspace/fix-build.md')).toContain('npm --silent run check:diff -- --quiet');
+    expect(readProjectFile('ai/tasks/workspace/fix-build.md')).toContain('npm --silent run build:quiet');
+    expect(readProjectFile('ai/tasks/workspace/start-application.md')).toContain('npm --silent run build:quiet');
+    expect(readProjectFile('ai/tasks/workspace/resolve-conflicts.md')).toContain('npm --silent run check:diff -- --quiet');
+  });
+
+  it('forwards --quiet to the hard gate and the rebase in the named playbooks', () => {
+    for (const name of [
+      'ai/tasks/workspace/fix-build.md',
+      'ai/tasks/workspace/open-feature-pull-request.md',
+      'ai/tasks/workspace/open-plan-pull-request.md',
+      'ai/tasks/feature/build-a-complex-feature.md',
+      'ai/tasks/workspace/resolve-conflicts.md',
+    ]) {
+      expect(readProjectFile(name)).toContain('$janissary/scripts/run.mjs pr-check-gate --quiet');
+    }
+
+    expect(readProjectFile('ai/tasks/workspace/merge-change-to-master.md')).toContain('$janissary/scripts/run.mjs pr-rebase origin my-branch-name --check-diff --quiet');
+    expect(readProjectFile('ai/tasks/workspace/resolve-conflicts.md')).toContain('$janissary/scripts/run.mjs pr-rebase origin <branch> --quiet');
+  });
+
+  it('tells agents to search the retained log when a check fails', () => {
+    for (const name of [
+      'ai/tasks/workspace/open-feature-pull-request.md',
+      'ai/tasks/workspace/open-plan-pull-request.md',
+      'ai/tasks/workspace/resolve-conflicts.md',
+      'ai/tasks/feature/build-a-complex-feature.md',
+      'ai/tasks/hygiene/improve-modularity.md',
+      'ai/tasks/hygiene/reduce-complexity.md',
+    ]) {
+      const text = readProjectFile(name);
+      expect(text).toContain('rg -n');
+      expect(text).toContain('read the original log');
+      expect(text).toContain('instead of quoting a tool excerpt');
+    }
+  });
+
+  it('keeps diagnostic-consuming commands detailed in the hygiene playbooks', () => {
+    for (const name of ['ai/tasks/hygiene/improve-modularity.md', 'ai/tasks/hygiene/reduce-complexity.md']) {
+      const text = readProjectFile(name);
+      expect(text).toContain('npm run typecheck 2>&1');
+      expect(text).toContain('npm run lint 2>&1');
+      expect(text).toContain('npm run test 2>&1');
+      expect(text).toContain('npm run quality 2>&1');
+    }
+    expect(readProjectFile('ai/tasks/hygiene/reduce-complexity.md')).toContain('sonarjs/cognitive-complexity');
+    expect(readProjectFile('ai/tasks/hygiene/improve-modularity.md')).toContain('✖ 16 problems (0 errors, 16 warnings)');
+  });
+
+  it('keeps the detailed runner command and the full CI commands intact', () => {
+    const instructions = readProjectFile('AGENTS.md');
+    const runningScripts = instructions.slice(instructions.indexOf('## Running scripts'));
+    expect(runningScripts).toContain('$janissary/scripts/run.mjs check-diff');
+
+    const ci = readProjectFile('.github/workflows/ci.yml');
+    for (const command of ['npm run typecheck', 'npm run lint', 'npm run test', 'npm run build']) {
+      expect(ci).toContain(`- run: ${command}`);
+    }
+    expect(ci).not.toContain(':quiet');
+  });
 });
