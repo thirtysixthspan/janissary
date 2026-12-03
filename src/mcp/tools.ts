@@ -17,6 +17,8 @@ const choiceOptionSchema = z.object({
   description: z.string().optional().describe('Optional short text shown beneath the label.'),
 });
 
+const QUESTION_TEXT_GUIDANCE = 'Include only the question and any context needed to answer it. Omit directions for using panel controls.';
+
 export const questionInputSchema = z.object({
   tab: z.string().describe(
     'The label of the harness tab asking the question; read it from the JANISSARY_TAB environment variable.',
@@ -24,9 +26,11 @@ export const questionInputSchema = z.object({
   kind: lenient(z.enum(['ask', 'approve', 'choose', 'pick'])).optional().describe(
     'The kind of question and answer expected; a batch omits it.',
   ),
-  question: lenient(z.string()).optional().describe('The question shown in the panel; it must not be empty.'),
+  question: lenient(z.string()).optional().describe(
+    `The non-empty question shown in the panel. ${QUESTION_TEXT_GUIDANCE}`,
+  ),
   questions: lenient(z.array(z.unknown())).optional().describe(
-    'For a batch, a list of flat {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items used instead of kind and question.',
+    `For a batch, a list of flat {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items used instead of kind and question. For each item: ${QUESTION_TEXT_GUIDANCE}`,
   ),
   options: z.union([z.array(z.string()), z.array(choiceOptionSchema)]).optional().describe(
     'For ask and approve, a list of strings. For choose and pick, a list of {label, description?} objects.',
@@ -60,6 +64,7 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: [
       'Ask the human a question in a tab and wait for the answer.',
       'Pass tab as your own harness tab label, read from the JANISSARY_TAB environment variable, so the question opens on your tab.',
+      `For a single question or each item in a batch: ${QUESTION_TEXT_GUIDANCE}`,
       'kind is one of ask (typed answer), approve (one click on a plain option), choose (one described option), or pick (several described options).',
       'ask example: {"tab":"opencode","kind":"ask","question":"What should the plan focus on?","options":["Performance","Simplicity"]}',
       'approve example: {"tab":"opencode","kind":"approve","question":"Which implementation approach should we use?","options":["Incremental rollout","Full rewrite","Extend existing code","Spike first"]}',
@@ -70,6 +75,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For choose, options is a list of {label, description?} objects, defaultOption names one of those labels exactly, and the answer is the chosen label or typed text.',
       'For pick, options uses the same objects, defaultOptions lists labels to preselect, max is a whole number capping how many can be checked, and the answer is compact JSON such as ["Intro","Conclusion"] or typed plain text.',
       'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
+      'Omit directions to select "Type your own answer" from the question text.',
       'Cancel in the panel returns Question cancelled.',
       'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),

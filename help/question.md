@@ -48,6 +48,8 @@ A harness calls `question` through the [local MCP server](/user-documentation/ad
 
 For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, and `defaultOption` names one label exactly; the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` is a list of labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels reach the agent as compact JSON array text such as `["Intro","Conclusion"]`, while a typed alternative reaches it as plain text. **Cancel** returns `Question cancelled.`
 
+Send the question and any context needed to answer it. Omit directions for using the panel in both single questions and batch steps. The `choose` and `pick` panels already show **Type your own answer**.
+
 Supply `questions` instead of `kind` and `question` to ask several questions in one call. A batch call omits `kind` and `question`; one that gives either, or a top-level `options`, `defaultOption`, `defaultOptions`, or `max`, is refused with `Invalid question batch.` `questions` is a list of flat items, each carrying `id`, `kind`, `question`, and the per-kind fields above: `options`, `defaultOption`, `defaultOptions`, and `max`. An id must be non-blank and unique in the batch. The panel steps through the items one at a time, and the text result is one compact JSON object keyed by the caller's ids, with a `pick` value as an array of checked labels or, when a typed alternative is the answer, as plain text, and every other kind as a string:
 
 ```json
