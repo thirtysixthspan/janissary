@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import { questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
+import { WEB_DESCRIPTION, WEB_TOOL, webInputSchema } from './web-tool.js';
 
 type ToolCallback = (
   args: Record<string, unknown>,
@@ -201,5 +202,53 @@ describe('createHandler', () => {
     );
 
     expect(executor.mock.calls[0]?.[2]).toBe(signal);
+  });
+
+  it('registers web as the third tool with the web description and input schema', () => {
+    capturedCallback(vi.fn<ToolExecutor>());
+
+    expect(TOOLS[2]).toMatchObject({
+      name: WEB_TOOL,
+      description: WEB_DESCRIPTION,
+      inputSchema: webInputSchema,
+    });
+  });
+
+  it('forwards a valid web search to the executor with the validated record and request signal', async () => {
+    const signal = new AbortController().signal;
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'results', isError: false }));
+
+    const result = await capturedCallback(executor, 2)(
+      { action: 'search', query: 'IANA example domains' },
+      context(signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: 'results' }], isError: false });
+    expect(executor).toHaveBeenCalledWith('web', {
+      action: 'search',
+      query: 'IANA example domains',
+      numResults: 10,
+      maxChars: 10_000,
+      depth: 'basic',
+      provider: 'auto',
+    }, signal);
+  });
+
+  it('maps a web validator refusal to an error result without calling the executor', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const validate = vi.spyOn(TOOLS[2]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
+
+    try {
+      const result = await capturedCallback(executor, 2)(
+        { action: 'search', query: 'IANA example domains' },
+        context(new AbortController().signal),
+      );
+
+      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
+      expect(executor).not.toHaveBeenCalled();
+      expect(validate).toHaveBeenCalledOnce();
+    } finally {
+      validate.mockRestore();
+    }
   });
 });

@@ -7,7 +7,7 @@ import { messageBus } from '../bus.js';
 import { containedAbsolute } from '../path-containment.js';
 import type { ScreenCapture } from '../harness/screen.js';
 import { buildHarnessDetection, type HarnessDetection } from './serve-processes-detect.js';
-import { spawnFrameState } from './process-state.js';
+import { normalizeSpawnFrame, spawnFrameState } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
 import { withoutMcpEnvironment } from '../mcp/environment.js';
@@ -61,6 +61,7 @@ export class RemoteProcesses {
   ) {}
 
   spawn(frame: SpawnFrame): Promise<void> | undefined {
+    frame = normalizeSpawnFrame(frame);
     if (this.entries.has(frame.id) || this.pending.has(frame.id)) return;
     if (frame.mode === 'pipe') {
       const pipe = spawnPipeProcess(frame.id, {
@@ -74,7 +75,7 @@ export class RemoteProcesses {
       this.entries.set(frame.id, { ...this.spawnPty(frame), frame });
       return;
     }
-    const endpoint = this.mcp ??= new FarSideMcp(this.send, frame.id, this.disconnectedAt);
+    const endpoint = this.mcp ??= new FarSideMcp(this.send, frame.id, this.disconnectedAt, this.tokens);
     this.pending.begin(frame.id);
     return this.spawnWithMcp(frame, endpoint);
   }

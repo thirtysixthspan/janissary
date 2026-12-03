@@ -1,12 +1,14 @@
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
+import { getProjectTokens } from '../project/tokens.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { createToolDispatch } from './dispatch.js';
 import type { ToolExecutor } from './tools.js';
+import { createWebExecutor } from './web-executor.js';
 
 export const MCP_CHANNEL_CLOSED = Symbol('MCP channel closed');
 
@@ -34,5 +36,5 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
       },
     );
     return { text: formatQuestionAnswer(answer), isError: false };
-  });
+  }, createWebExecutor(getProjectTokens()));
 }

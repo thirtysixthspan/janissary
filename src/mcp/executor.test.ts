@@ -10,6 +10,7 @@ import { messageBus } from '../bus.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { createLocalExecutor } from './executor.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError } from './tools.js';
+import { WEB_TOOL } from './web-tool.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
 
@@ -49,6 +50,7 @@ const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
 const VALID_ARGS: Record<string, Record<string, unknown>> = {
   [QUESTION_TOOL]: { tab: 'build', kind: 'ask', question: 'Which port?' },
   [MEMORY_TOOL]: { memory: STORE, action: 'search', query: 'handler' },
+  [WEB_TOOL]: { action: 'search', query: 'IANA example domains' },
 };
 
 describe('createLocalExecutor', () => {

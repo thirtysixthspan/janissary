@@ -19,6 +19,10 @@ export type WebFetchDeps = {
   now?: () => number;
 };
 
+export type WebFetchOutcome =
+  | { kind: 'ok'; text: string }
+  | { kind: 'failure'; text: string };
+
 const fetchCache = createFetchCache();
 
 function cachedPage(
@@ -40,14 +44,16 @@ export async function runWebFetch(
   cache: FetchCache,
   request: WebFetchCommand,
   deps: WebFetchDeps,
-): Promise<string> {
+): Promise<WebFetchOutcome> {
   const now = deps.now ?? Date.now;
   deps.signal?.throwIfAborted();
   const key = fetchCacheKey(request.url, request.format, request.provider);
   const hit = cachedPage(cache, key, request, now);
-  if (hit !== undefined) return renderFetched(hit, request.offset, request.maxChars);
+  if (hit !== undefined) {
+    return { kind: 'ok', text: renderFetched(hit, request.offset, request.maxChars) };
+  }
   const resolution = registry.resolveFetchAttempts(request.provider, request.format, deps.tokens);
-  if (resolution.kind === 'line') return resolution.line;
+  if (resolution.kind === 'line') return { kind: 'failure', text: resolution.line };
   const failures: ProviderFailure[] = [];
   for (const manifest of resolution.manifests) {
     deps.signal?.throwIfAborted();
@@ -75,19 +81,26 @@ export async function runWebFetch(
         content: outcome.content,
       };
       cache.set(key, page, now());
-      return renderFetched(page, request.offset, request.maxChars);
+      return { kind: 'ok', text: renderFetched(page, request.offset, request.maxChars) };
     }
     if (outcome.kind === 'redirected') {
       deps.signal?.throwIfAborted();
-      return renderRedirect(outcome.url);
+      return { kind: 'ok', text: renderRedirect(outcome.url) };
     }
     if (outcome.kind === 'aborted') throw outcome.error;
     failures.push({ name: manifest.id, reason: outcome.reason });
   }
   deps.signal?.throwIfAborted();
-  return formatFailures(failures, WEB_FETCH_FAILURE_HEADINGS);
+  return {
+    kind: 'failure',
+    text: formatFailures(failures, WEB_FETCH_FAILURE_HEADINGS),
+  };
 }
 
-export function webFetch(request: WebFetchCommand, deps: WebFetchDeps): Promise<string> {
-  return runWebFetch(webProviderRegistry, fetchCache, request, deps);
+export async function webFetch(
+  request: WebFetchCommand,
+  deps: WebFetchDeps,
+): Promise<string> {
+  const outcome = await runWebFetch(webProviderRegistry, fetchCache, request, deps);
+  return outcome.text;
 }

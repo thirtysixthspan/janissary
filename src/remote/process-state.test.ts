@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { spawnFrameState } from './process-state.js';
+import { normalizeSpawnFrame, spawnFrameState } from './process-state.js';
 
 describe('spawnFrameState', () => {
   it('reports the remote shell identity, location, and launch mode', () => {
@@ -32,5 +32,38 @@ describe('spawnFrameState', () => {
       harness: 'claude', mcp: true,
     });
     expect(Object.hasOwn(state, 'memory')).toBe(false);
+  });
+});
+
+describe('normalizeSpawnFrame', () => {
+  it('turns an offline frame carrying mcp and memory into no MCP and no memory', () => {
+    const normalized = normalizeSpawnFrame({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', offline: true, mcp: true, memory: true,
+    });
+
+    expect(normalized).toEqual({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', offline: true, mcp: false,
+    });
+    expect(Object.hasOwn(normalized, 'memory')).toBe(false);
+  });
+
+  it('leaves a frame whose offline is false identical', () => {
+    const frame = {
+      type: 'spawn' as const, id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty' as const,
+      cols: 80, rows: 24, harness: 'claude', offline: false, mcp: true, memory: true,
+    };
+
+    expect(normalizeSpawnFrame(frame)).toBe(frame);
+  });
+
+  it('leaves a frame with no offline key identical', () => {
+    const frame = {
+      type: 'spawn' as const, id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty' as const,
+      cols: 80, rows: 24, harness: 'claude', mcp: true, memory: true,
+    };
+
+    expect(normalizeSpawnFrame(frame)).toBe(frame);
   });
 });

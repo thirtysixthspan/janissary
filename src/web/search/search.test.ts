@@ -42,6 +42,11 @@ function fakeFetch(): typeof fetch {
   return vi.fn<typeof fetch>(async () => Response.json({}));
 }
 
+async function searchText(...args: Parameters<typeof runWebSearch>): Promise<string> {
+  const outcome = await runWebSearch(...args);
+  return outcome.text;
+}
+
 function fakeProvider(id: 'tavily' | 'tinyfish', search: Search = async () => []) {
   const searchSpy = vi.fn(search);
   const module: WebSearchProviderModule = { provider: { search: searchSpy } };
@@ -86,7 +91,7 @@ describe('runWebSearch', () => {
     const fetchStub = fakeFetch();
     const controller = new AbortController();
 
-    const text = await runWebSearch(
+    const text = await searchText(
       registryWith(tavily, tinyfish),
       command({ numResults: 3, depth: 'advanced' }),
       {
@@ -113,7 +118,7 @@ describe('runWebSearch', () => {
       result('Local result', 'https://local.example/one'),
     ]);
 
-    const text = await runWebSearch(registryWith(local), command(), {
+    const text = await searchText(registryWith(local), command(), {
       tokens: {},
       fetch: fakeFetch(),
     });
@@ -129,7 +134,7 @@ describe('runWebSearch', () => {
       result('Local result', 'https://local.example/one'),
     ]);
 
-    const text = await runWebSearch(registryWith(local), command({ provider: 'local' }), {
+    const text = await searchText(registryWith(local), command({ provider: 'local' }), {
       tokens: {},
       fetch: fakeFetch(),
     });
@@ -154,7 +159,7 @@ describe('runWebSearch', () => {
       result('Five', 'https://e.com/5'),
     ]);
 
-    const text = await runWebSearch(registryWith(first, second), command(), {
+    const text = await searchText(registryWith(first, second), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -183,7 +188,7 @@ describe('runWebSearch', () => {
       result('Fallback', 'https://fallback.example/'),
     ]);
 
-    const text = await runWebSearch(registryWith(first, second), command(), {
+    const text = await searchText(registryWith(first, second), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -199,7 +204,7 @@ describe('runWebSearch', () => {
       result('Unused', 'https://unused.example/'),
     ]);
 
-    const text = await runWebSearch(registryWith(first, second), command(), {
+    const text = await searchText(registryWith(first, second), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -217,7 +222,7 @@ describe('runWebSearch', () => {
       result('Unused', 'https://unused.example/'),
     ]);
 
-    const text = await runWebSearch(registryWith(first, second), command(), {
+    const text = await searchText(registryWith(first, second), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -234,7 +239,7 @@ describe('runWebSearch', () => {
       result('TinyFish', 'https://tiny.example/'),
     ]);
 
-    const text = await runWebSearch(registryWith(tavily, tinyfish), command({ provider: 'tinyfish' }), {
+    const text = await searchText(registryWith(tavily, tinyfish), command({ provider: 'tinyfish' }), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -249,7 +254,7 @@ describe('runWebSearch', () => {
       throw new ProviderRequestError('HTTP 429 Too Many Requests');
     });
 
-    const text = await runWebSearch(registryWith(tavily, tinyfish), command({ provider: 'tinyfish' }), {
+    const text = await searchText(registryWith(tavily, tinyfish), command({ provider: 'tinyfish' }), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -266,7 +271,7 @@ describe('runWebSearch', () => {
       throw new ProviderRequestError('invalid response');
     });
 
-    const text = await runWebSearch(registryWith(tavily, tinyfish), command(), {
+    const text = await searchText(registryWith(tavily, tinyfish), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -283,7 +288,7 @@ describe('runWebSearch', () => {
     const tinyfish = fakeProvider('tinyfish');
     const fetchStub = fakeFetch();
 
-    const text = await runWebSearch(registryWith(tavily, tinyfish), command(), {
+    const text = await searchText(registryWith(tavily, tinyfish), command(), {
       tokens: {},
       fetch: fetchStub,
     });
@@ -301,9 +306,9 @@ describe('runWebSearch', () => {
     const fetchStub = fakeFetch();
     const deps = { tokens: { tavily: 'tavily-key' }, fetch: fetchStub };
 
-    await expect(runWebSearch(registry, command({ provider: 'tinyfish' }), deps))
+    await expect(searchText(registry, command({ provider: 'tinyfish' }), deps))
       .resolves.toBe('Web search: provider "tinyfish" is not configured.');
-    await expect(runWebSearch(registry, command({ provider: 'Bing' }), { ...deps, tokens: TOKENS }))
+    await expect(searchText(registry, command({ provider: 'Bing' }), { ...deps, tokens: TOKENS }))
       .resolves.toBe('Web search: unknown provider "Bing" (available: auto, tavily, tinyfish).');
     expect(tavily.manifest.activate).not.toHaveBeenCalled();
     expect(tinyfish.manifest.activate).not.toHaveBeenCalled();
@@ -324,7 +329,7 @@ describe('runWebSearch', () => {
     failing.search.mockClear();
     const fetchStub = fakeFetch();
 
-    const text = await runWebSearch(registry, command({ provider: 'tavily' }), {
+    const text = await searchText(registry, command({ provider: 'tavily' }), {
       tokens: TOKENS,
       fetch: fetchStub,
     });
@@ -342,7 +347,7 @@ describe('runWebSearch', () => {
       result('Three', 'https://e.com/3'),
     ]);
 
-    const text = await runWebSearch(registryWith(first), command({ numResults: 2 }), {
+    const text = await searchText(registryWith(first), command({ numResults: 2 }), {
       tokens: { tavily: 'tavily-key' },
       fetch: fakeFetch(),
     });
@@ -358,7 +363,7 @@ describe('runWebSearch', () => {
       result('Four', 'https://e.com/4', 'd'.repeat(200)),
     ]);
 
-    const text = await runWebSearch(
+    const text = await searchText(
       registryWith(first),
       command({ numResults: 2, maxChars: 250 }),
       { tokens: { tavily: 'tavily-key' }, fetch: fakeFetch() },
@@ -377,7 +382,7 @@ describe('runWebSearch', () => {
       result('Fallback', 'https://fallback.example/'),
     ]);
 
-    const text = await runWebSearch(registryWith(first, second), command({ query }), {
+    const text = await searchText(registryWith(first, second), command({ query }), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     });
@@ -489,7 +494,7 @@ describe('runWebSearch', () => {
       result('Fallback', 'https://fallback.example/'),
     ]);
 
-    const text = await runWebSearch(registryWith(first, second), command(), {
+    const text = await searchText(registryWith(first, second), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
       reportDisabled,
@@ -504,10 +509,129 @@ describe('runWebSearch', () => {
     const silentSecond = fakeProvider('tinyfish', async () => [
       result('Silent fallback', 'https://silent.example/'),
     ]);
-    await expect(runWebSearch(registryWith(silentFirst, silentSecond), command(), {
+    await expect(searchText(registryWith(silentFirst, silentSecond), command(), {
       tokens: TOKENS,
       fetch: fakeFetch(),
     })).resolves.toBe('- [Silent fallback](https://silent.example/)');
+  });
+
+  describe('typed outcomes', () => {
+    it('returns an ok outcome carrying the rendered results', async () => {
+      const local = tokenlessProvider(async () => [
+        result('Local result', 'https://local.example/one'),
+      ]);
+
+      const outcome = await runWebSearch(registryWith(local), command(), {
+        tokens: {},
+        fetch: fakeFetch(),
+      });
+
+      expect(outcome).toStrictEqual({
+        kind: 'ok',
+        text: '- [Local result](https://local.example/one)',
+      });
+    });
+
+    it('returns an ok outcome for a valid search that kept no results', async () => {
+      const local = tokenlessProvider(async () => []);
+
+      const outcome = await runWebSearch(registryWith(local), command(), {
+        tokens: {},
+        fetch: fakeFetch(),
+      });
+
+      expect(outcome).toStrictEqual({ kind: 'ok', text: `No results for "${QUERY}".` });
+    });
+
+    it('returns a failure outcome for a resolution refusal line', async () => {
+      const tavily = fakeProvider('tavily');
+      const registry = registryWith(tavily);
+      const fetchStub = fakeFetch();
+
+      await expect(runWebSearch(registry, command(), { tokens: {}, fetch: fetchStub }))
+        .resolves.toStrictEqual({
+          kind: 'failure',
+          text: 'Web search: no provider configured.',
+        });
+      await expect(runWebSearch(registry, command({ provider: 'Bing' }), {
+        tokens: TOKENS,
+        fetch: fetchStub,
+      })).resolves.toStrictEqual({
+        kind: 'failure',
+        text: 'Web search: unknown provider "Bing" (available: auto, tavily).',
+      });
+      await expect(runWebSearch(registry, command({ provider: 'tavily' }), {
+        tokens: {},
+        fetch: fetchStub,
+      })).resolves.toStrictEqual({
+        kind: 'failure',
+        text: 'Web search: provider "tavily" is not configured.',
+      });
+      expect(fetchStub).not.toHaveBeenCalled();
+    });
+
+    it('returns a failure outcome for a stored disabled-provider line', async () => {
+      const failing = fakeProvider('tavily', async () => {
+        throw new Error('boom.');
+      });
+      const registry = registryWith(failing, fakeProvider('tinyfish'));
+      await registry.runAttempt(
+        failing.manifest,
+        { query: QUERY, numResults: 5, depth: 'basic' },
+        { apiKey: 'tavily-key', fetch: fakeFetch() },
+      );
+      failing.manifest.activate.mockClear();
+      failing.search.mockClear();
+
+      const outcome = await runWebSearch(registry, command({ provider: 'tavily' }), {
+        tokens: TOKENS,
+        fetch: fakeFetch(),
+      });
+
+      expect(outcome).toStrictEqual({
+        kind: 'failure',
+        text: 'Web search failed (tavily): provider failed: boom.',
+      });
+      expect(failing.manifest.activate).not.toHaveBeenCalled();
+    });
+
+    it('returns a failure outcome when every provider failed', async () => {
+      const tavily = fakeProvider('tavily', async () => {
+        throw new ProviderRequestError('HTTP 401 Unauthorized');
+      });
+      const tinyfish = fakeProvider('tinyfish', async () => {
+        throw new ProviderRequestError('invalid response');
+      });
+
+      const outcome = await runWebSearch(registryWith(tavily, tinyfish), command(), {
+        tokens: TOKENS,
+        fetch: fakeFetch(),
+      });
+
+      expect(outcome).toStrictEqual({
+        kind: 'failure',
+        text: [
+          'Web search: every provider failed.',
+          '- tavily: HTTP 401 Unauthorized',
+          '- tinyfish: invalid response',
+        ].join('\n'),
+      });
+    });
+
+    it('rethrows the abort instead of producing an outcome', async () => {
+      const controller = new AbortController();
+      const abortError = new Error('cancelled during the search');
+      const local = tokenlessProvider(async () => {
+        controller.abort(abortError);
+        return [result('Late', 'https://late.example/')];
+      });
+
+      await expect(runWebSearch(registryWith(local), command(), {
+        tokens: {},
+        fetch: fakeFetch(),
+        signal: controller.signal,
+      })).rejects.toBe(abortError);
+    });
   });
 });
 

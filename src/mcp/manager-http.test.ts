@@ -7,9 +7,36 @@ import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import type { Tab } from '../tab/types.js';
+import type * as FetchModule from '../web/fetch/fetch.js';
+import type * as SearchModule from '../web/search/search.js';
 import { McpManager, type McpLaunch } from './manager.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
+
+const mocks = vi.hoisted(() => ({
+  runWebFetch: vi.fn(),
+  runWebSearch: vi.fn(),
+  realRunWebFetch: undefined as unknown as typeof FetchModule.runWebFetch,
+  realRunWebSearch: undefined as unknown as typeof SearchModule.runWebSearch,
+}));
+
+vi.mock('../web/fetch/fetch.js', async (importOriginal) => {
+  const original = await importOriginal<typeof FetchModule>();
+  mocks.realRunWebFetch = original.runWebFetch;
+  return {
+    ...original,
+    runWebFetch: (...args: Parameters<typeof FetchModule.runWebFetch>) => mocks.runWebFetch(...args),
+  };
+});
+
+vi.mock('../web/search/search.js', async (importOriginal) => {
+  const original = await importOriginal<typeof SearchModule>();
+  mocks.realRunWebSearch = original.runWebSearch;
+  return {
+    ...original,
+    runWebSearch: (...args: Parameters<typeof SearchModule.runWebSearch>) => mocks.runWebSearch(...args),
+  };
+});
 
 const canReachLoopback = await loopbackReachable();
 const TAB = 'build';
@@ -48,6 +75,35 @@ async function sendApprovalQuestion(launch: McpLaunch, id: number, question: str
   return JSON.parse(data.slice('data: '.length));
 }
 
+async function sendToolCall(
+  launch: McpLaunch,
+  id: number,
+  name: string,
+  args: Record<string, unknown>,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(launch.url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${launch.token}`,
+      accept: 'application/json, text/event-stream',
+      connection: 'close',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }),
+    signal,
+  });
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  const data = body.split('\n').find((line) => line.startsWith('data: '));
+  if (!data) throw new Error('expected a JSON-RPC response');
+  return JSON.parse(data.slice('data: '.length));
+}
+
+function expectedError(id: number, text: string) {
+  return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text }] } };
+}
+
 function expectedReply(id: number, text: string) {
   return { jsonrpc: '2.0', id, result: { isError: false, content: [{ type: 'text', text }] } };
 }
@@ -61,6 +117,10 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
 
   beforeEach(async () => {
     vi.mocked(deliverNotification).mockClear();
+    mocks.runWebFetch.mockReset();
+    mocks.runWebSearch.mockReset();
+    mocks.runWebFetch.mockImplementation((...args) => mocks.realRunWebFetch(...args));
+    mocks.runWebSearch.mockImplementation((...args) => mocks.realRunWebSearch(...args));
     root = mkdtempSync(path.join(tmpdir(), 'janus-mcp-http-'));
     questions = new Questions();
     calls = [];
@@ -131,5 +191,61 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     expect(questions.answer(TAB, promoted.id, 'No')).toBe(true);
     await expect(second.reply).resolves.toMatchObject(expectedReply(second.id, 'No'));
     expect(questions.pendingFor(TAB)).toBeUndefined();
+  });
+
+  it('refuses an authenticated localhost fetch through the real executor', async () => {
+    const result = await sendToolCall(
+      launch, 1, 'web', { action: 'fetch', url: 'http://127.0.0.1/' }, new AbortController().signal,
+    );
+
+    expect(result).toMatchObject(expectedError(1, 'Web fetch: only public HTTP(S) URLs are allowed.'));
+    expect(mocks.runWebFetch).not.toHaveBeenCalled();
+  });
+
+  it('returns the resolution refusal for an authenticated search naming the local provider', async () => {
+    const result = await sendToolCall(
+      launch, 2, 'web', { action: 'search', query: 'IANA example domains', provider: 'local' }, new AbortController().signal,
+    );
+
+    expect(result).toMatchObject(expectedError(2, 'Web search: unknown provider "local" (available: auto, tavily, tinyfish).'));
+  });
+
+  it('returns an error result for an invalid web call', async () => {
+    const result = await sendToolCall(
+      launch, 3, 'web',
+      { action: 'search', query: 'IANA example domains', url: 'https://example.com/' },
+      new AbortController().signal,
+    );
+    const text = (result as { result: { content: { text: string }[] } }).result.content[0]?.text ?? '';
+
+    expect(result).toMatchObject({ result: { isError: true } });
+    expect(text).toMatch(/^Input validation error: Invalid arguments for tool web:/);
+  });
+
+  it('stops a web call when the caller disconnects', async () => {
+    const controller = new AbortController();
+    const seen: AbortSignal[] = [];
+    mocks.runWebSearch.mockImplementation(async (_registry: unknown, _request: unknown, deps: { signal?: AbortSignal }) => {
+      const callSignal = deps.signal;
+      if (callSignal === undefined) throw new Error('expected a request signal');
+      seen.push(callSignal);
+      await new Promise<never>((_resolve, reject) => {
+        if (callSignal.aborted) {
+          reject(callSignal.reason);
+          return;
+        }
+        callSignal.addEventListener('abort', () => reject(callSignal.reason), { once: true });
+      });
+    });
+
+    const reply = sendToolCall(launch, 4, 'web', { action: 'search', query: 'IANA example domains' }, controller.signal);
+    void reply.catch(() => {});
+    calls.push({ controller, reply });
+
+    await vi.waitFor(() => { expect(seen).toHaveLength(1); });
+    controller.abort();
+
+    await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
+    await vi.waitFor(() => { expect(seen[0]?.aborted).toBe(true); });
   });
 });

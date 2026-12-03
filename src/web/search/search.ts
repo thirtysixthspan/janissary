@@ -15,6 +15,10 @@ export type WebSearchDeps = {
   reportDisabled?: (name: string, reason: string) => void;
 };
 
+export type WebSearchOutcome =
+  | { kind: 'ok'; text: string }
+  | { kind: 'failure'; text: string };
+
 export function webSearchProviderNames(): string[] {
   return webProviderRegistry.searchProviderNames();
 }
@@ -30,10 +34,10 @@ export async function runWebSearch(
   registry: ProviderRegistry,
   request: WebSearchCommand,
   deps: WebSearchDeps,
-): Promise<string> {
+): Promise<WebSearchOutcome> {
   deps.signal?.throwIfAborted();
   const resolution = registry.resolveAttempts(request.provider, deps.tokens);
-  if (resolution.kind === 'line') return resolution.line;
+  if (resolution.kind === 'line') return { kind: 'failure', text: resolution.line };
   const failures: ProviderFailure[] = [];
   for (const manifest of resolution.manifests) {
     deps.signal?.throwIfAborted();
@@ -55,15 +59,22 @@ export async function runWebSearch(
     );
     if (outcome.kind === 'results') {
       deps.signal?.throwIfAborted();
-      return renderSearch(outcome.results, request);
+      return { kind: 'ok', text: renderSearch(outcome.results, request) };
     }
     if (outcome.kind === 'aborted') throw outcome.error;
     failures.push({ name: manifest.id, reason: outcome.reason });
   }
   deps.signal?.throwIfAborted();
-  return formatFailures(failures, WEB_SEARCH_FAILURE_HEADINGS);
+  return {
+    kind: 'failure',
+    text: formatFailures(failures, WEB_SEARCH_FAILURE_HEADINGS),
+  };
 }
 
-export function webSearch(request: WebSearchCommand, deps: WebSearchDeps): Promise<string> {
-  return runWebSearch(webProviderRegistry, request, deps);
+export async function webSearch(
+  request: WebSearchCommand,
+  deps: WebSearchDeps,
+): Promise<string> {
+  const outcome = await runWebSearch(webProviderRegistry, request, deps);
+  return outcome.text;
 }

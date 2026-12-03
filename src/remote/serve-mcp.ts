@@ -8,6 +8,7 @@ import type { McpLaunch } from '../mcp/manager.js';
 import { questionArguments, type QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolResult } from '../mcp/tools.js';
 import { makeToken } from '../security.js';
+import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { createFarSideExecutor } from './serve-mcp-executor.js';
 
@@ -53,10 +54,11 @@ export class FarSideMcp {
     private readonly send: (frame: ServerFrame) => void,
     private readonly id: string,
     disconnectedAt?: number,
+    tokens: ProjectTokens = {},
   ) {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
-    this.handler = createHandler(createFarSideExecutor(this.relay));
+    this.handler = createHandler(createFarSideExecutor(this.relay, tokens));
     this.server = createMcpServer(this.handler, this.token);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;

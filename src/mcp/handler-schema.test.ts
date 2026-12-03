@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
-import { MCP_INSTRUCTIONS } from './instructions.js';
+import { MCP_INSTRUCTIONS, WEB_STARTUP_SENTENCE } from './instructions.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';
+import { WEB_FETCH_USAGE } from '../web/fetch/command.js';
+import { WEB_SEARCH_USAGE } from '../web/search/command.js';
 
 const DATA_PREFIX = 'data: ';
 const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
@@ -40,11 +42,19 @@ async function callTool(
 
 const callQuestionTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'question', args);
 const callMemoryTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'memory', args);
+const callWebTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'web', args);
+const SEARCH_EXAMPLE = 'search example: {"action":"search","query":"IANA example domains","results":3}';
+const FETCH_EXAMPLE = 'fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}';
 const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
 
 async function listQuestionTool(): Promise<ToolMetadata | undefined> {
   const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
   return result.tools.find(({ name }) => name === 'question');
+}
+
+async function listWebTool(): Promise<ToolMetadata | undefined> {
+  const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+  return result.tools.find(({ name }) => name === 'web');
 }
 
 describe('memory tool through the real MCP input schema', () => {
@@ -102,6 +112,11 @@ describe('MCP server instructions', () => {
     expect((result as { instructions?: string }).instructions).toBe(MCP_INSTRUCTIONS);
     expect(MCP_INSTRUCTIONS).toContain('When JANISSARY_MEMORY is not set, do not use `memory`.');
   });
+
+  it('introduces the web tool as the last startup sentence', () => {
+    expect(MCP_INSTRUCTIONS).toContain(WEB_STARTUP_SENTENCE);
+    expect(MCP_INSTRUCTIONS.endsWith(WEB_STARTUP_SENTENCE)).toBe(true);
+  });
 });
 describe('question tool through the real MCP input schema', () => {
   it.each(['question', 'questions'])('advises against panel directions in the advertised %s field', async (field) => {
@@ -152,5 +167,54 @@ describe('question tool through the real MCP input schema', () => {
       isError: true,
     });
     expect(executor).not.toHaveBeenCalled();
+  });
+});
+
+describe('web tool through the real MCP input schema', () => {
+  it.each([
+    { label: 'an unknown field', args: { action: 'search', query: 'IANA example domains', bogus: 1 } },
+    { label: 'a search carrying url', args: { action: 'search', query: 'IANA example domains', url: 'https://example.com/' } },
+    { label: 'a fractional results', args: { action: 'search', query: 'IANA example domains', results: 1.5 } },
+  ])('refuses $label with the SDK validation text without calling the executor', async ({ args }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    const result = await callWebTool(executor, args);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toMatch(/^Input validation error: Invalid arguments for tool web:/);
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { label: 'a blank query', args: { action: 'search', query: ' '.repeat(3) }, text: WEB_SEARCH_USAGE },
+    { label: 'a fetch without a url', args: { action: 'fetch' }, text: WEB_FETCH_USAGE },
+  ])('refuses $label with its exact usage text without calling the executor', async ({ args, text }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+
+    expect(await callWebTool(executor, args)).toEqual({ text, isError: true });
+    expect(executor).not.toHaveBeenCalled();
+  });
+
+  it('forwards a valid call to the executor under the web name', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'results', isError: false }));
+
+    expect(await callWebTool(executor, { action: 'search', query: 'IANA example domains' })).toEqual({
+      text: 'results',
+      isError: false,
+    });
+    expect(executor.mock.calls[0]?.[0]).toBe('web');
+    expect(executor.mock.calls[0]?.[1]).toMatchObject({ action: 'search', query: 'IANA example domains' });
+  });
+});
+
+describe('web tool description through tools/list', () => {
+  it('starts with the startup sentence and carries one worked example per action', async () => {
+    const tool = await listWebTool();
+    const lines = tool?.description.split('\n');
+
+    expect(lines?.[0]).toBe(WEB_STARTUP_SENTENCE);
+    expect(lines).toHaveLength(3);
+    expect(lines?.filter((line) => line === SEARCH_EXAMPLE)).toEqual([SEARCH_EXAMPLE]);
+    expect(lines?.filter((line) => line === FETCH_EXAMPLE)).toEqual([FETCH_EXAMPLE]);
   });
 });
