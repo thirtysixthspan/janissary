@@ -101,6 +101,15 @@ describe('createPublicFetch', () => {
     expect(resolve).not.toHaveBeenCalled();
   });
 
+  it('refuses a NAT64 literal before any request is issued', async () => {
+    const { guarded, calls, resolve } = harness([PUBLIC_ADDRESS], () => incoming('ok', {}));
+
+    await expect(guarded('http://[64:ff9b::7f00:1]/')).rejects.toBeInstanceOf(ProviderRequestError);
+    await expect(guarded('http://[64:ff9b::a00:1]/')).rejects.toThrow(PUBLIC_FETCH_REFUSAL);
+    expect(calls).toHaveLength(0);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
   it('pins the socket to a validated address and keeps the hostname for TLS', async () => {
     let pinned: string[] = [];
     const { guarded, calls } = harness([PUBLIC_ADDRESS], async ({ options }) => {

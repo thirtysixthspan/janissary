@@ -29,10 +29,43 @@ const EXCLUDED_IPV6 = [
   '2001:db8::1',
   '2002::1',
   '3fff::1',
+  '64:ff9b::7f00:1',
+  '64:ff9b::a00:1',
   '64:ff9b:1::1',
+  '2001:2::1',
   'fc00::1',
   'fe80::1',
   'ff02::1',
+];
+
+// Mirrors the IANA IPv6 Special-Purpose Address Registry, one representative address per
+// registered block the shared table excludes. Extend the list when IANA allocates a new block;
+// the assertion then fails until IPV6_SUBNETS is updated to cover it.
+const IANA_IPV6_BLOCKS: readonly (readonly [string, string])[] = [
+  ['::/128', '::'],
+  ['::1/128', '::1'],
+  ['::ffff:0:0/96', '::ffff:127.0.0.1'],
+  ['64:ff9b::/96', '64:ff9b::7f00:1'],
+  ['64:ff9b:1::/48', '64:ff9b:1::1'],
+  ['100::/64', '100::1'],
+  ['100:0:0:1::/64', '100:0:0:1::1'],
+  ['2001::/32', '2001::1'],
+  ['2001:1::1/128', '2001:1::1'],
+  ['2001:1::2/128', '2001:1::2'],
+  ['2001:1::3/128', '2001:1::3'],
+  ['2001:2::/48', '2001:2::1'],
+  ['2001:3::/32', '2001:3::1'],
+  ['2001:4:112::/48', '2001:4:112::1'],
+  ['2001:20::/28', '2001:20::1'],
+  ['2001:30::/28', '2001:30::1'],
+  ['2001:db8::/32', '2001:db8::1'],
+  ['2002::/16', '2002::1'],
+  ['2620:4f:8000::/48', '2620:4f:8000::1'],
+  ['3fff::/20', '3fff::1'],
+  ['5f00::/16', '5f00::1'],
+  ['fc00::/7', 'fc00::1'],
+  ['fe80::/10', 'fe80::1'],
+  ['ff00::/8', 'ff02::1'],
 ];
 
 describe('isExcludedAddress', () => {
@@ -41,6 +74,10 @@ describe('isExcludedAddress', () => {
   });
 
   it.each(EXCLUDED_IPV6)('refuses excluded IPv6 address %s', (address) => {
+    expect(isExcludedAddress(address)).toBe(true);
+  });
+
+  it.each(IANA_IPV6_BLOCKS)('refuses IANA special-purpose block %s via %s', (_block, address) => {
     expect(isExcludedAddress(address)).toBe(true);
   });
 
