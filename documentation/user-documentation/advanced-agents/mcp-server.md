@@ -32,6 +32,8 @@ For `ask`, `options` is an optional list of strings and the answer is the text t
 
 `tab` is your own harness tab label from the `JANISSARY_TAB` environment variable, so the question opens on your tab on the first call. Another open tab's label or alias works too. The tool blocks until the answer arrives; **Cancel** in the panel returns `Question cancelled.`
 
+For each `question` you send, include the question and the context the reader needs to answer. Leave out directions for using the panel. For example, a `choose` or `pick` panel already shows **Type your own answer**.
+
 The panel behaves just like the one an agent opens with the [question command](/user-documentation/advanced-agents/agent-questions). If the asking tab isn't focused, it gets an unread badge and the notifications feed records `Question from <tab>`.
 
 ## When a call is refused

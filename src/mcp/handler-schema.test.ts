@@ -8,6 +8,11 @@ const DATA_PREFIX = 'data: ';
 const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
 
 type CallResult = { content: { type: string; text: string }[]; isError: boolean };
+type ToolMetadata = {
+  name: string;
+  description: string;
+  inputSchema: { properties: Record<string, { description?: string }> };
+};
 
 async function rpc(executor: ToolExecutor, method: string, params: Record<string, unknown>): Promise<unknown> {
   const response = await createHandler(executor).fetch(new Request('http://localhost/mcp', {
@@ -36,6 +41,11 @@ async function callTool(
 const callQuestionTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'question', args);
 const callMemoryTool = (executor: ToolExecutor, args: Record<string, unknown>) => callTool(executor, 'memory', args);
 const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+
+async function listQuestionTool(): Promise<ToolMetadata | undefined> {
+  const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+  return result.tools.find(({ name }) => name === 'question');
+}
 
 describe('memory tool through the real MCP input schema', () => {
   it.each([
@@ -94,6 +104,21 @@ describe('MCP server instructions', () => {
   });
 });
 describe('question tool through the real MCP input schema', () => {
+  it.each(['question', 'questions'])('advises against panel directions in the advertised %s field', async (field) => {
+    const tool = await listQuestionTool();
+
+    const description = tool?.inputSchema.properties[field]?.description;
+    expect(description).toContain('context needed to answer it');
+    expect(description).toContain('Omit directions for using panel controls.');
+  });
+
+  it('tells MCP callers to leave typed-answer control directions out of question text', async () => {
+    const tool = await listQuestionTool();
+
+    expect(tool?.description).toContain('For a single question or each item in a batch');
+    expect(tool?.description).toContain('Omit directions to select "Type your own answer" from the question text.');
+  });
+
   it.each([
     { label: 'kind set to batch', extra: { kind: 'batch', questions: [ITEM] } },
     { label: 'questions given as a string', extra: { questions: 'release' } },
