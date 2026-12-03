@@ -98,7 +98,7 @@ export async function main(argv = process.argv.slice(2)) {
       }
       const result = await runOne(check, Date.now(), mode);
       results.push(result);
-      if (result.status === 'fail') failed = true;
+      if (result.status === 'fail' || result.cancelled) failed = true;
     }
   } else {
     results = await Promise.all(
@@ -111,8 +111,9 @@ export async function main(argv = process.argv.slice(2)) {
     console.log(quiet ? quietStatusLine(result) : summaryLine(result));
   }
   console.log(`total: ${Date.now() - startTime}ms`);
+  if (quiet && results.some((result) => result.cancelled)) return 130;
   if (results.every((result) => result.status !== 'fail')) return 0;
-  return quiet && results.some((result) => result.cancelled) ? 130 : 1;
+  return 1;
 }
 
 const invokedDirectly = process.argv[1] !== undefined

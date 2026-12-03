@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { quietStatusLine } from './check-diff.mjs';
@@ -64,6 +64,7 @@ function logFrom(line) {
 const DIAGNOSTIC = 'Parsing error: Unexpected token =';
 const FAILING = String.raw`printf 'lint stdout marker\n';printf '${DIAGNOSTIC}\n' >&2;exit 1`;
 const BLOCKING = String.raw`printf 'x\n' > lint-started;while [ ! -f release ]; do sleep 0.02; done;printf '${DIAGNOSTIC}\n' >&2;exit 1`;
+const BLOCKING_PASS = String.raw`printf 'pass stdout marker\n';printf 'x\n' > lint-started;while [ ! -f release ]; do sleep 0.02; done;exit 0`;
 
 function createFailingLintRepo() {
   const repo = createRepo('check-diff-detail-');
@@ -283,6 +284,33 @@ describe('check-diff quiet reporting', () => {
       expect(lines[4]).toBe('test:server - skipped');
       expect(lines[5]).toMatch(/^total: \d+ms$/);
       expect(readFileSync(logFrom(lines[2]), 'utf8')).toContain(DIAGNOSTIC);
+    } finally {
+      writeFileSync(path.join(repo, 'release'), 'go');
+      await started.done;
+    }
+  });
+
+  it('exits 130 with a full quiet report when the runner is interrupted while a check passes', async () => {
+    repo = controlledRepo(BLOCKING_PASS);
+    const started = start(repo, ['--quiet', '--seq'], shimEnv(repo));
+    try {
+      await waitFor(() => existsSync(path.join(repo, 'lint-started')), started.child);
+      started.child.kill('SIGINT');
+      writeFileSync(path.join(repo, 'release'), 'go');
+      const result = await started.done;
+      expect(result.status).toBe(130);
+      const lines = statusLines(result);
+      expect(lines).toHaveLength(6);
+      expect(lines[0]).toBe('check:diff: running lint, tsc, test:server');
+      expect(lines[1]).toBe('');
+      expect(lines[2]).toMatch(/^lint ✓ \(\d+ms\)$/);
+      expect(lines[3]).toBe('tsc - skipped');
+      expect(lines[4]).toBe('test:server - skipped');
+      expect(lines[5]).toMatch(/^total: \d+ms$/);
+      expect(existsSync(path.join(repo, 'npm-started'))).toBe(false);
+      const logRoot = path.join(repo, 'temp', 'quiet-checks');
+      const logDir = readdirSync(logRoot).find((entry) => entry.startsWith('check-'));
+      expect(readFileSync(path.join(logRoot, logDir, 'output.log'), 'utf8')).toContain('pass stdout marker');
     } finally {
       writeFileSync(path.join(repo, 'release'), 'go');
       await started.done;
