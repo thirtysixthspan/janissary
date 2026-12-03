@@ -82,7 +82,7 @@ Real isolation means a real boundary: a separate process communicating over RPC,
 
 The app's local-first security boundary applies to plugins without exception. This server binds to loopback, requires a per-session token on the WebSocket upgrade, enforces a Host and Origin allowlist, and serves local files only from an explicit allow-list. A plugin does not get to open a port, register an unauthenticated route, serve a path outside the allow-list, or accept a connection that skips the guard. If a plugin needs to serve a file, it goes through the same registration path openers already use.
 
-**Rule.** Document the trust level of plugins plainly and do not overclaim. Every ingress a plugin contributes passes through the existing token and Origin guard, and files go through the allow-list. Widening reach requires re-deriving the threat model and a test pinning the boundary.
+**Rule.** Document the trust level of plugins plainly and do not overclaim. Every ingress a plugin contributes passes through the existing token and Origin guard, and files go through the allow-list. Widening reach requires re-deriving the threat model. Follow [Testing practices](testing-practices.md) to cover the boundary.
 
 ## 9. Budget performance, and measure it
 
@@ -108,11 +108,7 @@ Between the two, `src/protocol.ts` is the only definition of the wire contract, 
 
 Compatibility that is only described in prose decays. Freeze it in tests instead.
 
-Keep small fixture plugins written against each API generation, and load them against the current host in CI, asserting that registration succeeds and that a representative call round-trips. A pull request that breaks a frozen fixture has made a breaking change, and that is the definition, not a judgment call. Beyond fixtures, the host's own guards need tests: a plugin that throws on activation leaves the host running, a version mismatch is refused with a useful message, and disposal actually releases what was acquired.
-
-Tests are colocated as `*.test.ts(x)` and run through the diff-scoped commands (`$janissary/scripts/run.mjs check-diff`) while developing.
-
-**Rule.** Every extension point ships with a fixture plugin and a failure test in the same change that introduces it. Every API version keeps its fixture forever, or until that version is formally removed.
+Follow [Testing practices for extension points and tab plugins](testing-practices.md#extension-points-and-tab-plugins) for fixtures and failure coverage.
 
 ## 12. Document the contract as carefully as you design it
 

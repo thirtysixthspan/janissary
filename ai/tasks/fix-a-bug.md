@@ -46,7 +46,7 @@ Execute `ai/tasks/workspace/prepare-workspace.md` in full before doing anything 
 
    State which bug you selected, and whether it came from the bugs file or from the invocation, in one sentence.
 4. **Replicate the reported failure** before writing any fix, so you can watch it fail:
-   - Prefer writing a failing automated test that exercises the reported scenario — this becomes the regression test in Step 4. Colocate it per the test conventions (`src/**/*.test.ts`, `web/src/**/*.test.tsx`).
+   - Follow [Testing practices](../guidelines/testing-practices.md#what-to-cover) to write a failing test for the reported scenario where possible. Use it as the regression test in Step 4.
    - If a test cannot capture it, exercise the affected code path directly (a focused test, a `janus` CLI invocation, or a short throwaway script under `./temp/`) and observe the wrong behavior.
    - For a browser-visible bug in a tab launched with `-b`, use the attached browser rather than trying to launch Chromium from the workspace. Confirm `JANISSARY_BROWSER_WS_ENDPOINT` and `JANISSARY_PLAYWRIGHT` are both set, then start a scratch instance and drive it exactly as Step 5's live verification describes: the start task, one `e2e-driver` batch, the stop task. Never drive the human's live Janissary session. Follow [`ai/guidelines/sandbox-e2e-browser.md`](../guidelines/sandbox-e2e-browser.md) for connection, navigation, and lifecycle constraints. Keep the driver you write here under `./temp/fix-a-bug-drivers/`, outside the scratch root the stop task deletes: rerunning it against the fixed build is the strongest live verification Step 5 can make.
    - Record exactly what you ran and the faulty behavior you saw — the wrong output, the error, or the missing result. You will reuse this in the plan (Step 3) and the PR (Step 10).
@@ -68,7 +68,7 @@ State the correct behavior in one or two sentences before planning the fix. If t
 
 ## Step 3 — Develop a plan
 
-1. Read the project constraints in [`AGENTS.md`](../../AGENTS.md): ESLint rules (200-line `max-lines`, `.js` import extensions in `src/`, type-aware rules), test conventions (`src/**/*.test.ts`, `web/src/**/*.test.tsx`).
+1. Read the project constraints in [`AGENTS.md`](../../AGENTS.md) and the conventions in [Testing practices](../guidelines/testing-practices.md).
 2. Read every file relevant to the fix to understand the code involved and the root cause of the bug — fix the cause, not just the symptom.
 3. Choose a short, descriptive `kebab-case` name for the fix — call it `<bug-name>` (for example `orientation-reset-on-load`). Use this exact same name for the plan file at every stage below.
 4. Write a plan file to `./product/plans/draft/<bug-name>.md`. Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan. Fill its sections with the bug's specifics: the root cause, the correct behavior from Step 2, the reproduction from Step 1, the approach, implementation steps, the regression test, and out of scope. The template's Verification section names the live end-to-end check Step 5 will run (what the driver does and what it expects to see), or says why no live check is possible for this bug.
@@ -91,8 +91,7 @@ Follow the plan's implementation steps **in order**. After each step:
 The regression test is mandatory:
 
 - It must exercise the reported scenario from Step 1 and assert the correct behavior from Step 2.
-- **Prove it actually catches the bug.** The reliable path is the failing test you wrote in Step 1: you already watched it fail against the buggy code, so once the fix is in place, run it and confirm it now passes. If you did not write it test-first, add it now, confirm it passes with the fix, then prove it depends on the fix — either revert the fix, run the test to watch it fail, and re-apply the fix, or explain concretely why the assertion cannot hold without the fix.
-- Mirror the test style of the referenced test files (imports, helper patterns, assertion style).
+- Prove the regression test depends on the fix using [Testing practices](../guidelines/testing-practices.md#what-to-cover).
 
 Key rules during implementation:
 

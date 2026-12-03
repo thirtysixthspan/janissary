@@ -54,7 +54,7 @@ State the pull request you are testing and how you identified it, in one sentenc
 
 Confirm both `JANISSARY_BROWSER_WS_ENDPOINT` and `JANISSARY_PLAYWRIGHT` are set, printing only whether each exists and never the endpoint itself. If either is unset, stop before checking anything out. Report that this tab needs relaunching with `-b` (`harness <name> -b`, or **E2E browser** in the New harness dialog). There is no fallback that reads the steps instead of running them.
 
-Read [`sandbox-e2e-browser.md`](../../guidelines/sandbox-e2e-browser.md) for the connection and lifecycle rules, and follow it for every driver this run writes.
+Read [Testing practices](../../guidelines/testing-practices.md#live-verification) and [`sandbox-e2e-browser.md`](../../guidelines/sandbox-e2e-browser.md) before writing a driver.
 
 ---
 

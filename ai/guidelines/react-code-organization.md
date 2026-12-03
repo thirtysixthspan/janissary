@@ -104,16 +104,16 @@ Type-first at the boundary: a service's inputs and outputs use the shared wire t
 
 ## 8. The four layers, and what each may know
 
-| Layer | Contains | May import | Tested by |
-| --- | --- | --- | --- |
-| Pure module | parsing, formatting, matching, reducers | other pure modules | plain function calls |
-| Service | protocol clients, sessions, caches, lifecycle | pure modules | direct instantiation, fakes for I/O |
-| Hook | React state, effects, subscriptions | services, pure modules | hook-level render tests |
-| Component | markup, event wiring | hooks, other components, pure modules | render + interaction tests |
+| Layer | Contains | May import |
+| --- | --- | --- |
+| Pure module | parsing, formatting, matching, reducers | other pure modules |
+| Service | protocol clients, sessions, caches, lifecycle | pure modules |
+| Hook | React state, effects, subscriptions | services, pure modules |
+| Component | markup, event wiring | hooks, other components, pure modules |
 
 Each layer imports downward only. A component reaching past its hook straight into a service, or a service reaching up into a hook, is the coupling this table exists to prevent.
 
-The practical payoff is testing. Most logic ends up in the top two rows, where tests need no DOM, no fake timers, and no render — which is exactly why pushing logic down out of components is worth the extra file.
+See [Testing practices](testing-practices.md) for how to exercise each layer.
 
 ---
 

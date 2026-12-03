@@ -132,10 +132,8 @@ Before finishing a new tab plugin, verify all of these exist and agree:
 4. Import-free shared contract with schema and guards.
 5. Server activation module using only declared capabilities, including `command` when a command is claimed.
 6. Client entry and component using only client capabilities.
-7. Server tests for registration, activation, command, intent, rejection, failure, cleanup, and disposal.
-8. Client tests for lazy loading, payload validation, rendering, intents, and failure.
-9. Product spec update and, for API changes, reference changelog update.
-10. `$janissary/scripts/run.mjs check-diff`, the production web build/chunk inspection, and the frozen fixture tests.
+7. Product spec update and, for API changes, reference changelog update.
+8. Server, client, and compatibility checks from [Testing practices](testing-practices.md#extension-points-and-tab-plugins).
 
 ## Core ACP
 

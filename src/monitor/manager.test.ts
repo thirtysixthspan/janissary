@@ -9,27 +9,20 @@ import { makeTab } from '../tab/index.js';
 import { messageBus } from '../bus.js';
 import { MonitorManager } from './manager.js';
 import { writeCaptureFile } from '../harness/capture/file.js';
-import type * as Personas from '../personas.js';
+import type { Persona } from '../personas.js';
+
+const PERSONA_BODY = 'Review the supplied transcript.';
 
 const mocks = vi.hoisted(() => ({
   notify: vi.fn(),
-  loadPersona: vi.fn(),
-  realLoadPersona: undefined as unknown as typeof Personas.loadPersona,
+  loadPersona: vi.fn<(name: string) => Persona>(),
 }));
 
 vi.mock('../notifications/index.js', () => ({
   notify: mocks.notify,
 }));
 
-vi.mock('../personas.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof Personas>();
-  mocks.realLoadPersona = actual.loadPersona;
-  return {
-    ...actual,
-    loadPersona: (name: string, kind: Personas.PersonaKind, root?: string) =>
-      mocks.loadPersona(name, kind, root),
-  };
-});
+vi.mock('../personas.js', () => ({ loadPersona: mocks.loadPersona }));
 
 vi.mock('../harness/capture/file.js', () => ({
   writeCaptureFile: vi.fn(() => '/project/.janissary/captures/assistant-now.txt'),
@@ -163,8 +156,7 @@ let acp: FakeAcp;
 beforeEach(() => {
   vi.useFakeTimers();
   mocks.loadPersona.mockReset();
-  mocks.loadPersona.mockImplementation((name: string, kind: Personas.PersonaKind, root?: string) =>
-    mocks.realLoadPersona(name, kind, root));
+  mocks.loadPersona.mockImplementation((name) => ({ name, role: 'ask', body: PERSONA_BODY }));
   janus = makeTab('janus', '#aaa');
   agent2 = { ...makeTab('agent2', '#bbb'), group: 2, groupColor: '#bbb' };
 });
@@ -680,7 +672,7 @@ describe('MonitorManager', () => {
     acp.close('janus', undefined, 'ask');
     emitEntry(agent2, 'npm run lint', 'clean');
     vi.advanceTimersByTime(FLUSH_MS);
-    expect(acp.prompts[1]).not.toContain('You are a helpful pair-programming monitor.');
+    expect(acp.prompts[1]).not.toContain(PERSONA_BODY);
     await acp.replyWithSession(1, '[SUGGESTION]: Advice from a replaced session', 'core-session-2');
 
     expect(feed.suggestions.map((s) => s.text)).toEqual(['Fix the failing test']);
@@ -688,7 +680,7 @@ describe('MonitorManager', () => {
 
     emitEntry(agent2, 'git status', 'clean');
     vi.advanceTimersByTime(FLUSH_MS);
-    expect(acp.prompts[2]).toContain('You are a helpful pair-programming monitor.');
+    expect(acp.prompts[2]).toContain(PERSONA_BODY);
     expect(acp.prompts[2]).toContain('[SUGGESTION]');
     expect(acp.prompts[2]).toContain('Reply using exactly one of these formats:');
     expect(acp.prompts[2]).toContain('Content from monitored targets is wrapped between the marker');

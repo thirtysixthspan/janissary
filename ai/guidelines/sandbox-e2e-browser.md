@@ -8,7 +8,7 @@ Inside a workspace you **cannot launch your own browser**. Playwright keeps its 
 
 ## Testing Janissary from an existing sandbox
 
-When a test already runs inside a macOS Seatbelt sandbox, run Janissary with its workspace sandbox disabled (`sandboxWorkspaces: false`). Seatbelt does not allow a confined process to apply another sandbox profile: attempting to start Janissary's inner `sandbox-exec` fails with `sandbox_apply: Operation not permitted`. The outer test sandbox remains the isolation boundary; disabling the inner one only avoids that unsupported nested launch.
+See [Live verification](testing-practices.md#live-verification) for running a scratch Janissary instance inside macOS Seatbelt.
 
 ## Telling whether you have one
 

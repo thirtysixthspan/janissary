@@ -1,11 +1,13 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, existsSync, realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
 import { loadConfig } from '../config.js';
-import { janissaryRoot } from '../janissary-root.js';
+import * as installation from '../janissary-root.js';
 import { sandboxAvailable, sandboxSpawn } from './index.js';
+
+const { janissaryRoot } = installation;
 
 describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integration (darwin only)', () => {
   let workspaceDir: string;
@@ -91,15 +93,25 @@ describe.skipIf(!sandboxAvailable())('sandboxSpawn — live sandbox-exec integra
   // half is asserted only when the installation actually sits under $HOME; anywhere else the broad
   // read allow covers it and there is no deny to observe.
   it('reads a task file under the install\'s ai/ directory, but nothing else in the install', () => {
-    const root = janissaryRoot();
-    const taskFile = path.join(root, 'ai', 'tasks', 'work-an-issue.md');
-    const elsewhere = path.join(root, 'help', 'commands.md');
-    expect(existsSync(taskFile)).toBe(true);
-    expect(existsSync(elsewhere)).toBe(true);
+    const scratch = path.join(process.cwd(), 'temp');
+    mkdirSync(scratch, { recursive: true });
+    const root = mkdtempSync(path.join(scratch, 'sandbox-install-'));
+    const aiDir = path.join(root, 'ai');
+    const aiPath = vi.spyOn(installation, 'janissaryAiDir').mockReturnValue(aiDir);
+    try {
+      const taskFile = path.join(aiDir, 'tasks', 'example.md');
+      const elsewhere = path.join(root, 'private.txt');
+      mkdirSync(path.dirname(taskFile), { recursive: true });
+      writeFileSync(taskFile, '# Example task');
+      writeFileSync(elsewhere, 'Private installation file');
 
-    expect(runSandboxed(`cat "${taskFile}"`).status).toBe(0);
-    if (realpathSync(root).startsWith(`${realpathSync(homedir())}/`)) {
-      expect(runSandboxed(`cat "${elsewhere}"`).status).not.toBe(0);
+      expect(runSandboxed(`cat "${taskFile}"`).status).toBe(0);
+      if (realpathSync(root).startsWith(`${realpathSync(homedir())}/`)) {
+        expect(runSandboxed(`cat "${elsewhere}"`).status).not.toBe(0);
+      }
+    } finally {
+      aiPath.mockRestore();
+      rmSync(root, { recursive: true, force: true });
     }
   });
 
