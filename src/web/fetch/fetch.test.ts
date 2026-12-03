@@ -92,6 +92,11 @@ function fakeFetch(): typeof fetch {
   return vi.fn<typeof fetch>(async () => Response.json({}));
 }
 
+async function fetchText(...args: Parameters<typeof runWebFetch>): Promise<string> {
+  const outcome = await runWebFetch(...args);
+  return outcome.text;
+}
+
 function deps(signal?: AbortSignal, reportDisabled?: (name: string, reason: string) => void) {
   return { tokens: TOKENS, fetch: fakeFetch(), signal, reportDisabled };
 }
@@ -102,7 +107,7 @@ describe('runWebFetch', () => {
     const tinyfish = fakeFetchProvider('tinyfish', requestError('could not fetch: bot_blocked'));
     const local = fakeFetchProvider('local', answer, { tokenless: true });
 
-    const text = await runWebFetch(
+    const text = await fetchText(
       registryWith(tavily, tinyfish, local),
       createFetchCache(),
       command(),
@@ -120,7 +125,7 @@ describe('runWebFetch', () => {
     const tinyfish = fakeFetchProvider('tinyfish');
     const local = fakeFetchProvider('local', answer, { tokenless: true });
 
-    const text = await runWebFetch(
+    const text = await fetchText(
       registryWith(tavily, tinyfish, local),
       createFetchCache(),
       command({ provider: 'tavily' }),
@@ -137,7 +142,7 @@ describe('runWebFetch', () => {
     const tinyfish = fakeFetchProvider('tinyfish', requestError('could not fetch: bot_blocked'));
     const local = fakeFetchProvider('local', requestError('not found'), { tokenless: true });
 
-    const text = await runWebFetch(registryWith(tavily, tinyfish, local), createFetchCache(), command(), deps());
+    const text = await fetchText(registryWith(tavily, tinyfish, local), createFetchCache(), command(), deps());
 
     expect(text).toBe([
       'Web fetch: every attempt failed.',
@@ -152,7 +157,7 @@ describe('runWebFetch', () => {
     const tinyfish = fakeFetchProvider('tinyfish', requestError('could not fetch: bot_blocked'));
     const local = fakeFetchProvider('local', answer, { tokenless: true });
 
-    const text = await runWebFetch(
+    const text = await fetchText(
       registryWith(tavily, tinyfish, local),
       createFetchCache(),
       command({ provider: 'tinyfish' }),
@@ -170,7 +175,7 @@ describe('runWebFetch', () => {
     const local = fakeFetchProvider('local', answer, { tokenless: true });
     const fetchStub = fakeFetch();
 
-    const text = await runWebFetch(
+    const text = await fetchText(
       registryWith(tavily, tinyfish, local),
       createFetchCache(),
       command({ provider: 'bing' }),
@@ -188,7 +193,7 @@ describe('runWebFetch', () => {
     const tavily = fakeFetchProvider('tavily', async () => redirect('https://www.example.com/'));
     const tinyfish = fakeFetchProvider('tinyfish');
 
-    const text = await runWebFetch(registryWith(tavily, tinyfish), createFetchCache(), command(), deps());
+    const text = await fetchText(registryWith(tavily, tinyfish), createFetchCache(), command(), deps());
 
     expect(text).toBe('Web fetch: redirected to https://www.example.com/.');
     expect(tinyfish.manifest.activate).not.toHaveBeenCalled();
@@ -198,7 +203,7 @@ describe('runWebFetch', () => {
     const tavily = fakeFetchProvider('tavily', async () => page(PAGE_URL, ''));
     const tinyfish = fakeFetchProvider('tinyfish');
 
-    const text = await runWebFetch(registryWith(tavily, tinyfish), createFetchCache(), command(), deps());
+    const text = await fetchText(registryWith(tavily, tinyfish), createFetchCache(), command(), deps());
 
     expect(text).toBe(`Fetched ${PAGE_URL} (tavily).\n\n(empty page)`);
     expect(tinyfish.manifest.activate).not.toHaveBeenCalled();
@@ -208,7 +213,7 @@ describe('runWebFetch', () => {
     const tavily = fakeFetchProvider('tavily', async () => page(PAGE_URL, 'hello'));
     const tinyfish = fakeFetchProvider('tinyfish');
 
-    const text = await runWebFetch(registryWith(tavily, tinyfish), createFetchCache(), command({ offset: 10 }), deps());
+    const text = await fetchText(registryWith(tavily, tinyfish), createFetchCache(), command({ offset: 10 }), deps());
 
     expect(text).toBe(
       `Fetched ${PAGE_URL} (tavily).\n\n(offset 10 is past the end; the page has 5 characters)`,
@@ -221,7 +226,7 @@ describe('runWebFetch', () => {
     const tinyfish = fakeFetchProvider('tinyfish', requestError('HTTP 500'));
     const local = fakeFetchProvider('local', requestError('HTTP 500'), { tokenless: true });
 
-    await runWebFetch(
+    await fetchText(
       registryWith(tavily, tinyfish, local),
       createFetchCache(),
       command({ timeoutSeconds: 45, format: 'text' }),
@@ -239,7 +244,7 @@ describe('runWebFetch', () => {
     const fetchStub = fakeFetch();
     const controller = new AbortController();
 
-    await runWebFetch(registryWith(tavily, local), createFetchCache(), command(), {
+    await fetchText(registryWith(tavily, local), createFetchCache(), command(), {
       tokens: TOKENS,
       fetch: fetchStub,
       signal: controller.signal,
@@ -261,7 +266,7 @@ describe('runWebFetch', () => {
     });
     const second = fakeFetchProvider('tinyfish');
 
-    await runWebFetch(registryWith(first, second), createFetchCache(), command(), deps());
+    await fetchText(registryWith(first, second), createFetchCache(), command(), deps());
 
     expect(second.fetch.mock.calls[0]?.[0]).toStrictEqual({
       url: PAGE_URL,
@@ -275,7 +280,7 @@ describe('runWebFetch', () => {
     const first = fakeFetchProvider('tavily', pluginError('boom.'));
     const second = fakeFetchProvider('tinyfish');
 
-    const text = await runWebFetch(registryWith(first, second), createFetchCache(), command(), deps(undefined, reportDisabled));
+    const text = await fetchText(registryWith(first, second), createFetchCache(), command(), deps(undefined, reportDisabled));
 
     expect(text).toBe(`Fetched ${ANSWER_URL} (tinyfish).\n\nhello`);
     expect(reportDisabled).toHaveBeenCalledOnce();
@@ -283,7 +288,7 @@ describe('runWebFetch', () => {
 
     const silentFirst = fakeFetchProvider('tavily', pluginError('boom.'));
     const silentSecond = fakeFetchProvider('tinyfish');
-    await expect(runWebFetch(registryWith(silentFirst, silentSecond), createFetchCache(), command(), deps()))
+    await expect(fetchText(registryWith(silentFirst, silentSecond), createFetchCache(), command(), deps()))
       .resolves.toBe(`Fetched ${ANSWER_URL} (tinyfish).\n\nhello`);
   });
 
@@ -294,7 +299,7 @@ describe('runWebFetch', () => {
     const tavily = fakeFetchProvider('tavily');
     const fetchStub = fakeFetch();
 
-    await expect(runWebFetch(registryWith(tavily), createFetchCache(), command({ provider: 'bing' }), {
+    await expect(fetchText(registryWith(tavily), createFetchCache(), command({ provider: 'bing' }), {
       tokens: TOKENS,
       fetch: fetchStub,
       signal: controller.signal,
@@ -392,6 +397,140 @@ describe('runWebFetch', () => {
       .rejects.toBe(abortError);
     expect(reportDisabled).toHaveBeenCalledWith('tavily', 'provider failed: boom');
   });
+
+  describe('typed outcomes', () => {
+    it('returns an ok outcome with the fetched page text', async () => {
+      const tavily = fakeFetchProvider('tavily');
+
+      const outcome = await runWebFetch(registryWith(tavily), createFetchCache(), command(), deps());
+
+      expect(outcome).toStrictEqual({
+        kind: 'ok',
+        text: `Fetched ${ANSWER_URL} (tavily).\n\nhello`,
+      });
+      expect(tavily.fetch).toHaveBeenCalledOnce();
+    });
+
+    it('returns an ok outcome for a tokenless local fallback', async () => {
+      const tavily = fakeFetchProvider('tavily', requestError('HTTP 500 Internal Server Error'));
+      const tinyfish = fakeFetchProvider('tinyfish', requestError('could not fetch: bot_blocked'));
+      const local = fakeFetchProvider('local', answer, { tokenless: true });
+
+      const outcome = await runWebFetch(
+        registryWith(tavily, tinyfish, local),
+        createFetchCache(),
+        command(),
+        deps(),
+      );
+
+      expect(outcome).toStrictEqual({
+        kind: 'ok',
+        text: `Fetched ${ANSWER_URL} (local).\n\nhello`,
+      });
+      expect(tavily.fetch).toHaveBeenCalledOnce();
+      expect(tinyfish.fetch).toHaveBeenCalledOnce();
+      expect(local.fetch).toHaveBeenCalledOnce();
+      expect(local.fetch.mock.calls[0]?.[1]?.apiKey).toBe('');
+    });
+
+    it('returns an ok outcome for an empty page', async () => {
+      const tavily = fakeFetchProvider('tavily', async () => page(PAGE_URL, ''));
+
+      const outcome = await runWebFetch(registryWith(tavily), createFetchCache(), command(), deps());
+
+      expect(outcome).toStrictEqual({
+        kind: 'ok',
+        text: `Fetched ${PAGE_URL} (tavily).\n\n(empty page)`,
+      });
+    });
+
+    it('returns an ok outcome for an offset past the end', async () => {
+      const tavily = fakeFetchProvider('tavily', async () => page(PAGE_URL, 'hello'));
+
+      const outcome = await runWebFetch(
+        registryWith(tavily),
+        createFetchCache(),
+        command({ offset: 10 }),
+        deps(),
+      );
+
+      expect(outcome).toStrictEqual({
+        kind: 'ok',
+        text: `Fetched ${PAGE_URL} (tavily).\n\n(offset 10 is past the end; the page has 5 characters)`,
+      });
+    });
+
+    it('returns an ok outcome for a redirect answer', async () => {
+      const tavily = fakeFetchProvider('tavily', async () => redirect('https://www.example.com/'));
+
+      const outcome = await runWebFetch(registryWith(tavily), createFetchCache(), command(), deps());
+
+      expect(outcome).toStrictEqual({
+        kind: 'ok',
+        text: 'Web fetch: redirected to https://www.example.com/.',
+      });
+    });
+
+    it('returns a failure outcome for a resolution refusal line', async () => {
+      const tavily = fakeFetchProvider('tavily');
+      const registry = registryWith(tavily);
+      const fetchStub = fakeFetch();
+
+      await expect(runWebFetch(registry, createFetchCache(), command({ provider: 'tavily', format: 'html' }), {
+        tokens: TOKENS,
+        fetch: fetchStub,
+      })).resolves.toStrictEqual({
+        kind: 'failure',
+        text: 'Web fetch: provider "tavily" does not support --format html.',
+      });
+      await expect(runWebFetch(registry, createFetchCache(), command(), {
+        tokens: {},
+        fetch: fetchStub,
+      })).resolves.toStrictEqual({
+        kind: 'failure',
+        text: 'Web fetch: no provider configured.',
+      });
+      expect(fetchStub).not.toHaveBeenCalled();
+    });
+
+    it('returns a failure outcome when every attempt failed', async () => {
+      const tavily = fakeFetchProvider('tavily', requestError('HTTP 500 Internal Server Error'));
+      const tinyfish = fakeFetchProvider('tinyfish', requestError('could not fetch: bot_blocked'));
+      const local = fakeFetchProvider('local', requestError('not found'), { tokenless: true });
+
+      const outcome = await runWebFetch(
+        registryWith(tavily, tinyfish, local),
+        createFetchCache(),
+        command(),
+        deps(),
+      );
+
+      expect(outcome).toStrictEqual({
+        kind: 'failure',
+        text: [
+          'Web fetch: every attempt failed.',
+          '- tavily: HTTP 500 Internal Server Error',
+          '- tinyfish: could not fetch: bot_blocked',
+          '- local: not found',
+        ].join('\n'),
+      });
+    });
+
+    it('rethrows the abort instead of producing an outcome', async () => {
+      const controller = new AbortController();
+      const abortError = new Error('cancelled during the fetch');
+      const tavily = fakeFetchProvider('tavily', async () => {
+        controller.abort(abortError);
+        return page();
+      });
+
+      await expect(runWebFetch(registryWith(tavily), createFetchCache(), command(), {
+        tokens: TOKENS,
+        fetch: fakeFetch(),
+        signal: controller.signal,
+      })).rejects.toBe(abortError);
+    });
+  });
 });
 
 const SLICE_CONTENT = 'abcdefghijklmnopqrstuvwxyzabcd';
@@ -415,9 +554,9 @@ describe('runWebFetch cache', () => {
     });
     const second = 'b'.repeat(30);
 
-    const first = await runWebFetch(registry, cache, command(), localDeps);
-    const replaced = await runWebFetch(registry, cache, command(), localDeps);
-    const sliced = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    const first = await fetchText(registry, cache, command(), localDeps);
+    const replaced = await fetchText(registry, cache, command(), localDeps);
+    const sliced = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(first).toBe(SLICE_HEADER + 'a'.repeat(30));
     expect(replaced).toBe(SLICE_HEADER + second);
@@ -427,24 +566,24 @@ describe('runWebFetch cache', () => {
 
   it('serves a live entry from a later offset without fetching or activating', async () => {
     const { cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
 
-    const hit = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    const hit = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(hit).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(local.fetch).toHaveBeenCalledOnce();
     expect(local.manifest.activate).toHaveBeenCalledOnce();
 
     const fresh = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
-    const freshHit = await runWebFetch(fresh.registry, fresh.cache, command({ offset: 5 }), fresh.localDeps);
+    const freshHit = await fetchText(fresh.registry, fresh.cache, command({ offset: 5 }), fresh.localDeps);
     expect(freshHit).toBe(hit);
     expect(fresh.local.fetch).toHaveBeenCalledOnce();
   });
 
   it('stores a page first fetched at a positive offset', async () => {
     const { cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
-    const first = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
-    const second = await runWebFetch(registry, cache, command({ offset: 6 }), localDeps);
+    const first = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
+    const second = await fetchText(registry, cache, command({ offset: 6 }), localDeps);
 
     expect(first).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(second).toBe(SLICE_HEADER + SLICE_CONTENT.slice(6));
@@ -453,10 +592,10 @@ describe('runWebFetch cache', () => {
 
   it('refetches when the entry reaches the TTL', async () => {
     const { clock, cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
     clock.value = 15 * 60_000;
 
-    const text = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    const text = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(text).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(local.fetch).toHaveBeenCalledTimes(2);
@@ -467,10 +606,10 @@ describe('runWebFetch cache', () => {
       clock.value += 10 * 60_000;
       return page(ANSWER_URL, SLICE_CONTENT);
     });
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
     clock.value = 20 * 60_000;
 
-    const text = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    const text = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(text).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(local.fetch).toHaveBeenCalledOnce();
@@ -478,9 +617,9 @@ describe('runWebFetch cache', () => {
 
   it('serves an empty stored page as the empty-page answer', async () => {
     const { cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, ''));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
 
-    const text = await runWebFetch(registry, cache, command({ offset: 3 }), localDeps);
+    const text = await fetchText(registry, cache, command({ offset: 3 }), localDeps);
 
     expect(text).toBe(SLICE_HEADER + '(empty page)');
     expect(local.fetch).toHaveBeenCalledOnce();
@@ -488,9 +627,9 @@ describe('runWebFetch cache', () => {
 
   it('stores nothing when an offset 0 fetch fails', async () => {
     const { cache, local, registry, localDeps } = cacheCase(requestError('HTTP 500'));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
 
-    const text = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    const text = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(text).toBe('Web fetch failed (local): HTTP 500.');
     expect(local.fetch).toHaveBeenCalledTimes(2);
@@ -498,9 +637,9 @@ describe('runWebFetch cache', () => {
 
   it('stores nothing when an offset 0 fetch redirects', async () => {
     const { cache, local, registry, localDeps } = cacheCase(async () => redirect('https://www.example.com/'));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
 
-    const text = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    const text = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(text).toBe('Web fetch: redirected to https://www.example.com/.');
     expect(local.fetch).toHaveBeenCalledTimes(2);
@@ -514,11 +653,11 @@ describe('runWebFetch cache', () => {
     const withoutToken = { tokens: {}, fetch: fakeFetch(), now: () => clock.value };
     const withToken = { tokens: TOKENS, fetch: fakeFetch(), now: () => clock.value };
 
-    const refused = await runWebFetch(registry, cache, command({ provider: 'tavily' }), withoutToken);
+    const refused = await fetchText(registry, cache, command({ provider: 'tavily' }), withoutToken);
     expect(refused).toBe('Web fetch: provider "tavily" is not configured.');
     expect(tavily.fetch).not.toHaveBeenCalled();
 
-    const text = await runWebFetch(registry, cache, command({ provider: 'tavily', offset: 5 }), withToken);
+    const text = await fetchText(registry, cache, command({ provider: 'tavily', offset: 5 }), withToken);
     expect(text).toBe(`Fetched ${ANSWER_URL} (tavily).\n\n${SLICE_CONTENT.slice(5)}`);
     expect(tavily.fetch).toHaveBeenCalledOnce();
   });
@@ -533,9 +672,9 @@ describe('runWebFetch cache', () => {
     const registry = registryWith(local);
     const localDeps = { tokens: TOKENS, fetch: fakeFetch(), now: () => 0 };
 
-    await runWebFetch(registry, cache, command(), localDeps);
-    await runWebFetch(registry, cache, command(), localDeps);
-    const text = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
+    const text = await fetchText(registry, cache, command({ offset: 5 }), localDeps);
 
     expect(text).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(local.fetch).toHaveBeenCalledTimes(2);
@@ -543,20 +682,20 @@ describe('runWebFetch cache', () => {
 
   it('keys on url, format, and provider but ignores max-chars and timeout', async () => {
     const { cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
 
-    const sameKey = await runWebFetch(
+    const sameKey = await fetchText(
       registry,
       cache,
       command({ maxChars: 500, timeoutSeconds: 45, offset: 5 }),
       localDeps,
     );
-    const upperAuto = await runWebFetch(registry, cache, command({ provider: 'AUTO', offset: 5 }), localDeps);
+    const upperAuto = await fetchText(registry, cache, command({ provider: 'AUTO', offset: 5 }), localDeps);
     expect(sameKey).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(upperAuto).toBe(sameKey);
     expect(local.fetch).toHaveBeenCalledOnce();
 
-    await runWebFetch(registry, cache, command({ format: 'text', offset: 5 }), localDeps);
+    await fetchText(registry, cache, command({ format: 'text', offset: 5 }), localDeps);
     expect(local.fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -567,12 +706,12 @@ describe('runWebFetch cache', () => {
     const registry = registryWith(local, tavily);
     const localDeps = { tokens: TOKENS, fetch: fakeFetch(), now: () => 0 };
 
-    await runWebFetch(registry, cache, command(), localDeps);
-    const tavilyFetch = await runWebFetch(registry, cache, command({ provider: 'tavily', offset: 5 }), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
+    const tavilyFetch = await fetchText(registry, cache, command({ provider: 'tavily', offset: 5 }), localDeps);
     expect(tavilyFetch).toBe(`Fetched ${ANSWER_URL} (tavily).\n\n${SLICE_CONTENT.slice(5)}`);
     expect(tavily.fetch).toHaveBeenCalledOnce();
 
-    const upperTavily = await runWebFetch(registry, cache, command({ provider: 'TAVILY', offset: 5 }), localDeps);
+    const upperTavily = await fetchText(registry, cache, command({ provider: 'TAVILY', offset: 5 }), localDeps);
     expect(upperTavily).toBe(tavilyFetch);
     expect(tavily.fetch).toHaveBeenCalledOnce();
   });
@@ -584,20 +723,20 @@ describe('runWebFetch cache', () => {
       return page(ANSWER_URL, SLICE_CONTENT);
     };
     const { cache, local, registry, localDeps } = cacheCase(fetch);
-    await runWebFetch(registry, cache, command({ provider: 'local' }), localDeps);
+    await fetchText(registry, cache, command({ provider: 'local' }), localDeps);
     fail = true;
 
-    const failed = await runWebFetch(registry, cache, command({ provider: 'local' }), localDeps);
+    const failed = await fetchText(registry, cache, command({ provider: 'local' }), localDeps);
     expect(failed).toBe('Web fetch failed (local): provider failed: plugin broke.');
 
-    const hit = await runWebFetch(registry, cache, command({ provider: 'local', offset: 5 }), localDeps);
+    const hit = await fetchText(registry, cache, command({ provider: 'local', offset: 5 }), localDeps);
     expect(hit).toBe(SLICE_HEADER + SLICE_CONTENT.slice(5));
     expect(local.fetch).toHaveBeenCalledTimes(2);
   });
 
   it('rejects an aborted call before reading a live entry', async () => {
     const { cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
-    await runWebFetch(registry, cache, command(), localDeps);
+    await fetchText(registry, cache, command(), localDeps);
     const controller = new AbortController();
     const abortError = new Error('cancelled before the slice');
     controller.abort(abortError);
@@ -628,12 +767,25 @@ describe('runWebFetch cache', () => {
       now: () => 0,
     })).rejects.toBe(abortError);
 
-    await runWebFetch(registry, cache, command({ offset: 5 }), {
+    await fetchText(registry, cache, command({ offset: 5 }), {
       tokens: TOKENS,
       fetch: fakeFetch(),
       now: () => 0,
     });
     expect(local.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('returns an ok outcome for a live cache entry', async () => {
+    const { cache, local, registry, localDeps } = cacheCase(async () => page(ANSWER_URL, SLICE_CONTENT));
+    await runWebFetch(registry, cache, command(), localDeps);
+
+    const outcome = await runWebFetch(registry, cache, command({ offset: 5 }), localDeps);
+
+    expect(outcome).toStrictEqual({
+      kind: 'ok',
+      text: SLICE_HEADER + SLICE_CONTENT.slice(5),
+    });
+    expect(local.fetch).toHaveBeenCalledOnce();
   });
 
   it('uses Date.now when no clock is injected', async () => {
@@ -642,9 +794,9 @@ describe('runWebFetch cache', () => {
     const registry = registryWith(local);
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(0);
     try {
-      await runWebFetch(registry, cache, command(), { tokens: TOKENS, fetch: fakeFetch() });
+      await fetchText(registry, cache, command(), { tokens: TOKENS, fetch: fakeFetch() });
       nowSpy.mockReturnValue(15 * 60_000);
-      await runWebFetch(registry, cache, command({ offset: 5 }), { tokens: TOKENS, fetch: fakeFetch() });
+      await fetchText(registry, cache, command({ offset: 5 }), { tokens: TOKENS, fetch: fakeFetch() });
       expect(local.fetch).toHaveBeenCalledTimes(2);
     } finally {
       nowSpy.mockRestore();
