@@ -264,6 +264,30 @@ describe('check-diff quiet reporting', () => {
       expect(readFileSync(logFrom(line), 'utf8')).toContain('before interrupt');
     }
   });
+
+  it('exits 130 with a full quiet report when the runner is interrupted', async () => {
+    repo = controlledRepo(BLOCKING);
+    const started = start(repo, ['--quiet', '--seq'], shimEnv(repo));
+    try {
+      await waitFor(() => existsSync(path.join(repo, 'lint-started')), started.child);
+      started.child.kill('SIGINT');
+      writeFileSync(path.join(repo, 'release'), 'go');
+      const result = await started.done;
+      expect(result.status).toBe(130);
+      const lines = statusLines(result);
+      expect(lines).toHaveLength(6);
+      expect(lines[0]).toBe('check:diff: running lint, tsc, test:server');
+      expect(lines[1]).toBe('');
+      expect(lines[2]).toMatch(/^lint ✗ \(\d+ms\) exit 1 · log: /);
+      expect(lines[3]).toBe('tsc - skipped');
+      expect(lines[4]).toBe('test:server - skipped');
+      expect(lines[5]).toMatch(/^total: \d+ms$/);
+      expect(readFileSync(logFrom(lines[2]), 'utf8')).toContain(DIAGNOSTIC);
+    } finally {
+      writeFileSync(path.join(repo, 'release'), 'go');
+      await started.done;
+    }
+  });
 });
 
 describe('check-diff quiet status lines', () => {
