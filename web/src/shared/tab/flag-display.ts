@@ -4,8 +4,9 @@ import { workspacedIcon, autoPermitIcon, autoResumeIcon, browserIcon, mcpIcon, m
 // `className` marks a flag drawn differently from the row's own: `tab-flag--active` highlights green
 // a workspace that has landed, an auto-approve that has cleared a prompt (`autoApproved`), an
 // auto-resume waiting to be typed in (`autoResuming`), and a browser running behind the tab's
-// endpoint (`browserInUse`), and a harness launched with memory (`memory`, lit for the tab's whole
-// life); `provisioning` spins its icon in the
+// endpoint (`browserInUse`); `memory` lights the green brain for a ready local store or a harness with
+// no retained local id. The server also projects `memoryAbsent` while a local store is missing, which
+// has no display entry here yet. `provisioning` spins its icon in the
 // workspace flag's place while the tab's workspace is still being cloned.
 // Auto-resume draws its own glyph rather than auto-approve's bolt: the two can sit in one metadata
 // row at once, and two identical icons with different tooltips read as one flag seen twice.

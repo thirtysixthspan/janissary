@@ -444,8 +444,9 @@ export type Tab = {
   // Whether this harness tab was launched with MCP config. Harness-only; set once at spawn time
   // from the effective decision, and kept so the metadata row can report it.
   mcp?: boolean;
-  // Whether this harness tab was launched with a memory store id. Harness-only; the launch decision,
-  // set once at spawn time and never the id itself.
+  // Whether this harness tab was launched with memory. Harness-only; the launch decision, set once at
+  // spawn time and never the id itself. The id lives beside it in `memoryStoreId`, and `memoryReady`
+  // records when a local store has published readiness.
   memory?: boolean;
   memoryStoreId?: string;
   memoryReady?: boolean;

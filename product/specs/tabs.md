@@ -219,10 +219,14 @@ for a local tab and a remote one alike. A remote reconnect does not change eithe
 connection plug reports the reconnect, and the flag keeps reporting the launch and first use. A tab
 not launched with MCP config shows no MCP flag at all.
 
-The memory flag has one state. A harness tab launched with memory shows the green brain with the
-"Memory" tooltip right after the MCP flag from the moment it opens, and it stays for the rest of the
-tab's life. It is a picture, not a button, and no memory call changes it or the MCP flag. A tab not
-launched with memory shows no memory flag at all. A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the launch decision. The far host keeps the store, and the flag does not change when the link goes down.
+The memory flag has two states. A harness tab launched with memory shows the green brain with the
+"Memory" tooltip right after the MCP flag when its local store is ready, or from the moment it opens
+when the tab has no retained local id; it then stays for the tab's whole life. A local store whose
+file has not been created or has gone away is projected as absent, and the row shows no Memory icon
+until a memory action publishes the store's readiness. The ready state is projected as `memory` and
+the absent one as `memoryAbsent`; the store id is never on the wire. It is a picture, not a button,
+and no memory action changes the MCP flag. A tab not launched with memory shows no memory flag at all.
+A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the launch decision. The far host keeps the store, and the flag does not change when the link goes down.
 
 A remote harness tab rebuilt by attaching from the Sessions tab reports the far harness's own
 launch: it shows the MCP flag when that harness was launched with MCP config and no flag when it was
