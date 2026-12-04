@@ -344,6 +344,13 @@ describe('RemoteManager shared channels', () => {
 
   // What the metadata row's attach control is offered from. Read off the channel rather than
   // marked onto the tab, so it cannot report a recovery that has already finished.
+  it('reports a remote channel as connected only while its transport is live', () => {
+    const h = managerHarness(true);
+    expect(h.remote.connectedOf('creator')).toBe(true);
+    h.transport()?.onExit();
+    expect(h.remote.connectedOf('creator')).toBe(false);
+  });
+
   it('reports a channel mid-backoff as reconnecting and a healthy one as not', () => {
     vi.useFakeTimers();
     const h = managerHarness(true, '12345678-1234-1234-1234-123456789abc');

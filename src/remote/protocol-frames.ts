@@ -352,6 +352,7 @@ export type RemoteProcessState = {
   autoResume?: boolean;
   mcp?: boolean;
   memory?: boolean;
+  store?: string;
   agentName?: string;
   shell?: { nonce: string };
   offline?: boolean;

@@ -1111,6 +1111,21 @@ describe('session-state frames', () => {
     expect(Object.hasOwn((decoded as typeof frame).processes[0], 'memory')).toBe(true);
   });
 
+  it('round-trips the far-minted store id alongside the memory launch decision', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', mcp: true, memory: true, store: 'store-1' }],
+    } as const;
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
+  it('refuses a process whose store id is not a nonempty string', () => {
+    expect(roundTrip({
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', store: 42 }],
+    })).toMatchObject({ error: expect.stringContaining('Malformed remote frame') });
+  });
+
   it('decodes a process without memory with no memory key', () => {
     const decoded = roundTrip({
       type: 'session-state-result',

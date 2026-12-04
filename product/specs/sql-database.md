@@ -56,11 +56,17 @@ at all, it reports `No databases. Create one with: db sqlite create <name>`.
 
 The file navigator's **Open** and **Edit** entries open the same SQL tab. **Open with** offers **Open as sql**. **Open in SQL tab** appears for a single local SQLite file or a selection consisting entirely of those files. It opens the eligible files in selection order. The SQL browser requires a local database file. When opening one from a remote tree, the notification reads `Open a local copy to browse a remote SQLite database.`
 
+The Memory icon of a harness with a ready store opens that store in the same SQL tab, focused by its store id (without the `.sqlite` suffix) for a local harness, or by the harness's session and process and the store id for a remote one. Opening the same remote store from the same harness focuses its one tab and keeps its view. A remote tab reads and writes the live database on the harness host; it never stages a local copy.
+
 One tab per opened database, titled after it, so two databases can be browsed side by side and
 `sql database notes` twice focuses the tab already open rather than opening a second one. Reopening
 keeps that tab's filters, search term, hidden columns, order, page, and exports, and reads nothing
 again. A tab that was closed starts over: opening its database again reads the schema afresh, and
 nothing from the closed tab comes back.
+
+### Remote memory store tabs
+
+The SQL tab opened from a remote harness's Memory icon rides that harness's channel. It is keyed by the session and process that own the store, titled with the bare store id, and shows the ordinary grid, pager, console, and export surfaces against the live database on the harness host. No local file is opened. The tab closes when the harness detaches, its channel is lost, its process ends, or either tab closes; reopening after reattach makes a fresh tab. A request's answer settles once, late replies are discarded, and a write whose result was lost stays uncertain until the user reads it again.
 
 ### What the tab shows
 

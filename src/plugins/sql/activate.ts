@@ -13,6 +13,7 @@ import { openDatabase } from './open-tab.js';
 import { isValidDatabaseName } from './shared-intents.js';
 import { fold, registerExports } from './fold.js';
 import { intentsFor } from './intents.js';
+import { openMemorySibling } from './open-sibling.js';
 
 // `sql file <path>` and `sql database <name>` open one database's tab; bare `sql` reopens the last
 // one. Every tab lands in the centre — no form docks — and an unrecognized argument is a usage error.
@@ -32,6 +33,7 @@ export function activate(): TabPluginActivation {
   };
   return {
     isPayload: isSqlPayload,
+    openSibling: (capabilities) => { openMemorySibling(capabilities, tabs); },
     command: (argument, capabilities) => {
       return runCommand(argument, capabilities, tabs);
     },

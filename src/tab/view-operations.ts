@@ -39,6 +39,7 @@ export function buildManagedTabView(
     pendingQuestion: managers.questions.pendingFor(tab.label),
     workspaceOf: (label) => managers.remote.workspaceOf(label),
     reconnectingOf: (label) => managers.remote.reconnectingOf(label),
+    remoteConnectedOf: (label) => managers.remote.connectedOf(label),
     workspaceProvisioning: (dir) => managers.workspace.provisioning(dir),
     declarationOf: (pluginId) => managers.plugins.declarations.find((declaration) => declaration.id === pluginId),
   });

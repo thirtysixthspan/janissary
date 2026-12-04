@@ -29,7 +29,7 @@ export function reread(payload: SqlPayload): SqlChange {
  * so no intent can send a request the tab has not yet recorded as outstanding.
  */
 export function apply(change: SqlChange, capabilities: TabPluginServerCapabilities, tabs: SqlTabs): null {
-  const key = instanceKeyFor(change.payload.database);
+  const key = tabs.keyFor(change.payload.database) ?? instanceKeyFor(change.payload.database);
   if (change.request) {
     dispatch(key, change.payload, change.request, capabilities, tabs, (payload) => {
       capabilities.updateTab(key, () => ({ payload }));
@@ -132,5 +132,10 @@ export function dispatch(
   const waiting: SqlPayload = { ...payload, pending: request.pending };
   tabs.write(key, waiting);
   publish(waiting);
-  capabilities.topicAction(request.action);
+  const remote = tabs.remoteFor(key);
+  const action: TabPluginTopicAction = remote === undefined ? request.action : {
+    ...(request.action as Extract<TabPluginTopicAction, { topic: 'databases' }>),
+    remote: { session: remote.session, process: remote.process, request: request.pending.id },
+  };
+  capabilities.topicAction(action);
 }

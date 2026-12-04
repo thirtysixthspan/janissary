@@ -7,7 +7,7 @@ import { workspacedIcon, autoPermitIcon, autoResumeIcon, browserIcon, mcpIcon, m
 // endpoint (`browserInUse`); `memory` lights the green brain for a ready local store or a harness with
 // no retained local id. `memoryOpen` is the lit button that opens a local store; the server projects
 // `memoryAbsent` for the muted, inert absent state, while the client reserves the muted, inert
-// `memoryDisconnected` display for a disconnected store, though no server emits that state yet. `provisioning` spins its icon in the
+// `memoryDisconnected` display for a disconnected store, which a remote harness projects while detached. `provisioning` spins its icon in the
 // workspace flag's place while the tab's workspace is still being cloned.
 // Auto-resume draws its own glyph rather than auto-approve's bolt: the two can sit in one metadata
 // row at once, and two identical icons with different tooltips read as one flag seen twice.

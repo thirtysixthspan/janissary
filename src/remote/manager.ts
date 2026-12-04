@@ -10,6 +10,7 @@ import { detachRemoteEntry, dropTerminatedSessionRecord, dropRemoteLabels, emitS
 import type { RemoteResume } from './resume.js';
 import { remoteChannelClosed } from './manager-closed.js';
 import { createRemoteEntry } from './entry-factory.js';
+import { RemoteMemoryTabs } from './memory-tabs.js';
 
 // What the tab that owns a channel needs to hear back: its workspace clone is ready (or failed),
 // and its channel has gone away.
@@ -36,12 +37,15 @@ export type RemoteLaunchHandlers = {
 export class RemoteManager {
   private entries = new Map<string, Entry>();
   private runEntries = new Set<Entry>();
+  private readonly memoryTabs: RemoteMemoryTabs;
   private resume = messageBus.on('system', 'resumed', () => {
     const entries = new Set(this.entries.values());
     for (const entry of entries) resumeRemote(entry);
   });
 
-  constructor(private managers: Managers) {}
+  constructor(private managers: Managers) {
+    this.memoryTabs = new RemoteMemoryTabs(managers);
+  }
 
   // Create a channel for `label` and start provisioning its remote workspace as soon as the handshake
   // lands. The tab is expected to already exist as a placeholder attached to the returned channel's
@@ -101,6 +105,14 @@ export class RemoteManager {
   // showing a recovery that has already finished.
   reconnectingOf(label: string): boolean { return this.entries.get(label)?.attach.active ?? false; }
 
+  // A remote harness's memory flag is usable only while this side still holds a live channel to the
+  // host that owns the store. A detached label has no entry; a lost transport leaves one whose attach
+  // is recovering; a channel that has not handshaken cannot answer an open.
+  connectedOf(label: string): boolean {
+    const entry = this.entries.get(label);
+    return entry !== undefined && !entry.closed && !entry.attach.active && entry.channel.attached;
+  }
+
   // The tab's local transcript source: what the remote's own `createTranscriptSource` pushes into.
   transcriptSource(label: string): RemoteTranscriptSource | undefined { return this.entries.get(label)?.transcript; }
 
@@ -147,6 +159,7 @@ export class RemoteManager {
   close(label: string): boolean {
     const entry = this.entries.get(label);
     if (!entry) return false;
+    this.memoryTabs.channelEnded(entry);
     const handlers = terminateRemoteEntry(this.managers, entry, false);
     dropRemoteLabels(this.entries, entry);
     for (const handler of handlers) handler.onClosed();
@@ -160,6 +173,7 @@ export class RemoteManager {
   detach(label: string): boolean {
     const entry = this.entries.get(label);
     if (!entry || !detachRemoteEntry(entry)) return false;
+    this.memoryTabs.channelEnded(entry);
     dropRemoteLabels(this.entries, entry);
     this.sessionsChanged();
     return true;
@@ -182,6 +196,7 @@ export class RemoteManager {
   release(label: string): boolean {
     const entry = this.entries.get(label);
     if (!entry) return false;
+    this.memoryTabs.tabReleased(label, entry);
     this.entries.delete(label);
     entry.labels.delete(label);
     entry.handlers.delete(label);
@@ -215,8 +230,12 @@ export class RemoteManager {
     };
   }
 
+  processExited(session: string, process: string): void { this.memoryTabs.processExited(session, process); }
+
   private channelClosed(entry: Entry, ending = false): void {
+    this.memoryTabs.channelEnded(entry);
     remoteChannelClosed(this.managers, this.entries, entry, ending);
+    messageBus.emit('state', { type: 'dirty' });
     this.sessionsChanged();
   }
 

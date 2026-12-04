@@ -47,6 +47,17 @@ describe('RemoteSqlRequests', () => {
     await expect(first).resolves.toEqual({ error: 'refused' });
   });
 
+  it('leaves a lost write result uncertain instead of replaying it', async () => {
+    const tracker = new RemoteSqlRequests();
+    const { frames, send } = sendFixture();
+    const write = tracker.request({ ...TARGET, request: 'q1' }, 'store', { action: 'run', sql: 'UPDATE t', returnsRows: false }, send);
+
+    tracker.settleAll();
+    expect(tracker.resolve({ type: 'sql-reply', id: 'r1', request: 'q1', error: 'write result lost' })).toBe(false);
+    await expect(write).resolves.toEqual({ error: 'Remote connection lost.' });
+    expect(frames).toHaveLength(1);
+  });
+
   it('mints a request id when the caller does not supply one', () => {
     const tracker = new RemoteSqlRequests();
     const { frames, send } = sendFixture();

@@ -450,6 +450,10 @@ export type Tab = {
   memory?: boolean;
   memoryStoreId?: string;
   memoryReady?: boolean;
+  // Server-only: the far process this plugin tab's SQL requests belong to. Set when the tab joins the
+  // source harness's channel, cleared when that join is released, so the close-and-release routine
+  // can find the owned tab without a label-keyed map on a manager.
+  memorySqlSource?: { session: string; process: string; key: string };
   // Set when new transcript content arrives on this tab while it is NOT the active tab; cleared
   // when the tab is activated. Drives the unread badge in the tab strip. In-memory only (like
   // scrollOffset).

@@ -39,7 +39,7 @@ export function harnessTabIntents(
   transcriptMethod: TranscriptMethod,
   recording?: string,
   workspaced?: boolean,
-  localMemory?: boolean,
+  memory?: boolean,
 ): AgentTabIntents {
   return {
     onOpenFileNavigator: () => client.send({ method: 'openFileNavigatorFor', params: { label } }),
@@ -52,7 +52,7 @@ export function harnessTabIntents(
     ...(recording !== undefined && {
       onOpenRecording: () => client.send({ method: 'openRecordingFor', params: { label } }),
     }),
-    ...(localMemory && {
+    ...(memory && {
       onOpenMemory: () => client.send({ method: 'openMemoryFor', params: { label } }),
     }),
   };

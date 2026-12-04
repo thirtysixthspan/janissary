@@ -60,6 +60,14 @@ export function instanceKeyFor(database: string): string {
   return `sqlite:${database}`;
 }
 
+export type SqlRemoteTarget = { session: string; process: string; store: string };
+
+// A remote tab is keyed by the process that owns the store, never by a local path: two harnesses on
+// one host can name the same store id and still be different live databases.
+export function remoteInstanceKey(session: string, process: string, store: string): string {
+  return `sqlite:remote:${session}:${process}:${store}`;
+}
+
 /**
  * The object worth showing: the selected one while it is still there, else the first table, since a
  * table is the one an object grid can actually browse. This is what turns "opened a database" into
@@ -88,6 +96,8 @@ export function resultFor(data: DatabasesView, id: string, database: string): Da
 export class SqlTabs {
   private readonly payloads = new Map<string, SqlPayload>();
   private readonly paths = new Map<string, Map<string, string>>();
+  private readonly remotes = new Map<string, SqlRemoteTarget>();
+  private readonly remoteKeys = new Map<string, string>();
 
   read(key: string): SqlPayload | undefined {
     return this.payloads.get(key);
@@ -113,6 +123,15 @@ export class SqlTabs {
     return this.paths.get(key)?.get(name);
   }
 
+  rememberRemote(key: string, target: SqlRemoteTarget): void {
+    this.remotes.set(key, target);
+    this.remoteKeys.set(target.store, key);
+  }
+
+  remoteFor(key: string): SqlRemoteTarget | undefined { return this.remotes.get(key); }
+
+  keyFor(database: string): string | undefined { return this.remoteKeys.get(database); }
+
   prune(keys: readonly string[]): void {
     const open = new Set(keys);
     for (const key of this.payloads.keys()) {
@@ -121,10 +140,18 @@ export class SqlTabs {
     for (const key of this.paths.keys()) {
       if (!open.has(key)) this.paths.delete(key);
     }
+    for (const key of this.remotes.keys()) {
+      if (open.has(key)) continue;
+      const target = this.remotes.get(key);
+      if (target) this.remoteKeys.delete(target.store);
+      this.remotes.delete(key);
+    }
   }
 
   dispose(): void {
     this.payloads.clear();
     this.paths.clear();
+    this.remotes.clear();
+    this.remoteKeys.clear();
   }
 }

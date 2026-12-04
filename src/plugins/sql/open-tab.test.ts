@@ -6,6 +6,7 @@ import {
   type TabPluginServerCapabilities,
 } from '../api.js';
 import { openDatabase, UNKNOWN_DATABASE } from './open-tab.js';
+import type { SqlRemoteTarget } from './tabs.js';
 import type { SqlPayload } from './shared.js';
 import { SqlTabs } from './tabs.js';
 
@@ -27,6 +28,8 @@ function fake(databases: DatabasesView['databases'] = REFS) {
       const value = factory();
       opened.push({ key, title: value.title, payload: value.payload as SqlPayload });
     },
+    joinRemoteWorkspace: vi.fn(() => true),
+    closeOwnTab: vi.fn(),
     rejectRequest: (reason: string): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason: unknown): never => { throw new Error(String(reason)); },
   } as unknown as TabPluginServerCapabilities;
@@ -84,6 +87,59 @@ describe('openDatabase with a path', () => {
       'sqlite:/a/shop.sqlite', 'sqlite:/b/shop.sqlite',
     ]);
     expect(fixture.opened.map((entry) => entry.title)).toEqual(['shop', 'shop']);
+  });
+});
+
+describe('openDatabase for a remote memory store', () => {
+  const target: SqlRemoteTarget = { session: 'session-1', process: 'remote-pty', store: 'store-1' };
+
+  it('keys the tab by session and process and titles it with the bare store id', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+
+    expect(fixture.opened[0]?.key).toBe('sqlite:remote:session-1:remote-pty:store-1');
+    expect(fixture.opened[0]?.title).toBe('store-1');
+    expect(fixture.opened[0]?.payload.database).toBe('store-1');
+  });
+
+  it('sends a bound remote target with the schema request', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+
+    expect(fixture.capabilities.topicAction).toHaveBeenCalledWith(expect.objectContaining({
+      topic: 'databases', action: 'schema', database: 'store-1',
+      remote: { session: 'session-1', process: 'remote-pty', request: expect.any(String) },
+    }));
+  });
+
+  it('focuses one tab and keeps its payload for the same session and process', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+    const key = fixture.opened[0]!.key;
+    const kept = { ...fixture.opened.at(-1)!.payload, object: 'kept' };
+    fixture.tabs.write(key, kept);
+
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+
+    expect(fixture.opened.at(-1)?.key).toBe(key);
+    expect(fixture.opened.at(-1)?.payload).toBe(kept);
+  });
+
+  it('keeps two different processes on one host in separate tabs', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, { ...target, process: 'remote-pty-2' }, 'harness');
+
+    expect([...new Set(fixture.opened.map((entry) => entry.key))]).toEqual([
+      'sqlite:remote:session-1:remote-pty:store-1',
+      'sqlite:remote:session-1:remote-pty-2:store-1',
+    ]);
+  });
+
+  it('opens no local path for a remote store', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+    expect(fixture.opened[0]?.payload.databasePath).toBeUndefined();
   });
 });
 

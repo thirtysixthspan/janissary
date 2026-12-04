@@ -52,6 +52,9 @@ export type BuildTabViewContext = {
   // Resolved here rather than marked onto the tab: the channel's recovery state belongs to
   // `RemoteManager`, and a copy of it on the tab is a copy that can outlive the recovery.
   reconnectingOf?: (label: string) => boolean;
+  // The channel that owns a remote store's process. Read at view time, not marked onto the tab, so
+  // a detached transport cannot leave a stale ready flag behind.
+  remoteConnectedOf?: (label: string) => boolean;
   // Whether a local clone into the given directory is still in flight — the only provisioning
   // signal a local `shell --workspace` tab has, since it carries no harness status.
   workspaceProvisioning?: (dir: string) => boolean;
@@ -90,6 +93,7 @@ export function buildTabView(tab: Tab, {
   pendingQuestion,
   workspaceOf,
   reconnectingOf,
+  remoteConnectedOf,
   workspaceProvisioning,
   declarationOf,
 }: BuildTabViewContext): TabView {
@@ -156,7 +160,7 @@ export function buildTabView(tab: Tab, {
     // A remote tab is workspaced too — its clone just lives on the other host, so the flag is
     // derived from either field rather than from `workspaceDir` alone. The provisioning spinner
     // stands in for it until the workspace lands.
-    flags: tabFlags(tab, provisioning),
+    flags: tabFlags(tab, provisioning, remoteConnectedOf),
     // Present only when true, so a healthy tab's target is exactly what it was before the flag.
     remote: tab.remote && {
       ...tab.remote,
@@ -201,7 +205,9 @@ function provisioningFlag(
   return provisioning ? ['provisioning'] : [];
 }
 
-function tabFlags(tab: Tab, provisioning: string[]): string[] {
+function tabFlags(
+  tab: Tab, provisioning: string[], remoteConnectedOf?: (label: string) => boolean,
+): string[] {
   return [
     ...provisioning,
     ...(provisioning.length === 0 && (tab.workspaceDir || tab.remote) ? ['workspaced'] : []),
@@ -209,7 +215,7 @@ function tabFlags(tab: Tab, provisioning: string[]): string[] {
     ...autoResumeFlag(tab),
     ...browserFlag(tab),
     ...mcpFlag(tab),
-    ...memoryFlag(tab),
+    ...memoryFlag(tab, remoteConnectedOf),
   ];
 }
 
@@ -248,8 +254,12 @@ function mcpFlag(tab: Tab): string[] {
 // The metadata row's memory flag. `memory` for a tab with no retained local id and for a ready local
 // store; `memoryAbsent` until a valid memory action publishes readiness for a local store. See the
 // Metadata row in `product/specs/tabs.md`.
-function memoryFlag(tab: Tab): string[] {
+function memoryFlag(tab: Tab, remoteConnectedOf?: (label: string) => boolean): string[] {
   if (!tab.memory) return [];
+  if (tab.remote !== undefined && remoteConnectedOf !== undefined) {
+    if (!remoteConnectedOf(tab.label)) return ['memoryDisconnected'];
+    return tab.memoryReady && tab.memoryStoreId !== undefined ? ['memory'] : ['memoryAbsent'];
+  }
   if (tab.memoryStoreId === undefined) return ['memory'];
   return tab.memoryReady ? ['memory'] : ['memoryAbsent'];
 }

@@ -21,6 +21,7 @@ import type { RemoteLaunchHandlers } from './manager.js';
 import { answerSessionState, handleAttachResult, type RemoteResume } from './resume.js';
 import { createMcpRelay } from './mcp-relay.js';
 import { createRemoteTranscriptSource } from './transcript-source.js';
+import { restoreReadiness, storeReady } from './memory-tabs.js';
 
 export type RemoteEntryFactoryOptions = {
   managers: Managers;
@@ -144,7 +145,11 @@ export function createRemoteEntry({
           entry.handlers.get(label)?.onNameRefused?.(frame);
           break;
         }
-        case 'session-state-result': { answerSessionState(entry, frame.processes); break; }
+        case 'session-state-result': {
+          answerSessionState(entry, frame.processes);
+          restoreReadiness(managers, entry, frame.processes);
+          break;
+        }
         case 'mcp-call': {
           if (channel.allowsMcpCalls()) mcpRelay.handle(frame);
           else channel.send({ type: 'mcp-result', call: frame.call, text: 'MCP is not enabled for this remote session.', isError: true });
@@ -165,9 +170,16 @@ export function createRemoteEntry({
         entry.handlers.get(label)?.onFailed(message);
       },
       onClose: () => channelClosed(entry),
+      onSqlFrame: (frame) => {
+        if (frame.type === 'store-ready') storeReady(managers, entry, frame);
+      },
       onFinalClose: () => mcpRelay.clear(),
       onProcesses: sessionsChanged,
-      onSessionExit: (_id, owner, harness) => {
+      onSessionExit: (id, owner, harness) => {
+        const session = entry.channel.sessionId;
+        if (session !== undefined && managers.remote && typeof managers.remote.processExited === 'function') {
+          managers.remote.processExited(session, id);
+        }
         terminateRemoteProcess(managers, entry, owner ?? label, harness);
         sessionsChanged();
       },

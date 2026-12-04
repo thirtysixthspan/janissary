@@ -416,15 +416,29 @@ describe('HarnessTab', () => {
     expect(container.querySelector('[role="alertdialog"]')).toBeNull();
   });
 
-  it('sends no open-memory intent from a remote harness with a memory flag', () => {
+  it('sends a label-only openMemoryFor intent from the memory flag of a remote harness with a live store', () => {
     const remote: RemoteTargetView = { address: 'devbox', host: 'devbox' };
     const { container, getByRole } = render(
       <HarnessTab harness={makeHarness()} client={mockClient} label="claude" flags={['memory']} remote={remote} />,
     );
     vi.mocked(mockClient.send as ReturnType<typeof vi.fn>).mockClear();
 
+    fireEvent.doubleClick(getByRole('button', { name: 'Open memory store' }));
+
+    expect(mockClient.send).toHaveBeenCalledTimes(1);
+    expect(mockClient.send).toHaveBeenCalledWith({ method: 'openMemoryFor', params: { label: 'claude' } });
+    expect(container.querySelector('.harness-exited')).toBeNull();
+  });
+
+  it.each([['memoryAbsent', 'Memory store has not been created yet.'], ['memoryDisconnected', 'Connect to the harness to open its memory store.']])('sends no open-memory intent from a remote harness whose flag is %s', (flag, label) => {
+    const remote: RemoteTargetView = { address: 'devbox', host: 'devbox' };
+    const { container, getByRole } = render(
+      <HarnessTab harness={makeHarness()} client={mockClient} label="claude" flags={[flag]} remote={remote} />,
+    );
+    vi.mocked(mockClient.send as ReturnType<typeof vi.fn>).mockClear();
+
     expect(container.querySelector('button[aria-label="Open memory store"]')).toBeNull();
-    fireEvent.doubleClick(getByRole('img', { name: 'Memory' }));
+    fireEvent.doubleClick(getByRole('img', { name: label }));
 
     expect(mockClient.send).not.toHaveBeenCalled();
   });

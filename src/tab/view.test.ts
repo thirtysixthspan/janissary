@@ -510,6 +510,21 @@ describe('buildTabView', () => {
       expect(flagsOf(tab)).toEqual(['mcp']);
     });
 
+    it('projects the three remote memory states from the owning channel', () => {
+      const tab = memoryTab();
+      tab.remote = { address: 'devbox', host: 'devbox' };
+      tab.memoryStoreId = 'store-1';
+      tab.memoryReady = true;
+      const flags = (connected: boolean) => buildTabView(tab, {
+        ...defaultContext, remoteConnectedOf: () => connected,
+      }).flags;
+      expect(flags(true)).toEqual(['workspaced', 'mcp', 'memory']);
+      expect(flags(false)).toEqual(['workspaced', 'mcp', 'memoryDisconnected']);
+
+      tab.memoryReady = false;
+      expect(flags(true)).toEqual(['workspaced', 'mcp', 'memoryAbsent']);
+    });
+
     it('never puts the store id or readiness on the wire', () => {
       const tab = memoryTab();
       tab.memoryStoreId = 'store-1';

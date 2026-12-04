@@ -6,7 +6,7 @@ type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
 // their process list from this — the session record the far side writes down, and the answer an
 // attaching local side gets back — so what is stored and what is replayed are the same description
 // of the same thing. A field the frame left out stays out rather than being written as undefined.
-export function spawnFrameState(frame: SpawnFrame): RemoteProcessState {
+export function spawnFrameState(frame: SpawnFrame, store?: string): RemoteProcessState {
   return {
     id: frame.id,
     program: frame.program,
@@ -16,6 +16,7 @@ export function spawnFrameState(frame: SpawnFrame): RemoteProcessState {
     ...(frame.autoResume !== undefined && { autoResume: frame.autoResume }),
     ...(frame.mcp !== undefined && { mcp: frame.mcp }),
     ...(frame.memory !== undefined && { memory: frame.memory }),
+    ...(store !== undefined && { store }),
     ...(frame.agentName !== undefined && { agentName: frame.agentName }),
     ...(frame.shell !== undefined && { shell: frame.shell }),
     ...(frame.offline !== undefined && { offline: frame.offline }),

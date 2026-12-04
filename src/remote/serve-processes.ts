@@ -1,10 +1,9 @@
-import path from 'node:path';
 import { spawnPty } from '../pty.js';
 import { shellStartupEnvironment } from '../shell/zsh-startup/script.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { messageBus } from '../bus.js';
-import { containedAbsolute } from '../path-containment.js';
+
 import type { ScreenCapture } from '../harness/screen.js';
 import { buildHarnessDetection, type HarnessDetection } from './serve-processes-detect.js';
 import { normalizeSpawnFrame, spawnFrameState } from './process-state.js';
@@ -17,6 +16,8 @@ import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import { disposeProcessResources } from './serve-processes-dispose.js';
 import { releaseSqlStore } from './serve-sql.js';
+import { reportFarStoreReady } from './serve-store-ready.js';
+import { processShellCwd } from './serve-processes-cwd.js';
 
 // The remote server's process table. Every remote harness tab, every remote tab's persistent
 // shell, every PTY takeover, and every inline terminal card is one entry here — there is no second
@@ -54,13 +55,16 @@ export class RemoteProcesses {
   private mcp?: FarSideMcp;
   private disconnectedAt?: number;
   private pending = new PendingSpawns();
+  private unsubscribeStoreReady: () => void;
 
   constructor(
     private send: (frame: ServerFrame) => void,
     private workspaceDir: string,
     private label: string,
     private tokens: ProjectTokens = {},
-  ) {}
+  ) {
+    this.unsubscribeStoreReady = reportFarStoreReady(() => this.states(), send);
+  }
 
   spawn(frame: SpawnFrame): Promise<void> | undefined {
     frame = normalizeSpawnFrame(frame);
@@ -104,7 +108,7 @@ export class RemoteProcesses {
   // One entry per process still running, in spawn order. An exited process has already been removed
   // by `finish`, so an empty list means the workspace is holding nothing.
   states(): RemoteProcessState[] {
-    return [...this.entries.values()].map(({ frame }) => spawnFrameState(frame));
+    return [...this.entries.values()].map(({ frame, store }) => spawnFrameState(frame, store));
   }
 
   storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
@@ -162,11 +166,12 @@ export class RemoteProcesses {
     this.mcp?.dispose();
     this.mcp = undefined;
     this.zshStartup.dispose();
+    this.unsubscribeStoreReady();
   }
 
   private spawnPty(frame: SpawnFrame, mcp?: McpLaunch): ProcessResources {
     const shell = frame.shell;
-    const cwd = shell === undefined ? this.workspaceDir : this.shellCwd(frame.cwd);
+    const cwd = shell === undefined ? this.workspaceDir : processShellCwd(this.workspaceDir, frame.cwd);
     // The remote builds its own copy of the harness environment, browser and MCP endpoint included:
     // both name ports and mints tokens on this host, so neither could have been computed on the other
     // side and shipped over. `spawn` awaits the endpoint bind first, so the URL placed here is one
@@ -244,11 +249,6 @@ export class RemoteProcesses {
       );
     }
     return resources;
-  }
-
-  private shellCwd(requested: string | undefined): string {
-    const cwd = path.resolve(this.workspaceDir, requested ?? '.');
-    return containedAbsolute(this.workspaceDir, cwd) ? cwd : this.workspaceDir;
   }
 
   private finish(id: string, exitCode: number): void {

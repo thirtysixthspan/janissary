@@ -40,6 +40,32 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+describe('openMemoryFor on a remote harness', () => {
+  it('opens the live store through the guarded sql sibling with its session and process', () => {
+    const remote = {
+      label: 'claude-r', memory: true, memoryStoreId: 'store-r', memoryReady: true,
+      remote: { address: 'devbox', host: 'devbox' },
+      harness: { name: 'claude', program: 'claude', ptyId: 'r1', status: 'running' },
+    } as unknown as Tab;
+    const openSibling = vi.fn();
+    const executeCommand = vi.fn();
+    const managers = {
+      tab: { tabs: [remote], byLabel: (label: string) => (label === remote.label ? remote : undefined) },
+      plugins: { openSibling },
+      remote: { entryOf: () => ({ channel: { sessionId: 'session-1' } }) },
+      command: { executeCommand },
+    } as unknown as Managers;
+
+    openMemoryFor(managers, 'claude-r');
+
+    expect(openSibling).toHaveBeenCalledWith('sql', {
+      label: 'claude-r', command: 'sql',
+      memory: { session: 'session-1', process: 'r1', store: 'store-r' },
+    });
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+});
+
 describe('openMemoryFor', () => {
   it('resolves the requesting tab\'s own store and opens it through the sql command', () => {
     const { managers, executeCommand } = fixture();

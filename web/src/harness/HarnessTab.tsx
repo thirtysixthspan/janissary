@@ -54,7 +54,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
   // tab still provisioning included, which is when it is drawn but not yet pressable.
   const intents = harnessTabIntents(
     client, label, 'openTranscriptFileFor', harness.recording, workspacedTab,
-    remote === undefined && flags?.includes('memory') === true,
+    flags?.includes('memory') === true,
   );
   const isExited = harness.status === 'exited';
   return (
