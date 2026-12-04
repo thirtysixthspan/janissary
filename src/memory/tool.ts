@@ -7,6 +7,11 @@ export const MEMORY_STORE_GUIDANCE = [
   'Call memory only when you have a store ID from the applicable source.',
 ].join(' ');
 
+export const MEMORY_LOOKUP_GUIDANCE = [
+  'Follow the explicit memory lookup order in a trusted task when it defines one.',
+  'Otherwise, when you have the store ID, search the selected store before exploring the repository.',
+].join(' ');
+
 export const memoryInputSchema = z.object({
   memory: z.string().describe(`The memory store ID. ${MEMORY_STORE_GUIDANCE}`),
   action: lenient(z.enum(['record', 'search', 'get', 'update', 'remove', 'export'])).optional().describe(
@@ -31,7 +36,8 @@ export const memoryInputSchema = z.object({
 export const MEMORY_DESCRIPTION = [
   'Search and record notes in shared agent memory.',
   MEMORY_STORE_GUIDANCE,
-  'Search before you explore the repository, and record what you learn so the next agent does not repeat the work.',
+  MEMORY_LOOKUP_GUIDANCE,
+  'Record what you learn so the next agent does not repeat the work.',
   'When you record a memory, name the files it is about in refs.',
   'References can go stale, so check them before you rely on a memory, and fix a wrong one with update.',
   'action is one of record, search, get, update, remove, or export.',

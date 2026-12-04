@@ -11,8 +11,8 @@ Seed shared agent memory with a compact index of the repository facts a plan dep
 
 ## Resolve the plan and store
 
-1. Resolve the supplied path in the current checkout. Require a readable plan file inside the checkout and use its canonical project-relative path, without a leading `./`, throughout the map. If the path is missing, invalid, or unreadable, report the concrete reason before writing anything.
-2. Require the selected store ID to be a lowercase UUID. Call `memory` with that ID, `action: export`, and `query: '"feature-map"'` (the value includes the double quotes). Read the full returned records and refs once. A valid `[]` allows a fresh store to be seeded. A missing tool, refusal, failed read, or unusable export blocks the run before any write. See [Export action](../../../product/specs/agent-memory.md#export-action).
+1. Validate the plan before making any memory calls for this task. Resolve the supplied path in the current checkout. Require a readable plan file inside the checkout and use its canonical project-relative path, without a leading `./`, throughout the map. If the path is missing, invalid, or unreadable, stop and report the concrete reason.
+2. Require the selected store ID to be a lowercase UUID. Make the first memory call a read-only export with that ID, `action: export`, and `query: '"feature-map"'` (the value includes the double quotes). Read the full returned records and refs once. A valid `[]` lets the run proceed and leaves a fresh store absent until the first `record` call. A missing tool, refusal, failed read, or unusable export blocks the run before any write. See [Export action](../../../product/specs/agent-memory.md#export-action).
 
 ## Verify the facts
 

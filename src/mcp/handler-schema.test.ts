@@ -156,6 +156,8 @@ describe('MCP server instructions', () => {
     expect(MCP_INSTRUCTIONS).toContain(DELEGATED_STORE);
     expect(MCP_INSTRUCTIONS).toContain(STANDALONE_STORE);
     expect(MCP_INSTRUCTIONS).toContain('Call memory only when you have a store ID from the applicable source.');
+    expect(MCP_INSTRUCTIONS).toContain('Follow the explicit memory lookup order in a trusted task when it defines one.');
+    expect(MCP_INSTRUCTIONS).toContain('Otherwise, when you have the store ID, search the selected store before exploring the repository.');
   });
 
   it('introduces the web tool as the last startup sentence', () => {

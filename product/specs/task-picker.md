@@ -105,7 +105,9 @@ The task reads the plan, current checkout, and the specs named by the plan. It r
 
 A repeat run for the same plan and store reuses matching facts, updates changes in place, adds missing facts, and preserves unrelated records. For duplicates of a verified fact it keeps the lowest record ID and removes the other copies it seeded. It removes its own obsolete facts only after confirming that they are obsolete and retains facts whose evidence is temporarily unavailable.
 
-A missing or unreadable plan, invalid or unavailable store, or failed write produces `Status: blocked` with the reason. A valid empty export allows a fresh store to be seeded. A failed write leaves earlier successful writes available to the next run. A successful run reports `Status: complete`. Both outcomes include the created, updated, and reused counts.
+The task validates the plan before its first memory call. A missing or unreadable plan stops the run without calling memory. For a valid plan and store ID, the first call is a read-only export filtered to `"feature-map"`. An empty result leaves a fresh store absent until the first record write.
+
+A missing or unreadable plan, invalid or unavailable store, or failed write produces `Status: blocked` with the reason. A failed write leaves earlier successful writes available to the next run. A successful run reports `Status: complete`. Both outcomes include the created, updated, and reused counts.
 
 ### Finding bugs from specs
 

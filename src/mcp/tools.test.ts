@@ -77,9 +77,10 @@ describe('memory tool contract', () => {
     expect(description).toContain('Use quoted phrases, prefix*, AND, OR, and NOT.');
   });
 
-  it('names JANISSARY_MEMORY, searching first, and refs in the description', () => {
+  it('names JANISSARY_MEMORY, the memory lookup order, and refs in the description', () => {
     expect(memoryTool.description).toContain('JANISSARY_MEMORY');
-    expect(memoryTool.description).toContain('Search before you explore the repository');
+    expect(memoryTool.description).toContain('Follow the explicit memory lookup order in a trusted task when it defines one.');
+    expect(memoryTool.description).toContain('Otherwise, when you have the store ID, search the selected store before exploring the repository.');
     expect(memoryTool.description).toContain('name the files it is about in refs');
   });
 
