@@ -97,7 +97,6 @@ export class SqlTabs {
   private readonly payloads = new Map<string, SqlPayload>();
   private readonly paths = new Map<string, Map<string, string>>();
   private readonly remotes = new Map<string, SqlRemoteTarget>();
-  private readonly remoteKeys = new Set<string>();
 
   read(key: string): SqlPayload | undefined {
     return this.payloads.get(key);
@@ -125,7 +124,6 @@ export class SqlTabs {
 
   rememberRemote(key: string, target: SqlRemoteTarget): void {
     this.remotes.set(key, target);
-    this.remoteKeys.add(key);
   }
 
   remoteFor(key: string): SqlRemoteTarget | undefined { return this.remotes.get(key); }
@@ -140,7 +138,6 @@ export class SqlTabs {
     }
     for (const key of this.remotes.keys()) {
       if (open.has(key)) continue;
-      this.remoteKeys.delete(key);
       this.remotes.delete(key);
     }
   }
@@ -149,6 +146,5 @@ export class SqlTabs {
     this.payloads.clear();
     this.paths.clear();
     this.remotes.clear();
-    this.remoteKeys.clear();
   }
 }
