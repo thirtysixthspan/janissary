@@ -5,6 +5,7 @@ import { makeTab } from '../tab/index.js';
 import type { Managers } from '../managers.js';
 import type { Sinks } from './types.js';
 import { getClientLayout, setClientLayout } from '../client-layout.js';
+import type { TabView } from '../protocol.js';
 
 afterEach(() => messageBus.clear());
 
@@ -150,12 +151,14 @@ describe('the bus subscriptions the controller projects onto clients', () => {
       },
       systemShell: { handlePtyExit: vi.fn() },
     } as unknown as Managers;
+    const tabView = vi.fn(() => ({ label: 'work' } as TabView));
     const sinks = {
       emitState: vi.fn(),
+      sendTabView: vi.fn(),
       sendPty: vi.fn(),
       sendPtyExit: vi.fn(),
     } as unknown as Sinks & Record<string, ReturnType<typeof vi.fn>>;
-    wireControllerEvents(managers, sinks);
+    wireControllerEvents(managers, sinks, tabView);
     return { matching, plain, sinks };
   }
 
@@ -192,5 +195,6 @@ describe('the bus subscriptions the controller projects onto clients', () => {
 
     expect(sinks.emitState).toHaveBeenCalledOnce();
     expect(sinks.emitState).toHaveBeenCalledWith();
+    expect(sinks.sendTabView).not.toHaveBeenCalled();
   });
 });
