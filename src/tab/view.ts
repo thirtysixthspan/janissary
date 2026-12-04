@@ -245,9 +245,11 @@ function mcpFlag(tab: Tab): string[] {
   return tab.harness?.mcpUsed ? ['mcpInUse'] : ['mcp'];
 }
 
-// The metadata row's memory flag. `memory` for the tab's whole life when it was launched with a
-// memory store id; it reads only `tab.memory`, so it shows from the tab's first build and no memory
-// call changes it. See the Metadata row in `product/specs/tabs.md`.
+// The metadata row's memory flag. `memory` for a tab with no retained local id and for a ready local
+// store; `memoryAbsent` until a valid memory action publishes readiness for a local store. See the
+// Metadata row in `product/specs/tabs.md`.
 function memoryFlag(tab: Tab): string[] {
-  return tab.memory ? ['memory'] : [];
+  if (!tab.memory) return [];
+  if (tab.memoryStoreId === undefined) return ['memory'];
+  return tab.memoryReady ? ['memory'] : ['memoryAbsent'];
 }

@@ -24,6 +24,12 @@ export function wireControllerEvents(
     sinks.sendLayout?.(update);
   });
   messageBus.on('agent', 'run-updated', ({ type: _type, ...update }) => sinks.sendAgentRun?.(update));
+  messageBus.on('memory', 'store-ready', ({ memory }) => {
+    const tab = managers.tab.tabs.find((candidate) => candidate.memoryStoreId === memory);
+    if (!tab) return;
+    tab.memoryReady = true;
+    messageBus.emit('state', { type: 'dirty' });
+  });
   messageBus.on('fileNavigator', 'collect', (event) => sinks.sendCollectTreeState?.({ id: event.id }));
   messageBus.on('notifications', ['toast', 'clear', 'reveal', 'native-notification'], (event) => {
     if (event.type === 'clear') { sinks.sendToastClear?.(); return; }

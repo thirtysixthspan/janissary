@@ -7,7 +7,7 @@ type TabMessage = Extract<ClientMessage, {
     | 'editQueuedCommand' | 'deleteQueuedCommand' | 'moveTab' | 'moveTabToOtherPane'
     | 'reorderTab' | 'reorderTabTo' | 'resetAcp' | 'revealNotifications'
     | 'setDock' | 'openFileNavigatorFor' | 'revealInFileNavigator' | 'fileNavigatorRevealApplied' | 'launchShellFor' | 'openDiffFor'
-    | 'openTranscriptFileFor' | 'openAcpTranscript' | 'openConnectionRecord' | 'openRecordingFor';
+    | 'openTranscriptFileFor' | 'openAcpTranscript' | 'openConnectionRecord' | 'openRecordingFor' | 'openMemoryFor';
 }>;
 
 // The tab-tree RPC cases, split out of the main dispatcher to keep both files focused: these act on
@@ -72,6 +72,8 @@ export function dispatchTabMessage(controller: Controller, message: TabMessage):
     case 'openConnectionRecord': { controller.openConnectionRecord(message.params); break;
     }
     case 'openRecordingFor': { controller.openRecordingFor(message.params.label); break;
+    }
+    case 'openMemoryFor': { controller.openMemoryFor(message.params.label); break;
     }
     default: { return unhandledClientMethod(message);
     }

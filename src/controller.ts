@@ -13,6 +13,7 @@ import { buildStateEvent } from './state/event.js';
 import { openTranscriptFileFor, openAcpTranscript } from './controller/transcript.js';
 import { openConnectionRecord } from './controller/connection-records.js';
 import { openRecordingFor } from './controller/recording.js';
+import { openMemoryFor } from './controller/memory.js';
 import { setClientLayout } from './client-layout.js';
 import { createControllerAdapters, type ControllerMembers } from './controller/create-adapters.js';
 import { refuseDisabledCommand } from './native-commands/dispatch-policy.js';
@@ -94,6 +95,7 @@ export class ControllerCore {
   openAcpTranscript(acpRef: AcpRef): void { openAcpTranscript(this.managers, acpRef); }
   openConnectionRecord(params: OpenConnectionRecordParams): void { openConnectionRecord(this.managers, params); }
   openRecordingFor(label: string): void { openRecordingFor(this.managers, label); }
+  openMemoryFor(label: string): void { openMemoryFor(this.managers, label); }
   reportLayout(layout: { sidebarLeft: number; sidebarRight: number; tabAreaPct: number; splitPct: number }): void {
     setClientLayout(layout);
   }

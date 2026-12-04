@@ -80,7 +80,8 @@ describe('createLocalExecutor', () => {
 
     expect(result).toEqual({ text: '{"id":1}', isError: false });
     expect(tabs[0]?.harness?.mcpUsed).toBeUndefined();
-    expect(emit).not.toHaveBeenCalled();
+    expect(emit).not.toHaveBeenCalledWith('state', expect.anything());
+    expect(emit).toHaveBeenCalledWith('memory', { type: 'store-ready', memory: STORE });
     emit.mockRestore();
   });
 

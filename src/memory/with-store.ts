@@ -1,4 +1,5 @@
 import { errorText } from '../error-text.js';
+import { messageBus } from '../bus.js';
 import { closeMemoryStore, openMemoryStore, runInTransaction, type MemoryStoreHandle } from './store.js';
 
 function closeReportingFailure(handle: MemoryStoreHandle, memory: string): void {
@@ -15,5 +16,6 @@ export function withMemoryStore<T>(memory: string, write: boolean, work: (handle
     return runInTransaction(handle, write, () => work(handle));
   } finally {
     closeReportingFailure(handle, memory);
+    messageBus.emit('memory', { type: 'store-ready', memory });
   }
 }

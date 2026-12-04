@@ -71,6 +71,10 @@ export class HarnessTabSpawn {
     const mcp = launchDecision(options, this.managers.mcp?.localLaunch());
     tab.mcp = mcp.enabled;
     if (mcp.memory) tab.memory = true;
+    if (mcp.memory && !remote && options.resumePtyId === undefined && mcp.launch?.memory !== undefined) {
+      tab.memoryStoreId = mcp.launch.memory;
+      tab.memoryReady = false;
+    }
     // Deliberately left with no `workspaceDir`: a remote tab's clone lives on the other host, and
     // `src/tab/cleanup.ts` reads that field to schedule a recursive delete of the *local* path.
     if (remote) tab.remote = { address: remote.address, host: remote.host };

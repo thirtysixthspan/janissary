@@ -59,6 +59,7 @@ export const CORE_PARAMS: Record<CoreRpcCall['method'], ParamsDecoder> = {
   openDiffFor: (p) => isString(p.label),
   openTranscriptFileFor: (p) => isString(p.label),
   openRecordingFor: (p) => isString(p.label),
+  openMemoryFor: (p) => isString(p.label),
   openAcpTranscript: (p) => isAcpRef(p.acpRef),
   // Exactly one target, and a tab-scoped reference must name the popup-owning tab itself. Monitor
   // scope is snapshot-only and never reaches the record opener.

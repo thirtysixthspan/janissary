@@ -73,6 +73,7 @@ export type CoreRpcCall =
   // flag in a harness, ssh, or shell tab's metadata row. No-ops when the tab has no recording, which
   // is the same thing the flag's disabled state says on screen. `label` is the requesting tab's own.
   | { method: 'openRecordingFor'; params: { label: string } }
+  | { method: 'openMemoryFor'; params: { label: string } }
   // Write the ACP session identified by `acpRef` to a plain-text capture file and open it in a
   // read-only editor tab, triggered by the clipboard button on a connections-panel ACP row. An
   // empty exchange substitutes a `No transcript yet.` placeholder rather than no-opping.

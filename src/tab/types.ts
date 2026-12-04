@@ -447,6 +447,8 @@ export type Tab = {
   // Whether this harness tab was launched with a memory store id. Harness-only; the launch decision,
   // set once at spawn time and never the id itself.
   memory?: boolean;
+  memoryStoreId?: string;
+  memoryReady?: boolean;
   // Set when new transcript content arrives on this tab while it is NOT the active tab; cleared
   // when the tab is activated. Drives the unread badge in the tab strip. In-memory only (like
   // scrollOffset).
