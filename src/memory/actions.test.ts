@@ -1,11 +1,12 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageBus } from '../bus.js';
 import type * as RecordsModule from './records.js';
 import type * as StoreModule from './store.js';
-import { getMemory, recordMemory, removeMemory, runMemoryAction, updateMemory } from './actions.js';
+import { exportMemory, getMemory, recordMemory, removeMemory, runMemoryAction, updateMemory } from './actions.js';
 import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import { splitIdentifiers } from './identifiers.js';
 import { searchMemory } from './search.js';
@@ -53,6 +54,8 @@ vi.mock('./records.js', async (importOriginal) => {
 });
 
 const ID = '3f2a9c1e-7b4d-4e8a-9f10-2c5d6e7f8a9b';
+const MISSING = '7c9e6679-7425-40de-944b-e07fc1f90ae7';
+const REFUSAL_EXAMPLE = 'Example: "exact phrase" OR prefix* AND NOT term';
 const FIRST = '2026-11-30T14:02:11.482Z';
 const LATER = '2026-12-01T09:30:00.000Z';
 
@@ -72,6 +75,16 @@ function update(id: number, fields: { title?: string; content?: string; refs?: s
 
 function remove(id: number) {
   return removeMemory({ memory: ID, action: 'remove', id });
+}
+
+function exported(query: string | undefined, memory = ID) {
+  return exportMemory({ memory, action: 'export', ...(query !== undefined && { query }) });
+}
+
+function rows(query?: string): Record<string, unknown>[] {
+  const result = exported(query);
+  expect(result.isError).toBe(false);
+  return JSON.parse(result.text) as Record<string, unknown>[];
 }
 
 function stored(id: number): Record<string, unknown> {
@@ -302,6 +315,101 @@ describe('a failure while closing the store', () => {
   });
 });
 
+describe('exportMemory', () => {
+  it('answers a whole-store export in ascending id order with the same fields as get', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(FIRST));
+    record('first body', { title: 'First', refs: ['src/a.ts#a'] });
+    record('second body', { title: 'Second' });
+    const result = exported(undefined);
+    expect(result.isError).toBe(false);
+    const records = JSON.parse(result.text) as Record<string, unknown>[];
+    expect(records.map((row) => row.id)).toEqual([1, 2]);
+    for (const [index, row] of records.entries()) {
+      expect(Object.keys(row)).toEqual(['id', 'title', 'content', 'refs', 'created', 'updated']);
+      expect(row).toEqual(JSON.parse(get(index + 1).text));
+    }
+  });
+
+  it('returns one compact array with no envelope or readiness event', () => {
+    record('body');
+    const emit = vi.spyOn(messageBus, 'emit');
+    const result = exported(undefined);
+    expect(result.isError).toBe(false);
+    expect(result.text).toBe(JSON.stringify(JSON.parse(result.text)));
+    expect(result.text.startsWith('[')).toBe(true);
+    expect(result.text.endsWith(']')).toBe(true);
+    expect(result.text).not.toContain('\n');
+    expect(emit).not.toHaveBeenCalledWith('memory', { type: 'store-ready', memory: ID });
+  });
+
+  it('returns [] for an empty store and for a filter with no matches', () => {
+    expect(exported(undefined)).toEqual({ text: '[]', isError: false });
+    record('alpha');
+    expect(exported('zebra')).toEqual({ text: '[]', isError: false });
+  });
+
+  it('ranks a title match above the same word in content', () => {
+    record('word only in content');
+    record('nothing else', { title: 'word' });
+    expect(rows('word').map((row) => row.id)).toEqual([2, 1]);
+  });
+
+  it('breaks equal search ranks by ascending id', () => {
+    for (let n = 0; n < 6; n += 1) record('sameword', { title: 'sameword' });
+    expect(rows('sameword').map((row) => row.id)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+
+  it('returns every match with its full content when there are more than 50', () => {
+    const contents = Array.from({ length: 55 }, (_, n) => `needle ${n} ${'word '.repeat(200)}`);
+    for (const content of contents) record(content);
+    expect(rows('needle').map((row) => row.content as string).toSorted((a, b) => a.localeCompare(b))).toEqual(
+      contents.toSorted((a, b) => a.localeCompare(b)),
+    );
+  });
+
+  it('round-trips 1 MB of mixed content through a filtered export', () => {
+    const content = `needle ${'abc é漢字😀 '.repeat(Math.ceil(1_000_000 / 9)).slice(0, 1_000_000)}`;
+    record(content);
+    const [row] = rows('needle');
+    expect((row?.content as string).length).toBe(content.length);
+    expect(row?.content).toBe(content);
+  });
+
+  it.each([undefined, 'anything'])('returns [] for a missing store with the query %j and creates no file or readiness event', (query) => {
+    const emit = vi.spyOn(messageBus, 'emit');
+    expect(existsSync(memoryStorePath(MISSING))).toBe(false);
+    expect(exported(query, MISSING)).toEqual({ text: '[]', isError: false });
+    expect(existsSync(memoryStorePath(MISSING))).toBe(false);
+    expect(emit).not.toHaveBeenCalledWith('memory', { type: 'store-ready', memory: MISSING });
+  });
+
+  it.each([
+    [' ', 'empty query'],
+    ['"unbalanced', 'unbalanced quote'],
+    [`${'('.repeat(100)}a${')'.repeat(100)}`, 'nested too deeply'],
+  ])('refuses the query %j before opening a store', (query, problem) => {
+    expect(exported(query)).toEqual({
+      text: `Invalid memory search: ${problem}. ${REFUSAL_EXAMPLE}`,
+      isError: true,
+    });
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
+  });
+
+  it('raises the malformed-references error for a corrupt row in either export mode', () => {
+    record('zebra', { refs: ['src/a.ts'] });
+    readStore((database) => database.prepare('UPDATE records SET refs = ? WHERE id = ?').run('not json', 1));
+    expect(() => exported('zebra')).toThrow('A stored record has malformed references.');
+    expect(() => exported(undefined)).toThrow('A stored record has malformed references.');
+  });
+
+  it('propagates a store-open error without returning a partial array', () => {
+    mkdirSync(path.dirname(memoryStorePath(ID)), { recursive: true });
+    writeFileSync(memoryStorePath(ID), 'plain text, not a memory store');
+    expect(() => exported(undefined)).toThrow();
+  });
+});
+
 describe('runMemoryAction', () => {
   const OTHER_ID = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d';
 
@@ -312,6 +420,7 @@ describe('runMemoryAction', () => {
   const requests: Record<MemoryRequest['action'], (memory: string) => MemoryRequest> = {
     record: (memory) => ({ memory, action: 'record', content: 'new content', title: 'New' }),
     search: (memory) => ({ memory, action: 'search', query: 'seeded' }),
+    export: (memory) => ({ memory, action: 'export', query: 'seeded' }),
     get: (memory) => ({ memory, action: 'get', id: 1 }),
     update: (memory) => ({ memory, action: 'update', id: 1, title: 'Renamed' }),
     remove: (memory) => ({ memory, action: 'remove', id: 1 }),
@@ -320,6 +429,7 @@ describe('runMemoryAction', () => {
   const direct = [
     ['record', () => recordMemory({ memory: ID, action: 'record', content: 'new content', title: 'New' })],
     ['search', () => searchMemory({ memory: ID, action: 'search', query: 'seeded' })],
+    ['export', () => exportMemory({ memory: ID, action: 'export', query: 'seeded' })],
     ['get', () => getMemory({ memory: ID, action: 'get', id: 1 })],
     ['update', () => updateMemory({ memory: ID, action: 'update', id: 1, title: 'Renamed' })],
     ['remove', () => removeMemory({ memory: ID, action: 'remove', id: 1 })],
@@ -334,7 +444,7 @@ describe('runMemoryAction', () => {
     expect(runMemoryAction(requests[action](OTHER_ID))).toEqual(expected);
   });
 
-  it.each(['record', 'search', 'get', 'update', 'remove'] as const)(
+  it.each(['record', 'search', 'export', 'get', 'update', 'remove'] as const)(
     'has the entry point refuse a malformed store id for %s before it creates any memory directory or file',
     (action) => {
       expect(() => runMemoryAction(requests[action]('ABC'))).toThrow('Not a memory store id: ABC');
@@ -356,5 +466,11 @@ describe('runMemoryAction', () => {
   it('creates the store on the first search call and returns []', () => {
     expect(runMemoryAction(requests.search(ID))).toEqual({ text: '[]', isError: false });
     expect(existsSync(memoryStorePath(ID))).toBe(true);
+  });
+
+  it('does not create the store on an export call for a well-formed id', () => {
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
+    expect(runMemoryAction(requests.export(ID))).toEqual({ text: '[]', isError: false });
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
   });
 });

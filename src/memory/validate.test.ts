@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateMemoryArgs } from './validate.js';
 
 const STORE = '0f8fad5b-d9cb-469f-a165-70867728950e';
-const ACTION_TEXT = 'action must be "record", "search", "get", "update", or "remove".';
+const ACTION_TEXT = 'action must be "record", "search", "get", "update", or "export".';
 const CONTENT_TEXT = 'content must not be empty.';
 const UPDATE_TEXT = 'update needs title, content, or refs.';
 const LIMIT_TEXT = 'limit must be a whole number from 1 to 50.';
@@ -146,6 +146,17 @@ describe('validateMemoryArgs checked requests', () => {
       query: 'q',
       limit: 5,
     });
+  });
+
+  it('carries an optional export query and no id', () => {
+    expect(call({ action: 'export' })).toEqual({ memory: STORE, action: 'export' });
+    expect('query' in (call({ action: 'export' }) as object)).toBe(false);
+    expect(call({ action: 'export', query: 'q', id: 3, limit: 5, content: 'c' })).toEqual({
+      memory: STORE,
+      action: 'export',
+      query: 'q',
+    });
+    expect(call({ action: 'export', query: ' '.repeat(3) })).toEqual({ memory: STORE, action: 'export', query: ' '.repeat(3) });
   });
 
   it('carries only the id for get and remove', () => {
