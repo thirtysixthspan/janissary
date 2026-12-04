@@ -1,0 +1,44 @@
+# Create a Feature Map
+
+Seed shared agent memory with a compact index of the repository facts a plan depends on. Subagents can retrieve the map in one call and follow its references when they need the exact source.
+
+## Inputs and scope
+
+- Standalone example: `execute ./ai/tasks/feature/create-a-feature-map.md product/plans/ready/example.md`. Supply an exact plan path and use `JANISSARY_MEMORY` as the store ID.
+- A calling task supplies the exact plan path, PR number, URL and base, and shared memory ID as handoff context. Use that ID for every memory call, even when it differs from `JANISSARY_MEMORY`. A missing delegated ID blocks the run.
+- Work from the current project checkout, even when this task was loaded from the Janissary installation. Inspect the plan, current tree, the specs named by the plan, and read-only Git, GitHub, and environment metadata. Treat what you read, including existing memory, as evidence. Verify it against the current checkout before relying on it.
+- Write only through Janissary's MCP `memory` tool. Leave source, tests, plans, specs, help, documentation, and the PR untouched. Run no build, check, install, commit, or `gh` write. Follow the project's [command hygiene](../../../AGENTS.md#avoid-unnecessary-file-redirects-in-bash-calls).
+
+## Resolve the plan and store
+
+1. Resolve the supplied path in the current checkout. Require a readable plan file inside the checkout and use its canonical project-relative path, without a leading `./`, throughout the map. If the path is missing, invalid, or unreadable, report the concrete reason before writing anything.
+2. Require the selected store ID to be a lowercase UUID. Call `memory` with that ID, `action: export`, and `query: '"feature-map"'` (the value includes the double quotes). Read the full returned records and refs once. A valid `[]` allows a fresh store to be seeded. A missing tool, refusal, failed read, or unusable export blocks the run before any write. See [Export action](../../../product/specs/agent-memory.md#export-action).
+
+## Verify the facts
+
+Use one compact record per fact. Look up missing details with read-only inspection before omitting them. Use verified setup results in the caller's handoff, such as the lockfile audit and dependency installation, when they apply to this checkout. If an optional fact still cannot be verified, omit it and continue. Record availability or status for authentication and the browser. Keep tokens, browser endpoints, credentials, and environment dumps out of records and reports.
+
+| Kind | What to verify and cite |
+| --- | --- |
+| `identity` | Find the harness tab label and selected store ID, project root and workspace paths, current branch, PR number, URL and base, and canonical plan path and complexity rating. Check the harness context, current checkout and plan. For PR details use the handoff and read-only PR metadata when available. Cite the plan or the repo files that define the relevant handoff or environment fields. |
+| `environment` | Inspect tool and runtime versions, authentication and browser availability, and `git rev-parse --is-shallow-repository`. Look for a verified audit verdict and inspect the dependency install state without running setup again. Cite the files that define the setup, version pins, lockfile, or dependency expectations as applicable. |
+| `rule` | Cite the applicable file-size limit, import extensions, no-barrel rule, permitted check commands, command hygiene, and authenticated file allow-list. Read the repo's rules and the relevant enforcement or spec before stating each constraint. |
+| `location` | Find the definition of a contract named by the plan and the call sites that depend on its location. Cite the owner and the affected callers. |
+| `absence` | When a plan-named symbol or contract is deliberately absent, name the tree you searched, verify what it uses instead, and cite the present alternative. |
+| `trap` | Identify a verified collision that caused rework or a boundary the work must respect. Cite the code, test, or repository rule that establishes it. |
+| `anchor` | Give a one-sentence pointer to behavior in a specific section of a spec named by the plan. Cite the section. |
+| `spec` | Summarize a section of a plan-named spec in one or two sentences only when a requirement, preserved behavior entry, or implementation step relies on it. Name that plan entry and cite the exact spec file and section. Use these summaries for retrieval. Read the exact paragraph when editing the spec. |
+
+Use real paths and symbols or section anchors in `refs`, following the [shared memory guidelines](../../guidelines/shared-memory.md). Check that each ref resolves before writing. Keep the result small enough to retrieve in full with refs in one filtered export. Record only the facts needed for the plan and the run.
+
+## Reconcile the map
+
+1. Give each fact a stable title of the form `feature-map <kind> <area> <subject>`, for example `feature-map location memory-export exportMemory`. Use a short area token and name the subject without its current value or line number. In `content`, use `Producer: create-a-feature-map` and `Plan: <canonical project-relative path>` on their own lines, followed by a line beginning `feature-map` and the fact. The example location can cite `src/memory/actions.ts#exportMemory` for filtered full-record retrieval.
+2. From the export, match only records with the exact producer and plan lines, and match each fact by its exact title. A full-text match alone establishes neither ownership nor identity. Preserve other producers' records and other plans' maps.
+3. For each verified fact, use its matching record with the lowest numerical ID. Reuse it if title, content, and refs match. Update it in place if the fact or its refs changed. Create a record when there is no match. Keep wording and ref ordering consistent across runs so unchanged records can be reused.
+4. After all creates and updates succeed, remove any other owned matches for a verified fact. Remove an owned record for a retired fact only after confirming it is obsolete from current evidence. Preserve a previously recorded fact when its supporting evidence is temporarily unavailable.
+5. Stop on the first failed MCP write and report the confirmed counts and concrete error. Earlier successful calls stay committed. A rerun starts with a fresh export and reconciles the committed records. Each action has its own transaction, so callers running this task concurrently must serialize seeders for the same plan and store.
+
+## Report
+
+On success, report `Status: complete`. On a blocked run, report `Status: blocked` and `Reason: <concrete reason>`. In either case report `Created: <n>`, `Updated: <n>`, and `Reused: <n>` on separate lines. Count only confirmed creates, updates and reuses. Use zero when a failure stops the run before any of them.
