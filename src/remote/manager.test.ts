@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RemoteManager, type RemoteLaunchHandlers } from './manager.js';
 import { remoteCaptureCommand, remoteServeCommand } from './entry-factory.js';
 import { parseRemoteAddress, type RemoteAddress } from './address.js';
-import { encodeFrame, encodeHandshake, HANDSHAKE_SENTINEL, REMOTE_PROTOCOL_VERSION } from './protocol.js';
+import { decodeFrame, encodeFrame, encodeHandshake, HANDSHAKE_SENTINEL, REMOTE_PROTOCOL_VERSION } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import type { RemoteChannel } from './channel/index.js';
 import { createRemotePtySession } from './pty-session.js';
@@ -785,6 +785,21 @@ describe('RemoteManager lookups and the established predicate', () => {
     h.remote.release('joined');
     expect(h.remote.entryOf('joined')).toBeUndefined();
     expect(h.remote.entryOf('creator')).toBeDefined();
+  });
+
+  it('routes a SQL request through the channel owned by the named session', async () => {
+    const h = managerHarness(true, RECORDED_SESSION);
+    const channel = h.remote.entryForSession(RECORDED_SESSION)?.channel;
+    expect(channel).toBeDefined();
+
+    const pending = channel!.requestSql({ session: RECORDED_SESSION, process: 'r1', request: 'q1' }, 'memory', { action: 'schema' });
+    const written = JSON.parse(h.write.mock.calls.at(-1)?.[0] as string) as Record<string, unknown>;
+    expect(decodeFrame(JSON.stringify(written))).toMatchObject({
+      type: 'sql-request', session: RECORDED_SESSION, id: 'r1', request: 'q1', database: 'memory',
+    });
+
+    h.transport()?.onData(`${encodeFrame({ type: 'sql-reply', id: 'r1', request: 'q1' })}\n`);
+    await expect(pending).resolves.toEqual({});
   });
 
   it('counts an entry as established only with both a session id and a workspace', () => {

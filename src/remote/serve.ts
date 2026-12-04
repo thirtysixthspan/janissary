@@ -1,5 +1,5 @@
 import type { WorkspaceManager } from '../workspace/manager.js';
-import { decodeFrame, encodeFrame, encodeHandshake } from './protocol.js';
+import { decodeFrame, encodeHandshake } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { drainFrames } from './frame/lines.js';
 import type { RootOfferRun } from './serve-root-offer.js';
@@ -11,6 +11,8 @@ import { relayPeer, type DetachedPeer } from './serve-detach.js';
 import { answerCaptureRequest } from './serve-detach-query.js';
 import { RemoteTranscriptFollow } from './serve-transcript.js';
 import { dispatchAcpFrame } from './serve-acp-frames.js';
+import { writeFrame } from './serve-write.js';
+import { answerSqlRequest } from './serve-sql.js';
 
 // `janus remote-serve [<project-dir>]`: the far end of a remote janissary session. It runs attached
 // inside an ordinary ssh session, takes no instance lock, starts no HTTP server, opens no window,
@@ -27,10 +29,6 @@ export type RemoteServerOptions = {
   // The remote user's home directory, for the root classifier and the clone lock.
   home?: string;
 };
-
-function writeFrame(frame: ServerFrame): void {
-  process.stdout.write(`${encodeFrame(frame)}\n`);
-}
 
 export class RemoteServer {
   private root: string | undefined;
@@ -140,6 +138,7 @@ export class RemoteServer {
     case 'resume-ack': { this.provisioned?.processes.resumeDelivered(frame.id); return; }
     case 'mcp-result': { this.provisioned?.processes.mcpResult(frame); return; }
     case 'capture-request': { answerCaptureRequest(frame, this.provisioned?.processes, this.lookupRoot(frame.origin), (f) => this.emit(f)); return; }
+    case 'sql-request': { answerSqlRequest(frame, this.provisioned?.processes, (f) => this.emit(f)); return; }
     case 'filesystem-open': {
       if (!this.provisioned) { this.refuse('No remote workspace has been provisioned.'); return; }
       this.provisioned.files.open(frame.session);

@@ -109,8 +109,9 @@ function makeManagers(rows: AggregatedScheduleView[] = ROWS) {
       readView: vi.fn(() => ({ databases: [{ name: 'shop', exists: true, open: true }], results: [], lastOpened: 'shop' })),
       browseCreate: vi.fn(), browseSchema: vi.fn(), browseQuery: vi.fn(), browseRun: vi.fn(),
       browseUpdateCell: vi.fn(), browseInsertRow: vi.fn(), browseDeleteRow: vi.fn(),
-      browseExport: vi.fn(),
+      browseExport: vi.fn(), browseRecord: vi.fn(),
     },
+    remote: { entryForSession: vi.fn() },
     acpRecords: { rows: vi.fn(() => []) },
   } as unknown as Managers;
   return { cancel, cancelByKey, clearAll, clearSystem, managers, pauseByKey, resumeByKey, setActiveTab, systemRows };
@@ -230,6 +231,19 @@ describe('the databases topic source', () => {
       managers.database.closeAll();
       rmSync(project, { recursive: true, force: true });
     }
+  });
+
+  it('records one refusal under the plugin request id when the remote session is gone', () => {
+    const { managers } = makeManagers();
+    runTopicAction(managers, {
+      topic: 'databases', action: 'schema', database: 'memory', requestId: 'remote-1',
+      remote: { session: 'session-1', process: 'r1', request: 'remote-1' },
+    });
+
+    expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith({
+      kind: 'schema', requestId: 'remote-1', database: 'memory', objects: [], error: 'Remote connection unavailable.',
+    });
+    expect(managers.database.browseSchema).not.toHaveBeenCalled();
   });
 
   it('subscribes to the databases change signal rather than the state broadcast', () => {

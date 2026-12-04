@@ -7,7 +7,9 @@ import { settleAcpTransportLoss } from './acp-transport-loss.js';
 import { dispatchNavigatorFrame, dispatchSessionFrame } from './dispatch.js';
 import { CaptureRequestTracker, type CaptureResult } from './capture.js';
 import { ShutdownDrain } from '../shutdown-drain.js';
-import { RemoteAgentRequests } from './agent-requests.js';
+import { ChannelRequests } from './requests.js';
+import type { SqlReply, SqlTarget } from './sql-requests.js';
+import type { RemoteSqlOperation } from '../sql-frames.js';
 import type { AgentSnapshot } from '../../agent/types.js';
 import { isChannelFrame, type ChannelTransport, type NavigatorListener, type RemoteChannelHandlers } from './types.js';
 import { unavailableSend } from './unavailable.js';
@@ -24,7 +26,7 @@ export class RemoteChannel {
   sessionId: string | undefined;
   private router: SessionRouter;
   private captures = new CaptureRequestTracker();
-  private agentRequests = new RemoteAgentRequests();
+  private requests = new ChannelRequests(this.captures);
 
   constructor(private transport: ChannelTransport, private handlers: RemoteChannelHandlers, restoringMcpPtyId?: string) {
     this.router = new SessionRouter({
@@ -76,13 +78,15 @@ export class RemoteChannel {
   }
 
   resolveAgentSnapshot(task: string, skills: string[], workspace?: string): Promise<AgentSnapshot> {
-    if (!this.attached) return Promise.reject(new Error('Remote connection unavailable.'));
-    return this.agentRequests.request(task, skills, (frame) => this.send(frame), workspace);
+    return this.requests.agent(this.attached, task, skills, (frame) => this.send(frame), workspace);
   }
 
   runClone(action: RemoteRunCloneAction, label: string): Promise<string | undefined> {
-    if (!this.attached) return Promise.reject(new Error('Remote connection unavailable.'));
-    return this.agentRequests.runClone(action, label, (frame) => this.send(frame));
+    return this.requests.clone(this.attached, action, label, (frame) => this.send(frame));
+  }
+
+  requestSql(target: SqlTarget, database: string, operation: RemoteSqlOperation): Promise<SqlReply> {
+    return this.requests.sqlRequest(this.attached, target, database, operation, (frame) => this.send(frame));
   }
 
   send(frame: ClientFrame): void {
@@ -106,7 +110,7 @@ export class RemoteChannel {
     this.shutdownDrain.cancel();
     this.state = 'closed';
     settleAcpTransportLoss(this.acpSessions);
-    this.agentRequests.failAll('Remote connection lost.');
+    this.requests.settleAll('Remote connection lost.');
     this.transport.kill();
   }
 
@@ -114,7 +118,7 @@ export class RemoteChannel {
     this.handlers.onFinalClose?.();
     this.state = 'closed';
     settleAcpTransportLoss(this.acpSessions);
-    this.agentRequests.failAll('Remote session detached.');
+    this.requests.settleAll('Remote session detached.');
     this.transport.kill();
   }
 
@@ -127,7 +131,7 @@ export class RemoteChannel {
 
   finish(): void {
     this.handlers.onFinalClose?.();
-    this.agentRequests.failAll('Remote session ended.');
+    this.requests.settleAll('Remote session ended.');
     for (const id of this.router.spawnedIds()) this.send({ type: 'kill', id });
     for (const id of this.acpSessions.keys()) this.send({ type: 'acp-close', id });
     for (const session of this.navigators.keys()) this.send({ type: 'filesystem-close', session });
@@ -168,7 +172,7 @@ export class RemoteChannel {
     settleAcpTransportLoss(this.acpSessions);
     if (this.sessionId) {
       this.captures.settleAll();
-      this.agentRequests.failAll('Remote connection lost.');
+      this.requests.settleAll('Remote connection lost.');
       this.state = 'reconnecting';
       this.buffer = '';
       this.handlers.onClose();
@@ -181,7 +185,7 @@ export class RemoteChannel {
     this.navigators.clear();
     this.acpSessions.clear();
     this.captures.settleAll();
-    this.agentRequests.failAll('Remote connection lost.');
+    this.requests.settleAll('Remote connection lost.');
     this.handlers.onClose();
   }
 
@@ -234,8 +238,9 @@ export class RemoteChannel {
     if (frame.type === 'attach-result' && frame.accepted) this.state = 'attached';
     if (dispatchSessionFrame(frame, this.router, this.captures)) return;
     if (dispatchNavigatorFrame(frame, this.navigators)) return;
-    if (frame.type === 'agent-resolve-result' || frame.type === 'run-clone-result') {
-      this.agentRequests.resolve(frame);
+    if (this.requests.resolve(frame)) return;
+    if (frame.type === 'store-ready' || frame.type === 'sql-artifact-chunk') {
+      this.handlers.onSqlFrame?.(frame);
       return;
     }
     if (dispatchAcp(this.acpSessions, frame)) return;
@@ -247,7 +252,7 @@ export class RemoteChannel {
     this.handlers.onFinalClose?.();
     this.state = 'closed';
     settleAcpTransportLoss(this.acpSessions);
-    this.agentRequests.failAll(message);
+    this.requests.settleAll(message);
     this.handlers.onError(message);
     this.transport.kill();
   }

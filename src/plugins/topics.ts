@@ -14,6 +14,7 @@ import { readConnectionsTopic, runConnectionsTopicAction, subscribeConnectionsTo
 import { readCommandsTopic, runCommandsTopicAction, subscribeCommandsTopic } from './commands-topic.js';
 import { readModelsTopic, runModelsTopicAction, subscribeModelsTopic } from './models-topic.js';
 import type { AwaitedTabPluginTopicAction } from './api-topic-action-capability.js';
+import { isRemoteDatabaseAction, runRemoteDatabaseAction } from './topic-actions.js';
 
 // Where each host topic comes from, what it carries, and what a plugin may ask the host to do to it.
 // One entry per topic, so adding a topic is a data change here rather than a new branch anywhere
@@ -118,6 +119,7 @@ function actOnTabs(managers: Managers, action: TabPluginTopicAction): void {
 // the rate is bounded by what a person did, not by how much data came back.
 function actOnDatabases(managers: Managers, action: TabPluginTopicAction): void {
   if (action.topic !== 'databases') return;
+  if (isRemoteDatabaseAction(action)) { runRemoteDatabaseAction(managers, action); return; }
   const database = managers.database;
   const id = action.requestId;
   switch (action.action) {

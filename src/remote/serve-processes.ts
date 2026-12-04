@@ -37,7 +37,7 @@ type ProcessResources = {
   browser?: BrowserHandle;
 };
 type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
-type Entry = ProcessResources & { frame: SpawnFrame };
+type Entry = ProcessResources & { frame: SpawnFrame; store?: string };
 
 // The e2e browser a `-b` spawn started on this host, if any. Closing it stops the guard, kills the
 // confined Chromium, and removes the browser's scratch workspace — so a harness that exits on its
@@ -92,7 +92,9 @@ export class RemoteProcesses {
     }
     const held = this.pending.end(frame.id);
     if (held === undefined || this.mcp !== endpoint) throw new Error(`Spawn ${frame.id} was cancelled before it started.`);
-    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp), frame });
+    const store = mcp.memory;
+    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp), frame, ...(store !== undefined && { store }) });
+    if (store !== undefined) this.send({ type: 'store-ready', id: frame.id, store });
     if (held.size !== undefined) this.resize(frame.id, held.size.cols, held.size.rows);
     for (const data of held.input) this.input(frame.id, data);
   }
@@ -102,6 +104,8 @@ export class RemoteProcesses {
   states(): RemoteProcessState[] {
     return [...this.entries.values()].map(({ frame }) => spawnFrameState(frame));
   }
+
+  storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
 
   input(id: string, data: string): void {
     if (this.pending.input(id, data)) return;

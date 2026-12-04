@@ -1403,6 +1403,7 @@ describe('admitted frame types', () => {
       'acp-cancel', 'acp-close', 'acp-open', 'acp-run', 'acp-tool-result', 'agent-resolve', 'attach', 'capture-request', 'clone-answer',
       'filesystem-close', 'filesystem-open', 'filesystem-request',
       'input', 'kill', 'mcp-result', 'provision', 'resize', 'resume-ack', 'run-clone', 'session-state', 'shutdown', 'spawn',
+      'sql-artifact-ack', 'sql-artifact-request', 'sql-request',
     ]);
   });
 
@@ -1412,7 +1413,8 @@ describe('admitted frame types', () => {
       'acp-tool-request', 'acp-tool-step', 'acp-turn',
       'agent-resolve-result', 'attach-result', 'browser-exited', 'browser-started',
       'busy-transition', 'capture-reply', 'clone-offer', 'exit', 'filesystem-event', 'filesystem-reply', 'gate-event', 'mcp-call', 'mcp-cancel', 'name-in-use',
-      'output', 'resume-cancel', 'resume-event', 'root-refused', 'run-clone-result', 'session-state-result', 'shell-history', 'transcript',
+      'output', 'resume-cancel', 'resume-event', 'root-refused', 'run-clone-result', 'session-state-result', 'shell-history',
+      'sql-artifact-chunk', 'sql-reply', 'store-ready', 'transcript',
       'workspace-failed', 'workspace-ready',
     ]);
   });
@@ -1579,5 +1581,42 @@ describe('heldBackLength', () => {
 
   it('holds nothing back for a tail that only resembles the sentinel', () => {
     expect(heldBackLength('__JANUS_OTHER')).toBe(0);
+  });
+});
+
+describe('remote SQL frames', () => {
+  const schemaResult = {
+    kind: 'schema', requestId: 'q1', database: 'memory', objects: [],
+  };
+
+  it('round-trips a correlated SQL request and its schema answer', () => {
+    const operation = { action: 'schema' } as const;
+    const request = {
+      type: 'sql-request', session: 'session-1', id: 'r1', request: 'q1', database: 'memory', operation,
+    } as const;
+    expect(roundTrip(request)).toEqual(request);
+    const reply = { type: 'sql-reply', id: 'r1', request: 'q1', result: schemaResult } as const;
+    expect(roundTrip(reply)).toEqual(reply);
+  });
+
+  it.each([
+    [{ type: 'sql-request', session: 'session-1', id: '', request: 'q1', database: 'memory', operation: { action: 'schema' } }],
+    [{ type: 'sql-request', session: 'session-1', id: 'r1', request: '', database: 'memory', operation: { action: 'schema' } }],
+    [{ type: 'sql-reply', id: 'r1', request: 'q1', result: schemaResult, error: 'no' }],
+    [{ type: 'sql-reply', id: '', request: 'q1' }],
+    [{ type: 'store-ready', id: 'r1', store: '' }],
+    [{ type: 'sql-artifact-request', session: 'session-1', id: 'r1', request: 'q1', kind: 'pdf', name: 'x' }],
+    [{ type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 2, total: 2, length: 0, bytes: '', final: true }],
+    [{ type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: '', index: 0 }],
+  ])('refuses an undeclared or incomplete %j', (frame) => {
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
+  });
+
+  it('carries artifact bytes verbatim rather than base64-encoding them twice', () => {
+    const chunk = {
+      type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total: 1, length: 4, bytes: 'YWJjZA==', final: true,
+    } as const;
+    expect((JSON.parse(encodeFrame(chunk)) as { bytes: string }).bytes).toBe('YWJjZA==');
+    expect(roundTrip(chunk)).toEqual(chunk);
   });
 });

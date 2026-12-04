@@ -583,6 +583,24 @@ describe('RemoteProcesses memory decision', () => {
     expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toMatchObject({ memory: STORE });
   });
 
+  it('retains the far-minted store id and publishes readiness for the owning process', async () => {
+    const send = vi.fn();
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'claude');
+    await processes.spawn(harnessFrame({ mcp: true, memory: true }));
+
+    expect(processes.storeFor('r1')).toBe(STORE);
+    expect(send).toHaveBeenCalledWith({ type: 'store-ready', id: 'r1', store: STORE });
+  });
+
+  it('retains no store id for a memory-less harness', async () => {
+    const send = vi.fn();
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'claude');
+    await processes.spawn(harnessFrame({ mcp: true }));
+
+    expect(processes.storeFor('r1')).toBeUndefined();
+    expect(send).not.toHaveBeenCalledWith({ type: 'store-ready', id: 'r1', store: expect.any(String) });
+  });
+
   it('asks for no store id when the frame has mcp but no memory', async () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
     await processes.spawn(harnessFrame({ mcp: true }));

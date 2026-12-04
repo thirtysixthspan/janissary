@@ -35,6 +35,9 @@ export const BINARY_FIELDS: Record<RemoteFrame['type'], readonly BinaryField[]> 
   'mcp-result': [{ field: 'text', shape: 'text' }],
   'acp-cancel': [],
   'acp-close': [],
+  'sql-request': [],
+  'sql-artifact-request': [],
+  'sql-artifact-ack': [],
   // Server frames.
   'attach-result': [],
   'session-state-result': [],
@@ -73,4 +76,7 @@ export const BINARY_FIELDS: Record<RemoteFrame['type'], readonly BinaryField[]> 
   'acp-activity': [{ field: 'text', shape: 'text' }],
   'acp-closed': [],
   'acp-error': [],
+  'store-ready': [],
+  'sql-reply': [],
+  'sql-artifact-chunk': [],
 };

@@ -1,5 +1,6 @@
 import type { RemoteHandshake } from '../protocol.js';
 import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
+import type { SqlServerFrames } from '../sql-frames.js';
 
 // The pure type declarations `RemoteChannel` is built against, split out so the class file itself
 // holds only the state machine — the same reason `SessionListener` and `AcpSessionListener` already
@@ -69,6 +70,7 @@ export type RemoteChannelHandlers = {
   onTerminalData: (data: string) => void;
   onAttached: (handshake: RemoteHandshake) => void;
   onFrame: (frame: ChannelFrame) => void;
+  onSqlFrame?: (frame: SqlServerFrames) => void;
   // A protocol-level fault (a version mismatch, a frame outside the union). Closes the channel.
   onError: (message: string) => void;
   onClose: () => void;

@@ -31,6 +31,11 @@ function emptyGrid(query: DatabaseGridQuery): DatabaseGridView {
   };
 }
 
+export type RemoteBrowser = {
+  open: (database: string) => { handle: DatabaseSync } | { error: string };
+  onResult: (result: DatabaseResultView) => void;
+};
+
 export class DatabaseBrowser {
   private readonly state = new DatabaseBrowserState();
   // One key store per database, so a key minted while browsing one cannot resolve in another. A
@@ -39,6 +44,8 @@ export class DatabaseBrowser {
   private readonly keys = new Map<string, RowKeyStore>();
   private readonly unfiltered = new Map<string, number>();
   private readonly paths = new PathHandles();
+
+  constructor(private readonly remote?: RemoteBrowser) {}
 
   private keyStore(database: string): RowKeyStore {
     const existing = this.keys.get(database);
@@ -82,6 +89,7 @@ export class DatabaseBrowser {
    * read with a side effect.
    */
   private open(database: string, allowCreate = false): { handle: DatabaseSync } | { error: string } {
+    if (this.remote) return this.remote.open(database);
     if (path.isAbsolute(database)) return this.paths.open(database);
     if (!allowCreate && !databaseFileExists(database) && !isConnectionOpen(database)) {
       return { error: `Database "${database}" does not exist. Create it to start.` };
@@ -106,7 +114,8 @@ export class DatabaseBrowser {
     }
   }
 
-  private record(result: DatabaseResultView): void {
+  record(result: DatabaseResultView): void {
+    if (this.remote) { this.remote.onResult(result); return; }
     this.state.record(result);
   }
 

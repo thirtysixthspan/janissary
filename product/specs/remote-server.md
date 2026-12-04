@@ -1013,6 +1013,14 @@ Cancellations travel even while the link is down, so one issued during an outage
 later attach; calls themselves are still withheld during an outage and open no question for a later
 attach.
 
+#### Remote memory SQL
+
+A harness launched with agent memory has its own SQLite store on the remote host. That host mints the store's identity at launch, resolves it only from its own launch record, and announces readiness with a `store-ready` frame carrying the process and store ids. A client never supplies a path or a store id: a SQL request names the session and the owned process, and carries a correlation id the answer echoes. All nine database operations travel in the same `sql-request` frame family, so browsing, editing, console statements, and exports keep the same shapes and request order they have locally.
+
+The far host refuses a request naming a process it does not own, one that has exited, or one launched without memory before it opens any store. When it accepts one, it runs the operation against that one store with a SQLite authorizer installed before the first statement: attachment, extension loading, temporary databases, and statements that would write a second file are refused, so a console statement cannot reach outside the harness-owned store. Schema reads, grid pages, row-keyed edits, bounded console reads, writes, and exports complete synchronously on that host in the SQL browser's existing sequential order; a long statement can delay later work, but a request never returns a half-finished result. A late answer to a settled request is discarded, and every request settles exactly once, including when the channel closes or loses its transport.
+
+The result of each operation is one correlated answer carrying the existing database result shape, published once on the `databases` topic. A refusal is reported through the SQL tab's existing feedback rather than a new dialog or a line in the harness terminal. This checkpoint carries the protocol and the execution engine; opening the remote SQL tab, rendering icon states, and closing the tab with its harness belong to the tab lifecycle. Result artifacts travel in framed, acknowledged chunks; their transfer and the per-request inactivity deadline are a separate step.
+
 #### Run clones
 
 Once the main workspace is ready, the far side also owns a service that can make additional shallow

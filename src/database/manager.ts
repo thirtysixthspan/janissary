@@ -3,7 +3,7 @@ import { parseDatabaseCommand } from './parsing.js';
 import { isDatabaseCommandLine, DB_PRIMER } from './primer.js';
 import { isConnectionOpen, closeConnection, closeAllConnections, listOpenConnections, listDatabaseFiles } from '../connections.js';
 import { DatabaseBrowser } from './browser.js';
-import type { DatabaseGridQuery, DatabasesView } from '../protocol.js';
+import type { DatabaseGridQuery, DatabaseResultView, DatabasesView } from '../protocol.js';
 
 // Owns each tab's view of the SQLite databases it has opened, and acts as the controller's facade
 // over the global connection registry (connections.ts) and the `db` command surface (database.ts).
@@ -99,6 +99,10 @@ export class DatabaseManager {
 
   browseExport(database: string, requestId: string, query: DatabaseGridQuery, format: 'csv' | 'json'): void {
     this.browser.exportObject(database, requestId, query, format);
+  }
+
+  browseRecord(result: DatabaseResultView): void {
+    this.browser.record(result);
   }
 
   // Close one globally open SQLite connection by name; returns whether one was open (drives the
