@@ -21,7 +21,7 @@ export function MemoryFlag({ flag, onOpen }: { flag?: MemoryFlagState; onOpen?: 
   return (
     <button
       type="button"
-      className={className}
+      className={`${className} tab-memory`}
       aria-label={display.label}
       title={display.label}
       onClick={(event) => { if (event.detail === 0) onOpen(); }}

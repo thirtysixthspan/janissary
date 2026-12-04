@@ -281,7 +281,7 @@ describe('HarnessTabMeta', () => {
       const flag = getByRole('button', { name: 'Open memory store' });
 
       expect(flag).toHaveAttribute('title', 'Open memory store');
-      expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
+      expect(flag).toHaveClass('tab-flag', 'tab-flag--active', 'tab-memory');
       expect(flag.querySelector('svg[data-icon="brain"]')).not.toBeNull();
       expect(flag.closest('.tab-flags')).not.toBeNull();
     });
@@ -320,6 +320,7 @@ describe('HarnessTabMeta', () => {
       expect(flag).not.toHaveAttribute('tabindex');
       expect(flag).not.toHaveClass('tab-flag--active');
       expect(flag).toHaveClass('tab-flag');
+      expect(flag).not.toHaveClass('tab-memory');
       expect(flag.querySelector('svg[data-icon="brain"]')).not.toBeNull();
       expect(queryByRole('button', { name: 'Open memory store' })).toBeNull();
       await user.tab();

@@ -227,7 +227,9 @@ away. The store id is never on the wire, and no memory action changes the MCP fl
 with memory shows no memory flag at all.
 
 For a local harness whose flag is `memory`, the icon is a native button named and tooltipped "Open
-memory store", drawn with the green brain treatment. A single pointer click only focuses it. A pointer
+memory store", drawn with the green brain treatment. Like the recording flag, it sits flat in the
+metadata row with no border or background of its own and shows a pointer cursor; it has no hover
+color change, so the green keeps reporting a ready store. A single pointer click only focuses it. A pointer
 double-click, Enter, Space, or an assistive activation each opens that harness's own store once. The
 request carries only the harness label and opens or focuses the SQL tab through the existing path,
 with no local modal or error surface; a failed open reaches Notifications with the server's existing

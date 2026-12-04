@@ -136,6 +136,30 @@ it('keeps the recording flag\'s green through a hover', () => {
   expect(theme).not.toMatch(/^\.tab-recording \{[^}]*cursor/m);
 });
 
+  // The local memory flag is the other pressable flag in this row. Its class sits after
+  // `.tab-flag--active` too, so the flat reset must leave the green to that rule or the lit button
+  // silently goes grey — something no component test can see.
+  it('leaves the local memory flag\'s green to the active-flag rule', () => {
+    const memoryRule = theme.match(/^\.tab-memory \{[^}]+\}/m)?.[0];
+    const activeRule = theme.match(/^\.tab-flag--active \{[^}]+\}/m)?.[0];
+
+    expect(memoryRule).toBeDefined();
+    expect(memoryRule).toContain('background: transparent');
+    expect(memoryRule).toContain('border: none');
+    expect(memoryRule).toContain('font-size: 13px');
+    expect(memoryRule).toContain('padding: 0 4px');
+    expect(memoryRule).toContain('line-height: 1');
+    expect(activeRule).toContain('color: var(--success)');
+    expect(memoryRule).not.toContain('color:');
+    expect(theme.indexOf('.tab-memory {')).toBeGreaterThan(theme.indexOf('.tab-flag--active {'));
+  });
+
+  it('keeps the local memory flag\'s green through a hover', () => {
+    expect(theme).not.toMatch(/^[^{]*\.tab-memory[^{]*:hover[^{]*\{/m);
+    expect(theme).toMatch(/^button\.tab-memory \{[^}]*cursor: pointer/m);
+    expect(theme).not.toMatch(/^\.tab-memory \{[^}]*cursor/m);
+  });
+
   // The harness/ssh row's ➕ is a `<button>` carrying its own class, and the four rules above are the
   // whole of its styling. Nothing about that is visible to a component test — the launch-button cases
   // in HarnessTabMeta.test.tsx assert the tooltip, the click and the disabled attribute, never the

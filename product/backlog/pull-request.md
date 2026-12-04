@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Style the new local memory button like the row's other controls instead of leaving browser chrome.
-
-Existing Issue: The new MemoryFlag button carries only `tab-flag tab-flag--active` and has no flat-button reset or pointer cursor, while the sibling recording button relies on a dedicated `.tab-recording` rule to sit flat in the metadata row. Severity: 4/10
-
-Existing Risk: 5/10 - The enabled memory flag renders as a raised, bordered default button with a non-pointer cursor beside flat flags, so the new control looks out of place and gives no pointer affordance for its double-click gesture.
-
-Proposal Risk: 2/10 - The button then matches the row and the existing component and theme assertions pin the behavior, with only the ordinary risk that a future flag in the row forgets the same pairing.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2308 "style the new local memory button flat like the other metadata-row controls". In `web/src/shared/MemoryFlag.tsx`, add a stable class such as `tab-memory` to the enabled `<button>` only, leaving the disabled `memoryAbsent` and `memoryDisconnected` spans on the existing `tab-flag` classes. In `web/src/theme.css`, add a `.tab-memory` rule beside `.tab-recording` with `background: transparent`, `border: none`, `font-size: 13px`, `padding: 0 4px` and `line-height: 1`, deliberately with no `color` so `.tab-flag--active` still turns the enabled flag green, plus `button.tab-memory { cursor: pointer; }`. Extend `web/src/theme.test.ts` with the same rule-presence, no-color and no-hover assertions it already makes for `.tab-recording`, and extend `web/src/harness/HarnessTabMeta.test.tsx` so the enabled button is asserted to carry `tab-memory` while the two inert spans do not. Leave the click and double-click handlers untouched: the existing activation tests in that file cover them and must keep passing.
-
-
 * Correct the new comment that says the server already emits the disconnected memory flag.
 
 Existing Issue: `web/src/shared/tab/flag-display.ts` now states that the server projects `memoryDisconnected`, while `product/specs/tabs.md` and `product/specs/harness.md` changed in the same commit state that no server emits that flag in this version. Severity: 2/10
