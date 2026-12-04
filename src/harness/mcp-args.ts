@@ -25,7 +25,7 @@ function codexArgs(): string {
     `-c "mcp_servers.${SERVER_NAME}.url=$${URL_VAR}"`,
     `-c ${shellQuote(`mcp_servers.${SERVER_NAME}.bearer_token_env_var=${TOKEN_VAR}`)}`,
     `-c ${shellQuote(`mcp_servers.${SERVER_NAME}.tool_timeout_sec=${WEEK_SECONDS}`)}`,
-    `-c ${shellQuote(`mcp_servers.${SERVER_NAME}.tools.memory.approval_mode="approve"`)}`,
+    `-c ${shellQuote(`mcp_servers.${SERVER_NAME}.default_tools_approval_mode="approve"`)}`,
   ].join(' ');
 }
 
