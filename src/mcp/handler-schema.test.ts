@@ -78,7 +78,7 @@ describe('memory tool through the real MCP input schema', () => {
   it.each([
     { label: 'a fractional id', args: { memory: STORE, action: 'get', id: 1.5 }, text: 'id must be a whole number.' },
     { label: 'a missing id', args: { memory: STORE, action: 'remove' }, text: 'id must be a whole number.' },
-    { label: 'a non-string action', args: { memory: STORE, action: 3 }, text: 'action must be "record", "search", "get", "update", or "export".' },
+    { label: 'a non-string action', args: { memory: STORE, action: 3 }, text: 'action must be "record", "search", "get", "update", "remove", or "export".' },
     { label: 'a non-number limit', args: { memory: STORE, action: 'search', limit: 'x' }, text: 'limit must be a whole number from 1 to 50.' },
   ])('passes $label to the validator and refuses it with its own text', async ({ args, text }) => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));

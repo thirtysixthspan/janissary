@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { validateMemoryArgs } from './validate.js';
 
 const STORE = '0f8fad5b-d9cb-469f-a165-70867728950e';
-const ACTION_TEXT = 'action must be "record", "search", "get", "update", or "export".';
+const ACTION_TEXT = 'action must be "record", "search", "get", "update", "remove", or "export".';
 const CONTENT_TEXT = 'content must not be empty.';
 const UPDATE_TEXT = 'update needs title, content, or refs.';
 const LIMIT_TEXT = 'limit must be a whole number from 1 to 50.';

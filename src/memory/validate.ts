@@ -19,7 +19,7 @@ export type MemoryRequest =
 type Args = Record<string, unknown>;
 type Refusal = { error: string };
 
-const ACTION_ERROR = 'action must be "record", "search", "get", "update", or "export".';
+const ACTION_ERROR = 'action must be "record", "search", "get", "update", "remove", or "export".';
 const CONTENT_ERROR = 'content must not be empty.';
 const UPDATE_ERROR = 'update needs title, content, or refs.';
 const LIMIT_ERROR = 'limit must be a whole number from 1 to 50.';
