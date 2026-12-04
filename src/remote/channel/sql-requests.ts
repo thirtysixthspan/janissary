@@ -13,7 +13,7 @@ import { CAPTURE_REPLY_TIMEOUT_MS } from './capture.js';
 import { PendingRequests } from './pending-requests.js';
 import { SqlArtifactStaging } from './sql-artifact-staging.js';
 
-export type SqlReply = { result?: DatabaseResultView; error?: string };
+export type SqlReply = { result?: DatabaseResultView; error?: string; stagedPath?: boolean };
 
 export type SqlTarget = { session: string; process: string; request?: string };
 
@@ -104,7 +104,7 @@ export class RemoteSqlRequests {
     if (outcome === 'accepted') { this.rearm(frame.request); return true; }
     const result = withArtifactPath(entry.result!, entry.staging.completedPath());
     this.finish(frame.request, true);
-    this.pending.settle(frame.request, { result });
+    this.pending.settle(frame.request, { result, stagedPath: true });
     return true;
   }
 
