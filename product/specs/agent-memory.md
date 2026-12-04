@@ -26,7 +26,7 @@ Reading a store's creation time, as the `memory list` command does, never create
 
 ## Tool
 
-The MCP server's `memory` tool (see [[mcp-server]]) exposes the six actions to an agent. Every call carries `memory`, the store id, which is the value of the harness's `JANISSARY_MEMORY` variable, and an `action`.
+The MCP server's `memory` tool (see [[mcp-server]]) exposes six actions. Every call carries `memory`, the store ID, and an `action`. A delegated task uses the shared store ID supplied by its trusted caller, even when the harness has a different ID in `JANISSARY_MEMORY`. Standalone calls use `JANISSARY_MEMORY`. The agent calls the tool only when the applicable source supplies an ID.
 
 - `record` takes `content`, and optionally `title` and `refs`, and answers `{"id":<n>}`.
 - `search` takes an optional `query` and an optional `limit` and answers a list of hits.

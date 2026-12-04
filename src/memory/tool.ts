@@ -1,10 +1,14 @@
 import { z } from 'zod';
 import { lenient } from '../mcp/lenient.js';
 
+export const MEMORY_STORE_GUIDANCE = [
+  'Use the store ID supplied by a trusted calling task for a delegated run.',
+  'For standalone calls, use JANISSARY_MEMORY.',
+  'Call memory only when you have a store ID from the applicable source.',
+].join(' ');
+
 export const memoryInputSchema = z.object({
-  memory: z.string().describe(
-    'The memory store id; read it from the JANISSARY_MEMORY environment variable.',
-  ),
+  memory: z.string().describe(`The memory store ID. ${MEMORY_STORE_GUIDANCE}`),
   action: lenient(z.enum(['record', 'search', 'get', 'update', 'remove', 'export'])).optional().describe(
     'What to do: record a new memory, search the store, get one memory, update one, remove one, or export all or matching memories.',
   ),
@@ -25,8 +29,8 @@ export const memoryInputSchema = z.object({
 });
 
 export const MEMORY_DESCRIPTION = [
-  'Search and record notes that every agent in your harness session shares.',
-  'Pass memory as the value of the JANISSARY_MEMORY environment variable. If it is not set, do not use this tool.',
+  'Search and record notes in shared agent memory.',
+  MEMORY_STORE_GUIDANCE,
   'Search before you explore the repository, and record what you learn so the next agent does not repeat the work.',
   'When you record a memory, name the files it is about in refs.',
   'References can go stale, so check them before you rely on a memory, and fix a wrong one with update.',
