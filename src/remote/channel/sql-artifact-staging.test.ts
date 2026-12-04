@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { SQL_ARTIFACT_CHUNK_BYTES } from '../sql-frames.js';
+import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from '../sql-frames.js';
 import { SqlArtifactStaging } from './sql-artifact-staging.js';
 
 function chunk(index: number, total: number, text: string, final = index === total - 1) {
@@ -52,6 +52,17 @@ describe('SqlArtifactStaging', () => {
     const staging = new SqlArtifactStaging('orders.csv');
     const bytes = 'a'.repeat(SQL_ARTIFACT_CHUNK_BYTES + 1);
     expect(staging.accept(chunk(0, 1, bytes))).toBe('invalid');
+    expect(gone(staging)).toBe(true);
+  });
+
+  it('rejects a cumulative byte total beyond the artifact ceiling and deletes the staged bytes', () => {
+    const staging = new SqlArtifactStaging('orders.csv');
+    const bytes = Buffer.alloc(SQL_ARTIFACT_CHUNK_BYTES, 'a').toString('base64');
+    const total = Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES) + 1;
+    for (let index = 0; index < total - 1; index += 1) {
+      expect(staging.accept({ index, total, length: SQL_ARTIFACT_CHUNK_BYTES, bytes, final: false })).toBe('accepted');
+    }
+    expect(staging.accept({ index: total - 1, total, length: 1, bytes: 'YQ==', final: true })).toBe('invalid');
     expect(gone(staging)).toBe(true);
   });
 });

@@ -9,7 +9,7 @@ import type {
   RemoteSqlRequestFrame,
   RemoteStoreReadyFrame,
 } from '../sql-frames.js';
-import { SQL_ARTIFACT_CHUNK_BYTES } from '../sql-frames.js';
+import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from '../sql-frames.js';
 import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './decode-shared.js';
 
 type WireRecord = Record<string, unknown>;
@@ -123,7 +123,8 @@ export function decodeArtifactChunk(record: WireRecord): DecodeResult {
   const { id, request, index, total, length, bytes, final } = record;
   const decoded = typeof bytes === 'string' ? decodedBytes(bytes) : undefined;
   if (!nonEmptyString(id) || !nonEmptyString(request) || !nonNegativeInteger(index) || !nonNegativeInteger(total)
-    || index >= total || !nonNegativeInteger(length) || typeof bytes !== 'string' || decoded === undefined
+    || index >= total || total > Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES)
+    || !nonNegativeInteger(length) || typeof bytes !== 'string' || decoded === undefined
     || typeof final !== 'boolean'
     || length > SQL_ARTIFACT_CHUNK_BYTES || decoded.length !== length) {
     return malformed('sql-artifact-chunk');

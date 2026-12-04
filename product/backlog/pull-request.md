@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Bound near-side SQL artifact staging so a peer cannot stream unlimited chunks into the temp directory
-
-Existing Issue: The chunk decoder and staging module validate each chunk against the 64 KiB bound but never bound the declared total or cumulative staged bytes, so a peer can send an unlimited run of valid chunks that each restart the request deadline and grow a temp file without end. Severity: 8/10
-
-Existing Risk: 7/10 - A compromised or malicious far host can exhaust the near host's temp disk while keeping the request alive, blocking later downloads and the app's own writes.
-
-Proposal Risk: 2/10 - A fixed artifact-size ceiling and cumulative byte counter at the ingest boundary bound the damage, with the remaining risk that a ceiling set too high still fails to protect a small disk.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2308 "bound near-side SQL artifact staging against peer-driven disk exhaustion". Add a maximum artifact size beside `SQL_ARTIFACT_CHUNK_BYTES` in `src/remote/sql-frames.ts`, reject an oversized `total` as a malformed frame in `decodeArtifactChunk` in `src/remote/frame/decode-sql.ts`, and enforce the same ceiling in `SqlArtifactStaging.accept` in `src/remote/channel/sql-artifact-staging.ts` by tracking cumulative accepted bytes. On rejection, delete the staging directory through the existing `discard()` and settle the request once through `RemoteSqlRequests.acceptChunk` in `src/remote/channel/sql-requests.ts`; a rejected chunk must not rearm the deadline. Extend `src/remote/protocol.test.ts` with an oversized-total decode case and `src/remote/channel/sql-artifact-staging.test.ts` with a cumulative-limit case asserting the directory is gone. The accepted-chunk and deadline tests in `src/remote/channel/sql-requests.test.ts` must keep passing untouched.
-
-
 * Delete completed staged SQL artifacts when their tab or channel ends
 
 Existing Issue: On the final chunk `RemoteSqlRequests.finish` keeps the staging object but deletes its entry, so `discard()`, `settleAll()`, and `RemoteMemoryTabs.discardArtifacts` can no longer reach it and the temp directory survives tab close, disconnect, and shutdown. Severity: 6/10

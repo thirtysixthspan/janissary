@@ -6,6 +6,7 @@ import {
 } from './protocol.js';
 import { BINARY_FIELDS } from './base64-fields.js';
 import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES, type ClientFrame, type RemoteFrame } from './protocol-frames.js';
+import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from './sql-frames.js';
 
 function roundTrip(frame: RemoteFrame): RemoteFrame | { error: string } {
   return decodeFrame(encodeFrame(frame));
@@ -1703,6 +1704,15 @@ describe('remote SQL frames', () => {
     { bytes: Buffer.alloc(65 * 1024).toString('base64'), length: 65 * 1024 },
   ])('refuses a chunk whose bytes do not match the declared length and bound', (fields) => {
     const frame = { type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total: 1, final: true, ...fields };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "sql-artifact-chunk".' });
+  });
+
+  it('refuses a chunk declaring more than the artifact size ceiling', () => {
+    const frame = {
+      type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0,
+      total: Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES) + 1,
+      length: 0, bytes: '', final: false,
+    } as const;
     expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "sql-artifact-chunk".' });
   });
 });
