@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle the remote SQL tab routing collision when two tabs name the same store.
-
-Existing Issue: The new store-to-tab map in the SQL plugin holds a single key per store id while the tabs themselves are keyed by session, process and store, so two owned tabs naming the same store overwrite each other and every later action and cleanup follows whichever was recorded last. Severity: 6/10
-
-Existing Risk: 6/10 - Grid reads, writes and exports raised from the first tab update or dispatch against the second tab's key, and pruning the second tab erases the first tab's mapping, leaving its next intent addressed to a key that no open tab owns.
-
-Proposal Risk: 2/10 - Remotes become indexed by their full session-and-process key so each tab's payload, pending request and release stay on their own tab; the residual risk is a missed index entry on an unusual close path, which colocated interleaving tests would expose.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2308 "handle the remote SQL tab routing collision when two tabs name the same store". In src/plugins/sql/tabs.ts replace the single `remoteKeys` store-to-key entry with a lookup that retains every remote tab keyed by the full `remoteInstanceKey` triple, and make `prune` drop only the entry for the key actually closing rather than every tab sharing that store. In src/plugins/sql/request.ts and src/plugins/sql/intents.ts carry the owning tab key into `apply` from the tab the intent was invoked on, so `apply` and `dispatch` never derive a remote tab key from the store name alone; keep `keyFor` only where the full target is unambiguous. The remote opener in src/plugins/sql/open-tab.ts already derives the full key from `remoteInstanceKey`; keep it as the single identity source. Add tests in src/plugins/sql/open-tab.test.ts and src/plugins/sql/request.test.ts where two tabs with the same store but different processes issue interleaved reads and one is closed, asserting each tab keeps its own payload, request id and remote target. The path-backed key and one-tab reopen tests in src/plugins/sql/open-tab.test.ts must keep passing unchanged.
-
-
 * Correct the harness spec's stale claim that no server emits the disconnected memory flag.
 
 Existing Issue: The edited Memory store id paragraph now says a detached or transport-lost remote harness shows the inert disconnected Memory state and still says no server in this version emits that state, so the spec contradicts itself about the very state this change adds. Severity: 4/10

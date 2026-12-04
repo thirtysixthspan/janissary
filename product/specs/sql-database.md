@@ -66,7 +66,7 @@ nothing from the closed tab comes back.
 
 ### Remote memory store tabs
 
-The SQL tab opened from a remote harness's Memory icon rides that harness's channel. It is keyed by the session and process that own the store, titled with the bare store id, and shows the ordinary grid, pager, console, and export surfaces against the live database on the harness host. No local file is opened. The tab closes when the harness detaches, its channel is lost, its process ends, or either tab closes; reopening after reattach makes a fresh tab. A request's answer settles once, late replies are discarded, and a write whose result was lost stays uncertain until the user reads it again.
+The SQL tab opened from a remote harness's Memory icon rides that harness's channel. It is keyed by the session and process that own the store, titled with the bare store id, and shows the ordinary grid, pager, console, and export surfaces against the live database on the harness host. No local file is opened. Two tabs opened from different processes that name the same store stay separate: each keeps its own view, pending request, and target, and closing one leaves the other's tab untouched. The tab closes when the harness detaches, its channel is lost, its process ends, or either tab closes; reopening after reattach makes a fresh tab. A request's answer settles once, late replies are discarded, and a write whose result was lost stays uncertain until the user reads it again.
 
 ### What the tab shows
 

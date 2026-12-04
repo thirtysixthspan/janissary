@@ -25,6 +25,9 @@ export type TabPluginOriginTab = {
   root: string;
   view?: Tab['view'];
   plugin?: string;
+  // The instance key of a plugin tab, which is the address `updateTab` and the other own-tab
+  // capabilities use. The label above names the tab to a person; this names it to its own plugin.
+  instanceKey?: string;
   workspace?: OriginWorkspace;
   remote?: true;
   provisioning?: true;
