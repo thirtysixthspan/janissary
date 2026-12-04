@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { CAPTURE_REPLY_TIMEOUT_MS } from './channel/capture.js';
 import type { ServerFrame } from './protocol-frames.js';
 import {
   ackSqlArtifact, cancelSqlArtifacts, emitSqlResult, SQL_ARTIFACT_TIMEOUT_MS, startSqlArtifact,
@@ -28,6 +29,10 @@ function fixture(name: string, contents: string) {
 const chunks = (frames: ServerFrame[]) => frames.filter((frame) => frame.type === 'sql-artifact-chunk');
 
 describe('far-side SQL artifact serving', () => {
+  it('shares the near-side capture deadline', () => {
+    expect(SQL_ARTIFACT_TIMEOUT_MS).toBe(CAPTURE_REPLY_TIMEOUT_MS);
+  });
+
   it('withholds the peer path and keeps a console file marker', () => {
     const { file, frames, emit } = fixture('orders.csv', 'id,title\r\n1,hello\r\n');
     emitSqlResult('r1', {
