@@ -94,6 +94,8 @@ export type TabPluginNotification =
     tabs: readonly string[];
   };
 
+export type RemoteDatabaseTarget = { session: string; process: string; request: string };
+
 // What a plugin may ask the host to do to a topic it declared an interest in. Deliberately tied to a
 // topic rather than offered as free-standing capabilities: a plugin may act only on state the host
 // already agreed to show it, which keeps the grant as narrow as the view that motivates it. Each
@@ -157,7 +159,9 @@ export type TabPluginTopicAction =
   // `requestId` its answer will arrive under; the four write-shaped ones carry an opaque row key and
   // column/value pairs, never SQL, so a plugin cannot compose a statement of its own. `run` is the
   // one exception and is deliberately so — it is the SQL console, whose whole purpose is to run
-  // what the user typed.
+  // what the user typed. A remote target sends the same verb to the host that owns the harness,
+  // named by session and process; it never names a store path or id.
+  | ({ remote?: RemoteDatabaseTarget } & (
   | { topic: 'databases'; action: 'create'; database: string; requestId: string }
   | { topic: 'databases'; action: 'schema'; database: string; requestId: string }
   | { topic: 'databases'; action: 'query'; database: string; requestId: string; query: DatabaseGridQuery }
@@ -188,6 +192,7 @@ export type TabPluginTopicAction =
     query: DatabaseGridQuery;
     format: 'csv' | 'json';
   }
+  ))
   | { topic: 'runscripts'; action: 'execute'; name: string; origin: string }
   | { topic: 'runscripts'; action: 'delete'; name: string; origin: string }
   | { topic: 'runscripts'; action: 'clone'; name: string; origin: string }

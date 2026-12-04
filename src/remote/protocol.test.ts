@@ -6,6 +6,7 @@ import {
 } from './protocol.js';
 import { BINARY_FIELDS } from './base64-fields.js';
 import { CLIENT_FRAME_TYPES, SERVER_FRAME_TYPES, type ClientFrame, type RemoteFrame } from './protocol-frames.js';
+import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from './sql-frames.js';
 
 function roundTrip(frame: RemoteFrame): RemoteFrame | { error: string } {
   return decodeFrame(encodeFrame(frame));
@@ -1111,6 +1112,21 @@ describe('session-state frames', () => {
     expect(Object.hasOwn((decoded as typeof frame).processes[0], 'memory')).toBe(true);
   });
 
+  it('round-trips the far-minted store id alongside the memory launch decision', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', mcp: true, memory: true, store: 'store-1' }],
+    } as const;
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
+  it('refuses a process whose store id is not a nonempty string', () => {
+    expect(roundTrip({
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', store: 42 }],
+    })).toMatchObject({ error: expect.stringContaining('Malformed remote frame') });
+  });
+
   it('decodes a process without memory with no memory key', () => {
     const decoded = roundTrip({
       type: 'session-state-result',
@@ -1383,8 +1399,8 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 49', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(49);
+  it('is 50', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(50);
   });
 
   it('mentions the current version in the source changelog', () => {
@@ -1403,6 +1419,7 @@ describe('admitted frame types', () => {
       'acp-cancel', 'acp-close', 'acp-open', 'acp-run', 'acp-tool-result', 'agent-resolve', 'attach', 'capture-request', 'clone-answer',
       'filesystem-close', 'filesystem-open', 'filesystem-request',
       'input', 'kill', 'mcp-result', 'provision', 'resize', 'resume-ack', 'run-clone', 'session-state', 'shutdown', 'spawn',
+      'sql-artifact-ack', 'sql-artifact-request', 'sql-request',
     ]);
   });
 
@@ -1412,7 +1429,8 @@ describe('admitted frame types', () => {
       'acp-tool-request', 'acp-tool-step', 'acp-turn',
       'agent-resolve-result', 'attach-result', 'browser-exited', 'browser-started',
       'busy-transition', 'capture-reply', 'clone-offer', 'exit', 'filesystem-event', 'filesystem-reply', 'gate-event', 'mcp-call', 'mcp-cancel', 'name-in-use',
-      'output', 'resume-cancel', 'resume-event', 'root-refused', 'run-clone-result', 'session-state-result', 'shell-history', 'transcript',
+      'output', 'resume-cancel', 'resume-event', 'root-refused', 'run-clone-result', 'session-state-result', 'shell-history',
+      'sql-artifact-chunk', 'sql-reply', 'store-ready', 'transcript',
       'workspace-failed', 'workspace-ready',
     ]);
   });
@@ -1533,6 +1551,18 @@ describe('handshake', () => {
     expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
   });
 
+  it('carries a refusal through the handshake codec', () => {
+    const refusal = 'Remote Node.js is 24.9.0. Update it to 24.10.0 or later.';
+    expect(parseHandshake(encodeHandshake(undefined, refusal))).toEqual({ error: refusal });
+  });
+
+  it('checks the protocol version before a refusal', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION + 1, refusal: 'old node' })}`;
+    expect(parseHandshake(line)).toEqual({
+      error: expect.stringContaining('Remote janissary speaks protocol version'),
+    });
+  });
+
   it('refuses a version-47 peer at the exact-version handshake', () => {
     const parsed = parseHandshake(`${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 47 })}`);
     expect(parsed).toEqual({ error: expect.stringContaining('Update janissary') });
@@ -1567,5 +1597,122 @@ describe('heldBackLength', () => {
 
   it('holds nothing back for a tail that only resembles the sentinel', () => {
     expect(heldBackLength('__JANUS_OTHER')).toBe(0);
+  });
+});
+
+describe('remote SQL frames', () => {
+  const schemaResult = {
+    kind: 'schema', requestId: 'q1', database: 'memory', objects: [],
+  };
+
+  it('round-trips a correlated SQL request and its schema answer', () => {
+    const operation = { action: 'schema' } as const;
+    const request = {
+      type: 'sql-request', session: 'session-1', id: 'r1', request: 'q1', database: 'memory', operation,
+    } as const;
+    expect(roundTrip(request)).toEqual(request);
+    const reply = { type: 'sql-reply', id: 'r1', request: 'q1', result: schemaResult } as const;
+    expect(roundTrip(reply)).toEqual(reply);
+  });
+
+  it.each([
+    [{ type: 'sql-request', session: 'session-1', id: '', request: 'q1', database: 'memory', operation: { action: 'schema' } }],
+    [{ type: 'sql-request', session: 'session-1', id: 'r1', request: '', database: 'memory', operation: { action: 'schema' } }],
+    [{ type: 'sql-reply', id: 'r1', request: 'q1', result: schemaResult, error: 'no' }],
+    [{ type: 'sql-reply', id: '', request: 'q1' }],
+    [{ type: 'store-ready', id: 'r1', store: '' }],
+    [{ type: 'sql-artifact-request', session: 'session-1', id: 'r1', request: 'q1', kind: 'pdf', name: 'x' }],
+    [{ type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 2, total: 2, length: 0, bytes: '', final: true }],
+    [{ type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: '', index: 0 }],
+  ])('refuses an undeclared or incomplete %j', (frame) => {
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
+  });
+
+  it('withholds an absolute export path from a remote answer', () => {
+    const reply = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: {
+        kind: 'export', requestId: 'q1', database: 'memory',
+        path: '/srv/ws/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
+      },
+    } as const;
+    expect(roundTrip(reply)).toEqual({
+      ...reply,
+      result: { ...reply.result, path: '' },
+    });
+  });
+
+  it('keeps the console text but marks a withheld file path from a remote answer', () => {
+    const reply = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: {
+        kind: 'query', requestId: 'q1', database: 'memory',
+        grid: {
+          sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+          total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+        },
+        report: { text: 'Query returned 0 rows.', file: '/srv/ws/result.txt' },
+      },
+    } as const;
+    expect(roundTrip(reply)).toEqual({
+      ...reply,
+      result: { ...reply.result, report: { text: 'Query returned 0 rows.', file: '' } },
+    });
+  });
+
+  it.each([
+    'a string',
+    { text: 42 },
+    { text: 'Query returned 0 rows.', file: 42 },
+  ])('refuses a query result whose report is %j', (report) => {
+    const frame = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: {
+        kind: 'query', requestId: 'q1', database: 'memory',
+        grid: {
+          sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+          total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+        },
+        report,
+      },
+    };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({
+      error: 'Malformed remote frame "sql-reply".',
+    });
+  });
+
+  it('carries artifact bytes verbatim rather than base64-encoding them twice', () => {
+    const chunk = {
+      type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total: 1, length: 4, bytes: 'YWJjZA==', final: true,
+    } as const;
+    expect((JSON.parse(encodeFrame(chunk)) as { bytes: string }).bytes).toBe('YWJjZA==');
+    expect(roundTrip(chunk)).toEqual(chunk);
+  });
+
+  it('round-trips the artifact request and acknowledgement correlation fields', () => {
+    const request = {
+      type: 'sql-artifact-request', session: 'session-1', id: 'r1', request: 'q1', kind: 'json', name: 'orders.json',
+    } as const;
+    expect(roundTrip(request)).toEqual(request);
+    const ack = { type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: 'q1', index: 3 } as const;
+    expect(roundTrip(ack)).toEqual(ack);
+  });
+
+  it.each([
+    { bytes: 'not base64!', length: 11 },
+    { bytes: 'YWJjZA==', length: 3 },
+    { bytes: Buffer.alloc(65 * 1024).toString('base64'), length: 65 * 1024 },
+  ])('refuses a chunk whose bytes do not match the declared length and bound', (fields) => {
+    const frame = { type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total: 1, final: true, ...fields };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "sql-artifact-chunk".' });
+  });
+
+  it('decodes a chunk declaring more than the artifact size ceiling for staging to refuse', () => {
+    const frame = {
+      type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0,
+      total: Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES) + 1,
+      length: 0, bytes: '', final: false,
+    } as const;
+    expect(decodeFrame(JSON.stringify(frame))).toEqual(frame);
   });
 });

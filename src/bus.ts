@@ -175,6 +175,7 @@ type SessionsEvent = { type: 'changed' };
 // tab plugin may subscribe to. It is raised once per request the user or the plugin issued, never per
 // row, so the rate is bounded by what a person did rather than by how much data came back.
 type DatabasesEvent = { type: 'changed' };
+type MemoryEvent = { type: 'store-ready'; memory: string };
 // A tab's unread badge was cleared. Its own channel for the same reason `schedules` has one: a
 // named, low-frequency signal rather than a reason carried on `state: dirty`, which fires on
 // essentially every mutation. It is raised only when the badge was actually set, so a subscriber can
@@ -196,6 +197,7 @@ export type BusChannels = {
   transcript: BusEvent; state: StateEvent; app: AppEvent; pty: PtyEvent; layout: LayoutEvent;
   fileNavigator: FileNavigatorEvent; schedules: ScheduleEvent; conversations: ConversationsEvent; models: ModelsEvent;
   sessions: SessionsEvent; notifications: NotificationsEvent; databases: DatabasesEvent;
+  memory: MemoryEvent;
   tabs: TabsEvent;
   agent: AgentEvent;
   runscripts: { type: 'changed' };

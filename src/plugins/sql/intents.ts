@@ -23,8 +23,8 @@ import {
   isSetPageSizeIntent,
   isUpdateCellIntent,
 } from './shared-intents.js';
-import type { SqlTabs } from './tabs.js';
-import { newRequestId, planFor, planRequest, planRun, apply, reread } from './request.js';
+import { instanceKeyFor, type SqlTabs } from './tabs.js';
+import { newRequestId, planFor, planRequest, planRun, apply, reread, type SqlChange } from './request.js';
 import { openDatabase } from './open-tab.js';
 
 // One client intent to one topic action, each behind the payload guard that decides whether the
@@ -56,6 +56,14 @@ function requireWritable(
   capabilities.rejectRequest(`${what} cannot be ${verb}: ${why}.`);
 }
 
+// The tab that sent the intent owns the payload, the mirror entry, and the target of the request.
+// Its key comes from the host's answering tab, not from the database name the payload carries: two
+// remote tabs can name one store on different processes and must never share a key.
+function applyFor(change: SqlChange, capabilities: TabPluginServerCapabilities, tabs: SqlTabs): null {
+  const key = capabilities.originTab()?.instanceKey ?? instanceKeyFor(change.payload.database);
+  return apply(key, change, capabilities, tabs);
+}
+
 export function intentsFor(tabs: SqlTabs) {
   return defineIntents('sql', isSqlPayload, {
     // The tab's own switcher sends this, for a database the registry has. One it has not is refused
@@ -73,7 +81,7 @@ export function intentsFor(tabs: SqlTabs) {
       run: (payload, value: { object: string; column?: string; value?: string }, capabilities): null => {
         // A filter carried with the selection is applied before the query is issued, so the action
         // is built from the state the tab will hold — see SelectObjectIntent.
-        return apply(
+        return applyFor(
           reread({ ...selected(payload, value), object: value.object, error: null }),
           capabilities,
           tabs,
@@ -83,7 +91,7 @@ export function intentsFor(tabs: SqlTabs) {
     'set-filter': {
       payload: isSetFilterIntent,
       run: (payload, value: { column: string; op: SqlFilterOperator; value?: string }, capabilities): null => {
-        return apply(
+        return applyFor(
           reread({ ...payload, filters: withFilter(payload, value.column, value.op, value.value) }),
           capabilities,
           tabs,
@@ -93,7 +101,7 @@ export function intentsFor(tabs: SqlTabs) {
     'set-filter-enabled': {
       payload: isSetFilterEnabledIntent,
       run: (payload, value: { column: string; enabled: boolean }, capabilities): null => {
-        return apply(
+        return applyFor(
           reread(withFilterEnabled(payload, value.column, value.enabled)),
           capabilities,
           tabs,
@@ -105,25 +113,25 @@ export function intentsFor(tabs: SqlTabs) {
       run: (payload, _value: Record<string, never>, capabilities): null => {
         // The global term goes with them: it is another thing narrowing the view, and leaving it
         // behind would make "Clear filters" clear only half of what the user can see.
-        return apply(reread({ ...payload, filters: [], global: '' }), capabilities, tabs);
+        return applyFor(reread({ ...payload, filters: [], global: '' }), capabilities, tabs);
       },
     },
     'set-columns': {
       payload: isSetColumnsIntent,
       run: (payload, value: { hidden: string[] }, capabilities): null => {
-        return apply(reread(withHidden(payload, value.hidden)), capabilities, tabs);
+        return applyFor(reread(withHidden(payload, value.hidden)), capabilities, tabs);
       },
     },
     'set-global-filter': {
       payload: isSetGlobalFilterIntent,
       run: (payload, value: { value: string }, capabilities): null => {
-        return apply(reread({ ...payload, global: value.value }), capabilities, tabs);
+        return applyFor(reread({ ...payload, global: value.value }), capabilities, tabs);
       },
     },
     'set-order': {
       payload: isSetOrderIntent,
       run: (payload, value: { column: string }, capabilities): null => {
-        return apply(reread({ ...payload, order: toggledOrder(payload, value.column) }), capabilities, tabs);
+        return applyFor(reread({ ...payload, order: toggledOrder(payload, value.column) }), capabilities, tabs);
       },
     },
     'set-page': {
@@ -132,19 +140,19 @@ export function intentsFor(tabs: SqlTabs) {
         // A page change is the one re-read that keeps its offset: the pager is asking for that page,
         // not for the first one again.
         const next = { ...payload, offset: value.offset };
-        return apply({ payload: next, request: planRequest('query', next) }, capabilities, tabs);
+        return applyFor({ payload: next, request: planRequest('query', next) }, capabilities, tabs);
       },
     },
     'set-page-size': {
       payload: isSetPageSizeIntent,
       run: (payload, value: { limit: number }, capabilities): null => {
-        return apply(reread({ ...payload, limit: value.limit }), capabilities, tabs);
+        return applyFor(reread({ ...payload, limit: value.limit }), capabilities, tabs);
       },
     },
     refresh: {
       payload: isRefreshIntent,
       run: (payload, _value: Record<string, never>, capabilities): null => {
-        return apply({ payload, request: planRequest('schema', payload) }, capabilities, tabs);
+        return applyFor({ payload, request: planRequest('schema', payload) }, capabilities, tabs);
       },
     },
     run: {
@@ -153,7 +161,7 @@ export function intentsFor(tabs: SqlTabs) {
         // The same read/write split `db sqlite query` uses, from the same constant, so the console
         // and the command bar cannot disagree about what counts as a read.
         const next = { ...payload, error: null };
-        return apply(
+        return applyFor(
           { payload: next, request: planRun(next, value.sql, READ_QUERY.test(value.sql)) },
           capabilities,
           tabs,
@@ -168,7 +176,7 @@ export function intentsFor(tabs: SqlTabs) {
           topic: 'databases', action: 'updateCell', database: payload.database,
           requestId: newRequestId(), row: value.row, column: value.column, value: value.value,
         });
-        return apply({ payload, request }, capabilities, tabs);
+        return applyFor({ payload, request }, capabilities, tabs);
       },
     },
     'insert-row': {
@@ -179,7 +187,7 @@ export function intentsFor(tabs: SqlTabs) {
           topic: 'databases', action: 'insertRow', database: payload.database,
           requestId: newRequestId(), object: value.object, cells: value.cells,
         });
-        return apply({ payload, request }, capabilities, tabs);
+        return applyFor({ payload, request }, capabilities, tabs);
       },
     },
     'delete-row': {
@@ -190,14 +198,14 @@ export function intentsFor(tabs: SqlTabs) {
           topic: 'databases', action: 'deleteRow', database: payload.database,
           requestId: newRequestId(), row: value.row,
         });
-        return apply({ payload, request }, capabilities, tabs);
+        return applyFor({ payload, request }, capabilities, tabs);
       },
     },
     export: {
       payload: isExportIntent,
       run: (payload, value: { format: 'csv' | 'json' }, capabilities): null => {
         const request = planRequest('export', payload, { format: value.format });
-        return apply({ payload, request }, capabilities, tabs);
+        return applyFor({ payload, request }, capabilities, tabs);
       },
     },
   });

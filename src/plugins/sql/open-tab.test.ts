@@ -6,6 +6,8 @@ import {
   type TabPluginServerCapabilities,
 } from '../api.js';
 import { openDatabase, UNKNOWN_DATABASE } from './open-tab.js';
+import { apply, planRequest } from './request.js';
+import { remoteInstanceKey, type SqlRemoteTarget } from './tabs.js';
 import type { SqlPayload } from './shared.js';
 import { SqlTabs } from './tabs.js';
 
@@ -27,6 +29,9 @@ function fake(databases: DatabasesView['databases'] = REFS) {
       const value = factory();
       opened.push({ key, title: value.title, payload: value.payload as SqlPayload });
     },
+    updateTab: vi.fn(),
+    joinRemoteWorkspace: vi.fn(() => true),
+    closeOwnTab: vi.fn(),
     rejectRequest: (reason: string): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason: unknown): never => { throw new Error(String(reason)); },
   } as unknown as TabPluginServerCapabilities;
@@ -84,6 +89,116 @@ describe('openDatabase with a path', () => {
       'sqlite:/a/shop.sqlite', 'sqlite:/b/shop.sqlite',
     ]);
     expect(fixture.opened.map((entry) => entry.title)).toEqual(['shop', 'shop']);
+  });
+});
+
+describe('openDatabase for a remote memory store', () => {
+  const target: SqlRemoteTarget = { session: 'session-1', process: 'remote-pty', store: 'store-1' };
+
+  it('keys the tab by session and process and titles it with the bare store id', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+
+    expect(fixture.opened[0]?.key).toBe('sqlite:remote:session-1:remote-pty:store-1');
+    expect(fixture.opened[0]?.title).toBe('store-1');
+    expect(fixture.opened[0]?.payload.database).toBe('store-1');
+  });
+
+  it('sends a bound remote target with the schema request', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+
+    expect(fixture.capabilities.topicAction).toHaveBeenCalledWith(expect.objectContaining({
+      topic: 'databases', action: 'schema', database: 'store-1',
+      remote: { session: 'session-1', process: 'remote-pty', request: expect.any(String) },
+    }));
+  });
+
+  it('focuses one tab and keeps its payload for the same session and process', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+    const key = fixture.opened[0]!.key;
+    const kept = { ...fixture.opened.at(-1)!.payload, object: 'kept' };
+    fixture.tabs.write(key, kept);
+
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+
+    expect(fixture.opened.at(-1)?.key).toBe(key);
+    expect(fixture.opened.at(-1)?.payload).toBe(kept);
+  });
+
+  it('keeps two different processes on one host in separate tabs', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, { ...target, process: 'remote-pty-2' }, 'harness');
+
+    expect([...new Set(fixture.opened.map((entry) => entry.key))]).toEqual([
+      'sqlite:remote:session-1:remote-pty:store-1',
+      'sqlite:remote:session-1:remote-pty-2:store-1',
+    ]);
+  });
+
+  it('opens no local path for a remote store', () => {
+    const fixture = fake();
+    openDatabase(target.store, fixture.capabilities, fixture.tabs, target, 'harness');
+    expect(fixture.opened[0]?.payload.databasePath).toBeUndefined();
+  });
+
+  it('keeps interleaved reads from two processes naming one store on their own tabs', () => {
+    const fixture = fake();
+    const first: SqlRemoteTarget = { session: 'session-1', process: 'remote-1', store: 'shared' };
+    const second: SqlRemoteTarget = { session: 'session-1', process: 'remote-2', store: 'shared' };
+    openDatabase('shared', fixture.capabilities, fixture.tabs, first, 'harness');
+    openDatabase('shared', fixture.capabilities, fixture.tabs, second, 'harness');
+    const firstKey = remoteInstanceKey(first.session, first.process, first.store);
+    const secondKey = remoteInstanceKey(second.session, second.process, second.store);
+
+    const firstPayload = { ...fixture.tabs.read(firstKey)!, object: 'first' };
+    const secondPayload = { ...fixture.tabs.read(secondKey)!, object: 'second' };
+    const firstRequest = planRequest('query', firstPayload);
+    const secondRequest = planRequest('query', secondPayload);
+    apply(firstKey, { payload: firstPayload, request: firstRequest }, fixture.capabilities, fixture.tabs);
+    apply(secondKey, { payload: secondPayload, request: secondRequest }, fixture.capabilities, fixture.tabs);
+
+    expect(fixture.tabs.read(firstKey)?.object).toBe('first');
+    expect(fixture.tabs.read(secondKey)?.object).toBe('second');
+    expect(fixture.tabs.read(firstKey)?.pending?.id).toBe(firstRequest.pending.id);
+    expect(fixture.tabs.read(secondKey)?.pending?.id).toBe(secondRequest.pending.id);
+    expect(fixture.capabilities.topicAction).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'query', database: 'shared',
+      remote: { session: first.session, process: first.process, request: firstRequest.pending.id },
+    }));
+    expect(fixture.capabilities.topicAction).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'query', database: 'shared',
+      remote: { session: second.session, process: second.process, request: secondRequest.pending.id },
+    }));
+  });
+
+  it('releases only the closed tab and leaves the other tab\'s target intact', () => {
+    const fixture = fake();
+    const first: SqlRemoteTarget = { session: 'session-1', process: 'remote-1', store: 'shared' };
+    const second: SqlRemoteTarget = { session: 'session-1', process: 'remote-2', store: 'shared' };
+    openDatabase('shared', fixture.capabilities, fixture.tabs, first, 'harness');
+    openDatabase('shared', fixture.capabilities, fixture.tabs, second, 'harness');
+    const firstKey = remoteInstanceKey(first.session, first.process, first.store);
+    const secondKey = remoteInstanceKey(second.session, second.process, second.store);
+    const firstPayload = { ...fixture.tabs.read(firstKey)!, object: 'first' };
+    const firstRequest = planRequest('query', firstPayload);
+    apply(firstKey, { payload: firstPayload, request: firstRequest }, fixture.capabilities, fixture.tabs);
+
+    // The host reports the second tab closed; only its key is pruned.
+    fixture.tabs.prune([firstKey]);
+
+    expect(fixture.tabs.read(firstKey)?.pending?.id).toBe(firstRequest.pending.id);
+    expect(fixture.tabs.remoteFor(firstKey)).toEqual(first);
+    expect(fixture.tabs.read(secondKey)).toBeUndefined();
+    expect(fixture.tabs.remoteFor(secondKey)).toBeUndefined();
+
+    openDatabase('shared', fixture.capabilities, fixture.tabs, second, 'harness');
+    expect(fixture.capabilities.topicAction).toHaveBeenLastCalledWith(expect.objectContaining({
+      action: 'schema', database: 'shared',
+      remote: { session: second.session, process: second.process, request: expect.any(String) },
+    }));
   });
 });
 

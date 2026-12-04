@@ -282,13 +282,15 @@
 // rebuilds the tab from the far harness's own launch rather than from the local server's state.
 // The spawn's optional `memory` flag is carried the same way, as a field on the existing spawn
 // frame and process state, which extends this note without moving the constant.
-export const REMOTE_PROTOCOL_VERSION = 49;
+// Version 50 carries the remote Node-minimum refusal in the handshake and the later memory-store
+// frames; the whole feature moves the protocol exactly once, here.
+export const REMOTE_PROTOCOL_VERSION = 50;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.
 export const HANDSHAKE_SENTINEL = '__JANUS_REMOTE__';
 
-export type RemoteHandshake = { version: number; session?: string };
+export type RemoteHandshake = { version: number; session?: string; refusal?: string };
 
 // The frame shapes live in `protocol-frames.ts`; this module is the codec over them.
 import { BINARY_FIELDS } from './base64-fields.js';
@@ -358,8 +360,8 @@ export function decodeFrame(line: string): RemoteFrame | { error: string; stray?
   return decodeKnownFrame(type, record);
 }
 
-export function encodeHandshake(session?: string): string {
-  return `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION, session })}`;
+export function encodeHandshake(session?: string, refusal?: string): string {
+  return `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION, session, refusal })}`;
 }
 
 // Read the handshake line's payload, rejecting a protocol version this build does not speak. The
@@ -381,6 +383,7 @@ export function parseHandshake(line: string): RemoteHandshake | { error: string 
         + 'Update janissary so both hosts match.',
     };
   }
+  if (typeof record.refusal === 'string') return { error: record.refusal };
   if (record.session !== undefined && (typeof record.session !== 'string' || !/^[a-f\d-]{36}$/.test(record.session))) {
     return { error: 'Malformed remote session id.' };
   }

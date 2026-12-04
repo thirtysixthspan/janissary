@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -586,6 +586,34 @@ describe('sql plugin notifications', () => {
     deliver(fixture, [answer]);
     expect(lastPayload(fixture).exports[0]?.ref).toBe('/open/1');
     expect(fixture.registered).toEqual(['/tmp/shop-orders-1.csv']);
+  });
+
+  it.each(['csv', 'json'] as const)('links a staged remote %s export with intact bytes and metadata', (format) => {
+    const file = path.join(tempDir, `remote-orders.${format}`);
+    const bytes = format === 'csv' ? 'id,title\r\n1,hello\r\n' : '[{"id":1,"title":"hello"}]';
+    writeFileSync(file, bytes);
+    const fixture = fakeCapabilities();
+    openTab(fixture);
+    const schemaId = (fixture.actions[0] as { requestId: string }).requestId;
+    deliver(fixture, [schemaAnswer(schemaId)]);
+    const queryId = (fixture.actions[1] as { requestId: string }).requestId;
+    deliver(fixture, [schemaAnswer(schemaId), { kind: 'query', requestId: queryId, database: 'shop', grid: grid() }]);
+
+    fixture.activation.intent(
+      { tab: 'sqlite:shop', intent: 'export', payload: { format }, tabPayload: lastPayload(fixture) },
+      fixture.capabilities,
+    );
+    const exportId = (fixture.actions.at(-1) as { requestId: string }).requestId;
+    const answer: DatabaseResultView = {
+      kind: 'export', requestId: exportId, database: 'shop',
+      path: file, name: `remote-orders.${format}`, size: `${bytes.length} B`, rows: 1,
+    };
+    deliver(fixture, [answer]);
+    expect(lastPayload(fixture).exports).toEqual([{
+      name: `remote-orders.${format}`, size: `${bytes.length} B`, rows: 1, ref: '/open/1',
+    }]);
+    expect(fixture.registered).toEqual([file]);
+    expect(readFileSync(file, 'utf8')).toBe(bytes);
   });
 });
 
@@ -1178,6 +1206,18 @@ describe("a statement's result reported to the notifications feed", () => {
       report: { text: 'Query returned 9,000 rows.', file },
     });
     expect(said(fixture)).toEqual([['Query returned 9,000 rows.', { ...ON_TAB, openFile: file }]]);
+  });
+
+  it('links a staged remote console result file in one notification', () => {
+    const file = path.join(tempDir, 'remote-result.txt');
+    const bytes = 'id\ttitle\n1\thello\n';
+    writeFileSync(file, bytes);
+    const fixture = running({
+      kind: 'query', database: 'shop', grid: grid(),
+      report: { text: 'Query returned 1 row.', file },
+    });
+    expect(said(fixture)).toEqual([['Query returned 1 row.', { ...ON_TAB, openFile: file }]]);
+    expect(readFileSync(file, 'utf8')).toBe(bytes);
   });
 
   // A host that had nowhere to write the file says the shortened result instead, with nothing to open.

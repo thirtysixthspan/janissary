@@ -73,6 +73,9 @@ export type HarnessView = {
   recording?: string;
   // Mirrored from `Tab.recordingOff`: this tab will never record, so its flag reads "not recording".
   recordingOff?: true;
+  // Set only while this tab retains a store id: the metadata row's Memory flag is a control only
+  // then. A harness resumed without the retained id keeps the same lit flag as a picture.
+  memoryOpenable?: boolean;
   // Set only on an ssh tab: the non-destination tokens of the original `ssh …` invocation.
   sshOptions?: string[];
   // Set only when a `-w` launch's workspace clone fails; the tab closes shortly after.
@@ -444,9 +447,16 @@ export type Tab = {
   // Whether this harness tab was launched with MCP config. Harness-only; set once at spawn time
   // from the effective decision, and kept so the metadata row can report it.
   mcp?: boolean;
-  // Whether this harness tab was launched with a memory store id. Harness-only; the launch decision,
-  // set once at spawn time and never the id itself.
+  // Whether this harness tab was launched with memory. Harness-only; the launch decision, set once at
+  // spawn time and never the id itself. The id lives beside it in `memoryStoreId`, and `memoryReady`
+  // records when a local store has published readiness.
   memory?: boolean;
+  memoryStoreId?: string;
+  memoryReady?: boolean;
+  // Server-only: the far process this plugin tab's SQL requests belong to. Set when the tab joins the
+  // source harness's channel, cleared when that join is released, so the close-and-release routine
+  // can find the owned tab without a label-keyed map on a manager.
+  memorySqlSource?: { session: string; process: string; key: string };
   // Set when new transcript content arrives on this tab while it is NOT the active tab; cleared
   // when the tab is activated. Drives the unread badge in the tab strip. In-memory only (like
   // scrollOffset).

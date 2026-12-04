@@ -162,6 +162,16 @@ export type DatabaseResultView =
     error?: string;
   };
 
+export function withholdRemotePaths(result: DatabaseResultView): DatabaseResultView {
+  if (result.kind === 'export') return { ...result, path: '' };
+  if (result.kind === 'query' && result.report !== undefined) {
+    return { ...result, report: result.report.file === undefined
+      ? { text: result.report.text }
+      : { text: result.report.text, file: '' } };
+  }
+  return result;
+}
+
 // Everything the host publishes about databases: which ones exist, and the recent answers to the
 // requests a plugin has issued against them.
 export type DatabasesView = {

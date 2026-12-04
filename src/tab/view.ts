@@ -10,16 +10,9 @@ import { tabGroupName } from './groups.js';
 import { backgroundRepliesFor, pendingAcpReplyNamesFor } from './background-replies.js';
 import { editorRevealBlocked } from '../file-navigator/reveal-editor.js';
 import { narrowView } from './view-union.js';
+import { harnessFields, recordingFields } from './view-facts.js';
 
 type DeclaredViewFields = Partial<Pick<TabPluginDeclaration, 'chords' | 'hostsCommandBar' | 'capabilities'>>;
-
-// The tab's recording facts as a view carries them, each omitted rather than sent empty or false.
-function recordingFields(tab: Tab): { recording?: string; recordingOff?: true } {
-  return {
-    ...(tab.recording !== undefined && { recording: tab.recording }),
-    ...(tab.recordingOff === true && { recordingOff: true }),
-  };
-}
 
 // The declaration facts a plugin tab's view carries. Each is omitted rather than sent empty or false,
 // so a plugin that claims nothing costs no bytes on every state broadcast, and so the client can tell
@@ -52,9 +45,16 @@ export type BuildTabViewContext = {
   // Resolved here rather than marked onto the tab: the channel's recovery state belongs to
   // `RemoteManager`, and a copy of it on the tab is a copy that can outlive the recovery.
   reconnectingOf?: (label: string) => boolean;
+  // The channel that owns a remote store's process. Read at view time, not marked onto the tab, so
+  // a detached transport cannot leave a stale ready flag behind.
+  remoteConnectedOf?: (label: string) => boolean;
   // Whether a local clone into the given directory is still in flight — the only provisioning
   // signal a local `shell --workspace` tab has, since it carries no harness status.
   workspaceProvisioning?: (dir: string) => boolean;
+  // Whether this tab retains a store its Memory flag can open. Supplied from the tab record by the
+  // managed view builder: the flag also lights for a resumed harness with no store, so it cannot
+  // answer this on its own.
+  memoryOpenable?: boolean;
   // The plugin's declaration, for the chord ids it claimed and whether it hosts the command bar.
   // Carried with the tab rather than looked up on the client, so a client holding its own copy is
   // never a second place for either to drift from the declaration the host actually enforces.
@@ -90,8 +90,10 @@ export function buildTabView(tab: Tab, {
   pendingQuestion,
   workspaceOf,
   reconnectingOf,
+  remoteConnectedOf,
   workspaceProvisioning,
   declarationOf,
+  memoryOpenable,
 }: BuildTabViewContext): TabView {
   const workspacePrefix = tab.workspaceDir ?? (tab.remote ? workspaceOf?.(tab.label) : undefined);
   const remoteProvisioning = workspaceOf !== undefined && tab.remote !== undefined
@@ -101,6 +103,7 @@ export function buildTabView(tab: Tab, {
   // up from the recorder: that is released when the PTY exits, and the tab — and the file — outlive
   // it. Absent until the session has produced its first output. `recordingOff` rides beside it.
   const recorded = recordingFields(tab);
+  const harnessFacts = harnessFields(recorded, memoryOpenable);
   // Likewise read from the tab rather than the transcript writer, which is released when the PTY
   // exits while the tab and its file outlive it.
   const transcript = tab.transcript;
@@ -116,9 +119,9 @@ export function buildTabView(tab: Tab, {
   } : undefined;
   // The harness-view payload is the tab's own, spread rather than rebuilt, so this one field is
   // mirrored onto it wherever a harness or ssh tab's row looks for the rest of its facts.
-  const harness = tab.harness && (Object.keys(recorded).length === 0
+  const harness = tab.harness && (Object.keys(harnessFacts).length === 0
     ? tab.harness
-    : { ...tab.harness, ...recorded });
+    : { ...tab.harness, ...harnessFacts });
   const editor = tab.editor ? {
     ...tab.editor, path: shorten(tab.editor.path),
     ...(revealBlocked !== undefined && { revealBlocked }),
@@ -156,7 +159,7 @@ export function buildTabView(tab: Tab, {
     // A remote tab is workspaced too — its clone just lives on the other host, so the flag is
     // derived from either field rather than from `workspaceDir` alone. The provisioning spinner
     // stands in for it until the workspace lands.
-    flags: tabFlags(tab, provisioning),
+    flags: tabFlags(tab, provisioning, remoteConnectedOf),
     // Present only when true, so a healthy tab's target is exactly what it was before the flag.
     remote: tab.remote && {
       ...tab.remote,
@@ -201,7 +204,9 @@ function provisioningFlag(
   return provisioning ? ['provisioning'] : [];
 }
 
-function tabFlags(tab: Tab, provisioning: string[]): string[] {
+function tabFlags(
+  tab: Tab, provisioning: string[], remoteConnectedOf?: (label: string) => boolean,
+): string[] {
   return [
     ...provisioning,
     ...(provisioning.length === 0 && (tab.workspaceDir || tab.remote) ? ['workspaced'] : []),
@@ -209,7 +214,7 @@ function tabFlags(tab: Tab, provisioning: string[]): string[] {
     ...autoResumeFlag(tab),
     ...browserFlag(tab),
     ...mcpFlag(tab),
-    ...memoryFlag(tab),
+    ...memoryFlag(tab, remoteConnectedOf),
   ];
 }
 
@@ -245,9 +250,15 @@ function mcpFlag(tab: Tab): string[] {
   return tab.harness?.mcpUsed ? ['mcpInUse'] : ['mcp'];
 }
 
-// The metadata row's memory flag. `memory` for the tab's whole life when it was launched with a
-// memory store id; it reads only `tab.memory`, so it shows from the tab's first build and no memory
-// call changes it. See the Metadata row in `product/specs/tabs.md`.
-function memoryFlag(tab: Tab): string[] {
-  return tab.memory ? ['memory'] : [];
+// The metadata row's memory flag. `memory` for a tab with no retained local id and for a ready local
+// store; `memoryAbsent` until a valid memory action publishes readiness for a local store. See the
+// Metadata row in `product/specs/tabs.md`.
+function memoryFlag(tab: Tab, remoteConnectedOf?: (label: string) => boolean): string[] {
+  if (!tab.memory) return [];
+  if (tab.remote !== undefined && remoteConnectedOf !== undefined) {
+    if (!remoteConnectedOf(tab.label)) return ['memoryDisconnected'];
+    return tab.memoryReady && tab.memoryStoreId !== undefined ? ['memory'] : ['memoryAbsent'];
+  }
+  if (tab.memoryStoreId === undefined) return ['memory'];
+  return tab.memoryReady ? ['memory'] : ['memoryAbsent'];
 }

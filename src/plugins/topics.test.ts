@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
-import type { AggregatedScheduleView, RemoteSessionView } from '../protocol.js';
+import type { AggregatedScheduleView, DatabaseResultView, RemoteSessionView } from '../protocol.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
 import { initDbDir } from '../connections.js';
 import { DatabaseManager } from '../database/manager.js';
@@ -109,8 +109,9 @@ function makeManagers(rows: AggregatedScheduleView[] = ROWS) {
       readView: vi.fn(() => ({ databases: [{ name: 'shop', exists: true, open: true }], results: [], lastOpened: 'shop' })),
       browseCreate: vi.fn(), browseSchema: vi.fn(), browseQuery: vi.fn(), browseRun: vi.fn(),
       browseUpdateCell: vi.fn(), browseInsertRow: vi.fn(), browseDeleteRow: vi.fn(),
-      browseExport: vi.fn(),
+      browseExport: vi.fn(), browseRecord: vi.fn(),
     },
+    remote: { entryForSession: vi.fn() },
     acpRecords: { rows: vi.fn(() => []) },
   } as unknown as Managers;
   return { cancel, cancelByKey, clearAll, clearSystem, managers, pauseByKey, resumeByKey, setActiveTab, systemRows };
@@ -230,6 +231,122 @@ describe('the databases topic source', () => {
       managers.database.closeAll();
       rmSync(project, { recursive: true, force: true });
     }
+  });
+
+  it('records one refusal under the plugin request id when the remote session is gone', () => {
+    const { managers } = makeManagers();
+    runTopicAction(managers, {
+      topic: 'databases', action: 'schema', database: 'memory', requestId: 'remote-1',
+      remote: { session: 'session-1', process: 'r1', request: 'remote-1' },
+    });
+
+    expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith({
+      kind: 'schema', requestId: 'remote-1', database: 'memory', objects: [], error: 'Remote connection unavailable.',
+    });
+    expect(managers.database.browseSchema).not.toHaveBeenCalled();
+  });
+
+  function remoteReplyFixture(result: DatabaseResultView, staged = false) {
+    const { managers } = makeManagers();
+    const reply = staged ? { result, stagedPath: true } : { result };
+    const requestSql = vi.fn(async () => reply);
+    vi.mocked(managers.remote.entryForSession).mockReturnValue({ channel: { requestSql } } as never);
+    return { managers, requestSql };
+  }
+
+  it('withholds the far-host path from a remote export reply', async () => {
+    const { managers, requestSql } = remoteReplyFixture({
+      kind: 'export', requestId: 'remote-1', database: 'memory',
+      path: '/srv/ws/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
+    });
+
+    runTopicAction(managers, {
+      topic: 'databases', action: 'export', database: 'memory', requestId: 'remote-1',
+      query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 }, format: 'csv',
+      remote: { session: 'session-1', process: 'r1', request: 'remote-1' },
+    });
+
+    await vi.waitFor(() => expect(managers.database.browseRecord).toHaveBeenCalledOnce());
+    expect(requestSql).toHaveBeenCalledExactlyOnceWith(
+      { session: 'session-1', process: 'r1', request: 'remote-1' },
+      'memory',
+      { action: 'export', query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 }, format: 'csv' },
+    );
+    expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith({
+      kind: 'export', requestId: 'remote-1', database: 'memory',
+      path: '', name: 'orders.csv', size: '12 B', rows: 2,
+    });
+    expect(JSON.stringify(vi.mocked(managers.database.browseRecord).mock.calls[0]?.[0]))
+      .not.toContain('/srv/ws/orders.csv');
+  });
+
+  it('withholds the far-host file from a remote console result', async () => {
+    const { managers } = remoteReplyFixture({
+      kind: 'query', requestId: 'remote-2', database: 'memory',
+      grid: {
+        sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+        total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+      },
+      report: { text: 'Query returned 0 rows.', file: '/srv/ws/result.txt' },
+    });
+
+    runTopicAction(managers, {
+      topic: 'databases', action: 'query', database: 'memory', requestId: 'remote-2',
+      query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 },
+      remote: { session: 'session-1', process: 'r1', request: 'remote-2' },
+    });
+
+    await vi.waitFor(() => expect(managers.database.browseRecord).toHaveBeenCalledOnce());
+    const result = vi.mocked(managers.database.browseRecord).mock.calls[0]?.[0];
+    expect(result).toMatchObject({
+      kind: 'query', requestId: 'remote-2',
+      report: { text: 'Query returned 0 rows.', file: '' },
+    });
+    expect(JSON.stringify(result)).not.toContain('/srv/ws/result.txt');
+  });
+
+  it('publishes the locally staged export path from a completed remote export', async () => {
+    const staged = path.join(tmpdir(), 'janus-topics-export', 'orders.csv');
+    const { managers } = remoteReplyFixture({
+      kind: 'export', requestId: 'remote-3', database: 'memory',
+      path: staged, name: 'orders.csv', size: '12 B', rows: 2,
+    }, true);
+
+    runTopicAction(managers, {
+      topic: 'databases', action: 'export', database: 'memory', requestId: 'remote-3',
+      query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 }, format: 'csv',
+      remote: { session: 'session-1', process: 'r1', request: 'remote-3' },
+    });
+
+    await vi.waitFor(() => expect(managers.database.browseRecord).toHaveBeenCalledOnce());
+    expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith({
+      kind: 'export', requestId: 'remote-3', database: 'memory',
+      path: staged, name: 'orders.csv', size: '12 B', rows: 2,
+    });
+  });
+
+  it('publishes the locally staged console result file that the notification links to', async () => {
+    const staged = path.join(tmpdir(), 'janus-topics-console', 'result.txt');
+    const { managers } = remoteReplyFixture({
+      kind: 'query', requestId: 'remote-4', database: 'memory',
+      grid: {
+        sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+        total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+      },
+      report: { text: 'Query returned 0 rows.', file: staged },
+    }, true);
+
+    runTopicAction(managers, {
+      topic: 'databases', action: 'query', database: 'memory', requestId: 'remote-4',
+      query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 },
+      remote: { session: 'session-1', process: 'r1', request: 'remote-4' },
+    });
+
+    await vi.waitFor(() => expect(managers.database.browseRecord).toHaveBeenCalledOnce());
+    expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      kind: 'query', requestId: 'remote-4',
+      report: { text: 'Query returned 0 rows.', file: staged },
+    }));
   });
 
   it('subscribes to the databases change signal rather than the state broadcast', () => {

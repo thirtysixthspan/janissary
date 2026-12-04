@@ -60,6 +60,7 @@ export function lineCapabilities(input: {
         // allowed to serve one of the two and not the rest is told which of them it holds.
         ...(tab.view !== undefined && { view: tab.view }),
         ...(tab.plugin?.id !== undefined && { plugin: tab.plugin.id }),
+        ...(tab.plugin?.id === declaration.id && tab.plugin?.instanceKey !== undefined && { instanceKey: tab.plugin.instanceKey }),
         ...(workspace && { workspace }),
         ...(tab.remote && { remote: true as const }),
         ...(provisioning && { provisioning: true as const }),

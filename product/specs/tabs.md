@@ -166,9 +166,10 @@ auto-resume is enabled on a harness tab (see Auto-resume after a usage limit in 
 launched with the e2e browser, which is every harness tab not launched with `--no-browser` (harness
 tabs only — see End-to-end browser in `harness.md`), **MCP server** (a server icon), shown for a harness
 tab launched with MCP config (harness tabs only), **Memory** (a brain icon), shown for a harness tab
-launched with memory and lit for the tab's whole life, and **recording** (a film icon), shown on every
-tab kind whose session is recorded — harness, ssh, and shell tabs, and no others (see
-`harness-recording.md` § The recording flag).
+launched with memory and lit for a ready local store or a harness with no retained local id, and
+**recording** (a film icon), shown on every tab kind whose session is recorded — harness, ssh, and
+shell tabs, and no others (see `harness-recording.md` § The recording flag). A fresh local store
+shows no lit Memory flag until its readiness is published.
 They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
 icon shows a tooltip naming it ("Workspaced", "Auto-permitting", "Auto-resume" or "Auto-resuming",
 "E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). More flags of the
@@ -219,10 +220,27 @@ for a local tab and a remote one alike. A remote reconnect does not change eithe
 connection plug reports the reconnect, and the flag keeps reporting the launch and first use. A tab
 not launched with MCP config shows no MCP flag at all.
 
-The memory flag has one state. A harness tab launched with memory shows the green brain with the
-"Memory" tooltip right after the MCP flag from the moment it opens, and it stays for the rest of the
-tab's life. It is a picture, not a button, and no memory call changes it or the MCP flag. A tab not
-launched with memory shows no memory flag at all. A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the launch decision. The far host keeps the store, and the flag does not change when the link goes down.
+A harness tab launched with memory shows the Memory flag right after the MCP flag. The server
+projects `memory` when the local store is ready, and also from the moment a harness with no retained
+local id opens; it projects `memoryAbsent` while a local store's file has not been created or has gone
+away. The store id is never on the wire, and no memory action changes the MCP flag. A tab not launched
+with memory shows no memory flag at all.
+
+For a local harness whose flag is `memory` and whose store is still retained, the icon is a native
+button named and tooltipped "Open memory store", drawn with the green brain treatment. A harness
+resumed without a retained store keeps the lit picture with no button and no tab stop. Like the recording flag, it sits flat in the
+metadata row with no border or background of its own and shows a pointer cursor; it has no hover
+color change, so the green keeps reporting a ready store. A single pointer click only focuses it. A pointer
+double-click, Enter, Space, or an assistive activation each opens that harness's own store once. The
+request carries only the harness label and opens or focuses the SQL tab through the existing path,
+with no local modal or error surface; a failed open reaches Notifications with the server's existing
+error text. When the flag is `memoryAbsent` the row shows a muted, inert Memory icon named and
+tooltipped "Memory store has not been created yet." with no tab stop. When the flag is
+`memoryDisconnected` the row shows a muted, inert icon named and tooltipped "Connect to the harness to
+open its memory store." with no tab stop; the server projects it for a remote harness whose channel
+is detached or lost.
+
+A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the far host's own state: `memoryDisconnected` while the channel is detached or lost, `memoryAbsent` while a live harness has no store, and the same green native `Open memory store` button once a store exists. A far-side memory action publishes readiness while the harness is attached, and reattaching restores it from the far host's live process list; the SQL tab opened from the button closes on detach and a fresh one opens after reattach. A resumed harness, which carries no retained local store id, keeps the plain lit Memory picture.
 
 A remote harness tab rebuilt by attaching from the Sessions tab reports the far harness's own
 launch: it shows the MCP flag when that harness was launched with MCP config and no flag when it was

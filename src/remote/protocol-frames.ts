@@ -12,6 +12,7 @@ import type { DiffSource } from '../plugins/diff/shared.js';
 import type { WebSearchCommand } from '../web/search/command.js';
 import type { WebFetchCommand } from '../web/fetch/command.js';
 import type { AnyRemoteFilesystemOperationResult } from './filesystem/operations.js';
+import type { SqlClientFrames, SqlServerFrames } from './sql-frames.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
@@ -100,6 +101,7 @@ export type RemoteFilesystemRequest<K extends RemoteFilesystemOperation = Remote
 // tabs' persistent shells, PTY takeover, and inline terminal cards alike; `provision` is the
 // only other thing the local side ever asks for.
 export type ClientFrame =
+  | SqlClientFrames
   | RemoteFilesystemRequest
   // Ask to take over a session that outlived its transport. `session` is the id the handshake
   // announced when the peer was first created, and it is the only credential the far side checks:
@@ -203,6 +205,7 @@ export type ClientFrame =
 // Remote → local: the process family's output/exit, the provisioning answer, and the transcript
 // blocks the remote's own `createTranscriptSource` yields.
 export type ServerFrame =
+  | SqlServerFrames
   // The answer to `attach`. A refusal is terminal rather than retryable — it says that session is
   // gone, not that this attempt failed — which is the distinction `src/remote/attach.ts` turns
   // into an ended tab instead of another round of backoff. `truncated` says the peer's replay buffer
@@ -349,6 +352,7 @@ export type RemoteProcessState = {
   autoResume?: boolean;
   mcp?: boolean;
   memory?: boolean;
+  store?: string;
   agentName?: string;
   shell?: { nonce: string };
   offline?: boolean;
@@ -366,7 +370,7 @@ export const CLIENT_FRAME_TYPES: Record<ClientFrame['type'], true> = {
   provision: true, 'clone-answer': true, spawn: true, input: true, resize: true, kill: true, 'capture-request': true, 'resume-ack': true,
   'filesystem-open': true, 'filesystem-close': true, 'filesystem-request': true,
   'agent-resolve': true, 'run-clone': true,
-  'acp-open': true, 'acp-run': true, 'acp-tool-result': true, 'acp-cancel': true, 'acp-close': true, 'mcp-result': true,
+  'acp-open': true, 'acp-run': true, 'acp-tool-result': true, 'acp-cancel': true, 'acp-close': true, 'mcp-result': true, 'sql-request': true, 'sql-artifact-request': true, 'sql-artifact-ack': true,
 };
 export const SERVER_FRAME_TYPES: Record<ServerFrame['type'], true> = {
   'attach-result': true, 'session-state-result': true, 'clone-offer': true, 'root-refused': true,
@@ -377,5 +381,5 @@ export const SERVER_FRAME_TYPES: Record<ServerFrame['type'], true> = {
   'agent-resolve-result': true, 'run-clone-result': true,
   'acp-ready': true, 'acp-session-started': true, 'acp-chunk': true, 'acp-turn': true, 'acp-tool-request': true, 'acp-tool-step': true,
   'acp-run-end': true,
-  'acp-activity': true, 'acp-closed': true, 'acp-error': true, 'mcp-call': true, 'mcp-cancel': true,
+  'acp-activity': true, 'acp-closed': true, 'acp-error': true, 'mcp-call': true, 'mcp-cancel': true, 'store-ready': true, 'sql-reply': true, 'sql-artifact-chunk': true,
 };

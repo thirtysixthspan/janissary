@@ -1,5 +1,5 @@
 import type { WorkspaceManager } from '../workspace/manager.js';
-import { decodeFrame, encodeFrame, encodeHandshake } from './protocol.js';
+import { decodeFrame, encodeHandshake } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { drainFrames } from './frame/lines.js';
 import type { RootOfferRun } from './serve-root-offer.js';
@@ -11,6 +11,10 @@ import { relayPeer, type DetachedPeer } from './serve-detach.js';
 import { answerCaptureRequest } from './serve-detach-query.js';
 import { RemoteTranscriptFollow } from './serve-transcript.js';
 import { dispatchAcpFrame } from './serve-acp-frames.js';
+import { writeFrame } from './serve-write.js';
+import { answerSqlRequest, settleSqlRequests } from './serve-sql.js';
+import { ackSqlArtifact, cancelSqlArtifacts, startSqlArtifact } from './serve-sql-artifacts.js';
+import { tearDownTargets } from './serve-shutdown.js';
 
 // `janus remote-serve [<project-dir>]`: the far end of a remote janissary session. It runs attached
 // inside an ordinary ssh session, takes no instance lock, starts no HTTP server, opens no window,
@@ -27,10 +31,6 @@ export type RemoteServerOptions = {
   // The remote user's home directory, for the root classifier and the clone lock.
   home?: string;
 };
-
-function writeFrame(frame: ServerFrame): void {
-  process.stdout.write(`${encodeFrame(frame)}\n`);
-}
 
 export class RemoteServer {
   private root: string | undefined;
@@ -82,32 +82,22 @@ export class RemoteServer {
   // Kill every process this server started and remove its workspace clone, then exit. A pending
   // clone offer goes first: an unanswered prompt is declined, and a running root clone is killed and
   // its partial folder removed.
-  shutdown(code: number): Promise<void> {
-    if (this.stopping) return Promise.resolve();
+  async shutdown(code: number): Promise<void> {
+    if (this.stopping) return;
     this.stopping = true;
-    this.offer?.cancel();
-    this.peer?.dispose();
-    this.relay?.destroy();
-    this.transcripts.dispose();
-    this.provisioned?.files.dispose();
-    this.provisioned?.processes.killAll();
-    const finish = (released: boolean) => {
-      if (released) this.workspaces?.removeAll();
-      this.exit(code);
-    };
-    // Before the clone goes, so it is never removed out from under a live agent. Drain pending run
-    // clones through the same owner, then await both before the guarded removeAll.
-    const drained = this.provisioned?.runClones.stop();
-    const disposed = this.provisioned?.acp.dispose() ?? true;
-    if (typeof disposed === 'boolean' && drained === undefined) {
-      finish(disposed);
-      return Promise.resolve();
-    }
-    return (async () => {
-      const released = await disposed;
-      await drained;
-      finish(released);
-    })();
+    cancelSqlArtifacts();
+    const settled = settleSqlRequests();
+    if (settled !== undefined) await settled;
+    return tearDownTargets({
+      cancelOffer: () => this.offer?.cancel(),
+      disposePeer: () => this.peer?.dispose(),
+      destroyRelay: () => this.relay?.destroy(),
+      disposeTranscripts: () => this.transcripts.dispose(),
+      disposeFiles: () => this.provisioned?.files.dispose(),
+      killProcesses: () => this.provisioned?.processes.killAll(),
+      stopRunClones: () => this.provisioned?.runClones.stop(),
+      disposeAcp: () => this.provisioned?.acp.dispose() ?? true,
+    }, code, this.workspaces, this.exit);
   }
 
   // Every way this server can refuse or fail reaches the local side the same way: the placeholder
@@ -140,6 +130,9 @@ export class RemoteServer {
     case 'resume-ack': { this.provisioned?.processes.resumeDelivered(frame.id); return; }
     case 'mcp-result': { this.provisioned?.processes.mcpResult(frame); return; }
     case 'capture-request': { answerCaptureRequest(frame, this.provisioned?.processes, this.lookupRoot(frame.origin), (f) => this.emit(f)); return; }
+    case 'sql-request': { answerSqlRequest(frame, this.provisioned?.processes, (f) => this.emit(f), !this.stopping); return; }
+    case 'sql-artifact-request': { void startSqlArtifact(frame, (f) => this.emit(f)); return; }
+    case 'sql-artifact-ack': { ackSqlArtifact(frame); return; }
     case 'filesystem-open': {
       if (!this.provisioned) { this.refuse('No remote workspace has been provisioned.'); return; }
       this.provisioned.files.open(frame.session);
@@ -248,6 +241,7 @@ export class RemoteServer {
   // it exits instead — the peer it was relaying to keeps waiting, untouched. So does one whose root
   // was never settled: there is no peer to park, only a pending offer or clone to cancel.
   detach(): void {
+    cancelSqlArtifacts();
     if (this.relay || this.root === undefined) { this.shutdown(0); return; }
     this.buffer = '';
     this.provisioned?.acp.detachRuns();

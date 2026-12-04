@@ -1,5 +1,6 @@
 import React from 'react';
 import { render, fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi } from 'vitest';
 import { HarnessTabMeta } from './HarnessTabMeta';
 
@@ -213,6 +214,127 @@ describe('HarnessTabMeta', () => {
   it('draws the memory flag after the MCP flag in document order', () => {
     const { getAllByRole } = render(<HarnessTabMeta cwd="~/project" flags={['mcpInUse', 'memory']} />);
     expect(getAllByRole('img').map((flag) => flag.getAttribute('aria-label'))).toEqual(['MCP server in use', 'Memory']);
+  });
+
+  describe('the local memory control', () => {
+    function control() {
+      const onOpenMemory = vi.fn();
+      const view = render(
+        <HarnessTabMeta cwd="~/project" flags={['memory']} onOpenMemory={onOpenMemory} />,
+      );
+      return { onOpenMemory, ...view };
+    }
+
+    it('sends one open action on a pointer double-click', async () => {
+      const user = userEvent.setup();
+      const { onOpenMemory, getByRole } = control();
+
+      await user.dblClick(getByRole('button', { name: 'Open memory store' }));
+
+      expect(onOpenMemory).toHaveBeenCalledTimes(1);
+    });
+
+    it('only focuses the icon on a single pointer click', async () => {
+      const user = userEvent.setup();
+      const { onOpenMemory, getByRole } = control();
+      const flag = getByRole('button', { name: 'Open memory store' });
+
+      await user.click(flag);
+
+      expect(onOpenMemory).not.toHaveBeenCalled();
+      expect(flag).toHaveFocus();
+    });
+
+    it('sends one open action for each double-click', () => {
+      const { onOpenMemory, getByRole } = control();
+      const flag = getByRole('button', { name: 'Open memory store' });
+
+      fireEvent.doubleClick(flag);
+      fireEvent.doubleClick(flag);
+
+      expect(onOpenMemory).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['Enter', '{Enter}'],
+      ['Space', '[Space]'],
+    ])('sends one open action on %s', async (_key, keys) => {
+      const user = userEvent.setup();
+      const { onOpenMemory, getByRole } = control();
+      getByRole('button', { name: 'Open memory store' }).focus();
+
+      await user.keyboard(keys);
+
+      expect(onOpenMemory).toHaveBeenCalledTimes(1);
+    });
+
+    it('sends one open action on an assistive detail-0 click', () => {
+      const { onOpenMemory, getByRole } = control();
+
+      fireEvent.click(getByRole('button', { name: 'Open memory store' }), { detail: 0 });
+
+      expect(onOpenMemory).toHaveBeenCalledTimes(1);
+    });
+
+    it('names and tooltips the enabled button, keeping the lit glyph and row wrapping', () => {
+      const { getByRole } = control();
+      const flag = getByRole('button', { name: 'Open memory store' });
+
+      expect(flag).toHaveAttribute('title', 'Open memory store');
+      expect(flag).toHaveClass('tab-flag', 'tab-flag--active', 'tab-memory');
+      expect(flag.querySelector('svg[data-icon="brain"]')).not.toBeNull();
+      expect(flag.closest('.tab-flags')).not.toBeNull();
+    });
+
+    it('keeps the memory button directly after MCP in the flags row', () => {
+      const { container } = render(
+        <HarnessTabMeta cwd="~/project" flags={['mcpInUse', 'memory']} onOpenMemory={() => {}} />,
+      );
+      const flags = [...container.querySelectorAll('.tab-flag')];
+
+      expect(flags.map((flag) => flag.getAttribute('aria-label'))).toEqual(['MCP server in use', 'Open memory store']);
+    });
+
+    it('puts the enabled button in the Tab order', async () => {
+      const user = userEvent.setup();
+      const { getByRole } = control();
+
+      await user.tab();
+
+      expect(getByRole('button', { name: 'Open memory store' })).toHaveFocus();
+    });
+
+    it.each([
+      ['memoryAbsent', 'Memory store has not been created yet.'],
+      ['memoryDisconnected', 'Connect to the harness to open its memory store.'],
+    ])('draws %s as a muted, inert span with its exact tooltip', async (state, tooltip) => {
+      const user = userEvent.setup();
+      const onOpenMemory = vi.fn();
+      const { getByRole, queryByRole } = render(
+        <HarnessTabMeta cwd="~/project" flags={[state]} onOpenMemory={onOpenMemory} />,
+      );
+      const flag = getByRole('img', { name: tooltip });
+
+      expect(flag).toHaveAttribute('title', tooltip);
+      expect(flag.tagName).toBe('SPAN');
+      expect(flag).not.toHaveAttribute('tabindex');
+      expect(flag).not.toHaveClass('tab-flag--active');
+      expect(flag).toHaveClass('tab-flag');
+      expect(flag).not.toHaveClass('tab-memory');
+      expect(flag.querySelector('svg[data-icon="brain"]')).not.toBeNull();
+      expect(queryByRole('button', { name: 'Open memory store' })).toBeNull();
+      await user.tab();
+      expect(flag).not.toHaveFocus();
+      fireEvent.click(flag);
+      expect(onOpenMemory).not.toHaveBeenCalled();
+    });
+
+    it('renders no memory flag when the server projects none', () => {
+      const { container } = render(
+        <HarnessTabMeta cwd="~/project" onOpenMemory={() => {}} />,
+      );
+      expect(container.querySelector('.tab-flag[aria-label="Memory"], .tab-flag[aria-label="Open memory store"]')).toBeNull();
+    });
   });
 
   it('renders the auto-permit flag as a bolt icon with its accessible label', () => {

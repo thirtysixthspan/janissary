@@ -1,12 +1,11 @@
-import path from 'node:path';
 import { spawnPty } from '../pty.js';
 import { shellStartupEnvironment } from '../shell/zsh-startup/script.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { messageBus } from '../bus.js';
-import { containedAbsolute } from '../path-containment.js';
+
 import type { ScreenCapture } from '../harness/screen.js';
-import { buildHarnessDetection, type HarnessDetection } from './serve-processes-detect.js';
+import { buildHarnessDetection } from './serve-processes-detect.js';
 import { normalizeSpawnFrame, spawnFrameState } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
@@ -14,37 +13,13 @@ import { withoutMcpEnvironment } from '../mcp/environment.js';
 import { spawnPipeProcess } from './serve-pipe-process.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import type { ProjectTokens } from '../project/tokens.js';
-import type { ClientFrame, RemoteProcessState, ServerFrame } from './protocol-frames.js';
-
-// The remote server's process table. Every remote harness tab, every remote tab's persistent
-// shell, every PTY takeover, and every inline terminal card is one entry here — there is no second
-// frame family, so there is no second table either.
-//
-// `pty` mode runs the program in a pseudo-terminal, exactly as the local server does. `pipe` mode
-// runs a shell tab's persistent shell with plain pipes: that shell's protocol is sentinel-delimited
-// text, and a tty's echo would feed each written command straight back into the reader's buffer and
-// match the sentinel before the command had run.
-//
-// The spawn frame is kept beside the kill so the table can describe itself. An attaching janissary
-// knows what it once started but not what survived, and only this side does — so `states()` reads
-// the entries that are still here, which is the same fact `kill` and `finish` maintain rather than a
-// second record that could disagree with them.
-type ProcessResources = {
-  kill: () => void;
-  writer: (data: string) => void;
-  resizer?: (cols: number, rows: number) => void;
-  detection?: HarnessDetection;
-  browser?: BrowserHandle;
-};
-type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
-type Entry = ProcessResources & { frame: SpawnFrame };
-
-// The e2e browser a `-b` spawn started on this host, if any. Closing it stops the guard, kills the
-// confined Chromium, and removes the browser's scratch workspace — so a harness that exits on its
-// own leaves nothing running, exactly as a killed one does.
-type BrowserHandle = { close: () => void } | undefined;
-
-type McpResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
+import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
+import type { BrowserHandle, Entry, McpResultFrame, ProcessResources, SpawnFrame } from './serve-processes-types.js';
+import { disposeProcessResources } from './serve-processes-dispose.js';
+import { releaseSqlStore } from './serve-sql.js';
+import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
+import { reportFarStoreReady } from './serve-store-ready.js';
+import { processShellCwd } from './serve-processes-cwd.js';
 
 export class RemoteProcesses {
   private entries = new Map<string, Entry>();
@@ -52,13 +27,16 @@ export class RemoteProcesses {
   private mcp?: FarSideMcp;
   private disconnectedAt?: number;
   private pending = new PendingSpawns();
+  private unsubscribeStoreReady: () => void;
 
   constructor(
     private send: (frame: ServerFrame) => void,
     private workspaceDir: string,
     private label: string,
     private tokens: ProjectTokens = {},
-  ) {}
+  ) {
+    this.unsubscribeStoreReady = reportFarStoreReady(() => this.states(), send);
+  }
 
   spawn(frame: SpawnFrame): Promise<void> | undefined {
     frame = normalizeSpawnFrame(frame);
@@ -92,7 +70,9 @@ export class RemoteProcesses {
     }
     const held = this.pending.end(frame.id);
     if (held === undefined || this.mcp !== endpoint) throw new Error(`Spawn ${frame.id} was cancelled before it started.`);
-    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp), frame });
+    const store = mcp.memory;
+    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp), frame, ...(store !== undefined && { store }) });
+    if (store !== undefined) this.send({ type: 'store-ready', id: frame.id, store });
     if (held.size !== undefined) this.resize(frame.id, held.size.cols, held.size.rows);
     for (const data of held.input) this.input(frame.id, data);
   }
@@ -100,7 +80,17 @@ export class RemoteProcesses {
   // One entry per process still running, in spawn order. An exited process has already been removed
   // by `finish`, so an empty list means the workspace is holding nothing.
   states(): RemoteProcessState[] {
-    return [...this.entries.values()].map(({ frame }) => spawnFrameState(frame));
+    return [...this.entries.values()].map(({ frame, store }) => spawnFrameState(frame, store));
+  }
+
+  storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
+
+  clearStore(id: string): void {
+    const entry = this.entries.get(id);
+    if (entry?.store === undefined) return;
+    delete entry.store;
+    releaseSqlStore(id);
+    this.send({ type: 'session-state-result', processes: this.states() });
   }
 
   input(id: string, data: string): void {
@@ -117,6 +107,7 @@ export class RemoteProcesses {
   kill(id: string): void {
     if (this.pending.cancel(id)) return;
     this.entries.get(id)?.kill();
+    releaseSqlStore(id);
   }
 
   // The latest screen capture for a harness process's detection pipeline, or undefined when it has
@@ -149,17 +140,18 @@ export class RemoteProcesses {
     this.pending.cancelAll();
     for (const entry of this.entries.values()) {
       entry.kill();
-      this.disposeResources(entry);
+      disposeProcessResources(entry);
     }
     this.entries.clear();
     this.mcp?.dispose();
     this.mcp = undefined;
     this.zshStartup.dispose();
+    this.unsubscribeStoreReady();
   }
 
   private spawnPty(frame: SpawnFrame, mcp?: McpLaunch): ProcessResources {
     const shell = frame.shell;
-    const cwd = shell === undefined ? this.workspaceDir : this.shellCwd(frame.cwd);
+    const cwd = shell === undefined ? this.workspaceDir : processShellCwd(this.workspaceDir, frame.cwd);
     // The remote builds its own copy of the harness environment, browser and MCP endpoint included:
     // both name ports and mints tokens on this host, so neither could have been computed on the other
     // side and shipped over. `spawn` awaits the endpoint bind first, so the URL placed here is one
@@ -239,22 +231,11 @@ export class RemoteProcesses {
     return resources;
   }
 
-  private shellCwd(requested: string | undefined): string {
-    const cwd = path.resolve(this.workspaceDir, requested ?? '.');
-    return containedAbsolute(this.workspaceDir, cwd) ? cwd : this.workspaceDir;
-  }
-
-  private disposeResources(entry: Entry): void {
-    entry.detection?.dispose();
-    entry.detection = undefined;
-    entry.browser?.close();
-    entry.browser = undefined;
-  }
-
   private finish(id: string, exitCode: number): void {
     const entry = this.entries.get(id);
     this.entries.delete(id);
-    if (entry !== undefined) this.disposeResources(entry);
+    cancelSqlArtifacts(id);
+    if (entry !== undefined) disposeProcessResources(entry);
     this.send({ type: 'exit', id, exitCode });
   }
 }

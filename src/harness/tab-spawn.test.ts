@@ -15,6 +15,8 @@ import { RemoteProcesses } from '../remote/serve-processes.js';
 import type { SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';
+import { buildTabView } from '../tab/view.js';
+import type { BuildTabViewContext } from '../tab/view.js';
 
 const MCP = { url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' };
 const REMOTE_MCP = { url: 'http://127.0.0.1:51235/mcp', token: 'remote-fixture-token' };
@@ -284,7 +286,7 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(tabs.at(-1)).toMatchObject({ mcp: true });
   });
 
-  it('mints a different memory store id for each fresh local launch and records only the flag', () => {
+  it('retains a different memory store id on each fresh local launch and keeps it off the view', () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);
     const harness = new HarnessManager(managers);
@@ -295,10 +297,17 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(isMemoryStoreId(second ?? '')).toBe(true);
     expect(first).not.toBe(second);
     expect(tabs.filter((tab) => tab.label !== 'janus')).toHaveLength(2);
-    for (const tab of tabs.slice(1)) {
+    const context: BuildTabViewContext = {
+      busy: false, cwd: '/project', acp: undefined, connections: [], schedule: [], commandQueue: [],
+      shorten: (value) => value,
+    };
+    for (const [index, tab] of tabs.slice(1).entries()) {
       expect(tab.memory).toBe(true);
-      expect(Object.values(tab)).not.toContain(first);
-      expect(Object.values(tab)).not.toContain(second);
+      expect(tab.memoryStoreId).toBe(index === 0 ? first : second);
+      expect(tab.memoryReady).toBe(false);
+      const view = buildTabView(tab, context);
+      expect(view).not.toHaveProperty('memoryStoreId');
+      expect(view).not.toHaveProperty('memoryReady');
     }
     expect(MCP).not.toHaveProperty('memory');
   });
@@ -321,6 +330,8 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(spawnArgs(managers)[6]).not.toHaveProperty('JANISSARY_MEMORY');
     expect(tabs.at(-1)).toMatchObject({ mcp: true });
     expect(tabs.at(-1)).not.toHaveProperty('memory');
+    expect(tabs.at(-1)).not.toHaveProperty('memoryStoreId');
+    expect(tabs.at(-1)).not.toHaveProperty('memoryReady');
   });
 
   it('passes no MCP variables or fragment with --no-mcp', () => {

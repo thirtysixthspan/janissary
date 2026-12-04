@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { TabPluginServerCapabilities, TabPluginTopicAction } from '../api.js';
 import { isFilterOn, type SqlPayload, type SqlPending } from './shared.js';
-import { instanceKeyFor, type SqlTabs } from './tabs.js';
+import type { SqlTabs } from './tabs.js';
 
 // A request the plugin is about to make, and the topic action that will answer it. Kept together so
 // the payload that records "I am waiting for this" and the action that is sent cannot drift apart.
@@ -28,8 +28,12 @@ export function reread(payload: SqlPayload): SqlChange {
  * The only way this plugin changes a tab. The send comes last and `dispatch` is what guarantees it,
  * so no intent can send a request the tab has not yet recorded as outstanding.
  */
-export function apply(change: SqlChange, capabilities: TabPluginServerCapabilities, tabs: SqlTabs): null {
-  const key = instanceKeyFor(change.payload.database);
+export function apply(
+  key: string,
+  change: SqlChange,
+  capabilities: TabPluginServerCapabilities,
+  tabs: SqlTabs,
+): null {
   if (change.request) {
     dispatch(key, change.payload, change.request, capabilities, tabs, (payload) => {
       capabilities.updateTab(key, () => ({ payload }));
@@ -132,5 +136,10 @@ export function dispatch(
   const waiting: SqlPayload = { ...payload, pending: request.pending };
   tabs.write(key, waiting);
   publish(waiting);
-  capabilities.topicAction(request.action);
+  const remote = tabs.remoteFor(key);
+  const action: TabPluginTopicAction = remote === undefined ? request.action : {
+    ...(request.action as Extract<TabPluginTopicAction, { topic: 'databases' }>),
+    remote: { session: remote.session, process: remote.process, request: request.pending.id },
+  };
+  capabilities.topicAction(action);
 }

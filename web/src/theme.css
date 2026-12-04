@@ -279,6 +279,15 @@ html, body, #root {
   background: transparent; border: none; font-size: 13px; padding: 0 4px; line-height: 1;
 }
 button.tab-recording { cursor: pointer; }
+/* The local memory flag is the other flag in this row that is also a control, so it gets the same
+   flat chrome as `.tab-recording`, for the same reasons: no `color` here, or this later single-class
+   rule would take the lit green away from `.tab-flag--active`; no hover rule, because that green is
+   a state rather than a chrome choice; and a pointer only on the button, since the two inert spans
+   cannot be pressed. */
+.tab-memory {
+  background: transparent; border: none; font-size: 13px; padding: 0 4px; line-height: 1;
+}
+button.tab-memory { cursor: pointer; }
 .tab-meta-chip {
   display: inline-block; max-width: 16ch; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; vertical-align: bottom; cursor: default;

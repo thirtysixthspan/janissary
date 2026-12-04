@@ -15,6 +15,7 @@ import {
   type TabPluginServerCapabilities,
 } from './api.js';
 import { createPluginContext } from './context.js';
+import { sqlManifest } from './sql/manifest.js';
 import { HARNESS_NAMES } from '../harness/index.js';
 import { BUNDLED_MODEL_CATALOG, type ModelCatalog } from '../models/catalog-file.js';
 import { EFFORT_LEVELS } from '../harness/effort-levels.js';
@@ -146,6 +147,34 @@ describe('declared capability enforcement', () => {
     expect(append).toHaveBeenCalledWith('janus', expect.objectContaining({
       output: 'Tab plugin "fixture" disabled: used capability "openOrFocusTab" without declaring it.',
     }));
+  });
+});
+
+describe('openMemoryTarget', () => {
+  const memory = { session: 'session-1', process: 'remote-pty', store: 'store-1' };
+  const memoryOrigin = { ...origin, memory };
+
+  it('returns the origin memory field for the SQL declaration and grants no target without it', () => {
+    const { managers } = makeManagers();
+    const sql = createPluginContext(
+      managers, declaration(sqlManifest.capabilities), activationFor(), memoryOrigin, () => true,
+    );
+    const undeclared = createPluginContext(
+      managers, declaration(['note']), activationFor(), memoryOrigin, () => true,
+    );
+
+    expect(sql.openMemoryTarget()).toEqual(memory);
+    expect(() => undeclared.openMemoryTarget())
+      .toThrow('used capability "openMemoryTarget" without declaring it');
+  });
+
+  it('answers no target once the plugin is disabled', () => {
+    const { managers } = makeManagers();
+    const revoked = createPluginContext(
+      managers, declaration(sqlManifest.capabilities), activationFor(), memoryOrigin, () => false,
+    );
+
+    expect(revoked.openMemoryTarget()).toBeUndefined();
   });
 });
 
@@ -680,6 +709,20 @@ describe('originTab with a label', () => {
     });
     expect(contextWith(managers).originTab('editor-1')).toEqual({
       label: 'editor-1', cwd: '/repo/src', root: '/repo', view: 'editor',
+    });
+  });
+
+  it('names the instance key only for a tab this plugin owns', () => {
+    const { managers } = managersWith([
+      { label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'mine' } },
+      { label: 'other-1', plugin: { id: 'other', instanceKey: 'theirs' } },
+    ]);
+
+    expect(contextWith(managers).originTab('fixture-1')).toEqual({
+      label: 'fixture-1', cwd: '/repo/src', root: '/repo', plugin: 'fixture', instanceKey: 'mine',
+    });
+    expect(contextWith(managers).originTab('other-1')).toEqual({
+      label: 'other-1', cwd: '/repo/src', root: '/repo', plugin: 'other',
     });
   });
 

@@ -18,6 +18,9 @@ export type AgentTabIntents = {
   // one: the row draws its flag inert when this is absent and pressable when it is set, so the two
   // cannot disagree. An tab never has one and so never sends it.
   onOpenRecording?: () => void;
+  // Only on a tab whose server-owned view says it retains a store: that is the fact the metadata
+  // row reads to draw the Memory flag as a control rather than a picture.
+  onOpenMemory?: () => void;
 };
 
 // A popup row opens its connection tab through the connections command, with this tab as the
@@ -38,6 +41,7 @@ export function harnessTabIntents(
   transcriptMethod: TranscriptMethod,
   recording?: string,
   workspaced?: boolean,
+  memoryOpenable?: boolean,
 ): AgentTabIntents {
   return {
     onOpenFileNavigator: () => client.send({ method: 'openFileNavigatorFor', params: { label } }),
@@ -49,6 +53,9 @@ export function harnessTabIntents(
     onOpenAcpTranscript: (acpRef) => client.send({ method: 'openAcpTranscript', params: { acpRef } }),
     ...(recording !== undefined && {
       onOpenRecording: () => client.send({ method: 'openRecordingFor', params: { label } }),
+    }),
+    ...(memoryOpenable && {
+      onOpenMemory: () => client.send({ method: 'openMemoryFor', params: { label } }),
     }),
   };
 }

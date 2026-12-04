@@ -4,12 +4,17 @@ import { errorFirstLine } from '../error-text.js';
 
 // `launch` marks the one origin that is not an open tab: the application opening its launch shell
 // before any tab exists. `label` is then the label the opened tab takes, not a tab to look up.
+export type MemoryOpenTarget = { session: string; process: string; store: string };
+
 export type PluginFailureOrigin = {
   label: string;
   command: string;
   launch?: true;
   invocationId?: string;
   runId?: string;
+  // Only a memory-icon sibling open carries one: the far host owns the store, so the request names
+  // its session and process rather than a local path the plugin could open on its own.
+  memory?: MemoryOpenTarget;
 };
 
 export function pluginFailureMessage(id: string, error: unknown): string {

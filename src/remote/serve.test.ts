@@ -19,6 +19,7 @@ import type { PromptHandlers } from '../acp/types.js';
 import { DetachedPeer, relayPeer, REMOTE_DETACH_TIMEOUT_MS } from './serve-detach.js';
 import { provisionRemoteWorkspace, type ProvisionedWorkspace } from './serve-provision.js';
 import type * as ProvisionModule from './serve-provision.js';
+import type * as ServeSqlModule from './serve-sql.js';
 import { randomUUID } from 'node:crypto';
 import type * as Crypto from 'node:crypto';
 import { createConnection, createServer } from 'node:net';
@@ -47,6 +48,36 @@ const acpMock = vi.hoisted(() => ({
   cancel: vi.fn(),
   killedBeforeCloneRemoved: false,
 }));
+
+const sqlShutdownMock = vi.hoisted(() => ({
+  releaseAll: vi.fn(),
+  answer: vi.fn(),
+  settle: vi.fn(),
+  held: undefined as undefined | {
+    emit: (frame: ServerFrame) => void;
+    request: Extract<ClientFrame, { type: 'sql-request' }>;
+    accepting: boolean;
+    resolve: () => void;
+  },
+}));
+vi.mock('./serve-sql.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof ServeSqlModule>();
+  return {
+    ...actual,
+    answerSqlRequest: (frame, _processes, emit, accepting) => {
+      sqlShutdownMock.answer(frame, accepting);
+      if (sqlShutdownMock.held !== undefined) {
+        if (!accepting) actual.answerSqlRequest(frame, undefined, emit, accepting);
+        return;
+      }
+      const draining = Promise.withResolvers<void>();
+      sqlShutdownMock.held = { emit, request: frame, accepting, resolve: () => draining.resolve() };
+      sqlShutdownMock.settle.mockReturnValue(draining.promise);
+    },
+    settleSqlRequests: sqlShutdownMock.settle,
+    releaseAllSqlStores: sqlShutdownMock.releaseAll,
+  };
+});
 vi.mock('../acp/index.js', () => ({
   connectAcp: vi.fn((options: { cwd: string; workspaceDir?: string }) => {
     acpMock.options.push(options);
@@ -100,6 +131,11 @@ const ACP_OPEN_FRAME = {
 const ACP_RUN_FRAME = {
   type: 'acp-run', id: 'racp1', text: 'hi',
   snapshot: { kind: 'core', role: 'tell', roleName: 'tell', grants: ['db sqlite query'], rows: [], withoutTools: false },
+} as const;
+
+const SQL_REQUEST_FRAME = {
+  type: 'sql-request', session: 'session-1', id: 'r1', request: 'q1',
+  database: 'memory', operation: { action: 'schema' },
 } as const;
 
 let tmpDir: string;
@@ -194,6 +230,48 @@ describe('RemoteServer', () => {
     expect(kill).toHaveBeenCalled(); expect(exit).toHaveBeenCalledWith(0);
     expect(existsSync(ready.dir)).toBe(false);
   });
+
+  it('releases every open SQL store before exiting on shutdown', () => {
+    const { server, exit } = makeServer();
+
+    server.receive(`${encodeFrame({ type: 'shutdown' })}\n`);
+
+    expect(sqlShutdownMock.releaseAll).toHaveBeenCalledTimes(1);
+    expect(sqlShutdownMock.releaseAll.mock.invocationCallOrder[0]).toBeLessThan(exit.mock.invocationCallOrder[0] ?? Infinity);
+  });
+
+  it('waits for an in-flight SQL reply before releasing stores and exiting', async () => {
+    const order: string[] = [];
+    sqlShutdownMock.releaseAll.mockImplementation(() => { order.push('release'); });
+    const { server, frames, exit } = makeServer();
+    vi.mocked(exit).mockImplementation(() => { order.push('exit'); });
+
+    server.receive(`${encodeFrame(SQL_REQUEST_FRAME)}\n`);
+    const held = sqlShutdownMock.held;
+    expect(held).toBeDefined();
+    expect(held?.accepting).toBe(true);
+    expect(sqlShutdownMock.answer).toHaveBeenCalledTimes(1);
+
+    const stopping = server.shutdown(0);
+    expect(sqlShutdownMock.releaseAll).not.toHaveBeenCalled();
+    expect(exit).not.toHaveBeenCalled();
+
+    server.receive(`${encodeFrame(SQL_REQUEST_FRAME)}\n`);
+    expect(frames.at(-1)).toEqual({
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      error: 'No live memory store for this process on this host.',
+    });
+    expect(sqlShutdownMock.answer).toHaveBeenCalledTimes(2);
+
+    held!.emit({ type: 'sql-reply', id: 'r1', request: 'q1', result: { kind: 'schema', requestId: 'q1', database: 'memory', objects: [] } });
+    order.push('reply');
+    held!.resolve();
+    await stopping;
+
+    expect(order).toEqual(['reply', 'release', 'exit']);
+    expect(sqlShutdownMock.releaseAll).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(0);
+  });
   beforeEach(() => {
     vi.mocked(spawnPty).mockReset().mockReturnValue({
       id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
@@ -205,6 +283,10 @@ describe('RemoteServer', () => {
     acpMock.cancel.mockReset().mockResolvedValue(undefined);
     acpMock.killedBeforeCloneRemoved = false;
     provisionSpy.workspaces.length = 0;
+    sqlShutdownMock.releaseAll.mockReset();
+    sqlShutdownMock.answer.mockReset();
+    sqlShutdownMock.settle.mockReset().mockReturnValue(undefined);
+    sqlShutdownMock.held = undefined;
   });
 
   it('clones the root\'s origin on a provision request and answers workspace-ready', async () => {

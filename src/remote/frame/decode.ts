@@ -16,6 +16,9 @@ import {
   decodeCaptureRequest, decodeCaptureReply, decodeGateEvent, decodeBusyTransition, decodeResumeEvent, decodeResumeAddressed,
 } from './decode-detect.js';
 import {
+  decodeArtifactAck, decodeArtifactChunk, decodeArtifactRequest, decodeSqlReply, decodeSqlRequest, decodeStoreReady,
+} from './decode-sql.js';
+import {
   decodeAcpOpen, decodeAcpText, decodeAcpAddressed, decodeAcpError, decodeAcpActivity, decodeAcpClosed,
 } from './decode-acp.js';
 import { decodeProvision } from './decode-provision.js';
@@ -74,6 +77,12 @@ export function decodeKnownFrame(type: RemoteFrame['type'], record: Record<strin
   case 'agent-resolve-result': { return decodeAgentResolveResult(record); }
   case 'run-clone': { return decodeRunClone(record); }
   case 'run-clone-result': { return decodeRunCloneResult(record); }
+  case 'sql-request': { return decodeSqlRequest(record); }
+  case 'sql-reply': { return decodeSqlReply(record); }
+  case 'store-ready': { return decodeStoreReady(record); }
+  case 'sql-artifact-request': { return decodeArtifactRequest(record); }
+  case 'sql-artifact-chunk': { return decodeArtifactChunk(record); }
+  case 'sql-artifact-ack': { return decodeArtifactAck(record); }
   case 'acp-open': { return decodeAcpOpen(record); }
   case 'acp-run': { return decodeAcpRun(record); }
   case 'acp-tool-result': { return decodeAcpToolResult(record); }

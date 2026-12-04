@@ -207,6 +207,9 @@ export function createPluginContext(
     ...lineCapabilities({ managers, declaration, origin, answeringLabel, isEnabled, deadline }),
     ...queueCapabilities({ managers, declaration, origin, answeringLabel, isEnabled, deadline }),
     ...remoteCapabilities({ managers, originLabel: origin.label, answeringLabel, declaration, isEnabled }),
+    openMemoryTarget: () => isEnabled() && declaration.capabilities.includes('openMemoryTarget')
+      ? origin.memory
+      : undefined,
     ...remoteJoinCapabilities({ managers, declaration, isEnabled }),
     ...projectCapabilities({ managers, declaration, origin, isEnabled }),
     ...acpCapabilities({ managers, declaration, origin, answeringLabel, isEnabled, deadline }),

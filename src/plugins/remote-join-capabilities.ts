@@ -19,6 +19,10 @@ export function remoteJoinCapabilities(input: {
       if (managers.remote.reconnectingOf(sourceLabel)) return false;
       if (!managers.remote.attach(tab.label, sourceLabel)) return false;
       managers.remote.setRemoteTarget(tab, { address: source.remote.address, host: source.remote.host });
+      const session = managers.remote.entryOf(sourceLabel)?.channel.sessionId;
+      if (session !== undefined && source.harness?.ptyId !== undefined) {
+        tab.memorySqlSource = { session, process: source.harness.ptyId, key: instanceKey };
+      }
       return true;
     },
     releaseRemoteWorkspace: (instanceKey) => {
@@ -26,6 +30,7 @@ export function remoteJoinCapabilities(input: {
       if (!tab || (!managers.remote.entryOf(tab.label) && !tab.remote)) return;
       managers.remote.release(tab.label);
       managers.remote.clearRemoteTarget(tab);
+      delete tab.memorySqlSource;
       releasePluginRemoteResource(tab.label);
     },
   };

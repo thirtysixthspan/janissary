@@ -48,6 +48,7 @@ export const CLIENT_METHOD_CONTRACTS = {
   openAcpTranscript: 'ack',
   openConnectionRecord: 'ack',
   openDiffFor: 'ack',
+  openMemoryFor: 'ack',
   openFileNavigatorFor: 'ack',
   openRecordingFor: 'ack',
   openTranscriptFileFor: 'ack',

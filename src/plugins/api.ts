@@ -15,6 +15,7 @@ import type { TabPluginRemoteWorkspaceCapabilities } from './api-remote-workspac
 import type { TabPluginOwnTabCapabilities } from './api-own-tab.js';
 import type { TabPluginProjectCapabilities } from './api-project.js';
 import type { TabPluginHostState, TabPluginHostStateSlice } from './api-host-state.js';
+import type { MemoryOpenTarget } from './failure.js';
 
 // The capability half of the contract, and the topic half below it, live in modules of their own and
 // are re-exported here, so a plugin still reads the whole v3 contract from one module.
@@ -25,6 +26,7 @@ export type { TabPluginCapabilityName } from './api-capabilities.js';
 // The one open tab the `tabActivity` capability reports and the `tabs` topic delivers. Re-exported
 // from beside its reader so a plugin reaches both from this module, the only one a plugin may import.
 export type { TabActivityEntry } from './activity.js';
+export type { MemoryOpenTarget } from './failure.js';
 export type { TabPluginOriginTab } from './api-origin-tab.js';
 export type { TabPluginRemoteWorkspaceCapabilities } from './api-remote-workspace.js';
 export type { TabPluginOwnTabCapabilities } from './api-own-tab.js';
@@ -327,6 +329,9 @@ export type TabPluginServerCapabilities =QueueCapabilityTypes & TabPluginRemoteW
   // whose workspace no longer exists, and `workspaceLabel` names a remote workspace not yet ready.
   // All of it is resolved by `src/plugins/origin-workspace.ts`.
   originTab(label?: string): TabPluginOriginTab;
+  // The remote store this guarded call was invoked for, when one was named. Absent for every other
+  // invocation, so a plugin cannot open a far-side store without the host handing it the target.
+  openMemoryTarget(): MemoryOpenTarget | undefined;
   // Offer one line to the application's own command dispatcher, answering whether it ran and with the
   // output it added to the answering tab's transcript. A line that resolves to a command runs as that
   // command in the tab this was called from; a line that resolves to nothing is the caller's to

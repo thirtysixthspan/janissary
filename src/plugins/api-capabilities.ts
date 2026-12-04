@@ -33,6 +33,7 @@ export type TabPluginCapabilityName =
   | 'isRecordingLive'
   | 'tabActivity'
   | 'originTab'
+  | 'openMemoryTarget'
   | 'dispatchLineWithOutput'
   | 'completeLine'
   | 'terminalRunning'
@@ -87,6 +88,7 @@ const CAPABILITIES: Record<TabPluginCapabilityName, true> = {
   isRecordingLive: true,
   tabActivity: true,
   originTab: true,
+  openMemoryTarget: true,
   dispatchLineWithOutput: true,
   completeLine: true,
   terminalRunning: true,

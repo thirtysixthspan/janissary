@@ -487,6 +487,53 @@ describe('buildTabView', () => {
     it('lists no memory flag for a plain tab with no harness view', () => {
       expect(flagsOf(makeTab('agent-1', '#fff'))).toEqual([]);
     });
+
+    it('lists memoryAbsent for a local store that is not ready, directly after mcp', () => {
+      const tab = memoryTab();
+      tab.memoryStoreId = 'store-1';
+      expect(flagsOf(tab)).toEqual(['mcp', 'memoryAbsent']);
+    });
+
+    it('lists memory for a local store once it is ready, directly after mcpInUse', () => {
+      const tab = memoryTab();
+      tab.memoryStoreId = 'store-1';
+      tab.memoryReady = true;
+      tab.harness!.mcpUsed = true;
+      expect(flagsOf(tab)).toEqual(['mcpInUse', 'memory']);
+    });
+
+    it('lists memory for a harness with no retained local id', () => {
+      const tab = memoryTab();
+      tab.memoryReady = false;
+      expect(flagsOf(tab)).toEqual(['mcp', 'memory']);
+      delete tab.memory;
+      expect(flagsOf(tab)).toEqual(['mcp']);
+    });
+
+    it('projects the three remote memory states from the owning channel', () => {
+      const tab = memoryTab();
+      tab.remote = { address: 'devbox', host: 'devbox' };
+      tab.memoryStoreId = 'store-1';
+      tab.memoryReady = true;
+      const flags = (connected: boolean) => buildTabView(tab, {
+        ...defaultContext, remoteConnectedOf: () => connected,
+      }).flags;
+      expect(flags(true)).toEqual(['workspaced', 'mcp', 'memory']);
+      expect(flags(false)).toEqual(['workspaced', 'mcp', 'memoryDisconnected']);
+
+      tab.memoryReady = false;
+      expect(flags(true)).toEqual(['workspaced', 'mcp', 'memoryAbsent']);
+    });
+
+    it('never puts the store id or readiness on the wire', () => {
+      const tab = memoryTab();
+      tab.memoryStoreId = 'store-1';
+      tab.memoryReady = true;
+      const view = buildTabView(tab, defaultContext);
+      expect(view).not.toHaveProperty('memoryStoreId');
+      expect(view).not.toHaveProperty('memoryReady');
+      expect(JSON.stringify(view)).not.toContain('store-1');
+    });
   });
 
   it('produces an empty flags array when neither workspaceDir nor autoApprove is set', () => {
