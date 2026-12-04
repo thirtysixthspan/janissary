@@ -42,6 +42,14 @@ function refusal(action: DatabaseAction, error: string): DatabaseResultView {
   }
 }
 
+function withholdRemotePaths(result: DatabaseResultView): DatabaseResultView {
+  if (result.kind === 'export') return { ...result, path: '' };
+  if (result.kind === 'query' && result.report !== undefined) {
+    return { ...result, report: { text: result.report.text } };
+  }
+  return result;
+}
+
 function publish(managers: Managers, result: DatabaseResultView): void {
   managers.database.browseRecord(result);
   messageBus.emit('databases', { type: 'changed' });
@@ -57,7 +65,9 @@ export function runRemoteDatabaseAction(managers: Managers, action: DatabaseActi
   const target = action.remote;
   void channel.requestSql(target, action.database, operationOf(action)).then(
     (reply) => {
-      const result = reply.result ?? refusal(action, reply.error ?? 'Remote SQL request failed.');
+      const result = reply.result === undefined
+        ? refusal(action, reply.error ?? 'Remote SQL request failed.')
+        : withholdRemotePaths(reply.result);
       publish(managers, result);
     },
     (error: unknown) => {

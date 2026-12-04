@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
-import type { AggregatedScheduleView, RemoteSessionView } from '../protocol.js';
+import type { AggregatedScheduleView, DatabaseResultView, RemoteSessionView } from '../protocol.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
 import { initDbDir } from '../connections.js';
 import { DatabaseManager } from '../database/manager.js';
@@ -244,6 +244,63 @@ describe('the databases topic source', () => {
       kind: 'schema', requestId: 'remote-1', database: 'memory', objects: [], error: 'Remote connection unavailable.',
     });
     expect(managers.database.browseSchema).not.toHaveBeenCalled();
+  });
+
+  function remoteReplyFixture(result: DatabaseResultView) {
+    const { managers } = makeManagers();
+    const requestSql = vi.fn(async () => ({ result }));
+    vi.mocked(managers.remote.entryForSession).mockReturnValue({ channel: { requestSql } } as never);
+    return { managers, requestSql };
+  }
+
+  it('publishes no locally openable path for a remote export reply', async () => {
+    const { managers, requestSql } = remoteReplyFixture({
+      kind: 'export', requestId: 'remote-1', database: 'memory',
+      path: '/srv/ws/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
+    });
+
+    runTopicAction(managers, {
+      topic: 'databases', action: 'export', database: 'memory', requestId: 'remote-1',
+      query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 }, format: 'csv',
+      remote: { session: 'session-1', process: 'r1', request: 'remote-1' },
+    });
+
+    await vi.waitFor(() => expect(managers.database.browseRecord).toHaveBeenCalledOnce());
+    expect(requestSql).toHaveBeenCalledExactlyOnceWith(
+      { session: 'session-1', process: 'r1', request: 'remote-1' },
+      'memory',
+      { action: 'export', query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 }, format: 'csv' },
+    );
+    expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith({
+      kind: 'export', requestId: 'remote-1', database: 'memory',
+      path: '', name: 'orders.csv', size: '12 B', rows: 2,
+    });
+  });
+
+  it('publishes no openable file for a remote console result', async () => {
+    const { managers } = remoteReplyFixture({
+      kind: 'query', requestId: 'remote-2', database: 'memory',
+      grid: {
+        sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+        total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+      },
+      report: { text: 'Query returned 0 rows.', file: '/srv/ws/result.txt' },
+    });
+
+    runTopicAction(managers, {
+      topic: 'databases', action: 'query', database: 'memory', requestId: 'remote-2',
+      query: { object: 'orders', filters: [], order: [], limit: 100, offset: 0 },
+      remote: { session: 'session-1', process: 'r1', request: 'remote-2' },
+    });
+
+    await vi.waitFor(() => expect(managers.database.browseRecord).toHaveBeenCalledOnce());
+    const result = vi.mocked(managers.database.browseRecord).mock.calls[0]?.[0];
+    expect(result).toMatchObject({
+      kind: 'query', requestId: 'remote-2',
+      report: { text: 'Query returned 0 rows.' },
+    });
+    expect(result).not.toHaveProperty('report.file');
+    expect(JSON.stringify(result)).not.toContain('/srv/ws/result.txt');
   });
 
   it('subscribes to the databases change signal rather than the state broadcast', () => {

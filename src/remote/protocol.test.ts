@@ -1612,6 +1612,59 @@ describe('remote SQL frames', () => {
     expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
   });
 
+  it('withholds an absolute export path from a remote answer', () => {
+    const reply = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: {
+        kind: 'export', requestId: 'q1', database: 'memory',
+        path: '/srv/ws/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
+      },
+    } as const;
+    expect(roundTrip(reply)).toEqual({
+      ...reply,
+      result: { ...reply.result, path: '' },
+    });
+  });
+
+  it('keeps the console text but withholds its file path from a remote answer', () => {
+    const reply = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: {
+        kind: 'query', requestId: 'q1', database: 'memory',
+        grid: {
+          sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+          total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+        },
+        report: { text: 'Query returned 0 rows.', file: '/srv/ws/result.txt' },
+      },
+    } as const;
+    expect(roundTrip(reply)).toEqual({
+      ...reply,
+      result: { ...reply.result, report: { text: 'Query returned 0 rows.' } },
+    });
+  });
+
+  it.each([
+    'a string',
+    { text: 42 },
+    { text: 'Query returned 0 rows.', file: 42 },
+  ])('refuses a query result whose report is %j', (report) => {
+    const frame = {
+      type: 'sql-reply', id: 'r1', request: 'q1',
+      result: {
+        kind: 'query', requestId: 'q1', database: 'memory',
+        grid: {
+          sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
+          total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
+        },
+        report,
+      },
+    };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({
+      error: 'Malformed remote frame "sql-reply".',
+    });
+  });
+
   it('carries artifact bytes verbatim rather than base64-encoding them twice', () => {
     const chunk = {
       type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total: 1, length: 4, bytes: 'YWJjZA==', final: true,

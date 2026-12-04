@@ -1,4 +1,4 @@
-import type { DatabaseGridQuery, DatabaseResultView } from '../../protocol.js';
+import type { DatabaseGridQuery, DatabaseResultView, DatabaseStatementReport } from '../../protocol.js';
 import type {
   RemoteSqlArtifactAckFrame,
   RemoteSqlArtifactChunkFrame,
@@ -20,6 +20,11 @@ function isObject(value: unknown): value is WireRecord {
 
 function isCell(value: unknown): boolean {
   return isObject(value) && nonEmptyString(value.column) && (value.value === null || typeof value.value === 'string');
+}
+
+function isStatementReport(value: unknown): value is DatabaseStatementReport {
+  return isObject(value) && typeof value.text === 'string'
+    && (value.file === undefined || typeof value.file === 'string');
 }
 
 function isGridQuery(value: unknown): value is DatabaseGridQuery {
@@ -56,7 +61,8 @@ function isResult(value: unknown): value is DatabaseResultView {
   case 'schema': { return Array.isArray(value.objects); }
   case 'query': {
     return isObject(value.grid) && Array.isArray(value.grid.columns) && Array.isArray(value.grid.rows)
-      && typeof value.grid.total === 'number' && typeof value.grid.unfilteredTotal === 'number';
+      && typeof value.grid.total === 'number' && typeof value.grid.unfilteredTotal === 'number'
+      && (value.report === undefined || isStatementReport(value.report));
   }
   case 'write': { return typeof value.sql === 'string' && Array.isArray(value.parameters) && typeof value.changed === 'number'; }
   case 'export': {
@@ -65,6 +71,14 @@ function isResult(value: unknown): value is DatabaseResultView {
   }
   default: { return false; }
   }
+}
+
+function withholdPeerPaths(result: DatabaseResultView): DatabaseResultView {
+  if (result.kind === 'export') return { ...result, path: '' };
+  if (result.kind === 'query' && result.report !== undefined) {
+    return { ...result, report: { text: result.report.text } };
+  }
+  return result;
 }
 
 export function decodeSqlRequest(record: WireRecord): DecodeResult {
@@ -82,7 +96,7 @@ export function decodeSqlReply(record: WireRecord): DecodeResult {
   }
   if (result !== undefined && !isResult(result)) return malformed('sql-reply');
   if (error !== undefined && typeof error !== 'string') return malformed('sql-reply');
-  if (result !== undefined) return { type: 'sql-reply', id, request, result };
+  if (result !== undefined) return { type: 'sql-reply', id, request, result: withholdPeerPaths(result) };
   if (error !== undefined) return { type: 'sql-reply', id, request, error };
   return { type: 'sql-reply', id, request };
 }
