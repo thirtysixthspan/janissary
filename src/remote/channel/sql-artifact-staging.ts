@@ -33,6 +33,7 @@ export class SqlArtifactStaging {
       && chunk.index < chunk.total
       && chunk.length === bytes.length
       && chunk.length <= SQL_ARTIFACT_CHUNK_BYTES
+      && chunk.total <= Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES)
       && this.stagedBytes + bytes.length <= SQL_ARTIFACT_MAX_BYTES
       && (!chunk.final || chunk.index === chunk.total - 1);
     if (!valid) { this.discard(); return 'invalid'; }

@@ -6,6 +6,7 @@ import type { ChannelTransport } from './types.js';
 import { RemoteSqlRequests } from './sql-requests.js';
 import { SqlArtifactStaging } from './sql-artifact-staging.js';
 import { encodeFrame, encodeHandshake } from '../protocol.js';
+import { SQL_ARTIFACT_CHUNK_BYTES, SQL_ARTIFACT_MAX_BYTES } from '../sql-frames.js';
 import type { RemoteSqlArtifactChunkFrame, SqlClientFrames } from '../sql-frames.js';
 
 const OPERATION = { action: 'schema' } as const;
@@ -47,12 +48,15 @@ function channelFixture(session?: string) {
   const kill = vi.fn();
   const written: string[] = [];
   const transport: ChannelTransport = { id: 'pty1', write: (data) => { written.push(data); }, kill };
-  const channel = new RemoteChannel(transport, {
+  const channel: RemoteChannel = new RemoteChannel(transport, {
     onTerminalData: () => {},
     onAttached: () => {},
     onFrame: () => {},
     onError: () => {},
     onClose: () => {},
+    onSqlFrame: (frame) => {
+      if (frame.type === 'sql-artifact-chunk') channel.requests.sqlArtifactChunk(frame);
+    },
   });
   channel.receive(`${encodeHandshake(session)}\n`);
   return { channel, written, kill };
@@ -278,5 +282,25 @@ describe('RemoteChannel SQL settlement', () => {
 
     channel.receive(`${encodeFrame({ type: 'sql-reply', id: 'r1', request: 'q1', error: 'refused' })}\n`);
     await expect(pending).resolves.toEqual({ error: 'refused' });
+  });
+
+  it('refuses an oversized artifact without killing the channel or disturbing another request', async () => {
+    const { channel, written, kill } = channelFixture();
+    const oversized = channel.requestSql({ ...TARGET, request: 'q1' }, 'store', EXPORT);
+    const other = channel.requestSql({ ...TARGET, request: 'q2' }, 'store', OPERATION);
+    channel.receive(`${encodeFrame({ type: 'sql-reply', id: 'r1', request: 'q1', result: { ...EXPORT_RESULT, requestId: 'q1' } })}\n`);
+    const total = Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES) + 1;
+    channel.receive(`${encodeFrame({
+      type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total, length: 0, bytes: '', final: false,
+    })}\n`);
+
+    await expect(oversized).resolves.toEqual({ error: 'Remote SQL artifact transfer failed.' });
+    expect(kill).not.toHaveBeenCalled();
+    expect(channel.attached).toBe(true);
+    expect(written.some((line) => line.includes('"type":"sql-artifact-ack"'))).toBe(false);
+
+    channel.receive(`${encodeFrame({ type: 'sql-reply', id: 'r1', request: 'q2', error: 'refused' })}\n`);
+    await expect(other).resolves.toEqual({ error: 'refused' });
+    expect(kill).not.toHaveBeenCalled();
   });
 });

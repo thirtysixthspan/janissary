@@ -1707,12 +1707,12 @@ describe('remote SQL frames', () => {
     expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "sql-artifact-chunk".' });
   });
 
-  it('refuses a chunk declaring more than the artifact size ceiling', () => {
+  it('decodes a chunk declaring more than the artifact size ceiling for staging to refuse', () => {
     const frame = {
       type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0,
       total: Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES) + 1,
       length: 0, bytes: '', final: false,
     } as const;
-    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "sql-artifact-chunk".' });
+    expect(decodeFrame(JSON.stringify(frame))).toEqual(frame);
   });
 });

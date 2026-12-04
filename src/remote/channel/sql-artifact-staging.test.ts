@@ -55,14 +55,10 @@ describe('SqlArtifactStaging', () => {
     expect(gone(staging)).toBe(true);
   });
 
-  it('rejects a cumulative byte total beyond the artifact ceiling and deletes the staged bytes', () => {
+  it('refuses a first chunk declaring more than the artifact ceiling and deletes the directory', () => {
     const staging = new SqlArtifactStaging('orders.csv');
-    const bytes = Buffer.alloc(SQL_ARTIFACT_CHUNK_BYTES, 'a').toString('base64');
     const total = Math.ceil(SQL_ARTIFACT_MAX_BYTES / SQL_ARTIFACT_CHUNK_BYTES) + 1;
-    for (let index = 0; index < total - 1; index += 1) {
-      expect(staging.accept({ index, total, length: SQL_ARTIFACT_CHUNK_BYTES, bytes, final: false })).toBe('accepted');
-    }
-    expect(staging.accept({ index: total - 1, total, length: 1, bytes: 'YQ==', final: true })).toBe('invalid');
+    expect(staging.accept({ index: 0, total, length: 0, bytes: '', final: false })).toBe('invalid');
     expect(gone(staging)).toBe(true);
   });
 });
