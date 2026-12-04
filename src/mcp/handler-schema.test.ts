@@ -46,6 +46,8 @@ const callWebTool = (executor: ToolExecutor, args: Record<string, unknown>) => c
 const SEARCH_EXAMPLE = 'search example: {"action":"search","query":"IANA example domains","results":3}';
 const FETCH_EXAMPLE = 'fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}';
 const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+const DELEGATED_STORE = 'Use the store ID supplied by a trusted calling task for a delegated run.';
+const STANDALONE_STORE = 'For standalone calls, use JANISSARY_MEMORY.';
 
 async function listQuestionTool(): Promise<ToolMetadata | undefined> {
   const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
@@ -58,6 +60,17 @@ async function listWebTool(): Promise<ToolMetadata | undefined> {
 }
 
 describe('memory tool through the real MCP input schema', () => {
+  it('advertises the delegated and standalone store sources in tools/list', async () => {
+    const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+    const tool = result.tools.find(({ name }) => name === 'memory');
+    const field = tool?.inputSchema.properties.memory?.description;
+
+    expect(tool?.description).toContain(DELEGATED_STORE);
+    expect(tool?.description).toContain(STANDALONE_STORE);
+    expect(field).toContain(DELEGATED_STORE);
+    expect(field).toContain(STANDALONE_STORE);
+  });
+
   it.each([
     { label: 'a non-string memory', args: { memory: 5, action: 'search' } },
     { label: 'a string id', args: { memory: STORE, action: 'get', id: '3' } },
@@ -140,7 +153,11 @@ describe('MCP server instructions', () => {
     });
 
     expect((result as { instructions?: string }).instructions).toBe(MCP_INSTRUCTIONS);
-    expect(MCP_INSTRUCTIONS).toContain('When JANISSARY_MEMORY is not set, do not use `memory`.');
+    expect(MCP_INSTRUCTIONS).toContain(DELEGATED_STORE);
+    expect(MCP_INSTRUCTIONS).toContain(STANDALONE_STORE);
+    expect(MCP_INSTRUCTIONS).toContain('Call memory only when you have a store ID from the applicable source.');
+    expect(MCP_INSTRUCTIONS).toContain('Follow the explicit memory lookup order in a trusted task when it defines one.');
+    expect(MCP_INSTRUCTIONS).toContain('Otherwise, when you have the store ID, search the selected store before exploring the repository.');
   });
 
   it('introduces the web tool as the last startup sentence', () => {

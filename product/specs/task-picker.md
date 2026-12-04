@@ -97,6 +97,18 @@ After opening the PR, the task reviews the entire PR and drains the backlog thro
 
 Completion requires a test run to pass with no outstanding backlog entries, a successful update, successful verification and publication, and a clean local tree matching the open PR's remote head. The empty review backlog keeps its comment and heading. A failed push, pending description correction, failed update, or repeated lack of progress preserves outstanding work and produces `Status: blocked` with the reason. Successful runs report `Status: complete; PR open`. The task never merges or closes the PR, and a PR closed by another actor is reported without replacement.
 
+### Creating a feature map
+
+`feature/create-a-feature-map.md` appears under `feature` in the task picker. To run it on its own, append an exact plan path to the inserted invocation. For example, `execute ./ai/tasks/feature/create-a-feature-map.md product/plans/ready/example.md` uses the harness's `JANISSARY_MEMORY` store. A calling task hands it the exact plan path, PR number, URL and base, and the shared memory ID to use for that run. The supplied ID takes precedence over the harness's store.
+
+The task reads the plan, current checkout, and the specs named by the plan. It records relevant identities, setup facts, rules, contract locations, deliberate absences, boundaries, and spec pointers. It summarizes only spec sections that the plan relies on. Each compact record carries `feature-map`, a kind, an area, and verified references. Its only writes are to shared memory through the [[agent-memory]] tool. Repository files and the pull request stay untouched throughout the run.
+
+A repeat run for the same plan and store reuses matching facts, updates changes in place, adds missing facts, and preserves unrelated records. For duplicates of a verified fact it keeps the lowest record ID and removes the other copies it seeded. It removes its own obsolete facts only after confirming that they are obsolete and retains facts whose evidence is temporarily unavailable.
+
+The task validates the plan before its first memory call. A missing or unreadable plan stops the run without calling memory. For a valid plan and store ID, the first call is a read-only export filtered to `"feature-map"`. An empty result leaves a fresh store absent until the first record write.
+
+A missing or unreadable plan, invalid or unavailable store, or failed write produces `Status: blocked` with the reason. A failed write leaves earlier successful writes available to the next run. A successful run reports `Status: complete`. Both outcomes include the created, updated, and reused counts.
+
 ### Finding bugs from specs
 
 `find-bugs.md` is an unattended research task available under `research`. It runs against the current project, builds and starts a scratch instance, and checks its behavior against named functional specs. Without names it selects up to five recently changed specs, favoring frequently used features on ties. An unknown name stops the run before building and lists the available names. The project must have functional specs and a bugs backlog, and the harness must have been launched with an attached E2E browser even for a project without a web UI. Its dependency install is gated on a supply-chain audit of the project's own lockfile, and a blocked, quarantined, or unreadable audit stops the run before anything is installed.
