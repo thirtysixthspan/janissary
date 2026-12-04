@@ -46,6 +46,9 @@ describe('application command inventory plugin claims', () => {
     for (const name of NATIVE_ACP_COMMANDS) {
       expect(rows.filter((row) => row.kind === 'native' && row.name === name), name).toHaveLength(1);
     }
+    expect(rows.filter((row) => row.kind === 'native' && row.name === 'memory export')).toEqual([{
+      name: 'memory export', kind: 'native', aliases: [], forms: ['memory export'], parent: 'memory', nativeTool: 'memory',
+    }]);
     const grepRows = rows.filter((row) => row.name === 'file grep');
     expect(grepRows).toHaveLength(1);
     expect(grepRows[0].kind).toBe('native');

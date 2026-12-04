@@ -76,7 +76,7 @@ describe('application command inventory', () => {
   });
 
   it('gives each agent memory form its own native row under the memory parent', () => {
-    const names = ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list'];
+    const names = ['memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list'];
     for (const name of names) {
       expect(rows.find((row) => row.name === name)).toEqual({
         name, kind: 'native', aliases: [], forms: [name], parent: 'memory', nativeTool: 'memory',
@@ -89,7 +89,8 @@ describe('application command inventory', () => {
   it('keeps the builtin memory row without a native tool and gives memory open no native row', () => {
     const memory = rows.find((row) => row.kind === 'builtin' && row.name === 'memory');
     expect(memory?.forms).toEqual([
-      'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'memory open',
+      'memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list',
+      'memory open',
     ]);
     expect(memory?.parent).toBeUndefined();
     expect(memory?.nativeTool).toBeUndefined();
@@ -97,7 +98,7 @@ describe('application command inventory', () => {
   });
 
   it('resolves each typed memory form to its native row and memory open to the builtin memory row', () => {
-    const names = ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list'];
+    const names = ['memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list'];
     for (const name of names) {
       expect(resolveApplicationCommand(name)).toMatchObject({ name, kind: 'native', forms: [name], nativeTool: 'memory' });
       expect(resolveApplicationCommand(`${name.toUpperCase()}  mem-1 "x"`))

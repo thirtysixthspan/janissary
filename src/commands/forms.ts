@@ -14,7 +14,10 @@ export const COMMAND_FORMS: Readonly<Record<string, ApplicationCommandDeclaratio
   mcp: { name: 'mcp', forms: ['mcp'] },
   memory: {
     name: 'memory',
-    forms: ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'memory open'],
+    forms: [
+      'memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list',
+      'memory open',
+    ],
   },
   next: { name: 'next', forms: ['next'] }, notifications: { name: 'notifications', forms: ['notifications', 'notifications left', 'notifications right', 'notifications clear'] },
   notify: { name: 'notify', forms: ['notify'] }, open: { name: 'open', forms: ['open', 'open external', 'open page'] },

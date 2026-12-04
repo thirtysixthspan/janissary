@@ -26,6 +26,8 @@ export type StoredRecord = {
   updated: string;
 };
 
+export type ExportedRecord = StoredRecord & { id: number };
+
 export type SearchHit = {
   id: number;
   title: string;
@@ -44,6 +46,13 @@ FROM records_fts JOIN records ON records.id = records_fts.rowid
 WHERE records_fts MATCH ?
 ORDER BY records_fts.rank
 LIMIT ?`;
+
+const ALL_RECORDS_SQL = 'SELECT id, title, content, refs, created, updated FROM records ORDER BY id ASC';
+const FILTERED_RECORDS_SQL = `SELECT records.id AS id, records.title AS title, records.content AS content, records.refs AS refs,
+  records.created AS created, records.updated AS updated
+FROM records_fts JOIN records ON records.id = records_fts.rowid
+WHERE records_fts MATCH ?
+ORDER BY records_fts.rank, records.id ASC`;
 
 function isString(value: unknown): value is string {
   return typeof value === 'string';
@@ -92,9 +101,7 @@ export function insertRecord(handle: MemoryStoreHandle, record: NewRecord): numb
   return Number(result.lastInsertRowid);
 }
 
-export function getRecord(handle: MemoryStoreHandle, id: number): StoredRecord | undefined {
-  const row = handle.database.prepare('SELECT title, content, refs, created, updated FROM records WHERE id = ?').get(id);
-  if (row === undefined) return undefined;
+function decodeRecord(row: Record<string, unknown>): StoredRecord {
   return {
     title: requireString(row.title, 'title'),
     content: requireString(row.content, 'content'),
@@ -102,6 +109,24 @@ export function getRecord(handle: MemoryStoreHandle, id: number): StoredRecord |
     created: requireString(row.created, 'created'),
     updated: requireString(row.updated, 'updated'),
   };
+}
+
+export function getRecord(handle: MemoryStoreHandle, id: number): StoredRecord | undefined {
+  const row = handle.database.prepare('SELECT title, content, refs, created, updated FROM records WHERE id = ?').get(id);
+  if (row === undefined) return undefined;
+  return decodeRecord(row);
+}
+
+function toExportedRecord(row: Record<string, unknown>): ExportedRecord {
+  return { id: requireNumber(row.id, 'id'), ...decodeRecord(row) };
+}
+
+export function getAllRecords(handle: MemoryStoreHandle): ExportedRecord[] {
+  return handle.database.prepare(ALL_RECORDS_SQL).all().map((row) => toExportedRecord(row));
+}
+
+export function getMatchingRecords(handle: MemoryStoreHandle, match: string): ExportedRecord[] {
+  return handle.database.prepare(FILTERED_RECORDS_SQL).all(match).map((row) => toExportedRecord(row));
 }
 
 export function updateRecord(handle: MemoryStoreHandle, record: RecordUpdate): boolean {

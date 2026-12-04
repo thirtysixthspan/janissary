@@ -1,10 +1,12 @@
 import type { ToolResult } from '../mcp/tools.js';
 import { splitIdentifiers } from './identifiers.js';
-import { getRecord, insertRecord, removeRecord, updateRecord, type StoredRecord } from './records.js';
-import { searchMemory } from './search.js';
+import { getAllRecords, getMatchingRecords, getRecord, insertRecord, removeRecord, updateRecord, type StoredRecord } from './records.js';
+import { prepareMemoryMatch, searchMemory } from './search.js';
+import { withReadOnlyMemoryStore } from './store.js';
 import type { MemoryRequest } from './validate.js';
 import { withMemoryStore } from './with-store.js';
 
+type ExportRequest = Extract<MemoryRequest, { action: 'export' }>;
 type RecordRequest = Extract<MemoryRequest, { action: 'record' }>;
 type IdRequest = Extract<MemoryRequest, { action: 'get' | 'remove' }>;
 type UpdateRequest = Extract<MemoryRequest, { action: 'update' }>;
@@ -50,6 +52,18 @@ export function getMemory(request: IdRequest): ToolResult {
   });
 }
 
+export function exportMemory(request: ExportRequest): ToolResult {
+  let match: string | undefined;
+  if (request.query !== undefined) {
+    const preflight = prepareMemoryMatch(request.query);
+    if ('refusal' in preflight) return preflight.refusal;
+    match = preflight.match;
+  }
+  const records = withReadOnlyMemoryStore(request.memory, (handle) =>
+    match === undefined ? getAllRecords(handle) : getMatchingRecords(handle, match));
+  return { text: JSON.stringify(records ?? []), isError: false };
+}
+
 export function updateMemory(request: UpdateRequest): ToolResult {
   return withMemoryStore(request.memory, true, (handle) => {
     const now = new Date().toISOString();
@@ -81,6 +95,9 @@ export function runMemoryAction(request: MemoryRequest): ToolResult {
     }
     case 'search': {
       return searchMemory(request);
+    }
+    case 'export': {
+      return exportMemory(request);
     }
     case 'get': {
       return getMemory(request);

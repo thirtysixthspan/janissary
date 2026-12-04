@@ -15,18 +15,22 @@ import { DatabaseSync } from 'node:sqlite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as FsModule from 'node:fs';
 import type * as SchemaModule from './schema.js';
+import { messageBus } from '../bus.js';
 import { initMemoryDirectory, memoryStorePath } from './directory.js';
 import {
   closeMemoryStore,
   openMemoryStore,
   readMemoryStoreCreated,
   runInTransaction,
+  withReadOnlyMemoryStore,
   type MemoryStoreHandle,
 } from './store.js';
 
 const schemaFailure = vi.hoisted(() => ({ armed: false, error: new Error('schema creation failed') }));
 
 const chmodFailure = vi.hoisted(() => ({ armed: false }));
+
+const vanishingStore = vi.hoisted(() => ({ armed: false }));
 
 vi.mock('node:fs', async (importOriginal) => {
   const original = await importOriginal<typeof FsModule>();
@@ -36,6 +40,14 @@ vi.mock('node:fs', async (importOriginal) => {
       if (chmodFailure.armed) throw new Error('chmod refused');
       original.chmodSync(...args);
     },
+    statSync: ((...args: Parameters<typeof FsModule.statSync>) => {
+      const info = original.statSync(...args);
+      if (vanishingStore.armed && typeof args[0] === 'string') {
+        vanishingStore.armed = false;
+        original.rmSync(args[0], { force: true });
+      }
+      return info;
+    }) as typeof FsModule.statSync,
   };
 });
 
@@ -87,9 +99,11 @@ beforeEach(() => {
   handles = [];
   schemaFailure.armed = false;
   chmodFailure.armed = false;
+  vanishingStore.armed = false;
 });
 
 afterEach(() => {
+  messageBus.clear();
   vi.restoreAllMocks();
   for (const handle of handles) {
     try {
@@ -253,6 +267,64 @@ describe('runInTransaction', () => {
     ).toThrow(failure);
     expect(rows(handle, 'SELECT id FROM records')).toEqual([]);
     expect(handle.database.isTransaction).toBe(false);
+  });
+});
+
+describe('withReadOnlyMemoryStore', () => {
+  it('returns undefined for a well-formed id with no store and creates no directory or file', () => {
+    const events: unknown[] = [];
+    messageBus.on('memory', 'store-ready', (event) => {
+      events.push(event);
+    });
+    expect(withReadOnlyMemoryStore(ID, (store) => store.database)).toBeUndefined();
+    expect(existsSync(path.dirname(memoryStorePath(ID)))).toBe(false);
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
+    expect(events).toEqual([]);
+  });
+
+  it('runs work in a read transaction and closes the file without a readiness event', () => {
+    const handle = open();
+    insertRecord(handle);
+    closeMemoryStore(handle);
+    const events: unknown[] = [];
+    messageBus.on('memory', 'store-ready', (event) => {
+      events.push(event);
+    });
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
+    expect(
+      withReadOnlyMemoryStore(ID, (store) => {
+        expect(store.database.isTransaction).toBe(true);
+        return rows(store, 'SELECT title FROM records');
+      }),
+    ).toEqual([{ title: 't' }]);
+    expect(events).toEqual([]);
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a store that vanishes between the probe and the open as absent', () => {
+    closeMemoryStore(open());
+    vanishingStore.armed = true;
+    expect(withReadOnlyMemoryStore(ID, () => 'never')).toBeUndefined();
+    expect(existsSync(memoryStorePath(ID))).toBe(false);
+  });
+
+  it('propagates a database error that is not a missing file', () => {
+    const filePath = memoryStorePath(ID);
+    mkdirSync(path.dirname(filePath), { recursive: true });
+    writeFileSync(filePath, 'this is plain text, not a database, and it is long enough to read');
+    expect(() => withReadOnlyMemoryStore(ID, (store) => rows(store, 'SELECT name FROM sqlite_master'))).toThrow();
+  });
+
+  it('closes the read-only handle when the work throws', () => {
+    closeMemoryStore(open());
+    const failure = new Error('read failed');
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
+    expect(() =>
+      withReadOnlyMemoryStore(ID, () => {
+        throw failure;
+      }),
+    ).toThrow(failure);
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });
 

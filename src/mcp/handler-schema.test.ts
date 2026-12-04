@@ -64,6 +64,7 @@ describe('memory tool through the real MCP input schema', () => {
     { label: 'a null id', args: { memory: STORE, action: 'get', id: null } },
     { label: 'a non-string title', args: { memory: STORE, action: 'record', title: 5, content: 'c' } },
     { label: 'a refs list holding a number', args: { memory: STORE, action: 'record', content: 'c', refs: [1] } },
+    { label: 'a non-string query on export', args: { memory: STORE, action: 'export', query: 5 } },
     { label: 'no memory', args: { action: 'search' } },
   ])('refuses $label with the SDK input-validation text without calling the executor', async ({ args }) => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
@@ -78,7 +79,7 @@ describe('memory tool through the real MCP input schema', () => {
   it.each([
     { label: 'a fractional id', args: { memory: STORE, action: 'get', id: 1.5 }, text: 'id must be a whole number.' },
     { label: 'a missing id', args: { memory: STORE, action: 'remove' }, text: 'id must be a whole number.' },
-    { label: 'a non-string action', args: { memory: STORE, action: 3 }, text: 'action must be "record", "search", "get", "update", or "remove".' },
+    { label: 'a non-string action', args: { memory: STORE, action: 3 }, text: 'action must be "record", "search", "get", "update", "remove", or "export".' },
     { label: 'a non-number limit', args: { memory: STORE, action: 'search', limit: 'x' }, text: 'limit must be a whole number from 1 to 50.' },
   ])('passes $label to the validator and refuses it with its own text', async ({ args, text }) => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
@@ -96,6 +97,35 @@ describe('memory tool through the real MCP input schema', () => {
     });
     expect(executor.mock.calls[0]?.[0]).toBe('memory');
     expect(executor.mock.calls[0]?.[1]).toEqual({ memory: STORE, action: 'search', query: 'handler' });
+  });
+
+  it.each([
+    { label: 'an omitted query', args: { memory: STORE, action: 'export' } },
+    { label: 'a supplied query', args: { memory: STORE, action: 'export', query: 'build-memory' } },
+  ])('forwards a checked export call with $label to the executor', async ({ args }) => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: '[{"id":1}]', isError: false }));
+
+    expect(await callMemoryTool(executor, args)).toEqual({ text: '[{"id":1}]', isError: false });
+    expect(executor.mock.calls[0]?.[0]).toBe('memory');
+    expect(executor.mock.calls[0]?.[1]).toEqual(args);
+  });
+
+  it('answers one export call with a single compact JSON array', async () => {
+    const records = [{
+      id: 1,
+      title: 'build-memory',
+      content: 'full note body',
+      refs: ['src/mcp/tools.ts'],
+      created: '2026-12-04T00:00:00.000Z',
+      updated: '2026-12-04T00:00:00.000Z',
+    }];
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: JSON.stringify(records), isError: false }));
+
+    const result = await callMemoryTool(executor, { memory: STORE, action: 'export', query: 'build-memory' });
+
+    expect(result.text).toBe(JSON.stringify(records));
+    expect(JSON.parse(result.text)).toEqual(records);
+    expect(result.isError).toBe(false);
   });
 });
 

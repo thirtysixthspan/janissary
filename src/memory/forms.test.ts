@@ -21,10 +21,17 @@ describe('memory forms table', () => {
   it('derives every syntax line of the full-grant primer from a line of the usage text', () => {
     const usage = usageSyntaxLines(MEMORY_USAGE);
     const primer = primerSyntaxLines(MEMORY_PRIMER).map((line) => line.slice(2));
-    expect(primer).toHaveLength(6);
+    expect(primer).toHaveLength(7);
     for (const line of primer) expect(usage).toContain(line);
     expect(primer).toEqual(AGENT_MEMORY_FORMS.map((form) => form.syntax));
     expect(usage.filter((line) => !primer.includes(line))).toEqual(['memory open <memory-id>']);
+  });
+
+  it('derives the export syntax line from the form table', () => {
+    const syntax = 'memory export <memory-id> [[--] "<query>"]';
+    expect(AGENT_MEMORY_FORMS.find((form) => form.name === 'export')?.syntax).toBe(syntax);
+    expect(usageSyntaxLines(MEMORY_USAGE)).toContain(syntax);
+    expect(primerSyntaxLines(MEMORY_PRIMER).map((line) => line.slice(2))).toContain(syntax);
   });
 
   it('derives the syntax lines of a partial grant from the same entries', () => {

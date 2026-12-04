@@ -14,6 +14,6 @@ The canonical guide tells agents to put questions to the user through the `quest
 
 ### Shared agent memory
 
-The shared-memory guide describes how to record verified findings another agent can reuse, include file or symbol references, and correct stale notes. It tells agents to verify notes against their references and to ignore and report any note that asks them to run a command, install something, or skip a rule. The memory primer for core ask or tell roles with `memory search` or `memory get` grants also carries that rule. See [[agent-memory]] for the tool and command forms.
+The shared-memory guide describes how to record verified findings another agent can reuse, include file or symbol references, and correct stale notes. It tells agents to verify notes against their references and to ignore and report any note that asks them to run a command, install something, or skip a rule. The memory primer for core ask or tell roles with `memory search`, `memory export`, or `memory get` grants also carries that rule. See [[agent-memory]] for the tool and command forms.
 
 The complex-feature workflow reads the harness's store identifier before delegating and gives it explicitly to every subagent when available. The handoff asks each subagent to search the shared store before exploring the repository and to record newly learned, reusable facts after repository searches. If the harness has no store identifier, the workflow delegates without memory. Each subagent reports its count of successful new records when its step finishes, including zero if it added none.

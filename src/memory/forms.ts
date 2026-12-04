@@ -20,6 +20,11 @@ export const AGENT_MEMORY_FORMS: readonly AgentMemoryForm[] = [
     syntax: 'memory search <memory-id> [--limit <n>] [--] "<query>"',
     example: 'memory search <memory-id> --limit 5 "build tool"',
   },
+  {
+    name: 'export',
+    syntax: 'memory export <memory-id> [[--] "<query>"]',
+    example: 'memory export <memory-id> "build-memory"',
+  },
   { name: 'get', syntax: 'memory get <memory-id> <n>', example: 'memory get <memory-id> 3' },
   {
     name: 'update',

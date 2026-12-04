@@ -5,6 +5,7 @@ import { isMemoryStoreId } from './directory.js';
 export type MemoryRequest =
   | { memory: string; action: 'record'; content: string; title?: string; refs?: string[] }
   | { memory: string; action: 'search'; query?: string; limit?: number }
+  | { memory: string; action: 'export'; query?: string }
   | { memory: string; action: 'get' | 'remove'; id: number }
   | {
       memory: string;
@@ -18,7 +19,7 @@ export type MemoryRequest =
 type Args = Record<string, unknown>;
 type Refusal = { error: string };
 
-const ACTION_ERROR = 'action must be "record", "search", "get", "update", or "remove".';
+const ACTION_ERROR = 'action must be "record", "search", "get", "update", "remove", or "export".';
 const CONTENT_ERROR = 'content must not be empty.';
 const UPDATE_ERROR = 'update needs title, content, or refs.';
 const LIMIT_ERROR = 'limit must be a whole number from 1 to 50.';
@@ -26,7 +27,7 @@ const ID_ERROR = 'id must be a whole number.';
 const MIN_LIMIT = 1;
 const MAX_LIMIT = 50;
 
-const ACTIONS = ['record', 'search', 'get', 'update', 'remove'] as const;
+const ACTIONS = ['record', 'search', 'get', 'update', 'remove', 'export'] as const;
 type Action = (typeof ACTIONS)[number];
 
 function asAction(value: unknown): Action | undefined {
@@ -101,6 +102,11 @@ function buildSearch(memory: string, args: Args): MemoryRequest {
   };
 }
 
+function buildExport(memory: string, args: Args): MemoryRequest {
+  const query = givenString(args.query);
+  return { memory, action: 'export', ...(query !== undefined && { query }) };
+}
+
 function buildRecord(memory: string, args: Args): MemoryRequest {
   const title = givenString(args.title);
   const refs = givenRefs(args.refs);
@@ -131,6 +137,7 @@ function buildUpdate(memory: string, id: number, args: Args): MemoryRequest {
 function buildRequest(memory: string, action: Action, args: Args): MemoryRequest {
   const id = isRecordNumber(args.id) ? args.id : 0;
   if (action === 'search') return buildSearch(memory, args);
+  if (action === 'export') return buildExport(memory, args);
   if (action === 'record') return buildRecord(memory, args);
   if (action === 'update') return buildUpdate(memory, id, args);
   return { memory, action, id };

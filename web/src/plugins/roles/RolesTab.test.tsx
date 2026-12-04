@@ -170,7 +170,7 @@ describe('RolesTab', () => {
     });
     renderTab(payload);
 
-    expect(NATIVE_ACP_COMMANDS).toHaveLength(35);
+    expect(NATIVE_ACP_COMMANDS).toHaveLength(36);
     expect(NATIVE_ACP_COMMANDS).toContain('question batch');
     expect(NATIVE_ACP_COMMANDS).toContain('tab');
     expect(NATIVE_ACP_COMMANDS).toContain('notify');
@@ -956,8 +956,8 @@ describe('RolesTab', () => {
     const { intent, publish } = renderTab(payload);
 
     expect(NATIVE_ACP_COMMANDS.indexOf('notify')).toBe(NATIVE_ACP_COMMANDS.length - 1);
-    expect(NATIVE_ACP_COMMANDS.indexOf('tab')).toBe(NATIVE_ACP_COMMANDS.length - 8);
-    expect(NATIVE_ACP_COMMANDS.indexOf('subagent')).toBe(NATIVE_ACP_COMMANDS.length - 9);
+    expect(NATIVE_ACP_COMMANDS.indexOf('tab')).toBe(NATIVE_ACP_COMMANDS.length - 9);
+    expect(NATIVE_ACP_COMMANDS.indexOf('subagent')).toBe(NATIVE_ACP_COMMANDS.length - 10);
     fireEvent.click(screen.getByRole('button', { name: 'Add command' }));
     const picker = screen.getByLabelText('Command to add to role research') as HTMLSelectElement;
     expect([...picker.options].map(({ value }) => value).slice(1)).toEqual(

@@ -37,6 +37,7 @@ describe('native ACP commands', () => {
       'tab',
       'memory record',
       'memory search',
+      'memory export',
       'memory get',
       'memory update',
       'memory remove',
@@ -49,6 +50,7 @@ describe('native ACP commands', () => {
     expect(NATIVE_ACP_COMMANDS.filter((command) => command === 'notify')).toHaveLength(1);
     expect(NATIVE_ACP_COMMANDS.at(-1)).toBe('notify');
     expect(NATIVE_ACP_COMMANDS.filter((command) => command === 'subagent')).toHaveLength(1);
+    expect(NATIVE_ACP_COMMANDS.filter((command) => command === 'memory export')).toHaveLength(1);
   });
 
   it.each([
@@ -80,6 +82,7 @@ describe('native ACP commands', () => {
     ['notify Build finished', 'notify'],
     ['NOTIFY Hello', 'notify'],
     ['memory record <id> "x"', 'memory'],
+    ['memory export <id> "build-memory"', 'memory'],
     ['memory list', 'memory'],
   ] as const)('assigns %s to %s, including trailing arguments', (command, tool) => {
     expect(nativeCommandTool(command)).toBe(tool);

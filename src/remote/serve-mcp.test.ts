@@ -299,6 +299,36 @@ describe('the far-side MCP endpoint', () => {
       expect(send).not.toHaveBeenCalled();
     });
 
+    it('answers a filtered export from the far-side store and sends no frame', async () => {
+      spawnHarness(true);
+      const execute = mcpMock.executor;
+      if (execute === undefined) throw new Error('expected a local memory executor');
+      await execute('memory', RECORD, new AbortController().signal);
+
+      const result = await execute('memory', { memory: STORE, action: 'export', query: 'handlers' }, new AbortController().signal);
+
+      expect(result?.isError).toBe(false);
+      expect(JSON.parse(result?.text ?? '[]')).toMatchObject([
+        { id: 1, content: 'handlers live in src/mcp', refs: [] },
+      ]);
+      expect(send).not.toHaveBeenCalled();
+    });
+
+    it('answers a whole-store export while the link is down and sends no frame', async () => {
+      const processes = spawnHarness(true);
+      processes.linkChanged(performance.now());
+      const execute = mcpMock.executor;
+      if (execute === undefined) throw new Error('expected a local memory executor');
+      await execute('memory', RECORD, new AbortController().signal);
+
+      const result = await execute('memory', { memory: STORE, action: 'export' }, new AbortController().signal);
+
+      expect(result?.isError).toBe(false);
+      expect(JSON.parse(result?.text ?? '[]')).toHaveLength(1);
+      expect(send).not.toHaveBeenCalled();
+      expect(processes.mcpPendingCalls()).toEqual([]);
+    });
+
     it('answers a name with no handler as an unknown tool', async () => {
       spawnHarness(true);
       const result = await mcpMock.executor?.('constructor', {}, new AbortController().signal);

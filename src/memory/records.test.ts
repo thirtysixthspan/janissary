@@ -1,9 +1,12 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { StatementSync } from 'node:sqlite';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initMemoryDirectory } from './directory.js';
 import {
+  getAllRecords,
+  getMatchingRecords,
   getRecord,
   insertRecord,
   removeRecord,
@@ -224,6 +227,63 @@ describe('searchRecords', () => {
     expect(search('zebra')).toEqual([]);
     add({ content: 'something else' });
     expect(search('zebra')).toEqual([]);
+  });
+});
+
+describe('full-row export reads', () => {
+  it('returns the six fields in get order with the same values as getRecord', () => {
+    const id = add({ title: 'Alpha', content: 'zebra body', refs: ['src/a.ts'] });
+    const [exported] = read(() => getAllRecords(handle));
+    expect(Object.keys(exported ?? {})).toEqual(['id', 'title', 'content', 'refs', 'created', 'updated']);
+    expect(exported).toEqual({ id, title: 'Alpha', content: 'zebra body', refs: ['src/a.ts'], created: FIRST, updated: FIRST });
+    expect(read(() => getRecord(handle, id))).toEqual({
+      title: 'Alpha',
+      content: 'zebra body',
+      refs: ['src/a.ts'],
+      created: FIRST,
+      updated: FIRST,
+    });
+  });
+
+  it('returns every record in ascending id order', () => {
+    for (const content of ['first', 'second', 'third']) add({ content });
+    expect(read(() => getAllRecords(handle)).map((record) => record.id)).toEqual([1, 2, 3]);
+  });
+
+  it('returns [] from both reads when there are no rows', () => {
+    expect(read(() => getAllRecords(handle))).toEqual([]);
+    expect(read(() => getMatchingRecords(handle, 'zebra'))).toEqual([]);
+    add({ content: 'something else' });
+    expect(read(() => getMatchingRecords(handle, 'zebra'))).toEqual([]);
+  });
+
+  it('ranks a title match above a content match', () => {
+    const contentId = add({ title: 'tt', content: 'zebra bb cc' });
+    const titleId = add({ title: 'zebra', content: 'aa bb cc' });
+    expect(read(() => getMatchingRecords(handle, 'zebra')).map((record) => record.id)).toEqual([titleId, contentId]);
+  });
+
+  it('breaks equal search ranks by ascending id', () => {
+    const ids = Array.from({ length: 6 }, () => add({ title: 'sameword', content: 'sameword' }));
+    expect(read(() => getMatchingRecords(handle, 'sameword')).map((record) => record.id)).toEqual(ids);
+  });
+
+  it('prepares one filtered statement in the FTS join and binds the match once', () => {
+    add({ title: 'zebra', content: 'zebra body' });
+    add({ content: 'other content' });
+    const prepare = vi.spyOn(handle.database, 'prepare');
+    const all = vi.spyOn(StatementSync.prototype, 'all');
+    expect(read(() => getMatchingRecords(handle, 'zebra'))).toHaveLength(1);
+    expect(prepare).toHaveBeenCalledTimes(1);
+    expect(prepare).toHaveBeenCalledWith(expect.stringContaining('records_fts JOIN records ON records.id = records_fts.rowid'));
+    expect(all).toHaveBeenCalledTimes(1);
+    expect(all).toHaveBeenCalledWith('zebra');
+  });
+
+  it('raises the malformed-references error for a corrupt filtered row', () => {
+    const id = add({ content: 'zebra', refs: ['src/a.ts'] });
+    handle.database.prepare('UPDATE records SET refs = ? WHERE id = ?').run('not json', id);
+    expect(() => read(() => getMatchingRecords(handle, 'zebra'))).toThrow('A stored record has malformed references.');
   });
 });
 

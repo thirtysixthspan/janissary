@@ -101,11 +101,14 @@ describe('reading the roles in effect', () => {
     });
     expect(file['ask'].commands).toHaveLength(24);
     expect(file['tell'].commands).toHaveLength(34);
-    expect(file['tell'].commands).toEqual(NATIVE_ACP_COMMANDS.filter((command) => command !== 'tab'));
+    expect(file['tell'].commands).toEqual(NATIVE_ACP_COMMANDS.filter((command) => command !== 'tab' && command !== 'memory export'));
     expect(file['tell'].commands).not.toContain('tab');
+    expect(file['tell'].commands).not.toContain('memory export');
+    expect(file['ask'].commands).not.toContain('memory export');
     expect(file['tell'].commands.filter((command) => command === 'subagent')).toHaveLength(1);
     expect(file['tell'].commands.at(-1)).toBe('notify');
-    expect(NATIVE_ACP_COMMANDS).toHaveLength(35);
+    expect(NATIVE_ACP_COMMANDS).toHaveLength(36);
+    expect(NATIVE_ACP_COMMANDS).toContain('memory export');
     expect(NATIVE_ACP_COMMANDS).toContain('question batch');
     expect(file['ask'].commands).toContain('question batch');
     expect(file['tell'].commands).toContain('question batch');
