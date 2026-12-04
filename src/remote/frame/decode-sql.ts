@@ -1,4 +1,5 @@
 import type { DatabaseGridQuery, DatabaseResultView, DatabaseStatementReport } from '../../protocol.js';
+import { withholdRemotePaths } from '../../protocol/database.js';
 import type {
   RemoteSqlArtifactAckFrame,
   RemoteSqlArtifactChunkFrame,
@@ -73,14 +74,6 @@ function isResult(value: unknown): value is DatabaseResultView {
   }
 }
 
-function withholdPeerPaths(result: DatabaseResultView): DatabaseResultView {
-  if (result.kind === 'export') return { ...result, path: '' };
-  if (result.kind === 'query' && result.report !== undefined) {
-    return { ...result, report: { text: result.report.text } };
-  }
-  return result;
-}
-
 export function decodeSqlRequest(record: WireRecord): DecodeResult {
   const { session, id, request, database, operation } = record;
   if (!nonEmptyString(session) || !nonEmptyString(id) || !nonEmptyString(request)
@@ -96,7 +89,7 @@ export function decodeSqlReply(record: WireRecord): DecodeResult {
   }
   if (result !== undefined && !isResult(result)) return malformed('sql-reply');
   if (error !== undefined && typeof error !== 'string') return malformed('sql-reply');
-  if (result !== undefined) return { type: 'sql-reply', id, request, result: withholdPeerPaths(result) };
+  if (result !== undefined) return { type: 'sql-reply', id, request, result: withholdRemotePaths(result) };
   if (error !== undefined) return { type: 'sql-reply', id, request, error };
   return { type: 'sql-reply', id, request };
 }

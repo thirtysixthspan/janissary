@@ -1,5 +1,6 @@
 import { messageBus } from '../bus.js';
 import type { DatabaseGridQuery, DatabaseResultView } from '../protocol.js';
+import { withholdRemotePaths } from '../protocol/database.js';
 import type { Managers } from '../managers.js';
 import type { RemoteSqlOperation } from '../remote/sql-frames.js';
 import type { RemoteDatabaseTarget, TabPluginTopicAction } from './api-topics.js';
@@ -40,14 +41,6 @@ function refusal(action: DatabaseAction, error: string): DatabaseResultView {
   case 'insertRow': { return { kind: 'write', requestId, database, sql: '', parameters: [], changed: 0, error }; }
   case 'export': { return { kind: 'export', requestId, database, path: '', name: '', size: '', rows: 0, error }; }
   }
-}
-
-function withholdRemotePaths(result: DatabaseResultView): DatabaseResultView {
-  if (result.kind === 'export') return { ...result, path: '' };
-  if (result.kind === 'query' && result.report !== undefined) {
-    return { ...result, report: { text: result.report.text } };
-  }
-  return result;
 }
 
 function publish(managers: Managers, result: DatabaseResultView): void {
