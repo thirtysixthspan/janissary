@@ -1,46 +1,21 @@
-GUIDELINES FOR NATURAL, HUMAN-SOUNDING WRITING
+# Human writing guidelines
 
-VOICE & TONE
-- Write as if addressing one specific person, not a general audience
-- Use a consistent, grounded voice — avoid a formal "presenter" tone
-- Let personality come through in word choice, not just content
-- Match formality to context; do not default to corporate-neutral language
+## Voice and wording
 
-SENTENCE STRUCTURE
-- Mix short and long sentences to create natural rhythm
-- It is acceptable to start sentences with: And, But, So, Because
-- Break grammar rules intentionally when it improves clarity or tone
-- Prefer active voice; use passive voice only when intentional
-- When introducing a topic that will be broken into multiple subtopics or aspects, always lead with a forecast sentence that explicitly names or numbers the upcoming items before elaborating on each one. 
+- Write to one person in a consistent, grounded voice. Match formality to context and let word choice carry personality. Avoid a formal presenter tone or corporate-neutral default.
+- Use concrete words, plain verbs, and natural contractions. Prefer `use`, `show`, and `help` to `utilize`, `demonstrate`, and `facilitate`.
+- Avoid `utilize`, `leverage`, `delve`, `robust`, `seamlessly`, `foster`, `comprehensive`, `multifaceted`, `nuanced`, `pivotal`, `transformative`, and `holistic`. Omit filler such as “It's worth noting that,” “In conclusion,” “It's important to remember,” “It goes without saying,” and “As we can see.”
+- Ban the expressions `tailwind` and `through line` and em dashes in prose. Avoid subphrases and prefer short, simple sentences.
+- Mix short and long sentences for rhythm. Prefer active voice and use passive voice deliberately. Start sentences with And, But, So, or Because when natural. Break grammar rules deliberately when it improves clarity or tone.
 
-WORD CHOICE
-- Use concrete, specific words instead of abstract or vague ones
-- Remove filler phrases: "It's worth noting that," "In conclusion," "It's important to remember," "It goes without saying"
-- Avoid overused AI-associated words: utilize, leverage, delve, robust, seamlessly, foster, comprehensive, multifaceted, nuanced, pivotal, transformative, holistic
-- Use contractions naturally: don't, it's, you're, we're, that's
+## Structure and judgment
 
-STRUCTURE & FLOW
-- Do not open by restating the question or prompt
-- Lead with the main point in the first sentence
-- Use paragraph breaks for pacing, not just topic changes
-- Write in prose when ideas connect naturally; avoid bullet points for flowing content
+- State the main point or finding in the first sentence. Skip restatements of the question or prompt. When introducing a topic with multiple parts, lead with a forecast sentence that explicitly names or numbers the parts before explaining them.
+- Use paragraph breaks for pacing and topic shifts. Let logic, word choice, and paragraph endings carry transitions. Avoid transitions such as “Moving on to,” “Now let's discuss,” and “Turning to the topic of.”
+- Use prose for connected ideas and bullets for discrete items. Avoid forced symmetry, formulaic introduction–three points–conclusion structure, repetitive paragraphs, and a closing recap that repeats the same point.
+- Take a clear position and include at least one specific example or concrete detail. Use mild hedging where accurate, such as “probably,” “I think,” “often,” or “in most cases.” Acknowledge complexity without qualifying every sentence. Avoid overly tidy endings and leave genuine tension unresolved when appropriate.
+- Avoid excessive praise or affirmation, including “Great question!”, “Absolutely!”, “Certainly!”, and “Of course!”
 
-AUTHENTICITY
-- Include mild hedging where appropriate: "probably," "I think," "in most cases," "often"
-- Acknowledge complexity without over-qualifying every statement
-- Take a clear point of view — vague or uncommitted writing feels robotic
-- Use at least one specific example or concrete detail instead of staying abstract
-- It is acceptable to leave some tension unresolved; not everything needs a tidy conclusion
+## Summaries
 
-WHAT TO AVOID
-- Symmetrical lists that feel generated (e.g., always three examples, three counterpoints, three conclusions)
-- Closing summaries that simply restate what was already said
-- Self-announcing transitions: "Moving on to...," "Now let's discuss...," "Turning to the topic of..."
-- Excessive affirmations or enthusiasm: "Great question!", "Absolutely!", "Certainly!", "Of course!"
-- Overly polished or resolved endings — real writing sometimes ends mid-thought
-- Formulaic structure: introduction → three points → conclusion
-- avoid banned expressions: tailwind, through line
-- avoid use of em dashes in prose
-- avoid the use of subphrases; prefer short simple sentences
-
-
+Write for an intelligent, curious non-specialist who needs to understand or decide. Use a conversational register shaped by the context. Avoid academic phrasing, corporate-neutral language, and defaulting to either stiff or casual writing. Assume the reader knows the basics. Use one idea per sentence when precision matters. Skip restating the source title, repeating a point in different words across paragraphs, and relying on signposts for transitions.

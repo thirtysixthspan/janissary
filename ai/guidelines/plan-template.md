@@ -1,60 +1,59 @@
 # Plan Template
 
-This is the canonical statement of what a plan must contain. Every plan follows it. A task that writes, decomposes, or changes a plan defers to this file. This is the single owner of the plan's structure. A plan is a markdown file under `./product/plans/`, organized by status (`draft/`, `ready/`, `complete/`, `deferred/` — see the root `AGENTS.md`). Use natural line breaks, not fixed-column wrapping.
+Every task that writes, decomposes, or revises a plan follows this template. Store the Markdown file according to the [plan storage rules](../../AGENTS.md#plan-storage) and use [natural line breaks](../../AGENTS.md#plan-and-task-formatting).
 
 ## Title
 
-One-line description of the change that is suitable for a pull request title.
+One line describing the change, suitable for a pull request title.
 
 ## The complexity line
 
-A finished plan carries a `**Complexity: N/10** — <one-line rationale naming what drives the number>` line directly under its title, before the first section. A rating step adds it: the judgment task defines the 1 to 10 scale and the quantitative task records the number by formula. This line is the one phase-specific exception to the common shape. A draft produced by `plan-a-new-feature.md` omits it, because that task never rates; the improvement passes add or update it on the finished plan.
+Put `**Complexity: N/10** — <one-line rationale naming what drives the number>` directly under the title and before the first section in a finished plan. A draft from `plan-a-new-feature.md` omits the line. A rating or improvement pass adds or updates it using the judgment method's 1–10 scale or the [quantitative task's formula](../tasks/planning/rate-plan-complexity.md).
 
 ## Sections
 
-The sections appear in this order: `Goal`, `Requirements`, `Design decisions`, `Preserved behavior`, `Assumptions`, `Existing functionality`, `Implementation steps`, `UI design`, `Tests`, `Out of scope`, `Verification`. Each is a level-two (`##`) heading. Every section is required in every plan; the `Preserved behavior` section is required only in plans authored after its introduction, and existing plans in `ready/`, `complete/`, or `deferred/` are not backfilled or edited. Each section below states its heading and the format and content a reader can check.
+Include the required headings below in order as level-two headings in the plan. Include `UI design` only for a feature that adds or changes a user-facing surface. Require `Preserved behavior` in plans authored after that section was introduced. Do not backfill the section into preexisting plans in `ready/`, `complete/`, or `deferred/`.
 
 ### Goal
 
-A short prose paragraph stating the feature's goal and why it matters. Ground the goal in the feature text keeping to what the plan will actually deliver.
+A short paragraph explaining the goal and why it matters, grounded in the feature text and the scope of delivery.
 
 ### Requirements
 
-The behaviors and edge cases the implementation must satisfy, written as a numbered list. Each numbered requirement carries exactly one behavior. Split any sentence that joins two behaviors with "and" into two requirements. Quote the feature text or the settled user answer each requirement comes from rather than restating it in the plan's own words. These are the acceptance criteria: an implementer reads them and knows when the feature is done. Include the empty, duplicate, error, and boundary cases the feature promises, stated as observable behavior.
+Number observable acceptance criteria with one behavior per item. Split combined behaviors. Quote the feature text or settled answer each comes from. Include promised empty, duplicate, error, and boundary cases.
 
 ### Design decisions
 
-The decisions that shape the implementation, one per bullet, established by the feature text, existing behavior, or a settled user answer. Decisions lead the plan: the sections that follow record their premises and acceptance criteria. Decisions based on assumptions must be explictly linked to an assumption listed in the Assumptions section. 
+Use one implementation decision per bullet. Ground each in feature text, existing behavior, or a settled user answer. When a decision depends on an assumption, explicitly link the specific entry in `Assumptions`. Use the decisions to guide the sections that follow.
 
 ### Preserved behavior
 
-This section records behavior the change must continue to provide. It is required in every plan authored after this section was introduced; existing plans in `ready/`, `complete/`, or `deferred/` are not backfilled or edited. Provide a numbered list with one entry per behavior, and write exactly `None found` when reconnaissance found no behavior to preserve, mirroring the `Existing functionality` fallback. Each entry has three parts: the behavior to be preserved, the negative assertion stating what specifically must not happen alongside the positive claim, and the name of the existing test that must keep passing and pins that behavior. An entry stands alone in this section and is not also written as an item in `Requirements`; decomposition still tracks it as a requirement. When more than one existing test pins a behavior, name one representative test rather than listing them all. When a behavior must continue but no existing test pins it, create no entry here and record the need to add that test as a normal requirement in `Requirements` instead. "Keep X working," "preserve Y," "unchanged," and "reuse Z" are not acceptable on their own and must be expanded into such entries.
+Number one entry per behavior. State what must continue, the specific regression that must never occur, and the name of one representative existing test that pins the behavior and must keep passing. Decomposition tracks those entries as requirements. Keep them out of the plan's `Requirements` section. For a behavior with no existing test, omit it here and add a requirement to write that test. Use exactly `None found` when reconnaissance finds no behavior to preserve. Expand vague statements such as “keep X working” or “reuse Z” into concrete assertions.
 
 ### Assumptions
 
-Assumptions are statements taken to be true. They include what the code, the specs, or the user's answers have already settled. An assumption is not an open decision. Assumptions are determined in planning and never re-decided by an implementer. Assumptions are written as a numbered list. Each list item states one assumption and anchors it with `path:line` plus a quoted identifier or code fragment it rests on.
+Number settled assumptions, one per item, with `path:line` and a quoted identifier or code fragment. Use facts settled by the code, specs, or user answers. Resolve open decisions in planning. Implementers must use the assumptions as settled inputs.
 
 ### Existing functionality
 
-This section provides a numbered list identifying existing functionality to be used in the implementation. Each list item names a mechanism the plan needs and points at the code, spec, or component that already provides it. Each list item states just one mechanism and anchors it with `path:line` plus a quoted identifier or code fragment. When reconnaissance found no precedent, a single "None found" is acceptable. 
+Number one existing mechanism per item and say where it can be reused. Anchor it in code, spec, or component with `path:line` and a quoted identifier or code fragment. A single `None found` is sufficient if reconnaissance finds no precedent.
 
 ### Implementation steps
 
-Prose describing the changes in the order they should land, so each checkpoint leaves the tree green and no contract is left mismatched across the server and client. A subplan's file list must be enough for a green `$janissary/scripts/run.mjs check-diff` at that subplan's own commit, not after the whole feature lands, and every implementation step names that command as its build command. Name the modules, functions, types, and contracts involved; say where new code goes and which existing mechanism it extends or replaces. Never include implementation code — no function bodies, no JSX, no CSS, no type the implementer would paste. Illustrative observable output (a CLI transcript, an error message, an ASCII sketch of UI) is fine.
+Describe landing order in prose. Name modules, functions, types, contracts, new code locations, and what each step extends or replaces. Keep each checkpoint green and server and client contracts aligned. Every implementation step names `$janissary/scripts/run.mjs check-diff` as its build command, and each subplan's own file list must make its commit pass. Give observable examples such as transcripts, errors, or UI sketches. Leave implementation code, including function bodies, JSX, CSS, and paste-ready types, to the implementer.
 
-### User interface
+### UI design
 
-The user interface section states as a numbered list, the user interface surfaces that the feature modifies or creates. These include but are not limited to its placement and layout, its interactions and focus behavior, its states (empty, loading, busy, failed, disabled, and overflow), its key bindings and accessibility, and which existing component or style it matches. A feature has a UI when it adds or changes something the user sees or operates through any channel. 
+Include this section when a feature adds or changes something a user sees or operates through any channel. Number the affected surfaces. Describe placement, layout, interactions, focus, empty/loading/busy/failed/disabled/overflow states, key bindings, accessibility, and the existing component or style to match, as applicable. Follow [React code organization](react-code-organization.md) for client placement and [Architecture principles](architecture-principles.md) §1 for server ownership.
 
 ### Tests
 
-Follow [Testing practices](testing-practices.md#planning-and-verifying-changes) for naming test files, tying cases to requirements, and handling documentation-only plans.
+Follow [Testing practices](testing-practices.md#planning-and-verifying-changes) for test files, scenarios, and documentation-only plans.
 
 ### Out of scope
 
-The boundaries of this version: what the feature deliberately does not do, what stays unchanged, and any migration deliberately deferred. 
+Record excluded behavior, behavior outside the scope of change, and deliberately deferred migrations.
 
 ### Verification
 
-How to confirm the implementation is correct. Follow [Testing practices](testing-practices.md#planning-and-verifying-changes) for the required diff check and the manual check a reader can perform.
-
+Follow [Testing practices](testing-practices.md#planning-and-verifying-changes) for the diff check and concrete manual verification.

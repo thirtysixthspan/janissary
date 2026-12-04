@@ -1,170 +1,58 @@
-# Writing User Documentation
+# Writing user documentation
 
-Guidance for writing user-facing docs (`documentation/user-documentation/`) from the internal specs
-(`product/specs/`). Specs describe implementation and behavior for contributors; user documentation
-describes tasks and concepts for someone running the app who has never read the spec and never
-will. Don't just reformat a spec into a doc page — rewrite it for the reader's goal, and drop
-every internal detail that doesn't serve that goal (see "No implementation leakage" below). For
-sentence-level tone, see [[human-writing-guidelines]]; this document is about structure and
-content, not prose style. For docs aimed at contributors instead of end users, see
-[[developer-documentation]].
+Write `documentation/user-documentation/` for someone using Janissary who has never read the code or specs. Use `product/specs/` as the source for observable behavior. Rewrite that material around the reader's task or question. Keep contributor detail in [developer documentation](developer-documentation.md) and follow the [writing guidelines](human-writing-guidelines.md).
 
 ## Organize by the Diátaxis framework
 
-Every doc page has exactly one job. Diátaxis (https://diataxis.fr) splits that job along two axes
-— action vs. cognition, and learning vs. working — into four types. Decide which one a page is
-*before* writing it, and don't mix jobs on one page:
+Choose one [Diátaxis](https://diataxis.fr) job per page before writing, based on whether the reader is acting or understanding, learning or working. Split mixed material across pages. If it must stay together, use clear headings the reader can skip between.
 
-| Type | Answers | Reader is | Example for this app |
-|---|---|---|---|
-| **Tutorial** | "Teach me, step by step" | Learning, needs hand-holding | "Your first session with `janus`" |
-| **How-to guide** | "How do I do X?" | Already competent, has a goal | "How to run a workspaced agent" |
-| **Reference** | "What are the exact facts?" | Looking something up mid-task | Command syntax tables (flags, subcommands, defaults) |
-| **Explanation** | "Why does it work this way?" | Building a mental model | "How tab grouping works" |
-
-A single spec file often contains material for two or three of these — split it rather than
-publishing the spec verbatim. `scheduling.md`, for example, has reference material (the form
-table, the `schedule` command grammar) and explanation material (why entries are tab-scoped, how
-firing interacts with the scheduler tick); those belong on different pages, or at least under
-different headings a reader can skip between.
+| Page | Reader needs | Example |
+| --- | --- | --- |
+| Tutorial | Step-by-step practice for a learner | Your first session with `janus` |
+| How-to | A way for someone familiar with the app to finish a task | Run a workspaced agent |
+| Reference | Exact syntax, options, defaults, and variants for a reader looking something up mid-task | Command syntax tables |
+| Explanation | A mental model of observable behavior | How tab grouping works |
 
 ## Lead with the goal, not the mechanism
 
-Put the most useful sentence first — what the reader can now do — not the background or the
-implementation detail that makes it possible. If someone searches "open a web page in a tab," the
-first line should be `open <url>` opens it, not a paragraph about the opener registry pattern.
-Move architecture and "why" content into an Explanation page or a clearly marked aside; don't make
-the reader wade through it to find the command.
+Put what the reader can do in the first sentence. Start the real task immediately, link prerequisites, and keep each page usable on its own. Put background and reasons in an explanation or clearly marked aside.
 
 ## Examples before exposition
 
-For a CLI/TUI app, readers reach for examples before prose. Every how-to and reference page should
-show a runnable command near the top — ideally the most common invocation — before explaining
-flags or edge cases. Build from simple to complex within a page: the bare command first, then one
-variant, then the edge cases and error messages last. Full flag-by-flag breakdowns belong in the
-reference table, not the lede.
-
-## Minimalism: support the task, don't teach everything
-
-Carroll's minimalist-instruction research (the basis for most modern task-based writing) found
-that shorter, action-first documentation beats comprehensive manuals on learning time, confidence,
-and error recovery — not despite leaving things out, but because of it. Apply it directly:
-
-- Let the reader start on a real task immediately; don't preface a how-to with paragraphs of setup
-  or background they didn't ask for.
-- Cut passive reading wherever an example or a short exercise can substitute for it. A worked
-  command the reader can run teaches faster than a paragraph describing what the command does.
-- Document error recovery, not just the happy path — what a mistake looks like and how to get back
-  on track is exactly the content a minimal-but-complete page needs (this repo's specs already list
-  verbatim error/usage messages for this reason; carry the messages, not the mechanism, into the
-  user doc — see "No implementation leakage" below).
-- Make each page self-contained. A reader landing on a how-to guide from search shouldn't need to
-  have read three other pages first to follow it; link to prerequisites rather than assuming them.
+Give every how-to and reference page a runnable command near the top before flags and edge cases. Prefer the common invocation. Show a basic invocation, then a variant, then edge cases and errors. Prefer a worked example or exercise when it can replace passive reading. Document how to recognize and recover from errors.
 
 ## Progressive disclosure
 
-Give the reader just enough to complete the task in front of them, and defer the rest behind a
-link or a lower heading rather than inlining it:
-
-- An overview or how-to page states the common case first, then links out to reference detail
-  (the full flag table) and edge cases rather than front-loading all of it.
-- Limit disclosure to one layer deep per page. A reader who has to click through several nested
-  "see more" links to find the one flag they need has a worse experience than one long reference
-  page with clear headings — progressive disclosure organizes what's *primary* vs. *secondary*, it
-  doesn't hide information behind a maze.
-- This is the same instinct as Diátaxis's separation of how-to from reference: the how-to page
-  shows the one command that solves the reader's problem; the reference page is where every flag,
-  default, and variant lives for the reader who already knows they need it.
+Lead overviews and how-tos with the common case. Put complete syntax, flags, defaults, and variants in reference tables. Keep secondary detail within one link or under a later heading on the same page. Prefer one well-organized reference page when the alternative is a chain of links. Link to existing explanations instead of repeating them.
 
 ## No implementation leakage
 
-User documentation is written for a reader who has never seen the codebase and never needs to.
-Strip everything that only makes sense to a contributor:
-
-- No file paths, function names, module names, or internal class names (`src/tab.ts`,
-  `flattenBuffer`, `TabManager.markUnread` — these belong in `product/specs/`, never in
-  `documentation/user-documentation/`).
-- No "why we implemented it this way" engineering trade-off discussion — that's explanation for
-  contributors, not users. A user-facing Explanation page answers "why does the app behave this
-  way from where I'm sitting," not "why did we choose this data structure."
-- Command names, flags, error messages, and observable behavior are the only things that survive
-  the rewrite from spec to user doc.
+Carry over observable behavior, public commands, flags, and verbatim error and usage messages. Keep internal source paths, symbols, modules, classes, and engineering trade-offs in contributor docs. Explain user-visible reasons from the reader's perspective.
 
 ## Conventions specific to this app's docs
 
-- **Monospace for anything typed or displayed**: commands, flags, file paths, tab labels, key
-  chords (`Ctrl+R`, not "control R").
-- **Consistent command-syntax notation**: `<angle brackets>` for a required argument the reader
-  supplies, `[square brackets]` for optional, `a|b` for mutually exclusive choices — matching how
-  the specs already write usage lines (e.g. `open [external] [page] <target>`).
-- **Name the actual error/usage message** a reader will see, verbatim, rather than paraphrasing
-  it — that's what they'll search for.
-- **Cross-link, don't duplicate.** When a concept is fully explained elsewhere (e.g. Tab grouping),
-  link to that page instead of re-explaining it inline.
+Use monospace for code and for literal text the reader types or sees, including commands, flags, user-facing paths, tab labels, and key chords such as `Ctrl+R`. Match the spec's notation. Use `<arg>` for required arguments, `[arg]` for optional arguments, and `a|b` for exclusive choices. Keep commands and code selectable and copyable.
 
 ## Style rules (borrowed from the Google developer style guide)
 
-- Second person ("you"), active voice, present tense.
-- Put UI/tab elements in **bold**, code and commands in `code font`.
-- Sentence case for headings.
-- Put conditions before instructions ("If the workspace doesn't exist, ..." not the reverse).
+Use second person, active voice, present tense, and sentence-case headings. Bold UI and tab elements. Put conditions before their instructions.
 
 ## Plain language and accessibility
 
-Plain language is an accessibility feature, not just a style preference — WCAG's guidance on
-reading level, unusual words, and abbreviations exists because unnecessarily complex writing
-excludes readers with cognitive disabilities, non-native speakers, and anyone skimming under time
-pressure. Concretely:
-
-- Short sentences, one idea per sentence. Prefer the common word over the fancier synonym.
-- Define or avoid jargon and abbreviations on first use — including this app's own vocabulary
-  (`ACP`, `harness`, `workspaced agent`) the first time a page mentions it.
-- Use descriptive, specific headings (`Close a page tab`, not `Closing`) — headings are how both
-  sighted skimmers and screen-reader users navigate a page, and vague ones fail both.
-- Every screenshot or diagram needs alt text that conveys the same information the image does, not
-  just a filename or "screenshot of the app."
+Use short sentences with one idea each and prefer common words. Define or avoid jargon and abbreviations on first use, including `ACP`, `harness`, and `workspaced agent`. Use specific, descriptive headings. Give every screenshot and diagram alt text that conveys equivalent information.
 
 ## Visuals: use them with intent
 
-A screenshot or short screen recording earns its place when it shows something genuinely visual
-(a layout, a zoom/pan interaction, a dialog's button arrangement) — not as decoration and not as a
-substitute for an instruction a sentence could give faster ("click **Save** in the top-right" beats
-a screenshot of an ordinary button).
-
-- Prefer a short, silent, loopable clip over a screenshot when the point is a *motion* or sequence
-  (e.g. zooming an image tab, dragging to pan) — a still can't show that.
-- Skip visuals for generic, expected UI (a standard confirmation dialog, a plain text input) — they
-  add maintenance cost without adding information.
-- Place a visual immediately after the text it illustrates, give it a caption, and keep it minimal
-  — crop to the relevant area rather than showing the whole app window.
-- Never use a screenshot in place of a code sample or command — those must stay as selectable,
-  copyable text.
-- A visual is one more thing that goes stale when the UI changes; budget for updating it under the
-  same "docs as code, same PR" rule as the surrounding text (see below).
+Use screenshots and recordings for meaningful layout or interaction. Skip generic UI and use written instructions when they explain the action faster. Provide code samples and commands as text. For motion or a sequence, prefer a short, silent, loopable clip. Place each visual immediately after the relevant text, crop it to what matters, and add a caption. Follow the [sprite placement rules](documentation.md) for decorative character sprites.
 
 ## Validate it against real readers
 
-Findability matters as much as the writing itself: a correct page nobody can locate might as well
-not exist. Give every page a heading and title that matches the phrase a reader would actually
-search for (task-first, not implementation-first — "close a page tab," not "page tab teardown"),
-and make sure the site's navigation and search surface it from the terms a newcomer would use, not
-just the internal name for the feature.
+Use page titles and headings that match readers' search terms, such as “Close a page tab.” Verify that site navigation and search surface the page using a newcomer's vocabulary.
 
 ## Treat docs as code
 
-User docs live in version control (`documentation/user-documentation/`) next to the code they describe, same
-as everything else in this repo:
-
-- A behavior change that lands in a PR should update the doc page in the same PR when the change
-  is user-visible — don't let docs drift from behavior. Stale docs that describe removed or changed
-  behavior are worse than no docs, since they actively mislead.
-- Prefer many small, focused pages over one large page per feature area — mirrors the file-size and
-  single-responsibility guidance in [[code-guidelines]].
-- Review doc changes the same way code changes are reviewed; a doc PR should be readable as a diff.
+Update user docs and visuals in the same PR as the user-visible behavior they describe. Prefer several small, focused pages. Keep them versioned and review their changes as a diff alongside the code.
 
 ## Deciding what to document, and when
 
-Not every spec needs a public page, and not all at once. Tier by audience reach: onboarding-critical
-content first, everyday features next, advanced/specialized features after that, and pure
-implementation detail (the kind aimed at contributors, not users) left out of
-`documentation/user-documentation/` entirely — that belongs in `product/specs/`, per [[developer-documentation]].
+Publish a user-facing page when the behavior warrants one. Prioritize onboarding, then everyday tasks, then specialized features. Keep implementation-only detail in `product/specs/`.

@@ -13,8 +13,7 @@ Before writing code, review [`eslint.config.mjs`](eslint.config.mjs) to understa
 - **Type-aware rules** (`src/**/*.ts`, `src/**/*.tsx`, `web/src/**/*.ts`, `web/src/**/*.tsx`): `@typescript-eslint/prefer-nullish-coalescing`, `@typescript-eslint/no-unnecessary-type-assertion`, `@typescript-eslint/no-unsafe-assignment`, `@typescript-eslint/no-unsafe-member-access`
 - **Security rules** (`src/` and `web/src/`): `security/detect-unsafe-regex`, `security/detect-eval-with-expression`
 - **Code complexity** (`src/` and `web/src/`): `sonarjs/cognitive-complexity` (warn, limit ~15), `sonarjs/no-duplicate-string` (warn)
-- **File size limit**: `max-lines` max 200 lines (skipping blanks/comments) — extract into new modules rather than compacting code
-- **Import extensions** (`src/`): NodeNext style — relative imports must carry `.js` (and `.json`), never `.ts`/`.tsx`
+- **File size and imports** follow the [file-size rule](ai/guidelines/code-guidelines.md#file-size) and [import rules](ai/guidelines/imports-and-barrel-files.md).
 
 ## Verifying changes
 
@@ -138,9 +137,7 @@ Backlogs of smaller items live in `product/backlog/`: `bugs.md`, `chores.md`, `d
 
 ## Code guidelines
 
-Follow the conventions in [`ai/guidelines/code-guidelines.md`](ai/guidelines/code-guidelines.md), including the
-file-size limit and how to respond to it (extract code into a new module — never compact
-code, strip comments, or delete spacing to get under the limit).
+Follow the [code guidelines](ai/guidelines/code-guidelines.md) for file size and modularization.
 
 ## React code organization
 
@@ -161,17 +158,7 @@ the server/client integration points.
 
 ## Commits and pull requests
 
-All commit messages and PR titles must follow the [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) specification, detailed in [`ai/guidelines/conventional-commits.md`](ai/guidelines/conventional-commits.md). The format is:
-
-```
-<type>[optional scope]: <description>
-
-[optional body]
-
-[optional footer(s)]
-```
-
-Valid types include `feat`, `fix`, `build`, `chore`, `ci`, `docs`, `style`, `refactor`, `perf`, `test`, and `revert`. Breaking changes are indicated with a `!` after the type/scope or a `BREAKING CHANGE:` footer.
+All commit messages and PR titles must follow [Conventional Commits 1.0.0](ai/guidelines/conventional-commits.md).
 
 ## `$janissary`
 
@@ -217,7 +204,7 @@ A `Question cancelled.` result is the user's answer, not a reason to fall back. 
 Use `$janissary/scripts/run.mjs <name>` to run any script in `scripts/`. Use `npm run <name>` for package scripts declared in `package.json`. Do not invoke a file under `scripts/` directly with `bash` or `node`; the runner resolves the script and keeps agent permissions scoped.
 
 ```bash
-$janissary/scripts/run.mjs pr-merge-to-master   # runs scripts/pr-merge-to-master.sh
+$janissary/scripts/run.mjs pr-check-changes     # runs scripts/pr-check-changes.sh
 $janissary/scripts/run.mjs check-diff           # runs scripts/check-diff.mjs
 $janissary/scripts/run.mjs                      # lists all available scripts
 ```

@@ -6,7 +6,7 @@ Tab plugins are one of two plugin families. The other, described in [[editor-plu
 
 ### Discovery and activation
 
-At startup the server reads a static catalog of declarations. A declaration supplies the plugin identity and version, required tab-plugin API version, payload schema version, tab label prefix, claimed file extensions and content types, an optional claim on web addresses, an optional claim on the `edit` command for the file types it already claims, optional file-navigator edit gesture, optional command, optional command tokens core may route into its opener, optional host state to be told about, an optional statement that its tabs host the application command bar, an optional entry contributed for a file navigator selection, and requested capabilities. Discovery does not import server behavior or fetch a client chunk.
+At startup the server reads a static catalog of declarations. A declaration supplies the plugin identity and version, required tab-plugin API version, payload schema version, tab label prefix, claimed file extensions and content types, and requested capabilities. Optional contributions include web targets, `edit` and `play` for claimed file types, a file-navigator edit gesture, a command and aliases, host state, an application command bar, and file-navigator or default-menu actions. Discovery does not import server behavior or fetch a client chunk.
 
 A plugin claiming `edit` supplies a third presentation beside the inline and external ones: the same file, opened for modification rather than for viewing. Whether a plugin owns the verb is read from the declaration alone, so asking the question never activates the plugin. A declaration that claims `edit` with no handler behind it disables that plugin at activation, exactly as a contributed selection action with no handler does and for the same reason — the command would otherwise be swallowed before anything could discover there is nothing to run, and the plain-text fallback would already be gone.
 
@@ -14,11 +14,15 @@ A plugin whose tab can hold unsaved work registers that work with the host, whic
 
 The requested capabilities bound what a plugin can do. A plugin that names a capability the API does not define never activates, and one that uses a capability it did not request is disabled the first time it tries — so the declaration is an accurate description of a plugin's reach rather than a claim nothing checks. The remote-memory target is handed out only while the plugin is enabled and its declaration names `openMemoryTarget`: a call from a disabled plugin gets no target, and the SQL plugin's Memory-icon route keeps its store, session, and process only while it holds that capability.
 
-A plugin activates only when one of its declared routes is used:
+A plugin activates on demand when the host dispatches behavior, including these routes:
 
 - `open <file>` or `open external <file>` resolves a claimed extension;
-- `open <url>`, `open page <address>`, or either with `external`, and the plugin claims web addresses; or
-- the first token matches the plugin's declared command, case-insensitively on a word boundary.
+- `open <url>`, `open page <address>`, or either with `external`, and the plugin claims web addresses;
+- `edit` or `play` finds the plugin's declared presentation for the resolved file;
+- the first token matches the plugin's declared command or alias, case-insensitively on a word boundary; or
+- the host runs a contributed file-navigator selection or default-menu action.
+
+The host can also activate a plugin to reattach its session. Listing contributions or delivering state notifications never activates it.
 
 Core openers and commands resolve before plugin contributions. An extension, a command, and the web-address claim may each have only one owner; the first plugin to claim one keeps it, and duplicate claims and claims of reserved commands are refused. A command name is reserved by a built-in that **answers to that bare name**, not merely by being registered under it: the transcript search is registered as `search` but answers only to `search transcript <pattern>`, so the bare name is free for a plugin and the two forms coexist — `search transcript foo` still reaches the built-in, because core commands resolve first. What looks like a web address is the application's decision — an explicit `http`/`https` scheme, or any address preceded by the `page` keyword — and what one means is the claiming plugin's, so the address reaches it exactly as the user typed it. A plugin whose claim is refused contributes nothing and starts disabled with that reason; the application still starts normally and every other plugin is unaffected. A refused claim also contributes no content type, so it cannot affect how the server labels a file it does not own.
 

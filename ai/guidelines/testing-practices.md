@@ -12,7 +12,7 @@ Cover the local security boundary when adding ingress. Pin the existing authenti
 
 - Use Vitest and follow the neighboring tests' setup and assertion style. Import `describe`, `it`, `expect`, and any other utilities you use from `vitest`.
 - Colocate tests with the source. Use `.test.ts` or `.test.tsx` under `src/` and `web/src/`, and `.test.mjs` under `scripts/`. Move colocated tests with their source and update their import and mock paths during a namespace move.
-- Use `.js` in relative server imports and extensionless TypeScript imports in the web project. See [Imports and barrel files](imports-and-barrel-files.md).
+- Follow [Imports and barrel files](imports-and-barrel-files.md) for test imports.
 - Run the real code at the narrowest layer that can demonstrate the behavior. Test pure logic with direct calls, services with fakes at their I/O boundaries, hooks through their rendered lifecycle, and components through user interactions. Keep mocks small, and isolate and clean up filesystem, process, and application state.
 - For a test-only coverage pass, identify each case by name, input, expected result, test file, and any function or value it needs to mock. Use a fresh coverage run to compare the target file's uncovered lines before and after. Follow the [coverage playbook](../tasks/hygiene/improve-test-coverage.md) for target selection, limits, and commands that need full output.
 

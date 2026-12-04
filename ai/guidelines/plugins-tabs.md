@@ -1,140 +1,117 @@
-# tab plugin rules
+# Tab plugin rules
 
-Binding rules for Janissary's bundled tab-plugin extension point. Read [[plugins]] for the extension-point design principles that also apply. This file covers only persistent tab views plus the opener and command contributions that create them; it does not cover pipeline hooks, notifications, themes, transports, menus, installation, or third-party plugins.
+These binding rules apply to Janissary's bundled persistent tab views, the opener and command contributions that create them, and their published host integrations. Follow the [plugin architecture rules](plugins.md) for other extension-point designs. Use the [tab plugin reference](../../documentation/developer-documentation/tab-plugins.md) for examples and API details, and the [tab plugin spec](../../product/specs/tab-plugins.md) for observable behavior.
 
 ## Directory and module shape
 
-A plugin named `<id>` spans two trees and has no barrel file:
+| File | Contents |
+| --- | --- |
+| `src/plugins/<id>/manifest.ts` | Pure declaration data |
+| `src/plugins/<id>/shared.ts` | Payload and intent types, schema constants, hand-written guards. Forbid every import, including type imports. |
+| `src/plugins/<id>/activate.ts` | Server `activate()`, with helpers beside it |
+| `web/src/plugins/<id>/index.tsx` | Default component export and named `isPayload` export. Keep client components and hooks in the same plugin directory. |
 
-- `src/plugins/<id>/manifest.ts` is pure declaration data.
-- `src/plugins/<id>/shared.ts` owns payload and intent types, schema constants, and hand-written guards. It imports nothing—not even a type. The client executes its guards through `@shared`, and an import could pull NodeNext `.js` resolution or server behavior into the browser graph.
-- `src/plugins/<id>/activate.ts` exports server `activate()`; helpers stay beside it.
-- `web/src/plugins/<id>/index.tsx` default-exports the component and named-exports `isPayload`.
-- Client components and hooks stay under `web/src/plugins/<id>/`.
+Add the manifest to `src/plugins/catalog.ts` and literal dynamic imports to `src/plugins/loaders.ts` and `web/src/plugins/registry.tsx`. Forbid filesystem discovery, `import.meta.glob`, generated paths, a second client manifest, and fixture entries in production catalogs or loader maps. Follow the [direct-import rule](imports-and-barrel-files.md).
 
-Add the manifest to `src/plugins/catalog.ts`, a literal dynamic server import to `src/plugins/loaders.ts`, and a literal dynamic client import to `web/src/plugins/registry.tsx`. Never use filesystem discovery, `import.meta.glob`, a runtime-generated path, or a second client manifest. Production catalogs never include compatibility fixtures.
+The client runs the shared guards through `@shared/plugins/<id>/shared`. Keep that module import-free so server behavior and NodeNext resolution stay outside the browser graph.
 
 ## Declaration
 
-Every `TabPluginDeclaration` field has one purpose:
+Use `TabPluginDeclaration` in the [server API](../../src/plugins/api.ts) and its [field reference](../../documentation/developer-documentation/tab-plugins.md#declaration-reference). Keep `id` stable across catalog, loader, configuration, wire, and diagnostics. Use SemVer for the plugin's `version`, the integer host `apiVersion`, a positive integer `payloadSchemaVersion`, and a `tabLabelPrefix` for the unique labels the host allocates. Declare lowercase dot-prefixed extension claims with a MIME string or `undefined` for an externally handled format. Use `editGesture: 'open external'` for that file-navigator gesture. Declare case-insensitive first-token command claims and only the server capabilities used. Keep predicates and side effects out of declarations.
 
-- `id`: stable catalog, loader, configuration, wire, and failure identity.
-- `version`: the plugin's own semantic version.
-- `apiVersion`: the integer host API required by this plugin.
-- `payloadSchemaVersion`: positive integer for this plugin's tab payload.
-- `tabLabelPrefix`: prefix used when the host allocates unique labels.
-- `fileExtensions`: map of lowercased dot-prefixed claims to a MIME string or `undefined` for externally handled formats.
-- `editGesture` (optional): v1 permits `open external` for file-navigator edit activation.
-- `command` (optional): one case-insensitive first-token command claim.
-- `coreRoutes` (optional): command tokens a core command may route into this plugin's inline opener with a file it has already resolved — how a plugin owns a subcommand of a reserved name such as `harness replay`, which no command claim can reach. It names tokens and no handler, because the opener a route needs is the plugin's own.
-- `capabilities`: names requested from the v1 server capability set.
-
-Declarations contain data, never executable predicates or top-level side effects. Core routes resolve first. Duplicate extension claims, duplicate command claims, and command claims colliding with any built-in, available command, `schedule`, `harness`, `ssh`, or `shell` are refused; array order never breaks a tie. The first plugin to claim a name keeps it. A refused claim is recorded, not thrown: that plugin contributes nothing and starts life disabled with the recorded reason, because the host must start successfully with every plugin broken.
+Core routes resolve first. A built-in reserves a command token if it answers to the bare name, and the [reserved non-command names](../../src/commands/reserved.ts) are also unavailable. Keep the first accepted owner and refuse duplicate extension and command claims during discovery. Record a refused claim without throwing. A refused plugin contributes nothing and starts disabled with its recorded reason. Use the existing opener registry for a core command to delegate a resolved file, as `play` does through `playable`, without claiming the command token. See [Discovery and activation](../../product/specs/tab-plugins.md#discovery-and-activation).
 
 ## Server contract
 
-`activate()` returns a `TabPluginActivation` with `isPayload`, `opener.inline`, `opener.external`, `intent`, an optional `command`, and optional idempotent `dispose`. A declaration that claims a command name must supply `command`; it receives everything after the first token. It does not receive `Managers`. Each opener, command, intent, and notification receives a `TabPluginServerCapabilities` object — the capability names are data in `api-capabilities.ts`, keyed by their union so a missing one is a compile error:
+Return `TabPluginActivation` from `activate()` with `isPayload`, `opener.inline`, `opener.external`, `intent`, and any handlers the declaration requires. Supply `command` for a command claim. It receives everything after the first token. Optional `dispose` must be idempotent. Pass the narrow `TabPluginServerCapabilities` object to each opener, command, intent, and notification call. Each may use only declared capabilities. The [capability name registry](../../src/plugins/api-capabilities.ts) checks completeness against the union. See the [server capability reference](../../documentation/developer-documentation/tab-plugins.md#server-activation) for signatures, including the live-recording helper.
 
-- `note(text)` appends to the originating transcript if it is still open.
-- `openOrFocusTab(instanceKey, factory)` focuses an existing tab or creates one.
-- `updateTab(instanceKey, factory)` replaces the payload, and optionally the title, of a tab this plugin already owns. The tab keeps its label, position, group, focus, instance key, schema version, and served files. An instance key with no open tab is a no-op; a result failing the plugin's own guard, the JSON check, or a supplied-but-empty title disables it. An update never registers a file and never changes an instance key: both are fixed at creation.
-- `openClaimedFiles(target)` asks the host to run its ordinary `open` pipeline for `target`, pinned to this plugin's own opener. This is how a declared command becomes a second route into one opener rather than a second behavior: path resolution, wildcard expansion, sorted processing, the ten-file limit, and missing-file errors all stay identical to `open`, and a file belonging to another opener is refused rather than silently handed over. The host queues these and runs them after the guarded call returns, so that work never counts against the plugin's own budget.
-- `configuredViewer()` reads `externalViewers[pluginId]`.
-- `openExternally(path, application?)` invokes the detached OS opener.
-- `isRecordingLive(path)` answers whether a visible tab is recording that exact file, which a plugin cannot work out for itself because it reaches no tab list and because a recording ends when its tab closes as surely as when its process exits.
-- `rejectRequest(reason)` answers one bad request and leaves the plugin running.
-- `reportFailure(reason)` throws across the guarded boundary and disables the plugin.
+- `openOrFocusTab` checks the stable instance key synchronously. Focus a matching tab without running the factory or registering duplicate file references. Otherwise create the tab using the factory. Only the factory may call `resources.registerFile(path)`. Return a nonempty `title` and a JSON-compatible `payload` accepted by the activation guard. The host releases all owned references when the tab closes.
+- `updateTab` replaces the payload and optionally the title of a tab the plugin owns. An absent tab is a no-op. Preserve label, position, group, focus, instance key, schema version, and served files. The update cannot register files or change identity. A payload that fails the plugin guard or the JSON check disables the plugin, as does a supplied empty title.
+- `openClaimedFiles` uses the ordinary `open` pipeline pinned to the calling plugin's opener. Preserve path resolution, wildcard expansion, sorted sequential processing, the ten-file limit, and missing-file errors. Refuse targets owned by another opener. The host queues this work after the guarded call returns.
 
-`rejectRequest` and `reportFailure` are not interchangeable, and picking the wrong one is the easiest way to make a plugin fragile. Anything a caller could have gotten wrong — a malformed intent payload, an unknown intent name, a missing command argument — is a rejection. Only the plugin itself being broken is a failure. A rejection surfaces on the originating transcript for an opener or command, and as an ordinary RPC error for an intent.
+`note(text)` writes to the originating transcript if it is still open. `configuredViewer()` reads `externalViewers[pluginId]`. `openExternally(path, application?)` uses the detached OS opener.
 
-The stable instance key is checked synchronously before the payload factory runs. The factory is the only place to call `resources.registerFile(path)`. This ordering prevents reopening a tab from leaking a second allow-list reference and lets the host release every reference owned by a closing tab. A factory returns `{ title, payload }`; the title must be nonempty and the payload must pass the activation's guard and JSON-compatibility check.
+Resolve by first matching extension or command token with core entries first. Await each user-initiated invocation. Separate user invocations may overlap. An opener or command that returns nothing can complete without opening a tab or failing. An intent sends its result to the waiting client. Return a JSON-compatible value and use `null` for no result. Returning `undefined` from an intent disables the plugin.
 
-Resolution is first match by file extension or declared command token. Core entries precede plugin adapters. Each user-initiated invocation is awaited; separate invocations may overlap, while files within one wildcard open run sequentially in sorted order.
-
-An opener or command that returns nothing completed without opening a tab, which is not an error. An intent is the exception: its result is sent to the waiting client, so it must return a JSON-compatible value. Returning `undefined` — which is what a handler that falls off its last line returns — is treated as a produced-invalid-result failure and disables the plugin. An intent with nothing to report returns `null`.
+Use `rejectRequest(reason)` for bad caller input such as a malformed payload, unknown intent, or missing argument. Openers and commands report it in the originating transcript, intents return an ordinary RPC error, and the plugin stays active. Reserve `reportFailure(reason)` for a broken plugin contract. It throws across the guarded boundary and disables the plugin. See [Failure boundary](#failure-boundary).
 
 ## Client contract
 
-Command queues are optional core tab capabilities. A plugin opts in by requesting both `queueLine` and `nextQueuedLine`; no terminal or command bar is required. Use the core `CommandQueue` service or `useCommandQueue` hook published through the client API rather than implementing a plugin-owned FIFO. The plugin supplies routing, transport adapters, and busy/idle signals. `hostsCommandBar` is independent of queue support; the core popup requires both a queue and a bar to edit its rows. See `product/specs/command-queue.md`.
+The entry component accepts `{ payload, capabilities }`. Make `isPayload` a type predicate so the registry infers the type and passes a narrowed value without a cast. In the registry, create one `React.lazy` type per entry at module scope, outside renders. The host validates the schema and uses the entry guard before rendering. Use the [published client API](../../web/src/plugins/api.ts) and [client capability reference](../../documentation/developer-documentation/tab-plugins.md#client-entry-and-capabilities) for actions and shared helpers.
 
-The client entry default-exports a React component accepting `{ payload, capabilities }` and named-exports `isPayload`. Write that guard as a type predicate: the registry infers the payload type from it and hands the component a value already narrowed, so no plugin asserts a type its own guard has already proven. The registry creates one `React.lazy` type at module scope; never create it during a render. The host checks the envelope schema and the entry guard before plugin behavior renders.
+Hidden tabs stay mounted. Gate global listeners on `active`, which identifies a visible pane tab or selected sidebar entry. Never infer activity from host DOM. Keep `JanusClient` out of the object passed to plugins and forbid concrete client plugins from importing raw sockets or host UI internals. The client may keep playback, scroll, and overlay state locally. Follow [server ownership](architecture-principles.md) §1 for tab state.
 
-The host hands client plugins the following capability members, grouped by purpose:
-
-- **Tab context and placement:** `active` reports whether this tab is visible in its pane or selected in its sidebar; hidden plugin tabs stay mounted, so global listeners gate on this value rather than reading host DOM. `claimedChords` lists the accepted chord claims, `dock` gives the sidebar or `null` for the centre strip, `dotColor` gives the tab's host-selected color, `label` gives its stable tab label, `remote` and `remoteSession` describe a remote tab when present, and `splitAction` carries the host-rendered control or `null`.
-- **Host communication and shared helpers:** `intent<Result>(name, payload)` sends a request bound to this tab; `resourceUrl(reference)` adds current-session authentication to a served-file reference; `copyText(text)` writes through the host clipboard helper; `openLink(href)` follows the application's transcript-link behavior; `reportFailure(reason)` reports a broken plugin boundary.
-- **Tab actions and lifecycle:** `close()` closes this tab; `registerDirtyHandle(handle | null)` registers or drops unsaved work; `openAcpTranscript()` opens this tab's ACP transcript; `openConnection(row)` opens the connection tab behind a durable record id or this tab's own ACP reference; `openFileNavigator()` opens a navigator rooted at this tab; `openDiffHere()` opens a diff for this tab's workspace; `openScheduleLaunch()` opens the schedule command; `openRecording()` and `openTranscript()` open the corresponding file when their paths are present; `onBackgroundReply(receive)` subscribes to this tab's completed background replies.
-- **Terminal and output integration:** `attachTerminal(ptyId, onData)` attaches to a terminal owned by this tab; `recording` is its recording path when one exists; `reportTerminalColors(id, colors)` reports the terminal's resolved colors; `transcript` is the transcript path when one exists.
-
-API v3 removed the client `launchShellHere()` compatibility shim. A plugin opens a sibling through its own sibling intent instead, as the shell plugin does with `intent('sibling', null)`. The member is gone, so there is no deprecation path left to follow; a plugin that still calls it is using an API surface that no longer exists.
-
-Never pass `JanusClient`, import a raw socket, or import host UI internals from a concrete plugin. Client-local state may hold playback, scroll, or overlay state; server-owned tab state must not be recomputed locally.
+Opt into the core queue with both `queueLine` and `nextQueuedLine`. Use the published `CommandQueue` or `useCommandQueue` instead of a plugin-owned FIFO. The plugin supplies routing, transport adapters, and busy/idle signals. Queue support requires neither a terminal nor a command bar. `hostsCommandBar` is independent, and the core popup requires both features to edit rows. See the [command queue spec](../../product/specs/command-queue.md).
 
 ## Wire and validation
 
-`src/protocol.ts` is the only wire definition. A plugin tab exposes `{ id, schemaVersion, payload }`; instance keys, source labels, and owned file-reference ids are server-only.
+Use the [shared wire contract](architecture-principles.md) §7. A plugin tab exposes `{ id, schemaVersion, payload }`. Keep instance keys, source labels, and owned file-reference IDs server-only.
 
-`pluginIntent` carries `{ tab, intent, payload }`. The envelope has no plugin id or schema version because the server resolves both from its own tab record, whose payload already carries the schema. The generic ingress validates `tab`, `intent`, and payload presence; the selected plugin validates its intent payload and authoritative tab payload. `pluginFailed` carries string `{ tab, reason }`; generic ingress validates it, then the server resolves the owning plugin from the tab. Malformed input returns an RPC error without disabling anything.
+| RPC | Generic ingress | Server dispatch |
+| --- | --- | --- |
+| `pluginIntent` with `{ tab, intent, payload }` | Validate tab, intent, and presence of payload. | Resolve identity and schema from the server tab. The plugin validates the incoming intent payload and authoritative tab payload. |
+| `pluginFailed` with `{ tab, reason }` | Validate both strings. | Resolve the owning plugin from the server tab. |
 
-Shared guards must reject arrays and `null` when an object is required and validate every required field. They stay hand-written and import-free.
+Keep plugin ID and schema version out of the `pluginIntent` request. The server's tab record supplies both. Malformed envelopes return an RPC error and leave the plugin active. Shared guards must reject arrays and `null` where an object is required, and validate every required field.
 
 ## Docking
 
-A plugin tab docks into either sidebar through the same mechanism the built-in dockable views use. The host owns the sidebar frame, including the dock-cycle control, exactly as it owns the centre frame: a plugin renders no chrome in either place. Every docked plugin tab stays mounted while another entry in that sidebar is showing, so `active` means "the selected entry here" rather than "the centre tab", and a docked tab is rendered by the sidebar alone — never also in the centre. A side displaces an existing occupant only when the same plugin owns it; tabs from different plugins share a sidebar.
+Use the built-in dock mechanism for either sidebar. The host owns the frame and dock-cycle control in the sidebar and centre. Render no plugin chrome. Keep a docked tab mounted only in its sidebar, even when that sidebar's selection changes. There `active` means the selected sidebar entry. A tab displaces an occupant only when both belong to the same plugin. Tabs from different plugins can share a sidebar.
 
 ## Host notifications
 
-A declaration may name host topics under `notifications`, and one that does must supply `notify` on its activation or it is disabled at activation — a notification has no caller and no transcript, so there is nothing for a rejection to answer into. v3 defines nine topics — `schedules`, `conversations`, `sessions`, `databases`, `tabs`, `runscripts`, `connections`, `models`, and `commands` — each carrying a named slice the host already computes. The `models` slice carries visible model groups and a `refreshing` flag; the `commands` slice carries the command inventory with saved and effective availability plus the settings source and path. A topic is always a named, already-coalesced signal; the raw state broadcast is never one, because it fires on essentially every mutation including per-keystroke shell output.
+Name each topic in `notifications` and supply `notify` on activation. A declaration with topics but no handler disables the plugin at activation. A topic is a named, coalesced signal carrying a slice the host already computes. Forbid raw state broadcasts as topics. The [topic reference](../../documentation/developer-documentation/tab-plugins.md#being-told-when-host-state-changes) lists current topics, slices, and actions.
 
-Most topic actions return nothing, so an action whose result arrives on a later topic delivery carries a request id the plugin mints and the answer comes back on the next delivery carrying the same one. Some actions return an immediate domain result; `models/delete` is asynchronous because the manager queues its write, and `commands/set` is asynchronous because it writes the settings file. Await those action results before passing a refusal to `rejectRequest`. Keep request ids and their follow-ups together in the tab payload, mint them with `randomUUID()` rather than a counter (the host echoes them, so two plugins on one topic must not collide on `q1`), and re-issue rather than wait when an answer does not arrive. See `documentation/developer-documentation/tab-plugins.md` for the worked shape.
+Deliver only to already active plugins that own an open tab. Supply the topic, data, and that plugin's own open instance keys. Fan out concurrently with no order guarantee. Ignore the return value so a notification cannot alter the host outcome. Use `updateTab` to change a view. There is no originating transcript, so `note` writes nowhere and a rejection has no notification caller. A throw or timeout disables that plugin alone. The host owns and releases the single subscription. Plugins hold no subscription handle to revoke.
 
-Delivery reaches only a plugin that is already active and already owns at least one tab, so a notification never activates anything and a plugin with nothing on screen is never called. The event carries the topic, its data, and the instance keys of that plugin's own open tabs. Handlers are guarded at 1000 ms — tighter than the 5000 ms a user-initiated call gets — fan out concurrently with no ordering guarantee, and have their return value ignored: a notification cannot influence a host outcome, and a plugin acts on one by calling `updateTab`. `note` writes nowhere during a notification. A throw or timeout disables that plugin alone. The host owns the single subscription and releases it on dispose; no plugin holds a handle to revoke.
+Most topic actions return nothing. Some return an immediate domain result. When the answer arrives in a later notification, mint a collision-resistant request ID with `randomUUID()`, store it and its follow-up together in the tab payload, and act on the echoed ID. Reissue a request whose answer never arrives. Await the queued write in `models/delete` and the settings write in `commands/set` before forwarding either refusal to `rejectRequest`.
 
 ## Lazy lifecycle and budgets
 
-Only a claimed `open` route or declared plugin command activates server behavior. Only the existence of a plugin tab loads its client chunk. `plugins`, startup, completion, state broadcasts, and static discovery activate nothing.
+Activate server code on demand, for example when the host dispatches a claimed opener, command, or action, or reattaches a plugin-owned session. Load the client chunk only when a matching tab exists. Startup discovery, `plugins`, completion, state broadcasts, and topic delivery activate nothing. Concurrent first calls share one activation promise. Record activation duration. Dispose any activation result that arrives after timeout and never enable it. Shutdown disposal is idempotent with no order guarantee between plugins.
 
-The literal budgets are:
+| Work | Budget |
+| --- | --- |
+| Server activation | 1000 ms |
+| Host notification | 1000 ms |
+| Host state announcement | 1000 ms |
+| Server opener, command, or intent | 5000 ms of plugin work |
+| Client chunk import and first mount | 5000 ms combined |
 
-- server activation: 1000 ms;
-- each server opener, command, or intent: 5000 ms;
-- client chunk import plus first mount together: 5000 ms.
-
-The handler budget covers plugin code only. Work the plugin asks the host to do through `openClaimedFiles` runs after the guarded call returns, so a ten-file wildcard open can never be attributed to the plugin as a timeout.
-
-Concurrent first server requests share one activation promise. Record activation duration. If activation times out and later resolves, dispose the late result; never enable it. Shutdown disposal is idempotent, with no promised order between plugins.
+A handler's budget covers its own work. The host runs `openClaimedFiles` after the handler returns, so even a ten-file wildcard open is outside that budget. Core ACP provider latency is also exempt. See the [spec](../../product/specs/tab-plugins.md#discovery-and-activation) for host-side waits.
 
 ## Failure boundary
 
-API incompatibility, an unknown capability request, a refused contribution claim, missing or rejected loaders, activation failure or timeout, invalid produced payload, guarded handler failure or timeout, unknown client id, schema mismatch, rejected or timed-out chunk, invalid client payload, and render exceptions disable that plugin for the process. Normal domain outcomes such as an undecodable video do not, and neither does a `rejectRequest` answer to a bad request.
+| Event | Outcome |
+| --- | --- |
+| API mismatch, unknown capability, refused claim, missing or rejected loader, activation timeout or other activation error | Disable the plugin for the process. |
+| Invalid produced payload or intent result, guarded handler error or timeout | Disable the plugin for the process. |
+| Unknown client ID, schema mismatch, chunk failure or timeout, invalid client payload, render exception | Disable the plugin for the process. |
+| Bad request or ordinary domain failure such as an undecodable video | Keep the plugin active. |
 
-Format the visible line exactly as `Tab plugin "<id>" disabled: <reason>.` Reduce the reason to one line without a stack, trim terminal punctuation, and add exactly one period. Append it to the originating transcript only if still open and to the notifications feed only if already open. Never create either tab.
+Format the line exactly as `Tab plugin "<id>" disabled: <reason>.` Flatten the reason to one line without a stack, trim terminal punctuation, and add exactly one period. Append it to the originating transcript if still open. Independently append it to the notifications feed if already open. Create neither tab for the report.
 
-A disabled plugin owns no tabs. Close every tab with that id, release its served files, dispose its activation once, and never import or call it again until restart. Later attempts report the recorded reason. Failure in one plugin must not affect another plugin or core.
+Close every tab the disabled plugin owns, release served files, and dispose activation once. Later attempts report the recorded reason. Forbid further imports or calls to the disabled plugin until restart. Other plugins and core continue.
 
-Plugins are trusted bundled code, not sandboxed code. Narrow capabilities contain mistakes but are not a security boundary. Files still use the authenticated `/open/` allow-list, and plugins add no ports, routes, sockets, or authentication bypasses.
+Treat bundled plugins as trusted code. Follow [Plugin architecture guidance](plugins.md) §8 for the security boundary, including authenticated `/open/` file registration and the prohibition on new ports, routes, sockets, or authentication bypasses.
 
 ## Import boundaries and versioning
 
-ESLint forbids concrete server plugins from reaching two levels into host internals except the documented pure video size formatter. It forbids concrete client plugins from reaching host modules and permits runtime shared imports only from a plugin shared contract. Core cannot statically import a concrete `activate.js` or client `index` entry; only the loader maps may reach them.
+Use the published server and client APIs and only the exceptions in the [ESLint boundaries](../../eslint.plugin-boundaries.mjs). Concrete plugins may import their own modules. Runtime shared imports in concrete clients are limited to the configured exceptions and import-free shared contracts. Core reaches concrete `activate.js` and client `index` entries only through their dynamic loader maps.
 
-The client plugin host — everything directly under `web/src/plugins/` — is reachable from the entry bundle, so it may not import a plugin shared contract at runtime at all; doing so ships that plugin's guards eagerly and defeats the lazy chunk. Type-only imports are fine because they are erased before the bundler sees them, and `web/src/plugins/registry.tsx` uses one to pin its entries against the catalog so a missing client entry is a compile error. Schema versions there are literals, checked against each plugin's own constant by a test rather than by an import. After changing anything in that file, rebuild and confirm each plugin's modules are still in its own chunk.
+The client plugin host consists of the files directly under `web/src/plugins/`. Those files are reachable from the entry bundle, so import plugin shared contracts there only as types. Keep the registry's type check against the server catalog so a missing entry is a compile error. Use literal schema versions and test them against the shared constants to avoid eager runtime imports. After changing `web/src/plugins/registry.tsx`, rebuild and confirm each plugin's modules stay in a separate chunk.
 
-`TAB_PLUGIN_API_VERSION` is one integer. Additive optional declaration fields, capabilities, or hooks keep the current API version compatible. Removal, rename, type tightening, payload-meaning change, or observable ordering change increments it. API v2 removed the agent launch contract — agent-tab launch actions and conversation launch-agent intents — while retaining `launchShellHere()` as a deprecated compatibility path until v3. API v3 removes the client `useAcpResponse` hook, the `TabView.acpResponse` projection, the client `launchShellHere()` shim, and the response panel with its Reset ACP control. The `useAcpResponse` introduction in the v1 changelog is historical; the current capability set has no such member. Both frozen `fixture-v1` and `fixture-v2` implementations stay outside production catalogs and loader maps. Host tests refuse explicit v1 and v2 declarations and exercise the same representative round-trip behavior when declared at v3.
+`TAB_PLUGIN_API_VERSION` is one integer. Keep it for additive optional fields, capabilities, and hooks. Increment it for removal, rename, type tightening, changed payload meaning, or observable ordering changes. Follow [Plugin architecture guidance](plugins.md) §4 for migrations and the [API changelog](../../documentation/developer-documentation/tab-plugins.md#api-changelog) for removed members and replacements. In v3, use the plugin's own sibling intent, such as `intent('sibling', null)`, in place of the removed `launchShellHere()` shim. The `useAcpResponse` hook, `TabView.acpResponse` projection, and response panel with Reset ACP were also removed.
+
+Keep frozen `fixture-v1` and `fixture-v2` implementations outside production catalogs and loader maps. Host tests refuse explicit v1 and v2 declarations and exercise the same representative round trip when declared at v3.
 
 ## Adding a plugin checklist
 
-Before finishing a new tab plugin, verify all of these exist and agree:
-
-1. Production catalog entry and unique claims.
-2. Literal server and client loader-map entries.
-3. Pure manifest.
-4. Import-free shared contract with schema and guards.
-5. Server activation module using only declared capabilities, including `command` when a command is claimed.
-6. Client entry and component using only client capabilities.
-7. Product spec update and, for API changes, reference changelog update.
-8. Server, client, and compatibility checks from [Testing practices](testing-practices.md#extension-points-and-tab-plugins).
+1. Check the pure manifest, unique claims, catalog and literal loaders, import-free shared contract, and schema guards.
+2. Check the server activation supplies every declared handler and uses only declared capabilities. Verify that the client exposes its component and guard and uses only published client capabilities.
+3. Update the product spec and, for an API change, the reference changelog.
+4. Run the [server, client, and compatibility checks](testing-practices.md#extension-points-and-tab-plugins).
 
 ## Core ACP
 
-ACP is a core tab service, never a concrete tab plugin. A tab plugin opts in with `startAcp`, `promptAcp` or `promptAcpResult`, and `resetAcp`, scoped to its own tab. Use those capabilities and the host-owned connection tab for session, tool-loop, record, and lifecycle behavior rather than duplicating any of it in the plugin. Live activity and the final answer appear in the session's connection tab; a completed reply reaches your tab through `promptAcp`, `promptAcpResult`, or `onBackgroundReply`. The retained `openAcpTranscript()` client action opens a point-in-time transcript snapshot. Pending questions on a selected, active docked plugin tab are host-rendered without any response surface or plugin hook. Provider latency belongs to core and is exempt from plugin budgets.
+ACP is a core tab service. Keep session, tool loop, record, and lifecycle handling in core. Opt in on the plugin's own tab with `startAcp`, `promptAcp` or `promptAcpResult`, and `resetAcp`. The host-owned connection tab shows live activity and final answers. The plugin receives completed replies through the prompt capabilities or `onBackgroundReply`. Use `openAcpTranscript()` for a point-in-time transcript. The host renders pending questions for a selected, active docked plugin tab without a plugin response surface or hook.

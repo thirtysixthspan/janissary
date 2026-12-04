@@ -1,155 +1,78 @@
-# plugin architecture guidance
+# Plugin architecture guidance
 
-How to design, build, and maintain plugins in this codebase. This document sets the design criteria and the rules. It deliberately does not specify a plugin API shape, a manifest schema, or a loader implementation. Those are design decisions for the change that introduces them, and they must satisfy everything below.
-
-For the concrete bundled tab-plugin contract, read [[plugins-tabs]]. For the client-side editor-plugin contract — a chord bound in the editor tab, answering with edits and a selection — read `documentation/developer-documentation/editor-plugins.md`.
-
-A plugin here means a unit of behavior that the host does not know about at build time, contributed through a published contract, loadable and disposable at runtime, and versioned separately from the code that hosts it. 
-
----
+A plugin contributes through a published host contract and loads and disposes at runtime. Keep core independent of concrete plugin behavior at build time. Each extension point defines its own API shape, manifest schema, and loader under these rules. See the concrete references for [tab plugins](plugins-tabs.md) and [editor plugins](../../documentation/developer-documentation/editor-plugins.md).
 
 ## 1. The host owns the contract; plugins never reach past it
 
-The core depends on an interface, never on a concrete plugin, and the plugin depends on a narrow capability object, never on host internals. This is dependency inversion applied at the extension seam, and it is the single decision that determines whether the system stays maintainable.
-
-This codebase already does this well and the pattern should be copied rather than reinvented. Look at `src/openers/types.ts`. An opener receives an `OpenContext` carrying eight functions and nothing else. It can note a line, mount one of five tab kinds, register a file for serving, or hand a file to the OS. It cannot touch the controller, the tab manager, or the socket. The dispatcher in `src/openers/index.ts` stays closed for modification while the registry stays open for extension, and that property comes entirely from how narrow the context is.
-
-**Rule.** A plugin receives a purpose-built capability object, constructed by the host, exposing only what its contract promises. Never pass `Managers`, the controller, a tab session object, the WebSocket, or anything else that would let a plugin do more than its extension point describes. Adding a capability to that object is an API change and follows section 4.
+The host constructs a capability object that exposes only what the extension point promises. Core depends on the interface and plugins use that object for host access. Forbid passing `Managers`, the controller, a tab session, the WebSocket, or equivalents. Treat a new capability as an API change under §4. For example, `OpenContext` in `src/openers/types.ts` exposes specific tab-opening and file-registration actions without exposing the tab manager.
 
 ## 2. Registry in, conditionals out
 
-An extension point is a list the host walks, not a switch statement the host maintains. Adding a plugin adds an entry. It never edits a dispatcher.
-
-The repo has two working examples of resolution strategies, and they are the vocabulary to reach for. `src/openers/index.ts` resolves by first match on a declared claim (file extensions), so exactly one opener runs. `src/commands/index.ts` resolves by `match(command)` predicate over an ordered list.
-
-**Rule.** Pick a resolution strategy explicitly and document it in the extension point's own module: first match, all in order, or arbitrated. Never let it be an accident of array position. When order matters, see section 5.
+Use a registry for each extension point. Adding a plugin adds a registry entry and requires no dispatcher edit. State the resolution strategy in the extension point's own module. Choose first match, all in order, or arbitration. For examples, the openers registry picks one opener by declared claim and the command registry walks ordered `match(command)` predicates. Declare the ordering rule under §5. Use one resolution and execution path for each contribution and remove dead paths and migration scaffolding in the same change.
 
 ## 3. Declare statically, activate lazily
 
-Separate what a plugin offers from what a plugin does. The declaration is data the host can read without executing plugin code. The activation is code the host runs only once something needs it.
-
-This is the split VS Code enforces between contribution points in the manifest and the imperative API behind `activate()`, and the payoff is real: the host can render menus, resolve routes, answer completions, and report what is installed without loading a single plugin module. It also means a broken plugin is visible in the UI as broken rather than invisible.
-
-**Rule.** Anything the host needs in order to decide whether to load a plugin lives in the static declaration: identity, API version, extension points contributed, activation triggers, capabilities requested. Anything requiring host state lives behind activation. A plugin that must be loaded to find out what it does has failed this rule.
+Put every input to the host's load decision in static data, including identity, API version, contributions, triggers, and requested capabilities. Discovery reads declarations only. Menus, completion, routing, and diagnostics can use those declarations without executing plugin code. Keep broken plugins discoverable with their failure reason. Put work requiring host state behind activation.
 
 ## 4. Version the contract, not just the package
 
-Two version numbers exist and they are not the same thing. The plugin's own version follows semver and is the plugin author's concern. The host's plugin API version is the compatibility contract, and it is the one that governs whether a plugin loads at all.
+Version the host's public plugin API separately from plugin packages and the host release. The plugin package follows SemVer. The API version determines whether a plugin can load. Evolve the contract additively by default. For a SemVer contract, bump the minor version for optional fields, hooks, and capabilities. Removal, rename, type tightening, changed payload meaning, observable ordering changes, and broken frozen fixtures require a major bump. Give any payload crossing the boundary its own schema version if it can outlive a call, including payloads persisted in the state directory or replayed later. For an integer contract, follow its specific version rule.
 
-Evolution of that contract is additive by default. Adding an optional field, a new hook, or a new capability is a minor bump. Removing anything, renaming anything, tightening a type, changing a payload's meaning, or changing execution order that plugins could observe is a major bump. Payloads that cross the boundary carry their own schema version when they can outlive a single call, which includes anything persisted to the state directory or replayed later.
-
-Removal follows a window rather than a release. Add the replacement first. Keep the old path working behind a named compatibility shim. Warn once per process at the point of use, naming the replacement and the removal version. Only then remove, at least two minor releases later, with a migration note.
-
-**Rule.** Never remove a documented contract in the same release that introduces its replacement. Every deprecation states its replacement and its removal version at the moment it is announced. A change that breaks a frozen compatibility fixture (section 11) is a major bump by definition, whatever it looked like in review.
+Ship a replacement first. Keep the old path working in a named compatibility shim. Warn once per process at the point of use, with the replacement and removal version. Announce those details at deprecation, keep the old path for at least two minor releases, and publish a migration note on removal.
 
 ## 5. Choose the extension mechanism deliberately
 
-Four mechanisms cover almost everything, and mixing them carelessly is how plugin systems become unpredictable. Providers answer a question and the host picks one winner, which is what the openers registry does. Pipeline hooks transform a value in sequence, where each plugin sees the previous plugin's output and order is load bearing. Notification events tell plugins something happened, fan out with no ordering guarantee, and cannot influence the outcome. Commands and contributions add a new user-facing entry point rather than altering an existing flow.
+| Mechanism | Behavior |
+| --- | --- |
+| Provider | Host picks one answer |
+| Pipeline hook | Each handler transforms the previous output |
+| Notification | Fan out without ordering or control over the outcome |
+| Command or contribution | Add a user-facing entry point without changing an existing flow |
 
-Ordering deserves its own decision. Numeric priority numbers are a known trap because they turn ordering into a global negotiation between plugins that have never met. Prefer a coarse three-band scheme (pre, normal, post) with registration order breaking ties inside a band, which is what Rollup and Vite settled on after trying alternatives. If plugins genuinely depend on each other, declare the dependency by name and topologically sort at load, failing loudly on a cycle rather than picking an arbitrary order.
-
-Async behavior is part of the contract, not an implementation detail. State per hook whether handlers run sequentially with each awaited, or concurrently. Sequential is the safe default for anything that transforms shared state. Concurrent is correct for independent notifications and should be used where it is correct, because it keeps activation cost off the critical path.
-
-**Rule.** Every extension point documents four things in its own module: its resolution strategy, its ordering rule, its async semantics, and what a handler returning nothing means. If a plugin author has to experiment to learn any of these, the extension point is underspecified.
+Document resolution, ordering, and what a handler returning nothing means in the extension point's own module. State per hook whether handlers are awaited sequentially or run concurrently. Await sequentially for shared transformations and use concurrency for independent notifications. Prefer `pre`, `normal`, and `post` bands with registration order breaking ties. Reject numeric plugin priorities. When one plugin needs another, declare the dependency by name, topologically sort at load, and fail clearly on cycles.
 
 ## 6. Load on demand, and pay nothing until then
 
-A plugin that is installed but unused should cost close to zero. That is the whole point of on-demand loading, and it is easy to lose by accident.
+Dynamically import server code on a declared trigger. Keep the cost of an unused plugin close to zero and rely on Node’s module cache without adding a second cache. Run activation exactly once and time it at the host. Forbid every module-level side effect, including connections, file reads, and timers. Perform those effects during activation so the host can guard and undo them. Choose the narrowest trigger that works. Justify startup or every-session triggers and explain an always-on trigger in a comment.
 
-On the server, load plugin modules with dynamic `import()` at activation, not at startup. Node caches the resolved module, so a second activation is cheap and the loader should not build its own cache on top. Discovery reads declarations only. It never imports plugin code to find out what a plugin is. Module top level must stay free of side effects: no connections opened, no files read, no timers started, no work that happens merely because the module was resolved. Work belongs in the activation function where the host can time it, contain its failures, and undo it.
-
-On the client, the same discipline runs through Vite's code splitting. A plugin's React surface is a dynamic `import()` behind `React.lazy`, wrapped in `Suspense` for the loading state and an error boundary for the failure state, so a chunk that fails to fetch degrades to a message inside that one view instead of blanking the app. The plugin's chunk must not be pulled into the entry bundle by a stray static import from shared code, which is the usual way lazy loading silently stops working.
-
-Activation triggers should be as narrow as the plugin can tolerate. Broad triggers that fire on startup or on every session are the reason editors get slow, and a trigger like "always" is a design smell that deserves a comment justifying it.
-
-**Rule.** Discovery imports nothing. Activation is triggered by a declared condition, runs exactly once, and is timed by the host. Any module-level side effect in a plugin is a bug. Client plugin code ships in its own chunk and is never reachable from the entry bundle by a static import.
+Put client code in its own dynamic `React.lazy` chunk. Use `Suspense` for loading and a view-level error boundary that reports import or render failures in that view. Forbid a static import path from the entry bundle into a concrete plugin, including through shared modules.
 
 ## 7. Contain failure to the plugin that caused it
 
-One plugin's bad day must not become the host's. This is the reliability property that decides whether users trust plugins at all, and it is cheap to build in at the start and expensive to retrofit.
-
-Load, activate, and every host to plugin call are individually guarded. A throw, a rejected promise, or a version mismatch disables that plugin, records why, and leaves everything else running. The failure is surfaced where a user will actually see it, which in this app means the transcript, the notifications tab, or the connections panel, not a silent log line. Slow is a failure mode too: a handler that exceeds its budget is treated as failed rather than allowed to stall the pipeline it sits in.
-
-Nothing here makes plugin code trustworthy. Guarding calls prevents accidents, not attacks. See section 8.
-
-**Rule.** No unguarded call across the plugin boundary in either direction. A disabled plugin reports its name, the reason, and what the user can do about it. The host starts successfully with every plugin broken.
+Guard load, activation, and every call across the boundary individually in either direction. A throw, rejected promise, version mismatch, or exceeded deadline is a failure. Record why and disable only the responsible plugin so the host can start even when every plugin is broken. Surface the plugin name, reason, and available next action in the transcript, notifications, connections panel, or another visible host surface.
 
 ## 8. Plugin code runs at host trust unless you isolate the process
 
-Be honest about the threat model. In-process JavaScript plugins run with the full authority of the host process. Node's `vm` module is explicitly not a security boundary and never has been. A capability object is excellent design and real protection against mistakes, but it is not a sandbox, because a determined plugin sharing an isolate can reach around it.
+Document the trust model. In-process plugins, including bundled and deliberately installed ones, run with the host process's full authority. Guarded calls and narrow capabilities contain mistakes. They provide no sandbox, and neither does Node's `vm`. For untrusted third-party code, use an isolated process over RPC or an isolate without host bindings.
 
-Real isolation means a real boundary: a separate process communicating over RPC, which is the model VS Code chose, or an isolate with no host bindings. That is a significant cost and is only worth paying for untrusted third-party code. For plugins that ship in this repo or are installed deliberately by the user who is already running the app, the honest position is that they are trusted code, documented as trusted, with capability narrowing as defense in depth rather than as a security claim.
-
-The app's local-first security boundary applies to plugins without exception. This server binds to loopback, requires a per-session token on the WebSocket upgrade, enforces a Host and Origin allowlist, and serves local files only from an explicit allow-list. A plugin does not get to open a port, register an unauthenticated route, serve a path outside the allow-list, or accept a connection that skips the guard. If a plugin needs to serve a file, it goes through the same registration path openers already use.
-
-**Rule.** Document the trust level of plugins plainly and do not overclaim. Every ingress a plugin contributes passes through the existing token and Origin guard, and files go through the allow-list. Widening reach requires re-deriving the threat model. Follow [Testing practices](testing-practices.md) to cover the boundary.
+Apply the [local-first boundary](architecture-principles.md) §9, including ingress tests and the file allowlist. Register served files through the host opener facility. Plugins may add no ports, unauthenticated routes, unregistered served paths, or connections that bypass the guard.
 
 ## 9. Budget performance, and measure it
 
-Set numbers before there is anything to measure, because after the fact every number looks acceptable. Activation has a budget, hot-path handlers have a tighter one, and the host records actual timings per plugin so a slow plugin can be named rather than guessed at.
-
-Two hot paths in this app deserve specific care. `emitState` broadcasts the full view on essentially every mutation, including per-keystroke shell output and every ACP chunk, so a plugin handler on that path multiplies against a very high call count. Whole-world snapshots are also known to be the wrong long-term shape, because they bound neither payload size nor reconnection cost, and the app is meant to move toward sending only what changed with a sequence number the client can use to detect gaps. A plugin contract that assumes it can inspect the entire view on every tick is building on a foundation that is meant to change. Prefer contracts that hand a plugin the smallest slice it needs.
-
-**Rule.** State the activation budget and the per-call budget in the extension point's documentation. Record per-plugin activation time and expose it. A plugin contract on a per-keystroke or per-chunk path needs an explicit justification and a tighter budget than one on a user-initiated path.
+Set numeric activation and per-call budgets in the extension point's documentation before implementation. Record and expose per-plugin activation timings, and time guarded calls. Justify per-keystroke or per-chunk calls and set tighter budgets for them than for user-initiated calls. Pass the smallest state slice the plugin needs. Keep plugin contracts independent of whole-view broadcasts so the host can move toward [targeted synchronization](architecture-principles.md) §8.
 
 ## 10. Integration points, server and client
 
-Plugins attach on both sides, and the two sides connect only through the existing wire contract. That is the rule that keeps the rest of the architecture intact.
+Use the core command and opener registries, session resource ownership, lifecycle, and wire rules in [Architecture principles](architecture-principles.md) §§2, 5–7. Put long-lived host subsystems in `Managers` and give them a `dispose`.
 
-On the server, the natural attachment points already exist and a plugin should extend them rather than invent parallel ones. Commands attach through the `src/commands/` registry shape, where each command has exactly one definition and one execution path. File type handling attaches through the openers registry. Anything owning per-agent resources attaches to the agent's session object, which owns its own state and exposes it only through its own methods, never as a new `Map<label, …>` on a manager. Long-lived subsystems appear in `Managers` and get a `dispose`.
-
-On the client, plugin surfaces are React components mounted through the existing view layering, and the server remains the single source of truth without exception. The server owns all state and every rendering decision. The client renders what the server sends and emits intents back. A client plugin may own ephemeral view state such as scroll position or which overlay is open. It may not compute state the server also computes, and it may not derive transcript or tab state locally.
-
-Between the two, `src/protocol.ts` is the only definition of the wire contract, imported by the client through the `@shared` alias. Plugin contributions that cross the boundary are types in that file. A plugin never opens its own socket, never mirrors a wire type in `web/src/`, and never invents a side channel. When a shared module is imported by the client for runtime values rather than types alone, all three alias declarations (`web/tsconfig.json`, `web/vite.config.ts`, the `client` project in `vitest.config.ts`) must resolve it.
-
-**Rule.** Server plugins extend existing registries and own their state on the session object. Client plugins render server-provided state and emit intents. All cross-boundary shapes live in `src/protocol.ts` and are imported, not mirrored. A plugin that needs a new transport has misunderstood the architecture.
+Mount React surfaces through existing view layers. Render server-provided state and emit intents. Follow [server-owned application state](architecture-principles.md) §1, including transcript and tab state. Expose cross-boundary shapes through `src/protocol.ts`. Use the existing wire protocol for all communication. Forbid plugin-specific sockets, transports, and side channels.
 
 ## 11. Make compatibility testable, not aspirational
 
-Compatibility that is only described in prose decays. Freeze it in tests instead.
-
-Follow [Testing practices for extension points and tab plugins](testing-practices.md#extension-points-and-tab-plugins) for fixtures and failure coverage.
+Follow [Testing practices](testing-practices.md#extension-points-and-tab-plugins) for compatibility fixtures and failure coverage.
 
 ## 12. Document the contract as carefully as you design it
 
-Three audiences need different documents and conflating them is why plugin docs go stale.
+| Audience | Required content |
+| --- | --- |
+| Plugin authors | Purpose, exact contract and capabilities, dispatch semantics (§5), activation triggers, failures, budgets, minimum API version. Lead with the smallest runnable example, then a more advanced one. Generate reference details from types where possible. |
+| Users | Behavior, requested capabilities, configuration, and compatible host versions. |
+| Maintainers | Changelog with SemVer impact, deprecation and migration notes, and removal schedule. |
 
-Plugin authors need a reference for each extension point covering its purpose, the exact contract, the capability object, resolution and ordering, async semantics, activation triggers, error handling, performance budget, and the minimum API version. Lead every one of these with the simplest working example, then the interesting one. Generate what can be generated from the TypeScript types so the reference cannot drift from the code.
-
-Users need to know what a plugin does, what capabilities it asks for, how to configure it, and which host versions it works with.
-
-Maintainers need a changelog with every API change classified by semver impact, migration notes for every deprecation, and the removal schedule.
-
-Docs are source of truth in this project and they move with the code rather than trailing it. A behavior change updates its spec file in `product/specs/` in the same change. A structural change updates the project's architecture docs in the same change. Documentation that lies about the code is worse than none, because it actively misleads both humans and AI agents, so stale docs are bugs and get fixed on sight.
-
-**Rule.** An extension point is not finished until its reference page exists, its simplest example runs, and its spec file in `product/specs/` describes the behavior. Deprecations are documented when announced, not when removed.
-
-## 13. Anti-patterns to reject on sight
-
-Some of these have already cost this codebase real refactoring, and the rest are well documented elsewhere.
-
-Passing the whole host object, or `Managers`, as the plugin context. It makes every internal a de facto public API and freezes refactoring permanently.
-
-Numeric priority integers for ordering, which force plugin authors to guess numbers relative to plugins they cannot see.
-
-A parallel `Map<label, …>` on a manager for plugin state instead of ownership on the session object. This is how per-agent state ends up scattered across a dozen parallel maps keyed by label, where every new concern adds another map and every lifecycle path has to remember to touch all of them. It is the reason `src/tab/manager.ts` carries a `max-lines` suppression today.
-
-Mirroring a wire type in `web/src/` for convenience, which is the textbook cause of type drift: change a shape on one side, forget the other, and the mismatch surfaces only at runtime.
-
-Loading every plugin at startup so discovery is simpler.
-
-Side effects at module top level.
-
-Silent failures, where a broken plugin is indistinguishable from an absent one.
-
-A second definition of something that already has one, whether that is a command, a wire type, or a resolution path. The rule is blunt: one definition, one execution path, and no code path the system never takes. When a migration leaves scaffolding behind, removing it is part of finishing the migration and not a separate cleanup for someday.
-
----
+Finish each extension point with its own reference and a `product/specs/` entry describing its behavior. Verify that the smallest example runs. Document deprecations when announced and follow the [same-change documentation rule](architecture-principles.md) §10.
 
 ## Checklists
 
-**Before adding an extension point.** Define the capability object and confirm it exposes nothing beyond the contract. Pick and document resolution, ordering, and async semantics. Decide the activation trigger. Set the activation and per-call budgets. Write the fixture plugin and the failure test. Write the reference page with the simplest example first. Update the spec.
-
-**Before shipping a plugin.** Confirm the static declaration is complete and honest. Confirm no module-level side effects. Confirm activation is under budget. Confirm every acquire has a matching release in `dispose`. Confirm no wire type is redeclared locally. Confirm failure paths surface a useful message. Confirm files stay under 200 lines, splitting by extraction rather than compaction. Run `$janissary/scripts/run.mjs check-diff`.
-
-**Before changing the plugin API.** Classify the change against section 4. Run the frozen fixtures. If anything breaks, it is a major bump. Add the replacement before removing anything. Announce the deprecation with its replacement and removal version. Update the changelog and the migration notes.
+- **New extension point:** Verify the capability object (§1), dispatch rules (§§2 and 5), activation and budgets (§§3, 6 and 9), tests (§11), reference, and spec (§12).
+- **New plugin:** Verify complete and accurate static declarations, no module-level effects, lazy activation within budget, owner-managed disposal, shared wire types, visible failures, and the [file-size rule](code-guidelines.md#file-size). Run `$janissary/scripts/run.mjs check-diff`.
+- **API change:** Classify it under §4, run frozen fixtures, and update the changelog and migration notes (§12).

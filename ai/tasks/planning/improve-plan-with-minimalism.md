@@ -17,7 +17,7 @@ Do the steps below **in order**. Do not skip steps. Do not invent your own proce
 Before a plan proposes any new module, function, file, dependency, or abstraction, it should be able to justify surviving to the first rung below that actually holds. This task's whole job is checking that and rewriting the plan where it doesn't:
 
 1. **Does this need to exist at all?** If a planned piece of work isn't needed to satisfy the plan's stated goal, cut it (YAGNI) — don't shrink it, remove it.
-2. **Does it already exist in this codebase?** If an existing helper, module, or pattern already does this, the plan should point at it (the "What already exists (reuse, don't rebuild)" table in `ai/guidelines/plan-template.md`), not describe building a new one.
+2. **Does it already exist in this codebase?** If an existing helper, module, or pattern already does this, plan to reuse it. Name it in [Existing functionality](../../guidelines/plan-template.md#existing-functionality) and show how the plan uses it.
 3. **Does the standard library already do this?** Prefer language/runtime stdlib over a hand-rolled equivalent.
 4. **Does a native platform feature cover it?** Prefer what the platform (Electron, the browser, the OS, the terminal) already gives you over a library or custom implementation.
 5. **Does an already-installed dependency solve it?** Prefer a dependency already in `package.json` over adding a new one, and over hand-rolling what it already does.
@@ -66,7 +66,7 @@ State your pick in one sentence.
 1. Read the entire plan.
 2. For every new module, function, file, or dependency the plan proposes, open the real codebase around it: check whether a helper, util, or pattern already covers the same need, and what the relevant stdlib/platform/existing-dependency options actually are. Grep for symbols rather than trusting quoted line numbers — line anchors drift.
 3. Read the project constraints in [`AGENTS.md`](../../../AGENTS.md): the 200-line file-size limit and its guidance to extract rather than compact, the ESLint rules, and the general instruction not to add abstractions, error handling, or validation for scenarios that can't happen.
-4. Read `ai/guidelines/plan-template.md`; it is the single owner of the plan's section list and each section's format and content, including the "What already exists (reuse, don't rebuild)" table. The plan you trim must follow the template. Do not work from a second copy of the section list or treat an older ready plan as the authority on shape.
+4. Read [the plan template](../../guidelines/plan-template.md). It is the sole authority for section order, format, and content, including `Existing functionality`. Older plans can illustrate the style.
 
 ---
 
@@ -96,7 +96,7 @@ Take notes; you will act on them in Step 4.
 Edit the plan file according to your Step 3 notes:
 
 - **Rung 1 hits:** remove the unneeded work outright — the section, step, or sentence describing it, not just a note that it's optional.
-- **Rung 2–5 hits:** replace the from-scratch description with a pointer at the existing helper/stdlib function/platform feature/dependency, naming its location the same way `improve-plan.md` anchors references (`path:line` plus the identifier). Add or extend the "What already exists (reuse, don't rebuild)" table if the plan doesn't already have one.
+- **Rung 2–5 hits:** replace the from-scratch description with a reference to the existing helper, standard library function, platform feature, or dependency. Record it in [Existing functionality](../../guidelines/plan-template.md#existing-functionality) using the template's format.
 - **Rung 6 hits:** rewrite the design decision to describe the smaller mechanism directly, in prose — still no code blocks.
 - **Silent corner-cuts found in Step 3:** add one sentence naming the ceiling and the upgrade path, so a deliberate simplification reads as deliberate instead of accidental.
 - Leave everything Step 3 found no rung for exactly as it is — this is a trimming pass, not a rewrite. Do not touch sections that were already minimal.

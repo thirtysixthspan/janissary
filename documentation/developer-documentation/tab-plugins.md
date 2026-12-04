@@ -67,8 +67,10 @@ Literal imports make the modules visible to TypeScript, Vite, Knip, and tests wh
 | `tabLabelPrefix` | yes | Prefix for host-allocated unique labels |
 | `fileExtensions` | yes | Dot-prefixed extension to MIME type; use `undefined` for external-only formats |
 | `webTargets` | no | Claims the `open` command's web branch: an `http`/`https` address, or any address preceded by the `page` keyword |
+| `editsOwnFiles` | no | Claims `edit` for the file types this plugin claims and requires an `opener.edit` handler |
 | `editGesture` | no | `open external` for a file-navigator edit activation |
 | `command` | no | One case-insensitive first-token command |
+| `commandAliases` | no | Additional case-insensitive first tokens routed to the same command handler |
 | `agentNamedTabs` | no | Name each tab from the agent-name pool, as an unnamed shell tab is, and show that name as its title; `tabLabelPrefix` and your title are the fallback once every name is held |
 | `playable` | no | Every extension in `fileExtensions` is something `play` may dispatch to your inline opener |
 | `spawnTerminal` | no | Asks for the `spawnTerminal` resource — the right to start a process from a payload factory, in a directory inside the project root. Without it, calling that resource throws rather than quietly doing nothing. Pass `zshHooks: { nonce }` (minted with `createShellMarkerNonce`) to have the host start zsh with the shell tab's status hooks installed |
@@ -79,7 +81,7 @@ Literal imports make the modules visible to TypeScript, Vite, Knip, and tests wh
 | `chords` | no | Canonical chord ids claimed while one of your tabs is the visible one |
 | `capabilities` | yes | Requested names from the v3 server capability set; the host grants only these |
 
-Core openers and commands have priority. Claims are unique, and commands may not use a built-in or reserved route name. A refused claim does not throw: the first plugin to claim a name keeps it, the loser contributes nothing and starts disabled with the reason, and the app still starts. Only a claimed `open` route or command activates server behavior.
+Core openers and commands have priority. Claims are unique. A built-in reserves a command name when it answers to the bare token. For example, the built-in `search transcript` still wins for its own form while a plugin can claim bare `search`. Host-reserved non-command names are also unavailable. The first accepted owner keeps a claim. A refused plugin contributes nothing and starts disabled with the recorded reason. The host continues discovery and starts normally. Server activation happens on demand, including when the host dispatches a claimed opener, command, or action.
 
 ## Server activation
 
