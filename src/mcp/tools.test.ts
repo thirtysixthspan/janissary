@@ -70,6 +70,13 @@ describe('memory tool contract', () => {
     expect(memoryTool.description).toContain('omit query to export the whole store');
   });
 
+  it('describes the advertised query field as shared by search and export', () => {
+    const description = advertisedMemory().properties.query?.description;
+    expect(description).toContain('For search and export');
+    expect(description).toContain('export without a query returns the whole store');
+    expect(description).toContain('Use quoted phrases, prefix*, AND, OR, and NOT.');
+  });
+
   it('names JANISSARY_MEMORY, searching first, and refs in the description', () => {
     expect(memoryTool.description).toContain('JANISSARY_MEMORY');
     expect(memoryTool.description).toContain('Search before you explore the repository');

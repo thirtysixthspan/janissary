@@ -17,7 +17,7 @@ export const memoryInputSchema = z.object({
     'For record and update, the files or symbols the memory is about. An update replaces the whole list.',
   ),
   query: z.string().optional().describe(
-    'For search, the words to look for. Use quoted phrases, prefix*, AND, OR, and NOT.',
+    'For search and export, the words to look for; export without a query returns the whole store. Use quoted phrases, prefix*, AND, OR, and NOT.',
   ),
   limit: lenient(z.number()).optional().describe(
     'For search, the most hits to return, a whole number from 1 to 50. The default is 10.',
