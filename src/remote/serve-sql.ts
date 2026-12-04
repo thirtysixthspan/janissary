@@ -12,6 +12,7 @@ const BUSY_TIMEOUT_MS = 5000;
 type OpenStore = { store: string; browser: DatabaseBrowser; handle: DatabaseSync };
 const openStores = new Map<string, OpenStore>();
 let inFlight = 0;
+let drain: PromiseWithResolvers<void> | undefined;
 
 function storeKey(id: string, store: string): string {
   return `${id}\u{0}${store}`;
@@ -45,6 +46,11 @@ export function answerSqlRequest(
     answer(frame, processes, emit, refusal);
   } finally {
     inFlight -= 1;
+    if (inFlight === 0 && drain !== undefined) {
+      const pending = drain;
+      drain = undefined;
+      pending.resolve();
+    }
   }
 }
 
@@ -81,10 +87,7 @@ function answer(
 
 export function settleSqlRequests(): Promise<void> | undefined {
   if (inFlight === 0) return undefined;
-  return new Promise((resolve) => {
-    const check = () => { if (inFlight === 0) resolve(); else queueMicrotask(check); };
-    check();
-  });
+  return (drain ??= Promise.withResolvers<void>()).promise;
 }
 
 export function releaseSqlStore(id: string): void {

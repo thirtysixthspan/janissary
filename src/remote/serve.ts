@@ -13,7 +13,7 @@ import { RemoteTranscriptFollow } from './serve-transcript.js';
 import { dispatchAcpFrame } from './serve-acp-frames.js';
 import { writeFrame } from './serve-write.js';
 import { answerSqlRequest, settleSqlRequests } from './serve-sql.js';
-import { finishShutdown } from './serve-shutdown.js';
+import { tearDownTargets } from './serve-shutdown.js';
 
 // `janus remote-serve [<project-dir>]`: the far end of a remote janissary session. It runs attached
 // inside an ordinary ssh session, takes no instance lock, starts no HTTP server, opens no window,
@@ -81,31 +81,21 @@ export class RemoteServer {
   // Kill every process this server started and remove its workspace clone, then exit. A pending
   // clone offer goes first: an unanswered prompt is declined, and a running root clone is killed and
   // its partial folder removed.
-  shutdown(code: number): Promise<void> {
-    if (this.stopping) return Promise.resolve();
+  async shutdown(code: number): Promise<void> {
+    if (this.stopping) return;
     this.stopping = true;
     const settled = settleSqlRequests();
-    this.offer?.cancel();
-    this.peer?.dispose();
-    this.relay?.destroy();
-    this.transcripts.dispose();
-    this.provisioned?.files.dispose();
-    this.provisioned?.processes.killAll();
-    const finish = (released: boolean) => finishShutdown(code, released, this.workspaces, this.exit);
-    // Before the clone goes, so it is never removed out from under a live agent. Drain pending run
-    // clones through the same owner, then await both before the guarded removeAll.
-    const drained = this.provisioned?.runClones.stop();
-    const disposed = this.provisioned?.acp.dispose() ?? true;
-    if (settled === undefined && typeof disposed === 'boolean' && drained === undefined) {
-      finish(disposed);
-      return Promise.resolve();
-    }
-    return (async () => {
-      await settled;
-      const released = await disposed;
-      await drained;
-      finish(released);
-    })();
+    if (settled !== undefined) await settled;
+    return tearDownTargets({
+      cancelOffer: () => this.offer?.cancel(),
+      disposePeer: () => this.peer?.dispose(),
+      destroyRelay: () => this.relay?.destroy(),
+      disposeTranscripts: () => this.transcripts.dispose(),
+      disposeFiles: () => this.provisioned?.files.dispose(),
+      killProcesses: () => this.provisioned?.processes.killAll(),
+      stopRunClones: () => this.provisioned?.runClones.stop(),
+      disposeAcp: () => this.provisioned?.acp.dispose() ?? true,
+    }, code, this.workspaces, this.exit);
   }
 
   // Every way this server can refuse or fail reaches the local side the same way: the placeholder
