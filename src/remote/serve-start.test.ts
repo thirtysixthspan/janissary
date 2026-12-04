@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { CHANNEL_SIGNALS, runRemoteServer, wireShutdown } from './serve-start.js';
 import { parseHandshake, REMOTE_PROTOCOL_VERSION } from './protocol.js';
 import type { RemoteServer } from './serve.js';
@@ -128,5 +129,39 @@ describe('runRemoteServer', () => {
     const { io } = harness();
     runRemoteServer(undefined);
     expect(io.on.mock.calls.map(([signal]) => signal)).toEqual([...CHANNEL_SIGNALS]);
+  });
+
+  it('refuses an older Node with the refusal handshake and provisions nothing', () => {
+    const { server, io } = harness();
+    runRemoteServer('/nonexistent/project', () => '24.9.0');
+    expect(io.writes).toHaveLength(1);
+    expect(parseHandshake(io.writes[0]!)).toEqual({
+      error: 'Remote Node.js is 24.9.0. Update it to 24.10.0 or later.',
+    });
+    expect(io.setEncoding).not.toHaveBeenCalled();
+    expect(io.stdinOn).not.toHaveBeenCalled();
+    expect(io.stdoutOn).not.toHaveBeenCalled();
+    expect(io.resume).not.toHaveBeenCalled();
+    expect(io.on).not.toHaveBeenCalled();
+    expect(server.detach).not.toHaveBeenCalled();
+  });
+
+  it.each(['24.10.0', '24.10.1', '25.0.0'])('starts normally on Node %s', (version) => {
+    const { io } = harness();
+    runRemoteServer('/nonexistent/project', () => version);
+    expect(io.writes).toHaveLength(1);
+    expect(parseHandshake(io.writes[0]!)).toEqual({
+      version: REMOTE_PROTOCOL_VERSION,
+      session: expect.stringMatching(SESSION_ID),
+    });
+    expect(io.setEncoding).toHaveBeenCalledWith('utf8');
+    expect(io.resume).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the nvm selector on 24 and documents the remote floor', () => {
+    const nvmrc = readFileSync(new URL('../../.nvmrc', import.meta.url), 'utf8');
+    expect(nvmrc.trim().split('\n', 1)[0]).toBe('24');
+    expect(nvmrc).toContain('#');
+    expect(nvmrc).toContain('24.10.0');
   });
 });

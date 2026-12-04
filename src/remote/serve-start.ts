@@ -1,4 +1,6 @@
 import { RemoteServer } from './serve.js';
+import { refuseOldNode } from './node-version.js';
+import { encodeHandshake } from './protocol.js';
 
 // Starting `janus remote-serve` as a process: raw mode, the signal wiring, and the server itself.
 // Split out of `serve.ts` to keep that file to the frame loop.
@@ -29,7 +31,15 @@ export function wireShutdown(
 // The root is not resolved here: the handshake goes out at once, and the first `provision` or
 // `attach` settles the root (see `serve-root.ts`), so a root that cannot be used is answered over
 // the channel instead of ending this process before the handshake.
-export function runRemoteServer(pathArgument: string | undefined): void {
+export function runRemoteServer(
+  pathArgument: string | undefined,
+  nodeVersion: () => string = () => process.versions.node,
+): void {
+  const refusal = refuseOldNode(nodeVersion());
+  if (refusal !== undefined) {
+    process.stdout.write(`${encodeHandshake(undefined, refusal)}\n`);
+    return;
+  }
   // Raw mode so the remote tty's line discipline neither echoes the framed input nor rewrites it.
   if (process.stdin.isTTY) process.stdin.setRawMode(true);
   const server = new RemoteServer(pathArgument);

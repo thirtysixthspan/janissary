@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { RemoteManager, type RemoteLaunchHandlers } from './manager.js';
 import { remoteCaptureCommand, remoteServeCommand } from './entry-factory.js';
 import { parseRemoteAddress, type RemoteAddress } from './address.js';
-import { encodeFrame, encodeHandshake } from './protocol.js';
+import { encodeFrame, encodeHandshake, HANDSHAKE_SENTINEL, REMOTE_PROTOCOL_VERSION } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import type { RemoteChannel } from './channel/index.js';
 import { createRemotePtySession } from './pty-session.js';
@@ -133,6 +133,16 @@ describe('RemoteManager shared channels', () => {
       expect.anything(), 'launch-refused', 'creator',
       expect.stringContaining(`Remote janissary speaks protocol version ${version}`),
     );
+    expect(notify).toHaveBeenCalledTimes(1);
+    h.remote.dispose();
+  });
+
+  it('notifies when a remote launch refuses an old Node version', () => {
+    const refusal = 'Remote Node.js is 24.9.0. Update it to 24.10.0 or later.';
+    const h = managerHarness(false, undefined, false,
+      `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION, refusal })}`);
+
+    expect(notify).toHaveBeenCalledWith(expect.anything(), 'launch-refused', 'creator', refusal);
     expect(notify).toHaveBeenCalledTimes(1);
     h.remote.dispose();
   });

@@ -1383,8 +1383,8 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 49', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(49);
+  it('is 50', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(50);
   });
 
   it('mentions the current version in the source changelog', () => {
@@ -1531,6 +1531,18 @@ describe('handshake', () => {
     const parsed = parseHandshake(line);
     expect(parsed).toEqual({ error: expect.stringContaining(String(REMOTE_PROTOCOL_VERSION + 1)) });
     expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
+  });
+
+  it('carries a refusal through the handshake codec', () => {
+    const refusal = 'Remote Node.js is 24.9.0. Update it to 24.10.0 or later.';
+    expect(parseHandshake(encodeHandshake(undefined, refusal))).toEqual({ error: refusal });
+  });
+
+  it('checks the protocol version before a refusal', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: REMOTE_PROTOCOL_VERSION + 1, refusal: 'old node' })}`;
+    expect(parseHandshake(line)).toEqual({
+      error: expect.stringContaining('Remote janissary speaks protocol version'),
+    });
   });
 
   it('refuses a version-47 peer at the exact-version handshake', () => {

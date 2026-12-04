@@ -158,7 +158,7 @@ export function createRemoteEntry({
       },
       onError: (message) => {
         if (entry.attach.active) return;
-        if (message.startsWith('Remote janissary speaks protocol version ')) {
+        if (message.startsWith('Remote janissary speaks protocol version ') || message.startsWith('Remote Node.js is ')) {
           notify(managers, 'launch-refused', label, message);
         }
         settleEntryReady(entry, new Error(message));
