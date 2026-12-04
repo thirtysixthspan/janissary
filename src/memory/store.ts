@@ -1,4 +1,4 @@
-import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
@@ -7,6 +7,7 @@ import { createMemorySchema, hasRecordsTable } from './schema.js';
 
 const BUSY_TIMEOUT_MS = 5000;
 const OWNER_ONLY_DIRECTORY_MODE = 0o700;
+const SQLITE_CANTOPEN = 14;
 
 export type MemoryStoreHandle = { database: DatabaseSync };
 
@@ -87,6 +88,38 @@ export function openMemoryStore(id: string): MemoryStoreHandle {
 export function closeMemoryStore(handle: MemoryStoreHandle): void {
   try {
     handle.database.exec('PRAGMA wal_checkpoint(TRUNCATE)');
+  } finally {
+    handle.database.close();
+  }
+}
+
+function isMissingFile(filePath: string, error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    'errcode' in error &&
+    error.errcode === SQLITE_CANTOPEN &&
+    statSync(filePath, { throwIfNoEntry: false }) === undefined
+  );
+}
+
+export function openReadOnlyMemoryStore(id: string): MemoryStoreHandle | undefined {
+  const filePath = memoryStorePath(id);
+  if (statSync(filePath, { throwIfNoEntry: false }) === undefined) return undefined;
+  let database: DatabaseSync;
+  try {
+    database = new DatabaseSync(filePath, { readOnly: true, timeout: BUSY_TIMEOUT_MS });
+  } catch (error) {
+    if (isMissingFile(filePath, error)) return undefined;
+    throw error;
+  }
+  return { database };
+}
+
+export function withReadOnlyMemoryStore<T>(id: string, work: (handle: MemoryStoreHandle) => T): T | undefined {
+  const handle = openReadOnlyMemoryStore(id);
+  if (handle === undefined) return undefined;
+  try {
+    return runInTransaction(handle, false, () => work(handle));
   } finally {
     handle.database.close();
   }
