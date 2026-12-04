@@ -1,6 +1,6 @@
 import type { AgentSnapshot } from '../../agent/types.js';
 import type { ClientFrame, RemoteFrame, RemoteRunCloneAction } from '../protocol-frames.js';
-import type { RemoteSqlOperation } from '../sql-frames.js';
+import type { RemoteSqlArtifactChunkFrame, RemoteSqlOperation } from '../sql-frames.js';
 import { RemoteAgentRequests } from './agent-requests.js';
 import type { CaptureRequestTracker, CaptureResult } from './capture.js';
 import { RemoteSqlRequests, type SqlReply, type SqlTarget } from './sql-requests.js';
@@ -29,6 +29,10 @@ export class ChannelRequests {
     if (!attached) return Promise.reject(new Error('Remote connection unavailable.'));
     return this.sql.request(target, database, operation, (frame) => { send(frame); });
   }
+
+  sqlArtifactChunk(frame: RemoteSqlArtifactChunkFrame): void { this.sql.acceptChunk(frame); }
+
+  discardSqlArtifacts(process?: string): void { this.sql.discard(process); }
 
   resolve(frame: RemoteFrame): boolean {
     if (frame.type === 'agent-resolve-result' || frame.type === 'run-clone-result') {

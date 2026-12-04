@@ -165,7 +165,9 @@ export type DatabaseResultView =
 export function withholdRemotePaths(result: DatabaseResultView): DatabaseResultView {
   if (result.kind === 'export') return { ...result, path: '' };
   if (result.kind === 'query' && result.report !== undefined) {
-    return { ...result, report: { text: result.report.text } };
+    return { ...result, report: result.report.file === undefined
+      ? { text: result.report.text }
+      : { text: result.report.text, file: '' } };
   }
   return result;
 }

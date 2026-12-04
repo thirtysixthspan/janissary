@@ -32,13 +32,17 @@ function fixture() {
   const closeTab = vi.fn((index: number) => { tabs.splice(index, 1); });
   const release = vi.fn();
   const clearRemoteTarget = vi.fn();
+  const discardSqlArtifacts = vi.fn();
   const findIndex = vi.fn((label: string) => tabs.findIndex((candidate) => candidate.label === label));
   const managers = {
     tab: { tabs, closeTab, findIndex, byLabel: (label: string) => tabs.find((candidate) => candidate.label === label) },
-    remote: { release, clearRemoteTarget },
+    remote: {
+      release, clearRemoteTarget,
+      entryForSession: () => ({ channel: { requests: { discardSqlArtifacts } } }),
+    },
   } as unknown as Managers;
   const entry = { channel: { sessionId: SESSION }, labels: new Set(['harness']) } as unknown as RemoteEntry;
-  return { managers, entry, tabs, closeTab, release, clearRemoteTarget };
+  return { managers, entry, tabs, closeTab, release, clearRemoteTarget, discardSqlArtifacts };
 }
 
 describe('RemoteMemoryTabs', () => {
@@ -74,6 +78,13 @@ describe('RemoteMemoryTabs', () => {
     expect(releasePluginRemoteResource).toHaveBeenCalledWith('sql-1');
     expect(f.tabs[1]?.memorySqlSource).toBeUndefined();
     expect(f.closeTab).not.toHaveBeenCalled();
+    expect(f.discardSqlArtifacts).toHaveBeenCalledExactlyOnceWith(PROCESS);
+  });
+
+  it('discards staged artifacts when the channel ends', () => {
+    const f = fixture();
+    new RemoteMemoryTabs(f.managers).channelEnded(f.entry);
+    expect(f.discardSqlArtifacts).toHaveBeenCalledExactlyOnceWith(undefined);
   });
 });
 

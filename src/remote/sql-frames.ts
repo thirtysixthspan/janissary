@@ -27,6 +27,8 @@ export type RemoteSqlReplyFrame = { type: 'sql-reply'; id: string; request: stri
 
 export type RemoteStoreReadyFrame = { type: 'store-ready'; id: string; store: string };
 
+export const SQL_ARTIFACT_CHUNK_BYTES = 64 * 1024;
+
 export type RemoteSqlArtifactKind = 'csv' | 'json' | 'result';
 
 export type RemoteSqlArtifactRequestFrame = {

@@ -82,6 +82,22 @@ describe('SqlTab metadata row', () => {
     expect(link?.getAttribute('download')).toBe('shop-orders-1.csv');
   });
 
+  it('shows staged remote CSV and JSON exports as ordinary download links', () => {
+    const { capabilities } = makeCapabilities();
+    render(<SqlTab payload={payload({
+      exports: [
+        { name: 'remote-orders.csv', size: '18 B', rows: 2, ref: '/open/11' },
+        { name: 'remote-orders.json', size: '26 B', rows: 2, ref: '/open/12' },
+      ],
+    })} capabilities={capabilities} />);
+    const csv = screen.getByText('remote-orders.csv').closest('a');
+    const json = screen.getByText('remote-orders.json').closest('a');
+    expect(csv?.getAttribute('href')).toBe('/open/11?token=test');
+    expect(csv?.getAttribute('title')).toBe('remote-orders.csv — 2 rows, 18 B');
+    expect(json?.getAttribute('href')).toBe('/open/12?token=test');
+    expect(json?.getAttribute('title')).toBe('remote-orders.json — 2 rows, 26 B');
+  });
+
   // The command bar is the only place SQL is entered, so there is no second control for it and no
   // panel showing a statement the user did not type.
   // Everything the tab can do to an object, in one row: the two switches that choose it and the four

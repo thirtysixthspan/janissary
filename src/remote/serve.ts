@@ -13,6 +13,7 @@ import { RemoteTranscriptFollow } from './serve-transcript.js';
 import { dispatchAcpFrame } from './serve-acp-frames.js';
 import { writeFrame } from './serve-write.js';
 import { answerSqlRequest, settleSqlRequests } from './serve-sql.js';
+import { ackSqlArtifact, cancelSqlArtifacts, startSqlArtifact } from './serve-sql-artifacts.js';
 import { tearDownTargets } from './serve-shutdown.js';
 
 // `janus remote-serve [<project-dir>]`: the far end of a remote janissary session. It runs attached
@@ -84,6 +85,7 @@ export class RemoteServer {
   async shutdown(code: number): Promise<void> {
     if (this.stopping) return;
     this.stopping = true;
+    cancelSqlArtifacts();
     const settled = settleSqlRequests();
     if (settled !== undefined) await settled;
     return tearDownTargets({
@@ -129,6 +131,8 @@ export class RemoteServer {
     case 'mcp-result': { this.provisioned?.processes.mcpResult(frame); return; }
     case 'capture-request': { answerCaptureRequest(frame, this.provisioned?.processes, this.lookupRoot(frame.origin), (f) => this.emit(f)); return; }
     case 'sql-request': { answerSqlRequest(frame, this.provisioned?.processes, (f) => this.emit(f), !this.stopping); return; }
+    case 'sql-artifact-request': { void startSqlArtifact(frame, (f) => this.emit(f)); return; }
+    case 'sql-artifact-ack': { ackSqlArtifact(frame); return; }
     case 'filesystem-open': {
       if (!this.provisioned) { this.refuse('No remote workspace has been provisioned.'); return; }
       this.provisioned.files.open(frame.session);

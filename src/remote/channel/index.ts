@@ -26,7 +26,7 @@ export class RemoteChannel {
   sessionId: string | undefined;
   private router: SessionRouter;
   private captures = new CaptureRequestTracker();
-  private requests = new ChannelRequests(this.captures);
+  readonly requests = new ChannelRequests(this.captures);
 
   constructor(private transport: ChannelTransport, private handlers: RemoteChannelHandlers, restoringMcpPtyId?: string) {
     this.router = new SessionRouter({

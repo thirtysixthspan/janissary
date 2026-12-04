@@ -17,14 +17,14 @@ describe('withholdRemotePaths', () => {
     expect(withholdRemotePaths(result)).toEqual({ ...result, path: '' });
   });
 
-  it('keeps the console text and drops a report file', () => {
+  it('keeps the console text and marks a withheld report file', () => {
     const result: DatabaseResultView = {
       kind: 'query', requestId: 'q2', database: 'memory', grid,
       report: { text: 'Query returned 0 rows.', file: '/srv/ws/result.txt' },
     };
 
     const withheld = withholdRemotePaths(result);
-    expect(withheld).toEqual({ ...result, report: { text: 'Query returned 0 rows.' } });
+    expect(withheld).toEqual({ ...result, report: { text: 'Query returned 0 rows.', file: '' } });
     expect(JSON.stringify(withheld)).not.toContain('/srv/ws/result.txt');
   });
 

@@ -172,6 +172,7 @@ export function createRemoteEntry({
       onClose: () => channelClosed(entry),
       onSqlFrame: (frame) => {
         if (frame.type === 'store-ready') storeReady(managers, entry, frame);
+        else if (frame.type === 'sql-artifact-chunk') channel.requests.sqlArtifactChunk(frame);
       },
       onFinalClose: () => mcpRelay.clear(),
       onProcesses: sessionsChanged,

@@ -253,10 +253,10 @@ describe('the databases topic source', () => {
     return { managers, requestSql };
   }
 
-  it('publishes no locally openable path for a remote export reply', async () => {
+  it('publishes the staged path for a remote export reply', async () => {
     const { managers, requestSql } = remoteReplyFixture({
       kind: 'export', requestId: 'remote-1', database: 'memory',
-      path: '/srv/ws/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
+      path: '/tmp/janus-sql-artifact-1/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
     });
 
     runTopicAction(managers, {
@@ -273,18 +273,18 @@ describe('the databases topic source', () => {
     );
     expect(managers.database.browseRecord).toHaveBeenCalledExactlyOnceWith({
       kind: 'export', requestId: 'remote-1', database: 'memory',
-      path: '', name: 'orders.csv', size: '12 B', rows: 2,
+      path: '/tmp/janus-sql-artifact-1/orders.csv', name: 'orders.csv', size: '12 B', rows: 2,
     });
   });
 
-  it('publishes no openable file for a remote console result', async () => {
+  it('publishes the staged file for a remote console result', async () => {
     const { managers } = remoteReplyFixture({
       kind: 'query', requestId: 'remote-2', database: 'memory',
       grid: {
         sql: 'SELECT 1', parameters: [], columns: ['n'], rows: [],
         total: 0, unfilteredTotal: 0, offset: 0, limit: 100, order: [],
       },
-      report: { text: 'Query returned 0 rows.', file: '/srv/ws/result.txt' },
+      report: { text: 'Query returned 0 rows.', file: '/tmp/janus-sql-artifact-2/result.txt' },
     });
 
     runTopicAction(managers, {
@@ -297,9 +297,8 @@ describe('the databases topic source', () => {
     const result = vi.mocked(managers.database.browseRecord).mock.calls[0]?.[0];
     expect(result).toMatchObject({
       kind: 'query', requestId: 'remote-2',
-      report: { text: 'Query returned 0 rows.' },
+      report: { text: 'Query returned 0 rows.', file: '/tmp/janus-sql-artifact-2/result.txt' },
     });
-    expect(result).not.toHaveProperty('report.file');
     expect(JSON.stringify(result)).not.toContain('/srv/ws/result.txt');
   });
 

@@ -9,6 +9,7 @@ import type {
   RemoteSqlRequestFrame,
   RemoteStoreReadyFrame,
 } from '../sql-frames.js';
+import { SQL_ARTIFACT_CHUNK_BYTES } from '../sql-frames.js';
 import { malformed, nonEmptyString, nonNegativeInteger, type DecodeResult } from './decode-shared.js';
 
 type WireRecord = Record<string, unknown>;
@@ -21,6 +22,11 @@ function isObject(value: unknown): value is WireRecord {
 
 function isCell(value: unknown): boolean {
   return isObject(value) && nonEmptyString(value.column) && (value.value === null || typeof value.value === 'string');
+}
+
+function decodedBytes(value: string): Buffer | undefined {
+  const decoded = Buffer.from(value, 'base64');
+  return decoded.toString('base64') === value ? decoded : undefined;
 }
 
 function isStatementReport(value: unknown): value is DatabaseStatementReport {
@@ -115,8 +121,11 @@ export function decodeArtifactRequest(record: WireRecord): DecodeResult {
 
 export function decodeArtifactChunk(record: WireRecord): DecodeResult {
   const { id, request, index, total, length, bytes, final } = record;
+  const decoded = typeof bytes === 'string' ? decodedBytes(bytes) : undefined;
   if (!nonEmptyString(id) || !nonEmptyString(request) || !nonNegativeInteger(index) || !nonNegativeInteger(total)
-    || index >= total || !nonNegativeInteger(length) || typeof bytes !== 'string' || typeof final !== 'boolean') {
+    || index >= total || !nonNegativeInteger(length) || typeof bytes !== 'string' || decoded === undefined
+    || typeof final !== 'boolean'
+    || length > SQL_ARTIFACT_CHUNK_BYTES || decoded.length !== length) {
     return malformed('sql-artifact-chunk');
   }
   const frame: RemoteSqlArtifactChunkFrame = { type: 'sql-artifact-chunk', id, request, index, total, length, bytes, final };

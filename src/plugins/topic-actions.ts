@@ -1,6 +1,5 @@
 import { messageBus } from '../bus.js';
 import type { DatabaseGridQuery, DatabaseResultView } from '../protocol.js';
-import { withholdRemotePaths } from '../protocol/database.js';
 import type { Managers } from '../managers.js';
 import type { RemoteSqlOperation } from '../remote/sql-frames.js';
 import type { RemoteDatabaseTarget, TabPluginTopicAction } from './api-topics.js';
@@ -58,9 +57,7 @@ export function runRemoteDatabaseAction(managers: Managers, action: DatabaseActi
   const target = action.remote;
   void channel.requestSql(target, action.database, operationOf(action)).then(
     (reply) => {
-      const result = reply.result === undefined
-        ? refusal(action, reply.error ?? 'Remote SQL request failed.')
-        : withholdRemotePaths(reply.result);
+      const result = reply.result ?? refusal(action, reply.error ?? 'Remote SQL request failed.');
       publish(managers, result);
     },
     (error: unknown) => {

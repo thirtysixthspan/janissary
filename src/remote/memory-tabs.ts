@@ -65,6 +65,7 @@ export class RemoteMemoryTabs {
   }
 
   private closeOwned(session: string, process?: string): void {
+    this.discardArtifacts(session, process);
     const labels = this.managers.tab.tabs
       .filter((tab) => {
         const source = tab.memorySqlSource;
@@ -85,10 +86,15 @@ export class RemoteMemoryTabs {
 
   private releaseOwned(tab: Tab): void {
     if (tab.memorySqlSource === undefined) return;
+    this.discardArtifacts(tab.memorySqlSource.session, tab.memorySqlSource.process);
     delete tab.memorySqlSource;
     this.managers.remote.release(tab.label);
     this.managers.remote.clearRemoteTarget(tab);
     releasePluginRemoteResource(tab.label);
     messageBus.emit('state', { type: 'dirty', tab: tab.label });
+  }
+
+  private discardArtifacts(session: string, process?: string): void {
+    this.managers.remote?.entryForSession?.(session)?.channel.requests.discardSqlArtifacts(process);
   }
 }

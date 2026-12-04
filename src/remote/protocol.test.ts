@@ -1641,7 +1641,7 @@ describe('remote SQL frames', () => {
     });
   });
 
-  it('keeps the console text but withholds its file path from a remote answer', () => {
+  it('keeps the console text but marks a withheld file path from a remote answer', () => {
     const reply = {
       type: 'sql-reply', id: 'r1', request: 'q1',
       result: {
@@ -1655,7 +1655,7 @@ describe('remote SQL frames', () => {
     } as const;
     expect(roundTrip(reply)).toEqual({
       ...reply,
-      result: { ...reply.result, report: { text: 'Query returned 0 rows.' } },
+      result: { ...reply.result, report: { text: 'Query returned 0 rows.', file: '' } },
     });
   });
 
@@ -1686,5 +1686,23 @@ describe('remote SQL frames', () => {
     } as const;
     expect((JSON.parse(encodeFrame(chunk)) as { bytes: string }).bytes).toBe('YWJjZA==');
     expect(roundTrip(chunk)).toEqual(chunk);
+  });
+
+  it('round-trips the artifact request and acknowledgement correlation fields', () => {
+    const request = {
+      type: 'sql-artifact-request', session: 'session-1', id: 'r1', request: 'q1', kind: 'json', name: 'orders.json',
+    } as const;
+    expect(roundTrip(request)).toEqual(request);
+    const ack = { type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: 'q1', index: 3 } as const;
+    expect(roundTrip(ack)).toEqual(ack);
+  });
+
+  it.each([
+    { bytes: 'not base64!', length: 11 },
+    { bytes: 'YWJjZA==', length: 3 },
+    { bytes: Buffer.alloc(65 * 1024).toString('base64'), length: 65 * 1024 },
+  ])('refuses a chunk whose bytes do not match the declared length and bound', (fields) => {
+    const frame = { type: 'sql-artifact-chunk', id: 'r1', request: 'q1', index: 0, total: 1, final: true, ...fields };
+    expect(decodeFrame(JSON.stringify(frame))).toEqual({ error: 'Malformed remote frame "sql-artifact-chunk".' });
   });
 });

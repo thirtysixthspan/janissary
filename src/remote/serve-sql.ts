@@ -6,6 +6,7 @@ import type { ServerFrame } from './protocol-frames.js';
 import { installStoreAuthorizer } from './serve-sql-authorizer.js';
 import type { RemoteProcesses } from './serve-processes.js';
 import type { RemoteSqlRequestFrame } from './sql-frames.js';
+import { emitSqlResult } from './serve-sql-artifacts.js';
 
 const BUSY_TIMEOUT_MS = 5000;
 
@@ -27,7 +28,7 @@ function storeFor(id: string, store: string, emit: (frame: ServerFrame) => void)
   installStoreAuthorizer(handle);
   const browser = new DatabaseBrowser({
     open: () => ({ handle }),
-    onResult: (result) => emit({ type: 'sql-reply', id, request: result.requestId, result }),
+    onResult: (result) => emitSqlResult(id, result, emit),
   });
   openStores.set(key, { store, browser, handle });
   return browser;
