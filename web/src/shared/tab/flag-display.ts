@@ -5,13 +5,13 @@ import { workspacedIcon, autoPermitIcon, autoResumeIcon, browserIcon, mcpIcon, m
 // a workspace that has landed, an auto-approve that has cleared a prompt (`autoApproved`), an
 // auto-resume waiting to be typed in (`autoResuming`), and a browser running behind the tab's
 // endpoint (`browserInUse`); `memory` lights the green brain for a ready local store or a harness with
-// no retained local id. The server also projects `memoryAbsent` while a local store is missing, which
-// has no display entry here yet. `provisioning` spins its icon in the
+// no retained local id. `memoryOpen` is the lit button that opens a local store; the server also
+// projects `memoryAbsent` and `memoryDisconnected` for the muted, inert states. `provisioning` spins its icon in the
 // workspace flag's place while the tab's workspace is still being cloned.
 // Auto-resume draws its own glyph rather than auto-approve's bolt: the two can sit in one metadata
 // row at once, and two identical icons with different tooltips read as one flag seen twice.
 //
-// `pressable` marks the one flag that is a control rather than a picture. It is set here, once,
+// `pressable` marks the recording flag as a control rather than a picture. It is set here, once,
 // because "this flag opens something" is a fact about the flag, and both rows that draw it — the
 // host's own and the shell plugin's — have to agree: a flag one row makes pressable and the other
 // does not is the kind of difference nobody notices until a click does nothing.
@@ -32,6 +32,9 @@ export const tabFlagDisplay: Record<string, {
   mcp: { icon: mcpIcon, label: 'MCP server' },
   mcpInUse: { icon: mcpIcon, label: 'MCP server in use', className: 'tab-flag--active' },
   memory: { icon: memoryIcon, label: 'Memory', className: 'tab-flag--active' },
+  memoryOpen: { icon: memoryIcon, label: 'Open memory store', className: 'tab-flag--active' },
+  memoryAbsent: { icon: memoryIcon, label: 'Memory store has not been created yet.' },
+  memoryDisconnected: { icon: memoryIcon, label: 'Connect to the harness to open its memory store.' },
   recording: { icon: recordingIcon, label: 'recording', pressable: true },
   recordingOff: { icon: recordingIcon, label: 'not recording' },
 };

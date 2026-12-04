@@ -402,6 +402,45 @@ describe('HarnessTab', () => {
     expect(queryByTitle('not recording')).toBeNull();
   });
 
+  it('sends a label-only openMemoryFor intent from the memory flag of a local harness', () => {
+    const { container, getByRole } = render(
+      <HarnessTab harness={makeHarness()} client={mockClient} label="claude" flags={['memory']} />,
+    );
+    vi.mocked(mockClient.send as ReturnType<typeof vi.fn>).mockClear();
+
+    fireEvent.doubleClick(getByRole('button', { name: 'Open memory store' }));
+
+    expect(mockClient.send).toHaveBeenCalledTimes(1);
+    expect(mockClient.send).toHaveBeenCalledWith({ method: 'openMemoryFor', params: { label: 'claude' } });
+    expect(container.querySelector('.harness-exited')).toBeNull();
+    expect(container.querySelector('[role="alertdialog"]')).toBeNull();
+  });
+
+  it('sends no open-memory intent from a remote harness with a memory flag', () => {
+    const remote: RemoteTargetView = { address: 'devbox', host: 'devbox' };
+    const { container, getByRole } = render(
+      <HarnessTab harness={makeHarness()} client={mockClient} label="claude" flags={['memory']} remote={remote} />,
+    );
+    vi.mocked(mockClient.send as ReturnType<typeof vi.fn>).mockClear();
+
+    expect(container.querySelector('button[aria-label="Open memory store"]')).toBeNull();
+    fireEvent.doubleClick(getByRole('img', { name: 'Memory' }));
+
+    expect(mockClient.send).not.toHaveBeenCalled();
+  });
+
+  it('sends no open-memory intent while the local store is absent', () => {
+    const { container, getByRole } = render(
+      <HarnessTab harness={makeHarness()} client={mockClient} label="claude" flags={['memoryAbsent']} />,
+    );
+    vi.mocked(mockClient.send as ReturnType<typeof vi.fn>).mockClear();
+
+    expect(container.querySelector('button[aria-label="Open memory store"]')).toBeNull();
+    fireEvent.doubleClick(getByRole('img', { name: 'Memory store has not been created yet.' }));
+
+    expect(mockClient.send).not.toHaveBeenCalled();
+  });
+
   it('renders the workspaced emoji with a tooltip when flags includes workspaced', () => {
     const { getByRole } = render(
       <HarnessTab harness={makeHarness()} client={mockClient} label="claude" flags={['workspaced']} />,

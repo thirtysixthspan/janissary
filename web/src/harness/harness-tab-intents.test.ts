@@ -65,6 +65,24 @@ describe('harnessTabIntents', () => {
     expect(send).toHaveBeenCalledWith({ method: 'openTranscriptFileFor', params: { label: 'claude' } });
   });
 
+  it('sends the label-only openMemoryFor intent for a local harness with memory', () => {
+    const { client, send } = fakeClient();
+    const intents = harnessTabIntents(client, 'agent2', 'openTranscriptFileFor', undefined, undefined, true);
+
+    intents.onOpenMemory?.();
+
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledWith({ method: 'openMemoryFor', params: { label: 'agent2' } });
+  });
+
+  it.each([undefined, false])('supplies no open-memory intent without localMemory (%s)', (localMemory) => {
+    const { client, send } = fakeClient();
+    const intents = harnessTabIntents(client, 'agent2', 'openTranscriptFileFor', undefined, undefined, localMemory);
+
+    expect(intents.onOpenMemory).toBeUndefined();
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('does not send until an intent is invoked', () => {
     const { client, send } = fakeClient();
     harnessTabIntents(client, 'agent2', 'openTranscriptFileFor');

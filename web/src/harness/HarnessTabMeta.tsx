@@ -5,6 +5,7 @@ import { openFilesIcon, newTabIcon, plusMinusIcon, viewCaptureIcon, connectionsW
 import { StatusWindowButton } from '../shared/status-windows/StatusWindowButton';
 import { SplitTabButton } from '../shared/SplitTabButton';
 import { RecordingFlag } from '../shared/RecordingFlag';
+import { MemoryFlag, type MemoryFlagState } from '../shared/MemoryFlag';
 import type { StatusWindowButtonProps } from '../shared/status-windows/status-button';
 import type { RemoteTargetView } from '@shared/protocol';
 import { RemoteChip } from '../shared/RemoteChip';
@@ -26,6 +27,7 @@ type Properties = {
   // Set only once this tab has a recording, and then it opens it — the same arrangement the
   // transcript button uses, so one absent handler means "there is nothing here to open yet".
   onOpenRecording?: () => void;
+  onOpenMemory?: () => void;
   launchTitle?: string;
   launchDisabled?: boolean;
   connectionsButton?: StatusWindowButtonProps; scheduleButton?: StatusWindowButtonProps;
@@ -39,6 +41,12 @@ type Properties = {
   };
 };
 
+const memoryStates: Record<string, MemoryFlagState | undefined> = {
+  memory: 'memory',
+  memoryAbsent: 'memoryAbsent',
+  memoryDisconnected: 'memoryDisconnected',
+};
+
 function MetaChip({ label, value }: { label: string; value: string }) {
   return (
     <span className="tab-meta-chip" aria-label={label} title={`${label}: ${value}`}>
@@ -49,7 +57,7 @@ function MetaChip({ label, value }: { label: string; value: string }) {
 
 export function HarnessTabMeta({
   cwd, cwdDisplay, flags, model, effort, remote, connectionInFlags, onOpenFileNavigator, onLaunchShellHere, onOpenTranscript,
-  onOpenDiffHere, hasRecorder, recordingOff, onOpenRecording,
+  onOpenDiffHere, hasRecorder, recordingOff, onOpenRecording, onOpenMemory,
   launchTitle, launchDisabled,
   connectionsButton, scheduleButton, onSplit, remoteSession,
 }: Properties) {
@@ -72,6 +80,10 @@ export function HarnessTabMeta({
             has a file, a plugin tab never. */}
         {hasRecorder && <RecordingFlag onOpen={onOpenRecording} off={recordingOff} />}
         {(flags ?? []).map((flag) => {
+          const memoryState = memoryStates[flag];
+          if (memoryState !== undefined) {
+            return <MemoryFlag key={flag} flag={memoryState} onOpen={onOpenMemory} />;
+          }
           const display = tabFlagDisplay[flag];
           if (!display) return null;
           return (
