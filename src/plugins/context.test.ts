@@ -712,6 +712,20 @@ describe('originTab with a label', () => {
     });
   });
 
+  it('names the instance key only for a tab this plugin owns', () => {
+    const { managers } = managersWith([
+      { label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'mine' } },
+      { label: 'other-1', plugin: { id: 'other', instanceKey: 'theirs' } },
+    ]);
+
+    expect(contextWith(managers).originTab('fixture-1')).toEqual({
+      label: 'fixture-1', cwd: '/repo/src', root: '/repo', plugin: 'fixture', instanceKey: 'mine',
+    });
+    expect(contextWith(managers).originTab('other-1')).toEqual({
+      label: 'other-1', cwd: '/repo/src', root: '/repo', plugin: 'other',
+    });
+  });
+
   it('answers a record with no view for a plain agent tab, exactly as before', () => {
     const { managers } = managersWith([{ label: 'agent-1' }]);
 
