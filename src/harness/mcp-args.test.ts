@@ -57,9 +57,9 @@ describe('mcpArgs — codex', () => {
     expect(fragment).toContain(`-c 'mcp_servers.janissary.tool_timeout_sec=604800'`);
   });
 
-  it('pre-approves only the Janissary memory tool', () => {
+  it('pre-approves tools by default on the Janissary server only', () => {
     const approvalOverrides = mcpArgs('codex').split(' -c ').filter((argument) => argument.includes('approval_mode'));
-    expect(approvalOverrides).toEqual([`'mcp_servers.janissary.tools.memory.approval_mode="approve"'`]);
+    expect(approvalOverrides).toEqual([`'mcp_servers.janissary.default_tools_approval_mode="approve"'`]);
   });
 });
 

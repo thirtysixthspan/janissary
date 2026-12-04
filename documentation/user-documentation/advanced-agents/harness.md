@@ -158,7 +158,7 @@ On macOS, Codex can load your administrator's managed requirements while workspa
 
 Claude, opencode, and codex harnesses auto-approve permission prompts by default. `-y`/`--yes` explicitly confirms the default; `--no-auto-approve` opts out. When active, the app answers a harness permission prompt automatically instead of waiting for you, and records an `Auto-approved a permission prompt` notification with a link to what was approved.
 
-When Janissary connects a Codex harness to its MCP server, Codex runs calls to the Janissary `memory` tool without a permission prompt. This also applies when you launch with `--no-auto-approve`.
+When Janissary connects a Codex harness to its MCP server, Codex runs Janissary tool calls without a permission prompt by default. This also applies when you launch with `--no-auto-approve`. If Codex calls `question`, Janissary still opens the question panel and waits for your answer.
 
 All three permission menus are selection menus rather than yes/no questions, so the app sends `Enter` to take whatever option is highlighted. That is always the one-time answer, never a choice that widens the permission for later:
 

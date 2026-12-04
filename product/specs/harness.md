@@ -443,7 +443,7 @@ A harness launched with MCP config gets the local server's connection details on
 
 Claude needs two more overrides alongside them. `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` keeps a waiting call in the foreground, and `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT=0` stops its five-minute idle abort. They are launch settings only, so the server sends no heartbeat traffic just to keep a question open.
 
-Codex launches with MCP pre-approve the Janissary `memory` tool on the host where the harness runs. Calls to that tool skip the Codex permission prompt, including on launches with `--no-auto-approve`.
+Codex launches with MCP pre-approve Janissary's tools by default on the host where the harness runs, including with `--no-auto-approve`. A Codex approval setting for an individual tool takes precedence over this server default. The `question` tool still waits for the user's answer in Janissary.
 
 The Codex configuration installed or refreshed by `janus init` passes `JANISSARY_TAB` to commands Codex runs. With MCP enabled, a shell command in the harness can read that tab's label for the question tool.
 
