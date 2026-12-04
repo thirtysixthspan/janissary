@@ -28,6 +28,12 @@ type Entry = {
   timer?: ReturnType<typeof setTimeout>;
 };
 
+type Completed = { target: SqlTarget; staging: SqlArtifactStaging };
+
+function stagingKey(target: SqlTarget, request: string): string {
+  return JSON.stringify([target.session, target.process, request]);
+}
+
 function artifactFor(result: DatabaseResultView, operation: RemoteSqlOperation): { kind: RemoteSqlArtifactKind; name: string } | undefined {
   if (result.kind === 'export' && !result.error && result.path === '') {
     return { kind: operation.action === 'export' ? operation.format : 'csv', name: result.name };
@@ -47,6 +53,7 @@ function withArtifactPath(result: DatabaseResultView, file: string): DatabaseRes
 export class RemoteSqlRequests {
   private pending = new PendingRequests<SqlReply>();
   private entries = new Map<string, Entry>();
+  private completed = new Map<string, Completed>();
 
   request(target: SqlTarget, database: string, operation: RemoteSqlOperation, send: Send): Promise<SqlReply> {
     const request = target.request ?? randomUUID();
@@ -118,8 +125,17 @@ export class RemoteSqlRequests {
     }
   }
 
+  discardArtifacts(process?: string): void {
+    for (const [key, completed] of this.completed) {
+      if (process !== undefined && completed.target.process !== process) continue;
+      this.completed.delete(key);
+      completed.staging.discard();
+    }
+  }
+
   settleAll(): void {
     for (const request of this.entries.keys()) this.finish(request);
+    this.discardArtifacts();
     this.pending.settleAll(() => ({ value: { error: 'Remote connection lost.' } }));
   }
 
@@ -140,7 +156,11 @@ export class RemoteSqlRequests {
     const entry = this.entries.get(request);
     if (entry === undefined) return;
     clearTimeout(entry.timer);
-    if (!keepArtifact) entry.staging?.discard();
+    if (keepArtifact && entry.staging !== undefined) {
+      this.completed.set(stagingKey(entry.target, request), { target: entry.target, staging: entry.staging });
+    } else {
+      entry.staging?.discard();
+    }
     this.entries.delete(request);
   }
 }

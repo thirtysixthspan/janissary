@@ -32,7 +32,10 @@ export class ChannelRequests {
 
   sqlArtifactChunk(frame: RemoteSqlArtifactChunkFrame): void { this.sql.acceptChunk(frame); }
 
-  discardSqlArtifacts(process?: string): void { this.sql.discard(process); }
+  discardSqlArtifacts(process?: string): void {
+    this.sql.discard(process);
+    this.sql.discardArtifacts(process);
+  }
 
   resolve(frame: RemoteFrame): boolean {
     if (frame.type === 'agent-resolve-result' || frame.type === 'run-clone-result') {

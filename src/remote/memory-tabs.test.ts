@@ -1,9 +1,13 @@
+import { existsSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
-import type { RemoteEntry } from './attach.js';
-import { RemoteMemoryTabs, restoreReadiness, storeReady } from './memory-tabs.js';
+import type { ClientFrame } from '../protocol-frames.js';
 import { releasePluginRemoteResource } from '../plugins/remote-capabilities.js';
+import type { RemoteEntry } from './attach.js';
+import { CaptureRequestTracker } from './channel/capture.js';
+import { ChannelRequests } from './channel/requests.js';
+import { RemoteMemoryTabs, restoreReadiness, storeReady } from './memory-tabs.js';
 
 vi.mock('../plugins/remote-capabilities.js', () => ({ releasePluginRemoteResource: vi.fn() }));
 
@@ -43,6 +47,47 @@ function fixture() {
   } as unknown as Managers;
   const entry = { channel: { sessionId: SESSION }, labels: new Set(['harness']) } as unknown as RemoteEntry;
   return { managers, entry, tabs, closeTab, release, clearRemoteTarget, discardSqlArtifacts };
+}
+
+async function completedTransfer() {
+  const requests = new ChannelRequests(new CaptureRequestTracker());
+  const send: (frame: ClientFrame) => void = () => {};
+  const pending = requests.sqlRequest(true, { session: SESSION, process: PROCESS, request: 'q1' }, 'store', { action: 'schema' }, send);
+  requests.resolve({
+    type: 'sql-reply', id: PROCESS, request: 'q1',
+    result: { kind: 'export', requestId: 'q1', database: 'store', path: '', name: 'orders.csv', size: '3 B', rows: 1 },
+  });
+  const text = 'a,b';
+  requests.sqlArtifactChunk({
+    type: 'sql-artifact-chunk', id: PROCESS, request: 'q1', index: 0, total: 1,
+    length: Buffer.byteLength(text), bytes: Buffer.from(text).toString('base64'), final: true,
+  });
+  const reply = await pending;
+  return { requests, staged: (reply.result as { path: string }).path };
+}
+
+function managersFor(requests: ChannelRequests): Managers {
+  const tabs = [
+    harness('harness'),
+    tab('sql-1', { session: SESSION, process: PROCESS, key: 'sqlite:remote:store' }),
+  ];
+  return {
+    tab: {
+      tabs,
+      closeTab: vi.fn((index: number) => { tabs.splice(index, 1); }),
+      findIndex: vi.fn((label: string) => tabs.findIndex((candidate) => candidate.label === label)),
+      byLabel: (label: string) => tabs.find((candidate) => candidate.label === label),
+    },
+    remote: {
+      release: vi.fn(),
+      clearRemoteTarget: vi.fn(),
+      entryForSession: () => ({ channel: { requests } }),
+    },
+  } as unknown as Managers;
+}
+
+function remoteEntry(): RemoteEntry {
+  return { channel: { sessionId: SESSION }, labels: new Set(['harness']) } as unknown as RemoteEntry;
 }
 
 describe('RemoteMemoryTabs', () => {
@@ -85,6 +130,18 @@ describe('RemoteMemoryTabs', () => {
     const f = fixture();
     new RemoteMemoryTabs(f.managers).channelEnded(f.entry);
     expect(f.discardSqlArtifacts).toHaveBeenCalledExactlyOnceWith(undefined);
+  });
+
+  it('deletes a completed transfer\'s staged directory on tab release and on channel end', async () => {
+    const released = await completedTransfer();
+    expect(existsSync(released.staged)).toBe(true);
+    new RemoteMemoryTabs(managersFor(released.requests)).tabReleased('sql-1', remoteEntry());
+    expect(existsSync(released.staged)).toBe(false);
+
+    const ended = await completedTransfer();
+    expect(existsSync(ended.staged)).toBe(true);
+    new RemoteMemoryTabs(managersFor(ended.requests)).channelEnded(remoteEntry());
+    expect(existsSync(ended.staged)).toBe(false);
   });
 });
 

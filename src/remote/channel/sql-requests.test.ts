@@ -30,6 +30,19 @@ function chunk(index: number, total: number, text: string, final = index === tot
   };
 }
 
+async function completeTransfer(tracker: RemoteSqlRequests, process: string, request: string): Promise<string> {
+  const { send } = sendFixture();
+  const pending = tracker.request({ session: 'session-1', process, request }, 'store', EXPORT, send);
+  tracker.resolve({ type: 'sql-reply', id: process, request, result: { ...EXPORT_RESULT, requestId: request } });
+  const text = 'payload';
+  tracker.acceptChunk({
+    type: 'sql-artifact-chunk', id: process, request, index: 0, total: 1,
+    length: Buffer.byteLength(text), bytes: Buffer.from(text).toString('base64'), final: true,
+  });
+  const reply = await pending;
+  return (reply.result as { path: string }).path;
+}
+
 function channelFixture(session?: string) {
   const kill = vi.fn();
   const written: string[] = [];
@@ -210,6 +223,30 @@ describe('RemoteSqlRequests', () => {
     await expect(pending).resolves.toEqual({ error: 'Remote connection lost.' });
     expect(discard).toHaveBeenCalledOnce();
     expect(frames.filter((frame) => frame.type === 'sql-request')).toHaveLength(1);
+  });
+
+  it('retains completed artifacts per process and discards only the named one', async () => {
+    const tracker = new RemoteSqlRequests();
+    const first = await completeTransfer(tracker, 'r1', 'q1');
+    const second = await completeTransfer(tracker, 'r2', 'q2');
+    expect(existsSync(first)).toBe(true);
+    expect(existsSync(second)).toBe(true);
+
+    tracker.discardArtifacts('r1');
+
+    expect(existsSync(first)).toBe(false);
+    expect(existsSync(second)).toBe(true);
+    rmSync(path.dirname(second), { recursive: true, force: true });
+  });
+
+  it('discards every retained artifact when the channel settles', async () => {
+    const tracker = new RemoteSqlRequests();
+    const staged = await completeTransfer(tracker, 'r1', 'q1');
+    expect(existsSync(staged)).toBe(true);
+
+    tracker.settleAll();
+
+    expect(existsSync(staged)).toBe(false);
   });
 });
 
