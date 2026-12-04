@@ -130,4 +130,67 @@ describe('the bus subscriptions the controller projects onto clients', () => {
 
     expect(sinks.exit).toHaveBeenCalledOnce();
   });
+
+  const READY_STORE = 'store-1';
+  const UNKNOWN_STORE = 'store-2';
+
+  function wireMemoryTabs() {
+    const matching = makeTab('work', 'red');
+    matching.view = 'harness';
+    matching.memory = true;
+    matching.memoryStoreId = READY_STORE;
+    const plain = makeTab('other', 'blue', 2);
+    plain.view = 'harness';
+    plain.memory = true;
+    const managers = {
+      tab: {
+        tabs: [matching, plain],
+        harnessTabByPtyId: vi.fn(() => matching),
+        closeTab: vi.fn(),
+      },
+      systemShell: { handlePtyExit: vi.fn() },
+    } as unknown as Managers;
+    const sinks = {
+      emitState: vi.fn(),
+      sendPty: vi.fn(),
+      sendPtyExit: vi.fn(),
+    } as unknown as Sinks & Record<string, ReturnType<typeof vi.fn>>;
+    wireControllerEvents(managers, sinks);
+    return { matching, plain, sinks };
+  }
+
+  it('marks the tab carrying the ready store id as memory ready', () => {
+    const { matching } = wireMemoryTabs();
+
+    messageBus.emit('memory', { type: 'store-ready', memory: READY_STORE });
+
+    expect(matching.memoryReady).toBe(true);
+  });
+
+  it('leaves the tab with no store id alone when another store becomes ready', () => {
+    const { plain } = wireMemoryTabs();
+
+    messageBus.emit('memory', { type: 'store-ready', memory: READY_STORE });
+
+    expect(plain.memoryReady).toBeUndefined();
+  });
+
+  it('broadcasts no state for a store id no tab carries', () => {
+    const { matching, plain, sinks } = wireMemoryTabs();
+
+    messageBus.emit('memory', { type: 'store-ready', memory: UNKNOWN_STORE });
+
+    expect(matching.memoryReady).toBeUndefined();
+    expect(plain.memoryReady).toBeUndefined();
+    expect(sinks.emitState).not.toHaveBeenCalled();
+  });
+
+  it('broadcasts exactly one full state snapshot when a store becomes ready', () => {
+    const { sinks } = wireMemoryTabs();
+
+    messageBus.emit('memory', { type: 'store-ready', memory: READY_STORE });
+
+    expect(sinks.emitState).toHaveBeenCalledOnce();
+    expect(sinks.emitState).toHaveBeenCalledWith();
+  });
 });
