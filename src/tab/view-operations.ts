@@ -41,6 +41,7 @@ export function buildManagedTabView(
     reconnectingOf: (label) => managers.remote.reconnectingOf(label),
     remoteConnectedOf: (label) => managers.remote.connectedOf(label),
     workspaceProvisioning: (dir) => managers.workspace.provisioning(dir),
+    memoryOpenable: tab.memoryStoreId === undefined ? undefined : true,
     declarationOf: (pluginId) => managers.plugins.declarations.find((declaration) => declaration.id === pluginId),
   });
   const run = tab.plugin?.agentRunId ? managers.agent.runs.get(tab.plugin.agentRunId) : undefined;

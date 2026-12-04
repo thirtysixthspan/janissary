@@ -226,8 +226,9 @@ local id opens; it projects `memoryAbsent` while a local store's file has not be
 away. The store id is never on the wire, and no memory action changes the MCP flag. A tab not launched
 with memory shows no memory flag at all.
 
-For a local harness whose flag is `memory`, the icon is a native button named and tooltipped "Open
-memory store", drawn with the green brain treatment. Like the recording flag, it sits flat in the
+For a local harness whose flag is `memory` and whose store is still retained, the icon is a native
+button named and tooltipped "Open memory store", drawn with the green brain treatment. A harness
+resumed without a retained store keeps the lit picture with no button and no tab stop. Like the recording flag, it sits flat in the
 metadata row with no border or background of its own and shows a pointer cursor; it has no hover
 color change, so the green keeps reporting a ready store. A single pointer click only focuses it. A pointer
 double-click, Enter, Space, or an assistive activation each opens that harness's own store once. The

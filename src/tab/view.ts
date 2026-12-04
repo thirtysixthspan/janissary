@@ -10,16 +10,9 @@ import { tabGroupName } from './groups.js';
 import { backgroundRepliesFor, pendingAcpReplyNamesFor } from './background-replies.js';
 import { editorRevealBlocked } from '../file-navigator/reveal-editor.js';
 import { narrowView } from './view-union.js';
+import { harnessFields, recordingFields } from './view-facts.js';
 
 type DeclaredViewFields = Partial<Pick<TabPluginDeclaration, 'chords' | 'hostsCommandBar' | 'capabilities'>>;
-
-// The tab's recording facts as a view carries them, each omitted rather than sent empty or false.
-function recordingFields(tab: Tab): { recording?: string; recordingOff?: true } {
-  return {
-    ...(tab.recording !== undefined && { recording: tab.recording }),
-    ...(tab.recordingOff === true && { recordingOff: true }),
-  };
-}
 
 // The declaration facts a plugin tab's view carries. Each is omitted rather than sent empty or false,
 // so a plugin that claims nothing costs no bytes on every state broadcast, and so the client can tell
@@ -58,6 +51,10 @@ export type BuildTabViewContext = {
   // Whether a local clone into the given directory is still in flight — the only provisioning
   // signal a local `shell --workspace` tab has, since it carries no harness status.
   workspaceProvisioning?: (dir: string) => boolean;
+  // Whether this tab retains a store its Memory flag can open. Supplied from the tab record by the
+  // managed view builder: the flag also lights for a resumed harness with no store, so it cannot
+  // answer this on its own.
+  memoryOpenable?: boolean;
   // The plugin's declaration, for the chord ids it claimed and whether it hosts the command bar.
   // Carried with the tab rather than looked up on the client, so a client holding its own copy is
   // never a second place for either to drift from the declaration the host actually enforces.
@@ -96,6 +93,7 @@ export function buildTabView(tab: Tab, {
   remoteConnectedOf,
   workspaceProvisioning,
   declarationOf,
+  memoryOpenable,
 }: BuildTabViewContext): TabView {
   const workspacePrefix = tab.workspaceDir ?? (tab.remote ? workspaceOf?.(tab.label) : undefined);
   const remoteProvisioning = workspaceOf !== undefined && tab.remote !== undefined
@@ -105,6 +103,7 @@ export function buildTabView(tab: Tab, {
   // up from the recorder: that is released when the PTY exits, and the tab — and the file — outlive
   // it. Absent until the session has produced its first output. `recordingOff` rides beside it.
   const recorded = recordingFields(tab);
+  const harnessFacts = harnessFields(recorded, memoryOpenable);
   // Likewise read from the tab rather than the transcript writer, which is released when the PTY
   // exits while the tab and its file outlive it.
   const transcript = tab.transcript;
@@ -120,9 +119,9 @@ export function buildTabView(tab: Tab, {
   } : undefined;
   // The harness-view payload is the tab's own, spread rather than rebuilt, so this one field is
   // mirrored onto it wherever a harness or ssh tab's row looks for the rest of its facts.
-  const harness = tab.harness && (Object.keys(recorded).length === 0
+  const harness = tab.harness && (Object.keys(harnessFacts).length === 0
     ? tab.harness
-    : { ...tab.harness, ...recorded });
+    : { ...tab.harness, ...harnessFacts });
   const editor = tab.editor ? {
     ...tab.editor, path: shorten(tab.editor.path),
     ...(revealBlocked !== undefined && { revealBlocked }),

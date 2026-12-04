@@ -73,6 +73,9 @@ export type HarnessView = {
   recording?: string;
   // Mirrored from `Tab.recordingOff`: this tab will never record, so its flag reads "not recording".
   recordingOff?: true;
+  // Set only while this tab retains a store id: the metadata row's Memory flag is a control only
+  // then. A harness resumed without the retained id keeps the same lit flag as a picture.
+  memoryOpenable?: boolean;
   // Set only on an ssh tab: the non-destination tokens of the original `ssh …` invocation.
   sshOptions?: string[];
   // Set only when a `-w` launch's workspace clone fails; the tab closes shortly after.

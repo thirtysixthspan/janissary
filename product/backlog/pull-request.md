@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's plain lit Memory picture for a resumed harness instead of a pressable button whose intent the server ignores.
-
-Existing Issue: The client supplies an open-memory callback for every tab whose flags contain `memory`, while the server projects that same flag for a resumed harness with no retained store id, so the metadata row renders an enabled native button whose label-only intent `openMemoryFor` silently no-ops. Severity: 5/10
-
-Existing Risk: 5/10 - A person returning to a resumed harness sees a green `Open memory store` control that promises an action, double-clicks it, and gets no SQL tab and no notification, with no way to tell from the row that the store id was never retained.
-
-Proposal Risk: 2/10 - The row then reports readiness honestly as a picture, but a resumed harness still cannot open a store from this icon, so the limitation stays visible rather than hidden behind a dead control.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2308 "render a resumed harness's Memory flag as a plain lit picture rather than a dead button". Add an explicit openable signal to the server-owned view in `src/tab/view.ts` and `src/tab/view-operations.ts` that is set only when the tab carries a store id, then have `web/src/harness/HarnessTab.tsx` pass that signal to `harnessTabIntents` in place of `flags?.includes('memory')`. Keep `web/src/shared/MemoryFlag.tsx` unchanged: a `memory` flag with no callback already renders the inert, accessible picture the spec promises, and `openMemoryFor` in `src/controller/memory.ts` still no-ops for a label with no retained store. Add an integration case to `web/src/harness/HarnessTab.test.tsx` that renders a tab with `flags={['memory']}` and no openable signal, asserts the flag is an `img` named `Memory` with no `Open memory store` button, and verifies a double-click sends no intent; leave the existing local and remote button cases and the `HarnessTabMeta` gesture cases untouched.
-
-
 * Handle a remote store file that disappears after readiness by refusing the open instead of creating an empty database.
 
 Existing Issue: The far-side SQL engine validates the process's retained store id but never checks that the store file still exists, so `new DatabaseSync(memoryStorePath(store))` recreates an empty file and answers requests against it while the harness icon still reports a ready store. Severity: 6/10

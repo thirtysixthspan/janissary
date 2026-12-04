@@ -47,7 +47,9 @@ const mockClient = {
 // ---- helpers ---------------------------------------------------------------
 
 function makeHarness(overrides: Partial<HarnessView> = {}): HarnessView {
-  return { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running', ...overrides };
+  // The server sends this fact only for a tab retaining a store. The button cases below all carry
+  // one; a harness resumed without it leaves the field out so the row draws the flag as a picture.
+  return { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running', memoryOpenable: true, ...overrides };
 }
 
 function makeKeyEvent(overrides: Partial<KeyboardEvent>): KeyboardEvent {
@@ -427,6 +429,28 @@ describe('HarnessTab', () => {
 
     expect(mockClient.send).toHaveBeenCalledTimes(1);
     expect(mockClient.send).toHaveBeenCalledWith({ method: 'openMemoryFor', params: { label: 'claude' } });
+    expect(container.querySelector('.harness-exited')).toBeNull();
+  });
+
+  // A resumed harness retains no store id, so its view carries no openable fact even though the flag
+  // still lights. The same green picture must not offer an open the server would silently refuse.
+  it('renders a resumed harness Memory flag as a plain lit picture that sends no intent', () => {
+    const { container, getByRole, queryByRole } = render(
+      <HarnessTab
+        harness={makeHarness({ memoryOpenable: undefined })}
+        client={mockClient}
+        label="claude"
+        flags={['memory']}
+      />,
+    );
+    vi.mocked(mockClient.send as ReturnType<typeof vi.fn>).mockClear();
+
+    expect(queryByRole('button', { name: 'Open memory store' })).toBeNull();
+    const flag = getByRole('img', { name: 'Memory' });
+    expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
+    fireEvent.doubleClick(flag);
+
+    expect(mockClient.send).not.toHaveBeenCalled();
     expect(container.querySelector('.harness-exited')).toBeNull();
   });
 
