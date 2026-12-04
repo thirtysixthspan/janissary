@@ -238,14 +238,14 @@ describe('parseMemoryCommand values', () => {
 });
 
 describe('isMemoryCommandLine', () => {
-  it.each(['memory record x', 'memory search', 'memory get', 'memory update', 'memory remove', 'MEMORY LIST'])(
+  it.each(['memory record x', 'memory search', `memory export ${ID} "build-memory"`, 'memory get', 'memory update', 'memory remove', 'MEMORY LIST'])(
     'recognizes %s',
     (line) => {
       expect(isMemoryCommandLine(line)).toBe(true);
     },
   );
 
-  it.each([`memory open ${ID}`, `memory export ${ID}`, 'memory bogus', 'memory', 'say memory list'])(
+  it.each([`memory open ${ID}`, 'memory bogus', 'memory', 'say memory list'])(
     'rejects %s',
     (line) => {
       expect(isMemoryCommandLine(line)).toBe(false);
@@ -343,6 +343,7 @@ describe('memoryPrimer untrusted-data rule', () => {
     ['a full grant', ALL],
     ['a read-only grant', ['memory search', 'memory get', 'memory list']],
     ['a search-only grant', ['memory search']],
+    ['an export-only grant', ['memory export']],
     ['a get-only grant', ['memory get']],
   ])('shows the rule once for %s', (_name, allowed) => {
     const primer = memoryPrimer(allowed);

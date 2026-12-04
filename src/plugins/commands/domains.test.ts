@@ -50,7 +50,7 @@ describe('command inventory domains', () => {
 
   it('accepts every real native memory row through the Commands guards after toPayload', () => {
     const memoryRows = listApplicationCommands().filter((row) => row.nativeTool === 'memory');
-    expect(memoryRows).toHaveLength(6);
+    expect(memoryRows).toHaveLength(7);
     const data = {
       commands: memoryRows.map((row) => ({
         ...row, enabled: true, agentAccess: true, effectiveEnabled: true, effectiveAgentAccess: true,
@@ -59,7 +59,7 @@ describe('command inventory domains', () => {
     };
     expect(isCommandsData(data)).toBe(true);
     const payload = toPayload(data);
-    expect(payload.commands).toHaveLength(6);
+    expect(payload.commands).toHaveLength(7);
     for (const command of payload.commands) {
       expect(command).toMatchObject({ parent: 'memory', nativeTool: 'memory' });
     }

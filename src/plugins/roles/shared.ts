@@ -31,6 +31,7 @@ export const NATIVE_ACP_COMMANDS = [
   'tab',
   'memory record',
   'memory search',
+  'memory export',
   'memory get',
   'memory update',
   'memory remove',

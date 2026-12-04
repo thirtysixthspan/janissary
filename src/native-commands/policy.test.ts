@@ -218,9 +218,19 @@ describe('memory rows', () => {
     expect(effectiveCommandSetting(settings, 'memory').effectiveEnabled).toBe(true);
   });
 
+  it('refuses a typed memory export through its disabled native row and no other memory form', () => {
+    const settings = current({ 'memory export': { enabled: false } });
+    expect(effectiveCommandSetting(settings, 'memory export').effectiveEnabled).toBe(false);
+    expect(disabledApplicationCommand('memory export mem-1 "build-memory"', settings)?.name).toBe('memory export');
+    expect(disabledApplicationCommand('memory record mem-1 "x"', settings)).toBeUndefined();
+    expect(disabledApplicationCommand('memory search x', settings)).toBeUndefined();
+    expect(disabledApplicationCommand('memory list', settings)).toBeUndefined();
+    expect(effectiveCommandSetting(settings, 'memory').effectiveEnabled).toBe(true);
+  });
+
   it('refuses every typed memory line when the memory parent is disabled', () => {
     const settings = current({ memory: { enabled: false } });
-    for (const name of ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list']) {
+    for (const name of ['memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list']) {
       expect(effectiveCommandSetting(settings, name).effectiveEnabled).toBe(false);
       expect(disabledApplicationCommand(`${name} mem-1`, settings)?.name).toBe(name);
     }
@@ -240,6 +250,18 @@ describe('memory rows', () => {
     expect(effectiveCommandSetting(settings, 'memory get'))
       .toEqual({ effectiveEnabled: true, effectiveAgentAccess: true });
     expect(disabledApplicationCommand('memory remove mem-1', settings)).toBeUndefined();
+  });
+
+  it('keeps memory export agent access independent of the parent', () => {
+    const parentOff = current({ memory: { agentAccess: false }, 'memory export': { agentAccess: true } });
+    expect(effectiveCommandSetting(parentOff, 'memory export'))
+      .toEqual({ effectiveEnabled: true, effectiveAgentAccess: true });
+    expect(disabledApplicationCommand('memory export mem-1 "x"', parentOff)).toBeUndefined();
+    const childOff = current({ 'memory export': { agentAccess: false } });
+    expect(effectiveCommandSetting(childOff, 'memory export'))
+      .toEqual({ effectiveEnabled: true, effectiveAgentAccess: false });
+    expect(effectiveCommandSetting(childOff, 'memory get'))
+      .toEqual({ effectiveEnabled: true, effectiveAgentAccess: true });
   });
 
   it('gives the builtin memory row no agent-access restriction of its own', () => {
