@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the harness spec's stale claim that no server emits the disconnected memory flag.
-
-Existing Issue: The edited Memory store id paragraph now says a detached or transport-lost remote harness shows the inert disconnected Memory state and still says no server in this version emits that state, so the spec contradicts itself about the very state this change adds. Severity: 4/10
-
-Existing Risk: 4/10 - A reader following the spec to judge the icon concludes the disconnected state is not real and skips the projection, close-on-detach and client gating this change relies on.
-
-Proposal Risk: 1/10 - The spec then describes one state shared by server and client; the only residual risk is a later edit reintroducing the old claim, which a direct read of the paragraph catches.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2308 "correct the harness spec's stale claim that no server emits the disconnected memory flag". In product/specs/harness.md remove the sentence "No server in this version emits the disconnected state." from the Memory store id section and fix the capitalised "A resumed harness" that now follows a semicolon in the same paragraph. Leave the local-harness wording and the new remote-state sentences intact; no code, client behavior, or tooltip changes, and the flag projection covered by src/tab/view.test.ts and web/src/harness/HarnessTab.test.tsx must keep passing untouched.
-
-
 * Gate the new remote-memory capability the way the host gates its other plugin capabilities.
 
 Existing Issue: `openMemoryTarget()` is added directly to the capability object in `createPluginContext` with no `isEnabled()` check, while every neighbouring capability returns its disabled value when the plugin is off. Severity: 3/10
