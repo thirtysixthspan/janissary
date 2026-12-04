@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DatabaseGridQuery, DatabaseResultView } from '../protocol.js';
-import { initMemoryDirectory } from '../memory/directory.js';
+import { initMemoryDirectory, memoryStorePath } from '../memory/directory.js';
 import { withMemoryStore } from '../memory/with-store.js';
 import { spawnPty } from '../pty.js';
 import type { ServerFrame } from './protocol-frames.js';
@@ -118,6 +118,19 @@ describe('far-side SQL against a memory store', () => {
     });
     answerSqlRequest(request({ action: 'schema' }, 'plain'), withoutMemory, (frame) => { frames.push(frame); });
     expect(failure()).toMatch(/No live memory store/u);
+  });
+
+  it('refuses a store whose file disappeared and withdraws its readiness', () => {
+    const storeFile = memoryStorePath(STORE);
+    rmSync(storeFile);
+    answerSqlRequest(request({ action: 'schema' }), processes, (frame) => { frames.push(frame); });
+
+    expect(failure()).toBe(`No memory store "${STORE}".`);
+    expect(reply().result).toBeUndefined();
+    expect(existsSync(storeFile)).toBe(false);
+    expect(processes.storeFor('r1')).toBeUndefined();
+    expect(processes.states()[0]?.store).toBeUndefined();
+    expect(frames.at(-1)).toEqual({ type: 'session-state-result', processes: processes.states() });
   });
 
   it('refuses a console statement that attaches another database before that file exists', () => {

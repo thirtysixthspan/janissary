@@ -5,7 +5,7 @@ import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { messageBus } from '../bus.js';
 
 import type { ScreenCapture } from '../harness/screen.js';
-import { buildHarnessDetection, type HarnessDetection } from './serve-processes-detect.js';
+import { buildHarnessDetection } from './serve-processes-detect.js';
 import { normalizeSpawnFrame, spawnFrameState } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
@@ -13,42 +13,13 @@ import { withoutMcpEnvironment } from '../mcp/environment.js';
 import { spawnPipeProcess } from './serve-pipe-process.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import type { ProjectTokens } from '../project/tokens.js';
-import type { ClientFrame, RemoteProcessState, ServerFrame } from './protocol-frames.js';
+import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
+import type { BrowserHandle, Entry, McpResultFrame, ProcessResources, SpawnFrame } from './serve-processes-types.js';
 import { disposeProcessResources } from './serve-processes-dispose.js';
 import { releaseSqlStore } from './serve-sql.js';
 import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
 import { processShellCwd } from './serve-processes-cwd.js';
-
-// The remote server's process table. Every remote harness tab, every remote tab's persistent
-// shell, every PTY takeover, and every inline terminal card is one entry here — there is no second
-// frame family, so there is no second table either.
-//
-// `pty` mode runs the program in a pseudo-terminal, exactly as the local server does. `pipe` mode
-// runs a shell tab's persistent shell with plain pipes: that shell's protocol is sentinel-delimited
-// text, and a tty's echo would feed each written command straight back into the reader's buffer and
-// match the sentinel before the command had run.
-//
-// The spawn frame is kept beside the kill so the table can describe itself. An attaching janissary
-// knows what it once started but not what survived, and only this side does — so `states()` reads
-// the entries that are still here, which is the same fact `kill` and `finish` maintain rather than a
-// second record that could disagree with them.
-type ProcessResources = {
-  kill: () => void;
-  writer: (data: string) => void;
-  resizer?: (cols: number, rows: number) => void;
-  detection?: HarnessDetection;
-  browser?: BrowserHandle;
-};
-type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
-type Entry = ProcessResources & { frame: SpawnFrame; store?: string };
-
-// The e2e browser a `-b` spawn started on this host, if any. Closing it stops the guard, kills the
-// confined Chromium, and removes the browser's scratch workspace — so a harness that exits on its
-// own leaves nothing running, exactly as a killed one does.
-type BrowserHandle = { close: () => void } | undefined;
-
-type McpResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
 
 export class RemoteProcesses {
   private entries = new Map<string, Entry>();
@@ -113,6 +84,14 @@ export class RemoteProcesses {
   }
 
   storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
+
+  clearStore(id: string): void {
+    const entry = this.entries.get(id);
+    if (entry?.store === undefined) return;
+    delete entry.store;
+    releaseSqlStore(id);
+    this.send({ type: 'session-state-result', processes: this.states() });
+  }
 
   input(id: string, data: string): void {
     if (this.pending.input(id, data)) return;

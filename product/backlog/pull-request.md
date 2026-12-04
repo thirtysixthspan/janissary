@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a remote store file that disappears after readiness by refusing the open instead of creating an empty database.
-
-Existing Issue: The far-side SQL engine validates the process's retained store id but never checks that the store file still exists, so `new DatabaseSync(memoryStorePath(store))` recreates an empty file and answers requests against it while the harness icon still reports a ready store. Severity: 6/10
-
-Existing Risk: 6/10 - A person edits a record in what looks like the harness's live store, the edit is written to a brand-new empty database, and the harness's own memory tool sees none of it, so the work is silently lost and the readiness indicator stays green.
-
-Proposal Risk: 2/10 - An open attempt against a deleted store then returns the exact refusal and clears readiness, while a store that still exists keeps its current live read and write path, so the only remaining hazard is a concurrent deletion during an open, which the ordinary SQLite lock already bounds.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2308 "refuse a remote memory open when the store file has disappeared". In `src/remote/serve-sql.ts`, check `existsSync(memoryStorePath(store))` before calling `storeFor`, and on a missing file answer with `sql-reply` error `No memory store "<store>".` and clear the process's retained store so it is no longer reported ready. Add a small store-clearing method on `src/remote/serve-processes.ts` and publish the updated process state through the existing `session-state-result` frame in `src/remote/entry-factory.ts`, so `restoreReadiness` in `src/remote/memory-tabs.ts` returns the harness icon to absent on the near side without a new frame type or protocol bump. Add a case to `src/remote/serve-sql.test.ts` that deletes the store file after launch and asserts the refusal, that no database file is recreated, and that the process state no longer carries the store; keep the existing authorizer, process-reuse, and handle-release cases passing untouched.
-
-
 * Apply the plan's path-withholding transform at the plugin publication boundary as well as the decode boundary.
 
 Existing Issue: `src/plugins/topic-actions.ts` publishes a remote reply straight to the databases topic without calling `withholdRemotePaths`, so the second boundary the plan and description promise is missing and the test that claims to check it never puts a peer path in the reply. Severity: 7/10

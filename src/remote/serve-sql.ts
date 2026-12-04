@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { errorText } from '../error-text.js';
 import { DatabaseBrowser } from '../database/browser.js';
@@ -66,6 +67,11 @@ function answer(
   if (state === undefined || store === undefined || state.harness === undefined || state.memory !== true
     || !isMemoryStoreId(store)) {
     emit(refusal);
+    return;
+  }
+  if (!existsSync(memoryStorePath(store))) {
+    emit({ type: 'sql-reply', id: frame.id, request: frame.request, error: `No memory store "${store}".` });
+    processes?.clearStore(frame.id);
     return;
   }
   try {
