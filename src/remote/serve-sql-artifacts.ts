@@ -10,19 +10,49 @@ import {
   type RemoteSqlArtifactRequestFrame,
 } from './sql-frames.js';
 
+export const SQL_ARTIFACT_TIMEOUT_MS = 15_000;
+
 type Emit = (frame: ServerFrame) => void;
 type Transfer = {
+  id: string;
   path: string;
   name: string;
   kind: RemoteSqlArtifactKind;
   pendingAck: number | undefined;
   ack: (() => void) | undefined;
   stream: ReadStream | undefined;
+  timer: ReturnType<typeof setTimeout> | undefined;
 };
 
 const transfers = new Map<string, Transfer>();
 
 function key(process: string, request: string): string { return `${process}\u{0}${request}`; }
+
+function remove(transfer: Transfer): void {
+  if (transfers.get(transfer.id) === transfer) transfers.delete(transfer.id);
+}
+
+function cancel(transfer: Transfer): void {
+  if (transfer.timer !== undefined) {
+    clearTimeout(transfer.timer);
+    transfer.timer = undefined;
+  }
+  const resume = transfer.ack;
+  transfer.ack = undefined;
+  resume?.();
+  transfer.stream?.destroy();
+}
+
+function expire(transfer: Transfer): void {
+  remove(transfer);
+  cancel(transfer);
+}
+
+function rearm(transfer: Transfer): void {
+  if (transfer.timer !== undefined) clearTimeout(transfer.timer);
+  transfer.timer = setTimeout(() => expire(transfer), SQL_ARTIFACT_TIMEOUT_MS);
+  transfer.timer.unref?.();
+}
 
 function artifactOf(result: DatabaseResultView): { path: string; name: string; kind: RemoteSqlArtifactKind } | undefined {
   if (result.kind === 'export' && !result.error && result.path) {
@@ -38,7 +68,10 @@ function artifactOf(result: DatabaseResultView): { path: string; name: string; k
 export function emitSqlResult(process: string, result: DatabaseResultView, emit: Emit): void {
   const artifact = artifactOf(result);
   if (artifact) {
-    transfers.set(key(process, result.requestId), { ...artifact, pendingAck: undefined, ack: undefined, stream: undefined });
+    const id = key(process, result.requestId);
+    const transfer: Transfer = { id, ...artifact, pendingAck: undefined, ack: undefined, stream: undefined, timer: undefined };
+    rearm(transfer);
+    transfers.set(id, transfer);
   }
   emit({ type: 'sql-reply', id: process, request: result.requestId, result: withholdRemotePaths(result) });
 }
@@ -54,10 +87,11 @@ export async function startSqlArtifact(frame: RemoteSqlArtifactRequestFrame, emi
   const transfer = transfers.get(id);
   if (transfer === undefined || transfer.kind !== frame.kind) return;
   let size: number;
-  try { size = statSync(transfer.path).size; } catch { transfers.delete(id); return; }
+  try { size = statSync(transfer.path).size; } catch { remove(transfer); cancel(transfer); return; }
   const total = Math.max(1, Math.ceil(size / SQL_ARTIFACT_CHUNK_BYTES));
   const stream = createReadStream(transfer.path, { highWaterMark: SQL_ARTIFACT_CHUNK_BYTES });
   transfer.stream = stream;
+  rearm(transfer);
   let index = 0;
   try {
     for await (const data of stream) {
@@ -77,9 +111,8 @@ export async function startSqlArtifact(frame: RemoteSqlArtifactRequestFrame, emi
   } catch {
     return;
   } finally {
-    transfer.ack = undefined;
-    stream.destroy();
-    transfers.delete(id);
+    remove(transfer);
+    cancel(transfer);
   }
 }
 
@@ -90,15 +123,13 @@ export function ackSqlArtifact(frame: RemoteSqlArtifactAckFrame): void {
   const resume = transfer.ack;
   transfer.ack = undefined;
   resume?.();
+  rearm(transfer);
 }
 
 export function cancelSqlArtifacts(process?: string): void {
   for (const [id, transfer] of transfers) {
     if (process !== undefined && id.slice(0, id.indexOf('\u{0}')) !== process) continue;
-    const resume = transfer.ack;
-    transfer.ack = undefined;
-    resume?.();
-    transfer.stream?.destroy();
-    transfers.delete(id);
+    remove(transfer);
+    cancel(transfer);
   }
 }

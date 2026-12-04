@@ -16,6 +16,7 @@ import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import { disposeProcessResources } from './serve-processes-dispose.js';
 import { releaseSqlStore } from './serve-sql.js';
+import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
 import { processShellCwd } from './serve-processes-cwd.js';
 
@@ -254,6 +255,7 @@ export class RemoteProcesses {
   private finish(id: string, exitCode: number): void {
     const entry = this.entries.get(id);
     this.entries.delete(id);
+    cancelSqlArtifacts(id);
     if (entry !== undefined) disposeProcessResources(entry);
     this.send({ type: 'exit', id, exitCode });
   }

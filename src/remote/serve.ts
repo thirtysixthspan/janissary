@@ -241,6 +241,7 @@ export class RemoteServer {
   // it exits instead — the peer it was relaying to keeps waiting, untouched. So does one whose root
   // was never settled: there is no peer to park, only a pending offer or clone to cancel.
   detach(): void {
+    cancelSqlArtifacts();
     if (this.relay || this.root === undefined) { this.shutdown(0); return; }
     this.buffer = '';
     this.provisioned?.acp.detachRuns();

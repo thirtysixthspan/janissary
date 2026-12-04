@@ -3,11 +3,15 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ServerFrame } from './protocol-frames.js';
-import { ackSqlArtifact, emitSqlResult, startSqlArtifact } from './serve-sql-artifacts.js';
-import { SQL_ARTIFACT_CHUNK_BYTES } from './sql-frames.js';
+import {
+  ackSqlArtifact, cancelSqlArtifacts, emitSqlResult, SQL_ARTIFACT_TIMEOUT_MS, startSqlArtifact,
+} from './serve-sql-artifacts.js';
+import { SQL_ARTIFACT_CHUNK_BYTES, type RemoteSqlArtifactRequestFrame } from './sql-frames.js';
 
 let dir = '';
 afterEach(() => {
+  cancelSqlArtifacts();
+  vi.useRealTimers();
   if (dir) rmSync(dir, { recursive: true, force: true });
   dir = '';
 });
@@ -77,5 +81,94 @@ describe('far-side SQL artifact serving', () => {
       request: 'q2', kind: 'csv', name: 'result.txt',
     }, emit);
     await vi.waitFor(() => expect(chunks(frames)).toHaveLength(0));
+  });
+
+  it('expires an unacknowledged transfer and leaves nothing to restart', async () => {
+    vi.useFakeTimers();
+    const contents = 'x'.repeat(SQL_ARTIFACT_CHUNK_BYTES + 1);
+    const { file, frames, emit } = fixture('orders.csv', contents);
+    emitSqlResult('r1', {
+      kind: 'export', requestId: 'q1', database: 'memory',
+      path: file, name: 'orders.csv', size: '64 kB', rows: 1,
+    }, emit);
+    const request: RemoteSqlArtifactRequestFrame = {
+      type: 'sql-artifact-request', session: 'session-1', id: 'r1',
+      request: 'q1', kind: 'csv', name: 'orders.csv',
+    };
+    const started = startSqlArtifact(request, emit);
+
+    await vi.waitFor(() => expect(chunks(frames)).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(SQL_ARTIFACT_TIMEOUT_MS);
+    await started;
+    expect(chunks(frames)).toHaveLength(1);
+
+    await startSqlArtifact(request, emit);
+    expect(chunks(frames)).toHaveLength(1);
+  });
+
+  it('stops offering a cached artifact after fifteen seconds without a request', async () => {
+    vi.useFakeTimers();
+    const { file, frames, emit } = fixture('orders.csv', 'payload');
+    emitSqlResult('r1', {
+      kind: 'export', requestId: 'q1', database: 'memory',
+      path: file, name: 'orders.csv', size: '7 B', rows: 1,
+    }, emit);
+
+    await vi.advanceTimersByTimeAsync(SQL_ARTIFACT_TIMEOUT_MS);
+    await startSqlArtifact({
+      type: 'sql-artifact-request', session: 'session-1', id: 'r1',
+      request: 'q1', kind: 'csv', name: 'orders.csv',
+    }, emit);
+    expect(chunks(frames)).toHaveLength(0);
+  });
+
+  it('restarts the inactivity window on every accepted acknowledgement', async () => {
+    vi.useFakeTimers();
+    const contents = 'x'.repeat(SQL_ARTIFACT_CHUNK_BYTES * 2 + 32);
+    const { file, frames, emit } = fixture('orders.csv', contents);
+    emitSqlResult('r1', {
+      kind: 'export', requestId: 'q1', database: 'memory',
+      path: file, name: 'orders.csv', size: '128 kB', rows: 1,
+    }, emit);
+    const started = startSqlArtifact({
+      type: 'sql-artifact-request', session: 'session-1', id: 'r1',
+      request: 'q1', kind: 'csv', name: 'orders.csv',
+    }, emit);
+
+    await vi.waitFor(() => expect(chunks(frames)).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(14_000);
+    ackSqlArtifact({ type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: 'q1', index: 0 });
+    await vi.waitFor(() => expect(chunks(frames)).toHaveLength(2));
+    await vi.advanceTimersByTimeAsync(14_000);
+    ackSqlArtifact({ type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: 'q1', index: 1 });
+    await vi.waitFor(() => expect(chunks(frames)).toHaveLength(3));
+    ackSqlArtifact({ type: 'sql-artifact-ack', session: 'session-1', id: 'r1', request: 'q1', index: 2 });
+    await started;
+    expect(chunks(frames).map((frame) => frame.index)).toEqual([0, 1, 2]);
+  });
+
+  it('cancels a cached artifact for one process and leaves the other process its own', async () => {
+    const { file, frames, emit } = fixture('orders.csv', 'payload');
+    const result = {
+      kind: 'export', requestId: 'q1', database: 'memory',
+      path: file, name: 'orders.csv', size: '7 B', rows: 1,
+    } as const;
+    emitSqlResult('r1', result, emit);
+    emitSqlResult('r2', result, emit);
+
+    cancelSqlArtifacts('r1');
+    await startSqlArtifact({
+      type: 'sql-artifact-request', session: 'session-1', id: 'r1',
+      request: 'q1', kind: 'csv', name: 'orders.csv',
+    }, emit);
+    expect(chunks(frames)).toHaveLength(0);
+
+    const other = startSqlArtifact({
+      type: 'sql-artifact-request', session: 'session-1', id: 'r2',
+      request: 'q1', kind: 'csv', name: 'orders.csv',
+    }, emit);
+    await vi.waitFor(() => expect(chunks(frames)).toHaveLength(1));
+    ackSqlArtifact({ type: 'sql-artifact-ack', session: 'session-1', id: 'r2', request: 'q1', index: 0 });
+    await other;
   });
 });
