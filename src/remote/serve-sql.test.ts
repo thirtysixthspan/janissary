@@ -1,4 +1,5 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,12 +9,13 @@ import { withMemoryStore } from '../memory/with-store.js';
 import { spawnPty } from '../pty.js';
 import type { ServerFrame } from './protocol-frames.js';
 import { RemoteProcesses } from './serve-processes.js';
-import { answerSqlRequest, releaseSqlStore } from './serve-sql.js';
+import { answerSqlRequest, releaseAllSqlStores, releaseSqlStore, settleSqlRequests } from './serve-sql.js';
 import type { RemoteSqlOperation } from './sql-frames.js';
 
 vi.mock('../pty.js');
 
 const STORE = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+const NEXT_STORE = 'e17f4b6a-2c3d-4e5f-8a9b-0c1d2e3f4a5b';
 
 const farSide = vi.hoisted(() => ({ launch: vi.fn() }));
 vi.mock('./serve-mcp.js', () => ({
@@ -133,5 +135,56 @@ describe('far-side SQL against a memory store', () => {
   it('refuses extension loading through the console', () => {
     answerSqlRequest(request({ action: 'run', sql: "SELECT load_extension('/tmp/anything')", returnsRows: false }), processes, (frame) => { frames.push(frame); });
     expect(failure()).toBeDefined();
+  });
+
+  it('releases the handle on exit and opens a fresh store when the process id is reused', async () => {
+    withMemoryStore(NEXT_STORE, true, (handle) => {
+      handle.database.prepare(`INSERT INTO records (title, content, refs, refs_text, identifiers, created, updated)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run('second', 'from the second harness', '[]', 'from the second harness', '[]', 'today', 'today');
+    });
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
+    try {
+      answerSqlRequest(request({ action: 'query', query: QUERY }), processes, (frame) => { frames.push(frame); });
+      expect(failure()).toBeUndefined();
+      close.mockClear();
+
+      const onExit = vi.mocked(spawnPty).mock.calls[0]?.[3] as { onExit: (id: string, code: number) => void };
+      onExit.onExit('pty1', 0);
+      expect(close).toHaveBeenCalledTimes(1);
+      expect(processes.states()).toEqual([]);
+
+      answerSqlRequest(request({ action: 'schema' }, 'r1', 'q2'), processes, (frame) => { frames.push(frame); });
+      expect(failure('q2')).toMatch(/No live memory store/u);
+      expect(close).toHaveBeenCalledTimes(1);
+
+      farSide.launch.mockResolvedValue({ url: 'http://127.0.0.1:1/mcp', token: 'token', memory: NEXT_STORE });
+      await processes.spawn({
+        type: 'spawn', id: 'r1', program: 'opencode', command: 'opencode', mode: 'pty',
+        harness: 'opencode', mcp: true, memory: true, cols: 80, rows: 24,
+      });
+      answerSqlRequest(request({ action: 'query', query: QUERY }, 'r1', 'q3'), processes, (frame) => { frames.push(frame); });
+      expect(failure('q3')).toBeUndefined();
+      const grid = reply('q3').result as Extract<DatabaseResultView, { kind: 'query' }>;
+      const content = grid.grid.columns.indexOf('content');
+      expect(grid.grid.rows[0]?.cells[content]?.text).toBe('from the second harness');
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally { close.mockRestore(); }
+  });
+
+  it('settles an answering request before releasing its store', async () => {
+    const close = vi.spyOn(DatabaseSync.prototype, 'close');
+    try {
+      let settling: Promise<void> | undefined;
+      answerSqlRequest(request({ action: 'schema' }), processes, (frame) => {
+        frames.push(frame);
+        settling ??= settleSqlRequests();
+      });
+      expect(settling).toBeDefined();
+      expect(close).not.toHaveBeenCalled();
+
+      await settling;
+      releaseAllSqlStores();
+      expect(close).toHaveBeenCalledTimes(1);
+    } finally { close.mockRestore(); }
   });
 });

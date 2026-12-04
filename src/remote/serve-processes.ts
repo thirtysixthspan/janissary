@@ -15,6 +15,8 @@ import { spawnPipeProcess } from './serve-pipe-process.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, RemoteProcessState, ServerFrame } from './protocol-frames.js';
+import { disposeProcessResources } from './serve-processes-dispose.js';
+import { releaseSqlStore } from './serve-sql.js';
 
 // The remote server's process table. Every remote harness tab, every remote tab's persistent
 // shell, every PTY takeover, and every inline terminal card is one entry here — there is no second
@@ -121,6 +123,7 @@ export class RemoteProcesses {
   kill(id: string): void {
     if (this.pending.cancel(id)) return;
     this.entries.get(id)?.kill();
+    releaseSqlStore(id);
   }
 
   // The latest screen capture for a harness process's detection pipeline, or undefined when it has
@@ -153,7 +156,7 @@ export class RemoteProcesses {
     this.pending.cancelAll();
     for (const entry of this.entries.values()) {
       entry.kill();
-      this.disposeResources(entry);
+      disposeProcessResources(entry);
     }
     this.entries.clear();
     this.mcp?.dispose();
@@ -248,17 +251,10 @@ export class RemoteProcesses {
     return containedAbsolute(this.workspaceDir, cwd) ? cwd : this.workspaceDir;
   }
 
-  private disposeResources(entry: Entry): void {
-    entry.detection?.dispose();
-    entry.detection = undefined;
-    entry.browser?.close();
-    entry.browser = undefined;
-  }
-
   private finish(id: string, exitCode: number): void {
     const entry = this.entries.get(id);
     this.entries.delete(id);
-    if (entry !== undefined) this.disposeResources(entry);
+    if (entry !== undefined) disposeProcessResources(entry);
     this.send({ type: 'exit', id, exitCode });
   }
 }

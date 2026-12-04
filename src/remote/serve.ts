@@ -12,7 +12,8 @@ import { answerCaptureRequest } from './serve-detach-query.js';
 import { RemoteTranscriptFollow } from './serve-transcript.js';
 import { dispatchAcpFrame } from './serve-acp-frames.js';
 import { writeFrame } from './serve-write.js';
-import { answerSqlRequest } from './serve-sql.js';
+import { answerSqlRequest, settleSqlRequests } from './serve-sql.js';
+import { finishShutdown } from './serve-shutdown.js';
 
 // `janus remote-serve [<project-dir>]`: the far end of a remote janissary session. It runs attached
 // inside an ordinary ssh session, takes no instance lock, starts no HTTP server, opens no window,
@@ -83,25 +84,24 @@ export class RemoteServer {
   shutdown(code: number): Promise<void> {
     if (this.stopping) return Promise.resolve();
     this.stopping = true;
+    const settled = settleSqlRequests();
     this.offer?.cancel();
     this.peer?.dispose();
     this.relay?.destroy();
     this.transcripts.dispose();
     this.provisioned?.files.dispose();
     this.provisioned?.processes.killAll();
-    const finish = (released: boolean) => {
-      if (released) this.workspaces?.removeAll();
-      this.exit(code);
-    };
+    const finish = (released: boolean) => finishShutdown(code, released, this.workspaces, this.exit);
     // Before the clone goes, so it is never removed out from under a live agent. Drain pending run
     // clones through the same owner, then await both before the guarded removeAll.
     const drained = this.provisioned?.runClones.stop();
     const disposed = this.provisioned?.acp.dispose() ?? true;
-    if (typeof disposed === 'boolean' && drained === undefined) {
+    if (settled === undefined && typeof disposed === 'boolean' && drained === undefined) {
       finish(disposed);
       return Promise.resolve();
     }
     return (async () => {
+      await settled;
       const released = await disposed;
       await drained;
       finish(released);
@@ -138,7 +138,7 @@ export class RemoteServer {
     case 'resume-ack': { this.provisioned?.processes.resumeDelivered(frame.id); return; }
     case 'mcp-result': { this.provisioned?.processes.mcpResult(frame); return; }
     case 'capture-request': { answerCaptureRequest(frame, this.provisioned?.processes, this.lookupRoot(frame.origin), (f) => this.emit(f)); return; }
-    case 'sql-request': { answerSqlRequest(frame, this.provisioned?.processes, (f) => this.emit(f)); return; }
+    case 'sql-request': { answerSqlRequest(frame, this.provisioned?.processes, (f) => this.emit(f), !this.stopping); return; }
     case 'filesystem-open': {
       if (!this.provisioned) { this.refuse('No remote workspace has been provisioned.'); return; }
       this.provisioned.files.open(frame.session);

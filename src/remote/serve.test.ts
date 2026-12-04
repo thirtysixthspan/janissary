@@ -19,6 +19,7 @@ import type { PromptHandlers } from '../acp/types.js';
 import { DetachedPeer, relayPeer, REMOTE_DETACH_TIMEOUT_MS } from './serve-detach.js';
 import { provisionRemoteWorkspace, type ProvisionedWorkspace } from './serve-provision.js';
 import type * as ProvisionModule from './serve-provision.js';
+import type * as ServeSqlModule from './serve-sql.js';
 import { randomUUID } from 'node:crypto';
 import type * as Crypto from 'node:crypto';
 import { createConnection, createServer } from 'node:net';
@@ -47,6 +48,12 @@ const acpMock = vi.hoisted(() => ({
   cancel: vi.fn(),
   killedBeforeCloneRemoved: false,
 }));
+
+const sqlShutdownMock = vi.hoisted(() => ({ releaseAll: vi.fn() }));
+vi.mock('./serve-sql.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof ServeSqlModule>();
+  return { ...actual, releaseAllSqlStores: sqlShutdownMock.releaseAll };
+});
 vi.mock('../acp/index.js', () => ({
   connectAcp: vi.fn((options: { cwd: string; workspaceDir?: string }) => {
     acpMock.options.push(options);
@@ -194,6 +201,15 @@ describe('RemoteServer', () => {
     expect(kill).toHaveBeenCalled(); expect(exit).toHaveBeenCalledWith(0);
     expect(existsSync(ready.dir)).toBe(false);
   });
+
+  it('releases every open SQL store before exiting on shutdown', () => {
+    const { server, exit } = makeServer();
+
+    server.receive(`${encodeFrame({ type: 'shutdown' })}\n`);
+
+    expect(sqlShutdownMock.releaseAll).toHaveBeenCalledTimes(1);
+    expect(sqlShutdownMock.releaseAll.mock.invocationCallOrder[0]).toBeLessThan(exit.mock.invocationCallOrder[0] ?? Infinity);
+  });
   beforeEach(() => {
     vi.mocked(spawnPty).mockReset().mockReturnValue({
       id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
@@ -205,6 +221,7 @@ describe('RemoteServer', () => {
     acpMock.cancel.mockReset().mockResolvedValue(undefined);
     acpMock.killedBeforeCloneRemoved = false;
     provisionSpy.workspaces.length = 0;
+    sqlShutdownMock.releaseAll.mockClear();
   });
 
   it('clones the root\'s origin on a provision request and answers workspace-ready', async () => {
