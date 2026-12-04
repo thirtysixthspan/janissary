@@ -75,7 +75,8 @@
 | `layout split` | `layout split <percent>` sets the left pane's share of the center area |
 | `layout window` | `layout window <width> <height>` sets the application window size |
 | `mcp` | Print the local MCP server's state as a key/value block, never the token |
-| `memory` | Run a memory store action: `memory <record\|search\|get\|update\|remove\|list\|open>`; a bare `memory` prints the usage |
+| `memory` | Run a memory store action: `memory <record\|search\|export\|get\|update\|remove\|list\|open>`; a bare `memory` prints the usage |
+| `memory export` | `memory export <memory-id> [[--] "<query>"]` prints complete records as compact JSON |
 | `memory get` | `memory get <memory-id> <n>` prints one record as JSON |
 | `memory list` | Print the local memory stores, newest first, as `<created date and time>  <uuid>` |
 | `memory open` | `memory open <memory-id>` opens a store file in the SQL browser |

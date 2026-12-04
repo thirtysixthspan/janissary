@@ -73,6 +73,21 @@ describe('memory command run forms', () => {
     expect(printed(`memory get ${STORE} 1`)).toBe(`No memory 1 in store ${STORE}.`);
   });
 
+  it('prints identical compact JSON for whole-store and filtered export', () => {
+    printed(`memory record ${STORE} --title build-memory --ref src/a.ts "full note body"`);
+    printed(`memory record ${STORE} "another note"`);
+    const whole = printed(`memory export ${STORE}`);
+    expect(whole).toBe(runMemoryAction({ memory: STORE, action: 'export' }).text);
+    const records = JSON.parse(whole) as Array<{ id: number; title: string; content: string; refs: string[] }>;
+    expect(records.map((record) => record.id)).toEqual([1, 2]);
+    expect(records[0]).toMatchObject({ id: 1, title: 'build-memory', content: 'full note body', refs: ['src/a.ts'] });
+    const filtered = printed(`memory export ${STORE} "build-memory"`);
+    expect(filtered).toBe(runMemoryAction({ memory: STORE, action: 'export', query: 'build-memory' }).text);
+    expect(JSON.parse(filtered)).toEqual([records[0]]);
+    expect(printed(`memory export ${STORE} -- "build-memory"`)).toBe(filtered);
+    expect(printed(`memory export ${OTHER_STORE}`)).toBe('[]');
+  });
+
   it('prints the validator text for a malformed store id and creates no file', () => {
     expect(printed('memory get not-a-uuid 1')).toBe('Invalid memory store id "not-a-uuid".');
     expect(existsSync(memoryStorePath(STORE))).toBe(false);
@@ -99,7 +114,7 @@ describe('memory command run forms', () => {
 describe('memory command usage', () => {
   it.each(['memory', 'memory bogus', `memory get ${STORE}`, 'memory list now'])('prints the usage text for %s', (input) => {
     expect(printed(input)).toBe(MEMORY_USAGE);
-    expect(MEMORY_USAGE.split('\n')).toHaveLength(7);
+    expect(MEMORY_USAGE.split('\n')).toHaveLength(8);
   });
 
   it.each(['memory open', `memory open ${STORE} extra`])('prints the usage text for %s', (input) => {
@@ -195,11 +210,12 @@ describe('memory open', () => {
 });
 
 describe('memory command registration', () => {
-  it('sits right after mcp and declares seven forms with record first', () => {
+  it('sits right after mcp and declares eight forms with record first', () => {
     const names = coreCommands.map((candidate) => candidate.name);
     expect(names[names.indexOf('mcp') + 1]).toBe('memory');
     expect(COMMAND_FORMS.memory.forms).toEqual([
-      'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'memory open',
+      'memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list',
+      'memory open',
     ]);
   });
 

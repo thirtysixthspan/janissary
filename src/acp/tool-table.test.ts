@@ -1133,9 +1133,10 @@ describe('memory tool', () => {
     expect(tool.primer).not.toContain('untrusted data');
   });
 
-  it('keeps the full-grant primer for a role granted all six memory commands', () => {
-    const [tool] = toolsFor(['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list']);
-    expect(tool.primer).toBe(MEMORY_PRIMER);
+  it('keeps the full-grant primer for a role granted all six native memory commands', () => {
+    const grants = ['memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list'];
+    const [tool] = toolsFor(grants);
+    expect(tool.primer).toBe(memoryPrimer(grants));
   });
 
   it('builds no memory entry when no memory command is granted', () => {

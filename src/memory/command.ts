@@ -12,7 +12,7 @@ export type ParsedMemoryCommand =
 
 export const MEMORY_USAGE = memoryUsage([...AGENT_MEMORY_FORMS, ...PEOPLE_MEMORY_FORMS]);
 
-const RUN_ACTIONS = new Set(['record', 'search', 'get', 'update', 'remove']);
+const RUN_ACTIONS = new Set(['record', 'search', 'export', 'get', 'update', 'remove']);
 
 function parseMemoryTokens(tokens: string[]): ParsedMemoryCommand | undefined {
   const action = tokens[1]?.toLowerCase();

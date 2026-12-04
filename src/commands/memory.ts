@@ -25,6 +25,7 @@ export const command: Command = {
   samples: [
     'memory record <memory-id> "content"',
     'memory search <memory-id> "query"',
+    'memory export <memory-id> "build-memory"',
     'memory get <memory-id> 1',
     'memory update <memory-id> 1 --title title',
     'memory remove <memory-id> 1',

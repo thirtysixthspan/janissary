@@ -1,6 +1,7 @@
 export type MemoryRunArgs =
   | { memory: string; action: 'record'; content: string; title?: string; refs?: string[] }
   | { memory: string; action: 'search'; query: string; limit?: number }
+  | { memory: string; action: 'export'; query?: string }
   | { memory: string; action: 'get' | 'remove'; id: number }
   | { memory: string; action: 'update'; id: number; title?: string; content?: string; refs?: string[] };
 
@@ -13,6 +14,7 @@ type Read = { positionals: string[]; values: Map<string, string>; refs: string[]
 const OPTIONS: Record<MemoryFormAction, readonly string[]> = {
   record: ['--title', '--ref'],
   search: ['--limit'],
+  export: [],
   get: [],
   update: ['--title', '--content', '--ref', '--no-refs'],
   remove: [],
@@ -22,13 +24,14 @@ const OPTIONS: Record<MemoryFormAction, readonly string[]> = {
 const POSITIONALS: Record<MemoryFormAction, number> = {
   record: 1,
   search: 1,
+  export: 1,
   get: 1,
   update: 1,
   remove: 1,
   open: 0,
 };
 
-const LITERAL_TAIL: ReadonlySet<MemoryFormAction> = new Set(['record', 'search']);
+const LITERAL_TAIL: ReadonlySet<MemoryFormAction> = new Set(['record', 'search', 'export']);
 
 const TERMINATOR = '--';
 const NO_REFS = '--no-refs';
@@ -109,6 +112,10 @@ function buildSearch(memory: string, read: Read, query: string): MemoryRunArgs {
   return { memory, action: 'search', query, ...given };
 }
 
+function buildExport(memory: string, query: string | undefined): MemoryRunArgs {
+  return query === undefined ? { memory, action: 'export' } : { memory, action: 'export', query };
+}
+
 function buildUpdate(memory: string, read: Read, id: number): MemoryRunArgs {
   return {
     memory,
@@ -121,6 +128,7 @@ function buildUpdate(memory: string, read: Read, id: number): MemoryRunArgs {
 }
 
 function buildRun(action: MemoryFormAction, memory: string, read: Read): MemoryRunArgs | undefined {
+  if (action === 'export') return buildExport(memory, read.positionals[0]);
   const [first] = read.positionals;
   if (first === undefined) return undefined;
   if (action === 'record') return buildRecord(memory, read, first);
@@ -135,7 +143,8 @@ function readForm(action: MemoryFormAction, tokens: string[]): { memory: string;
   const [memory, ...rest] = tokens;
   if (memory === undefined) return undefined;
   const read = readOptions(rest, { allowed: OPTIONS[action], literalTail: LITERAL_TAIL.has(action) });
-  if (!read || read.positionals.length !== POSITIONALS[action]) return undefined;
+  const count = read?.positionals.length;
+  if (!read || (count !== POSITIONALS[action] && !(action === 'export' && count === 0))) return undefined;
   return { memory, read };
 }
 

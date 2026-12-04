@@ -89,7 +89,8 @@ describe('application command inventory', () => {
   it('keeps the builtin memory row without a native tool and gives memory open no native row', () => {
     const memory = rows.find((row) => row.kind === 'builtin' && row.name === 'memory');
     expect(memory?.forms).toEqual([
-      'memory record', 'memory search', 'memory get', 'memory update', 'memory remove', 'memory list', 'memory open',
+      'memory record', 'memory search', 'memory export', 'memory get', 'memory update', 'memory remove', 'memory list',
+      'memory open',
     ]);
     expect(memory?.parent).toBeUndefined();
     expect(memory?.nativeTool).toBeUndefined();
