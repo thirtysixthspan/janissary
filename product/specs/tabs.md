@@ -166,9 +166,10 @@ auto-resume is enabled on a harness tab (see Auto-resume after a usage limit in 
 launched with the e2e browser, which is every harness tab not launched with `--no-browser` (harness
 tabs only — see End-to-end browser in `harness.md`), **MCP server** (a server icon), shown for a harness
 tab launched with MCP config (harness tabs only), **Memory** (a brain icon), shown for a harness tab
-launched with memory and lit for the tab's whole life, and **recording** (a film icon), shown on every
-tab kind whose session is recorded — harness, ssh, and shell tabs, and no others (see
-`harness-recording.md` § The recording flag).
+launched with memory and lit for a ready local store or a harness with no retained local id, and
+**recording** (a film icon), shown on every tab kind whose session is recorded — harness, ssh, and
+shell tabs, and no others (see `harness-recording.md` § The recording flag). A fresh local store
+shows no lit Memory flag until its readiness is published.
 They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
 icon shows a tooltip naming it ("Workspaced", "Auto-permitting", "Auto-resume" or "Auto-resuming",
 "E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). More flags of the
@@ -221,9 +222,9 @@ not launched with MCP config shows no MCP flag at all.
 
 The memory flag has two states. A harness tab launched with memory shows the green brain with the
 "Memory" tooltip right after the MCP flag when its local store is ready, or from the moment it opens
-when the tab has no retained local id; it then stays for the tab's whole life. A local store whose
-file has not been created or has gone away is projected as absent, and the row shows no Memory icon
-until a memory action publishes the store's readiness. The ready state is projected as `memory` and
+when the tab has no retained local id. A local store whose file has not been created or has gone away
+is projected as absent, and the row shows no Memory icon until a memory action publishes the store's
+readiness. The ready state is projected as `memory` and
 the absent one as `memoryAbsent`; the store id is never on the wire. It is a picture, not a button,
 and no memory action changes the MCP flag. A tab not launched with memory shows no memory flag at all.
 A remote harness launch shows the flag from the moment the tab opens under the same conditions as a local launch, so it is absent after `--no-memory`, `--no-mcp`, `--offline`, or a launch made while the local server is not running. On a remote tab the flag reports the launch decision. The far host keeps the store, and the flag does not change when the link goes down.
