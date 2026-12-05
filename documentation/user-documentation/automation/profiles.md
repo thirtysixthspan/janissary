@@ -19,7 +19,7 @@ A mistyped command prints its usage line instead. `profile` on its own, or with 
 
 ## Picking a profile to launch
 
-Bare `profile launch`, with no name, opens a picker with a **Project** section followed by a **Janissary** section for the profiles bundled with the app. Each section lists its profiles alphabetically. A built-in profile you've overridden appears only under **Project**, and a section with nothing in it is left out. With no profiles at all, the picker shows `(no profiles)`. `↑`/`↓` move the selection and skip the section labels. `Enter` or a click fills the command line with `profile launch <name>` without submitting it, so you can review or edit it first. `Escape` closes the picker without picking anything.
+Bare `profile launch`, with no name, opens a picker with a **Project** section followed by a **Janissary** section for the profiles bundled with the app. Each section lists its profiles alphabetically. A built-in profile you've overridden with a regular project file appears only under **Project**; a same-named project symlink leaves the built-in row under **Janissary**. A section with nothing in it is left out. With no profiles at all, the picker shows `(no profiles)`. `↑`/`↓` move the selection and skip the section labels. `Enter` or a click fills the command line with `profile launch <name>` without submitting it, so you can review or edit it first. `Escape` closes the picker without picking anything.
 
 Opened from a shell's command bar, the selection replaces that shell's draft, including when the shell is docked. If the shell closes while the picker is open, selection does not put the command into another tab. Opened from a harness, selection sends the command directly to that harness.
 
@@ -31,7 +31,7 @@ The bundled ones are `debugging`, `default`, `features`, `planning`, and `produc
 
 <img class="agent-float left" src="/agents/dogan-south-east.png" alt="" />
 
-Your profiles live in the `profiles/` directory in your project: plain files meant to be committed and shared. Janissary doesn't create that directory for you, so add it yourself the first time. It sits outside the `.janissary/` state folder, and Janissary never clears it when it starts, so your profiles are still there on the next launch. Each profile is a runscript named after the profile, like `writing-code.rs`. Janissary also includes built-in profiles. If both sources use the same name, your project copy wins, so you can customize a built-in profile by adding a same-named file to your own `profiles/` directory.
+Your profiles live in the `profiles/` directory in your project: plain files meant to be committed and shared. Janissary doesn't create that directory for you, so add it yourself the first time. It sits outside the `.janissary/` state folder, and Janissary never clears it when it starts, so your profiles are still there on the next launch. Each profile is a runscript named after the profile, like `writing-code.rs`. Janissary also includes built-in profiles. If both sources use the same name, a regular project file wins: it hides the built-in row in `profile list` and the picker, so you can customize a built-in profile by adding a same-named file to your own `profiles/` directory.
 
 A runscript holds one command per line, and Janissary skips blank lines and lines that start with `#`. Profiles are separate from the personal runscripts in `.janissary/scripts/` that [`create script`](/user-documentation/command-bar/commands#edit-and-execute-runscripts) makes. In a Git project, Janissary excludes those locally. Your `profiles/` folder is yours to commit. A line is anything you could type into a command bar: a Janissary command such as `harness`, `edit`, `files`, or `layout`, or a shell command.
 
@@ -47,7 +47,7 @@ tab focus builder
 
 The lines run in the project's managed system shell, in order, and each command finishes before the next one starts. Nothing is printed when the profile starts. An empty `.rs` file, with no commands in it, queues nothing and prints nothing. A line's output goes to the system shell rather than the tab you launched from, and a failing line doesn't stop the lines after it.
 
-Only `.rs` files are profiles. Any other file in `profiles/` is ignored, so it never shows up in `profile list` or the picker. The same goes for folders, and for a `.rs` file that is really a symlink. Launching a symlinked profile by name still finds it, and it still takes the place of a built-in profile with that name, but Janissary refuses to read it and reports `Could not read runscript for profile "<name>".` rather than falling back to the built-in copy.
+Only `.rs` files are profiles. Any other file in `profiles/` is ignored, so it never shows up in `profile list` or the picker. The same goes for folders, and for a `.rs` entry that isn't a regular file, such as a symlink. That entry is unlisted and does not hide a same-named built-in, which stays in the list. Launching it by name still claims the name from your project, but Janissary refuses to read it and reports `Could not read runscript for profile "<name>".` rather than falling back to the built-in copy.
 
 ## Launching a profile again
 
