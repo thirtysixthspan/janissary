@@ -16,7 +16,7 @@ export function ToastStack({ client, notificationsVisible, top }: {
   const { toasts, hold, release } = useToasts(client, notificationsVisible);
   if (toasts.length === 0) return null;
   return (
-    <div className="toast-stack" style={{ top: top ?? 40 }}>
+    <div className="toast-stack" data-doc-shot="toast-stack" style={{ top: top ?? 40 }}>
       {toasts.map((toast) => (
         <button
           type="button"

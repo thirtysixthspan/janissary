@@ -4,8 +4,6 @@
 
 ## development
 
-* notifications (4/10) — Of 16 groups, 13 are correct, 1 missing in part, and 2 wrong by subfact: replace “six configured event toggles” with the seven actual toggles in `documentation/user-documentation/tab-types/notifications.md` per `src/notifications/config.ts`, and add `question-withdrawn` to the `warning.mp3` cue list per `src/notifications/alert-defaults.ts`. Missing are the ACP `notify` form in `documentation/user-documentation/advanced-agents/acp-agent.md` and `documentation/user-documentation/tab-types/roles.md`, record-file symlink refusal and legacy move, hover restoring a fading toast, held-shortcut once-per-press reporting, never-replayed missed entries, and lines `Web provider "<name>" disabled: <reason>.` and `All agent names are in use.`. Also fix the claim that bare `notify` leaves no output, since it prints `Usage: notify <message>.`.
-
 * open (6/10) — Of 15 groups, 14 are correct, 0 missing, and 1 wrong group with two verified wrong quoted messages: `documentation/user-documentation/tab-types/opening-files.md` claims `video page notes.txt` reports `video: https://example.com: not a video file` instead of `video: notes.txt: not a video file`, and claims `open notes.md:42` reports `No opener for ".md:42" files.` instead of the existence-first transcript message, both verified in `src/open/file-manager.ts` and its tests. `help/open.md` also needs the inline-only qualifier on the no-extension message because `open external Makefile` goes to the OS viewer. Fix the Errors and external-open wording in those two files, ground truth in `product/specs/open.md`.
 
 * pdf-tab (6/10) — Of 68 facts, 42 are correct, 25 missing, and 1 wrong: `documentation/user-documentation/tab-types/pdf-viewer.md` says only name, size, and location are seen before load, whereas the host Split action renders outside the loaded guard in `web/src/plugins/pdf/PdfTab.tsx`. The largest hole is Find eligibility, overlay geometry and keyboard capture, duplicate visual lines, retained progressive reading, scanned-document outcome, exact screen-reader counts, click-focus retention, reveal clamping, focus restoration, drawn-page marks, and simultaneous overlays. Expand `documentation/user-documentation/tab-types/pdf-viewer.md` in its Finding, Zoom, Lifecycle, and header paragraphs and correct the loading sentence, ground truth in `product/specs/pdf-tab.md`; `help/pdf.md` needs no correction.
@@ -88,6 +86,7 @@
 
 ## resolved
 
+* notifications — documented in documentation/user-documentation/tab-types/notifications.md, documentation/user-documentation/advanced-agents/acp-agent.md, documentation/user-documentation/tab-types/roles.md (removed 2026-12-05)
 * monitoring — documented in documentation/user-documentation/automation/monitoring.md, help/commands.md (removed 2026-12-05)
 * models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md, documentation/user-documentation/advanced-agents/tokens.md (removed 2026-12-05)
 * mcp-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-05)

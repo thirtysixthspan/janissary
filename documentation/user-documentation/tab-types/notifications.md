@@ -21,8 +21,8 @@ seeded from the queue.
 You don't have to open it first. A notification with no feed on screen appears as a **toast** in
 the window's upper-right corner instead: the tab it came from's colored dot, that tab's name, and
 the message, and nothing else. It is visible for about four seconds, then fading out over two,
-without opening or rearranging anything. Hovering a toast holds its clock; moving away resumes it
-with the time that was left. Clicking a toast makes the feed visible — docked into the right
+without opening or rearranging anything. Hovering a toast holds its clock and brings a fading one
+back to full visibility; moving away resumes it with the time that was left. Clicking a toast makes the feed visible — docked into the right
 sidebar if it doesn't exist yet, brought onto screen without changing which tab you're working in.
 Anything that brings the feed onto the screen empties that window's corner, so a click takes the
 rest of the toasts with it. A window that reloads or reconnects comes back with an empty corner:
@@ -92,7 +92,7 @@ The notifications file lists every notification type with its default. For examp
 
 A banner with `sound: "none"` plays no cue. A missing or invalid field uses that event's default.
 
-Each cue plays one of three bundled MP3 files. `success.mp3` is the default for `manual`, `plugin-note`, `models-refresh`, `connection-closed`, and `workspace-ready`. `warning.mp3` covers `question`, `harness-idle`, `auto-approve`, `auto-approve-no-workspace`, `auto-resume`, `schedule-late`, `layout`, the two remote-session events, `system-schedule-fire`, `tab`, the three launch events, and `remote-refused`. The remaining explicit types use `error.mp3`, and the five ambient types have no cue. Janissary writes the default cue for every type into `notifications.json`, so you can check or change any one there. The MP3 files live in the app bundle's `sounds/` folder. To use your own sounds, replace the files and rebuild and reinstall the web bundle.
+Each cue plays one of three bundled MP3 files. `success.mp3` is the default for `manual`, `plugin-note`, `models-refresh`, `connection-closed`, and `workspace-ready`. `warning.mp3` covers `question`, `question-withdrawn`, `harness-idle`, `auto-approve`, `auto-approve-no-workspace`, `auto-resume`, `schedule-late`, `layout`, the two remote-session events, `system-schedule-fire`, `tab`, the three launch events, and `remote-refused`. The remaining explicit types use `error.mp3`, and the five ambient types have no cue. Janissary writes the default cue for every type into `notifications.json`, so you can check or change any one there. The MP3 files live in the app bundle's `sounds/` folder. To use your own sounds, replace the files and rebuild and reinstall the web bundle.
 
 Every notification is also appended to `.janissary/logs/notifications.json`, one JSON line per
 notification, as a durable trail that outlives the run. This record file is separate from the
@@ -111,6 +111,11 @@ produced it, the `tab` it came from, and the `message` you saw, plus `openFile` 
 when the event carries somewhere to jump to. A write that fails — a read-only checkout, a full disk —
 is abandoned silently for the rest of the run. Delivery doesn't depend on it: the queue, the feed, toasts, banners, and bells all work as before. Nothing reports the failure, so a
 file that has stopped growing has no symptom to explain it.
+
+The record refuses symlinks at both the state directory and the record file, so recording and
+clearing can't follow a link to change another file. On an upgrade from a version that kept the
+trail at the state root, a recognizable record is moved into `.janissary/logs/` on the first
+launch. A file that isn't a record, including a link, is left as it is.
 
 ## Read and scroll the feed
 
@@ -152,7 +157,7 @@ Each toggle controls one kind of event:
 | `systemScheduleFire` | A system schedule fires, is missed, names a missing runscript, or the system shell cannot start |
 | `modelsRefresh` | A Models refresh finishes and reports provider results |
 
-The five ambient events notify only for a **background** tab. Activity in the currently active tab is suppressed, so a refusal of a disabled command from the active tab is silent. A `commandDisabled` notice is attributed to the tab the command or shortcut came from. System schedule and Models refresh notices are explicit, use their own toggles, and are not suppressed when their tabs are active.
+The five ambient events notify only for a **background** tab. Activity in the currently active tab is suppressed, so a refusal of a disabled command from the active tab is silent. A `commandDisabled` notice is attributed to the tab the command or shortcut came from. A blocked shortcut is reported once per key press; holding it down does not report it again on each auto-repeat. System schedule and Models refresh notices are explicit, use their own toggles, and are not suppressed when their tabs are active.
 
 The five ambient events read like this in the feed:
 
@@ -178,7 +183,7 @@ The feed shows the stored script invocation when a runscript is queued. For exam
 - `System schedule <name> could not run: script ".janissary/scripts/<runscript-name>.rs" is missing.`
 - `System shell could not start: <reason>.`
 
-The schedule name is the schedule's name. The missed time uses the same local date and time format shown in the schedules list. A startup failure's reason is shortened to its first line. Each notice is attributed to `system`, and its tab link focuses the system tab, revealing it if hidden. If the system tab has not been created yet, the notice is still held and recorded under `system`; clicking its link does nothing and does not create a placeholder tab.
+The schedule name is the schedule's name. The missed time uses the same local date and time format shown in the schedules list. A startup failure's reason is shortened to its first line. Each notice is attributed to `system`, and its tab link focuses the system tab, revealing it if hidden. If the system tab has not been created yet, the notice is still held and recorded under `system`; clicking its link does nothing and does not create a placeholder tab. A missed run is reported only when it is detected at startup. Older entries in the record file are never replayed.
 
 ### Models refresh notices
 
@@ -207,7 +212,7 @@ machine is asleep when the thirty seconds run out, the notification arrives when
 
 `notify <message>` posts your own line into the feed. For example, `notify deploy finished` adds `deploy finished` after the time and originating-tab header. It has no toggle and bypasses focus suppression, so it can report from the active tab too. It lands in the queue and, when no feed is on screen, appears as a toast, the same as any other notification. Bare `notify` prints `Usage: notify <message>.`
 
-Typing either `notifications` or `notify` also writes one line into the transcript of the tab you typed it in: your command as the input, and nothing as the output. That echo is the confirmation for a command that otherwise prints nothing, and it is the only trace the command leaves behind — no output, and no answer either way..
+Typing either `notifications` or `notify` also writes one line into the transcript of the tab you typed it in: your command as the input, and nothing as the output. That echo confirms a `notify <message>` that prints nothing in that tab; the line it adds to the feed is the point of the command. Bare `notify` prints its usage line there instead of posting anything.
 
 ## Read diagnostic messages
 
@@ -215,21 +220,23 @@ Typing either `notifications` or `notify` also writes one line into the transcri
 
 `shell transcript failed` means a shell tab's plain-text transcript could not be written, so it has stopped for the rest of that tab's life. It is reported once per open tab, however many times the transcript fails, and nothing is reported for a failure that shows up after the tab has closed. A later tab that reuses the label is reported afresh. The shell and its recording keep running, and the tab's **Open transcript** button still opens whatever was written.
 
-These diagnostics bypass the six configured event toggles and focus suppression, and they land in the queue and toast the same way other notifications do.
+These diagnostics bypass the seven configured event toggles and focus suppression, and they land in the queue and toast the same way other notifications do.
 
 `No opener for ".xyz" files.` means you opened a file type Janissary has no viewer for, whether you typed `open` or double-clicked a row in the [file navigator](/user-documentation/tab-types/file-navigator). It arrives here rather than in the tab you opened from, because a file navigator has no transcript of its own to print it in. See [Opening files and pages](/user-documentation/tab-types/opening-files).
 
-A launch that never opened reports here too. `Cannot launch "<name>": …` means a harness or agent launch was refused because that name was already taken, because a leftover workspace of that name couldn't be removed, or because the host had no project root the launch could use. A shell tab never reports a used-up name pool: it takes a numbered `shell` label instead. `Removed leftover workspace "<name>" ($workspace/<name>) before launching.` says a leftover folder with nothing running in it was removed to clear the way, with ` on <host>` after the name when the folder was on a remote host. `Cloned <url> into $root on <host>.` says you accepted an offer to clone a missing project root onto a remote host. `Remote janus on <host> refused a request: <message>` means the host turned a request down after its workspace was ready, and the session is still alive. See [Agents](/user-documentation/getting-started/agents#tab-names), [Harness tabs](/user-documentation/advanced-agents/harness#labels), and [Remote agents](/user-documentation/advanced-agents/remote-agents#when-the-name-is-already-in-use) for the full set of lines.
+A launch that never opened reports here too. `Cannot launch "<name>": …` means a harness or agent launch was refused because that name was already taken, because a leftover workspace of that name couldn't be removed, or because the host had no project root the launch could use. A shell tab never reports a used-up name pool: it takes a numbered `shell` label instead. `Removed leftover workspace "<name>" ($workspace/<name>) before launching.` says a leftover folder with nothing running in it was removed to clear the way, with ` on <host>` after the name when the folder was on a remote host. `Cloned <url> into $root on <host>.` says you accepted an offer to clone a missing project root onto a remote host. `Remote janus on <host> refused a request: <message>` means the host turned a request down after its workspace was ready, and the session is still alive. `All agent names are in use.` means the pool of launch names is exhausted, so there is no free name for a harness or agent launch. See [Agents](/user-documentation/getting-started/agents#tab-names), [Harness tabs](/user-documentation/advanced-agents/harness#labels), and [Remote agents](/user-documentation/advanced-agents/remote-agents#when-the-name-is-already-in-use) for the full set of lines.
 
 When a workspace you launched finishes provisioning, the feed reports how long the clone took, on the tab that launched it. The line reads `Prepared workspace $workspace/<name> in <duration>.` A clone on another machine names that machine after the folder instead: `Prepared workspace $workspace/<name> on <host> in <duration>.` This is the workspace-ready event. It has no toggle and bypasses focus suppression, so it appears even when the launching tab is active. See [Lifecycle](/user-documentation/advanced-agents/workspaced-agent#lifecycle) for the timing format and what failed, cancelled, or abandoned clones report.
 
 Every path on a feed line is shortened the way [paths are shown everywhere else](/user-documentation/getting-started/tabs#how-paths-are-shown-root): a workspace clone as `$workspace/<name>`, whatever host holds it, and anything else inside the project as `$root/…`. The one line that keeps a full path is a directory a remote host was asked to use as its project root and couldn't — a missing path, a folder with no `origin`, an occupied home-directory target — since `$root` would misname it and it's the one thing on that line you can go and fix.
 
-These four bypass the six configured event toggles and focus suppression, the way the recording diagnostics do, and each is attributed to the tab you typed the command in.
+These four bypass the seven configured event toggles and focus suppression, the way the recording diagnostics do, and each is attributed to the tab you typed the command in.
 
 A harness launched with `-y` and no workspace raises this warning as soon as it starts: `auto-approve is on without a workspace: prompts are approved unattended against your real files, with no sandbox confining the harness`. It shows even when that tab is the active one. Nothing is written into the harness tab itself.
 
 Two kinds of arranging command report failures here instead of in the tab. `layout` sends `Could not resize the window: <reason>.`, `Could not read the window size: <reason>.`, or `No layout to show.` The reason is the first line of the error with one period at the end. The [`layout` help page](/user-documentation/command-reference/layout) explains each case. The tab-arranging commands send `Cannot dock "<name>".`, `Cannot group "<name>".`, `Cannot move "<name>" to a pane.`, or `Cannot undock "<name>".`, where `<name>` is the target exactly as you typed it. Both kinds are attributed to the tab you typed the command in, have no toggle, and ignore focus suppression. Both default to a banner with the warning cue.
+
+A local web search or web fetch that disables a provider reports `Web provider "<name>" disabled: <reason>.` in the feed, attributed to the tab that ran the command. The reason is the provider's own failure text. See [Plugins](/user-documentation/command-bar/plugins) for how a plugin's failure reaches the feed.
 
 Other messages are explained with the feature that produces them: [harness approvals and browser failures](/user-documentation/advanced-agents/harness), [agent questions](/user-documentation/advanced-agents/agent-questions), [editor persona queries](/user-documentation/tab-types/editor-persona-query), [file operations](/user-documentation/tab-types/file-navigator), [unplayable audio](/user-documentation/tab-types/audio-player), and [plugin failures](/user-documentation/command-bar/plugins).
 
