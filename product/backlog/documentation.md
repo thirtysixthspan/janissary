@@ -4,8 +4,6 @@
 
 ## development
 
-* file-head-tail (5/10) — Of 31 facts, 26 are correct, 4 missing, and 1 wrong remote-only spelling claim: verbose failures do not always name the path as typed on remote tabs, unlike local `file read`, per `src/file-head-tail/tab-head-tail.ts`. Missing are the truncated-head footer `(showing lines <a>-<b> of <total>; continue with --offset <b+1>)` with no tail footer, malformed-argument triggers for `Usage: file head <path> [-n <lines>]` and the tail form, case-insensitive keywords with path case preserved, and whitespace, leading-zero, and `-n`-before-path tolerance. Expand the head/tail and malformed sentences in `help/file.md`, with ground truth in `product/specs/file-head-tail.md` and `src/file-head-tail/command.ts`.
-
 * file-navigator-tab (7/10) — Of 32 groups, 22 are correct, 8 missing in whole or part, and 2 wrong: harness drops outside the workspace do not always read `$root/src/index.ts` because anchoring uses the tree display root in `web/src/file-navigator/file/navigator-relative-path.ts`, and cancelling delete does not leave the right-clicked row selected because right-click does not select. Missing include bare-side followed by later clauses such as `files left with size expand src`, clause grammar edges, anchor and view-restoration rules, details re-read and symlink self-description, `files print` alias and quoting rules, overwrite-copy restoration, and remote re-root save refusal. Fill mainly in `documentation/user-documentation/tab-types/file-navigator.md`, with shortest forms in `help/files.md`, ground truth in `product/specs/file-navigator-tab.md` and `src/file-navigator/args.ts`.
 
 * harness (5/10) — Of 22 groups, 19 are correct, 3 missing or partial, and 1 minor verbatim wrong quote: `documentation/user-documentation/tab-types/sessions.md` quotes `Detached capture query timed out.` instead of the full `Detached capture query failed: Detached capture query timed out.` form in `src/harness/subcommands.ts`. Memory is absent from user documentation entirely, with `--no-memory`, `JANISSARY_MEMORY`, lazy creation, and metadata states only in `help/harness.md`, and the New harness dialog enumeration omits its MCP server and Memory toggles. Add a Memory subsection and corrected dialog enumeration to `documentation/user-documentation/advanced-agents/harness.md`, capture path and retention sentences there, Memory flag states to `documentation/user-documentation/getting-started/tabs.md`, and fix the timeout quote in `documentation/user-documentation/tab-types/sessions.md`.
@@ -118,6 +116,7 @@
 
 ## resolved
 
+* file-head-tail — documented in help/file.md (removed 2026-12-05)
 * file-exists — documented in help/file.md (removed 2026-12-05)
 * embedded-web-page — documented in documentation/user-documentation/tab-types/web-pages.md, documentation/user-documentation/tab-types/launcher.md (removed 2026-12-05)
 * editor-tab — documented in documentation/user-documentation/tab-types/editor-git-sync.md, documentation/user-documentation/tab-types/editor.md, documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/tab-types/editor-persona-query.md (removed 2026-12-05)
