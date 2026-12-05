@@ -16,7 +16,7 @@ type Properties = {
 
 export function ThemeListPicker({ title, themes, active, selected, onPick, swatch }: Properties) {
   return (
-    <div className="picker">
+    <div className="picker" data-doc-shot="theme-overlay">
       <div className="picker-title">{title}</div>
       {themes.map((name, index) => (
         <div
