@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Supply the feature-map lookup policy from a trusted source when delegating pull request reviews and behavioral tests.
-
-Existing Issue: The complex-build handoff refers review and test delegates to the builder's Step 2a after checking out the pull request, but it supplies neither the ownership rules nor a trusted revision from which to read them. Severity: 6/10
-
-Existing Risk: 6/10 - A delegate can take its lookup rules from files under review, or skip a usable map when the base branch predates Step 2a.
-
-Proposal Risk: 2/10 - A delegate that cannot obtain trusted lookup rules skips memory and continues under its existing task safeguards.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "supply trusted feature-map lookup rules to review and test delegates". In the map handoff in `ai/tasks/feature/build-a-complex-feature.md`, provide the filtered export and ownership rules through trusted orchestration context before the child checks out the pull request. Keep one shared rule by resolving the builder and seeder rules from the trusted workflow source, then hand down the applicable instructions alongside the store ID and map key. Keep branch content and memory as evidence and apply the lookup only after the child's existing scope or checkout checks. Update `product/specs/pull-request-review.md` and walk a focused review and behavioral testing case where the base lacks Step 2a and the head differs from the trusted rule. Confirm the delegate uses the handoff, verifies evidence only in its existing scope, and continues with a reason if it lacks trusted lookup instructions.
-
-
 * Require a successful builder export before the orchestrator can write its deferred facts.
 
 Existing Issue: The complex handoff reports a create count and optional failure reason, while Step 5 only names a failed worker export even though the builder also disables deferred writes when its initial export is unavailable. Severity: 5/10
