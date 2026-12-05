@@ -145,7 +145,7 @@ Three other things shut the server down the same way:
 
 On the way out the server closes the app window and releases the directory's lock.
 
-When the last window or browser tab showing the app goes away, the server waits one second and then shuts down, the same as `janus stop`. The pause is there so a page reload or a browser back-and-forward can reconnect without losing your session; if a window comes back within that second, the shutdown is cancelled. If you have the app open in two windows, closing one changes nothing.
+When the last window or browser tab showing the app goes away, the server waits one second and then shuts down, the same as `janus stop`. The pause is there so a page reload or a browser back-and-forward can reconnect without losing your session; if a window comes back within that second, the shutdown is cancelled. A reload that is still loading gets longer: while the replacement page is loading from the server, the wait restarts at thirty seconds, so a slow load on a busy machine finishes instead of losing the session to a blank page. If no window reconnects within that window, the server shuts down as usual. If you have the app open in two windows, closing one changes nothing.
 
 ## Starting fresh
 

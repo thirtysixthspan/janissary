@@ -12,6 +12,7 @@ import { ResumeWatch } from './resume-watch.js';
 import { openLaunchShell } from './launch-shell.js';
 
 const CLIENT_RECONNECT_GRACE_MS = 1000;
+const PAGE_LOAD_GRACE_MS = 30_000;
 
 export type ServerOptions = { webDir: string; host?: string; port?: number; token?: string; projectDir?: string };
 export type RunningServer = { url: string; port: number; token: string; close: () => Promise<void>; shutdown: () => void };
@@ -22,17 +23,22 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
   const clients = new Set<WebSocket>();
   let closed = false;
   let exitTimer: ReturnType<typeof setTimeout> | undefined;
+  let exitDelay = CLIENT_RECONNECT_GRACE_MS;
   const resumeWatch = new ResumeWatch();
-  const armExit = () => {
+  const armExit = (delay = CLIENT_RECONNECT_GRACE_MS) => {
+    exitDelay = delay;
     clearTimeout(exitTimer);
     exitTimer = setTimeout(() => {
       if (resumeWatch.check()) return;
       exitTimer = undefined;
       void close().then(() => process.exit(0), () => process.exit(1));
-    }, CLIENT_RECONNECT_GRACE_MS);
+    }, delay);
+  };
+  const notePageLoadActivity = () => {
+    if (!closed && exitTimer !== undefined) armExit(PAGE_LOAD_GRACE_MS);
   };
   const resumeSubscription = messageBus.on('system', 'resumed', () => {
-    if (exitTimer && !closed) armExit();
+    if (exitTimer && !closed) armExit(exitDelay);
   });
   const stopBackground = () => {
     resumeWatch.stop();
@@ -77,7 +83,10 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
     webDir: options.webDir, token, openFilePath: (id) => controller.openFilePath(id),
   });
 
-  const http = createServer(guardRequest(serveStatic));
+  const http = createServer(guardRequest(async (request, res) => {
+    notePageLoadActivity();
+    await serveStatic(request, res);
+  }));
   const wss = new WebSocketServer({ noServer: true });
 
   http.on('upgrade', (request, socket, head) => {
