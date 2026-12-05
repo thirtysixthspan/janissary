@@ -4,13 +4,15 @@ import { humanSize } from '../openers/size.js';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { nextFreeName } from './next-free-name.js';
-import { atomicWriteFile } from '../atomic-write.js';
+import { atomicWriteFile, createFileExclusively } from '../atomic-write.js';
+import { createTargetParents, resolveMutationTarget } from '../file-write/target.js';
 import { isRemoteCacheFile, remoteFileFor } from '../file-navigator/remote/file-cache.js';
 import { notify } from '../notifications/index.js';
 import type { MaybePromise } from '../maybe-promise.js';
 import { errorFirstLine, errorText } from '../error-text.js';
 import { writeGitFailureOutput } from '../git/failure-output.js';
 import { refuseStaleSave } from './stale-save.js';
+import { SAVE_CONFLICT_ERROR } from './save-conflict.js';
 import { refreshSyncedTabs } from './refresh-synced.js';
 import { beginEditorSync, currentEditorForSync, type EditorSyncToken } from './sync-status.js';
 
@@ -25,7 +27,9 @@ export function saveFile(managers: Managers, url: string, content: string, expec
   const filePath = id ? managers.tab.openFilePath(id) : undefined;
   if (!filePath) throw new Error(`saveFile: unknown file ref "${url}"`);
   const tab = managers.tab.editorTabByUrl(url);
-  const wasNewFile = !!tab?.editor?.newFile;
+  const editor = tab?.editor;
+  const wasNewFile = !!editor?.newFile;
+  const authorizedRoot = editor?.authorizedRoot;
 
   // A new-file editor's first save silently auto-suffixes instead of overwriting a same-named
   // file that another untitled tab already saved. Only the first save is eligible — `newFile`
@@ -43,8 +47,31 @@ export function saveFile(managers: Managers, url: string, content: string, expec
     atomicWriteFile(targetPath, content);
     finishSave(managers, url, targetPath, filePath, wasNewFile);
   });
+  if (wasNewFile && authorizedRoot !== undefined) {
+    saveNewAuthorizedFile(managers, url, filePath, authorizedRoot, content, expectedHash);
+    return;
+  }
   atomicWriteFile(targetPath, content);
   finishSave(managers, url, targetPath, filePath, wasNewFile);
+}
+
+// An authorized target starts absent, so its first save must create the file and any missing folders
+// under the root that authorized it. The exclusive publish fails if a rival created the file first;
+// the overwrite prompt's own save sends no hash and deliberately skips that check.
+function saveNewAuthorizedFile(
+  managers: Managers, url: string, filePath: string, root: string, content: string, expectedHash?: string,
+): void {
+  const target = resolveMutationTarget(root, path.relative(root, filePath));
+  if (!target.ok) throw new Error(target.reason);
+  const destination = createTargetParents(target.value);
+  if (!destination.ok) throw new Error(destination.reason);
+  if (existsSync(destination.value)) {
+    if (expectedHash !== undefined) throw new Error(SAVE_CONFLICT_ERROR);
+    atomicWriteFile(destination.value, content);
+  } else if (!createFileExclusively(destination.value, content)) {
+    throw new Error(SAVE_CONFLICT_ERROR);
+  }
+  finishSave(managers, url, destination.value, filePath, true);
 }
 
 export const ORPHANED_REMOTE_SAVE_REASON =

@@ -3,7 +3,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as Fs from 'node:fs';
-import { atomicWriteFile, atomicWritePrivateFile } from './atomic-write.js';
+import { atomicWriteFile, atomicWritePrivateFile, createFileExclusively } from './atomic-write.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof Fs>();
@@ -88,5 +88,22 @@ describe('atomicWriteFile', () => {
     expect(renameSync).toHaveBeenCalledOnce();
     expect(readFileSync(target, 'utf8')).toBe('before');
     expect(readdirSync(directory)).toEqual(['target']);
+  });
+});
+
+describe('createFileExclusively', () => {
+  it('creates a missing file once', () => {
+    const target = path.join(root(), 'created.txt');
+
+    expect(createFileExclusively(target, 'first')).toBe(true);
+    expect(readFileSync(target, 'utf8')).toBe('first');
+  });
+
+  it('returns false on an existing file and leaves its bytes untouched', () => {
+    const target = path.join(root(), 'existing.txt');
+    writeFileSync(target, 'external');
+
+    expect(createFileExclusively(target, 'draft')).toBe(false);
+    expect(readFileSync(target, 'utf8')).toBe('external');
   });
 });

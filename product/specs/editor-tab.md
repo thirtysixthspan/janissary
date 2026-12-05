@@ -152,6 +152,13 @@ header. The file is not written to disk until the user explicitly saves (Ctrl+S 
 first save, the file is created at the given path and the size display updates to reflect the new
 on-disk size. Subsequent saves overwrite the file as usual.
 
+An editor opened on an authorized target that is missing on its source host creates the target and
+any missing parent folders under that root in one exclusive create on its first save. If another
+process creates the file first, nothing is written: the external file and the unsaved draft both
+stay as they are and the usual overwrite prompt appears. Confirming overwrite applies the draft to
+that file; Cancel or Escape leaves the buffer dirty and focused. A save refused by the workspace's
+containment, secret, or protected-path rules creates no folder.
+
 Because there is nothing on disk to read, a new file's editor opens its empty buffer without
 reading anything at all — it never reports a failure to load the file it is about to create. The
 buffer is editable and focused from the moment the tab opens, and starts clean: the save indicator
