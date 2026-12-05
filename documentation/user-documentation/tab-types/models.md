@@ -18,17 +18,21 @@ Models are grouped by provider under a friendly heading. Claude models appear un
 
 The table shows the model id, its display name, the harness that uses it, and its actions. Missing names fall back to the model id. In a docked catalog, each row stacks its id and actions above its name and harness. If no models are visible, the catalog reads `No models` without column headings.
 
-Hidden models do not appear in the catalog. Disabled models that are not hidden remain visible in a dimmed row; they are no longer offered by harness launches, completion, role choices, or conversations. A role that still names a disabled or removed model stays in your roles file; its entry is dimmed with the tooltip `Not in the model catalog`.
-
-<img class="agent-float left" src="/agents/tahir-south.png" alt="" />
-
 ## Refresh provider lists
 
 Press **Refresh** in the metadata row, beside the split and dock-cycle controls, to fetch the latest models from the providers configured on your machine. The button is disabled and its icon spins while the refresh runs. When it finishes, the catalog updates and a line appears in the [notifications](/user-documentation/tab-types/notifications) feed, even when it is closed.
 
-Refresh queries the providers at the same time and waits up to 30 seconds for each. OpenCode starts a standalone instance for the refresh and reads one `<provider>/<model>` id per line. It also receives the keys in your token files, such as `gemini-token` and `opencode-token`, so a Google key saved there lists Google models without exporting a variable. Codex runs `codex debug models`, keeps only entries whose `visibility` is `list`, and uses `slug` as the model id and `display_name` as the name. Claude reads pages from `GET https://api.anthropic.com/v1/models` with `ANTHROPIC_API_KEY`. When that variable is not set, it uses the `claude-token` file instead; without either, Claude is skipped.
+<img class="agent-float left" src="/agents/tahir-south.png" alt="" />
 
-The line starts with `Models refreshed:` when at least one provider was reached. It starts with `Models not refreshed:` when none were. Reached providers show the visible model count and nonzero additions or removals; skipped or failed providers follow. If OpenCode does not report a provider already in your catalog, that prefix is kept and the line says `<prefix> skipped: not configured in opencode.`
+Refresh queries the providers at the same time and waits up to 30 seconds for each. OpenCode starts a standalone instance for the refresh and reads one `<provider>/<model>` id per line. A key saved in a token file counts as configured, so a `gemini-token` file lists Google models without exporting a variable. Codex runs `codex debug models`, keeps only entries whose `visibility` is `list`, and uses `slug` as the model id and `display_name` as the name. Claude reads pages from `GET https://api.anthropic.com/v1/models` with `ANTHROPIC_API_KEY`. When that variable is not set, it uses the `claude-token` file instead; without either, Claude is skipped.
+
+OpenCode gets the keys from your token files under the same variables an agent outside a workspace receives. When one of those variables is also exported in Janissary's environment, the token file wins. The GitHub token and the web search keys are not passed. See [Tokens for agents](/user-documentation/advanced-agents/tokens) for where to save each key.
+
+Refresh updates only the providers it reached. For each one, it adds newly reported models in the order the provider lists them, updates names from the fetched list, keeps the disabled and hidden flags on models still listed, and drops models that provider no longer reports. A provider Refresh could not reach keeps its current list, and OpenCode prefixes this machine does not report are kept as they are. If no provider is reached, Refresh writes nothing.
+
+Refresh skips models that are not for conversation, such as embeddings, text-to-speech, transcription, live-audio, image, video, and music models. When one of those ids is already in your catalog, the refresh that reaches its provider drops it, so a catalog an earlier refresh filled with such a model heals itself.
+
+The notification starts with `Models refreshed:` when at least one provider was reached, or `Models not refreshed:` when none were. Reached providers come first in the order Claude, Codex, then OpenCode. Each shows its visible model count and nonzero additions or removals in parentheses, as in `codex 12 (+1 −2)`. Skipped or failed providers follow in that same order, then each OpenCode prefix this machine does not report as `<prefix> skipped: not configured in opencode.`
 
 If Claude is skipped because neither an API key nor a `claude-token` file is available, the line says `claude skipped: neither ANTHROPIC_API_KEY nor claude-token is set.` A token the server rejects shows as a Claude failure, not a skip. If a provider's command is missing, the line says `<harness> skipped: <binary> is not installed.` A provider timeout says `<harness> failed: timed out after 30 s.` Any other failure shows the first line of the error. A failed catalog write says `Could not write known-models.json at <path>.` and leaves the saved catalog as it was before the attempted write.
 
@@ -42,4 +46,8 @@ A model you delete is no longer offered for that harness. Its saved role entry r
 
 The bundled `known-models.json` supplies the starting catalog. A project file at `.janissary/known-models.json` replaces the bundled catalog for that project. It maps harness names to ordered model records; each record has an `id` and can have a `name`, `disabled`, or `hidden` field. Each record is checked on its own, so a duplicate id is accepted and both rows appear in the catalog.
 
-Hand edits take effect the next time you run `models`, confirm a Delete, or start a Refresh. Janissary does not watch the file continuously. A missing or invalid project override falls back to the bundled catalog with a warning; the next Delete or Refresh can replace an invalid override with the bundled catalog plus the requested change.
+Hand edits take effect the next time you run `models`, confirm a Delete, or start a Refresh. Janissary does not watch the file continuously.
+
+<img class="agent-float" src="/agents/fariz-south.png" alt="" />
+
+If the override file is missing, Janissary uses the bundled catalog without a warning. If it exists but is not valid JSON, Janissary uses the bundled catalog and prints `warning: .janissary/known-models.json is invalid JSON — using the bundled catalog`. If the JSON is not an object whose values are lists of model records, it prints `warning: .janissary/known-models.json is not an object of model-record lists — using the bundled catalog`. After either kind of invalid file, the next Delete or Refresh writes the bundled catalog plus the requested change to the override.
