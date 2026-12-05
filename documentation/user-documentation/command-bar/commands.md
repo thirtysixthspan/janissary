@@ -16,7 +16,7 @@ These commands manage the app itself — the current tab's transcript and name, 
 | `execute <name>` | Run an existing project runscript immediately in the system shell; see [Scheduling](/user-documentation/automation/scheduling#run-a-runscript-now) |
 | `create script <name>` | Make an empty runscript and open it in an editor; see [Runscripts](#edit-and-execute-runscripts) |
 | `scripts` | Open a list of the project's runscripts. Use a row's buttons to run, duplicate, or delete one, or **+** to create one. |
-| `clear` | Empty the current tab's transcript — other tabs are unaffected. In a shell tab, `clear` clears the terminal; use `/clear` to empty the transcript |
+| `clear` | Empty the current tab's transcript; other tabs are unaffected. In a shell tab, `clear` clears the terminal, even when `clear` is disabled; use `/clear` to empty the transcript |
 | `rename [newname]` | Set (or, bare, clear) the tab's display alias, or rename the file in an editor tab — see [Tabs](/user-documentation/getting-started/tabs#renaming-a-tab) |
 | `tab` | `focus <name>`, `move <tab> <position>`, `pane <tab> left\|right`, `split <tab>`, `color <tab> <#rrggbb>`, `group <tab> <id\|name>`, `dock <tab> left\|right`, `undock <tab>` arrange tabs |
 | `theme [name]` | Switch the application color theme; bare form opens a picker |

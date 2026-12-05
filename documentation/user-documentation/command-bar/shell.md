@@ -30,7 +30,7 @@ A paste into the command bar stays one editable command, with the same `!` and c
 
 Pickers opened from a shell's command bar belong to that shell, even when it is docked in a sidebar and another tab is current. A task you pick lands in the shell's own bar, and choosing a profile replaces its draft with `profile launch <name>` without running it. A shell that isn't on screen opens no picker: a queued `tasks`, `queue`, `theme` or `nav` line draining in the background is recorded in the shell's history and the queue moves to its next line. If the shell closes while a task or queue picker is open, the picker moves to the current tab; a profile selection does not.
 
-The command bar handles application commands before zsh. Bare `clear` clears the terminal; use `/clear` to clear an app transcript. If an application command takes more than 30 seconds, its reply shows the output produced so far and the command keeps running. This timeout does not close the shell or its zsh process.
+The command bar handles application commands before zsh. Bare `clear` clears the terminal, even when `clear` is disabled in the Commands tab; use `/clear` to clear an app transcript. If an application command takes more than 30 seconds, its reply shows the output produced so far and the command keeps running. This timeout does not close the shell or its zsh process.
 
 By default, `shell` gives the new shell a sandbox of its own: a fresh workspace clone of the project, a separate checkout, with zsh confined to it. The full form is:
 
