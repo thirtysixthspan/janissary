@@ -4,8 +4,6 @@
 
 ## development
 
-* pull-request-updating (5/10) — Of 67 facts, 47 are correct, 19 missing, and 1 spec-relative wrong: screenshot guardrails are missing, including failed capture never stopping the update, existing images staying when capture is impossible, delegated captures staying uncommitted for the update commit, standalone captures committing themselves, and pushed-commit image links surviving branch deletion. Also missing are persistently unknown merge status, delegated workflows proving their own builds, plan-first title, goal, completed-plan location, and subplan path format, single-author ownership, and developer documentation exclusion, while the title-refresh wording follows the implemented tasks in `ai/tasks/feature/update-pull-request.md` rather than `product/specs/pull-request-updating.md`. Expand `documentation/user-documentation/workflows/updating-a-pull-request.md`.
-
 * quick-open (5/10) — Of 22 facts, 21 are correct, 0 missing, and 1 wrong: `documentation/user-documentation/command-bar/quick-open.md` says every other file opens as text in the editor, but Quick Open issues `edit` so SQLite files open in the SQL tab per `help/edit.md`, `documentation/user-documentation/tab-types/opening-files.md`, and `src/open/file-manager.test.ts`. Add SQLite alongside the image and PDF exceptions in the Open a file section, with ground truth in `product/specs/quick-open.md`.
 
 * quit-confirmation (3/10) — Of 34 facts, 31 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/commands.md` that the three-button save dialog accepts arrows to move selection and Enter to run it while `y` and `n` act regardless of selection, that choosing Don't Save or Cancel during a pending walk save does not advance the walk or move focus even if the write finishes, and that the quit walk never closes a tab. Clarify the closing-only scope of the save sentence in `documentation/user-documentation/tab-types/image-viewer.md`, ground truth in `product/specs/quit-confirmation.md` and `web/src/unsaved-work/`.
@@ -76,6 +74,7 @@
 
 ## resolved
 
+* pull-request-updating — documented in documentation/user-documentation/workflows/updating-a-pull-request.md (removed 2026-12-05)
 * pull-request-testing — documented in documentation/user-documentation/workflows/testing-a-pull-request.md, documentation/user-documentation/workflows/pull-request-review.md (removed 2026-12-05)
 * pull-request-review — documented in documentation/user-documentation/workflows/pull-request-review.md, documentation/user-documentation/command-bar/tasks.md (removed 2026-12-05)
 * profiles — documented in documentation/user-documentation/automation/profiles.md (removed 2026-12-05)

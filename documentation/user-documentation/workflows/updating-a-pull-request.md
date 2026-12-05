@@ -16,7 +16,7 @@ This task suits the end of a pull request's life, after it has been [reviewed](/
 
 The agent checks out the pull request's branch and makes sure it can merge before reading anything. A repair changes the code, and the description has to match the code that merges.
 
-It checks for conflicts with `master` first. If there are any, it hands the pull request to a fresh agent running `resolve-conflicts`. Then it waits for the CI checks to finish. If one fails, a fresh agent running `fix-build` diagnoses and repairs it. Each one pushes to the pull request's own branch and leaves it open. The handoffs run one at a time, and the agent tells you when it hands work off and what came back.
+It checks for conflicts with `master` first. If there are any, it hands the pull request to a fresh agent running `resolve-conflicts`. If the merge status stays unknown, it checks once more, then treats the pull request as conflicting and makes the same handoff. Then it waits for the CI checks to finish. If one fails, a fresh agent running `fix-build` diagnoses and repairs it. Each one proves its own build, pushes to the pull request's own branch, and leaves it open. The handoffs run one at a time, and the agent tells you when it hands work off and what came back.
 
 It checks again after a repair, up to three times. If a conflict or a failing build still can't be cleared, the agent stops there. Its report names the blocker and marks the rest of the update as not run. When there are no conflicts and the checks pass, or no checks are configured, the agent goes straight to the description work with nothing handed off.
 
@@ -29,21 +29,21 @@ Once the pull request can merge, the agent reads its whole diff. Then it correct
 - Every product spec that describes behavior the pull request changes, plus a new spec for behavior that has none.
 - The in-app help: rows for changed commands and key bindings are corrected, and rows are added for new ones.
 
-The agent leaves the user documentation pages alone. Those belong to the documentation workflow.
+The agent leaves user and developer documentation alone. Those pages belong to the documentation workflow.
 
 ## Plan-first pull requests
 
-A pull request that starts from a plan opens with a short summary instead of a full description: a **What** section, a `Plan:` line naming the plan it came from, and, when the plan was split into subplans, a `Subplans:` line listing each subplan in order. It has no Behavior examples, Screenshots, or How to verify section yet. The agent writes those sections from the final code, its tests, and the specs, so the pull request ends with a complete **What**, **Behavior examples**, **Screenshots**, and **How to verify** body.
+A pull request that starts from a plan opens with a short summary instead of a full description. Its **What** section carries the plan's own title and goal. A `Plan:` line names the source plan under the completed plans. When the plan was split into subplans, a `Subplans:` line lists each subplan's path and title in order. It has no Behavior examples, Screenshots, or How to verify section yet. The agent writes those sections from the final code, its tests, and the specs, so the pull request ends with a complete **What**, **Behavior examples**, **Screenshots**, and **How to verify** body.
 
 ## The description
 
 <img class="agent-float left" src="/agents/bilal-south-west.png" alt="" />
 
-The description keeps the author's section headings and their order. Text that is already accurate stays as written. Behavior examples and verification steps that no longer match are rewritten from the code, its tests, and the specs. The agent doesn't start the app to produce them.
+The agent is the single author of the full description. It writes all four sections from the final code, its tests, and the specs, keeping the author's section headings and their order. Text that is already accurate stays as written. Behavior examples and verification steps that no longer match are rewritten from the code. The agent doesn't start the app to produce them. Being the single author means it writes the whole sections, not that no other workflow touches the description: the work-item workflow keeps its surgical correction path.
 
 The agent anchors every verifiable statement. Each **Behavior examples** transcript, **Screenshots** claim, and **Do**/**Expect** line names the exact source line or test assertion that proves it. A statement with no anchor is deleted. When two statements carry the same fact, the one with the more specific anchor stays: a named test assertion outranks a named source line, which outranks general prose.
 
-The **Screenshots** section shows the pull request's images, captured from the final code. The agent doesn't start the app to take them. It hands that to a fresh agent running `screen-shot-feature`, which starts its own scratch copy of the app, drives the feature in the browser attached to the tab, and stops the app again. Images the pull request already has are retaken under the same names. An image of UI that's gone is removed, and new visible behavior gets a new image. Each image is embedded with a one-line caption. When the change has nothing visible in the web UI, no browser is attached, or the app won't start, the section is a single line giving the reason instead.
+The **Screenshots** section shows the pull request's images, captured from the final code. The agent doesn't start the app to take them. It hands that to a fresh agent running `screen-shot-feature`, which starts its own scratch copy of the app, drives the feature in the browser attached to the tab, and stops the app again. Images the pull request already has are retaken under the same names. An image of UI that's gone is removed, and new visible behavior gets a new image. Each image is embedded with a one-line caption, linked to the pushed commit so it still resolves after the branch is deleted. Called from an update, the screenshot agent leaves its images uncommitted, and the update commits them with its own edits. Run on its own, that agent commits and pushes the images to the pull request's branch itself. A failed or impossible capture never stops the update. When the change has nothing visible in the web UI, no browser is attached, or the app won't start, existing images stay and the section is a single line giving the reason instead.
 
 The description leaves out anything a reader can see in the change set, such as commit, file, or line counts and commit SHAs. A figure that is already there is removed rather than updated, because the change set shows the current numbers and a copy in the prose goes stale with the next push.
 
