@@ -4,8 +4,6 @@
 
 ## development
 
-* markdown-tab (3/10) — Of 32 facts, 29 are correct, 3 missing in part, and 0 wrong: add to `documentation/user-documentation/tab-types/markdown-preview.md` the Split when-available condition, horizontal rules in the theme-parity sentence naming blockquotes, lists, and rules, and that the × close button is right-aligned immediately after the filename. Ground truth is `product/specs/markdown-tab.md` and `web/src/TabItem.tsx`.
-
 * mcp-server (7/10) — Of 69 facts, 44 are correct, 23 missing, and 2 wrong: `documentation/user-documentation/advanced-agents/mcp-server.md` prints `tools: question` instead of `tools: question, memory, web` per `help/mcp.md` and `src/mcp/tools.ts`, and says the flag turns green on any first server call instead of only a first question. Missing are the `memory` and `web` tool contracts with worked examples including `"query":"build-memory"` and `{"action":"fetch","url":"https://example.com/","provider":"local"}`, the `Input validation error:` prefix, remote memory and web answered on the remote host through outages, and original `JANISSARY_TAB` routing after Attach. Fix in `documentation/user-documentation/advanced-agents/mcp-server.md` with `help/mcp.md` as cross-check, ground truth in `src/mcp/tools.ts`, `src/mcp/web-tool.ts`, and `src/memory/tool.ts`.
 
 * models-tab (6/10) — Of 61 facts, 42 are correct, 18 missing, and 1 wrong: `documentation/user-documentation/tab-types/models.md` claims a missing override falls back with a warning, whereas `src/models/catalog-file.ts` warns only on invalid content, with exact strings `warning: .janissary/known-models.json is invalid JSON — using the bundled catalog` and the not-an-object form absent from docs. Missing clusters are merge append/update/retain/drop rules, the non-conversational refresh filter and self-healing drop, and report ordering and parenthetical format such as `codex 12 (+1 −2)`. Add these to `documentation/user-documentation/tab-types/models.md` and `help/models.md`, with OpenCode token precedence cross-referenced from `documentation/user-documentation/advanced-agents/tokens.md`.
@@ -96,6 +94,7 @@
 
 ## resolved
 
+* markdown-tab — documented in documentation/user-documentation/tab-types/markdown-preview.md (removed 2026-12-05)
 * markdown-rendering — documented in documentation/user-documentation/advanced-agents/markdown-rendering.md, documentation/user-documentation/command-bar/connections.md (removed 2026-12-05)
 * layout — documented in help/layout.md, documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * launcher — documented in documentation/user-documentation/tab-types/launcher.md, help/launcher.md (removed 2026-12-05)
