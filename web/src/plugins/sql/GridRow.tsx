@@ -28,11 +28,12 @@ function cellClass(cell: SqlCell | undefined, editing: boolean): string {
  * to be left in the list.
  */
 export function GridRow({
-  row, position, shown, object, editingColumn, deleting, selected, onSelectRow, onEdit, onCommit, onDraftChange, onCancel, onFollow, onDelete,
+  row, position, shown, widths, object, editingColumn, deleting, selected, onSelectRow, onEdit, onCommit, onDraftChange, onCancel, onFollow, onDelete,
 }: {
   row: SqlRow;
   position: number;
   shown: readonly { name: string; index: number }[];
+  widths: ReadonlyMap<number, number>;
   object: SqlObject | undefined;
   // Which column of this row has its editor open, or null when none does: a double click on one
   // cell opens that cell only, and a click on another closes it.
@@ -74,35 +75,40 @@ export function GridRow({
         onMouseDown={(event) => onSelectRow(startRun(event))}
         onMouseEnter={(event) => { if (event.shiftKey) onSelectRow(true); }}
       />
-      {shown.map(({ name: column, index: cell }) => (
-        <td
-          key={column}
-          className={cellClass(row.cells[cell], editingColumn === column)}
-          // A value too wide for its column is cut off with an ellipsis, so the whole of it is here.
-          title={cellText(row.cells[cell] ?? NULL_CELL)}
-          // A press anywhere in a row highlights that row, and a second press on the same cell is
-          // what opens its editor. The enter handler is the drag case: the mouse button is already
-          // down from the mousedown above.
-          onMouseDown={(event) => onSelectRow(startRun(event))}
-          onMouseEnter={(event) => { if (event.shiftKey) onSelectRow(true); }}
-          onDoubleClick={() => onEdit(column)}
-        >
-          {editingColumn === column ? (
-            <CellEditor
-              cell={row.cells[cell]}
-              onCommit={(value) => onCommit(column, value)}
-              onDraftChange={(value) => onDraftChange(column, value)}
-              onCancel={onCancel}
-            />
-          ) : (
-            <Cell
-              column={object?.columns.find((entry) => entry.name === column)}
-              cell={row.cells[cell] ?? NULL_CELL}
-              onFollow={onFollow}
-            />
-          )}
-        </td>
-      ))}
+      {shown.map(({ name: column, index: cell }) => {
+        const width = widths.get(cell);
+        const editing = editingColumn === column;
+        return (
+          <td
+            key={cell}
+            className={cellClass(row.cells[cell], editing)}
+            style={width === undefined || editing ? undefined : { boxSizing: 'border-box', maxWidth: width }}
+            // A value too wide for its column is cut off with an ellipsis, so the whole of it is here.
+            title={cellText(row.cells[cell] ?? NULL_CELL)}
+            // A press anywhere in a row highlights that row, and a second press on the same cell is
+            // what opens its editor. The enter handler is the drag case: the mouse button is already
+            // down from the mousedown above.
+            onMouseDown={(event) => onSelectRow(startRun(event))}
+            onMouseEnter={(event) => { if (event.shiftKey) onSelectRow(true); }}
+            onDoubleClick={() => onEdit(column)}
+          >
+            {editing ? (
+              <CellEditor
+                cell={row.cells[cell]}
+                onCommit={(value) => onCommit(column, value)}
+                onDraftChange={(value) => onDraftChange(column, value)}
+                onCancel={onCancel}
+              />
+            ) : (
+              <Cell
+                column={object?.columns.find((entry) => entry.name === column)}
+                cell={row.cells[cell] ?? NULL_CELL}
+                onFollow={onFollow}
+              />
+            )}
+          </td>
+        );
+      })}
     </tr>
   );
 }

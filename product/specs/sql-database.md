@@ -100,12 +100,16 @@ line the header shows, **Next**, a `Rows` page-size choice, and **Refresh**. The
 notification attributed to the tab, described under the console below, and a read that failed leaves
 the page it had on screen — `No rows.` included — rather than a message in its place. The table scrolls inside the tab rather than running into the command bar.
 
-When the columns do not all fit across the tab, the values are cut off with an ellipsis so the table
+With automatic widths, when the columns do not all fit across the tab, the values are cut off with an ellipsis so the table
 fits rather than scrolling sideways. The widest values are cut first — a column whose values are all
 short keeps its width — and a cut-off value is shown whole in its cell's tooltip. A column never
 shrinks past its own name, so a table with more columns than the tab has room to name still scrolls
 sideways. A table that fits is drawn with every value whole, the fit is worked out again when the tab
 is resized or docked, and the cell being edited is never cut off.
+
+The right edge of each data column header has a resize handle. Hovering over it shows a horizontal resize cursor and an accent line. Drag the edge to change the width of the header and its cells together. The line thickens during the drag and returns to its hover or idle appearance on release or cancellation. The header name and its controls set the minimum width. Widening a column can make the grid scroll sideways.
+
+Width adjustments stay with the current table, view, or console result through page changes, filtering, sorting, and hiding or showing columns. Selecting a different table or view, or displaying a console result with a different statement or set of columns, starts with automatic widths.
 
 Every read the tab makes is answered before the next one starts, so a tab that has just opened fills
 in on its own: the table dropdown gains the database's objects and the grid its first page without

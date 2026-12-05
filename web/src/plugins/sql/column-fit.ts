@@ -70,7 +70,7 @@ export function measureColumns(frame: HTMLElement): { columns: ColumnWidths[]; r
   };
   const rows = [...frame.querySelectorAll(':scope tbody tr')].map((row) => row.querySelectorAll(':scope > td.sql-cell'));
   const columns = named.map((head, index) => ({
-    floor: contentWidth(head),
+    floor: contentWidth(head.querySelector('.sql-head') ?? head),
     natural: Math.max(0, ...rows.map((cells) => {
       const cell = cells[index];
       return cell ? contentWidth(cell) : 0;
