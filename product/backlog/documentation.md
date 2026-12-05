@@ -4,8 +4,6 @@
 
 ## development
 
-* hosts-tab (6/10) — Of 71 facts, 38 are correct, 32 missing, and 1 wrong: `help/hosts.md` blanket claim that import and export commands refresh an open Hosts tab is wrong for export, which publishes nothing per `src/plugins/hosts/ssh-intents.ts`. There is no authored hosts page under `documentation/user-documentation/`, and missing facts include `__proto__` names, `Missing destination.`, whitespace-only fields, operand expansion for `$HOME/`, `$root`, and `$workspace`, skipped scientific or hex ports, managed-section markers, and file modes `0600` and `0700`. Create `documentation/user-documentation/tab-types/hosts.md` for tab, form, catalog, and import/export rules and expand `help/hosts.md`, ground truth in `product/specs/hosts-tab.md` and `src/plugins/hosts/`.
-
 * image-tab (3/10) — Of 37 facts, 34 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/image-viewer.md` that a square image uses the portrait fit at full remaining height, that the pen control is icon-only with tooltip and accessible name “Edit image”, and that editing is entirely local with no network or third-party service. Leave `help/image.md` as the terse command reference, with ground truth in `product/specs/image-tab.md` and `web/src/plugins/image/ImageViewer.tsx`.
 
 * keyboard-navigation (3/10) — Of 55 facts, 53 are correct, 2 missing, and 0 wrong against shipped bindings: add to `documentation/user-documentation/getting-started/keyboard.md` that auto-repeated blocked shortcut keydowns stay blocked without being reported again, that attribution falls back to the active tab outside a tab, and that overlays track a multi-line command bar draft with no gap or overlap. Mirror the blocked-repeat sentence in `help/keys.md`, with ground truth in `product/specs/keyboard-navigation.md`, `web/src/shared/app-chords.ts`, and `web/src/useWindowKeys.ts`.
@@ -108,6 +106,7 @@
 
 ## resolved
 
+* hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-05)
 * history — documented in documentation/user-documentation/command-bar/history.md (removed 2026-12-05)
 * harness-recording — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/tab-types/recording-player.md, documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-05)
 * harness — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/getting-started/tabs.md, documentation/user-documentation/tab-types/sessions.md (removed 2026-12-05)
