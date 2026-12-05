@@ -288,7 +288,7 @@ Recording covers named harness tabs, dedicated SSH tabs, and [shell tabs](/user-
 
 A recording captures terminal output, not keystrokes. Text that a program displays is still output, though: shell tabs show command lines as zsh echoes them, and an interactive program can also display text you type. Don't type secrets into a recorded session unless you are comfortable with them appearing in its recording. A password prompt that hides your typing does not display the password. Recordings stay under `.janissary/recordings/` across launches and quitting. Once per launch Janissary removes recordings older than `logRetentionInDays` days (default `7`); a value of `0` removes those from earlier launches but keeps files from the current run.
 
-To turn off recording for every tab and the activity log, set `"logEnabled": false` in `.janissary/config.json` and restart. Shell, harness, and ssh tabs then write no recording, and their recording flags read `not recording`. Shell and harness tabs write no transcript file, and a shell tab draws no **Open transcript** button. See [app configuration](/user-documentation/getting-started/configuration) for the other settings.
+To turn off recording for every tab and the activity log, set `"logEnabled": false` in `.janissary/config.json` and restart. Shell, harness, and ssh tabs then write no recording, and their recording flags read `not recording`. Shell and harness tabs write no transcript file, and a shell tab draws no **Open transcript** button. Captures and per-run server logs are still written and swept, and monitors keep receiving transcript entries either way. See [app configuration](/user-documentation/getting-started/configuration) for the other settings.
 
 Closing the harness tab or quitting the app closes the recording before the process ends.
 
@@ -402,7 +402,7 @@ These messages bypass event toggles and focus suppression, so they can appear wh
 harness capture <name>
 ```
 
-Writes the harness tab labeled `<name>`'s current screen to a file and opens it in an editor tab — a one-off snapshot, unlike the continuous session recording above. `<name>` is the tab's label, not a harness type, matched exactly and case-sensitively. The app captures about one second after output arrives, then reads the unchanged screen once more about a second after output stops. An idle screen produces no more captures, so the command saves the latest settled screen rather than starting a live view.
+Writes the harness tab labeled `<name>`'s current screen to a file and opens it in an editor tab — a one-off snapshot, unlike the continuous session recording above. `<name>` is the tab's label, not a harness type, matched exactly and case-sensitively. The app captures about one second after output arrives, then reads the unchanged screen once more about a second after output stops. An idle screen produces no more captures, so the command saves the latest settled screen rather than starting a live view. Captures are still written when `logEnabled` is `false`, and the launch sweep ages them out under `logRetentionInDays`.
 
 - `harness capture` with no name: `Usage: harness capture <name>.`
 - No open tab and no persisted detached session record carries that label: `No tab labeled "<name>".`
