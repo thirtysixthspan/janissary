@@ -46,9 +46,32 @@ The panel behaves just like the one an agent opens with the [question command](/
 
 An agent falls back to its harness's own way of asking only when the MCP server is not connected, when the `question` tool is not available, or when the tool cannot do what the question needs. A cancelled question counts as your answer rather than a reason to fall back, so **Cancel** returning `Question cancelled.` ends that question instead of moving it elsewhere. The fallback never permits asking where the task in front of the agent forbids questions.
 
+## Record and search shared notes
+
+Give the agents in one harness session a shared place to record what they learn, with the `memory` tool. Every call carries `memory`, the store id from `JANISSARY_MEMORY`, and an `action`:
+
+```json
+{"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"record","title":"Question validation","content":"validateQuestionArgs is the single check for every question call.","refs":["src/mcp/question-tool.ts"]}
+{"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"search","query":"question validation","limit":5}
+{"memory":"0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47","action":"export","query":"build-memory"}
+```
+
+The six actions are `record`, `search`, `get`, `update`, `remove`, and `export`. `record` needs `content` and takes optional `title` and `refs`; `search` takes optional `query` and `limit`; `get`, `update`, and `remove` take `id`; and `export` takes an optional `query`, so `"query":"build-memory"` exports only the matching records. A delegated task uses the store id its caller supplies instead of `JANISSARY_MEMORY`. The tool takes no `tab`, because the token is not bound to a tab. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for every field, the search language, and the refusal texts.
+
+## Search and fetch web pages
+
+Let a harness look something up or read a page with the `web` tool. It takes an `action` of `search` or `fetch`, with one worked call for each:
+
+```json
+{"action":"search","query":"IANA example domains","results":3}
+{"action":"fetch","url":"https://example.com/","provider":"local"}
+```
+
+A search takes `query` with optional `results`, `depth`, `maxChars`, and `provider`. A fetch takes `url` with optional `format`, `timeout`, `offset`, `maxChars`, and `provider`. Fields belonging to the other action are refused. A search returns the same Markdown list as a typed `web search`, and a fetch returns the page as a typed `web fetch` does. See the [web command reference](/user-documentation/command-reference/web) for providers and output.
+
 ## When a call is refused
 
-Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with an error beginning `Input validation error:`. On the local MCP path, an ill-typed top-level `options`, `defaultOption`, `defaultOptions`, or `max` on a batch call gets that same prefix instead of the batch text below. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
+Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with an error beginning `Input validation error:`. On the local MCP path, an ill-typed top-level `options`, `defaultOption`, `defaultOptions`, or `max` on a batch call gets that same prefix instead of the batch text below. A `memory` or `web` call whose fields have the wrong JSON type gets the same prefix before any store is opened or any request is sent. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
 
 - `No tab named "<tab>".` when no open tab has that name.
 - `kind must be "ask", "approve", "choose", or "pick".` for an unknown kind on the relay path.
@@ -107,7 +130,9 @@ In a Codex harness, run `printenv JANISSARY_TAB` through the shell tool to get t
 
 In the **New harness** dialog, **MCP server** is checked by default and turns unavailable when **Offline** is checked.
 
-A harness tab with MCP configured shows a flag in its [metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). It reads `MCP server` until the harness first calls the server, then turns green with the tooltip `MCP server in use`.
+![The New harness dialog with the MCP server checkbox checked and the Offline checkbox empty.](/screenshots/harness-launch-dialog.png)
+
+A harness tab with MCP configured shows a flag in its [metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). It reads `MCP server` until the harness first asks a question, then turns green with the tooltip `MCP server in use`. A `memory` or `web` call leaves the flag plain.
 
 ## Withdrawal and cancellation
 
@@ -115,8 +140,8 @@ An MCP cancellation withdraws a pending question. So does closing the HTTP conne
 
 ## Remote harnesses
 
-A [remote harness](/user-documentation/advanced-agents/remote-agents) gets its own MCP endpoint on the remote host, inside that session's `janus remote-serve`. You don't name a remote port or set up an SSH forward. The remote host mints its own token; the local one never leaves your machine. Calls travel over the session's existing connection, and the question is put to you locally. A remote harness's `memory` calls never reach the local side at all, because the remote host answers them itself, even while the link is down. See [Agent memory](/user-documentation/advanced-agents/agent-memory#remote-harnesses).
+A [remote harness](/user-documentation/advanced-agents/remote-agents) gets its own MCP endpoint on the remote host, inside that session's `janus remote-serve`. You don't name a remote port or set up an SSH forward. The remote host mints its own token; the local one never leaves your machine. Calls travel over the session's existing connection, and the question is put to you locally. A remote harness's `memory` calls never reach the local side at all, because the remote host answers them itself, even while the link is down. Its `web` calls are answered on the remote host too, using that host's network and the workspace's provider tokens, so search and fetch keep working after the link drops, including after the grace window below ends. See [Agent memory](/user-documentation/advanced-agents/agent-memory#remote-harnesses).
 
-The local side checks relayed calls again. A call naming anything other than `question` returns `Unknown MCP tool "<tool>".` A remote session with no eligible harness returns `MCP is not enabled for this remote session.`
+The local side checks relayed calls again. A call naming anything other than `question` returns `Unknown MCP tool "<tool>".` A remote session with no eligible harness returns `MCP is not enabled for this remote session.` After you Attach a session, a restored harness can still name its own tab with the original `JANISSARY_TAB` value, even when Attach adds a suffix to the rebuilt tab's label. If that tab has closed while another harness remains eligible, the original name returns `No tab named "<tab>".`
 
 A call holds through a lost link for a 60-second grace window that starts when the link drops. If the link comes back inside the window, waiting calls are re-sent with their original identifiers and can still be answered. If the window ends with no link, waiting calls fail with `Janissary is not connected.` and the local question is withdrawn. A call made afterwards fails at once with the same text.
