@@ -38,7 +38,7 @@ Each line holds those three fields. The field named `agent` identifies the tab l
 
 <img class="agent-float left" src="/agents/ekrem-south-east.png" alt="" />
 
-Set `logEnabled` to `false` in `.janissary/config.json` to stop writing activity entries. The default is `true`. With `false`, Janissary writes no entries and creates no log directory. Set it before you launch the app.
+Set `logEnabled` to `false` in `.janissary/config.json` to stop writing activity entries. The default is `true`. With `false`, Janissary writes no entries and creates no log directory. Monitors keep receiving transcript entries with `false`. Set it before you launch the app.
 
 If a write fails, Janissary prints `activity log: write failed, not logging for the rest of this run:` in the terminal you launched it from and stops logging for the rest of that run. It does not retry later entries.
 
@@ -46,7 +46,7 @@ If a write fails, Janissary prints `activity log: write failed, not logging for 
 
 <img class="agent-float" src="/agents/mahir-south.png" alt="" />
 
-At each launch, Janissary deletes daily files last modified more than `logRetentionInDays` days earlier. The default is `7` days. With `0`, it keeps no files from earlier launches. Negative, fractional, and non-number values fall back to `7`. Set the value in `.janissary/config.json`; the sweep reads it at launch, so a change takes effect the next time you start the app. See [App configuration](/user-documentation/getting-started/configuration).
+At each launch, Janissary deletes daily files last modified more than `logRetentionInDays` days earlier. The default is `7` days. With `0`, it keeps no files from earlier launches. The sweep looks only at regular `.json` files directly inside `.janissary/logs/activity/`, and it leaves subdirectories and links in place. Each directory Janissary sweeps at launch runs on its own, so a failure in one directory does not stop the others. Negative, fractional, and non-number values fall back to `7`. Set the value in `.janissary/config.json`; the sweep reads it at launch, so a change takes effect the next time you start the app. See [App configuration](/user-documentation/getting-started/configuration).
 
 The sweep runs whether `logEnabled` is on or off, and Janissary never compacts the files it keeps. For messages from the app itself, see [Troubleshooting](/user-documentation/getting-started/startup#troubleshooting).
 
