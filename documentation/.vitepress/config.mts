@@ -136,6 +136,7 @@ export default defineConfig({
             { text: "Markdown rendering", link: "/user-documentation/advanced-agents/markdown-rendering" },
             { text: "Agent questions", link: "/user-documentation/advanced-agents/agent-questions" },
             { text: "MCP server", link: "/user-documentation/advanced-agents/mcp-server" },
+            { text: "Agent memory", link: "/user-documentation/advanced-agents/agent-memory" },
           ],
         },
         {

@@ -184,6 +184,10 @@ A pending resume keeps its original time even if later screen updates show a dif
 
 A tab parked this way is deliberately quiet: its dot stops blinking and it is never flagged unread or escalated into a waiting notification, because nothing about it needs you. Normal flagging resumes once the resume has been typed in. A limit banner with no usable reset time is flagged as it always was. Closing the tab drops the resume, as it drops any of its timers.
 
+## Shared agent memory
+
+A harness launched with MCP and memory on gives its agents one shared memory store for the run, passed as `JANISSARY_MEMORY`. The harness and its subagents record what they learn there and search it before repeating the work. `--no-memory` opts out and leaves the MCP server on. On a fresh launch the tab's Memory flag starts muted until a memory call creates the store, then turns green as an **Open memory store** button. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for the actions, search language, refusals, remote behavior, and retention.
+
 ## Giving a harness a browser
 
 A harness working inside a workspace can't launch a browser of its own — the sandbox blocks it — so it has no way to see what you'd see. Janissary gives every harness one by default, so a plain `harness claude` already has it. `-b`/`--browser` confirms the default. `--no-browser` leaves the browser out, and wins if you pass both:

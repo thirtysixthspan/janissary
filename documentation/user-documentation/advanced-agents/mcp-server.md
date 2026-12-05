@@ -10,10 +10,10 @@ mcp
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
-tools: question
+tools: question, memory, web
 ```
 
-The address is loopback only. The server offers one tool, `question`, and `mcp` never prints its token. When the server isn't running, `mcp` prints `status: not running` and a `reason` line instead.
+The address is loopback only. The server offers three tools, `question`, `memory`, and `web`, and `mcp` never prints its token. The `memory` tool lets the agents in one harness session search and record shared notes. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for its actions, search language, and refusals. When the server isn't running, `mcp` prints `status: not running` and a `reason` line instead.
 
 <img class="agent-float" src="/agents/dogan-south-east.png" alt="" />
 
@@ -92,6 +92,8 @@ MCP injection is on by default, so a harness launched with the server running ge
 
 The harness lists the server as `janissary` and receives `JANISSARY_TAB` with its own tab label, `JANISSARY_MCP_URL` with the server URL, and `JANISSARY_MCP_TOKEN` with the bearer token. The token comes from the environment, never from the command line, so it stays out of the process list. The question tool gets a week to wait, which keeps a call in the foreground while you answer.
 
+A harness launched with memory on also receives `JANISSARY_MEMORY` with its run's store id, and its agents call the `memory` tool against that store. `--no-memory` leaves the server on and sends no store id. See [Agent memory](/user-documentation/advanced-agents/agent-memory).
+
 In a Codex harness, run `printenv JANISSARY_TAB` through the shell tool to get the label. If an older project configuration filters out that variable, run `janus init` to refresh the shipped configuration, then start a new Codex harness.
 
 In the **New harness** dialog, **MCP server** is checked by default and turns unavailable when **Offline** is checked.
@@ -104,7 +106,7 @@ An MCP cancellation withdraws a pending question. So does closing the HTTP conne
 
 ## Remote harnesses
 
-A [remote harness](/user-documentation/advanced-agents/remote-agents) gets its own MCP endpoint on the remote host, inside that session's `janus remote-serve`. You don't name a remote port or set up an SSH forward. The remote host mints its own token; the local one never leaves your machine. Calls travel over the session's existing connection, and the question is put to you locally.
+A [remote harness](/user-documentation/advanced-agents/remote-agents) gets its own MCP endpoint on the remote host, inside that session's `janus remote-serve`. You don't name a remote port or set up an SSH forward. The remote host mints its own token; the local one never leaves your machine. Calls travel over the session's existing connection, and the question is put to you locally. A remote harness's `memory` calls never reach the local side at all, because the remote host answers them itself, even while the link is down. See [Agent memory](/user-documentation/advanced-agents/agent-memory#remote-harnesses).
 
 The local side checks relayed calls again. A call naming anything other than `question` returns `Unknown MCP tool "<tool>".` A remote session with no eligible harness returns `MCP is not enabled for this remote session.`
 
