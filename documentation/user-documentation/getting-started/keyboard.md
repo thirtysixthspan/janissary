@@ -43,7 +43,7 @@ The command bar accepts the shortcuts below while a shell tab is active. Window 
 | `Delete` | Delete the character after the cursor |
 | Printable characters | Insert at the focused text cursor; in a focused shell, harness, or SSH terminal, send to its program |
 
-The command-backed shortcuts `Ctrl+R`, `Ctrl+A`, `Ctrl+E`, `Cmd+Shift+F`, and `Cmd+T` also honor the Commands tab: when `hist`, `tasks`, `queue`, `search`, or `shell` is disabled, the shortcut does nothing.
+The command-backed shortcuts `Ctrl+R`, `Ctrl+A`, `Ctrl+E`, `Cmd+Shift+F`, and `Cmd+T` also honor the Commands tab: when `hist`, `tasks`, `queue`, `search`, or `shell` is disabled, the shortcut does nothing. The block is attributed to the tab that has focus, or to the active tab when the key wasn't pressed inside one. Janissary reports it once per key press: holding the shortcut keeps it blocked, but auto-repeated keydowns aren't reported again.
 
 `Shift+↑`, `Shift+↓`, `Ctrl+↑`, and `Ctrl+↓` start with a one-line step (22 px), double the distance every second you hold an arrow key, and stop at 10 lines (220 px). Releasing the key or changing direction resets the step. Use `Ctrl+P` or `Ctrl+N` for a steady one-line scroll. The mouse wheel also scrolls the transcript.
 
@@ -92,7 +92,7 @@ Any overlay a plugin contributes ranks below all eight, so a built-in always win
 
 Whether the clipboard-history popup shows depends on the tab. It shows on a shell, editor, harness, or ssh tab. On other tab types, such as a markdown, image, PDF, web page, video, SQL, or conversations tab, the chord still opens the popup and it holds the keyboard, but nothing appears on screen. See [Clipboard history](/user-documentation/command-bar/clipboard#tabs-without-a-command-line) for the full behavior.
 
-Each overlay rests on the command bar at its current height, inside the tab's colored left edge and spanning to the tab's right side. It leaves the bar and the colored edge visible. A plugin tab with no command bar places its overlays at the bottom of the tab instead.
+Each overlay rests on the command bar at its current height, inside the tab's colored left edge and spanning to the tab's right side. It leaves the bar and the colored edge visible, and a multi-line draft leaves no gap or overlap. A plugin tab with no command bar places its overlays at the bottom of the tab instead.
 
 An open overlay claims every keystroke. Nothing underneath it scrolls the transcript, switches tabs, or reorders them, and the shortcut that would open another overlay does nothing until the open one is dismissed. Quick Open holds its own text input and answers its own typing, arrows, `Enter`, and `Escape` there. The command queue popup is the one exception: its selected command is edited in the command bar, so the bar keeps working while it is open, with only `Enter`, the arrows, and `Backspace`/`Delete` on an empty line reserved by the popup.
 
