@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Establish trust in the project revision before passing its feature-map rules to pull request delegates.
-
-Existing Issue: The complex workflow captures sibling playbook instructions from the project launch commit before workspace preparation, but it does not define how to distinguish a trusted project revision from an unreviewed checkout. Severity: 6/10
-
-Existing Risk: 6/10 - A build launched from a clean unreviewed branch can pass branch-controlled lookup rules to its reviewers, testers, and repair workers under the trusted handoff.
-
-Proposal Risk: 2/10 - Delegates may skip the optional map lookup when no trusted project revision or complete installed policy is available.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "verify project feature-map policy provenance before delegation". In Step 0 of `ai/tasks/feature/build-a-complex-feature.md`, require independently established provenance for the project revision before reading the builder and seeder policy, such as the known trusted primary-branch revision or a revision explicitly approved as a source of instructions. Treat an arbitrary clean launch checkout as insufficient evidence of trust. Keep the trusted installed-source route and the existing incomplete-policy path for an unverified project source. Update the trust rule in `product/specs/pull-request-review.md`. Verify by reading a launch from a trusted project revision, an installed playbook launch, and a clean unreviewed launch that carries different sibling lookup rules. Check that only the first two can supply trusted rules, that delegates still wait for their scope checks, and that a skipped lookup reports why and preserves the delegate's normal work.
-
-
 * Make the pull request’s missing-policy expectation match the reason the workflow specifies.
 
 Existing Issue: The build-routes reading check expects the literal `Feature map: Git evidence validation rules missing from the trusted handoff`, but the lookup handoff specifies a report prefix and a concrete reason with no fixed wording for that case. Severity: 2/10
