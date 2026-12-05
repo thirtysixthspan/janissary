@@ -109,7 +109,7 @@ A repeat run for the same plan and store reuses matching facts, updates changes 
 
 The task validates the plan before its first memory call. A missing or unreadable plan stops the run without calling memory. For a valid plan and store ID, the first call is a read-only export filtered to `"feature-map"`. An empty result leaves a fresh store absent until the first record write.
 
-A missing or unreadable plan, invalid or unavailable store, or failed write produces `Status: blocked` with the reason. A failed write leaves earlier successful writes available to the next run. A successful run reports `Status: complete`. Both outcomes include the created, updated, and reused counts.
+A missing or unreadable plan, invalid or unavailable store, failed or unusable export, or failed write produces `Status: blocked` with the reason. A failed write leaves earlier successful writes available to the next run. A successful run reports `Status: complete`. Both outcomes include the created, updated, and reused counts.
 
 ### Finding bugs from specs
 
