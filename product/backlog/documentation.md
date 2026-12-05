@@ -4,8 +4,6 @@
 
 ## development
 
-* application-themes (4/10) — Of 32 facts, 25 are correct, 7 missing, and 0 wrong: add to the theme section of `documentation/user-documentation/command-bar/commands.md` that `dark` is `matching the application's original appearance`, that each picker row shows a swatch of a theme own background, foreground, and accent colors with the active row marked by a `check icon`, and that there is no keyboard shortcut to open the picker. Also name connections/schedule panel backgrounds instead of only generic panels, state that interaction mirrors the `syntax theme` picker, and illustrate independent combinations with a valid source name such as `github` rather than the spec example `github-light`, which does not appear in `src/syntax-themes.ts`. Ground truth is `product/specs/application-themes.md`, `web/src/pickers/AppThemePicker.tsx`, and `web/src/pickers/ThemeListPicker.tsx`, with existing coverage in `help/theme.md` and `help/syntax.md`.
-
 * audio-tab (3/10) — Of 41 facts, 37 are correct, 4 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/audio-player.md` that the playing playlist entry is marked, that transport bindings are ignored in the other split pane, that playback continues while the audio tab is docked behind another sidebar entry, and that a decode drop writes no line to the originating transcript. Clarify the split-pane key rule also in `help/keys.md`, with ground truth in `product/specs/audio-tab.md`, `web/src/plugins/audio/Playlist.tsx`, and `web/src/plugins/audio/useAudioKeys.ts`.
 
 * browser (7/10) — Of 28 facts, 25 are correct, 1 missing, and 2 wrong: `help/commands.md` says `browser open` opens a URL, but the optional name has no effect and navigation is `browser goto <url>`, as `help/browser.md` correctly states. `documentation/user-documentation/command-bar/browser.md` also says `--headed` against a running headless browser does nothing but note it, whereas source still opens a new window and returns `Opened browser window w2 (headless). (this tab is already running headless; close all windows to relaunch headed)`. Missing is a caution that `browser eval <js>` is arbitrary JavaScript in the page context. Fix in `documentation/user-documentation/command-bar/browser.md` and the `help/commands.md` row, with ground truth in `product/specs/browser.md` and `src/browser/tab.ts`.
@@ -156,6 +154,7 @@
 
 ## resolved
 
+* application-themes — documented in documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * application-config — documented in documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/activity-log.md, documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/advanced-agents/harness.md (removed 2026-12-05)
 * application-commands — documented in documentation/user-documentation/tab-types/commands.md, documentation/user-documentation/command-bar/commands.md, help/commands.md (removed 2026-12-05)
 * agents — documented in documentation/user-documentation/getting-started/agents.md (removed 2026-12-05)

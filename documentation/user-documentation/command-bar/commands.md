@@ -142,7 +142,7 @@ Sizes apply exactly as you give them, with none of the limits the drag handles e
 
 ## `theme`
 
-`theme <name>` sets the application's color theme — the tab strip, transcript colors, panels, borders, pickers, dialogs, and editor chrome — and applies it immediately, with no restart. It persists to the `theme` key in [app configuration](/user-documentation/getting-started/configuration), so it survives a restart. Names match case-insensitively. There are six built-in themes: `dark` (the default), `light`, `solarized-dark`, `solarized-light`, `nord`, and `dracula`. Each is a finished palette picked by name. You can't edit its individual colors, and there are no custom themes.
+`theme <name>` sets the application's color theme — the tab strip, transcript colors, connections/schedule panel backgrounds, borders, pickers, dialogs, and editor chrome — and applies it immediately, with no restart. It persists to the `theme` key in [app configuration](/user-documentation/getting-started/configuration), so it survives a restart. Names match case-insensitively. There are six built-in themes: `dark` (the default, matching the application's original appearance), `light`, `solarized-dark`, `solarized-light`, `nord`, and `dracula`. Each is a finished palette picked by name. You can't edit its individual colors, and there are no custom themes.
 
 An unrecognized name shows an error that lists all six, with the active theme marked by `*`:
 
@@ -156,9 +156,9 @@ Unknown theme "solar". Available themes:
   dracula
 ```
 
-Bare `theme` opens a picker overlay listing every theme, each row showing a swatch of that theme's own colors next to its name, with the active theme marked. `↑`/`↓` move the selection, `Return` applies it, `Escape` closes, and a row can be clicked.
+Bare `theme` opens a picker overlay listing every theme. Each row shows a swatch of that theme's own background, foreground, and accent colors next to its name, with the active theme marked by a check icon. The interaction mirrors the `syntax theme` picker. There is no keyboard shortcut to open it. `↑`/`↓` move the selection, `Return` applies it, `Escape` closes, and a row can be clicked.
 
-`theme sync` sets the syntax-highlighting theme to the app theme's name, when a syntax theme with exactly that name exists — otherwise it reports that no matching syntax theme exists and leaves the syntax theme unchanged. The application theme and the syntax theme are independent settings; nothing keeps them in sync automatically, so `theme sync` is the only bridge between them. Today only `nord` exists in both name sets, so sync usually reports no match.
+`theme sync` sets the syntax-highlighting theme to the app theme's name, when a syntax theme with exactly that name exists — otherwise it reports that no matching syntax theme exists and leaves the syntax theme unchanged. The application theme and the syntax theme are independent settings. Nothing keeps them in sync automatically, so `theme sync` is the only bridge between them. Any combination is valid. For example, you can use a `dark` application theme with a `github` syntax theme. Today only `nord` exists in both name sets, so sync usually reports no match.
 
 Both `theme <name>` and `syntax theme <name>` have to write the choice into `.janissary/config.json` before they apply it. A write that fails leaves the setting exactly as it was, and the reply says so:
 
