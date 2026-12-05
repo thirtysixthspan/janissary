@@ -204,6 +204,10 @@ The command implies a remote workspace even if you include `--no-workspace`. It 
 
 Use `ask <prompt>` in a remote shell tab to query a core ACP connection running against that host's workspace — see [ACP agents](/user-documentation/advanced-agents/acp-agent). The tool loop runs on the remote host too, so its reads, writes, and edits all happen in that host's workspace clone. The `db`, `browser`, and `question` commands it runs on its own still act on your machine, not the remote, and their results come back to it.
 
+If the connection is lost during a prompt, the pending prompt settles on your machine and the tracked ACP connection and its record close there. Late updates from the old session are ignored. The next prompt after the channel is ready again starts a new connection and record on the remote host.
+
+Closing a remote ACP session waits for the remote process to exit before it reports the session released. If that exit is not observed within five seconds, the release is reported as uncertain, and an agent run that owns the session records a cleanup warning. Repeated closes of the same session at the same time share one wait.
+
 For this to work, `opencode` has to be installed and authenticated on the remote — or an OpenCode or Gemini API key configured in your local project, which is forwarded across the connection the same way the other credentials are.
 
 ## Run an autonomous agent on a remote host

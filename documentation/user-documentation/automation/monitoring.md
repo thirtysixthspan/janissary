@@ -20,7 +20,7 @@ This periodic monitor is separate from the autonomous-agent monitor view, where 
 - **No targets (inline mode)**: the monitor watches the tab you started it from and posts suggestions into that shell’s visible output and shared activity log, prefixed with the persona name and a sparkle.
 - **One or more targets (reporting-tab mode)**: the monitor watches the named tabs (or groups) instead, and its suggestions go to a dedicated reporting tab, colored after the tab(s) it watches.
 
-A target is a tab label or `group:<n>`. A tab may also be named by its display alias (see [`rename`](/user-documentation/command-bar/commands)), matched case-insensitively; `unmonitor`'s target argument works the same way. Once the monitor's session connects, the owner tab's transcript shows the monitor's connection, such as its provider and model, and a one-sentence summary of the persona's role.
+A target is a tab label or `group:<n>`. A tab may also be named by its display alias (see [`rename`](/user-documentation/command-bar/commands)), matched case-insensitively; `unmonitor`'s target argument works the same way. A monitor opens no session of its own. Its flushes and direct questions run on the owner tab's core ACP session under the persona's role, so the connections window shows that shared `acp:<role>:<provider/model>` row. The monitor itself has a `monitor:<name>` handle in that window.
 
 ## How a monitor is named
 
@@ -42,7 +42,7 @@ Neither the reporting area nor the main tab area can shrink below 15% of the win
 
 Drag a monitor tab's label within the strip to reorder the reporting tabs. The selected monitor stays visible after the move, and reordering never changes the active tab in the main tab area.
 
-- A **reset** button starts a fresh session with just the persona priming. It resets the context-size counter but leaves suggestions in the feed. The monitor also starts a fresh session automatically after a prompt error.
+- A **reset** button closes the owner tab's core ACP session for the persona's role and starts the monitor's context over, so the next flush sends its first prompt on a fresh session. It resets the context-size counter but leaves suggestions in the feed. The monitor also starts a fresh session automatically after a prompt error.
 - A **context snapshot** button opens the accumulated context in an editor tab. It starts with the persona priming, then lists each batch or direct question and its reply in order. Markers show which blocks were sent to the model and which came back from it. The snapshot is fixed when you open it; click again for a newer one.
 
 If two owner tabs share one reporting tab (the same persona started from two different tabs), resetting it resets every monitor feeding that tab.
@@ -79,6 +79,8 @@ In a reporting tab, a suggestion that carries a command shows it as a clickable 
 `monitor ask <name> <question>` sends a question straight to a running monitor's session, skipping the batch buffer. The reply lands in the owner tab’s activity log and appears in its shell output.
 
 Only one direct question or scheduled flush can be in flight for a monitor at a time. If it is busy, wait and try again.
+
+A monitor also shares the owner tab's core session for the persona's role with typed prompts and editor persona queries that use that role. One prompt per role can run at a time on that session. A flush or direct question can therefore meet `ACP: a prompt is already running.` when an `ask`, `tell`, or editor persona prompt for the same role is already running. A typed prompt for that role meets the same refusal while a monitor prompt is running.
 
 ## Persona web tools
 
