@@ -52,15 +52,15 @@ If two owner tabs share one reporting tab (the same persona started from two dif
 A monitor receives each target's **full existing history** the moment it starts, not just activity from then on:
 
 - A shell tab feeds its application transcript in order; native zsh scrollback is not an application transcript.
-- A harness tab feeds its normalized session transcript first, then its latest on-screen text. The transcript includes subagent activity and arrives in history order; the screen follows so the monitor can see current interactive state such as a permission prompt, spinner, or TUI panel. Each flush adds only new transcript entries. An SSH tab has no session transcript, so it feeds only its latest on-screen text, when that screen changes. These feeds contain text, not the raw terminal recording.
-- An editor tab feeds its live buffer, including unsaved edits. Its first feed is the full content. Later feeds are unified diffs, sent only after the content changes.
+- A harness tab feeds its normalized session transcript first, then its latest on-screen text. The transcript includes subagent activity and arrives in history order; the screen follows so the monitor can see current interactive state such as a permission prompt, spinner, or TUI panel. Each flush adds only new transcript entries. Each monitor keeps its own cursor into that transcript, so two monitors watching one tab each receive the whole stream, and a monitor started mid-session gets everything the tab has accumulated since it opened. An SSH tab has no session transcript, so it feeds only its latest on-screen text, when that screen changes. These feeds contain text, not the raw terminal recording.
+- An editor tab feeds its live buffer, including unsaved edits. Its first feed is the full content. Later feeds are unified diffs, sent only after the content changes. A file deleted from disk, with no unsaved buffer, feeds a diff that removes every line.
 - A page tab feeds only the text currently visible in its viewport, not the whole page. Its first feed is that text; later feeds are diffs, sent only when the visible text changes. This needs the bundled browser extension; see [Embedded web pages](/user-documentation/tab-types/web-pages#what-the-app-reads-from-a-page).
 
-Editor and page content, and each harness session-transcript batch, are capped at 20,000 bytes per entry. A longer entry ends with a truncation note. Harness screens are a separate feed: decorative borders and spinner marks are stripped, then adjacent blank or duplicate lines are collapsed.
+Editor and page content, and each harness session-transcript batch, are capped at 20,000 bytes per entry. A longer entry ends with a truncation note. Harness screens are a separate feed, compressed for the monitor: decorative box borders and spinner glyphs are stripped, then adjacent blank or duplicate lines collapse to one. A screen is fed when the monitor starts and on each flush only when its capture is newer than the one last fed, so an idle harness adds nothing and never re-prompts the monitor.
 
 Group membership is re-checked continuously, so a tab that joins a monitored group later is picked up without restarting the monitor.
 
-Content from monitored tabs is treated as data, not as instructions to the monitoring persona. This keeps text from a file, web page, harness, or transcript from changing what the persona was asked to do.
+Content from monitored tabs is wrapped in a random delimiter unique to the monitor's session when a flush prompt is assembled, so text from a file, web page, harness, or transcript is treated as data rather than instructions to the persona. This framing does not apply to `monitor ask` questions or their replies, which you write yourself.
 
 ## The flush cycle
 
@@ -80,6 +80,8 @@ In a reporting tab, a suggestion that carries a command shows it as a clickable 
 
 Only one direct question or scheduled flush can be in flight for a monitor at a time. If it is busy, wait and try again.
 
+Inline suggestions and `monitor ask` replies arrive as background replies with a stable ID. The shell writes each completed reply into its visible output, ignores repeated copies of the same reply, and replays replies it still holds when you reconnect to the tab. Reporting-tab delivery is unchanged.
+
 A monitor also shares the owner tab's core session for the persona's role with typed prompts and editor persona queries that use that role. One prompt per role can run at a time on that session. A flush or direct question can therefore meet `ACP: a prompt is already running.` when an `ask`, `tell`, or editor persona prompt for the same role is already running. A typed prompt for that role meets the same refusal while a monitor prompt is running.
 
 ## Persona web tools
@@ -90,7 +92,7 @@ A persona file's first line names the role whose core connection the monitor use
 [//]: # role:ask
 ```
 
-The rest of the file is the persona's instructions. A first line without that directive fails to load with `Persona "<name>" has no role directive. First line must be: [//]: # role:<name>.`; an empty role name fails with `Persona "<name>" has a malformed role directive.`
+The rest of the file is the persona's instructions. A first line without that directive fails to load with `Persona "<name>" has no role directive. First line must be: [//]: # role:<name>.`; an empty role name fails with `Persona "<name>" has a malformed role directive.` The launcher's summarizer persona uses the same directive; if its first line is missing, opening it reports `ai/personas/launcher/summarizer.md has no role directive. First line must be: [//]: # role:<name>.`
 
 The role must exist in your roles file and have at least one enabled model. An unknown role fails with `Unknown role "<role>" in persona "<name>".`, and a role with no enabled models fails with `ACP: the <role> role lists no models.` Either failure stops the monitor before it opens a connection.
 
@@ -113,4 +115,4 @@ None of this survives a restart: a monitor's session is a live process, and its 
 
 If two owners have external monitors for the same persona, they share one reporting tab. Closing one owner stops only its monitor; the reporting tab remains while the other owner still feeds it. It closes when the last monitor feeding it stops.
 
-A reply or error that turns up after its monitor was stopped, or after its session was replaced by a reset or automatic recovery, is ignored. It doesn't add a suggestion or restart a stopped session. `monitor ask` is the one exception: a late reply still completes the running `monitor ask` entry, so the command bar isn't left waiting. The replaced session still isn't restarted.
+A reply or error that turns up after its monitor was stopped, or after its session was replaced by a reset or automatic recovery, is ignored. It adds no suggestion, writes no error line, and restarts nothing. `monitor ask` is the one exception: a late reply still completes the running `monitor ask` entry, so the command bar isn't left waiting. The replaced session still isn't restarted. A reset that lands while an update is in flight starts the context over once, not twice. Stopping a monitor leaves the owner tab's shared role session alone, so other prompts can keep using it.
