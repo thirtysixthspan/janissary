@@ -1,6 +1,6 @@
 ### clear
 
-Clear the current tab's output log. In a shell tab, bare `clear` is sent to zsh to clear the terminal instead; use `/clear` to clear the application output log.
+Clear the current tab's output log. Only bare `clear`, with no arguments, runs the application command, so `clear all` does not clear the output log. Outside a shell tab, matching ignores case, so `Clear` and `CLEAR` work too. A successful application clear prints nothing. In a shell tab, bare `clear` is sent to zsh to clear the terminal instead, even when `clear` is disabled; use `/clear` to clear the application output log.
 
 **Usage**
 
@@ -16,4 +16,6 @@ Clear the current tab's output log. In a shell tab, bare `clear` is sent to zsh 
 **Examples**
 
 - `clear` clears the output log on a non-shell tab.
+- `Clear` does the same thing.
+- `clear all` does not run the application command.
 - `/clear` clears the application output log from a shell tab.
