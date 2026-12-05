@@ -4,8 +4,6 @@
 
 ## development
 
-* image-tab (3/10) — Of 37 facts, 34 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/image-viewer.md` that a square image uses the portrait fit at full remaining height, that the pen control is icon-only with tooltip and accessible name “Edit image”, and that editing is entirely local with no network or third-party service. Leave `help/image.md` as the terse command reference, with ground truth in `product/specs/image-tab.md` and `web/src/plugins/image/ImageViewer.tsx`.
-
 * keyboard-navigation (3/10) — Of 55 facts, 53 are correct, 2 missing, and 0 wrong against shipped bindings: add to `documentation/user-documentation/getting-started/keyboard.md` that auto-repeated blocked shortcut keydowns stay blocked without being reported again, that attribution falls back to the active tab outside a tab, and that overlays track a multi-line command bar draft with no gap or overlap. Mirror the blocked-repeat sentence in `help/keys.md`, with ground truth in `product/specs/keyboard-navigation.md`, `web/src/shared/app-chords.ts`, and `web/src/useWindowKeys.ts`.
 
 * launcher (8/10) — Of 58 facts, 46 are correct, 10 missing, and 2 wrong: `documentation/user-documentation/tab-types/launcher.md` says opening in the other sidebar moves the first launcher back to the centre, but `src/plugins/launcher/activate.ts` docks the same singleton to the requested side, and it says a missing effective file reports file problems whereas missing simply yields defaults. Missing include batch counting as one pending tier entry, click handing keyboard to the tab list, `Ctrl+Tab` remaining available, labels shown as text, summarizer only while connected or active, unknown-icon retry, retained free id, Configure preserving an invalid existing file, a committed-file trust warning, and no core ACP response surface. Fix in `documentation/user-documentation/tab-types/launcher.md` and `help/launcher.md`.
@@ -106,6 +104,7 @@
 
 ## resolved
 
+* image-tab — documented in documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-05)
 * hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-05)
 * history — documented in documentation/user-documentation/command-bar/history.md (removed 2026-12-05)
 * harness-recording — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/tab-types/recording-player.md, documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-05)

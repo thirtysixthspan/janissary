@@ -10,7 +10,7 @@ open diagram.png
 
 `image <path>` does the same thing, and takes the same paths and wildcards `open` does. If that image is already open, either command focuses the existing image tab instead of creating a duplicate.
 
-The tab shows a compact header with the file's name, size, and location, and the image fills the space below, fit to the tab: a landscape image spans the full width, a portrait one the full height. Its proportions stay the same, and the fit adjusts when the image loads or you resize the tab. An image tab has no transcript or command bar. In the strip the tab is named after the file, with a × close button right after the name that closes that tab without selecting it first; `image` is only the label behind `close image`, so a second image tab is `image-2`. An image tab can be reordered inside its [group](/user-documentation/getting-started/groups) like any other, and the header's **Split** control moves it into the other pane — see [Working in two panes](/user-documentation/getting-started/tabs#working-in-two-panes).
+The tab shows a compact header with the file's name, size, and location, and the image fills the space below, fit to the tab: a landscape image spans the full width, while a portrait or square one fills the full height beneath the header. Its proportions stay the same, and the fit adjusts when the image loads or you resize the tab. An image tab has no transcript or command bar. In the strip the tab is named after the file, with a × close button right after the name that closes that tab without selecting it first; `image` is only the label behind `close image`, so a second image tab is `image-2`. An image tab can be reordered inside its [group](/user-documentation/getting-started/groups) like any other, and the header's **Split** control moves it into the other pane — see [Working in two panes](/user-documentation/getting-started/tabs#working-in-two-panes).
 
 Opening an image focuses its tab. If it is already open, Janissary focuses that same tab instead of making another one. The viewer's keyboard controls work only while that image is visible: a hidden image tab in another pane or behind another tab ignores them. Switching back to an image resets its zoom and pan to the centered 100% view.
 
@@ -32,7 +32,7 @@ Opening an image focuses its tab. If it is already open, Janissary focuses that 
 
 <img class="agent-float left" src="/agents/bilal-south-east.png" alt="" />
 
-Click the pen-shaped **Edit image** button in the header to swap the viewer for an editing canvas. `edit <image>` opens a tab straight into it, as does `Shift`+double-clicking an image in the [file navigator](/user-documentation/tab-types/file-navigator). Picking the image from [Quick Open](/user-documentation/command-bar/quick-open) with `Cmd+P` does the same, because Quick Open issues the same `edit` command. If that image is already open, any of these focuses the existing tab and flips it to the editor rather than opening a second one.
+Click the pen-shaped **Edit image** button in the header to swap the viewer for an editing canvas. The button shows only the pen icon; its tooltip and screen-reader name both read **Edit image**. `edit <image>` opens a tab straight into it, as does `Shift`+double-clicking an image in the [file navigator](/user-documentation/tab-types/file-navigator). Picking the image from [Quick Open](/user-documentation/command-bar/quick-open) with `Cmd+P` does the same, because Quick Open issues the same `edit` command. If that image is already open, any of these focuses the existing tab and flips it to the editor rather than opening a second one.
 
 Editing is geometry only, with five controls in the toolbar:
 
@@ -44,7 +44,7 @@ Editing is geometry only, with five controls in the toolbar:
 
 Rotate and flip take effect straight away. Crop waits: adjust the rectangle, then **Apply crop** to commit it or **Cancel crop** to drop it. The header shows the current dimensions while you work.
 
-The editor changes geometry only. It has no drawing, text, shapes, stickers, frames, filters, resize controls, or AI tools, and you can only edit one image at a time.
+The editor changes geometry only. It has no drawing, text, shapes, stickers, frames, filters, resize controls, or AI tools, and you can only edit one image at a time. Editing happens entirely on your machine: it needs no network and no third-party service.
 
 ### Undo and redo
 
