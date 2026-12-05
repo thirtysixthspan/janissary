@@ -30,7 +30,7 @@ The buffer and the query line are edited interchangeably while the query is open
 
 ## Sending the request
 
-Press `Enter`, `Ctrl+Enter` (`Cmd+Enter` on macOS), or click the `run` pill once the query names a persona and has request text. `Shift+Enter` inserts a line break in the query instead, so a request can span several lines. `Escape` closes the query line at any point, discarding it and returning focus to the buffer — if a request is already in flight, its reply is discarded when it arrives instead of opening a review panel.
+Press `Enter`, `Ctrl+Enter` (`Cmd+Enter` on macOS), or click the `run` pill once the query names a persona and has request text. Once the request is runnable, pressing `Tab` anywhere other than in the persona-name word moves keyboard focus to the `run` pill and highlights it. Pressing `Enter` while the pill holds focus sends the request, the same as clicking it. Any other key clears the pill's focus and returns you to editing the query text. `Shift+Enter` inserts a line break in the query instead, so a request can span several lines. `Escape` closes the query line at any point, discarding it and returning focus to the buffer — if a request is already in flight, its reply is discarded when it arrives instead of opening a review panel.
 
 A status pill at the end of the row tracks progress:
 
@@ -42,7 +42,7 @@ A status pill at the end of the row tracks progress:
 | `running...` | Request in flight |
 | `no suggestion` | The persona proposed no change, or the request failed before a reply |
 
-Only one request can be in flight or awaiting resolution per editor tab at a time; sending another while one is pending is ignored until the first resolves. A request that fails before a reply clears its in-flight state, so you can send another from the same query line.
+Only one request can be in flight or awaiting resolution per editor tab at a time; sending another while one is pending is ignored until the first resolves. A request that fails before a reply clears its in-flight state, so you can send another from the same query line. While a proposed change is waiting for your accept or decline, the pill is hidden.
 
 ## Reviewing proposed changes
 

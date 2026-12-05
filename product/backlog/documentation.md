@@ -4,8 +4,6 @@
 
 ## development
 
-* editor-tab (7/10) — Of 40 groups, 28 are correct, 10 partially missing, and 2 wrong in Git-sync eligibility and defaults: `documentation/user-documentation/tab-types/editor-git-sync.md` presents the navigator root repository as governing unconditionally and claims hand-edited documentation ships configured, whereas `src/open/file-manager.ts` limits governing to a navigator rooted at or inside the project with metadata loaded and `src/config.ts` defaults `syncPaths` to `["product/backlog/", "product/plans/"]` only. Missing subfacts include scrubbing, reveal root choice and narrow-pane wrap, drag-off freeze, deletion-recreation watch, `.mts`/`.cts` extensions, syntax-picker click and checkmark, push-hook skip, detached sparse worktree, persona Tab-to-pill, and pill hidden while pending. Correct `editor-git-sync.md` and add the rest to `documentation/user-documentation/tab-types/editor.md`, `documentation/user-documentation/command-bar/commands.md`, and `documentation/user-documentation/tab-types/editor-persona-query.md`.
-
 * embedded-web-page (5/10) — Of 39 facts, 36 are correct, 2 missing, and 1 wrong: `documentation/user-documentation/tab-types/web-pages.md` says typed navigation changes only the address, whereas `src/plugins/page/activate.ts` also updates the root-domain label and title. Missing are that ACP transcript snapshots have no clickable web links and that `X-Frame-Options` and CSP `frame-ancestors` are the framing-refusal headers removed for managed-browser pages. Correct the typed-navigation sentence and add the two facts in `documentation/user-documentation/tab-types/web-pages.md`, with the snapshot contrast near `documentation/user-documentation/tab-types/launcher.md`, ground truth in `product/specs/embedded-web-page.md`.
 
 * file-exists (4/10) — Of 23 facts, 19 are correct, 3 missing, and 1 wrong peripheral edge: in `help/file.md` Listing section, correct “`missing` or `forbidden` otherwise” because a socket answers `file` per the fallback in `src/file-exists/exists-core.ts`. Add remote-failure lines `Remote connection unavailable.`, `The remote connection ended.`, and `The remote machine did not answer in time.`, parser tolerance from `src/file-exists/command.ts`, and that `.git` and `.janissary` paths answer normally. Destination is the Listing and inspecting paths section of `help/file.md`, which feeds the generated command-reference page, with ground truth in `product/specs/file-exists.md`.
@@ -124,6 +122,7 @@
 
 ## resolved
 
+* editor-tab — documented in documentation/user-documentation/tab-types/editor-git-sync.md, documentation/user-documentation/tab-types/editor.md, documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/tab-types/editor-persona-query.md (removed 2026-12-05)
 * editor-plugins — documented in documentation/user-documentation/tab-types/editor.md, documentation/user-documentation/command-bar/plugins.md, help/keys.md, help/plugins.md (removed 2026-12-05)
 * diff-tab — documented in documentation/user-documentation/tab-types/diff-tab.md, documentation/user-documentation/tab-types/diff.md, help/diff.md (removed 2026-12-05)
 * database — documented in documentation/user-documentation/command-bar/database.md (removed 2026-12-05)
