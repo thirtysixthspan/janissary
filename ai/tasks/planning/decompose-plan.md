@@ -66,7 +66,7 @@ Rate every draft subplan by opening `ai/tasks/planning/rate-plan-complexity.md` 
 
 ## Step 5 — Improve and promote each subplan
 
-Process subplans strictly in dependency order. Use a fresh subagent to execute `ai/tasks/planning/improve-plan.md` with the next subplan's exact draft path. Skip its `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`; this task has already prepared the workspace and selected the target. Preserve its one-plan-only edit restriction and all other improvement, quantitative rating, and verification steps. Give the subagent the existing working-tree changes as its baseline so it verifies that only its selected plan changed during its pass. Improvement leaves that plan in `draft/`; this task owns promotion.
+Process subplans strictly in dependency order. For each subplan, capture the current working-tree state as the baseline, then open `ai/tasks/planning/improve-plan.md` and execute it within this run with the subplan's exact draft path as the target. Skip its `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`. Keep its one-plan-only edit restriction and complete its improvement, quantitative rating, and verification steps. Verify against the baseline that the pass changed only the selected draft. Improvement leaves that draft in `draft/` for promotion by this task.
 
 Accept the quantitative rating improvement records honestly. Record the initial and final ratings for the report so the caller can apply its own implementation limits.
 
