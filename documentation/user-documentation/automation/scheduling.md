@@ -10,7 +10,7 @@ schedule tests every 2h npm test
 schedule reminder at 3:35pm clear
 ```
 
-The first word after `schedule` names the timer (`standup`, `tests`, `reminder`); the rest says when, and everything after the time expression is the command to run. When a timer fires, its command runs in the tab that owns it exactly as if typed there — marked `## scheduled ##` in the transcript so you can tell it apart.
+The first word after `schedule` names the timer (`standup`, `tests`, `reminder`); the rest says when, and everything after the time expression is the command to run. When a timer fires, its command runs in the tab that owns it exactly as if typed there.
 
 ## Schedule forms
 
