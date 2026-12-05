@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep relevant references to the source plan verifiable after promotion.
-
-Existing Issue: The seeder can cite the ready source plan, but the complex builder hands off only that original path and Step 2a gives no way to resolve a source-plan reference after the file moves to `complete/`. Severity: 4/10
-
-Existing Risk: 4/10 - A later work unit can find the correct map and still discard useful facts whose source plan was moved without changing its evidence.
-
-Proposal Risk: 2/10 - Facts based on a plan section that subsequently changes still require independent verification before use.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "verify source-plan refs after promotion". In `ai/tasks/feature/build-a-complex-feature.md`, include the verified promoted source-plan path as separate handoff context for builders while keeping the original path as the map key. In `ai/tasks/feature/build-a-feature.md` Step 2a, document how to verify a relevant ref to the original plan using the published evidence and the recorded move, including a legacy record without a SHA. Describe the behavior in `product/specs/agent-guidance.md`. Walk a seeded fact with a source-plan section ref through both build routes and an unrelated record with a similar filename. Keep the focused and range reviewers' no-plan-ref behavior intact.
-
-
 * Update the pull request description to cover the repaired ownership and standalone evidence rules.
 
 Existing Issue: The verification examples cover a foreign plan and unpublished builder edits but omit ambiguous ownership fields and the standalone seeder's treatment of a readable plan with local changes. Severity: 3/10
