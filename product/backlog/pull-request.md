@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Count the feature-map records created by the complex orchestrator when it publishes deferred facts.
-
-Existing Issue: The completed deferred-export repair requires preserving confirmed creates and their count after a later failure, but the complex workflow captures only the builder’s earlier count and gives the parent’s deferred batch no counter or report field. Severity: 4/10
-
-Existing Risk: 4/10 - A parent can publish some deferred facts and then fail another write while the report accounts only for the builder’s creates, making a partial batch hard to reconcile.
-
-Proposal Risk: 1/10 - Explicit counting at the successful record response keeps partial batches visible, and a reading check can catch double-counted worker reports.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "report confirmed deferred feature-map creates". In Steps 4, 5, and 10 of ai/tasks/feature/build-a-complex-feature.md, distinguish the builder’s confirmed count from the parent’s deferred create count, increment the latter only after each successful record response, and report it with the relevant work unit’s memory outcome. Preserve both counts on later failure. Document the reporting in product/specs/agent-guidance.md and walk the later-write-failure case in product/plans/complete/require-a-successful-builder-export-for-deferred-feature-map-writes.md with one builder create, one parent create, a parent update, and a later failed record. Confirm the counts stay one each and an unavailable initial export never triggers parent reconciliation.
-
-
 * Repair the pull request description’s citations to the current workflow steps and report fields.
 
 Existing Issue: Several existing description anchors point to older line numbers, so the missing-store example, the deferred push and retry instructions, and the screenshots explanation do not cite the workflow text that proves them. Severity: 3/10

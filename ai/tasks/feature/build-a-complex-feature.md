@@ -89,7 +89,7 @@ Apply these overrides to `build-a-feature.md`:
 
 For the single-plan route, explicitly override the build task's ready-plan selection and promotion steps: implement the canonical source plan at its recorded `complete/` path and leave it there. Apply overrides 2, 3, and 4 above, preserve the plan's 1–5 rating, keep its scope except as override 4 expands it, and run all implementation, test, spec, publication, and focused-review stages. Do not create a second completed plan.
 
-The subagent reports the completed plan path, implementation summary, checks, tests, specs, each scope expansion with the files it added and why, and any blocker. Require the builder's initial `Feature map export: <usable|unavailable|failed>` outcome from Step 2a and `Memory records created: <n>` with only confirmed creates, including zero. Carry forward any `Feature map: <reason>` from the builder.
+The subagent reports the completed plan path, implementation summary, checks, tests, specs, each scope expansion with the files it added and why, and any blocker. Require the builder's initial `Feature map export: <usable|unavailable|failed>` outcome from Step 2a and `Memory records created: <n>` with only confirmed creates, including zero. Retain the builder's count and any `Feature map: <reason>` with this work unit. Start its separate deferred create count at zero.
 
 Accept deferred candidates for this work unit only when its report contains exactly one export outcome and it is `Feature map export: usable`. Discard candidates with an `unavailable`, `failed`, missing, or invalid outcome, including reports with multiple outcomes. For a missing or invalid outcome, report `Feature map: <concrete reason>`. A later write failure keeps its own reason and leaves a usable initial export eligible. The orchestrator verifies the subplan is complete and its working tree changes are limited to the work its plan covers, as updated by any expansion, before publication.
 
@@ -103,7 +103,9 @@ Before publishing a subplan, confirm its diff-scoped checks are green. Do not co
 
 After the push and before focused review, process deferred feature-map candidates only if Step 4 accepted them with `Feature map export: usable` for this work unit. Without that outcome, continue to focused review without reopening the map for the work unit. Confirm the implementation commit reached the PR branch. Follow the builder's [deferred evidence verification](build-a-feature.md#verify-deferred-feature-map-evidence) at that implementation commit using this work unit's Step 4 pair, if present. After a rebase and retry, use the new published commit and its first parent. Carry forward only candidates with verified publication and evidence, using the verified refs for reconciliation.
 
-If any verified candidates remain, take one fresh filtered export for the batch and apply Step 2a's ownership filter with the unchanged source-plan key. Reconcile the eligible records under the builder's [record rules](build-a-feature.md#maintain-verified-facts), with `Producer: build-a-feature` for new records and the published commit in `SHA:`. If the parent's export is unavailable or fails, skip the batch. Keep earlier confirmed writes when a write fails. Report skipped or failed operations as `Feature map: <concrete reason>` and continue the normal review workflow.
+If any verified candidates remain, take one fresh filtered export for the batch and apply Step 2a's ownership filter with the unchanged source-plan key. Reconcile the eligible records under the builder's [record rules](build-a-feature.md#maintain-verified-facts), with `Producer: build-a-feature` for new records and the published commit in `SHA:`. If the parent's export is unavailable or fails, skip the batch.
+
+Increment this work unit's deferred create count once after each successful `record` response with a new record ID. Reuses, updates, skipped writes, and failed writes add zero. Keep both counts and any earlier confirmed writes when a write fails. Retain each `Feature map: <concrete reason>` for skipped or failed operations with this work unit and continue the normal review workflow.
 
 ## Step 6 — Review and resolve each subplan
 
@@ -183,4 +185,4 @@ Updated:    <what update-pull-request changed> | already in sync
 Status:     complete | blocked — <reason>
 ```
 
-Include a `Feature map: <concrete reason>` line for each step with a skipped or failed map operation.
+For each work unit, give its completed plan path and report `Builder memory records created: <n>` from Step 4 and `Deferred feature-map records created: <n>` from Step 5, including zero. Include the builder's initial `Feature map export: <usable|unavailable|failed>` when the handoff provides one valid outcome. Place each `Feature map: <concrete reason>` for that work unit with these fields. Include a `Feature map: <concrete reason>` line for each step with skipped or failed map operations outside a work unit.
