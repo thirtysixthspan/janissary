@@ -89,8 +89,6 @@
 | `models right` | Dock the model catalog in the right sidebar |
 | `monitor` | Start a persona-driven AI monitor — inline on the current tab, or watching other tabs/groups into a reporting tab |
 | `monitors` | List active monitors with their targets and suggestion counts |
-| `monitors left` | Dock the monitors list in the left sidebar |
-| `monitors right` | Dock the monitors list in the right sidebar |
 | `nav` | Open the fuzzy tab navigator (Ctrl+G); `nav <query>` pre-fills the search |
 | `next` | Switch to the next tab |
 | `notifications` | Open the notifications feed; per-type settings control desktop banners and sounds in `.janissary/notifications.json` |
