@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Align the plan's deferred-write retry check with the standalone and complex publication workflows.
-
-Existing Issue: The verification plan and PR reading example ask the reader to trace a rebased retry through standalone Step 7, whose PR-opening task delegates to a helper that retries the transport without rebasing. Severity: 4/10
-
-Existing Risk: 4/10 - A builder following the reading check can improvise a rebase for a rejected initial push and mistake an unrelated remote branch for the published evidence for its deferred facts.
-
-Proposal Risk: 1/10 - Tying the scenarios to the push behavior their workflows own leaves confirmation of the published implementation SHA and the no-write failure path directly checkable.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "align standalone and complex deferred-write retry checks". In ai/tasks/feature/build-a-feature.md, tie the standalone checkpoint to the successful implementation push in ai/tasks/workspace/open-feature-pull-request.md and describe the retries actually performed by scripts/pr-push-branch.sh. Keep the rebased retry in complex Step 5 of ai/tasks/feature/build-a-complex-feature.md, which owns that retry on an existing PR branch. Update the deferred retry reading check in product/plans/complete/validate-feature-map-git-evidence-arguments.md and the corresponding example in the PR description to distinguish the two routes. Walk a successful standalone transport retry, an exhausted standalone push, and a successful complex retry with a new implementation SHA. Confirm the evidence check uses the published implementation, keeps it distinct from any screenshot commit, and performs no deferred write on an unpublished commit.
-
-
 * Update the pull request description's citations for the workflow steps moved by the trusted lookup repair.
 
 Existing Issue: Several references in What, Behavior examples, and How to verify still cite the old complex-workflow line numbers, including the pre-PR seeding and PR identity examples whose cited ranges end before the named action. Severity: 3/10
