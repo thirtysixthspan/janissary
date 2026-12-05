@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Validate Git arguments derived from feature-map evidence before using them in repository commands.
-
-Existing Issue: The new evidence checks in the builder and seeder put a memory-supplied revision or a plan-derived path or symbol into Git command templates without requiring validated literal arguments. Severity: 7/10
-
-Existing Risk: 6/10 - A malformed note or plan value can change how the shell or Git interprets a verification command, which undermines the evidence check and can cause actions outside the intended read.
-
-Proposal Risk: 2/10 - Strict revision and path validation confines the reads to the intended evidence, with unusual but valid paths still depending on correct argument handling.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "validate feature-map Git evidence arguments". In Step 2a of ai/tasks/feature/build-a-feature.md and Verify the facts and Reconcile the map in ai/tasks/feature/create-a-feature-map.md, require a stored SHA to be exactly one full object ID for this repository and verify it resolves to a commit before using it for ancestry or content checks. Split refs into their checkout-relative path and anchor, reject invalid or escaping paths, and pass all data as literal argument values with proper argument boundaries and Git pathspec handling. Apply the same rule to deferred refs when they are rechecked in builder Step 7 and complex Step 5 in ai/tasks/feature/build-a-complex-feature.md. Use the validated SHA and exact-path checks in ai/tasks/feature/review-pull-request.md as the local precedent. Walk the cases of a malformed revision, a path with spaces, a symbol with punctuation, and an ordinary historical source-plan ref. Preserve committed evidence requirements and continue past an invalid fact. The existing src/memory/actions.test.ts tests pin the export behavior, while these workflows use reading checks for their argument handling.
-
-
 * Preserve deferred facts that cite the work unit’s plan when publication moves that plan to completed plans.
 
 Existing Issue: The standalone Step 7 and complex Step 5 deferred write checkpoints require refs at the published commit, but neither carries the exact selected work-unit plan move from the ready path a builder can cite while collecting a fact. Severity: 5/10
