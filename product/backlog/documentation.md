@@ -4,8 +4,6 @@
 
 ## development
 
-* context-menu (3/10) — Of 24 facts, 23 are correct, 1 missing, and 0 wrong: add to `documentation/user-documentation/getting-started/context-menus.md` the freshness guarantee for plugin-contributed entries, that a reply after close is ignored, only the newest successive menu supplies an entry, activation uses that menu selection, and a later right-click is offered entries afresh. Ground truth is `product/specs/context-menu.md` and `web/src/context-menu/useDefaultContextMenu.ts`; `help/clipboard.md` needs no change beyond the Paste from clipboard route it already states.
-
 * conversations (4/10) — Of 71 facts, 64 are correct, 7 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/conversations.md` the header styling with no title, the turn-list inset, the model selector position ahead of folder, new-shell, and split buttons, a rename reaching tab, metadata row, and list together, selection surviving while the new tab loads, the workspace private temporary directory, and recording during a streaming reply without storing the partial response. Add selector placement also to `help/conversations.md`, with ground truth in `product/specs/conversations.md` and `src/conversations/store.ts`.
 
 * database (3/10) — Of 37 facts, 35 are correct, 2 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/database.md`, beside the storage location and persistent-connection material, that the database directory is created on demand and that pragmas survive between commands alongside transactions and `TEMP` tables. No other page is needed because `help/db.md` already covers the command forms, with ground truth in `product/specs/database.md`, `src/database/parsing.ts`, and `src/connections.ts`.
@@ -134,6 +132,7 @@
 
 ## resolved
 
+* context-menu — documented in documentation/user-documentation/getting-started/context-menus.md (removed 2026-12-05)
 * connections-tab — documented in documentation/user-documentation/command-bar/connections.md, help/connections.md, help/connection.md (removed 2026-12-05)
 * connection — documented in documentation/user-documentation/command-bar/connections.md (removed 2026-12-05)
 * comments — documented in documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/automation/scheduling.md (removed 2026-12-05)
