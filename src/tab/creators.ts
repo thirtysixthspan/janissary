@@ -39,13 +39,15 @@ export function addPluginTab(
 }
 
 
-export function addEditorTab(tabs: Tab[], activeTab: number, view: EditorView): TabAndActive {
+export function addEditorTab(
+  tabs: Tab[], activeTab: number, view: EditorView, groupOverride?: TabGroup,
+): TabAndActive {
   const creator = tabs[activeTab];
   const label = uniqueEditorLabel(tabs);
   const dotColor = distinctColor(tabs.map((t) => t.dotColor));
-  const group = creator?.group ?? 1;
-  const groupColor = creator?.groupColor ?? dotColor;
-  const groupName = creator ? tabGroupName(creator) : defaultGroupName(group);
+  const group = groupOverride?.id ?? creator?.group ?? 1;
+  const groupColor = groupOverride?.color ?? creator?.groupColor ?? dotColor;
+  const groupName = groupOverride?.name ?? (creator ? tabGroupName(creator) : defaultGroupName(group));
   const tab = makeEditorTab(label, dotColor, tabs.length + 1, group, groupColor, view, groupName);
   return finalizeTab(tabs, tab, label, view.name);
 }

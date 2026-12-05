@@ -428,6 +428,24 @@ describe('EditorTab', () => {
     await waitFor(() => expect(currentGutter(container)).toBe('8'));
   });
 
+  it('leaves a reused editor\'s caret alone when it is reopened without a line', async () => {
+    const { client } = makeClient();
+    stubTenLines();
+    const view = makeView({ line: 5 });
+    const { container, rerender } = render(
+      <TestEditorTab editor={view} tab={makeTab({ editor: view })} client={client} active />,
+    );
+    await waitFor(() => expect(currentGutter(container)).toBe('5'));
+    fireEvent.mouseDown(container.querySelector(':scope .editor-row .editor-content')!, { clientX: 0, clientY: 0, detail: 1 });
+    expect(currentGutter(container)).toBe('1');
+
+    const reopened = { ...view };
+    rerender(<TestEditorTab editor={reopened} tab={makeTab({ editor: reopened })} client={client} active />);
+
+    await waitFor(() => expect(currentGutter(container)).toBe('1'));
+    expect(container.querySelector(':scope .editor-row-current .editor-content')?.textContent).toBe('row 1');
+  });
+
   it('renders a caret span in the active editor', async () => {
     const { client } = makeClient();
     const { container } = await renderLoaded(client);

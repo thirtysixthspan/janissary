@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loopbackReachable } from '../http-test-fixture.js';
 import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
+import { OpenFileManager } from '../open/file-manager.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import { makeToken } from '../security.js';
 import { command as mcpCommand } from '../commands/mcp.js';
@@ -46,7 +47,7 @@ const TAB = 'build';
 
 function fixtureManagers(questions: Questions, root: string): Managers {
   const tab = { label: TAB, dotColor: '#fff', workspaceDir: root } as Tab;
-  return {
+  const managers = {
     tab: {
       tabs: [tab],
       cur: () => tab,
@@ -57,6 +58,8 @@ function fixtureManagers(questions: Questions, root: string): Managers {
     },
     questions,
   } as unknown as Managers;
+  managers.openFile = new OpenFileManager(managers);
+  return managers;
 }
 
 async function sendApprovalQuestion(launch: McpLaunch, id: number, question: string, signal: AbortSignal): Promise<unknown> {

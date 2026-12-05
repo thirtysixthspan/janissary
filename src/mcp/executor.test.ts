@@ -11,6 +11,7 @@ import { initMemoryDirectory } from '../memory/directory.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 import { FILE_CANCELLED, FILE_UNAUTHORIZED } from './file-executor.js';
 import { createLocalExecutor } from './executor.js';
+import { OpenFileManager } from '../open/file-manager.js';
 import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError } from './tools.js';
 import { WEB_TOOL } from './web-tool.js';
@@ -38,6 +39,7 @@ function fixture(title?: string) {
     },
     questions,
   } as unknown as Managers;
+  managers.openFile = new OpenFileManager(managers);
   return { managers, questions, tabs, openEditorTab, execute: createLocalExecutor(managers) };
 }
 
@@ -351,16 +353,26 @@ describe('createLocalExecutor', () => {
     }));
   });
 
-  it('carries the harness root and launch identity into a new-file editor for a missing nested target', async () => {
+  it('carries the harness root and launch identity into a new-file editor for a missing nested edit target', async () => {
     const { execute, openEditorTab } = fixture();
 
-    const result = await execute(OPEN_TOOL, { path: 'nested/new.txt' }, new AbortController().signal, identity);
+    const result = await execute(EDIT_TOOL, { path: 'nested/new.txt' }, new AbortController().signal, identity);
 
     expect(result).toEqual({ text: 'Opened new.txt in Janissary.', isError: false });
     expect(openEditorTab).toHaveBeenCalledWith(expect.objectContaining({
       name: 'new.txt', path: path.join(projectDir, 'nested', 'new.txt'), newFile: true,
       authorizedRoot: projectDir, sourceId: 'build',
     }));
+  });
+
+  it('refuses an open on a missing authorized target without opening a tab', async () => {
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(OPEN_TOOL, { path: 'nested/new.txt' }, new AbortController().signal, identity);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('no such file');
+    expect(openEditorTab).not.toHaveBeenCalled();
   });
 
   it('forwards the 1-based edit line to the editor tab', async () => {

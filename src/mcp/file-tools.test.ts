@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from 'vitest';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import {
@@ -11,6 +11,12 @@ import {
   validateOpenArgs,
 } from './file-tools.js';
 import { resolveFileTarget } from './file-target.js';
+import { createFileExecutor } from './file-executor.js';
+import { OpenFileManager } from '../open/file-manager.js';
+import { TabManager } from '../tab/manager.js';
+import { makeHarnessTab } from '../tab/index.js';
+import { seedRootTab } from '../tab/root-tab-test-fixture.js';
+import type { Managers } from '../managers.js';
 
 const FILE = 'notes.md';
 const OUTSIDE = 'Outside the workspace';
@@ -149,5 +155,96 @@ describe('file target resolution', () => {
     mkdirSync(path.join(root, '.git'));
     writeFileSync(path.join(root, '.git', 'config'), 'x');
     expect(resolveFileTarget(root, path.join('.git', 'config'))).toEqual({ ok: false, reason: 'Protected file' });
+  });
+});
+
+function executorFixture(root: string) {
+  const managers = {} as Managers;
+  managers.tab = new TabManager(managers, root);
+  seedRootTab(managers.tab);
+  managers.tab.tabs.push(makeHarnessTab(
+    'build', '#00f', 2, 2, '#0f0',
+    { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' },
+    root, 'review',
+  ));
+  managers.tab.activeTab = 0;
+  Object.assign(managers, { editorWatch: { watch: vi.fn() } } as unknown as Managers);
+  managers.openFile = new OpenFileManager(managers);
+  return { execute: createFileExecutor(managers), tm: managers.tab };
+}
+
+const identity = { sourceId: 'build' };
+const signal = () => new AbortController().signal;
+
+describe('MCP file tool tab placement', () => {
+  it('opens a local editor in the calling harness group for a background harness', async () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, FILE), 'hello');
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: FILE }, signal(), identity);
+
+    expect(result).toEqual({ text: `Opened ${FILE} in Janissary.`, isError: false });
+    const editor = tm.tabs.find((tab) => tab.editor?.path === path.join(root, FILE));
+    expect(editor?.group).toBe(2);
+    expect(editor?.groupName).toBe('review');
+    expect(tm.activeTab).toBe(tm.tabs.indexOf(editor!));
+    expect(editor?.remote).toBeUndefined();
+  });
+
+  it('reuses an editor without replacing its draft and leaves the caret alone when no line is given', async () => {
+    const root = tempRoot();
+    const file = path.join(root, FILE);
+    writeFileSync(file, 'one\ntwo\nthree\n');
+    const { execute, tm } = executorFixture(root);
+
+    await execute(OPEN_TOOL, { path: FILE }, signal(), identity);
+    const first = tm.tabs.find((tab) => tab.editor?.path === file)!;
+    first.editorDraft = { content: 'unsaved', updatedAt: Date.now() };
+    const url = first.editor!.url;
+
+    const again = await execute(OPEN_TOOL, { path: FILE }, signal(), identity);
+    expect(again.isError).toBe(false);
+    expect(tm.tabs.filter((tab) => tab.editor?.path === file)).toHaveLength(1);
+    expect(first.editorDraft?.content).toBe('unsaved');
+    expect(first.editor!.url).toBe(url);
+    expect(first.editor!.lineRequest).toBeUndefined();
+
+    const withLine = await execute(EDIT_TOOL, { path: FILE, line: 3 }, signal(), identity);
+    expect(withLine.isError).toBe(false);
+    expect(tm.tabs.filter((tab) => tab.editor?.path === file)).toHaveLength(1);
+    expect(first.editor!.line).toBe(3);
+    expect(first.editor!.lineRequest).toBe(1);
+    expect(first.editorDraft?.content).toBe('unsaved');
+
+    const withoutLine = await execute(EDIT_TOOL, { path: FILE }, signal(), identity);
+    expect(withoutLine.isError).toBe(false);
+    expect(first.editor!.line).toBe(3);
+    expect(first.editor!.lineRequest).toBe(1);
+    expect(first.editorDraft?.content).toBe('unsaved');
+  });
+
+  it('opens a clean empty editor for a missing edit target', async () => {
+    const root = tempRoot();
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(EDIT_TOOL, { path: 'new/nested.txt' }, signal(), identity);
+
+    expect(result.isError).toBe(false);
+    const editor = tm.tabs.find((tab) => tab.editor?.name === 'nested.txt');
+    expect(editor?.editor?.path).toBe(path.join(root, 'new', 'nested.txt'));
+    expect(editor?.editor?.newFile).toBe(true);
+    expect(existsSync(editor!.editor!.path)).toBe(false);
+  });
+
+  it('refuses an open on a missing file without creating a tab', async () => {
+    const root = tempRoot();
+    const { execute, tm } = executorFixture(root);
+
+    const result = await execute(OPEN_TOOL, { path: FILE }, signal(), identity);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('no such file');
+    expect(tm.tabs.filter((tab) => tab.view === 'editor')).toHaveLength(0);
   });
 });

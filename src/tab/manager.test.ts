@@ -227,6 +227,35 @@ describe('TabManager queue', () => {
     expect(tm.tabs.length).toBe(3); // janus + a.ts + b.ts
   });
 
+  it('openEditorTab places a new editor in an explicit group instead of the active tab group', () => {
+    const tm = makeTabManager();
+    tm.openEditorTab(
+      { name: 'file.ts', path: '/test/file.ts', size: '1 KB', url: '/open/1' },
+      undefined, { id: 7, name: 'review', color: '#0f0' },
+    );
+
+    const editor = tm.tabs.find((tab) => tab.editor !== undefined);
+    expect(editor?.group).toBe(7);
+    expect(editor?.groupName).toBe('review');
+    expect(editor?.groupColor).toBe('#0f0');
+    expect(tm.cur().group).toBe(7);
+  });
+
+  it('openEditorTab deduplicates across a group override without moving the existing editor', () => {
+    const tm = makeTabManager();
+    const filePath = '/test/file.ts';
+    tm.openEditorTab({ name: 'file.ts', path: filePath, size: '1 KB', url: '/open/1' });
+    const count = tm.tabs.length;
+
+    tm.openEditorTab(
+      { name: 'file.ts', path: filePath, size: '1 KB', url: '/open/2' },
+      undefined, { id: 7, name: 'review', color: '#0f0' },
+    );
+
+    expect(tm.tabs).toHaveLength(count);
+    expect(tm.tabs.find((tab) => tab.editor?.path === filePath)?.group).toBe(1);
+  });
+
   it('openPluginTab creates a new tab when the instance key differs', () => {
     const tm = makeTabManager();
     const payload = (path: string) => ({ title: path, payload: { path } });

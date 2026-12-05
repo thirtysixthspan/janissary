@@ -1,4 +1,5 @@
 import type { Tab, EditorView } from './types.js';
+import type { TabGroup } from './groups.js';
 import { addEditorTab } from './creators.js';
 import { releaseFileReference } from './file-registry.js';
 import { messageBus } from '../bus.js';
@@ -9,6 +10,9 @@ type EditorTabTarget = {
   setActiveTab(index: number): void;
   applyOpenResult(result: { tabs: Tab[]; activeTab: number }): void;
   openFiles: Map<string, string>;
+  // MCP file tools set this to the calling harness's group; command-bar opens leave it unset and
+  // keep inheriting the active tab's placement.
+  groupOverride?: TabGroup;
 };
 
 export function openEditorTab(
@@ -28,7 +32,7 @@ export function openEditorTab(
     messageBus.emit('state', { type: 'dirty' });
     return existing.label;
   }
-  const result = addEditorTab(target.tabs, target.activeTab, view);
+  const result = addEditorTab(target.tabs, target.activeTab, view, target.groupOverride);
   target.applyOpenResult(result);
   const label = result.tabs[result.activeTab].label;
   onCreated?.(label);
