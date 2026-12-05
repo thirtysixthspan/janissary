@@ -124,4 +124,22 @@ describe('guard', () => {
     expect(revoked.fake.body).toBe('Unauthorized');
     expect(handler).toHaveBeenCalledOnce();
   });
+
+  it('accepts a remote launch bearer until its spawn is released', async () => {
+    const handler = vi.fn(async () => {});
+    const req = request({ authorization: 'Bearer remote-scope', 'content-type': 'application/json' });
+    const scoped = new Map([['r1', { token: 'remote-scope', sourceId: 'r1' }]]);
+    const { res } = response();
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+    expect(req.auth).toMatchObject({ sourceId: 'r1' });
+
+    scoped.delete('r1');
+    const revoked = response();
+    await guard(handler as NodeHandler, 'secret', scoped)(req, revoked.res);
+
+    expect(revoked.fake.status).toBe(401);
+    expect(revoked.fake.body).toBe('Unauthorized');
+    expect(handler).toHaveBeenCalledOnce();
+  });
 });

@@ -11,14 +11,22 @@ vi.mock('../pty.js');
 vi.mock('../shell/index.js');
 vi.mock('../harness/scratch-dir.js', () => ({ harnessSpawnEnv: vi.fn() }));
 
-const farSide = vi.hoisted(() => ({ launch: vi.fn(), created: vi.fn(), constructedWith: vi.fn() }));
+const farSide = vi.hoisted(() => ({
+  launch: vi.fn(),
+  created: vi.fn(),
+  constructedWith: vi.fn(),
+  instances: [] as Array<{ revoke: (id: string) => void; revokeAll: () => void; dispose: () => void }>,
+}));
 vi.mock('./serve-mcp.js', () => ({
   FarSideMcp: class {
     constructor(send: unknown, id: unknown, disconnectedAt: unknown, tokens: unknown) {
       farSide.created();
       farSide.constructedWith(send, id, disconnectedAt, tokens);
+      farSide.instances.push({ revoke: this.revoke, revokeAll: this.revokeAll, dispose: this.dispose });
     }
     launch = farSide.launch;
+    revoke = vi.fn();
+    revokeAll = vi.fn();
     dispose = vi.fn();
     linkChanged = vi.fn();
   },
@@ -701,5 +709,49 @@ describe('RemoteProcesses offline spawn and endpoint tokens', () => {
     processes.spawn(frame({ mcp: true }));
 
     expect(farSide.constructedWith).toHaveBeenCalledWith(expect.any(Function), 'r1', undefined, CREDENTIALS);
+  });
+});
+
+describe('RemoteProcesses far-side scoped bearer lifecycle', () => {
+  function frame(id: string): Parameters<RemoteProcesses['spawn']>[0] {
+    return {
+      type: 'spawn', id, program: 'claude', command: 'claude', mode: 'pty', harness: 'claude',
+      cols: 80, rows: 24, mcp: true,
+    };
+  }
+
+  beforeEach(() => {
+    farSide.instances.length = 0;
+    farSide.launch.mockReset().mockImplementation(async (id: string) => (
+      { url: 'http://127.0.0.1:1/mcp', token: 't', scope: `scope-${id}` }
+    ));
+    vi.mocked(spawnPty).mockReset().mockReturnValue({
+      id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    });
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
+  });
+
+  it('revokes only the finished spawn and leaves its sibling registered', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(frame('r1'));
+    await processes.spawn(frame('r2'));
+    const handlers = vi.mocked(spawnPty).mock.calls[0]?.[3] as { onExit: (id: string, code: number) => void };
+
+    handlers.onExit('r1', 0);
+
+    expect(farSide.instances[0]?.revoke).toHaveBeenCalledWith('r1');
+    expect(farSide.instances[0]?.revokeAll).not.toHaveBeenCalled();
+    expect(vi.mocked(harnessSpawnEnv).mock.calls.map(([options]) => options.mcp?.scope)).toEqual(['scope-r1', 'scope-r2']);
+  });
+
+  it('clears every remaining credential when the session is killed', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(frame('r1'));
+    await processes.spawn(frame('r2'));
+
+    processes.killAll();
+
+    expect(farSide.instances[0]?.revokeAll).toHaveBeenCalledOnce();
+    expect(farSide.instances[0]?.dispose).toHaveBeenCalledOnce();
   });
 });

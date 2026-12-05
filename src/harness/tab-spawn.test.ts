@@ -38,6 +38,8 @@ vi.mock('../pty-reap.js', () => ({ reapProcessGroup: vi.fn() }));
 vi.mock('../remote/serve-mcp.js', () => ({
   FarSideMcp: class {
     async launch() { return REMOTE_MCP; }
+    revoke() {}
+    revokeAll() {}
     dispose() {}
   },
 }));

@@ -56,6 +56,7 @@ Make the far-side MCP endpoint issue a distinct scoped bearer for every harness 
 - `src/remote/serve-mcp.test.ts` — two launches get distinct scoped values and the endpoint's own token is unchanged. Covers requirement 1.
 - `src/remote/serve-processes.test.ts` — a finished spawn's value is refused, a sibling's still works, and `killAll` clears the rest. Covers requirement 2.
 - `src/mcp/guard.test.ts` — a revoked remote scoped token is stopped at the same boundary as a local one. Covers requirement 2.
+- Shared test fixtures that mock `FarSideMcp` need `revoke` and `revokeAll` stubs now that `RemoteProcesses.finish` and `killAll` call them: `src/remote/serve-sql.test.ts`, `src/sessions/harness-roundtrip.test.ts`, and `src/harness/tab-spawn.test.ts`. These pins keep existing lifecycle tests green; they add no behavior.
 
 ## Out of scope
 

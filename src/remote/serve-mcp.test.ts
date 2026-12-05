@@ -28,6 +28,7 @@ import { RemoteProcesses } from './serve-processes.js';
 // are the ones production uses, with a fake `send` standing in for the session's framed transport.
 const mcpMock = vi.hoisted(() => ({
   executor: undefined as ToolExecutor | undefined,
+  fetch: undefined as ((request: Request, options?: { authInfo?: { sourceId?: string } }) => Promise<Response>) | undefined,
   close: vi.fn(async () => {}),
 }));
 const httpMock = vi.hoisted(() => ({
@@ -58,7 +59,7 @@ vi.mock('node:crypto', async (importOriginal) => {
 vi.mock('../mcp/handler.js', () => ({
   createHandler: (executor: ToolExecutor) => {
     mcpMock.executor = executor;
-    return { fetch: vi.fn(), close: mcpMock.close };
+    return { fetch: mcpMock.fetch, close: mcpMock.close };
   },
 }));
 vi.mock('../pty.js');
@@ -110,10 +111,51 @@ function relayedCall() {
   return frame;
 }
 
+function endpointListener(): Http.RequestListener {
+  const listener = httpMock.createServer.mock.calls[0]?.[0];
+  if (listener === undefined) throw new Error('expected an MCP listener');
+  return listener as Http.RequestListener;
+}
+
+async function callEndpoint(listener: Http.RequestListener, token: string): Promise<number> {
+  let status = 0;
+  const req = {
+    method: 'POST', url: '/mcp',
+    headers: { host: '127.0.0.1:1234', 'content-type': 'application/json', authorization: `Bearer ${token}` },
+    async *[Symbol.asyncIterator]() {},
+  } as never;
+  const res = {
+    writeHead(code: number) { status = code; },
+    write: vi.fn(),
+    end: vi.fn(),
+    on: vi.fn(),
+    destroyed: false,
+  } as never;
+
+  listener(req, res);
+  await vi.advanceTimersByTimeAsync(0);
+  return status;
+}
+
+function spawnFrame(id: string): Extract<ClientFrame, { type: 'spawn' }> {
+  return {
+    type: 'spawn', id, program: 'opencode', command: 'opencode', mode: 'pty',
+    harness: 'opencode', cols: 80, rows: 24, mcp: true,
+  };
+}
+
+function harnessToken(index: number): string {
+  const env = vi.mocked(spawnPty).mock.calls[index]?.[7] as Record<string, string> | undefined;
+  const token = env?.JANISSARY_MCP_TOKEN;
+  if (token === undefined) throw new Error('expected a minted MCP token');
+  return token;
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   send = vi.fn();
   mcpMock.executor = undefined;
+  mcpMock.fetch = vi.fn(async () => new Response('ok', { status: 200 }));
   httpMock.createServer.mockClear();
   httpMock.server.listen.mockClear();
   httpMock.server.close.mockClear();
@@ -213,6 +255,56 @@ describe('the far-side MCP endpoint', () => {
     expect(env.JANISSARY_MCP_URL).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
     expect(env.JANISSARY_MCP_URL).not.toBe('http://127.0.0.1:1/mcp');
     expect(env.JANISSARY_TAB).toBe('build');
+  });
+
+  it('mints a distinct scoped bearer for every launch and keeps the endpoint token', async () => {
+    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    try {
+      const first = await mcp.launch('r1');
+      const second = await mcp.launch('r2');
+
+      expect(first.scope).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(second.scope).toMatch(/^[A-Za-z0-9_-]{32}$/);
+      expect(first.scope).not.toBe(second.scope);
+      expect(first.token).toBe(second.token);
+      expect(first.token).not.toBe(first.scope);
+      expect(await callEndpoint(endpointListener(), first.token)).toBe(200);
+    } finally {
+      mcp.dispose();
+    }
+  });
+
+  it('gives each harness in one session its own scoped credential in the spawn environment', async () => {
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
+    processes.spawn(spawnFrame('r1'));
+    processes.spawn(spawnFrame('r2'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(harnessToken(0)).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(harnessToken(1)).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(harnessToken(0)).not.toBe(harnessToken(1));
+  });
+
+  it('refuses a released credential while the endpoint and a sibling still work', async () => {
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
+    processes.spawn(spawnFrame('r1'));
+    processes.spawn(spawnFrame('r2'));
+    await vi.advanceTimersByTimeAsync(0);
+    const first = harnessToken(0);
+    const second = harnessToken(1);
+    const listener = endpointListener();
+
+    expect(await callEndpoint(listener, first)).toBe(200);
+    expect(await callEndpoint(listener, second)).toBe(200);
+
+    const handlers = vi.mocked(spawnPty).mock.calls[0]?.[3] as { onExit: (id: string, code: number) => void };
+    handlers.onExit('r1', 0);
+
+    expect(await callEndpoint(listener, first)).toBe(401);
+    expect(await callEndpoint(listener, second)).toBe(200);
+
+    processes.killAll();
+    expect(await callEndpoint(listener, second)).toBe(401);
   });
 
   it('creates no endpoint and relays nothing for a spawn without mcp', () => {

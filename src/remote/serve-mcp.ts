@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
+import type { ScopedBearer } from '../mcp/guard.js';
 import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
 import type { McpLaunch } from '../mcp/manager.js';
@@ -34,6 +35,7 @@ type Pending = {
  */
 export class FarSideMcp {
   private readonly token = makeToken();
+  private readonly scoped = new Map<string, ScopedBearer>();
   // `listen(0)` defers the bind behind a host lookup, so `address()` is null until the next tick and
   // the endpoint cannot be named in the harness's spawn environment. Draw an ephemeral port instead,
   // from the same harness-reachable pool and reservation set this host's browser guards draw from,
@@ -59,7 +61,7 @@ export class FarSideMcp {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
     this.handler = createHandler(createFarSideExecutor(this.relay, tokens));
-    this.server = createMcpServer(this.handler, this.token);
+    this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;
       this.server.on('error', (error: Error) => {
@@ -82,8 +84,18 @@ export class FarSideMcp {
       this.send({ type: 'output', id, data: `${this.failure}\n` });
       throw error;
     }
-    const launch = { url: mcpUrl(this.port), token: this.token };
+    const scope = makeToken();
+    this.scoped.set(id, { token: scope, sourceId: id });
+    const launch = { url: mcpUrl(this.port), token: this.token, scope };
     return memory ? { ...launch, memory: randomUUID() } : launch;
+  }
+
+  revoke(id: string): void {
+    this.scoped.delete(id);
+  }
+
+  revokeAll(): void {
+    this.scoped.clear();
   }
 
   result(frame: ResultFrame): void {
@@ -116,6 +128,7 @@ export class FarSideMcp {
   }
 
   dispose(): void {
+    this.revokeAll();
     this.releaseReservation();
     if (this.server.listening) this.server.close();
     this.stopGrace();

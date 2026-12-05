@@ -143,6 +143,7 @@ export class RemoteProcesses {
       disposeProcessResources(entry);
     }
     this.entries.clear();
+    this.mcp?.revokeAll();
     this.mcp?.dispose();
     this.mcp = undefined;
     this.zshStartup.dispose();
@@ -234,6 +235,7 @@ export class RemoteProcesses {
   private finish(id: string, exitCode: number): void {
     const entry = this.entries.get(id);
     this.entries.delete(id);
+    this.mcp?.revoke(id);
     cancelSqlArtifacts(id);
     if (entry !== undefined) disposeProcessResources(entry);
     this.send({ type: 'exit', id, exitCode });
