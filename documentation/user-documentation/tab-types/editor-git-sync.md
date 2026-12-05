@@ -2,7 +2,7 @@
 
 <img class="agent-float" src="/agents/bilal-south.png" alt="" />
 
-Some files can be kept automatically synced with your project's default branch on `origin` (usually `master` or `main`): saving one commits and pushes the change for you, with no separate git workflow to run by hand. It's useful for files meant to be hand-edited right inside the app and kept current on GitHub without a manual `add`/`commit`/`push` cycle — the two cases this ships configured for out of the box are product-management files (a backlog, a set of plans) and hand-edited documentation living in the repo.
+Some files can be kept automatically synced with your project's default branch on `origin` (usually `master` or `main`): saving one commits and pushes the change for you, with no separate git workflow to run by hand. It's useful for files meant to be hand-edited right inside the app and kept current on GitHub without a manual `add`/`commit`/`push` cycle. Out of the box, only the product-management folders (`product/backlog/` and `product/plans/`) are configured to sync. You can add other paths, such as hand-edited documentation living in the repo, in configuration.
 
 ## Why sync a file at all
 
@@ -38,8 +38,8 @@ A `syncPaths` match only takes effect while the checkout that governs the file i
 
 The governing checkout is:
 
-- The [file navigator](/user-documentation/tab-types/file-navigator) tab's own root repository, for a file activated from that tree.
-- The app's launch directory, for any other open — a shell tab's `edit` or a plugin opener.
+- The [file navigator](/user-documentation/tab-types/file-navigator) tab's own root repository, for a file activated from that tree, but only while that navigator is rooted at the project directory itself or at a directory inside it, and only once it has finished loading its branch information for that root. A navigator rooted above the project governs nothing, because its tree shows a different repository's branch (or no branch at all), and a navigator that is still loading its branch information does not govern either.
+- The app's launch directory, for any other open: a shell tab's `edit`, a plugin opener, and a file activated from a navigator that does not govern as described above. A file opened while its navigator is still loading follows the launch directory instead of counting as off-branch, so opening it right after opening a tree does not open unsynced just because loading has not finished.
 
 When the governing checkout is off its primary branch (or unconfirmable), the file opens as an ordinary editor tab at its real path instead: saves land in the branch's own working tree, nothing is committed or pushed, and there's no sync status icon. The missing icon is the only signal — nothing else calls out the difference.
 
@@ -47,7 +47,7 @@ This decision is made once, when the file is opened. A tab that's already open k
 
 ## How the sync happens on save
 
-The first time you open a synced file, its editor tab may briefly show a loading state while a workspace pulls the latest from the default branch, then shows the file's content. Every config-listed file shares one workspace dedicated to syncing, kept separate from your main project checkout and from any agent's own workspace — it's created the first time any synced file is opened and reused after that for the life of the running app.
+The first time you open a synced file, its editor tab may briefly show a loading state while a workspace pulls the latest from the default branch, then shows the file's content. Every config-listed file shares one workspace dedicated to syncing, kept separate from your main project checkout and from any agent's own workspace — it's created the first time any synced file is opened and reused after that for the life of the running app. That workspace is a worktree of the project repository rather than a second clone, so it shares the repository's objects and its remote. It is checked out detached at the default branch's latest commit and sparse-checked-out to `product/`, so it starts at the latest synced commit holding only the product-management files.
 
 That workspace pulls from and pushes to the same default branch that decides whether a file syncs at all: the one `origin/HEAD` names in its own worktree. If that can't be detected, it uses whatever branch the workspace has checked out, and failing that, `master`.
 
@@ -55,7 +55,7 @@ Saving a synced file writes and confirms the save exactly like an ordinary save 
 
 1. That file alone is committed with the message `sync: <filename>`. Nothing else changed in the shared workspace goes into the commit.
 2. The shared workspace pulls the latest from the default branch.
-3. The commit is pushed to that branch.
+3. The commit is pushed to that branch, with push hooks skipped so a hook defined in the repository cannot reject or delay the sync.
 
 Opening, saving, or manually resyncing several synced files queues their sync cycles in request order. Each cycle finishes before the next begins, including recovery after a failed pull. Local save confirmations still appear immediately while a sync waits its turn.
 

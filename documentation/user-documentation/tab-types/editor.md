@@ -39,6 +39,8 @@ Click anywhere in the editor body, including the empty space below the last line
 
 Double-click a word to select it. Triple-click, or click the line number in the gutter, to select the whole line; dragging after either extends the selection a line at a time. `Shift`-click extends the selection from where it already starts.
 
+While you drag a selection, moving the pointer off the editor tab freezes the selection at the last position reached inside the tab. It does not jump to the start or end of the buffer, and it follows the pointer again once the pointer returns over the tab.
+
 With text selected, press `Cmd+I` on macOS or `Ctrl+I` elsewhere to start a new chat with that text. Right-clicking opens the app's default menu and leaves the selection in place. It offers **Copy**, **Paste**, and **Paste from clipboard…**, followed by **Search for this** and **Chat about this** when text is selected. With no selection, **Copy**, **Search for this**, and **Chat about this** are absent, but the menu still offers **Paste** and **Paste from clipboard…**. Paste targets the editor buffer even though the pointer is over rendered text. See [Right-click menus](/user-documentation/getting-started/context-menus) for the other menu behavior.
 
 A plain click on the header (the file name, size, or location) puts focus straight back in the buffer once you release the mouse, so your cursor and typing pick up right where they were. If you drag to select header text instead, for example to copy the file's path, focus stays in the header so the selection sticks.
@@ -47,11 +49,15 @@ A plain click on the header (the file name, size, or location) puts focus straig
 
 Click the **Reveal in file navigator** folder icon at the start of the editor's header actions to find the file you're editing in the [file navigator](/user-documentation/tab-types/file-navigator). The tree opens at the file's place, or the one already open moves there: the folders above the file expand, its row is selected, and the keyboard moves into the tree so the arrow keys work straight away. When the tree is docked, the editor stays visible beside it.
 
+For a local file, the tree roots at the workspace clone that contains the file when there is one. Otherwise it roots at the project root when the file sits strictly inside it, or at the file's own directory, where the file is a single row with nothing to expand.
+
 A click on this icon is the one header click that doesn't put focus back in the buffer, because the tree keeps it. That's the point: the next arrow key should move through the tree, not the text. Every other click in the header behaves as it always has.
 
 The icon is dimmed and inert when it has nowhere to take you, and its tooltip says why. On a new file that hasn't been saved yet it reads `Reveal in file navigator (save the file first)`; saving the file makes the icon available again. On a remote file whose navigator has since closed it reads `Reveal in file navigator (reopen from a remote navigator)`; reopening the file from a remote navigator gives it a route again.
 
 On macOS, `Cmd+Shift+E` in the buffer does exactly what clicking the icon does. Elsewhere the icon is the only route, because `Ctrl+Shift+E` keeps its editor meaning and extends the selection to the end of the line.
+
+On a narrow pane, the header's whole actions group wraps to its own line instead of being clipped.
 
 ## Keyboard input
 
@@ -199,7 +205,7 @@ While a save is pending, **Save** is disabled, including its keyboard shortcuts.
 
 ## When the file changes outside the editor
 
-Janissary watches the file behind an open editor tab for changes made by anything else, another process, a git checkout, another tool. If your buffer has no unsaved changes, the new content loads automatically and your cursor stays on the same line.
+Janissary watches the file behind an open editor tab for changes made by anything else, another process, a git checkout, another tool. If your buffer has no unsaved changes, the new content loads automatically and your cursor stays on the same line. The watch stays attached across atomic replacement and across deletion followed by recreation, so changes after the file comes back still load, or prompt, as usual.
 
 This continues after you save, including after repeated saves. Your own save does not trigger an external-change reload or an overwrite prompt.
 
@@ -221,7 +227,7 @@ If a draft send fails or receives no answer before its wait expires while the co
 
 <img class="agent-float" src="/agents/orhan-south-west.png" alt="" />
 
-Markdown, JavaScript, TypeScript, and JSON files are colored by syntax, chosen by file extension; anything else renders as plain text. Highlighting keeps up with your edits without slowing typing down — including when several editor tabs are open on files of the same language, since each tab highlights on its own — and is skipped for very large buffers (over 10,000 lines or 1 MB) so they stay responsive.
+Markdown, JavaScript, TypeScript, and JSON files are colored by syntax, chosen by file extension (`.md` and `.markdown`, `.js`, `.mjs`, `.cjs`, and `.jsx`, `.ts`, `.tsx`, `.mts`, and `.cts`, and `.json`); anything else renders as plain text. Highlighting keeps up with your edits without slowing typing down — including when several editor tabs are open on files of the same language, since each tab highlights on its own — and is skipped for very large buffers (over 10,000 lines or 1 MB) so they stay responsive.
 
 JavaScript and TypeScript symbol operators use the active syntax theme's operator color. Symbols inside strings, comments, regular expressions, and recognized named identifiers keep their existing syntax colors. The diff tab shares this treatment.
 
