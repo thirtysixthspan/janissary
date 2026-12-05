@@ -14,7 +14,7 @@ Set the application window, a sidebar, the center split, or the reporting area's
 
 `layout show`
 
-Window and sidebar dimensions are positive whole-number pixels. Split and reporting dimensions are whole-number percentages: split accepts 1–99, and reporting accepts 0–100. The split percentage is the left pane's share; the reporting percentage is the lower reporting area's share. Command forms and sidebar sides are case-insensitive. A number with a sign, a decimal point, or too many digits to be a safe whole number is invalid.
+Window and sidebar dimensions are positive whole-number pixels. Split and reporting dimensions are whole-number percentages: split accepts 1–99, and reporting accepts 0–100. The split percentage is the left pane's share; the reporting percentage is the lower reporting area's share. Command forms and sidebar sides are case-insensitive. Repeated spaces between words are accepted, and numbers may have leading zeros, so `layout sidebar left 0400` sets the same width as `layout sidebar left 400`. A number with a sign, a decimal point, or too many digits to be a safe whole number is invalid.
 
 **Use cases**
 
@@ -33,4 +33,4 @@ Successful size changes print nothing. `layout split` with no split showing prin
 
 Sizes are applied exactly as given. The command doesn't apply the limits the drag handles enforce, and it doesn't check the numbers against your screen. Every connected window receives the change. With no window connected, the change is dropped. If a window resize fails, notifications show `Could not resize the window: <reason>.`
 
-`layout show` rounds sizes to whole numbers and prints them in window, left sidebar, right sidebar, split, reporting order. It omits the window when no application window is open and omits the split when no split is showing. Sidebar and reporting sizes appear when a client has reported them. If no sizes are available, it sends `No layout to show.` to notifications. A failed window-size read sends `Could not read the window size: <reason>.` to notifications; other available sizes still print when a read fails. When no window is open, window sizing does nothing silently.
+`layout show` rounds sizes to whole numbers and prints them in window, left sidebar, right sidebar, split, reporting order. It omits the window when no application window is open and omits the split when no split is showing. Split, sidebar, and reporting lines appear only when a client has reported a layout, so a showing split with no reported layout prints no split line. If no sizes are available, it sends `No layout to show.` to notifications. A failed window-size read sends `Could not read the window size: <reason>.` to notifications; other available sizes still print when a read fails. When no window is open, window sizing does nothing silently.

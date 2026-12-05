@@ -136,9 +136,9 @@ layout reporting <percent>
 layout show
 ```
 
-Widths and heights are positive whole pixels. Percentages are whole numbers: `split` takes 1 to 99 as the left pane's share, and `reporting` takes 0 to 100 as the lower area's share. The subcommands and sidebar side ignore case. Anything else prints `Usage: layout window <width> <height> | sidebar left|right <width> | split <percent> | reporting <percent> | show.`
+Widths and heights are positive whole pixels. Percentages are whole numbers: `split` takes 1 to 99 as the left pane's share, and `reporting` takes 0 to 100 as the lower area's share. The subcommands and sidebar side ignore case. Repeated spaces between words are accepted, and a number may have leading zeros, so `layout sidebar left 0400` sets the same width as `layout sidebar left 400`. Anything else prints `Usage: layout window <width> <height> | sidebar left|right <width> | split <percent> | reporting <percent> | show.`
 
-Sizes apply exactly as you give them, with none of the limits the drag handles enforce and no check against your screen. `layout split` prints `No split is showing.` when the center area isn't split. Other successful forms print nothing. A failed resize shows `Could not resize the window: <reason>.` in notifications. The [`layout` help page](/user-documentation/command-reference/layout) lists every reply, including what `layout show` leaves out. `Tab` completes the subcommands and the sidebar side.
+Sizes apply exactly as you give them, with none of the limits the drag handles enforce and no check against your screen. `layout split` prints `No split is showing.` when the center area isn't split. Other successful forms print nothing. A failed resize shows `Could not resize the window: <reason>.` in notifications. `layout show` prints its split line only when a split is showing and a client has reported a layout. The [`layout` help page](/user-documentation/command-reference/layout) lists every reply, including what `layout show` leaves out. `Tab` completes the subcommands and the sidebar side.
 
 ## `theme`
 
