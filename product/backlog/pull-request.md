@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Update the pull request description's citations for the workflow steps moved by the trusted lookup repair.
-
-Existing Issue: Several references in What, Behavior examples, and How to verify still cite the old complex-workflow line numbers, including the pre-PR seeding and PR identity examples whose cited ranges end before the named action. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer following the reading checks can miss where the seeder is invoked, where the original key is saved, or where the confirmed PR identity is written.
-
-Proposal Risk: 1/10 - Checking each citation at the published head gives reviewers a direct path to the relevant instruction, with later edits still able to move line-based citations.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "refresh complex feature-map workflow citations in the PR description". In the live PR body, correct the complex-workflow citations in What, Behavior examples, and the seeding, build routes, and failed-seeder reading checks against ai/tasks/feature/build-a-complex-feature.md at the published head. Include the actual Step 0 seeder call, Step 2 identity reconciliation, and the focused and range review hooks where each is claimed. Follow each revised reference from the published body after the edit. Preserve accurate seeder, builder, spec, and separate create-count citations and leave the PR title intact.
-
-
 * Describe and verify the source of the delegated feature-map lookup rules in the pull request.
 
 Existing Issue: The description's delegate example covers the diff and checkout scopes but omits the trusted launch-source handoff, validation of note-supplied Git evidence, and continuation when policy is incomplete. Severity: 4/10
