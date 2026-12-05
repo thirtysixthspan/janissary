@@ -31,7 +31,7 @@ The **Configure** button opens the file the launcher currently uses. If it does 
 
 You can change the labels, icons, and commands in the JSON file. If two entries use the same `id`, the first stays and later entries with that `id` are dropped. The launcher reports the duplicate in [Notifications](/user-documentation/tab-types/notifications). An entry without an `id` gets one automatically, unless that generated ID is already used by an explicit ID.
 
-The launcher re-reads its active file each time you run `launcher`, and refreshes the rail when the file changes. Configure opens the active file in an editor tab. The **Open ACP transcript** button opens the launcher's transcript in an editor tab.
+The launcher re-reads its active file each time you run `launcher`, and refreshes the rail when the file changes. Configure opens the active file in an editor tab. The **Open ACP transcript** button opens the launcher's transcript in an editor tab. It is a plain-text snapshot, so any web links in it are not clickable.
 
 <img class="agent-float left" src="/agents/hamza-south.png" alt="" />
 
