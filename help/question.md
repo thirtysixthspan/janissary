@@ -31,7 +31,13 @@ Open an answer panel for a free-text question, a one-click approval, a single ch
 - `question batch --id release choose "Release?" stable beta --id notes ask "Notes?"` opens a two-step panel and returns one JSON object keyed by the two ids.
 - `question batch --id release choose "Release?" stable beta --id notes ask "Notes?" --default "Draft notes"` opens a two-step panel, and the `--default` text prefills the `notes` step's text field, which is submitted unless you change it.
 
-An agent uses these commands from a final fenced block whose info string is `janissary`: exactly one `question` command in the block opens the panel, while a bare final line is prose that ends the turn and zero or more than one command in the block draws the shared correction.
+An agent uses these commands from a final fenced block whose info string is `janissary`: exactly one `question` command in the block opens the panel, while a bare final line is prose that ends the turn and zero or more than one command in the block draws the shared correction. Janissary removes the command from the visible reply and returns your answer to the agent as command output in its next turn. You can type the same five commands on any tab's command line. When a typed answer settles, that tab's terminal shows the typed command once and the exact answer text once beneath it.
+
+A malformed `question pick` returns this shared usage text and opens no panel: a blank question, zero options, a blank or duplicate label, the reserved label `Type your own answer`, an unknown flag-shaped token, a `--max` or `--default` after the first option, a `--max` that is not a whole number of at least 1, a repeated `--max`, an undeclared or repeated `--default`, or more `--default` labels than `--max`. A `--max` above the option count is accepted and imposes no effective cap.
+
+A malformed `question batch` returns the same usage text and opens no panel: no segments, a missing, blank, or duplicate id, or an invalid segment. Each segment begins with `--id`, then one of `ask`, `approve`, `choose`, or `pick` and that kind's arguments. An `ask` segment may carry `--default <text>` after its question to prefill its step. A label, description, or default introduced by `--option`, `--description`, or `--default` may literally spell `--id` without starting the next segment.
+
+The panel has no title for a single question. A batch panel is titled `Question <n> of <total>` and steps through one question at a time, with **Back**, **Next**, and **Cancel** in the footer and **Next** labelled **Submit** on the last step. Leaving a step with **Next** or **Back** saves it, typing alone does not, and saving batch progress records no notification. **Cancel** and `Escape` cancel a single question or the whole batch and return `Question cancelled.`
 
 **MCP tool**
 
@@ -46,9 +52,9 @@ A harness calls `question` through the [local MCP server](/user-documentation/ad
 {"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}
 ```
 
-For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, and `defaultOption` names one label exactly; the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` is a list of labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels reach the agent as compact JSON array text such as `["Intro","Conclusion"]`, while a typed alternative reaches it as plain text. **Cancel** returns `Question cancelled.`
+For `ask`, `options` is an optional list of strings and the answer is typed text. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, and `defaultOption` names one label exactly; the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` is a list of labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels reach the agent as compact JSON array text such as `["Intro","Conclusion"]`, an empty submission reaches it as `[]`, and a typed alternative reaches it as plain trimmed text. A blank typed alternative under a checked **Type your own answer** yields `[]` too. **Cancel** returns `Question cancelled.`
 
-Send the question and any context needed to answer it. Omit directions for using the panel in both single questions and batch steps. The `choose` and `pick` panels already show **Type your own answer**.
+Send the question and any context needed to answer it. Omit directions for using the panel in both single questions and batch steps. The `choose` and `pick` panels already show **Type your own answer**, so do not supply your own `Other` or `Type your own answer` option.
 
 Supply `questions` instead of `kind` and `question` to ask several questions in one call. A batch call omits `kind` and `question`; one that gives either, or a top-level `options`, `defaultOption`, `defaultOptions`, or `max`, is refused with `Invalid question batch.` `questions` is a list of flat items, each carrying `id`, `kind`, `question`, and the per-kind fields above: `options`, `defaultOption`, `defaultOptions`, and `max`. An id must be non-blank and unique in the batch. The panel steps through the items one at a time, and the text result is one compact JSON object keyed by the caller's ids, with a `pick` value as an array of checked labels or, when a typed alternative is the answer, as plain text, and every other kind as a string:
 
@@ -56,9 +62,9 @@ Supply `questions` instead of `kind` and `question` to ask several questions in 
 {"tab":"opencode","questions":[{"id":"release","kind":"choose","question":"Release?","options":[{"label":"stable"},{"label":"beta"}],"defaultOption":"stable"},{"id":"notes","kind":"ask","question":"Notes?"}]}
 ```
 
-An `ask` item's `defaultOption` is the text prefilled in its step. A batch answers as one object such as `{"release":"stable","notes":"ship it"}`, and a batch of one question uses the same id-keyed object form.
+An `ask` item's `defaultOption` is the text prefilled in its step. An `approve` or `pick` item that carries a `defaultOption` is refused with `Invalid question batch.` A batch answers as one object such as `{"release":"stable","notes":"ship it"}`, and a batch of one question uses the same id-keyed object form. On the local MCP path, an ill-typed top-level `options`, `defaultOption`, `defaultOptions`, or `max` is refused first with the `Input validation error:` text instead of `Invalid question batch.`
 
-A call outside the advertised shapes is refused by the MCP layer with its own input-validation error. A call that fits the shapes but fails validation opens no panel and returns one of these exact texts:
+A call outside the advertised shapes is refused by the MCP layer with an error beginning `Input validation error:`. A call that fits the shapes but fails validation opens no panel and returns one of these exact texts:
 
 - `No tab named "<tab>".`
 - `kind must be "ask", "approve", "choose", or "pick".`

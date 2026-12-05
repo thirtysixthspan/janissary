@@ -28,11 +28,19 @@ A harness calls `question` with the tab it wants to ask, the kind of answer it n
 {"tab":"opencode","kind":"pick","question":"Which sections should the plan cover?","options":[{"label":"Intro"},{"label":"Conclusion"},{"label":"Tests"}],"defaultOptions":["Intro"],"max":2}
 ```
 
-For `ask`, `options` is an optional list of strings and the answer is the text the person typed. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, `defaultOption` names one of those labels exactly, and the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` lists labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels come back as compact JSON such as `["Intro","Conclusion"]`, while a typed alternative comes back as plain text.
+For `ask`, `options` is an optional list of strings and the answer is the text the person typed. For `approve`, `options` is a list of strings and the answer is the chosen label. For `choose`, `options` is a list of objects with a `label` and an optional `description`, `defaultOption` names one of those labels exactly, and the answer is the chosen label or typed text. For `pick`, `options` uses the same objects, `defaultOptions` lists labels to preselect, and `max` is a whole number of at least 1 that caps how many labels can be checked; checked labels come back as compact JSON such as `["Intro","Conclusion"]`, an empty submission comes back as `[]`, and a typed alternative comes back as plain trimmed text. A blank typed alternative under a checked **Type your own answer** yields `[]` too.
 
 `tab` is your own harness tab label from the `JANISSARY_TAB` environment variable, so the question opens on your tab on the first call. Another open tab's label or alias works too. The tool blocks until the answer arrives; **Cancel** in the panel returns `Question cancelled.`
 
-For each `question` you send, include the question and the context the reader needs to answer. Leave out directions for using the panel. For example, a `choose` or `pick` panel already shows **Type your own answer**.
+For each `question` you send, include the question and the context the reader needs to answer. Leave out directions for using the panel. For example, a `choose` or `pick` panel already shows **Type your own answer**, so do not supply your own `Other` or `Type your own answer` option.
+
+To ask several questions in one panel, supply `questions` instead of `kind` and `question`. Each item is flat and carries `id`, `kind`, `question`, and that kind's fields:
+
+```json
+{"tab":"opencode","questions":[{"id":"release","kind":"choose","question":"Release?","options":[{"label":"stable"},{"label":"beta"}],"defaultOption":"stable"},{"id":"notes","kind":"ask","question":"Notes?"}]}
+```
+
+An id must be non-blank and unique in the batch. An `ask` item's `defaultOption` prefills its step. An `approve` or `pick` item that carries a `defaultOption` is refused. The panel steps through the items one at a time under a `Question <n> of <total>` title, and the result is one compact JSON object keyed by the ids, such as `{"release":"stable","notes":"ship it"}`. A `pick` value in that object is an array of checked labels, or plain text when a typed alternative is the answer, and every other kind is a string. A batch of one question uses the same id-keyed object form, never a bare value.
 
 The panel behaves just like the one an agent opens with the [question command](/user-documentation/advanced-agents/agent-questions). If the asking tab isn't focused, it gets an unread badge and the notifications feed records `Question from <tab>`.
 
@@ -40,7 +48,7 @@ An agent falls back to its harness's own way of asking only when the MCP server 
 
 ## When a call is refused
 
-Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with its own input-validation error. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
+Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with an error beginning `Input validation error:`. On the local MCP path, an ill-typed top-level `options`, `defaultOption`, `defaultOptions`, or `max` on a batch call gets that same prefix instead of the batch text below. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
 
 - `No tab named "<tab>".` when no open tab has that name.
 - `kind must be "ask", "approve", "choose", or "pick".` for an unknown kind on the relay path.
@@ -49,6 +57,7 @@ Validation runs before a panel opens. A value outside the advertised shapes, suc
 - `options must be a list of strings.` for an `approve` whose options hold a non-string.
 - `Invalid choice question.` for a `choose` with a blank question, options that aren't objects with string labels, or a `defaultOption` that isn't one of those labels.
 - `Invalid pick question.` for a `pick` with a blank question, an undeclared default label, or more default labels than `max`.
+- `Invalid question batch.` for a malformed batch, such as a `questions` value that isn't a list, a batch that also gives a top-level `kind` or `question`, or one that gives a top-level `options`, `defaultOption`, `defaultOptions`, or `max` with a value the advertised schema accepts.
 
 ## What the server accepts
 
