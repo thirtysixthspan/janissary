@@ -4,8 +4,6 @@
 
 ## development
 
-* models-tab (6/10) — Of 61 facts, 42 are correct, 18 missing, and 1 wrong: `documentation/user-documentation/tab-types/models.md` claims a missing override falls back with a warning, whereas `src/models/catalog-file.ts` warns only on invalid content, with exact strings `warning: .janissary/known-models.json is invalid JSON — using the bundled catalog` and the not-an-object form absent from docs. Missing clusters are merge append/update/retain/drop rules, the non-conversational refresh filter and self-healing drop, and report ordering and parenthetical format such as `codex 12 (+1 −2)`. Add these to `documentation/user-documentation/tab-types/models.md` and `help/models.md`, with OpenCode token precedence cross-referenced from `documentation/user-documentation/advanced-agents/tokens.md`.
-
 * monitoring (7/10) — Of 55 facts, 40 are correct, 14 missing a subfact, and 2 wrong: `documentation/user-documentation/automation/monitoring.md` falsely says the owner transcript shows the monitor connection provider, model, and a persona-role summary, while `src/commands/monitor.ts` outputs only the monitoring line, and `help/commands.md` rows for `monitors left` and `monitors right` have no shipped implementation. Missing include harness screen compression and capture-time dedupe, per-monitor cursors, editor deleted-file diff, delimiter framing not extending to `monitor ask`, the verbatim launcher summarizer error, late-reply guarantees, and background delivery dedupe and replay. Fix in `documentation/user-documentation/automation/monitoring.md` and `help/commands.md`, ground truth in `product/specs/monitoring.md` and `src/monitor/manager.ts`.
 
 * notifications (4/10) — Of 16 groups, 13 are correct, 1 missing in part, and 2 wrong by subfact: replace “six configured event toggles” with the seven actual toggles in `documentation/user-documentation/tab-types/notifications.md` per `src/notifications/config.ts`, and add `question-withdrawn` to the `warning.mp3` cue list per `src/notifications/alert-defaults.ts`. Missing are the ACP `notify` form in `documentation/user-documentation/advanced-agents/acp-agent.md` and `documentation/user-documentation/tab-types/roles.md`, record-file symlink refusal and legacy move, hover restoring a fading toast, held-shortcut once-per-press reporting, never-replayed missed entries, and lines `Web provider "<name>" disabled: <reason>.` and `All agent names are in use.`. Also fix the claim that bare `notify` leaves no output, since it prints `Usage: notify <message>.`.
@@ -92,6 +90,7 @@
 
 ## resolved
 
+* models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md, documentation/user-documentation/advanced-agents/tokens.md (removed 2026-12-05)
 * mcp-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-05)
 * markdown-tab — documented in documentation/user-documentation/tab-types/markdown-preview.md (removed 2026-12-05)
 * markdown-rendering — documented in documentation/user-documentation/advanced-agents/markdown-rendering.md, documentation/user-documentation/command-bar/connections.md (removed 2026-12-05)

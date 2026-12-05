@@ -64,6 +64,8 @@ Sign in at OpenCode, copy your API key, and save it to `.janissary/opencode-toke
 
 A workspaced `opencode` harness uses this file for OpenCode Zen and OpenCode Go. It can't read the credentials `opencode auth login` saved on your machine, because a workspace is blocked from that file on purpose. That applies on your own laptop, not just on a remote host.
 
+During model refresh, OpenCode receives this key under the same variables an agent outside a workspace receives. The file's value takes precedence over the same variable exported in Janissary's environment, and the key counts as configured even when you have not exported that variable. The [Models tab](/user-documentation/tab-types/models) uses it to list providers.
+
 The key covers the OpenCode Zen and OpenCode Go providers only.
 
 ## Get a Kilo key
