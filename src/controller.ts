@@ -91,6 +91,14 @@ export class ControllerCore {
     return this.managers.tab.openFilePath(id);
   }
 
+  // Whether an `/open/<id>` ref belongs to a plain-text editor tab. Every route into that editor
+  // opens an EditorView holding its registered url, so the tab records cover files the opener's
+  // extension list cannot name — markdown, extensionless files, and harness references alike.
+  openFileIsEditor(id: string): boolean {
+    const reference = `/open/${id}`;
+    return this.managers.tab.tabs.some((tab) => tab.editor?.url === reference);
+  }
+
   openTranscriptFileFor(label: string): void { openTranscriptFileFor(this.managers, label); }
   openAcpTranscript(acpRef: AcpRef): void { openAcpTranscript(this.managers, acpRef); }
   openConnectionRecord(params: OpenConnectionRecordParams): void { openConnectionRecord(this.managers, params); }

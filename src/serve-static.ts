@@ -44,6 +44,9 @@ export type StaticFileServerOptions = {
   // The controller's allow-list lookup: a file id resolves to a path or to nothing, so an arbitrary
   // local path is never reachable through the route.
   openFilePath: (id: string) => string | undefined;
+  // Whether the reference is held by a plain-text editor tab, which is what decides the serve-time
+  // text recheck; absent for callers that serve only non-editor references.
+  openFileIsEditor?: (id: string) => boolean;
 };
 
 // Everything the app answers over HTTP: the web UI's own bundle, and a file the app opened, served
@@ -65,7 +68,7 @@ export function staticFileServer(options: StaticFileServerOptions) {
       await serveOpenFile(request, res, filePath, {
         ...SECURITY_HEADERS,
         'content-type': await servedContentType(filePath, extensionType),
-      });
+      }, options.openFileIsEditor?.(id) ?? false);
       return;
     }
     // Resolve within webDir; fall back to index.html for SPA routes / unknown assets.

@@ -65,9 +65,10 @@ The dispatcher resolves the opener and surfaces these errors; the opener owns ev
 An inline view or editor fetches a file through its authenticated registered reference. If that file
 is deleted or becomes unreadable after the tab opens, the reference answers with an HTTP error
 rather than a successful empty document, so the consuming view can report a load failure without
-mistaking missing bytes for real content. A reference to a file the plain-text editor handles is
+mistaking missing bytes for real content. Every reference belonging to the plain-text editor is
 checked against the editor's text policy again when it is served, whatever content type it is served
-as — JSON and XML included. A target that has since become invalid text or outgrown the editor's
+as — JSON, XML and Markdown included — and whichever route opened that editor, not just the extensions
+the editor declares for `open`. A target that has since become invalid text or outgrown the editor's
 size limit is refused with an HTTP error instead of being streamed as a document, while a target
 that has disappeared answers not found. The size decision is made before the body is read, so an
 oversized reference is refused without stalling the server or the other tabs it serves. References

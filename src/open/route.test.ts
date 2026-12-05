@@ -67,11 +67,13 @@ const waitFor = async (predicate: () => boolean, ms = 2000) => {
 //
 // A ranged answer is piped, so the route returns as soon as the pipe is set up and the body arrives
 // after it — the wait is for the response to reach a terminal state, not for a fixed delay.
-async function fetchRange(range?: string, filePath = file, contentType = 'video/mp4'): Promise<RecordedResponse> {
+async function fetchRange(
+  range?: string, filePath = file, contentType = 'video/mp4', editorReference = false,
+): Promise<RecordedResponse> {
   const fake = fakeResponse();
   await serveOpenFile(fakeRequest({ headers: range ? { range } : {} }), fake.res, filePath, {
     'content-type': contentType,
-  });
+  }, editorReference);
   await waitFor(() => fake.recorded.ended || fake.recorded.destroyed);
   return fake.recorded;
 }
@@ -201,7 +203,7 @@ describe('registered editor reference policy', () => {
     expect(before.body).toBe('plain text');
 
     writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
-    const after = await fetchRange(undefined, target, textType);
+    const after = await fetchRange(undefined, target, textType, true);
     expect(after.status).toBe(403);
     expect(after.body).toBe('Not a text file');
   });
@@ -216,7 +218,7 @@ describe('registered editor reference policy', () => {
     expect(before.headers['content-type']).toBe(jsonType);
 
     writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
-    const after = await fetchRange(undefined, target, jsonType);
+    const after = await fetchRange(undefined, target, jsonType, true);
     expect(after.status).toBe(403);
     expect(after.body).toBe('Not a text file');
   });
@@ -226,7 +228,7 @@ describe('registered editor reference policy', () => {
     writeFileSync(target, 'plain text');
     syncReads.length = 0;
 
-    const response = await fetchRange(undefined, target, 'text/plain');
+    const response = await fetchRange(undefined, target, 'text/plain', true);
     expect(response.status).toBe(200);
     expect(response.body).toBe('plain text');
     expect(syncReads).toEqual([]);
@@ -237,10 +239,51 @@ describe('registered editor reference policy', () => {
     writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES + 1));
     bodyReads.length = 0;
 
-    const response = await fetchRange(undefined, target, 'text/plain');
+    const response = await fetchRange(undefined, target, 'text/plain', true);
     expect(response.status).toBe(403);
     expect(response.body).toContain('limit 16 MB');
     expect(bodyReads).toEqual([]);
+  });
+
+  it('refuses a Markdown editor reference served as text/markdown once its target stops meeting the text policy', async () => {
+    const target = path.join(dir, 'resolved.md');
+    const markdownType = 'text/markdown; charset=utf-8';
+    writeFileSync(target, '# heading');
+    const before = await fetchRange(undefined, target, markdownType, true);
+    expect(before.status).toBe(200);
+    expect(before.body).toBe('# heading');
+
+    writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
+    const after = await fetchRange(undefined, target, markdownType, true);
+    expect(after.status).toBe(403);
+    expect(after.body).toBe('Not a text file');
+  });
+
+  it('refuses a just-over-ceiling Markdown editor reference before reading its body', async () => {
+    const target = path.join(dir, 'oversize.md');
+    writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES + 1));
+    bodyReads.length = 0;
+
+    const response = await fetchRange(undefined, target, 'text/markdown', true);
+    expect(response.status).toBe(403);
+    expect(response.body).toContain('limit 16 MB');
+    expect(bodyReads).toEqual([]);
+  });
+
+  it('keeps serving a Markdown reference that is not held by an editor', async () => {
+    const target = path.join(dir, 'rendered.md');
+    const bytes = Buffer.from([0xff, 0xfe, 0xfd]);
+    writeFileSync(target, bytes);
+
+    const response = await fetchRange(undefined, target, 'text/markdown');
+    expect(response.status).toBe(200);
+    expect(response.body).toBe(bytes.toString('utf8'));
+  });
+
+  it('answers 404 for an editor reference whose target is gone before any recheck', async () => {
+    const response = await fetchRange(undefined, path.join(dir, 'missing.md'), 'text/markdown', true);
+    expect(response.status).toBe(404);
+    expect(response.body).toBe('');
   });
 
   it('keeps serving a video reference with its original status and body', async () => {

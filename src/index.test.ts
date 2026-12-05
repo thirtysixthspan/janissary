@@ -47,26 +47,27 @@ const canReachLoopback = await loopbackReachable();
 const TOKEN = 'test-token';
 const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
 type OpenFilePath = (id: string) => string | undefined;
+type OpenFileIsEditor = (id: string) => boolean;
 
 // Nothing the app opened resolves to a file unless a case registers one.
 function noFile(): string | undefined {
   // Intentionally empty: the absence is the answer.
 }
 
-const mount = (openFilePath: OpenFilePath = noFile) =>
-  guardRequest(staticFileServer({ webDir, token: TOKEN, openFilePath }));
+const mount = (openFilePath: OpenFilePath = noFile, openFileIsEditor?: OpenFileIsEditor) =>
+  guardRequest(staticFileServer({ webDir, token: TOKEN, openFilePath, openFileIsEditor }));
 
 // The origin gate reads the `Host` header, which a loopback request always carries; without it every
 // case below would be answered 403 before reaching the thing it is about.
 const LOOPBACK_HOST = { host: '127.0.0.1:1234' };
 
 const serve = async (
-  url: string, init: { token?: string | null; openFilePath?: OpenFilePath } = {},
+  url: string, init: { token?: string | null; openFilePath?: OpenFilePath; openFileIsEditor?: OpenFileIsEditor } = {},
 ) => {
   const token = init.token === undefined ? TOKEN : init.token;
   const path = token === null ? url : `${url}${url.includes('?') ? '&' : '?'}token=${token}`;
   const fake = fakeResponse();
-  mount(init.openFilePath)(fakeRequest({ url: path, headers: LOOPBACK_HOST }), fake.res);
+  mount(init.openFilePath, init.openFileIsEditor)(fakeRequest({ url: path, headers: LOOPBACK_HOST }), fake.res);
   await fake.done;
   return fake.recorded;
 };
@@ -113,6 +114,20 @@ describe('the static file server', () => {
     const response = await serve('/open/1', { openFilePath: () => clip });
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toBe('video/mp4');
+  });
+
+  it('rechecks a registered editor reference at serve time, whatever its content type', async () => {
+    const notes = path.join(webDir, 'editor-notes.md');
+    writeFileSync(notes, '# heading');
+    const editor = { openFilePath: () => notes, openFileIsEditor: () => true };
+    const before = await serve('/open/7', editor);
+    expect(before.status).toBe(200);
+    expect(before.headers['content-type']).toBe('text/markdown; charset=utf-8');
+
+    writeFileSync(notes, Buffer.from([0xff, 0xfe, 0xfd]));
+    const after = await serve('/open/7', editor);
+    expect(after.status).toBe(403);
+    expect(after.body).toBe('Not a text file');
   });
 
   it('serves an SVG the image editor saved over as the PNG it now holds', async () => {

@@ -1,14 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-
-* Handle the serve-time text-policy recheck for editor references outside the editor opener's extension list.
-
-Existing Issue: The new editor-extension gate selects the serve-time recheck only from the editor opener's declared extensions, so a Markdown file opened in the plain-text editor through `edit` or Edit as text is served as `text/markdown` but never rechecked, while the spec now promises the check for every file the plain-text editor handles. Severity: 6/10
-
-Existing Risk: 5/10 - A Markdown editor reference whose target later becomes invalid UTF-8, gains NUL bytes, or grows past 16 MiB is streamed with 200 and bad bytes instead of an HTTP refusal, so the editor loads corrupt content rather than reporting a load failure, and every Markdown editor tab is affected silently.
-
-Proposal Risk: 2/10 - A shared editor-reference signal plus Markdown and size cases restores the refusal through the same awaited classifier; the residual risk is that the new signal could classify a plugin text view as an editor tab, and the kept video case is the only pin on the binary exemption.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "apply the serve-time text-policy recheck to editor references outside the editor opener's extension list". In `src/openers/editor.ts`, stop treating `EXTENSIONS` as the complete set of plain-text editor targets: `openInEditor` is also reached by the `edit` command and the navigator's Edit as text action for Markdown, extensionless files and other types, so expose a signal that covers those references (for example an editor-target predicate or a flag on the registered file record) instead of a bare extension lookup in `isEditorTextFile`. In `src/open/route.ts`, gate the `classifyTextFileAsync` recheck on that signal while keeping the stat 404 guard ahead of it, the awaited size-first refusal, and the exemption for video and image references. In `src/open/route.test.ts`, add a case that serves a `text/markdown` editor reference whose target becomes invalid UTF-8 and asserts 403 with `Not a text file`, plus a just-over-ceiling Markdown case that asserts 403 with the size text and no awaited body read; keep the existing text, JSON and video cases untouched. Align the paragraph in `product/specs/open.md` with the chosen signal so its "whatever content type it is served as" claim holds for every editor reference it names. The existing text, JSON, 404 and video cases cover the behavior that must not move; the video case is the only pin on the binary exemption, so widen it if the new signal changes how video paths are classified.

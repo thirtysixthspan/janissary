@@ -3,7 +3,6 @@ import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
 import { classifyTextFileAsync } from '../mcp/file-target.js';
-import { isEditorTextFile } from '../openers/editor.js';
 
 export type ByteRange = { start: number; end: number };
 
@@ -30,9 +29,12 @@ export function parseByteRange(header: string | undefined, size: number): ByteRa
 //
 // A satisfiable `Range` request streams just that byte window, which is what makes seeking work in a
 // video tab without buffering a multi-gigabyte file into memory. Without a `Range` header the whole
-// body is answered exactly as before, so images, markdown, and the editor are unaffected.
+// body is answered exactly as before, so images and markdown are unaffected. A reference held by a
+// plain-text editor tab is the one exception: its target is rechecked against the editor's text policy
+// after the stat guard, so an editor never loads bytes the editor itself would have refused.
 export async function serveOpenFile(
   request: IncomingMessage, res: ServerResponse, filePath: string, headers: Record<string, string>,
+  editorReference = false,
 ): Promise<void> {
   let size: number;
   try {
@@ -43,7 +45,7 @@ export async function serveOpenFile(
     return;
   }
 
-  if (isEditorTextFile(filePath)) {
+  if (editorReference) {
     const policy = await classifyTextFileAsync(filePath);
     if (!policy.ok) {
       res.writeHead(403, { ...headers, 'accept-ranges': 'bytes' }).end(policy.reason);

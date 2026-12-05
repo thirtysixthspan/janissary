@@ -823,6 +823,17 @@ describe('Controller open command', () => {
     expect(c.openFilePath(id)).toBeUndefined();
   });
 
+  it('reports which references are held by a plain-text editor tab', () => {
+    const { c } = makeController();
+    const markdown = path.join(tmpdir(), `controller-editor-${Date.now()}.md`);
+    const editorUrl = c.managers.tab.registerFile(markdown);
+    c.managers.tab.openEditorTab({ name: 'notes.md', path: markdown, size: '1 B', url: editorUrl });
+    const pluginUrl = c.managers.tab.registerFile(path.join(tmpdir(), `controller-rendered-${Date.now()}.md`));
+
+    expect(c.openFileIsEditor(editorUrl.slice('/open/'.length))).toBe(true);
+    expect(c.openFileIsEditor(pluginUrl.slice('/open/'.length))).toBe(false);
+  });
+
   // Create a temp directory with the given files and return its absolute path.
   const tmpDirWith = (names: string[]) => {
     const dir = mkdtempSync(path.join(tmpdir(), 'janus-glob-'));
