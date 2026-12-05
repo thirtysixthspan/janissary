@@ -4,8 +4,6 @@
 
 ## development
 
-* conversations (4/10) — Of 71 facts, 64 are correct, 7 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/conversations.md` the header styling with no title, the turn-list inset, the model selector position ahead of folder, new-shell, and split buttons, a rename reaching tab, metadata row, and list together, selection surviving while the new tab loads, the workspace private temporary directory, and recording during a streaming reply without storing the partial response. Add selector placement also to `help/conversations.md`, with ground truth in `product/specs/conversations.md` and `src/conversations/store.ts`.
-
 * database (3/10) — Of 37 facts, 35 are correct, 2 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/database.md`, beside the storage location and persistent-connection material, that the database directory is created on demand and that pragmas survive between commands alongside transactions and `TEMP` tables. No other page is needed because `help/db.md` already covers the command forms, with ground truth in `product/specs/database.md`, `src/database/parsing.ts`, and `src/connections.ts`.
 
 * diff-tab (5/10) — Of 24 groups, 15 are correct, 8 missing in part or whole, and 1 wrong: the repeated claim in `documentation/user-documentation/tab-types/diff-tab.md`, `documentation/user-documentation/tab-types/diff.md`, and `help/diff.md` that staged changes show every file as added before the first commit is wrong because the staged source reads only the index in `src/plugins/diff/source-range.ts`. Missing are header metadata order, removed text not crossed out, consistent gutter width, exact whitespace preservation, source choice persistence, no hover in staged/last-commit views, syntax highlighting roles and preservation, hover pointer rules, split geometry, and comment preservation. Correct the staged sentence and fill these in `documentation/user-documentation/tab-types/diff-tab.md`, mirrored in `documentation/user-documentation/tab-types/diff.md` and `help/diff.md`.
@@ -132,6 +130,7 @@
 
 ## resolved
 
+* conversations — documented in documentation/user-documentation/tab-types/conversations.md, help/conversations.md (removed 2026-12-05)
 * context-menu — documented in documentation/user-documentation/getting-started/context-menus.md (removed 2026-12-05)
 * connections-tab — documented in documentation/user-documentation/command-bar/connections.md, help/connections.md, help/connection.md (removed 2026-12-05)
 * connection — documented in documentation/user-documentation/command-bar/connections.md (removed 2026-12-05)

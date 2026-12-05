@@ -10,7 +10,7 @@ conversations
 
 <img class="agent-float" src="/agents/bilal-south-west.png" alt="" />
 
-The list shows this project's conversations in order of most recent activity, each row carrying its title, the date and time it was last touched, and a trash button that deletes it. If you haven't saved any, it says `No conversations yet`. Click the **+** button (**New conversation**) in the header, or press `Cmd+N` / `Ctrl+N` while the list has focus, to open a new conversation tab.
+The list shows this project's conversations in order of most recent activity, each row carrying its title, the date and time it was last touched, and a trash button that deletes it. If you haven't saved any, it says `No conversations yet`. The list header has no title. It is a muted band above the rows, separated from them by a rule, and its icon-only actions carry no button box of their own and brighten on hover. Click the **+** button (**New conversation**) in the header, or press `Cmd+N` / `Ctrl+N` while the list has focus, to open a new conversation tab.
 
 Sending a query moves a conversation to the top. Renaming it or changing its model doesn't. A conversation you created but haven't asked anything yet shows in the list while the app runs, but it isn't saved, so it's gone after a restart. A saved conversation whose record is missing or unreadable doesn't appear.
 
@@ -40,11 +40,13 @@ Bare `conversation` opens the list, or focuses it if it's already open.
 
 Type your query into **Message** at the bottom of the conversation tab. Press `Enter` or `Ctrl+Enter` to send it; `Shift+Enter` adds a newline. There's no send button. `Escape` throws away what you have typed and is not sent. The input grows with your text, then scrolls when it reaches its maximum height. It takes focus when you open the tab on screen. A tab that opens while you're looking at another one doesn't take focus from it, and the box takes your typing once you switch over.
 
+The turn list is inset from the header above it and the message box below it, more than either of those rows insets itself, so the conversation reads as its own region. The turns stay aligned with the title and the command line on the left.
+
 Replies appear progressively as formatted Markdown. Each turn shows your query, the reply, and the harness/model pair that answered it. The view follows new queries and streamed replies to the bottom until you scroll away yourself to review earlier turns. A reply growing beneath the view doesn't count as scrolling away. Scrolling back to within 40 pixels of the bottom resumes following. The tab opens on the newest 20 turns. Scroll to the top to load 20 older turns at a time, for as long as older turns remain. The view stays where you were instead of jumping back to the newest turn.
 
 In a query that spans several lines, `↑` and `↓` move the caret between them first. Once the caret is on the first or last line, they recall previous queries from this conversation. Moving past the newest query restores your draft. If a previous query starts with what you're typing, the rest appears as ghost text. Press `→` or `End` with the caret at the end to accept it.
 
-Starting from a text selection — through **Chat about this** in the [right-click menu](/user-documentation/getting-started/context-menus) — puts that text in the turn list as a turn you posed, with no reply under it and nothing sent yet. The message box starts empty, because the selection is context rather than a question: it reaches the model only once you write a prompt and send it, and that first query carries the selection along. Nothing about it is kept. Close the tab without sending and the selection is gone for good; reopening the conversation will not bring it back.
+Starting from a text selection — through **Chat about this** in the [right-click menu](/user-documentation/getting-started/context-menus) — puts that text in the turn list as a turn you posed, with no reply under it and nothing sent yet. The message box starts empty, because the selection is context rather than a question: it reaches the model only once you write a prompt and send it, and that first query carries the selection along. The selection survives while the new tab is still loading, including if you open another conversation before its history area appears. Each tab receives its own selection once, and nothing about it is saved. Close the tab without sending and the selection is gone for good; reopening the conversation will not bring it back.
 
 The status dot blinks while a reply is streaming. You can draft another query, but `Enter` won't send it until the reply finishes, and your draft stays in place. `Shift+Enter` still adds a newline. `Escape` cancels the reply instead of touching your draft (see below).
 
@@ -54,13 +56,13 @@ The status dot blinks while a reply is streaming. You can draft another query, b
 
 A new tab starts as `New conversation`. Your first query names it from that query's first line, capped at 60 characters. Later queries leave the title alone.
 
-Double-click the title in the header to rename it. Press `Enter` or click away to save, or `Escape` to cancel. Names are trimmed and limited to 60 characters; a blank name leaves the old title unchanged. A title you choose before the first query is preserved, unless you name it `New conversation` again.
+Double-click the title in the header to rename it. Press `Enter` or click away to save, or `Escape` to cancel. Names are trimmed and limited to 60 characters; a blank name leaves the old title unchanged. A committed rename shows in the tab, the metadata row, and the conversation list together. A title you choose before the first query is preserved, unless you name it `New conversation` again.
 
-Renaming a conversation you haven't asked anything yet leaves it unsaved, and a rename never creates its saved files on its own. The conversation saves the first time you send a query or use a workspace button.
+Renaming a conversation you haven't asked anything yet leaves it unsaved, and a rename never creates its saved files on its own. The conversation saves the first time you send a query or use a workspace button. Saved records hold completed and failed turns, never a reply that is still streaming. If you rename an already saved conversation while a reply is streaming, the record is rewritten with the new name and the partial response is not stored.
 
 ## Choose a model
 
-The **Model** selector in the header groups enabled models under `claude` and `opencode`. Choose a pair for your next query. Changing it starts a fresh session; earlier turns keep the pair that answered them. The selector is disabled while a reply streams. It uses the same catalog as the [Models tab](/user-documentation/tab-types/models), so a catalog change updates the choices without restarting Janissary. If a saved model is disabled or removed, the next query uses the first available pair.
+The **Model** selector sits in the header's right-aligned controls, ahead of the folder button, the new-shell button, and the split button. It groups enabled models under `claude` and `opencode`. Choose a pair for your next query. Changing it starts a fresh session; earlier turns keep the pair that answered them. The selector is disabled while a reply streams. It uses the same catalog as the [Models tab](/user-documentation/tab-types/models), so a catalog change updates the choices without restarting Janissary. If a saved model is disabled or removed, the next query uses the first available pair.
 
 The last pair you chose is remembered for this project: it crosses between conversations and survives a restart, and every new conversation starts on it. Another project has its own remembered pair. A conversation you reopen keeps the pair it was saved with. Sending a query doesn't change that memory. Choosing a pair does, even when you pick the one that's already selected. A choice the app doesn't accept, such as a model that has been disabled or removed, leaves the remembered pair as it was. So a conversation started from the list and one started from **Chat about this** begin identically.
 
@@ -86,7 +88,7 @@ The conversation's own agent has no tools. Janissary turns down every tool reque
 
 The first query or either workspace button creates the workspace. Using a workspace button before asking anything also saves the empty conversation, so you can reopen it after restarting.
 
-Saved conversations live in the current project's `.janissary/conversations/` directory. Each project has its own history and remembered model selection, so a conversation from one project never shows up in another. History and private workspaces survive restarts and project workspace cleanup. A [profile](/user-documentation/automation/profiles) can reopen the conversation list, but not individual conversation tabs; reopen those from the list.
+Saved conversations live in the current project's `.janissary/conversations/` directory. Each saved conversation's directory holds its record, its private workspace, and that workspace's private temporary directory. Each project has its own history and remembered model selection, so a conversation from one project never shows up in another. History and private workspaces survive restarts and project workspace cleanup. A [profile](/user-documentation/automation/profiles) can reopen the conversation list, but not individual conversation tabs; reopen those from the list.
 
 An earlier version kept conversations and the remembered model for the whole machine instead of per project. Those stay where they were, and Janissary doesn't import them into a project.
 
