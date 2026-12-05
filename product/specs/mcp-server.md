@@ -50,6 +50,10 @@ The server also sends instructions to the harness when a session starts, so the 
 
 The `web` tool is the third entry in `tools/list`. Its advertised description opens with that same startup sentence and then carries exactly one worked JSON call per action, each on its own line: `search example: {"action":"search","query":"IANA example domains","results":3}` and `fetch example: {"action":"fetch","url":"https://example.com/","provider":"local"}`. The first line of the description and the last startup sentence are the same text, so the two surfaces cannot drift. The advertised input schema `webInputSchema` in `src/mcp/web-tool.ts` is the single source of truth for the tool's field names, their descriptions, and validation behavior.
 
+### File target resolution
+
+The `open` and `edit` file tools resolve a requested path against the calling harness's root. Containment, secret, and protected-path rules are applied to the location the tools actually inspect, so a request that reaches a file through a symlink inside the root is read and reported at the file's real location rather than at the link's spelling. A link that resolves outside the harness root is refused before the file is inspected, with the same outside-workspace answer a directly escaping path receives. A missing target is still reported as a new file with an absolute path inside the root and is not created by the resolution. Text, encoding, and size refusals are unchanged whatever spelling reached the target.
+
 ### The `edit` tool's line rule
 
 The `edit` file tool takes a literal `path` and an optional `line`. A line is a 1-based whole number no larger than the greatest safe integer (`Number.MAX_SAFE_INTEGER`); that greatest value is accepted and the next whole number up is refused. Omitting the line is allowed. Zero, a negative number, a fraction, a numeric string, a non-number and a whole number beyond the safe-integer range are all refused. The advertised input schema and the tool's runtime argument check apply the same rule, so a call that fits the advertised contract is accepted and one that does not is refused by both.

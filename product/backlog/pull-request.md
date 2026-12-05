@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Re-check the canonical target before the new MCP file resolver reads it, so its containment guard covers the file actually opened.
-
-Existing Issue: resolveFileTarget checks containment and secret/protected rules on a canonical path through createRequestedTargetCheck but then hands the raw path.resolve result to classifyTextFile, which stats and reads that lexical path. Severity: 6/10
-
-Existing Risk: 6/10 - A symlink swapped between the pre-I/O guard and the read can point the editor or MCP read outside the harness root while the check still reports success, because policy.ts documents that createRequestedTargetCheck does not replace checkRealTarget.
-
-Proposal Risk: 2/10 - Computing one canonical path and using it for both the check and the read closes the re-resolution window, and the existing refusal tests keep covering the lexical and symlink cases.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "re-check the canonical target before the MCP file resolver reads it". In src/mcp/file-target.ts, once createRequestedTargetCheck(root)(relative) passes, compute the target's canonical path the same way src/file-read/policy.ts does (realpath with the nearest-existing-parent fallback that createRequestedTargetCheck already uses for a missing leaf), validate that single path with checkRealTarget from src/file-read/policy.ts plus checkProtectedPath, and pass that same canonical path to classifyTextFile so the statSync and readFileSync calls in src/file-write/bounded-read.ts follow the path that was validated instead of the lexical path.resolve result. Keep the newFile classification for a missing target and keep returned paths absolute inside the harness root. Add a case in src/mcp/file-target.test.ts that observes which path reaches classifyTextFile for an in-root symlink and asserts it is the canonical target rather than the link path; keep the existing absolute-escape, secret, protected, text and size tests passing unchanged. Do not change the helper semantics in src/file-read/policy.ts.
-
-
 * Fall back to the project root when a harness reports an empty workspaceDir instead of treating it as the file root.
 
 Existing Issue: harnessFileRoot uses a nullish fallback, so an empty-string workspaceDir becomes the root while the rest of the codebase treats a falsy workspaceDir as no clone. Severity: 4/10

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { checkProtectedPath, createRequestedTargetCheck, type FilePolicyFailure } from '../file-read/policy.js';
+import { canonicalPath } from '../file-read/canonical.js';
+import { checkProtectedPath, checkRealTarget, createRequestedTargetCheck, type FilePolicyFailure } from '../file-read/policy.js';
 import { readBoundedEditorFile } from '../file-write/bounded-read.js';
 import { EDITOR_MAX_BYTES, editorSizeRefusal } from '../openers/editor.js';
 
@@ -29,12 +30,31 @@ export function classifyTextFile(filePath: string): FileTargetResult {
   return result.ok ? { ok: true, path: filePath, newFile: false } : { ok: false, reason: result.reason };
 }
 
+function missingPath(error: unknown): boolean {
+  const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string' ? error.code : undefined;
+  return code === 'ENOENT' || code === 'ENOTDIR';
+}
+
+function canonicalTarget(location: string): string | undefined {
+  try {
+    return canonicalPath(location);
+  } catch (error) {
+    if (!missingPath(error)) return undefined;
+    const parent = path.dirname(location);
+    return parent === location ? location : path.join(canonicalTarget(parent) ?? location, path.basename(location));
+  }
+}
+
 export function resolveFileTarget(root: string, requested: string): FileTargetResult {
   const resolved = requestedRelative(root, requested);
   if ('reason' in resolved) return { ok: false, reason: resolved.reason };
   const { relative } = resolved;
   const refusal = createRequestedTargetCheck(root)(relative) ?? checkProtectedPath(relative);
   if (refusal !== undefined) return { ok: false, reason: refusal };
-  const target = path.resolve(root, relative);
-  return existsSync(target) ? classifyTextFile(target) : { ok: true, path: target, newFile: true };
+  const realRoot = canonicalPath(root);
+  const realTarget = canonicalTarget(path.resolve(root, relative));
+  if (realTarget === undefined) return { ok: false, reason: OUTSIDE };
+  const canonicalRefusal = checkRealTarget(realRoot, realTarget) ?? checkProtectedPath(path.relative(realRoot, realTarget));
+  if (canonicalRefusal !== undefined) return { ok: false, reason: canonicalRefusal };
+  return existsSync(realTarget) ? classifyTextFile(realTarget) : { ok: true, path: realTarget, newFile: true };
 }

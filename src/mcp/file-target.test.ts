@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -65,5 +65,20 @@ describe('resolveFileTarget new-file classification', () => {
     const target = path.join(root, 'missing.txt');
     expect(resolveFileTarget(root, 'missing.txt')).toEqual({ ok: true, path: target, newFile: true });
     expect(existsSync(target)).toBe(false);
+  });
+});
+
+describe('resolveFileTarget canonical target', () => {
+  it('resolves an in-root symlink to its canonical target and reads that path', () => {
+    const root = tempRoot();
+    const folder = path.join(root, 'real');
+    mkdirSync(folder);
+    const target = path.join(folder, 'notes.md');
+    writeFileSync(target, 'hello');
+    const link = path.join(root, 'link.md');
+    symlinkSync(target, link);
+
+    expect(resolveFileTarget(root, 'link.md')).toEqual({ ok: true, path: target, newFile: false });
+    expect(reads).toEqual([target]);
   });
 });
