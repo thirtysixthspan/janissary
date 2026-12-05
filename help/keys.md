@@ -86,6 +86,8 @@ View clauses restore only the named parts of a local tree; remote view clauses a
 | `←` / `→` | Seek back / forward ten seconds (clamped to the current track) |
 | `Shift+←` / `Shift+→` | Previous / next track |
 
+An audio tab in the other split pane ignores these bindings.
+
 **Asciicast tab controls** (active only while an asciicast tab is the visible one):
 
 | Key | Action |
