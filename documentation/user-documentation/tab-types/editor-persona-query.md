@@ -66,6 +66,8 @@ One prompt can run under a role at a time. If you send a second query while that
 
 A failed query reports through a `<persona>: <message>` notification, including when its agent dies mid-request. If the failure ends the role's connection, the next query under that role starts fresh. If the connection survives, it stays open for later queries. There's no separate notification for a persona agent that dies between requests, since the editor holds no session for that persona. Close the role's connection with `connections close acp:<role>:<provider/model>`.
 
-## Nothing here is persisted
+## What is retained
 
-Like the rest of an editor tab's live state, an in-editor persona request exists only in memory for as long as the tab stays open — it's never saved to disk and never restored across a relaunch.
+The query line itself is never saved. It is not buffer text, it does not count toward unsaved changes, and reopening the file does not restore it.
+
+A sent query is retained differently. It runs as an ordinary prompt on the tab's core session under the persona's role, so the exchange is kept in that role's retained core record and in its JSON file, like an `ask` or `tell` prompt on the same tab. Closing the query line or the tab does not remove that record. You can open it from the role's row in the [connections tab](/user-documentation/command-bar/connections#the-connections-tab).

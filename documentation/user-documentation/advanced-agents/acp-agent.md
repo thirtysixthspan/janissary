@@ -32,6 +32,8 @@ The first prompt tries the first model. If that model fails before it replies, s
 
 Once a model has replied, the session sticks with it. Later prompts in the tab go to that model first and fall back the same way if it fails before replying. Falling back always starts a fresh conversation on the next model. An error that arrives after the model has replied is reported as usual and isn't retried elsewhere, so a tool the agent already ran never runs twice.
 
+Record keeping splits at the same point. If a model fails after its session has started and before it replies, that try closes as its own retained record. The next model then tries the same prompt under a fresh record, and the answer is settled in that answering model's record. A model that fails before its session starts leaves no record for that try.
+
 The connections window shows the model the session started with. That choice is separate from the models used by monitors, conversations, and editor queries.
 
 The `tell` command uses the matching `tell` role. With the built-in roles, ask can read a file from
@@ -113,7 +115,7 @@ Questions identify the tab asking them. Answer or cancel in the question surface
 
 ## Follow the work in Connections
 
-Every ACP session started from a shell has a retained connection record. The shell's row in the connections window, and its row in the connections tab, opens the session's connection tab. The record survives the shell closing and an application restart, and a closed record opens read-only. A clean close saves completed history; a crash can lose activity from the prompt that was running, because streaming activity is not written continuously. Records closed more than 30 days before startup are removed then, not on a rolling timer.
+Every ACP session started from a shell has a retained connection record. The shell's row in the connections window, and its row in the connections tab, opens the session's connection tab. The record survives the shell closing and an application restart, and a closed record opens read-only. A clean close saves completed history, including activity from a prompt that was still unanswered. A crash can lose the prompt that was running itself, along with its activity and replies, because starting a prompt does not write its new block to the record file and streamed activity is not written continuously. Completed blocks from earlier prompts survive. Records closed more than 30 days before startup are removed then, not on a rolling timer. The record keeps the starting tab's label and name from when the session began, plus its host when it ran remotely. Renaming or closing that tab later does not rewrite those details.
 
 The connection tab is the full live view: metadata, prompt blocks, and activity. It is not a plain-text snapshot. A shell row has no snapshot button; the separate **Open transcript** button in the shell metadata row opens the terminal's own transcript file. Only an editor tab's connections panel draws the monitor and persona snapshot buttons; shell and harness windows do not.
 
@@ -124,6 +126,8 @@ A run started from this tab with `agent in a tab` also appears in the window as 
 A tab plugin can start, query, and reset the ACP connection for its own tab. It does not need a terminal of its own. It cannot start or query another plugin's tab, and invoking a plugin from a shell tab does not give the plugin access to that shell's ACP connection. If the plugin's own tab is unavailable or switched off, the request reports `ACP tab is unavailable.`
 
 A plugin can also ask for a session with no tools at all. That choice belongs to the tab. It holds for every prompt on that session, including a typed `ask` or `tell` prompt on the same tab, until the tab closes. On such a session no reply line is read as a command, and a command the model emits has nothing that runs it.
+
+Starting a session that way retains a record for the plugin tab's session, just like a typed `ask` or `tell` prompt. The launcher summarizer runs on the launcher tab's core session, so its prompts are retained in that session's record in the same way.
 
 ## Use a docked shell
 
