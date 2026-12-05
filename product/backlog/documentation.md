@@ -4,8 +4,6 @@
 
 ## development
 
-* launcher (8/10) — Of 58 facts, 46 are correct, 10 missing, and 2 wrong: `documentation/user-documentation/tab-types/launcher.md` says opening in the other sidebar moves the first launcher back to the centre, but `src/plugins/launcher/activate.ts` docks the same singleton to the requested side, and it says a missing effective file reports file problems whereas missing simply yields defaults. Missing include batch counting as one pending tier entry, click handing keyboard to the tab list, `Ctrl+Tab` remaining available, labels shown as text, summarizer only while connected or active, unknown-icon retry, retained free id, Configure preserving an invalid existing file, a committed-file trust warning, and no core ACP response surface. Fix in `documentation/user-documentation/tab-types/launcher.md` and `help/launcher.md`.
-
 * layout (3/10) — Of 24 facts, 22 are correct, 2 missing, and 0 wrong: add to `help/layout.md`, with a matching sentence in `documentation/user-documentation/command-bar/commands.md`, that the `layout show` split line requires both a showing split and a client-reported layout, and that repeated whitespace and leading zeros such as `layout sidebar left 0400` are accepted. No standalone user page or dedicated `product/specs/layout.md` is needed, although the stale bare-layout wording in `product/specs/sidebars.md` should separately be corrected to `layout show`, with ground truth in `src/commands/parse-layout.ts` and `src/commands/layout.ts`.
 
 * markdown-rendering (3/10) — Of 20 facts, 17 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/advanced-agents/markdown-rendering.md` that completed shell background replies for inline periodic monitors and monitor-ask replies use the shell Markdown renderer and that streaming tolerance covers incomplete Markdown without running active markup. Expand the plain-text snapshot section in `documentation/user-documentation/command-bar/connections.md` to state the `.txt` capture suffix and that markup and link targets stay literal and unclickable, ground truth in `product/specs/markdown-rendering.md`.
@@ -102,6 +100,7 @@
 
 ## resolved
 
+* launcher — documented in documentation/user-documentation/tab-types/launcher.md, help/launcher.md (removed 2026-12-05)
 * keyboard-navigation — documented in documentation/user-documentation/getting-started/keyboard.md, help/keys.md (removed 2026-12-05)
 * image-tab — documented in documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-05)
 * hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-05)

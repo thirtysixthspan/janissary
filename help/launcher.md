@@ -1,6 +1,6 @@
 ### launcher
 
-Open or focus the launcher in the left sidebar by default, or choose a sidebar. Select a command row and click again to run it, or select a tab row to focus that tab.
+Open or focus the launcher in the left sidebar by default, or dock that same tab in the sidebar you choose. Select a command row and click again to run it, or select a tab row to focus that tab.
 
 **Usage**
 
