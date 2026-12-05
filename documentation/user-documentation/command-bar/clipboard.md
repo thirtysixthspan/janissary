@@ -18,7 +18,7 @@ It opens above the command line with the newest copy at the bottom, nearest the 
 
 ### Tabs without a command line
 
-The popup shows on a shell tab, an editor tab, and a harness or ssh tab. On a tab with no command line and nowhere to paste, such as a markdown, image, PDF, web page, video, or SQL tab, nothing appears. The chord still opens the popup, though, and the hidden popup holds the keyboard until you press `Escape`.
+The popup shows on a shell tab, an editor tab, and a harness or ssh tab. On a tab with no command line and nowhere to paste, such as a markdown, image, PDF, web page, video, or SQL tab, nothing appears. The chord still opens the popup, though, and the hidden popup holds the keyboard until you press `Escape` or `Return`.
 
 ## What you can paste it into
 
@@ -44,7 +44,7 @@ In a shell tab, the popup sits above the command bar and leaves the bar visible 
 
 ## What an entry looks like
 
-One line per entry: the first line of text that isn't whitespace, which is not always the copy's first line — a copy taken from the middle of an indented block, or of output that starts with blank lines, has the text you recognize on some line rather than the first. A copy of more than one line shows how many after it, like `(3 lines)`. A line too long for the window is cut off with `…` before that count, so the count stays visible. The count is only shown, never pasted, and the stored text is never shortened, so what lands is all of it.
+One line per entry: the first line of text that isn't whitespace, which is not always the copy's first line — a copy taken from the middle of an indented block, or of output that starts with blank lines, has the text you recognize on some line rather than the first. A copy of more than one line shows how many after it, like `(3 lines)`. That count excludes leading and trailing blank lines, so a one-line copy that only ends in a newline shows no postfix. A line too long for the window is cut off with `…` before that count, so the count stays visible. The count is only shown, never pasted, and the stored text is never shortened, so what lands is all of it.
 
 ## What's kept
 
@@ -70,4 +70,8 @@ Fifteen entries by default, with the oldest falling off. To keep more, set `clip
 { "clipboardHistoryMaxEntries": 40 }
 ```
 
-It is read at launch, so restart afterwards. The history starts empty each launch, and the oldest entries drop once it reaches the limit. A value that isn't a whole number above zero falls back to 15. That covers `0`, a negative, a fraction, text, and a number larger than `9007199254740991`. Leaving the key out also gives 15.
+It is read at launch, so restart afterwards. The history starts empty each launch, and the oldest entries drop once it reaches the limit. Lowering `clipboardHistoryMaxEntries` below the number already held trims the oldest entries at once, so the list matches the new figure. A value that isn't a whole number above zero falls back to 15. That covers `0`, a negative, a fraction, text, and a number larger than `9007199254740991`. Leaving the key out also gives 15.
+
+## What the popup does not do
+
+You cannot preview the selected entry before you paste it. You cannot search or filter the popup, delete an entry, or pin an entry. You cannot paste several entries at once either; choose one entry to paste it.

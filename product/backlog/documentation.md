@@ -4,8 +4,6 @@
 
 ## development
 
-* clipboard-history (3/10) — Of 59 facts, 49 are correct, 8 missing, and 0 wrong in the docs (two spec statements are wrong but correctly documented): add to `documentation/user-documentation/command-bar/clipboard.md` that lowering `clipboardHistoryMaxEntries` below held entries trims at once, that the `(N lines)` count excludes leading and trailing blank lines so a trailing-newline-only copy has no postfix, and that a hidden popup on a no-paste-target tab dismisses on `Return` as well as Escape. Also state the out-of-scope negatives that previewing, searching or filtering, deleting, pinning, and pasting several entries at once are unavailable. Ground truth is `product/specs/clipboard-history.md` and `web/src/overlay-plugins/clipboard-history/`, with `help/clipboard.md` updated only if the terse page should mirror the negatives.
-
 * command-queue (5/10) — Of 35 facts, 29 are correct, 5 missing, and 1 wrong: `documentation/user-documentation/getting-started/tabs.md` single-word wording contradicts the correct quoted-target rule in `documentation/user-documentation/command-bar/queue.md`, `documentation/user-documentation/command-bar/tab-completion.md`, and `help/queue.md` for forms such as `queue "build shell" make`. Add to `documentation/user-documentation/command-bar/queue.md` that a queued row naming a now-disabled command is consumed and never falls through, that bare `queue` is a no-op when dispatched non-interactively, that selection clamps without recalling a different row into the draft, that a PTY generation change makes the terminal unready until replacement attachment completes, and that schedule provenance reaches child invocations. Ground truth is `product/specs/command-queue.md`, `src/commands/queue.ts`, and `web/src/pickers/useQueuePicker.ts`.
 
 * commands-tab (3/10) — Of 48 facts, 45 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/commands.md` that the Commands tab opens in the center, that the Agent access column header is present whenever the table has rows, and that `ask`/`ask reset`, `tell`/`tell reset`, and `search transcript` rows keep distinct labels. Add short parallels in `help/commands.md` and `documentation/user-documentation/command-bar/commands.md`, with ground truth in `product/specs/commands-tab.md` and `web/src/plugins/commands/`.
@@ -146,6 +144,7 @@
 
 ## resolved
 
+* clipboard-history — documented in documentation/user-documentation/command-bar/clipboard.md, help/clipboard.md (removed 2026-12-05)
 * cli — documented in documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/workflows/creating-a-new-project.md (removed 2026-12-05)
 * clear — documented in help/clear.md, documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/command-bar/shell.md (removed 2026-12-05)
 * browser — documented in documentation/user-documentation/command-bar/browser.md, help/commands.md (removed 2026-12-05)
