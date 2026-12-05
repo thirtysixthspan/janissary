@@ -4,8 +4,6 @@
 
 ## development
 
-* history (3/10) — Of 39 facts, 38 are correct, 1 missing, and 0 wrong: add to the multi-instance paragraph of `documentation/user-documentation/command-bar/history.md` that cross-instance global consecutive-duplicate suppression is judged against the last command currently in the shared history file, so another instance intervening command can make the same command recordable again. Ground truth is `product/specs/history.md` and `src/global-history.ts`; `help/hist.md` and `help/keys.md` need no change.
-
 * hosts-tab (6/10) — Of 71 facts, 38 are correct, 32 missing, and 1 wrong: `help/hosts.md` blanket claim that import and export commands refresh an open Hosts tab is wrong for export, which publishes nothing per `src/plugins/hosts/ssh-intents.ts`. There is no authored hosts page under `documentation/user-documentation/`, and missing facts include `__proto__` names, `Missing destination.`, whitespace-only fields, operand expansion for `$HOME/`, `$root`, and `$workspace`, skipped scientific or hex ports, managed-section markers, and file modes `0600` and `0700`. Create `documentation/user-documentation/tab-types/hosts.md` for tab, form, catalog, and import/export rules and expand `help/hosts.md`, ground truth in `product/specs/hosts-tab.md` and `src/plugins/hosts/`.
 
 * image-tab (3/10) — Of 37 facts, 34 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/image-viewer.md` that a square image uses the portrait fit at full remaining height, that the pen control is icon-only with tooltip and accessible name “Edit image”, and that editing is entirely local with no network or third-party service. Leave `help/image.md` as the terse command reference, with ground truth in `product/specs/image-tab.md` and `web/src/plugins/image/ImageViewer.tsx`.
@@ -110,6 +108,7 @@
 
 ## resolved
 
+* history — documented in documentation/user-documentation/command-bar/history.md (removed 2026-12-05)
 * harness-recording — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/tab-types/recording-player.md, documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-05)
 * harness — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/getting-started/tabs.md, documentation/user-documentation/tab-types/sessions.md (removed 2026-12-05)
 * file-navigator-tab — documented in documentation/user-documentation/tab-types/file-navigator.md, help/files.md (removed 2026-12-05)
