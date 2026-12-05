@@ -192,6 +192,14 @@ tab too, since its first save would otherwise write over the existing file. A ca
 the file's own name is not a clash. Either refusal is posted as a file-operation notification, and
 the tab label, the file name, the path, and the file on disk all stay as they were.
 
+The containment check for a rename uses a local boundary, never the authorization root an editor
+carries for saving on a remote host. A remote editor whose authorization root does not exist on this
+machine renames by the same local rules as any other editor, keeps that authorization for later
+saves, and reports the rename to the remote host; it is not refused or failed merely because the
+source-host root is absent locally. A target that resolves outside the editor's local folder is still
+refused as outside the workspace, and names reserved by the workspace's protected-path rule stay
+refused.
+
 A new-file tab starts its own rename session the moment it opens: the file's name — `untitled.md`,
 or the next free name on a collision — is highlighted with keyboard focus directly in the metadata
 row's file-name display, so the default can be typed over without touching the tab label. The edit

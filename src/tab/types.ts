@@ -174,6 +174,9 @@ export type EditorView = {
   revealBlocked?: 'unsaved' | 'no-route';
   authorizedRoot?: string;
   sourceId?: string;
+  // Local root that contains this editor's file for rename checks. Distinct from authorizedRoot,
+  // which is the source-host authorization root forwarded with remote writes.
+  localRoot?: string;
 };
 
 // Which per-row detail a file navigator shows to the right of each name: none, a human-readable

@@ -29,14 +29,14 @@ function destinationTaken(source: string, destination: string): boolean {
 
 function refusalReason(
   source: string, destination: string, name: string, isWriting: (filePath: string) => boolean,
-  authorizedRoot?: string,
+  localRoot?: string,
 ): string | undefined {
   if (invalidName(name)) return INVALID_NAME_REASON;
   if (destinationTaken(source, destination)) return NAME_TAKEN_REASON;
   if (isWriting(source)) return LIVE_SHELL_TRANSCRIPT_REASON;
-  if (authorizedRoot !== undefined) {
-    return createRequestedTargetCheck(authorizedRoot)(destination)
-      ?? checkProtectedPath(path.relative(authorizedRoot, destination));
+  if (localRoot !== undefined) {
+    return createRequestedTargetCheck(localRoot)(destination)
+      ?? checkProtectedPath(path.relative(localRoot, destination));
   }
   return undefined;
 }
@@ -63,7 +63,8 @@ export function renameEditorTab(
   const trimmed = title.trim().slice(0, maxLength);
   if (!trimmed || trimmed === editor.name) return undefined;
   const newPath = path.join(path.dirname(editor.path), trimmed);
-  const reason = refusalReason(editor.path, newPath, trimmed, isWriting, editor.authorizedRoot);
+  const localRoot = editor.localRoot ?? (editor.authorizedRoot === undefined ? undefined : path.dirname(editor.path));
+  const reason = refusalReason(editor.path, newPath, trimmed, isWriting, localRoot);
   if (reason) return `Could not rename ${editor.name} to ${trimmed}. ${reason}.`;
   const existed = existsSync(editor.path);
   if (existed) renameSync(editor.path, newPath);

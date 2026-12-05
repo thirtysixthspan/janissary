@@ -197,9 +197,10 @@ describe('renameEditorTab with an authorization root', () => {
     expect(readFileSync(path.join(dir, 'plan.md'), 'utf8')).toBe('notes');
   });
 
-  it('refuses a target outside the authorized root without moving anything', () => {
-    const root = mkdtempSync(path.join(tmpdir(), 'janus-rename-root-'));
-    const { filePath, tab, rename } = setup({ authorizedRoot: root });
+  it('refuses a target outside the local containment root without moving anything', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'janus-rename-local-root-'));
+    const { filePath, tab, rename } = setup();
+    tab().editor = { ...tab().editor!, localRoot: root };
 
     const refusal = rename('plan.md');
 
@@ -208,13 +209,29 @@ describe('renameEditorTab with an authorization root', () => {
     expect(tab().editor?.path).toBe(filePath);
   });
 
-  it('refuses a protected name without creating anything', () => {
+  it('renames a saved editor carrying a source-host root that does not exist locally', () => {
+    const { dir, filePath, tab, rename, onRenamed } = setup();
+    const sourceRoot = path.join(dir, 'source-host-workspace');
+    tab().editor = { ...tab().editor!, authorizedRoot: sourceRoot };
+    expect(existsSync(sourceRoot)).toBe(false);
+
+    expect(rename('plan.md')).toBeUndefined();
+
+    expect(tab().editor?.path).toBe(path.join(dir, 'plan.md'));
+    expect(tab().editor?.authorizedRoot).toBe(sourceRoot);
+    expect(readFileSync(path.join(dir, 'plan.md'), 'utf8')).toBe('notes');
+    expect(onRenamed).toHaveBeenCalledWith(filePath, path.join(dir, 'plan.md'));
+  });
+
+  it('refuses protected names without creating anything', () => {
     const { dir, filePath, tab, rename } = authorizedSetup();
 
     const refusal = rename('.janissary');
 
     expect(refusal).toBe('Could not rename notes.md to .janissary. Protected file.');
+    expect(rename('.git')).toBe('Could not rename notes.md to .git. Protected file.');
     expect(existsSync(path.join(dir, '.janissary'))).toBe(false);
+    expect(existsSync(path.join(dir, '.git'))).toBe(false);
     expect(existsSync(filePath)).toBe(true);
     expect(tab().editor?.path).toBe(filePath);
   });
