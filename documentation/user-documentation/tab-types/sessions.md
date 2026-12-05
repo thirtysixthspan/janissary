@@ -81,7 +81,7 @@ The list updates itself as sessions launch, join, detach, or lose their connecti
 
 A detached session waits on its host for up to seven days. Attaching cancels the wait. If nobody attaches in time, the host stops the session's processes and removes its remote workspace. Anything queued while it was parked, such as notifications and captures, goes with it. Terminating a session ends it the same way, straight away. The list can't tell the difference until you try: the row reads `detached` until **Attach** or **Terminate** reaches the host and learns the session is gone.
 
-`harness capture <name>` still works on a detached harness. It asks the host for a fresh capture over a separate SSH connection and gives up after 15 seconds with `Detached capture query timed out.`. On a live connection the same wait ends with `Remote capture query timed out.`. Either way the capture request fails without touching the session or its seven-day wait.
+`harness capture <name>` still works on a detached harness. It asks the host for a fresh capture over a separate SSH connection and gives up after 15 seconds with `Detached capture query failed: Detached capture query timed out.`. On a live connection the same wait ends with `Remote capture query timed out.`. Either way the capture request fails without touching the session or its seven-day wait.
 
 ## What a failed attach leaves behind
 
