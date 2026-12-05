@@ -10,7 +10,7 @@
 | `browser content` | Print the current browser page's text content |
 | `browser eval` | Run JavaScript in the current browser page and print the result |
 | `browser goto` | Navigate the current browser window to a URL |
-| `browser open` | Open a URL in a browser window |
+| `browser open` | Open a new browser window in this tab; the optional name has no effect, so use `browser goto <url>` to navigate |
 | `browser shot` | Save a screenshot of the current browser page |
 | `clear` | Clear the tab's output log; in a shell tab, bare `clear` is sent to zsh so it clears the terminal instead (use `/clear` to clear the output log) |
 | `clipboard` | Show session clipboard history with `clip`, Ctrl+Shift+V, or Cmd+Shift+V. Selecting an entry pastes it at the cursor; typing `clipboard` opens this help page |
