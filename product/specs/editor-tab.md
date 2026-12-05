@@ -157,7 +157,9 @@ any missing parent folders under that root in one exclusive create on its first 
 process creates the file first, nothing is written: the external file and the unsaved draft both
 stay as they are and the usual overwrite prompt appears. Confirming overwrite applies the draft to
 that file; Cancel or Escape leaves the buffer dirty and focused. A save refused by the workspace's
-containment, secret, or protected-path rules creates no folder.
+containment, secret, or protected-path rules creates no folder. If that first-save write fails for
+any other reason, the partial file is removed so no truncated file is left to be read as a complete
+save, and the write error is reported to the editor.
 
 Because there is nothing on disk to read, a new file's editor opens its empty buffer without
 reading anything at all — it never reports a failure to load the file it is about to create. The

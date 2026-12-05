@@ -7,7 +7,7 @@ import { atomicWriteFile, atomicWritePrivateFile, createFileExclusively } from '
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof Fs>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync) };
 });
 
 const roots: string[] = [];
@@ -105,5 +105,25 @@ describe('createFileExclusively', () => {
 
     expect(createFileExclusively(target, 'draft')).toBe(false);
     expect(readFileSync(target, 'utf8')).toBe('external');
+  });
+
+  it('removes a partially written file and rethrows the write error', () => {
+    const directory = root();
+    const target = path.join(directory, 'partial.txt');
+    const failure = Object.assign(new Error('forced body write failure'), { code: 'EIO' });
+    vi.mocked(writeFileSync).mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    let thrown: unknown;
+    try {
+      createFileExclusively(target, 'draft');
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBe(failure);
+    expect(existsSync(target)).toBe(false);
+    expect(readdirSync(directory)).toEqual([]);
   });
 });
