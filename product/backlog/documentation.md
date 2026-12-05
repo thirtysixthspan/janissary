@@ -4,8 +4,6 @@
 
 ## development
 
-* file-navigator-tab (7/10) — Of 32 groups, 22 are correct, 8 missing in whole or part, and 2 wrong: harness drops outside the workspace do not always read `$root/src/index.ts` because anchoring uses the tree display root in `web/src/file-navigator/file/navigator-relative-path.ts`, and cancelling delete does not leave the right-clicked row selected because right-click does not select. Missing include bare-side followed by later clauses such as `files left with size expand src`, clause grammar edges, anchor and view-restoration rules, details re-read and symlink self-description, `files print` alias and quoting rules, overwrite-copy restoration, and remote re-root save refusal. Fill mainly in `documentation/user-documentation/tab-types/file-navigator.md`, with shortest forms in `help/files.md`, ground truth in `product/specs/file-navigator-tab.md` and `src/file-navigator/args.ts`.
-
 * harness (5/10) — Of 22 groups, 19 are correct, 3 missing or partial, and 1 minor verbatim wrong quote: `documentation/user-documentation/tab-types/sessions.md` quotes `Detached capture query timed out.` instead of the full `Detached capture query failed: Detached capture query timed out.` form in `src/harness/subcommands.ts`. Memory is absent from user documentation entirely, with `--no-memory`, `JANISSARY_MEMORY`, lazy creation, and metadata states only in `help/harness.md`, and the New harness dialog enumeration omits its MCP server and Memory toggles. Add a Memory subsection and corrected dialog enumeration to `documentation/user-documentation/advanced-agents/harness.md`, capture path and retention sentences there, Memory flag states to `documentation/user-documentation/getting-started/tabs.md`, and fix the timeout quote in `documentation/user-documentation/tab-types/sessions.md`.
 
 * harness-recording (6/10) — Of 30 groups, 17 are correct, 13 missing, and 0 wrong: transcript origins for Claude, Codex, and OpenCode layouts, the retired `recordShellTabs` key, inert pre-output recording flag states, `logEnabled:false` monitor and sweep exceptions, asciicast header and palette rules including `term.theme.palette`, and background sweep scope are largely undocumented. Primary destination is `documentation/user-documentation/advanced-agents/harness.md`, with supporting updates to `documentation/user-documentation/tab-types/recording-player.md`, `documentation/user-documentation/getting-started/configuration.md`, and `documentation/user-documentation/getting-started/tabs.md`, ground truth in `product/specs/harness-recording.md` and `src/state/reaper.ts`.
@@ -116,6 +114,7 @@
 
 ## resolved
 
+* file-navigator-tab — documented in documentation/user-documentation/tab-types/file-navigator.md, help/files.md (removed 2026-12-05)
 * file-head-tail — documented in help/file.md (removed 2026-12-05)
 * file-exists — documented in help/file.md (removed 2026-12-05)
 * embedded-web-page — documented in documentation/user-documentation/tab-types/web-pages.md, documentation/user-documentation/tab-types/launcher.md (removed 2026-12-05)
