@@ -4,7 +4,7 @@ Closing your laptop lid and reopening it picks your session up right where it le
 
 <img class="agent-float" src="/agents/tahir-south.png" alt="" />
 
-Time spent asleep doesn't count against the one-second grace period a session gets after its last window disconnects, so a laptop that was asleep for hours doesn't lose a session the way one second of ordinary disconnection would. A session left idle while the machine stays awake still exits when that grace period runs out.
+Time spent asleep doesn't count against the grace period a session gets after its last window disconnects — one second for an ordinary close, or up to thirty seconds while a replacement page is still loading — so a laptop that was asleep for hours doesn't lose a session the way one second of ordinary disconnection would. A session left idle while the machine stays awake still exits when that grace period runs out.
 
 ## Reconnecting automatically
 

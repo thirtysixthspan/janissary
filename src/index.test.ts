@@ -397,6 +397,29 @@ describe.skipIf(!canReachLoopback)('startServer (WS + RPC + security)', () => {
     } finally { vi.useRealTimers(); exit.mockRestore(); }
   });
 
+  it('extends the disconnect grace while a replacement page is loading', async () => {
+    server = await startServer({ webDir });
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}/?token=${server.token}`);
+    await new Promise((resolve) => ws.once('open', resolve));
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    try {
+      ws.close();
+      await new Promise((resolve) => ws.once('close', resolve));
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      await vi.advanceTimersByTimeAsync(500);
+      await new Promise<void>((resolve, reject) => {
+        http.get(`http://127.0.0.1:${server.port}/`, (res) => { res.resume(); res.once('end', resolve); })
+          .once('error', reject);
+      });
+      await vi.advanceTimersByTimeAsync(600);
+      expect(exit).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(exit).toHaveBeenCalledOnce();
+      server = null;
+    } finally { vi.useRealTimers(); exit.mockRestore(); }
+  });
+
   it('does not arm shutdown when a resume has no disconnect countdown', async () => {
     server = await startServer({ webDir });
     const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
