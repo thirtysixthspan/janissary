@@ -14,7 +14,7 @@ export type HarnessLaunch = { workspaceDir?: string };
 const OUTSIDE = 'Outside the workspace';
 
 export function harnessFileRoot(launch: HarnessLaunch, projectDir: string): string {
-  return launch.workspaceDir ?? projectDir;
+  return launch.workspaceDir || projectDir;
 }
 
 function requestedRelative(root: string, requested: string): { relative: string } | { reason: FilePolicyFailure } {

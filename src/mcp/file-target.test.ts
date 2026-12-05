@@ -38,6 +38,23 @@ describe('harnessFileRoot', () => {
   it('falls back to the project root when the harness has no clone', () => {
     expect(harnessFileRoot({}, '/project')).toBe('/project');
   });
+
+  it('falls back to the project root for an empty workspaceDir', () => {
+    expect(harnessFileRoot({ workspaceDir: '' }, '/project')).toBe('/project');
+  });
+});
+
+describe('resolveFileTarget with an empty harness workspaceDir', () => {
+  it('anchors containment at the project root instead of the process working directory', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'notes.md');
+    writeFileSync(target, 'hello');
+    const emptyRoot = harnessFileRoot({ workspaceDir: '' }, root);
+
+    expect(resolveFileTarget(emptyRoot, 'notes.md')).toEqual({ ok: true, path: target, newFile: false });
+    expect(reads).toContain(target);
+    expect(resolveFileTarget(emptyRoot, path.join(root, '..', 'outside.md'))).toEqual({ ok: false, reason: 'Outside the workspace' });
+  });
 });
 
 describe('classifyTextFile', () => {

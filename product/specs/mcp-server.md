@@ -52,7 +52,7 @@ The `web` tool is the third entry in `tools/list`. Its advertised description op
 
 ### File target resolution
 
-The `open` and `edit` file tools resolve a requested path against the calling harness's root. Containment, secret, and protected-path rules are applied to the location the tools actually inspect, so a request that reaches a file through a symlink inside the root is read and reported at the file's real location rather than at the link's spelling. A link that resolves outside the harness root is refused before the file is inspected, with the same outside-workspace answer a directly escaping path receives. A missing target is still reported as a new file with an absolute path inside the root and is not created by the resolution. Text, encoding, and size refusals are unchanged whatever spelling reached the target.
+The `open` and `edit` file tools resolve a requested path against the calling harness's root. A harness that reports an empty workspace directory is treated the same as one with no clone, so its file tools resolve against the project directory. Containment, secret, and protected-path rules are applied to the location the tools actually inspect, so a request that reaches a file through a symlink inside the root is read and reported at the file's real location rather than at the link's spelling. A link that resolves outside the harness root is refused before the file is inspected, with the same outside-workspace answer a directly escaping path receives. A missing target is still reported as a new file with an absolute path inside the root and is not created by the resolution. Text, encoding, and size refusals are unchanged whatever spelling reached the target.
 
 ### The `edit` tool's line rule
 

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Fall back to the project root when a harness reports an empty workspaceDir instead of treating it as the file root.
-
-Existing Issue: harnessFileRoot uses a nullish fallback, so an empty-string workspaceDir becomes the root while the rest of the codebase treats a falsy workspaceDir as no clone. Severity: 4/10
-
-Existing Risk: 5/10 - With an empty root, path.resolve in resolveFileTarget anchors at the process working directory and createRequestedTargetCheck canonicalizes from it, so containment is enforced against an unintended directory rather than the harness workspace.
-
-Proposal Risk: 2/10 - A truthiness fallback makes an empty value behave like a missing clone and a test pins it, while every valid non-empty workspace path is unchanged.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "treat an empty harness workspaceDir as no clone in the MCP file root". In src/mcp/file-target.ts change harnessFileRoot to return projectDir when launch.workspaceDir is absent or empty, using the truthiness convention already used in src/acp/credentials.ts and src/acp/index.ts, and normalize a whitespace-only value if a launch can produce one. Add a case beside the existing harnessFileRoot tests in src/mcp/file-target.test.ts that passes workspaceDir: '' and expects the project root, plus one that calls resolveFileTarget with that empty value to confirm containment still anchors at the project root. Keep the workspace-backed and missing-clone tests unchanged.
-
-
 * Make the registered editor reference test drive serveOpenFile so the claimed serve-time text-policy refusal is actually verified.
 
 Existing Issue: The added registered editor reference policy test in src/open/route.test.ts calls classifyTextFile directly and never invokes serveOpenFile, which serves a registered file without any text-policy check. Severity: 5/10
