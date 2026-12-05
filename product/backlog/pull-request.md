@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the pull request’s missing-policy expectation match the reason the workflow specifies.
-
-Existing Issue: The build-routes reading check expects the literal `Feature map: Git evidence validation rules missing from the trusted handoff`, but the lookup handoff specifies a report prefix and a concrete reason with no fixed wording for that case. Severity: 2/10
-
-Existing Risk: 3/10 - A reader following the example can reject a correct lookup skip that explains the same missing rule in different words.
-
-Proposal Risk: 1/10 - Reviewers still need to check that the reported reason identifies the missing rules.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "match the missing-policy report expectation to the workflow". In the live PR body's build-routes Expect line, require the `Feature map:` report to identify missing trusted Git evidence validation rules and label the current wording as an example if it is retained. Keep the explicit check that the delegate skips the export and continues. Verify the revised expectation against the feature-map handoff in `ai/tasks/feature/build-a-complex-feature.md` and the delegated lookup behavior in `product/specs/pull-request-review.md`, then reread the published body and confirm the rest is preserved.
-
-
 * Anchor the deferred-write reading check to the publication and count assertions in the playbooks.
 
 Existing Issue: The deferred-write Do and Expect lines cite broad step names and a verification section without a source line or specific test assertion for the retry outcomes and separate create-count report. Severity: 2/10
