@@ -21,6 +21,10 @@ const EXTENSIONS = [
   '.css', '.html', '.xml', '.sql', '.csv',
 ];
 
+export function isEditorTextFile(file: string): boolean {
+  return EXTENSIONS.includes(path.extname(file).toLowerCase());
+}
+
 export function editorSizeRefusal(name: string, bytes: number): string | undefined {
   return bytes > EDITOR_MAX_BYTES
     ? `edit: ${name} is ${humanSize(bytes)} — too large to edit in-app (limit ${humanSize(EDITOR_MAX_BYTES)}).`

@@ -190,4 +190,29 @@ describe('registered editor reference policy', () => {
     expect(after.status).toBe(403);
     expect(after.body).toBe('Not a text file');
   });
+
+  it('refuses an application/json editor reference once its target stops meeting the text policy', async () => {
+    const target = path.join(dir, 'resolved.json');
+    const jsonType = 'application/json';
+    writeFileSync(target, '{"ok":true}');
+    const before = await fetchRange(undefined, target, jsonType);
+    expect(before.status).toBe(200);
+    expect(before.body).toBe('{"ok":true}');
+    expect(before.headers['content-type']).toBe(jsonType);
+
+    writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
+    const after = await fetchRange(undefined, target, jsonType);
+    expect(after.status).toBe(403);
+    expect(after.body).toBe('Not a text file');
+  });
+
+  it('keeps serving a video reference with its original status and body', async () => {
+    const target = path.join(dir, 'binary.mp4');
+    const bytes = Buffer.from([0xff, 0xfe, 0xfd]);
+    writeFileSync(target, bytes);
+    const response = await fetchRange(undefined, target, 'video/mp4');
+    expect(response.status).toBe(200);
+    expect(response.body).toBe(bytes.toString('utf8'));
+    expect(response.headers['content-type']).toBe('video/mp4');
+  });
 });

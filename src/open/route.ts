@@ -3,6 +3,7 @@ import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
 import { classifyTextFile } from '../mcp/file-target.js';
+import { isEditorTextFile } from '../openers/editor.js';
 
 export type ByteRange = { start: number; end: number };
 
@@ -42,7 +43,7 @@ export async function serveOpenFile(
     return;
   }
 
-  if (headers['content-type']?.startsWith('text/')) {
+  if (isEditorTextFile(filePath)) {
     const policy = classifyTextFile(filePath);
     if (!policy.ok) {
       res.writeHead(403, { ...headers, 'accept-ranges': 'bytes' }).end(policy.reason);
