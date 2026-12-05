@@ -4,8 +4,6 @@
 
 ## development
 
-* layout (3/10) — Of 24 facts, 22 are correct, 2 missing, and 0 wrong: add to `help/layout.md`, with a matching sentence in `documentation/user-documentation/command-bar/commands.md`, that the `layout show` split line requires both a showing split and a client-reported layout, and that repeated whitespace and leading zeros such as `layout sidebar left 0400` are accepted. No standalone user page or dedicated `product/specs/layout.md` is needed, although the stale bare-layout wording in `product/specs/sidebars.md` should separately be corrected to `layout show`, with ground truth in `src/commands/parse-layout.ts` and `src/commands/layout.ts`.
-
 * markdown-rendering (3/10) — Of 20 facts, 17 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/advanced-agents/markdown-rendering.md` that completed shell background replies for inline periodic monitors and monitor-ask replies use the shell Markdown renderer and that streaming tolerance covers incomplete Markdown without running active markup. Expand the plain-text snapshot section in `documentation/user-documentation/command-bar/connections.md` to state the `.txt` capture suffix and that markup and link targets stay literal and unclickable, ground truth in `product/specs/markdown-rendering.md`.
 
 * markdown-tab (3/10) — Of 32 facts, 29 are correct, 3 missing in part, and 0 wrong: add to `documentation/user-documentation/tab-types/markdown-preview.md` the Split when-available condition, horizontal rules in the theme-parity sentence naming blockquotes, lists, and rules, and that the × close button is right-aligned immediately after the filename. Ground truth is `product/specs/markdown-tab.md` and `web/src/TabItem.tsx`.
@@ -100,6 +98,7 @@
 
 ## resolved
 
+* layout — documented in help/layout.md, documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * launcher — documented in documentation/user-documentation/tab-types/launcher.md, help/launcher.md (removed 2026-12-05)
 * keyboard-navigation — documented in documentation/user-documentation/getting-started/keyboard.md, help/keys.md (removed 2026-12-05)
 * image-tab — documented in documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-05)
