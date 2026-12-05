@@ -8,6 +8,8 @@ Read ACP replies and `help` output as formatted GitHub-flavored Markdown in the 
 
 When you use `ask <prompt>`, the shell returns immediately and the answer arrives once it has settled. There is no streaming panel and no responding status. The app keeps each Markdown reply together and appends it at the current bottom of the shell output under the exact `ask <prompt>` line, so an answer still reads correctly after other commands ran in between. Multi-line lists, tables, and fenced code blocks keep their structure.
 
+An inline periodic `monitor` posts its suggestions into the shell, and a `monitor ask <name> <question>` reply settles there as well. Both arrive as completed background replies and are rendered as Markdown, so a suggestion or an answer keeps its lists, tables, and code blocks instead of showing the markup as written.
+
 Replies come back structured because the app asks for that before your prompt reaches the agent. Every `ask` prompt is prefixed with an instruction to answer in GitHub-flavored Markdown, naming headings, lists, tables, and fenced code blocks. The agent's prose is rendered as Markdown because of that instruction; ordinary command output remains plain text. Automatic `db`, `browser`, and `question` activity stays plain text in the session's connection tab, where thought and tool entries start collapsed, and a click on either label toggles it. Shell output, database results, browser results, and inter-agent messages also remain plain text.
 
 <img class="agent-float left" src="/agents/yusuf-south-west.png" alt="" />
@@ -31,5 +33,7 @@ Color, bold, and underline styling in shell output appears while a command runs 
 ## Use safe links and markup
 
 The app removes active HTML from agent output before it displays the result. Scripts and event handlers do not run. Safe Markdown links remain available, and a parse failure displays the reply as plain text.
+
+As a reply streams in, it can hold incomplete Markdown. The app tolerates that text without running active markup, so a half-written heading or code fence stays harmless.
 
 The `help` command is formatted Markdown. Use `help` for the command list and `help keys` for the key bindings.
