@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Require a successful builder export before the orchestrator can write its deferred facts.
-
-Existing Issue: The complex handoff reports a create count and optional failure reason, while Step 5 only names a failed worker export even though the builder also disables deferred writes when its initial export is unavailable. Severity: 5/10
-
-Existing Risk: 5/10 - A parent with a working memory tool can publish a candidate from a worker whose export action was unavailable, bypassing the work unit's write gate.
-
-Proposal Risk: 2/10 - An absent success status leaves the candidate unpublished and the parent can report the reason while continuing review.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "require a successful builder export for deferred feature-map writes". In `ai/tasks/feature/build-a-feature.md` Step 2a and the delegated implementation report, make a successful usable initial export an explicit handoff condition for deferred candidates. In Steps 4 and 5 of `ai/tasks/feature/build-a-complex-feature.md`, check that condition before reopening the map for the work unit. Preserve confirmed creates and distinguish a later write failure from failure to load the map. Walk an unavailable worker export followed by a usable parent export, then a worker export of `[]` followed by successful publication. Confirm that the first run makes no deferred writes and the second uses the published evidence and a fresh parent export.
-
-
 * Preserve pull request identity records in projects that use the installed complex-build playbook.
 
 Existing Issue: The complex workflow supports installed task files, but Step 2 requires a repository reference to its own contract even when that file exists only in the Janissary installation. Severity: 4/10
