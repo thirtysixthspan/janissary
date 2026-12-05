@@ -475,7 +475,7 @@ describe('saveFile authorized first save', () => {
     return realpathSync(mkdtempSync(path.join(tmpdir(), 'janus-save-authorized-')));
   }
 
-  function setupMissing(root: string, requested: string, authorizedRoot = root) {
+  function setupMissing(root: string, requested: string, authorizedRoot = root, sourceId?: string) {
     const managers = {} as Managers;
     managers.shellTranscript = notWriting;
     managers.tab = new TabManager(managers);
@@ -484,6 +484,7 @@ describe('saveFile authorized first save', () => {
     const url = managers.tab.registerFile(file);
     managers.tab.openEditorTab({
       name: path.basename(file), path: file, size: 'unknown', url, newFile: true, authorizedRoot,
+      ...(sourceId && { sourceId }),
     });
     return { managers, file, url, tab: managers.tab.tabs.find((t) => t.editor)! };
   }
@@ -499,6 +500,35 @@ describe('saveFile authorized first save', () => {
     expect(readFileSync(file, 'utf8')).toBe('draft');
     expect(existsSync(path.join(root, 'nested'))).toBe(true);
     expect(tab.editor?.newFile).toBe(false);
+  });
+
+  it('creates the nested folders and file on first save when the view carries the launch identity', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/new.txt'), root, 'build');
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(path.join(root, 'nested'))).toBe(false);
+
+    saveFile(managers, url, 'draft', contentHash(''));
+
+    expect(readFileSync(file, 'utf8')).toBe('draft');
+    expect(existsSync(path.join(root, 'nested'))).toBe(true);
+    expect(tab.editor?.newFile).toBe(false);
+    expect(tab.editor?.authorizedRoot).toBe(root);
+    expect(tab.editor?.sourceId).toBe('build');
+  });
+
+  it('raises the create conflict for a rival file without writing it when the view carries the launch identity', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/conflict.txt'), root, 'build');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'external bytes');
+    tab.editorDraft = { content: 'unsaved draft', updatedAt: Date.now() };
+
+    expect(() => saveFile(managers, url, 'unsaved draft', contentHash(''))).toThrow(SAVE_CONFLICT_ERROR);
+
+    expect(readFileSync(file, 'utf8')).toBe('external bytes');
+    expect(tab.editorDraft?.content).toBe('unsaved draft');
+    expect(tab.editor?.newFile).toBe(true);
   });
 
   it('refuses a rival create without touching its bytes or the unsaved draft', () => {

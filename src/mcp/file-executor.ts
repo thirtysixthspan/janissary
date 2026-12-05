@@ -9,10 +9,14 @@ import type { ToolExecutor } from './tools.js';
 export const FILE_UNAUTHORIZED = 'Unauthorized';
 export const FILE_CANCELLED = 'File call cancelled.';
 
-function fileContext(managers: Managers, refusal: { text?: string }): OpenContext {
+function fileContext(
+  managers: Managers,
+  refusal: { text?: string },
+  authorization: { authorizedRoot: string; sourceId: string },
+): OpenContext {
   return {
     note: (text) => { refusal.text = text; },
-    openEditorTab: (view) => managers.tab.openEditorTab(view),
+    openEditorTab: (view) => managers.tab.openEditorTab({ ...view, ...authorization }),
     registerFile: (absPath) => managers.tab.registerFile(absPath),
     openExternally: () => false,
     runPluginOpener: () => Promise.resolve(),
@@ -30,7 +34,8 @@ export function createFileExecutor(managers: Managers): ToolExecutor {
     if (!target.ok) return { text: target.reason, isError: true };
     const line = toolName === EDIT_TOOL && typeof args.line === 'number' ? args.line : undefined;
     const refusal: { text?: string } = {};
-    const label = openInEditor(target.path, fileContext(managers, refusal), line);
+    const context = fileContext(managers, refusal, { authorizedRoot: root, sourceId: identity.sourceId });
+    const label = openInEditor(target.path, context, line);
     if (label === undefined) return { text: refusal.text ?? 'Could not open the file.', isError: true };
     return { text: `Opened ${path.basename(target.path)} in Janissary.`, isError: false };
   };
