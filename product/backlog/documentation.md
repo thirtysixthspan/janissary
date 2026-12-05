@@ -4,8 +4,6 @@
 
 ## development
 
-* harness (5/10) — Of 22 groups, 19 are correct, 3 missing or partial, and 1 minor verbatim wrong quote: `documentation/user-documentation/tab-types/sessions.md` quotes `Detached capture query timed out.` instead of the full `Detached capture query failed: Detached capture query timed out.` form in `src/harness/subcommands.ts`. Memory is absent from user documentation entirely, with `--no-memory`, `JANISSARY_MEMORY`, lazy creation, and metadata states only in `help/harness.md`, and the New harness dialog enumeration omits its MCP server and Memory toggles. Add a Memory subsection and corrected dialog enumeration to `documentation/user-documentation/advanced-agents/harness.md`, capture path and retention sentences there, Memory flag states to `documentation/user-documentation/getting-started/tabs.md`, and fix the timeout quote in `documentation/user-documentation/tab-types/sessions.md`.
-
 * harness-recording (6/10) — Of 30 groups, 17 are correct, 13 missing, and 0 wrong: transcript origins for Claude, Codex, and OpenCode layouts, the retired `recordShellTabs` key, inert pre-output recording flag states, `logEnabled:false` monitor and sweep exceptions, asciicast header and palette rules including `term.theme.palette`, and background sweep scope are largely undocumented. Primary destination is `documentation/user-documentation/advanced-agents/harness.md`, with supporting updates to `documentation/user-documentation/tab-types/recording-player.md`, `documentation/user-documentation/getting-started/configuration.md`, and `documentation/user-documentation/getting-started/tabs.md`, ground truth in `product/specs/harness-recording.md` and `src/state/reaper.ts`.
 
 * history (3/10) — Of 39 facts, 38 are correct, 1 missing, and 0 wrong: add to the multi-instance paragraph of `documentation/user-documentation/command-bar/history.md` that cross-instance global consecutive-duplicate suppression is judged against the last command currently in the shared history file, so another instance intervening command can make the same command recordable again. Ground truth is `product/specs/history.md` and `src/global-history.ts`; `help/hist.md` and `help/keys.md` need no change.
@@ -114,6 +112,7 @@
 
 ## resolved
 
+* harness — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/getting-started/tabs.md, documentation/user-documentation/tab-types/sessions.md (removed 2026-12-05)
 * file-navigator-tab — documented in documentation/user-documentation/tab-types/file-navigator.md, help/files.md (removed 2026-12-05)
 * file-head-tail — documented in help/file.md (removed 2026-12-05)
 * file-exists — documented in help/file.md (removed 2026-12-05)
