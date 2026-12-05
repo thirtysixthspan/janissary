@@ -9,11 +9,20 @@ files            rooted at the tab's working directory
 files src        rooted at src
 files left       rooted at the working directory, docked in the left sidebar
 files right src  rooted at src, docked in the right sidebar
+files left with size expand src   docked on the left, sizes shown, src expanded
 ```
 
 Directories sort before files, both alphabetically and ignoring case. A few VS Code default excludes (`.svn`, `.hg`, `.DS_Store`, `Thumbs.db`) are hidden; `.git` and every other dotfile show like any other entry. A directory's contents are only read when you expand it, so a huge `node_modules` costs nothing until opened. The tab is named `navigator` in the strip, and placed at the *start* of its group, so the tree sits left of the tabs it opens — except while docked to a sidebar, when it leaves the strip entirely (see below). It joins whichever group was active when you opened it, taking that group's bar colour and a dot colour of its own. `navigator` is also the name `close` goes by, with `navigator-2`, `navigator-3`, and so on for later trees; `files` is the command that opens one, not the name it answers to. A malformed command writes one parser-error line in the issuing tab and opens no tree, including a malformed `files print` request.
 
 If a tree is already open on the same root, `files` focuses it rather than opening a duplicate — or, with `left`/`right`, moves it into that sidebar. You can spell the side out as `files on left` or `files on right`; it means the same as the bare form. A target that isn't a directory prints `files: <path>: not a directory`. A `files in <label>` naming a tab that isn't there prints `No tab named "<label>".` and opens nothing. You can also put a path first, as in `files src in claude`, to open `src` under that tab's working directory. The label can itself be `in`: `files src in in` opens `src` under the tab named `in`. With no label value, `files in` treats `in` as the path; after a path, `files src in` reports `files: expected a tab label after "in"` and opens nothing. A target that doesn't exist *yet* still opens a tab, showing "Looking for `<path>`…" until the directory shows up — handy for pointing a navigator at a directory a build or clone is about to create.
+
+A bare `left` or `right` may come before later clauses, and the path stays last. `files left with size expand src` docks the tree on the left, shows sizes, and expands `src`. An explicit `on <side>` after a bare side word still counts and sets the side you get, as in `files left on right`.
+
+Clause words are bare words and you can write them in any case. A quoted word is never a clause. `in`, `on`, and `with` can each appear once. `expand`, `collapse`, `cursor`, `anchor`, and `select` can repeat and combine with them in any order. Each of those view clauses takes one path token. Quote a path that contains spaces or quotes, and escape a matching quote inside it with a backslash. An unterminated quote in a view clause reports `files: unterminated quote` and opens or changes no tree.
+
+A directory named `expand` is still a path when it ends the command. When other words follow it, use a path form such as `files ./expand` so `expand` is not read as a clause. The same path form reaches directories named `in`, `on`, `with`, `left`, or `right`.
+
+A trailing path loses its outer quote marks only when one matching pair encloses the whole path. Quote marks inside bare or partly quoted path text stay as written. A multiword trailing path otherwise keeps its written form, so `files my dir` opens `my dir`. An unterminated quote in the trailing path does not report `files: unterminated quote`, and the path text stays as written.
 
 If a tab label contains spaces or quotes, put it in matching single or double quotes. Escape a matching quote inside the label with a backslash. The quotes are removed before Janissary looks up the tab, whether `in` comes before or after the path: `files in "review team" src` and `files src in "review team"` both open `src` in that tab.
 
@@ -41,7 +50,7 @@ Bare `files` from a remote tab starts at its remote working directory when that 
 
 After the branch, a connection plug shows whether the remote tree is connected, reconnecting, or provisioning. Hover it for `Connected`, `Reconnecting`, or `Provisioning`. Local trees have no connection plug. The header puts the path and branch beside the buttons in the center strip, stacks the buttons below them when docked, and wraps them when the available width is too narrow.
 
-A remote tree has the same browsing and editing tools as a local one: directory watches, file search, branch and git-status details, open and edit, new file and folder, rename, delete, drag-to-move, copy/cut/paste, and undo/redo. The work happens inside the remote workspace. Opened files use their ordinary viewer or editor, and an editor save writes back to the remote host. If the write fails, the editor stays marked as changed and the notifications feed explains why. Choosing **Open externally** is refused because it runs outside that save route; plugin-added file actions are unavailable for the same reason.
+A remote tree has the same browsing and editing tools as a local one: directory watches, file search, branch and git-status details, open and edit, new file and folder, rename, delete, drag-to-move, copy/cut/paste, and undo/redo. The work happens inside the remote workspace. Opened files use their ordinary viewer or editor, and an editor save writes back to the remote host. If the write fails, the editor stays marked as changed and the notifications feed explains why. A cached remote file keeps that route back only while the navigator you opened it from stays open on that remote root. If that navigator closes, or you retarget it away from that remote root with the 📁 button, saving the editor file is refused in the notifications feed with `Could not save remote file: its file navigator is closed. Reopen the file from the remote navigator to save it.` Janissary does not save the copy locally only. Reopen the file from a remote navigator to save it again. Choosing **Open externally** is refused because it runs outside that save route; plugin-added file actions are unavailable for the same reason.
 
 Row sizes, modified times, and permissions come from the remote host. Until those details arrive, the row shows a blank value. A failed detail read is retried on the next refresh.
 
@@ -82,24 +91,32 @@ files in claude with modified  rooted at claude's working directory, showing mod
 
 Every newly opened tree starts in `name` mode — just the filename, no extra column. The other three modes add a right-aligned value: `size` shows a compact size like `22b`, `24k`, `32M`, or `5G`; `modified` shows the last-modified time as `Jul 13 23:29`, with no year, so every value is the same width; `permissions` shows the permission string, `drwxr-xr-x`.
 
-A row with nothing to show for the current mode — a directory in `size` mode, or anything the tree can't read — shows a blank column rather than a dash. The mode belongs to one tree; switching it doesn't affect any other open navigator. If a long filename and its value can't both fit, the filename keeps its full width and the value shrinks and then disappears, rather than the name getting truncated.
+A row with nothing to show for the current mode shows a blank column rather than a dash. That covers a directory in `size` mode, the `..` row, and any row the tree cannot read. A symlink row describes the symlink itself. Its size, modified time, and permissions are the link's own values, not the values of what it points at. The mode belongs to one tree; switching it doesn't affect any other open navigator. If a long filename and its value can't both fit, the filename keeps its full width and the value shrinks and then disappears, rather than the name getting truncated. Any action that changes the tree re-reads the detail of every visible row. Moving, copying, pasting, renaming, deleting, creating a directory, and undoing or redoing all do this, so you do not keep seeing the size, time, or permissions a file had before the change.
 
 The header's detail button cycles a tree through the four modes, one click at a time, with a tooltip naming what the next click shows (`Show size`, `Show modified`, `Show permissions`, `Show name only`). Re-running `files with <mode>` on an already-open tree is a second way to switch it, and `in`/`on`/`with` clauses can combine in any order (`files in claude on left with size`).
 
 A [profile](/user-documentation/automation/profiles) can open a tree in a detail mode, with directories expanded and rows selected, by running the same `files` clauses.
 
-You can also restore a local tree's view with `files` clauses. Expand folders before naming rows inside them; `cursor`, `anchor`, and `select` use paths relative to the tree root. Repeat `expand`, `collapse`, or `select` to name more than one path, and quote paths that contain spaces or quotes:
+You can also restore a local tree's view with `files` clauses. Clause paths are relative to the tree root and are normalized before use. `..` names the parent row. An absolute path, a `~` path, or a `$root` path becomes tree-relative only when it lands inside the tree. The tree root is accepted by `collapse` and names no row for the other view clauses. A path outside the tree, or one that no longer exists, is dropped silently. Quote paths that contain spaces or quotes. Clauses take effect in the order you write them.
+
+Expand a folder before you name a row inside it with `cursor`, `anchor`, or `select`. `expand` opens any directory that still exists, including one hidden behind a collapsed ancestor. That directory appears open when its ancestors are expanded. `collapse` closes that directory and every expanded directory beneath it. `collapse .` closes all folders. Collapsing a folder that is not open does nothing.
+
+`cursor`, `anchor`, and `select` affect only a row that is visible when that clause runs. Repeated `cursor` or `anchor` clauses use the last path that survives. Repeated `select` clauses add visible rows. A later `collapse` drops hidden selected rows. It moves a hidden cursor to its nearest visible ancestor. It resets a hidden anchor to that cursor. If the command names a cursor while hiding the current anchor, the hidden anchor resets to the command's cursor. A still-visible current anchor stays where it is. If the command names no cursor, a hidden anchor resets to the current cursor.
+
+On a tree that is already open, the command changes only the parts it names. A dropped path counts as not given, so it does not clear an existing part. A command selection never moves keyboard focus. A tree waiting for its root gets no restore, and it does not retry when the root appears. View clauses on a remote tree are parsed but ignored, including selection requests:
 
 ```
 files expand src expand src/commands cursor src/commands/files.ts anchor src/commands/files.ts select src/commands/files.ts
 files expand "my folder" select "my folder/notes.md"
 ```
 
-`files print <tab>` prints a reusable command for an open tree. For example, if `navigator` is rooted at the project directory, docked on the left, and showing sizes, it could print:
+`files print <tab>` prints a reusable command for an open tree. `<tab>` can be the tab's name or its display alias. For example, if `navigator` is rooted at the project directory, docked on the left, and showing sizes, it could print:
 
 ```
 files on left with size expand src expand src/commands cursor src/commands/files.ts anchor src/commands/files.ts select src/commands/files.ts $root
 ```
+
+A local root inside `.janissary` keeps that path segment in its `$root` form, such as `$root/.janissary/workspace/salih`. A printed path that contains whitespace or a quote is double-quoted, with each double quote escaped as `\"`. A printed path that ends in a backslash does not read back as the same path when you run the printed command again. The root is captured when the request starts. If the same navigator is re-rooted or retargeted before its selection reply arrives, the printed command omits the selection clauses.
 
 ## Move a tree between the sidebars and the center
 
@@ -274,9 +291,7 @@ Dropping hands keyboard focus to the editor and leaves the cursor just after the
 so you can keep typing without reaching for the mouse.
 
 Drag selected rows onto a [harness](/user-documentation/advanced-agents/harness) tab's terminal to
-type their paths into the harness. They arrive as if you had typed them — nothing is submitted —
-separated by single spaces, written with the `$workspace` and `$root` shortcuts (`$workspace/salih/src/index.ts`
-for a file inside that harness's workspace, `$root/src/index.ts` otherwise), and host-qualified for a remote tree. Focus moves to the terminal, so you can
+type their paths into the harness. They arrive as if you had typed them, with nothing submitted, and separated by single spaces. A file inside that harness's workspace clone reads as `$workspace/salih/src/index.ts`. Any other file is anchored to the tree's own root as the header shows it, followed by the file's path in the tree. A tree rooted at `$root` gives `$root/src/index.ts`. A tree rooted at `$root/workspace` gives `$root/workspace/other/b.ts` for a file outside the `salih` clone. A remote tree writes each path in host-qualified form. Focus moves to the terminal, so you can
 carry on typing from the path you just dropped. The terminal doesn't highlight during the drag, and
 a harness that is still provisioning its workspace isn't a target yet. With two harness tabs side by
 side, the paths go to the one you released over.
@@ -312,6 +327,8 @@ Copying also puts the paths on your **system clipboard** as text, so you can swi
 Rows on the clipboard are marked in every open navigator that shows them, until you paste, copy or cut something else, or press `Escape` to clear it. A cut shows its rows dimmed with a dashed outline; a copy shows its rows at full strength with a dashed outline, since the originals aren't going anywhere. Pasting a cut selection empties the clipboard, so pasting again does nothing; pasting a copy leaves the clipboard as-is, so you can paste the same selection again elsewhere.
 
 Pasting a copy back into its own directory duplicates it, using the same `-2` naming as elsewhere in the app (`report.md` → `report-2.md`). Pasting a cut back into its own directory does nothing. Any other name collision opens the same Overwrite/Cancel, or Overwrite all/Skip conflicts/Cancel, dialog a drag-and-drop move uses. A paste whose source is gone, or whose destination is inside what you're copying, is reported through the notifications feed like any other failed operation.
+
+When a copy overwrites an existing destination, Janissary prepares the replacement copy before it moves the existing destination aside. If copying or installing the replacement fails, it restores the previous destination. If restoring it also fails, the previous destination stays under a backup name, and the failure reason names that path.
 
 A paste is one step on the tab's undo/redo stack: `Cmd+Z` reverses it and `Cmd+Shift+Z` re-applies it. Undoing a copy-paste deletes what it created; undoing a cut-paste moves the items back to where they came from. Undoing or redoing several steps at once has its own conflict check, and its dialog is worded differently from a move's: where a move names the folder it is colliding in, a grouped undo or redo reads `Some items already exist in their destinations.`
 
@@ -369,8 +386,7 @@ truncating the rest with `… and N more`. The line also gives the cause and wha
 Deletion is recursive for directories and cannot be undone.
 
 Confirming a delete clears the selection, so no row is selected afterward. The tree stays scrolled
-where it was, and the deleted rows just drop out of the list. Cancelling leaves the rows exactly as
-they were, with the one you right-clicked still selected.
+where it was, and the deleted rows just drop out of the list. Cancelling changes no selection. Right-clicking a row does not select it, so cancelling a delete you opened from the row menu leaves the selection as it was before the right-click. The right-clicked row is selected afterward only if it was selected already. A delete you opened with `Backspace` or `Delete` already has its row selected, so cancelling leaves that row selected.
 
 Undo and redo apply to moves and [copy-paste or cut-paste](#copying-cutting-and-pasting). Each tree keeps its own undo/redo history in memory for as long
 as it stays open; closing it clears that history. One bulk move is one history step. Undo reverses
@@ -386,8 +402,8 @@ Every change a tree makes is aimed at the tree you made it in. If that tree has 
 
 If a move, paste, undo, or redo gets no reply, there is no overwrite dialog or per-item report. The operation may still have completed before its reply was lost. Check your files before trying it again; Janissary does not retry it.
 
-The command-line view clauses restore a **local** tree's view with `expand`, `collapse`, `cursor`, `anchor`, and `select`. Use paths relative to the tree root, quote paths with spaces, and expand a directory before selecting a row inside it. Clauses run in order: repeat `expand`, `collapse`, or `select` for multiple paths; `collapse .` closes every folder. Missing paths are ignored, and a collapse removes hidden rows from the selection. A [profile](/user-documentation/automation/profiles) can run the same command to open a tree with its view in place. The undo/redo history is never restored. It stays in memory and dies with the tab. On an already-open tree, the command changes only the view parts named; a clause for a path that no longer exists is ignored. View clauses on remote trees are ignored.
+The command-line view clauses restore a **local** tree's view with `expand`, `collapse`, `cursor`, `anchor`, and `select`. Use paths relative to the tree root, quote paths with spaces, and expand a directory before selecting a row inside it. Clauses run in order: repeat `expand`, `collapse`, or `select` for multiple paths; `collapse .` closes every folder. Missing paths are ignored, and a collapse removes hidden rows from the selection. A collapse also moves a hidden cursor to its nearest visible ancestor and resets a hidden anchor to the current cursor. A command selection never moves keyboard focus. A tree waiting for its root gets no restore and does not retry when the root appears. A [profile](/user-documentation/automation/profiles) can run the same command to open a tree with its view in place. The undo/redo history is never restored. It stays in memory and dies with the tab. On an already-open tree, the command changes only the view parts named; a clause for a path that no longer exists is ignored. View clauses on remote trees are ignored.
 
-`files print <tab>` prints a command in the issuing tab's transcript without opening or changing a tree. It includes the root, dock side, non-default detail mode, expanded folders, cursor, anchor, and selected rows. A remote tree prints its owner, dock, detail mode, and root, but no view clauses. If the tree does not answer the selection request before its short timeout, the command still prints without selection clauses. The reply is omitted if the tree closes or changes root while the command waits. A name that is not an open navigator reports `files: "<name>" is not a file navigator`; malformed input reports `Usage: files print <tab>.` or `files: unterminated quote`.
+`files print <tab>` prints a command in the issuing tab's transcript without opening or changing a tree. `<tab>` can be the tab's name or its display alias. It includes the root, dock side, non-default detail mode, expanded folders, cursor, anchor, and selected rows. A local root inside `.janissary` keeps that segment in its `$root` form. A printed path that contains whitespace or a quote is double-quoted, with each double quote escaped as `\"`. A printed path that ends in a backslash does not read back as the same path. A remote tree prints its owner, dock, detail mode, and root, but no view clauses. If the tree does not answer the selection request before its short timeout, the command still prints without selection clauses. The reply is omitted if the tree closes, is re-rooted, or is retargeted while the command waits. Reordering tabs while the command waits does not substitute another tree's selection. No tab with that name or alias reports `No tab named "<name>".` A tab that is not an open navigator reports `files: "<name>" is not a file navigator`; malformed input reports `Usage: files print <tab>.` or `files: unterminated quote`.
 
 Remote file operations normally wait up to one minute for a reply. Git pull and commit, search, bulk moves, deletes and pastes, undo or redo, whole-file reads or writes, and text edits wait up to ten minutes. Reconnecting does not end the wait early. If the request times out, the notification or returned failure says `The remote machine did not answer in time.`; the operation may have completed even if its reply was lost, so Janissary does not retry it.
