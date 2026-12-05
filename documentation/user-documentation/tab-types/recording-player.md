@@ -57,6 +57,15 @@ The player also reads version 2 recordings. Playing a version 3 recording outsid
 dimensions rather than fitting the terminal to the tab, and a resize before the first output sets the
 starting dimensions without creating a recording file.
 
+When the terminal reported its colours, the header also carries a foreground, a background, and
+sixteen ANSI colours as one colon-separated list in `term.theme.palette`, in the order a player's
+palette table uses. Janissary takes those from its own theme, so a themed session replays with the
+colours it actually had. A recording made before colours were reported has no theme in its header and
+plays with the app's palette instead. Each event's time is the gap since the event before it, so the
+playback follows the pace the session ran at rather than a rewritten one. See
+[What the file contains](/user-documentation/advanced-agents/harness#what-the-file-contains) for the
+full format.
+
 ## What it can do
 
 Play and pause, speed from 0.5× to 4×, one recorded moment at a time forward and back, and a seek bar.
