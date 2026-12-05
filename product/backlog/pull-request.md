@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Require unambiguous ownership before using or updating a feature-map record.
-
-Existing Issue: The builder and orchestrator accept a full-text result if it contains a matching `Plan:` line and an allowed `Producer:` line anywhere in its content, so a record with conflicting ownership fields can enter the wrong map and be updated there. Severity: 5/10
-
-Existing Risk: 5/10 - A note that quotes another map's metadata can be treated as an eligible record for both features, and checking the fact against repository evidence cannot establish which feature owns the record.
-
-Proposal Risk: 2/10 - An older record with nonstandard metadata can be skipped and rediscovered from repository evidence.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "require unambiguous feature-map record ownership". In `ai/tasks/feature/create-a-feature-map.md`, define the canonical ownership header with exactly one `Producer:` and one `Plan:` field in the positions used by existing seeded records, and keep the legacy format without `SHA:` readable. Make `ai/tasks/feature/build-a-feature.md` Step 2a and the consumers in `ai/tasks/feature/build-a-complex-feature.md` share that match rule on every export, rejecting conflicting headers before using a record as evidence or choosing an ID to update. Walk the reading checks with a legacy seed, a canonical worker record, and a note with ambiguous ownership. Confirm the last record stays out of both maps and is preserved unchanged.
-
-
 * Select the lowest eligible record ID before deciding whether a duplicate fact needs a correction.
 
 Existing Issue: The builder checks for an unchanged match before specifying which record to reconcile, leaving the outcome unspecified when the lowest matching ID is stale and a higher duplicate is current. Severity: 4/10
