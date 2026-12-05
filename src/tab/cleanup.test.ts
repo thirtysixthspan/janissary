@@ -21,6 +21,7 @@ function makeManagers(): Managers {
     questions: { closeTab: vi.fn() },
     database: { forgetTab: vi.fn(), closeTab: vi.fn(), closeAll: vi.fn() },
     remote: { closeTab: vi.fn() },
+    mcp: { closeTab: vi.fn() },
     communication: { closeTab: vi.fn() },
     command: { closeTab: vi.fn() },
   } as unknown as Managers;
@@ -45,6 +46,7 @@ describe('closeTabResources', () => {
     expect(managers.schedule.closeTab).toHaveBeenCalledWith('main');
     expect(managers.questions.closeTab).toHaveBeenCalledWith('main');
     expect(managers.database.closeTab).toHaveBeenCalledWith('main');
+    expect(managers.mcp.closeTab).toHaveBeenCalledWith('main');
   });
 
   it('walks exactly the declared release list, skipping the stated exceptions', () => {

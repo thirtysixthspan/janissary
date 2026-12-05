@@ -356,6 +356,42 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(MCP).not.toHaveProperty('scope');
   });
 
+  it('registers no scoped bearer when local provisioning fails before the spawn', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { promise, reject } = Promise.withResolvers<void>();
+    (managers.workspace as unknown as { create: () => { dir: string; ready: Promise<void> } }).create =
+      () => ({ dir: '/workspace/claude', ready: promise });
+
+    expect(new HarnessManager(managers).run('harness claude -w')).toBeUndefined();
+    expect(mocks.scopeRegistrations).toEqual([]);
+
+    reject(new Error('no origin remote'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(managers.pty.spawn).not.toHaveBeenCalled();
+    expect(mocks.scopeRegistrations).toEqual([]);
+  });
+
+  it('registers the scoped bearer only when the workspace resolves and the PTY spawns', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { promise, resolve } = Promise.withResolvers<void>();
+    (managers.workspace as unknown as { create: () => { dir: string; ready: Promise<void> } }).create =
+      () => ({ dir: '/workspace/claude', ready: promise });
+
+    expect(new HarnessManager(managers).run('harness claude -w')).toBeUndefined();
+    expect(mocks.scopeRegistrations).toEqual([]);
+
+    resolve();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(managers.pty.spawn).toHaveBeenCalledTimes(1);
+    expect(mocks.scopeRegistrations).toEqual([
+      { label: 'claude', scope: mocks.spawnEnvCalls[0]?.mcp?.scope },
+    ]);
+  });
+
   it('mints no scoped bearer with --no-mcp', () => {
     const { managers } = makeManagers();
     withMcp(managers, MCP);

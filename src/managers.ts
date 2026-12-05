@@ -166,6 +166,7 @@ export const MANAGER_TAB_RELEASE = [
   'questions',
   'remote',
   'database',
+  'mcp',
 ] as const satisfies readonly (keyof ManagerRegistry)[];
 
 // The same compile-time completeness check the dispose order has: a manager listed above whose

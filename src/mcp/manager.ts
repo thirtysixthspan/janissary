@@ -126,6 +126,10 @@ export class McpManager {
     this.scoped.set(label, { token: scope, sourceId: label });
   }
 
+  closeTab(label: string): void {
+    this.scoped.delete(label);
+  }
+
   dispose(): void {
     this.disposed = true;
     const { server, handler } = this;

@@ -106,4 +106,22 @@ describe('guard', () => {
     expect(handler).not.toHaveBeenCalled();
     expect(req.auth).toBeUndefined();
   });
+
+  it('refuses a revoked scoped bearer before dispatch', async () => {
+    const handler = vi.fn(async () => {});
+    const { res } = response();
+    const req = request({ authorization: 'Bearer scoped-1', 'content-type': 'application/json' });
+    const scoped = new Map([['build', { token: 'scoped-1', sourceId: 'build' }]]);
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+    expect(handler).toHaveBeenCalledOnce();
+
+    scoped.delete('build');
+    const revoked = response();
+    await guard(handler as NodeHandler, 'secret', scoped)(req, revoked.res);
+
+    expect(revoked.fake.status).toBe(401);
+    expect(revoked.fake.body).toBe('Unauthorized');
+    expect(handler).toHaveBeenCalledOnce();
+  });
 });

@@ -105,6 +105,7 @@ function harness() {
     };
   });
   managers = Object.fromEntries(MANAGER_TAB_RELEASE.map((key) => [key, { closeTab: vi.fn() }])) as unknown as Managers;
+  managers.mcp = { closeTab: vi.fn(), localLaunch: vi.fn() } as unknown as Managers['mcp'];
   managers.database.closeAll = vi.fn();
   managers.schedule.get = vi.fn(() => []);
   managers.tab = new TabManager(managers, process.cwd());
@@ -144,7 +145,10 @@ afterEach(() => {
 async function launch(mcp = false) {
   const fixture = harness();
   if (mcp) {
-    managers.mcp = { localLaunch: () => ({ url: 'http://127.0.0.1:51235/mcp', token: 'local-test-token' }) } as unknown as Managers['mcp'];
+    managers.mcp = {
+      closeTab: vi.fn(),
+      localLaunch: () => ({ url: 'http://127.0.0.1:51235/mcp', token: 'local-test-token' }),
+    } as unknown as Managers['mcp'];
   }
   expect(managers.harness.run('harness claude on devbox')).toBeUndefined();
   await vi.advanceTimersByTimeAsync(10);
@@ -215,7 +219,10 @@ describe('harness sessions round trip', () => {
   it('keeps a harness launched without MCP flagged off through an attach once the local server runs', async () => {
     const h = await launch();
     expect(managers.tab.byLabel('claude')?.mcp).toBe(false);
-    managers.mcp = { localLaunch: () => ({ url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' }) } as unknown as Managers['mcp'];
+    managers.mcp = {
+      closeTab: vi.fn(),
+      localLaunch: () => ({ url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' }),
+    } as unknown as Managers['mcp'];
     for (let cycle = 0; cycle < 2; cycle++) {
       expect(managers.sessions.detach('claude')).toBe(true);
       expect(saved.records[0]?.processes[0]).toMatchObject({ kind: 'harness', mcp: false });

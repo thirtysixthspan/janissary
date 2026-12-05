@@ -75,7 +75,6 @@ export class HarnessTabSpawn {
     tab.autoResume = autoResume;
     tab.browser = options.browser;
     const mcp = launchDecision(options, this.managers.mcp?.localLaunch());
-    if (mcp.launch?.scope !== undefined) this.managers.mcp?.registerScope(label, mcp.launch.scope);
     tab.mcp = mcp.enabled;
     if (mcp.memory) tab.memory = true;
     if (mcp.memory && !remote && options.resumePtyId === undefined && mcp.launch?.memory !== undefined) {
@@ -153,6 +152,7 @@ export class HarnessTabSpawn {
       spawnEnv.handle?.close();
       throw error;
     }
+    if (mcp.launch?.scope !== undefined) this.managers.mcp?.registerScope(label, mcp.launch.scope);
     if (remote) this.managers.tab.setCwd(label, cwd);
     const notice = remote ? remoteNotice : (workspaceDir ? sandboxNotice() : undefined);
     if (notice) this.managers.tab.append(label, { input: '', output: notice });
