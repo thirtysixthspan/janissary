@@ -14,7 +14,7 @@
 | `Cmd+Shift+F` | Open or focus the project-wide search tab when the key reaches Janissary; a focused harness or SSH terminal sends it to its program; blocked when `search` is disabled in the Commands tab |
 | `Cmd+T` | Open a new shell tab (same as typing `shell`); a shell tab opens another shell instead; blocked when `shell` is disabled in the Commands tab |
 | `Cmd+W` / `Ctrl+W` | Close the current tab (no-op while a picker or any modal dialog is open) |
-| `Shift+Tab` | Move keyboard focus to the next application section (left → center → right sidebar/panel → reporting), looping; the visible tab in that section gets focus. No-op while a picker, the clipboard-history popup, or a modal dialog is open. A shell tab keeps the key for its own two surfaces; in an editor tab's text it outdents instead; in a pending free-text or approval question panel it moves backward between its buttons, and in a choice question panel it steps among the radios, the typed-answer field, Submit, and Cancel; in a batch step it steps among that step's controls and its enabled Back, Next or Submit, and Cancel buttons |
+| `Shift+Tab` | Move keyboard focus to the next application section (left → center → right sidebar/panel → reporting), looping; the visible tab in that section gets focus. No-op while a picker, the clipboard-history popup, or a modal dialog is open. A shell tab keeps the key for its own two surfaces; in an editor tab's text it outdents instead, or inserts a tab character there if the indenting plugin is disabled; in a pending free-text or approval question panel it moves backward between its buttons, and in a choice question panel it steps among the radios, the typed-answer field, Submit, and Cancel; in a batch step it steps among that step's controls and its enabled Back, Next or Submit, and Cancel buttons |
 | `Escape` | Cancel a pending question panel when focus is inside it, for free-text, approval, choice, pick, and batch questions (a batch cancels as a whole, not only its current step); while composing text with an input method it dismisses the composition instead and leaves the question pending |
 
 Modal pickers are mutually exclusive, and an open one takes every keystroke. A plugin-contributed overlay, such as the clipboard-history popup, ranks below the eight built-in pickers; two contributed overlays resolve in a fixed order. The clipboard-history popup shows on a shell, editor, harness, or ssh tab, though its chord is answered on every tab type.
@@ -126,7 +126,7 @@ On a selected recurring system row, Play means resume and Pause means pause: `Sp
 | `Ctrl+K` / `Ctrl+Y` | Delete to the end of the line / paste it back |
 | `Cmd+/` | Comment or uncomment the selected lines, or the caret's line |
 | `Cmd+]` / `Cmd+[` | Indent / outdent the selected lines by two spaces |
-| `Tab` / `Shift+Tab` | Indent a multiline selection / outdent the selected lines |
+| `Tab` / `Shift+Tab` | Indent a multiline selection / outdent the selected lines; if the indenting plugin is disabled, both insert a tab character instead |
 | `Cmd+D` | Select the word under the caret, then add its next exact occurrence |
 | `Cmd+U` | Drop the most recently added selection |
 | `>` (on an empty line) | Open the persona request line; it takes the same editing keys as the buffer, with its own undo history |

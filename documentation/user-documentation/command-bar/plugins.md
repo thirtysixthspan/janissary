@@ -33,7 +33,7 @@ sql 1.0.0 api=3 state=declared
 video 1.0.0 api=3 state=declared
 ```
 
-Each line names the plugin, its own version, the API version it requires, and its state. Active plugins also show their activation time; disabled plugins show the recorded reason. A plugin's own version moves independently of the app's, which is why `conversations` is on a later version than the rest. There is nothing to install, enable, or configure. These plugins are part of the app, and no plugin comes from anywhere else.
+Each line names the plugin, its own version, the API version it requires, and its state. Active plugins also show their activation time; disabled plugins show the recorded reason. A plugin's own version moves independently of the app's, which is why `conversations` is on a later version than the rest. There is nothing to install, enable, or configure. These plugins are part of the app, and no plugin comes from anywhere else. This list covers the tab plugin family only. Editor plugins are a separate bundled family for shortcuts inside the editor tab. They open no tab, show no UI of their own, and do not appear in this list.
 
 ## What a plugin gives you
 
