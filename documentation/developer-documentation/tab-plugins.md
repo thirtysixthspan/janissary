@@ -183,7 +183,7 @@ The core queue popup opens when the source has both a queue and `hostsCommandBar
 
 ## Using core ACP
 
-Request `startAcp`, `promptAcp`, and `resetAcp` in your manifest. They act only on your own answering tab; invoking a plugin command from a shell tab does not grant access to that shell’s ACP connection. A terminal is not required. Start lazily through an intent on the opened tab, or call `promptAcp(prompt)` and let core start its connection.
+Request `startAcp`, `promptAcp`, and `resetAcp` in your manifest. They act only on your own answering tab; invoking a plugin command from a shell tab does not grant access to that shell’s ACP connection. A terminal is not required. Start lazily through an intent on the opened tab, or call `promptAcp(prompt)` and let core start its connection. If the tab the capability is bound to is unavailable or disabled, the request is rejected with `ACP tab is unavailable.`
 
 Core keeps one connection per tab, selects the existing OpenCode model, runs the database/browser/question tool loop, streams live activity into the session's connection record, and handles reset, failure, and disposal. `promptAcp` resolves with the answer, and provider/tool latency is exempt from your handler budget. Supply no raw managers, process handles, sockets, or ACP implementation in a plugin.
 

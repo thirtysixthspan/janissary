@@ -14,7 +14,7 @@ For an autonomous task that runs until completion and may use skill-granted Jani
 
 ## Before the first prompt
 
-Each harness your `ask` role lists must be signed in, and an `opencode` entry also needs `opencode` installed and on your `PATH`. With the default role that's `opencode`, then `claude`, then `codex`. The `claude` and `codex` ACP adapters ship with Janissary, so those entries need only the harness's own sign-in. The `PATH` your shell's rc file sets up counts too, so an `opencode` installed through a version manager such as nvm is found even when the app was started without that setup. Run `opencode auth login` in a terminal if you have not signed in. You don't need all three. A model that can't run is skipped.
+Each harness your `ask` role lists must be signed in, and an `opencode` entry also needs `opencode` installed and on your `PATH`. With the default role that's `opencode`, then `claude`, then `codex`. The `claude` and `codex` ACP adapters ship with Janissary, so those entries need only the harness's own sign-in. Janissary looks for those bundled adapters in its own install first, ahead of your `PATH`. If a bundled adapter is missing there, that entry fails to start and the prompt falls back to the next model, even when a same-named command is on your `PATH`. The `PATH` your shell's rc file sets up counts too, so an `opencode` installed through a version manager such as nvm is found even when the app was started without that setup. Run `opencode auth login` in a terminal if you have not signed in. You don't need all three. A model that can't run is skipped.
 
 Use the explicit `ask` prefix for a model reply; unclaimed text in a shell bar goes to zsh.
 
@@ -26,9 +26,9 @@ The `acp` name was retired. `acp <prompt>` and `acp reset` are no longer command
 
 ## Which model it runs
 
-The models come from the `ask` role in your roles file, in the order the role lists them. That's your project's `.janissary/roles.json` when it has one, otherwise `~/.janissary/roles.json`. Edit the role in the [roles tab](/user-documentation/tab-types/roles) to change which models answer and in what order. If the file has no `ask` role, or the role lists no models, the app uses the default one: `opencode-go/deepseek-v4.1-flash` on `opencode` at `medium`, then `claude-haiku-4-5` on `claude` at `high`, then `gpt-6-luna` on `codex` at `high`. Asking never creates a roles file. An effort you set on a `claude` entry in the roles tab is saved but ignored by Claude's ACP adapter, so it changes nothing for `ask` or `tell` prompts that use that entry. A `codex` entry uses its level as a reasoning-effort setting.
+The models come from the `ask` role in your roles file, in the order the role lists them. That's your project's `.janissary/roles.json` when it has one, otherwise `~/.janissary/roles.json`. Edit the role in the [roles tab](/user-documentation/tab-types/roles) to change which models answer and in what order. If the file has no `ask` role, the app uses the built-in `ask` role's models and commands. If your file has an `ask` role with no model choices, the app uses the built-in model choices but keeps your role's command grants. The built-in model choices are `opencode-go/deepseek-v4.1-flash` on `opencode` at `medium`, then `claude-haiku-4-5` on `claude` at `high`, then `gpt-6-luna` on `codex` at `high`. A role whose listed models are all disabled does not fall back to those built-in choices. Disabled models are skipped before each attempt, including the model your open session is using. If that model became disabled, the session closes and the next enabled model is tried. Asking never creates a roles file. An effort you set on a `claude` entry in the roles tab is saved but ignored by Claude's ACP adapter, so it changes nothing for `ask` or `tell` prompts that use that entry. A `codex` entry uses its level as a reasoning-effort setting.
 
-The first prompt tries the first model. If that model fails before it replies, say it isn't signed in or it's out of credits, the shell shows its error and then a line like `ACP: opencode opencode-go/deepseek-v4.1-flash failed — trying claude claude-haiku-4-5.`, and the same prompt runs on the next model. Your prompt fails only when every model has failed. Then the reply reads `ACP: every model in the ask role failed.` with one line per model and its error. An entry naming a harness with no ACP adapter fails straight away with `ACP error: no ACP adapter for harness "<name>".`.
+The first prompt tries the first model. If that model fails before it replies, say it isn't signed in or it's out of credits, the shell shows its error and then a line like `ACP: opencode opencode-go/deepseek-v4.1-flash failed — trying claude claude-haiku-4-5.`, and the same prompt runs on the next model. Your prompt fails only when every enabled model has failed. When more than one model was tried, the reply reads `ACP: every model in the ask role failed.` with one line per model and its error. When only one enabled model was tried, you get that model's own error instead of the every-model summary. An entry naming a harness with no ACP adapter fails straight away with `ACP error: no ACP adapter for harness "<name>".`.
 
 Once a model has replied, the session sticks with it. Later prompts in the tab go to that model first and fall back the same way if it fails before replying. Falling back always starts a fresh conversation on the next model. An error that arrives after the model has replied is reported as usual and isn't retried elsewhere, so a tool the agent already ran never runs twice.
 
@@ -40,9 +40,12 @@ the workspace, find workspace files by path, find text inside workspace files, l
 read the first or last lines of a file with `file head` and `file tail`. Ask can also list and query
 databases, browse to a page and read its content, search the web, read a web page, and ask or approve
 a question. Tell starts with those same commands plus database create/delete, browser eval, writing
-and editing workspace files, and applying a patch that changes several files at once. If you add or
-remove a grant, the next prompt reads the updated role. A missing ask or tell role uses its built-in
-model and command defaults; an existing role with no grants has no native tools.
+and editing workspace files, and applying a patch that changes several files at once. With the
+built-in roles, tell grants thirty-four of the thirty-six native commands. It leaves out `tab` and
+`memory export`. If you add or remove a grant, the next prompt reads the updated role. A missing
+ask or tell role uses its built-in model and command defaults. An existing role with no model
+choices uses the built-in model choices but keeps its own grants, and an existing role with no
+grants has no native tools.
 
 The agent has no built-in tools of its own, such as a shell, file editing, or web search, so it can
 only run the native commands its role grants. It can still search the web through the granted
@@ -72,6 +75,8 @@ A second prompt for the same role while one is still running is refused with exa
 already running.`. The first prompt keeps running, and nothing is queued behind it. The other role and
 ordinary shell commands still run while it is active.
 
+Messages a subagent delivers to a role work differently from prompts you type. Admitted delivered messages run one at a time in the order they arrived, with one queue for each caller tab and role. Each message settles under its own background reply before the next one starts. A delivered message is dropped silently if the caller tab no longer holds the same live tab, the role session has been replaced since the subagent launched, or the app is shutting down. A dropped message starts no prompt, writes no echo, produces no reply, and leaves no busy entry. The check runs again after the role and command settings are read, so a reset or replacement in between also drops the message silently. A message that passes the check is an ordinary prompt for that role, and typed prompts are still never queued.
+
 ## Cancel, close, and reset
 
 You can cancel a prompt, close a session, or reset either role:
@@ -87,7 +92,7 @@ Closing the shell also closes its ask and tell sessions. Reset cancels a questio
 
 <img class="agent-float left" src="/agents/ekrem-south.png" alt="" />
 
-The agent can use the file, database, browser, question, and web tools granted to its role. By default, ask
+The agent can use the tools granted to its role. By default, ask
 can read a file from the workspace, find workspace files by path, find text inside workspace files,
 list a folder with `file list`, describe a path with `file stat`, check whether a path exists with
 `file exists`, and read the first or last lines of a file with `file head` and `file tail`. Ask can
@@ -100,7 +105,9 @@ up to the `maxToolTurns` limit per prompt. That limit defaults to 20 and is set 
 `(stopped after N tool steps)` paragraph naming the limit, so you can tell the answer was
 cut short and retry a narrower request.
 
-Tool steps and the agent's thinking appear in the connection tab, not in the shell output. Thought and tool entries start collapsed there. Click an entry's label to open or close it. A tool step whose text is JSON reads as indented JSON. Only these five tools are available in this loop; it cannot run arbitrary shell commands.
+The agent can send several commands in one reply. Each command sits in its own fenced block whose info string is exactly `janissary`, and all the blocks in one reply form one batch. Every command in a batch runs in parallel. Each result comes back in its own follow-up message starting with `Output of` and the command. Each command counts as one step against the limit, so a single batch can spend several steps. A command skipped because the limit was reached returns `ACP: step limit reached; command not run.` as its output, becomes its own tool step, and is not retried. A reply with an empty block, more than one command in one block, or a block that no granted tool owns does not end the turn. The agent is told ``Your reply must contain one or more commands, each inside its own ```janissary fenced block. Try again.`` and can retry. A correction spends no step, and there is no limit on corrections.
+
+Tool steps and the agent's thinking appear in the connection tab, not in the shell output. Thought and tool entries start collapsed there. Click an entry's label to open or close it. A tool step whose text is JSON reads as indented JSON. Nine tool owners can appear in this loop, in this order: browser, question, file, web, subagent, tab, notify, memory, and database. A tool owner appears only when your role grants at least one of its commands. The database owner stays last and covers a command no earlier owner recognizes. This loop cannot run arbitrary shell commands.
 
 Questions identify the tab asking them. Answer or cancel in the question surface owned by that tab. A selected docked shell can show its question too. A hidden docked shell does not raise a question panel, and a centre question renders once.
 
@@ -111,6 +118,12 @@ Every ACP session started from a shell has a retained connection record. The she
 The connection tab is the full live view: metadata, prompt blocks, and activity. It is not a plain-text snapshot. A shell row has no snapshot button; the separate **Open transcript** button in the shell metadata row opens the terminal's own transcript file. Only an editor tab's connections panel draws the monitor and persona snapshot buttons; shell and harness windows do not.
 
 A run started from this tab with `agent in a tab` also appears in the window as an `Agent: <task filename>` row while it runs. That row opens the run's connection tab and disappears when the run ends. See [Connections](/user-documentation/command-bar/connections) for the list, lookup, close, delete, and retention rules.
+
+## Plugins and ACP
+
+A tab plugin can start, query, and reset the ACP connection for its own tab. It does not need a terminal of its own. It cannot start or query another plugin's tab, and invoking a plugin from a shell tab does not give the plugin access to that shell's ACP connection. If the plugin's own tab is unavailable or switched off, the request reports `ACP tab is unavailable.`
+
+A plugin can also ask for a session with no tools at all. That choice belongs to the tab. It holds for every prompt on that session, including a typed `ask` or `tell` prompt on the same tab, until the tab closes. On such a session no reply line is read as a command, and a command the model emits has nothing that runs it.
 
 ## Use a docked shell
 
@@ -140,6 +153,8 @@ typed `file read`, `file glob`, `file grep`, `web search`, `web fetch`, `file wr
 If your tab falls back to a session running on your own machine, its steps are untagged too.
 
 Before SSH has finished connecting, a prompt reports `ACP: the remote session is still connecting.`. Finish connecting and retry. See [Shell tabs](/user-documentation/command-bar/shell) for local and remote launches.
+
+If the remote connection is lost while a prompt runs, the prompt settles with `Remote connection lost.`. The tracked connection and its record close locally. Late updates from the replaced session are ignored. Once the channel is ready again, the next prompt creates a new connection and record. See [Remote shells and harnesses](/user-documentation/advanced-agents/remote-agents#querying-remote-acp) for how a remote close can end uncertain.
 
 ## Errors and recovery
 
