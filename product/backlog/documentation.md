@@ -4,8 +4,6 @@
 
 ## development
 
-* pull-request-review (7/10) — Of 81 facts, 60 are correct, 18 missing, and 3 wrong: `documentation/user-documentation/workflows/pull-request-review.md` wrongly says a subplan commit is reviewed against its subplan alone and a resolution review checks each repair against its backlog entry, and `documentation/user-documentation/command-bar/tasks.md` wrongly says repair without a selector takes the first recorded finding instead of the first below the rating cutoff. Missing are the verified feature-map and Git-evidence handoff to delegates, subplan scope expansion and reporting, pre-repair scope confirmation with a wrong-scope block, and naming of declined and risk-bar-removed findings. Destination is `documentation/user-documentation/workflows/pull-request-review.md` with the selector sentence aligned in `documentation/user-documentation/command-bar/tasks.md`, ground truth in `product/specs/pull-request-review.md` and `ai/tasks/feature/review-pull-request.md`.
-
 * pull-request-testing (4/10) — Of 45 facts, 39 are correct, 6 missing, and 0 wrong: add to `documentation/user-documentation/workflows/testing-a-pull-request.md` interaction with neighbouring features as a generated-case type, the keep-five-most-likely-to-expose-a-defect rule, entry source and researched root cause or ruled-out account, the full plan-or-spec wrong-step criterion including plan-origin steps, and the shared labelled backlog entry shape cross-referenced from `documentation/user-documentation/workflows/pull-request-review.md`. Ground truth is `product/specs/pull-request-testing.md` and `ai/tasks/feature/test-pull-request.md`.
 
 * pull-request-updating (5/10) — Of 67 facts, 47 are correct, 19 missing, and 1 spec-relative wrong: screenshot guardrails are missing, including failed capture never stopping the update, existing images staying when capture is impossible, delegated captures staying uncommitted for the update commit, standalone captures committing themselves, and pushed-commit image links surviving branch deletion. Also missing are persistently unknown merge status, delegated workflows proving their own builds, plan-first title, goal, completed-plan location, and subplan path format, single-author ownership, and developer documentation exclusion, while the title-refresh wording follows the implemented tasks in `ai/tasks/feature/update-pull-request.md` rather than `product/specs/pull-request-updating.md`. Expand `documentation/user-documentation/workflows/updating-a-pull-request.md`.
@@ -80,6 +78,7 @@
 
 ## resolved
 
+* pull-request-review — documented in documentation/user-documentation/workflows/pull-request-review.md, documentation/user-documentation/command-bar/tasks.md (removed 2026-12-05)
 * profiles — documented in documentation/user-documentation/automation/profiles.md (removed 2026-12-05)
 * pdf-tab — documented in documentation/user-documentation/tab-types/pdf-viewer.md (removed 2026-12-05)
 * open — documented in documentation/user-documentation/tab-types/opening-files.md, help/open.md (removed 2026-12-05)
