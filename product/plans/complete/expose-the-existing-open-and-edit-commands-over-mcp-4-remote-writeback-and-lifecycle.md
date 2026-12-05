@@ -4,6 +4,14 @@
 
 Source plan: `./product/plans/complete/expose-the-existing-open-and-edit-commands-over-mcp.md`. Depends on: `expose-the-existing-open-and-edit-commands-over-mcp-1-editor-ceiling-and-text-policy.md`, `expose-the-existing-open-and-edit-commands-over-mcp-2-editor-policy-wiring-and-types.md`, `expose-the-existing-open-and-edit-commands-over-mcp-3-atomic-first-save-and-conflict.md`.
 
+## Scope expansions
+
+Files this work unit touches beyond those named in the original steps, each with its reason:
+
+- `src/file-navigator/filesystem-port.ts` — `FileSystemPort.writeFile` needs a typed optional editor-policy argument so `saveRemote` can hand the cached `authorizedRoot` and `sourceId` to the remote port; the local port keeps ignoring it.
+- `src/file-navigator/remote/port-reads.ts` — this is the sibling write-forwarding helper the design asks for, and `remoteWriteFile` already lives here, so it is extended to place the editor identity on the `write-file` frame rather than duplicating a second helper that would push `port.ts` past its line ceiling.
+- `product/specs/editor-tab.md` — one sentence naming the closed-harness save refusal so the behavior changed here is reflected in the functional spec; subplan 15 still owns final specs/help consolidation.
+
 ## Goal
 
 Write a text editor backed by a cached remote file back to that file on its own host, keep the unsaved draft and the cached copy safe when the write fails or the harness goes away, and retire the save route when the owning port is released. A closed harness leaves the editor visible but refuses further writes with `The remote connection ended.`

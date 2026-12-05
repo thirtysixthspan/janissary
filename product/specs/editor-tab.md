@@ -273,7 +273,9 @@ An editor save that receives no reply within its deadline reports `request timed
 
 Saving a file opened from a remote navigator uses the same guarantee on the remote host: its
 existing bytes and permission bits remain in place if the replacement fails, and the local cache,
-draft, and saved indicator advance only after the remote write succeeds.
+draft, and saved indicator advance only after the remote write succeeds. The editor and its draft
+stay visible when that navigator's harness closes, but every later save through the released port is
+refused with `The remote connection ended.` and leaves the cached copy untouched.
 
 Renaming such an editor's file, including naming a new file just created from a remote navigator,
 renames the file on the remote host too, and later saves write to the renamed remote file. If the

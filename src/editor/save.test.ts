@@ -5,6 +5,8 @@ import path from 'node:path';
 import { saveFile, LIVE_SHELL_TRANSCRIPT_SAVE_REASON } from './save.js';
 import { TabManager } from '../tab/manager.js';
 import type { Managers } from '../managers.js';
+import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
+import { initRemoteFileCache, materializeRemoteFile, retargetRemoteFileRecord } from '../file-navigator/remote/file-cache.js';
 import { EditorWatchManager } from './watch-manager.js';
 import { contentHash, SAVE_CONFLICT_ERROR } from './save-conflict.js';
 import { tabRuntime } from '../tab/runtime.js';
@@ -541,5 +543,57 @@ describe('saveFile authorized first save', () => {
 
     expect(() => saveFile(managers, url, 'x', contentHash(''))).toThrow('Outside the workspace');
     expect(existsSync(file)).toBe(false);
+  });
+});
+
+describe('saveFile remote editor write-back', () => {
+  function setupRemote(writeFile: FileSystemPort['writeFile'], editor?: { authorizedRoot: string; sourceId: string }) {
+    initRemoteFileCache(mkdtempSync(path.join(tmpdir(), 'janus-save-remote-')));
+    const filesystem = { writeFile } as FileSystemPort;
+    const file = materializeRemoteFile(
+      { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude' },
+      'src/notes.txt', Buffer.from('remote'),
+      { filesystem, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files', ...editor },
+    );
+    const managers = {} as Managers;
+    managers.shellTranscript = notWriting;
+    managers.tab = new TabManager(managers);
+    managers.editorWatch = { watch: () => {}, markSaved: () => {}, refresh: () => {} } as unknown as Managers['editorWatch'];
+    const url = managers.tab.registerFile(file);
+    managers.tab.openEditorTab({ name: 'notes.txt', path: file, size: '6 B', url });
+    return { managers, file, url, tab: managers.tab.tabs.find((t) => t.editor)! };
+  }
+
+  it('writes to the record root and relPath with the cached authorization, finishing only on success', async () => {
+    const writeFile = vi.fn().mockResolvedValue({ ok: true });
+    const editor = { authorizedRoot: '/remote/ws', sourceId: 'source-id' };
+    const { managers, file, url, tab } = setupRemote(writeFile, editor);
+    tab.editorDraft = { content: 'changed', updatedAt: Date.now() };
+
+    await saveFile(managers, url, 'changed');
+
+    expect(writeFile).toHaveBeenCalledWith(
+      '/remote/ws', 'src/notes.txt', Buffer.from('changed'), undefined, undefined, editor,
+    );
+    expect(readFileSync(file, 'utf8')).toBe('changed');
+    expect(tab.editorDraft).toBeUndefined();
+  });
+
+  it('applies the same authorization after the cached path is renamed', async () => {
+    const writeFile = vi.fn().mockResolvedValue({ ok: true });
+    const editor = { authorizedRoot: '/remote/ws', sourceId: 'source-id' };
+    const { managers, file } = setupRemote(writeFile, editor);
+    const renamed = path.join(path.dirname(file), 'renamed.txt');
+    writeFileSync(renamed, 'remote');
+    retargetRemoteFileRecord(file, renamed);
+    managers.tab.retargetEditorTab(file, renamed);
+    const tab = managers.tab.tabs.find((t) => t.editor)!;
+
+    await saveFile(managers, tab.editor!.url, 'changed');
+
+    expect(writeFile).toHaveBeenCalledWith(
+      '/remote/ws', 'src/renamed.txt', Buffer.from('changed'), undefined, undefined, editor,
+    );
+    expect(readFileSync(renamed, 'utf8')).toBe('changed');
   });
 });

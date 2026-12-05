@@ -7,6 +7,7 @@ import { nextFreeName } from './next-free-name.js';
 import { atomicWriteFile, createFileExclusively } from '../atomic-write.js';
 import { createTargetParents, resolveMutationTarget } from '../file-write/target.js';
 import { isRemoteCacheFile, remoteFileFor } from '../file-navigator/remote/file-cache.js';
+import type { FileOperationResult } from '../file-navigator/file-operation-result.js';
 import { notify } from '../notifications/index.js';
 import type { MaybePromise } from '../maybe-promise.js';
 import { errorFirstLine, errorText } from '../error-text.js';
@@ -134,6 +135,27 @@ function finishSave(
   messageBus.emit('state', { type: 'dirty' });
 }
 
+// The cache record's authorization follows a rename because `retargetRemoteFileRecord` moves its
+// relPath with it, so the identity is read at save time and sent on every write, before the local
+// copy is allowed to follow.
+async function writeRemoteFile(
+  remote: NonNullable<ReturnType<typeof remoteFileFor>>,
+  content: string,
+  expectedHash: string | undefined,
+): Promise<FileOperationResult> {
+  const bytes = Buffer.from(content);
+  const { authorizedRoot, sourceId } = remote;
+  if (authorizedRoot !== undefined && sourceId !== undefined) {
+    const editor = { authorizedRoot, sourceId };
+    return expectedHash === undefined
+      ? remote.filesystem.writeFile(remote.root, remote.relPath, bytes, undefined, undefined, editor)
+      : remote.filesystem.writeFile(remote.root, remote.relPath, bytes, expectedHash, undefined, editor);
+  }
+  return expectedHash === undefined
+    ? remote.filesystem.writeFile(remote.root, remote.relPath, bytes)
+    : remote.filesystem.writeFile(remote.root, remote.relPath, bytes, expectedHash);
+}
+
 async function saveRemote(
   managers: Managers,
   remote: NonNullable<ReturnType<typeof remoteFileFor>>,
@@ -142,9 +164,7 @@ async function saveRemote(
   finish: () => void,
 ): Promise<void> {
   try {
-    const result = expectedHash === undefined
-      ? await remote.filesystem.writeFile(remote.root, remote.relPath, Buffer.from(content))
-      : await remote.filesystem.writeFile(remote.root, remote.relPath, Buffer.from(content), expectedHash);
+    const result = await writeRemoteFile(remote, content, expectedHash);
     if (!result.ok) throw new Error(result.reason);
   } catch (error) {
     const reason = errorText(error);
