@@ -127,15 +127,25 @@ Move the plan file from `./product/plans/ready/` to `./product/plans/complete/`:
 git mv ./product/plans/ready/<plan-file> ./product/plans/complete/<plan-file>
 ```
 
+After the move succeeds, retain the exact original and completed project-relative paths, without a leading `./`, for deferred evidence. Keep this pair separate from the map key and the candidate refs. Pass it with the deferred candidates in the implementation step report when the orchestrator handles publication. A work unit that starts in `complete/` and stays there has no promotion pair.
+
 ---
 
 ## Step 7 — Open the pull request
 
 Execute `ai/tasks/workspace/open-feature-pull-request.md`, which carries a full feature description with behavior examples, screenshots and verification steps because the implementation is already complete and there is code and UI to describe. That document owns the feature PR workflow — follow its steps without deviation.
 
-Record the PR number, URL, and head branch it reports. Steps 8 and 9 work on that PR and no other.
+For deferred evidence, capture the implementation commit with `git rev-parse HEAD` immediately after the opening task's successful implementation push and before any screenshot commit. If publication involved a rebase and retry, use the SHA after the successful push. Record the PR number, URL, and head branch the opening task reports. Steps 8 and 9 work on that PR and no other.
 
-After publication, apply the [Git evidence argument rules](create-a-feature-map.md#validate-git-evidence-arguments) to the successfully published implementation commit and each deferred fact's refs, including after any push retry. Verify the claim and refs at that commit. Skip the affected candidate if validation or verification fails and continue with the other candidates. If there are deferred candidates and Step 2a succeeded, take a fresh filtered export and apply Step 2a's ownership filter to the result. Reconcile the verified facts under [Maintain verified facts](#maintain-verified-facts), using the published commit for their `SHA:` line. A failed export skips these writes. Report a concrete reason for any skipped publication-dependent write or failed memory operation, and continue the PR workflow.
+If there are deferred candidates and Step 2a succeeded, confirm the recorded PR is open on the published branch and that its head includes the implementation commit. Validate both IDs under the [Git evidence argument rules](create-a-feature-map.md#validate-git-evidence-arguments) before checking ancestry with `git merge-base --is-ancestor <implementation-id> <pr-head-id>`. Use the Step 6 pair to [verify deferred evidence](#verify-deferred-feature-map-evidence) at that implementation commit. If any candidates verify, take a fresh filtered export, apply Step 2a's ownership filter, and reconcile the verified facts under [Maintain verified facts](#maintain-verified-facts). Save the verified refs and use the implementation commit for the `SHA:` line. A failed export skips these writes. Report a concrete reason for any skipped publication-dependent write or failed memory operation, and continue the PR workflow.
+
+### Verify deferred feature-map evidence
+
+Apply the [Git evidence argument rules](create-a-feature-map.md#validate-git-evidence-arguments) to the implementation commit confirmed on the published PR branch and every candidate ref. Verify each candidate's claim and refs at that commit. Compare each parsed ref path with the exact original path in this work unit's recorded promotion pair. Check refs outside that match at their own cited paths. When the work unit has no promotion pair, verify every ref at its cited path.
+
+For a ref that matches the promoted plan's original path, validate both paths. Resolve the first parent of the verified implementation commit with `git rev-parse --verify --end-of-options <implementation-id>^1` and validate the resulting full commit ID. Run `git --literal-pathspecs diff --name-status --no-renames -z <parent-id> <implementation-id> -- <original-path> <completed-path>`. Require an exact `D` entry for the original path and an exact `A` entry for the paired completed path. Confirm the original is a regular file in the parent and the completed path is a regular file in the implementation commit. The recorded move establishes the pairing and the two tree changes allow edits made during implementation.
+
+Read the completed file at the implementation commit and recheck the original anchor, when present, and the claim it supports. Save the completed path with the same anchor in the verified refs. Keep the original map key when reconciling records. If the move, claim, or any required ref fails verification, skip the affected candidate and report the reason while continuing with the others.
 
 ---
 

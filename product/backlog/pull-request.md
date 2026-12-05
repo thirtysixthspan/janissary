@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Preserve deferred facts that cite the work unit’s plan when publication moves that plan to completed plans.
-
-Existing Issue: The standalone Step 7 and complex Step 5 deferred write checkpoints require refs at the published commit, but neither carries the exact selected work-unit plan move from the ready path a builder can cite while collecting a fact. Severity: 5/10
-
-Existing Risk: 5/10 - A verified fact about an implementation plan’s new or corrected requirement can be dropped after a successful push because the cited ready path disappeared in the same commit.
-
-Proposal Risk: 2/10 - An exact verified move and a fresh check of the completed anchor limit remapping to evidence that really survived publication.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2315 "resolve deferred refs after work-unit plan promotion". In ai/tasks/feature/build-a-feature.md, keep the selected plan’s original and completed paths through Step 6 and carry them with the deferred handoff or into standalone Step 7. In ai/tasks/feature/build-a-complex-feature.md Step 5, use those paths from the actual work unit. Check that the published commit removed the original path and added the paired completed path as part of the recorded promotion before resolving an exact deferred ref to its completed path. Recheck the fact and section at the published commit and persist the verified completed path as the ref while preserving the original map key. Account for legitimate plan edits made as part of the work unit, for which a mandatory byte-for-byte rename would reject valid evidence. Update product/specs/agent-guidance.md and walk a standalone build and a decomposed work unit with a deferred fact citing a section in the promoted plan, a successful rebased push, a missing anchor, and a ref to an unrelated plan. The existing source-plan historical read in builder Step 2a and the single-plan complex route where the plan is already completed should still work.
-
-
 * Count the feature-map records created by the complex orchestrator when it publishes deferred facts.
 
 Existing Issue: The completed deferred-export repair requires preserving confirmed creates and their count after a later failure, but the complex workflow captures only the builder’s earlier count and gives the parent’s deferred batch no counter or report field. Severity: 4/10
