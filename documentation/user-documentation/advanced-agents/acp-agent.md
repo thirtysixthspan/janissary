@@ -65,6 +65,8 @@ run refuses every `web` line, so web search is available only to `ask` and `tell
 
 To read a page, the agent puts exactly one lowercase `web fetch …` command inside a final fenced block whose info string is exactly `janissary`; a malformed command in the block answers with the usage line, while a bare `web fetch` final line outside the block is prose that ends the turn. Only a lowercase command in the block counts, so `Web fetch …`, `WEB FETCH …`, and `web fetcher …` stay prose. A disabled or agent-off `web fetch` row refuses with `Command is disabled: web fetch.`, as does disabling `web`. A role granting either web command has both web commands extractable from that block, so a role that grants only `web search` gets a `web fetch` command refused with `Command not allowed for role "<role>": web fetch.` rather than kept as prose.
 
+An agent can also post a line to your [notifications](/user-documentation/tab-types/notifications#post-your-own-line-with-notify) feed. It puts one `notify <message>` command inside a final fenced block whose info string is exactly `janissary`, and the line is attributed to its tab. A bare `notify` final line outside the block is prose that ends the turn; a malformed command in the block answers with `Usage: notify <message>.` The built-in `ask` and `tell` roles grant `notify`, so a saved role needs the grant explicitly.
+
 ## Separate ask and tell conversations
 
 The first prompt for each role starts its own connection in the shell's working directory. Later
