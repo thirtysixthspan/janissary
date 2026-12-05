@@ -150,6 +150,21 @@ describe('remote file cache', () => {
     expect(remoteFileFor(file)?.relPath).toBe('src/notes.txt');
   });
 
+  it('keeps an optional editor identity on the record it follows', () => {
+    initRemoteFileCache(mkdtempSync(path.join(tmpdir(), 'janus-remote-cache-')));
+    const filesystem = { writeFile: vi.fn() } as unknown as FileSystemPort;
+    const editor = { authorizedRoot: '/source/workspace', sourceId: 'source-identity' };
+    const owner = { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude' };
+    const file = materializeRemoteFile(owner, 'src/notes.txt', Buffer.from('remote'),
+      { filesystem, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files', ...editor });
+    const plain = materializeRemoteFile(owner, 'src/plain.txt', Buffer.from('plain'),
+      { filesystem, root: '/remote/ws', relPath: 'src/plain.txt', label: 'files' });
+
+    expect(remoteFileFor(file)).toMatchObject(editor);
+    expect(Object.hasOwn(remoteFileFor(plain)!, 'authorizedRoot')).toBe(false);
+    expect(Object.hasOwn(remoteFileFor(plain)!, 'sourceId')).toBe(false);
+  });
+
   it('materializes remote content under the canonical workspace before opening it', async () => {
     const readFile = vi.fn().mockResolvedValue(Buffer.from('from remote'));
     const { managers, state } = openHarness(readFile);

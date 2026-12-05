@@ -60,7 +60,7 @@ export type RemoteFilesystemArgumentsByOperation = {
   };
   'web-search': WebSearchCommand;
   'web-fetch': WebFetchCommand;
-  'write-file': { path: string; content: string; expectedHash?: string; policy?: FileWritePolicy };
+  'write-file': { path: string; content: string; expectedHash?: string; policy?: FileWritePolicy; editor?: { authorizedRoot: string; sourceId: string } };
   'edit-file': { path: string; oldString: string; newString: string; replaceAll: boolean };
   'apply-patch': { patchText: string };
   move: { from: string; to: string; overwrite?: boolean };

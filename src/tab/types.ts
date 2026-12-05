@@ -172,6 +172,8 @@ export type EditorView = {
   // why this editor cannot be revealed in a file navigator, absent when it can. Derived at view
   // time so it cannot go stale when the route behind a cached remote file changes.
   revealBlocked?: 'unsaved' | 'no-route';
+  authorizedRoot?: string;
+  sourceId?: string;
 };
 
 // Which per-row detail a file navigator shows to the right of each name: none, a human-readable

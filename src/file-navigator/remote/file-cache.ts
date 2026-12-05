@@ -9,6 +9,8 @@ export type RemoteFileRecord = {
   root: string;
   relPath: string;
   label: string;
+  authorizedRoot?: string;
+  sourceId?: string;
 };
 
 export type RemoteFileCacheOwner = {
