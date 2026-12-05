@@ -1,15 +1,15 @@
 import React, { useRef, useState } from 'react';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { faSort, faSortUp, faSortDown, faFilter as faFilterIcon } from '@fortawesome/free-solid-svg-icons';
 import type { SqlPayload, SqlRow } from '@shared/plugins/sql/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { countLabel, toggleColumn, visibleColumns } from './grid-view';
 import { cellDraftValue, projectGridWriteState } from './grid-state';
+import { GridHeader } from './GridHeader';
 import { GridRow } from './GridRow';
 import { InsertForm } from './InsertForm';
 import { ColumnChooser } from './ColumnChooser';
 import { useGridSelection } from './selection';
 import { useColumnFit } from './useColumnFit';
+import { useColumnWidths } from './useColumnWidths';
 import { FilterChips, FilterRow, GlobalFilter } from './Filters';
 import { Pager } from './Pager';
 import { DeleteRowDialog } from './DeleteRowDialog';
@@ -65,6 +65,7 @@ export function DataGrid({
     grid, active: capabilities.active, containerRef: scrollRef, onError: setCopyError,
   });
   const draft = useSqlGridDrafts(actions, payload.object, onInserting);
+  const layout = useColumnWidths(payload);
   useColumnFit({ frameRef: scrollRef, grid, hidden: payload.hidden, editing: draft.editing });
 
   return (
@@ -125,37 +126,13 @@ export function DataGrid({
       >
         <table className="sql-grid">
           <thead>
-            <tr>
-              <th className="sql-gutter" />
-              <th className="sql-gutter sql-row-head" />
-              {shown.map(({ name: column }) => (
-                <th key={column} scope="col">
-                  <span className="sql-head">
-                    <button
-                      type="button"
-                      className="sql-head-name"
-                      title={`Order by ${column}`}
-                      onClick={() => actions.setOrder(column)}
-                    >
-                      {column}
-                      <FontAwesomeIcon
-                        icon={ordered?.column === column ? (ordered.desc ? faSortDown : faSortUp) : faSort}
-                        className={ordered?.column === column ? 'sql-sort active' : 'sql-sort'}
-                      />
-                    </button>
-                    <button
-                      type="button"
-                      className="sql-head-filter"
-                      title={`Filter ${column}`}
-                      aria-label={`Filter ${column}`}
-                      onClick={() => setFiltering(filtering === column ? null : column)}
-                    >
-                      <FontAwesomeIcon icon={faFilterIcon} />
-                    </button>
-                  </span>
-                </th>
-              ))}
-            </tr>
+            <GridHeader
+              shown={shown}
+              ordered={ordered}
+              layout={layout}
+              onOrder={actions.setOrder}
+              onFilter={(column) => setFiltering(filtering === column ? null : column)}
+            />
             {filtering !== null && (
               <FilterRow
                 column={filtering}
@@ -172,6 +149,7 @@ export function DataGrid({
                 row={row}
                 position={index}
                 shown={shown}
+                widths={layout.widths}
                 object={object}
                 editingColumn={draft.editing?.row === row.key ? draft.editing.column : null}
                 deleting={writable}

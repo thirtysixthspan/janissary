@@ -44,7 +44,9 @@ The row across the top has two dropdowns. The database dropdown lists every data
 
 Below the row, the grid header names what's on screen, or shows `—` when nothing is selected, and says how much of it there is, such as `Rows 1–100 of 4,213 rows`. It reads `Loading…` until the first page arrives, and `No tables.` for an empty database. While a read is still running, the header keeps the last range line and a dot at the console's prompt shows the tab is waiting.
 
-When the columns don't all fit across the tab, the widest values are cut off with an ellipsis so the table fits instead of scrolling sideways. A column whose values are all short keeps its width, and hovering a cut-off value shows it whole. A column never shrinks past its own name, so a table with more columns than the tab has room to name still scrolls sideways. The fit is worked out again when you resize or dock the tab, and the cell you're editing is never cut off.
+The grid fits its columns to the tab automatically. When space is tight, the widest values are cut off with an ellipsis. Hover over a cut-off value to see it in full. If the tab is too narrow for all the column names, the grid scrolls sideways. The grid recalculates the fit when you resize or dock the tab. You can always see the full cell editor.
+
+To widen a column, move the mouse to the right edge of its header. When the edge lights up and the resize cursor appears, drag it to the right. The edge stays highlighted during the drag, and the grid scrolls sideways if the widened column needs more room. The grid remembers your adjustment while you page, sort, filter, or hide and show columns in the same result.
 
 When you choose a different table or view, the tab keeps what still applies. Filters, hidden columns, and a sort on a column the new table doesn't have are dropped, and so is a switched-off filter on such a column. Anything on a column it does have stays. The **Search every column** term names no column, so it stays too.
 
