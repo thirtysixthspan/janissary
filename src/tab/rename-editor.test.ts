@@ -13,7 +13,7 @@ const TAKEN = 'The destination already exists; choose another name';
 const SEPARATOR = 'The name contains a path separator; enter a name without folders';
 const LIVE = 'A running shell is still writing this transcript; rename or move it after the shell exits';
 
-function setup({ newFile = false } = {}) {
+function setup({ newFile = false, authorizedRoot }: { newFile?: boolean; authorizedRoot?: string } = {}) {
   const writing = new Set<string>();
   const managers = {} as Managers;
   managers.tab = new TabManager(managers);
@@ -27,16 +27,24 @@ function setup({ newFile = false } = {}) {
   if (!newFile) writeFileSync(filePath, 'notes');
   writeFileSync(path.join(dir, 'README.md'), 'readme');
   const url = managers.tab.registerFile(filePath);
-  managers.tab.openEditorTab({ name: 'notes.md', path: filePath, size: '5 B', url, newFile });
+  managers.tab.openEditorTab({ name: 'notes.md', path: filePath, size: '5 B', url, newFile, authorizedRoot });
   const index = managers.tab.activeTab;
   const tab = () => managers.tab.tabs[index];
+  const onRenamed = vi.fn();
   const rename = (title: string) => renameEditorTab(
     tab(), title, 50,
     (reference, absPath) => managers.tab.replaceFile(reference, absPath),
     vi.fn(),
     (candidate) => managers.shellTranscript.isWriting(candidate),
+    onRenamed,
   );
-  return { managers, dir, filePath, index, tab, rename, writing };
+  return { managers, dir, filePath, index, tab, rename, writing, onRenamed };
+}
+
+function authorizedSetup(options: { newFile?: boolean } = {}) {
+  const result = setup(options);
+  result.tab().editor = { ...result.tab().editor!, authorizedRoot: result.dir };
+  return result;
 }
 
 describe('renameEditorTab refusals', () => {
@@ -174,5 +182,68 @@ describe('renameEditorTab refusals', () => {
       managers, 'file-operation', tab().label, `Could not rename notes.md to session.txt. ${LIVE}.`,
     );
     expect(existsSync(filePath)).toBe(true);
+  });
+});
+
+describe('renameEditorTab with an authorization root', () => {
+  it('renames within the authorized directory and carries the root forward', () => {
+    const { dir, tab, rename } = authorizedSetup();
+
+    expect(rename('plan.md')).toBeUndefined();
+
+    expect(tab().editor?.path).toBe(path.join(dir, 'plan.md'));
+    expect(tab().editor?.name).toBe('plan.md');
+    expect(tab().editor?.authorizedRoot).toBe(dir);
+    expect(readFileSync(path.join(dir, 'plan.md'), 'utf8')).toBe('notes');
+  });
+
+  it('refuses a target outside the authorized root without moving anything', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'janus-rename-root-'));
+    const { filePath, tab, rename } = setup({ authorizedRoot: root });
+
+    const refusal = rename('plan.md');
+
+    expect(refusal).toBe('Could not rename notes.md to plan.md. Outside the workspace.');
+    expect(existsSync(filePath)).toBe(true);
+    expect(tab().editor?.path).toBe(filePath);
+  });
+
+  it('refuses a protected name without creating anything', () => {
+    const { dir, filePath, tab, rename } = authorizedSetup();
+
+    const refusal = rename('.janissary');
+
+    expect(refusal).toBe('Could not rename notes.md to .janissary. Protected file.');
+    expect(existsSync(path.join(dir, '.janissary'))).toBe(false);
+    expect(existsSync(filePath)).toBe(true);
+    expect(tab().editor?.path).toBe(filePath);
+  });
+
+  it('refuses separator and dot-dot names before the policy check', () => {
+    const { filePath, tab, rename } = authorizedSetup();
+
+    expect(rename('sub/notes.md')).toBe(`Could not rename notes.md to sub/notes.md. ${SEPARATOR}.`);
+    expect(rename('..')).toBe(`Could not rename notes.md to ... ${SEPARATOR}.`);
+    expect(readFileSync(filePath, 'utf8')).toBe('notes');
+    expect(tab().editor?.path).toBe(filePath);
+  });
+
+  it('retargets an unsaved authorized editor without reporting a rename', () => {
+    const { dir, tab, rename, onRenamed } = authorizedSetup({ newFile: true });
+
+    expect(rename('draft.md')).toBeUndefined();
+
+    expect(tab().editor?.path).toBe(path.join(dir, 'draft.md'));
+    expect(tab().editor?.name).toBe('draft.md');
+    expect(onRenamed).not.toHaveBeenCalled();
+    expect(existsSync(path.join(dir, 'draft.md'))).toBe(false);
+  });
+
+  it('renames an ordinary editor with no authorization record', () => {
+    const { dir, tab, rename } = setup();
+
+    expect(tab().editor?.authorizedRoot).toBeUndefined();
+    expect(rename('plain.md')).toBeUndefined();
+    expect(readFileSync(path.join(dir, 'plain.md'), 'utf8')).toBe('notes');
   });
 });
