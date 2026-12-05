@@ -27,7 +27,7 @@ function loadBytes(root: string, requested: string): Buffer | string {
   }
 }
 
-function decodeText(bytes: Buffer): string | undefined {
+export function decodeText(bytes: Buffer): string | undefined {
   try {
     const text = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     return text.includes('\u{0}') ? undefined : text;

@@ -152,6 +152,7 @@ describe('OpenFileManager.edit', () => {
 
     expect(result).toBeUndefined();
     expect(managers.tab.openEditorTab).not.toHaveBeenCalled();
+    expect(managers.tab.registerFile).not.toHaveBeenCalled();
     expect(notes).toHaveLength(1);
   });
 });

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -81,7 +81,26 @@ describe('editor opener', () => {
   it('editorSizeRefusal returns the refusal text only above the editor size limit', () => {
     expect(editorSizeRefusal('big.txt', EDITOR_MAX_BYTES)).toBeUndefined();
     expect(editorSizeRefusal('big.txt', EDITOR_MAX_BYTES + 1))
-      .toBe('edit: big.txt is 2.0 MB — too large to edit in-app (limit 2.0 MB).');
+      .toBe('edit: big.txt is 16 MB — too large to edit in-app (limit 16 MB).');
+  });
+
+  it('opens a file at exactly the editor ceiling', () => {
+    const file = temporaryFile('exact.txt', 'x'.repeat(EDITOR_MAX_BYTES));
+    const registerFile = vi.fn((p: string) => `/open/test-${p.length}`);
+    const { ctx, opened } = fakeContext({ registerFile });
+    editor.inline(file, ctx);
+    expect(opened).toHaveLength(1);
+    expect(registerFile).toHaveBeenCalledWith(file);
+  });
+
+  it('refuses a file one byte over the ceiling without registering it', () => {
+    const file = temporaryFile('over.txt', 'x'.repeat(EDITOR_MAX_BYTES + 1));
+    const registerFile = vi.fn((p: string) => `/open/test-${p.length}`);
+    const { ctx, notes, opened } = fakeContext({ registerFile });
+    editor.inline(file, ctx);
+    expect(opened).toHaveLength(0);
+    expect(registerFile).not.toHaveBeenCalled();
+    expect(notes[0]).toBe('edit: over.txt is 16 MB — too large to edit in-app (limit 16 MB).');
   });
 
   it('openInEditor opens files regardless of extension (the edit command path)', () => {
