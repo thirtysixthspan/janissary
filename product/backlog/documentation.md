@@ -4,8 +4,6 @@
 
 ## development
 
-* commands-tab (3/10) — Of 48 facts, 45 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/commands.md` that the Commands tab opens in the center, that the Agent access column header is present whenever the table has rows, and that `ask`/`ask reset`, `tell`/`tell reset`, and `search transcript` rows keep distinct labels. Add short parallels in `help/commands.md` and `documentation/user-documentation/command-bar/commands.md`, with ground truth in `product/specs/commands-tab.md` and `web/src/plugins/commands/`.
-
 * comments (5/10) — Of 8 facts, 7 are correct, 0 missing, and 1 wrong peripheral claim: `documentation/user-documentation/command-bar/commands.md` and `documentation/user-documentation/automation/scheduling.md` say scheduler-fired commands appear in the transcript marked `## scheduled ##`, but source in `src/schedule/manager.ts` appends the marker only on a path where comment stripping in `src/tab/history.ts` and `src/plugins/shell/shared.ts` removes it before execution, history, and transcript append. Delete or correct the visibility claim in those two pages while keeping the otherwise complete Command comments coverage, with ground truth in `product/specs/comments.md`.
 
 * connection (7/10) — Of 84 facts, 69 are correct, 11 missing, and 4 wrong: `documentation/user-documentation/command-bar/connections.md` wrongly gives an editor persona an `acp:<name>` identity, says persona rows do not open a record, reports `Closed connection acp:agent.` where source gives `Closed connection acp:ask:agent.`, and says a persona snapshot is the persona exchange alone instead of the shared core transcript. Missing include own-ssh position in `connections list`, validation errors as the command own output, invoking-tab attribution for close notifications, first-line `<reason>`, shell close clearing the busy indicator, no reset command for a custom role, path-backed database absent from its own panel, snapshot-versus-row independence, and whole-name retained comparison. Fix in `documentation/user-documentation/command-bar/connections.md` with ground truth in `product/specs/connection.md`, `src/connection/close.ts`, and `documentation/user-documentation/tab-types/editor-persona-query.md`.
@@ -142,6 +140,7 @@
 
 ## resolved
 
+* commands-tab — documented in documentation/user-documentation/tab-types/commands.md, help/commands.md, documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * command-queue — documented in documentation/user-documentation/command-bar/queue.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-05)
 * clipboard-history — documented in documentation/user-documentation/command-bar/clipboard.md, help/clipboard.md (removed 2026-12-05)
 * cli — documented in documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/workflows/creating-a-new-project.md (removed 2026-12-05)
