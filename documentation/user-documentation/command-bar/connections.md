@@ -152,7 +152,7 @@ The panel also shows itself for a moment. Switching to a tab with live connectio
 
 ## Read a session as plain text
 
-A plain-text snapshot is not a connection tab and not a live view. It is a point-in-time copy of one session's exchange, opened in an editor tab from a snapshot button. Only an editor tab's connections panel draws those buttons: its `monitor:<name>` rows and its core `acp:<role>:<provider/model>` rows, including the role a persona query runs under. Shell and harness rows have no snapshot button, because their full view is the connection tab and, for a shell, a separate terminal transcript file.
+A plain-text snapshot is not a connection tab and not a live view. It is a point-in-time copy of one session's exchange, saved as a `.txt` capture and opened in an editor tab from a snapshot button. Only an editor tab's connections panel draws those buttons: its `monitor:<name>` rows and its core `acp:<role>:<provider/model>` rows, including the role a persona query runs under. Shell and harness rows have no snapshot button, because their full view is the connection tab and, for a shell, a separate terminal transcript file.
 
 Click the clipboard button to open the snapshot. What you get depends on the row:
 
@@ -161,6 +161,8 @@ Click the clipboard button to open the snapshot. What you get depends on the row
 - The tab's own row gives you the tab's whole transcript, since the session and the tab are the same conversation.
 
 What you get is a snapshot taken at the moment you clicked, not a live view. Click again for a fresh one; the first tab stays as it was. A session that hasn't exchanged anything yet still opens a tab, reading `No transcript yet.`, so the button always does something visible.
+
+The capture holds the text as written. Markdown markup stays literal and link targets are not clickable, so a heading marker or a `[label](address)` pair reads on the page exactly as the model wrote it. You read the address instead of opening it.
 
 A shell's **Open transcript** button is separate again: it opens the terminal's own plain-text transcript file, not an ACP exchange. See [Read a shell session's transcript](/user-documentation/command-bar/shell#read-a-shell-session-s-transcript).
 

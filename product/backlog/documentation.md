@@ -4,8 +4,6 @@
 
 ## development
 
-* markdown-rendering (3/10) — Of 20 facts, 17 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/advanced-agents/markdown-rendering.md` that completed shell background replies for inline periodic monitors and monitor-ask replies use the shell Markdown renderer and that streaming tolerance covers incomplete Markdown without running active markup. Expand the plain-text snapshot section in `documentation/user-documentation/command-bar/connections.md` to state the `.txt` capture suffix and that markup and link targets stay literal and unclickable, ground truth in `product/specs/markdown-rendering.md`.
-
 * markdown-tab (3/10) — Of 32 facts, 29 are correct, 3 missing in part, and 0 wrong: add to `documentation/user-documentation/tab-types/markdown-preview.md` the Split when-available condition, horizontal rules in the theme-parity sentence naming blockquotes, lists, and rules, and that the × close button is right-aligned immediately after the filename. Ground truth is `product/specs/markdown-tab.md` and `web/src/TabItem.tsx`.
 
 * mcp-server (7/10) — Of 69 facts, 44 are correct, 23 missing, and 2 wrong: `documentation/user-documentation/advanced-agents/mcp-server.md` prints `tools: question` instead of `tools: question, memory, web` per `help/mcp.md` and `src/mcp/tools.ts`, and says the flag turns green on any first server call instead of only a first question. Missing are the `memory` and `web` tool contracts with worked examples including `"query":"build-memory"` and `{"action":"fetch","url":"https://example.com/","provider":"local"}`, the `Input validation error:` prefix, remote memory and web answered on the remote host through outages, and original `JANISSARY_TAB` routing after Attach. Fix in `documentation/user-documentation/advanced-agents/mcp-server.md` with `help/mcp.md` as cross-check, ground truth in `src/mcp/tools.ts`, `src/mcp/web-tool.ts`, and `src/memory/tool.ts`.
@@ -98,6 +96,7 @@
 
 ## resolved
 
+* markdown-rendering — documented in documentation/user-documentation/advanced-agents/markdown-rendering.md, documentation/user-documentation/command-bar/connections.md (removed 2026-12-05)
 * layout — documented in help/layout.md, documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * launcher — documented in documentation/user-documentation/tab-types/launcher.md, help/launcher.md (removed 2026-12-05)
 * keyboard-navigation — documented in documentation/user-documentation/getting-started/keyboard.md, help/keys.md (removed 2026-12-05)
