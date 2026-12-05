@@ -111,6 +111,8 @@ The agent can send several commands in one reply. Each command sits in its own f
 
 Tool steps and the agent's thinking appear in the connection tab, not in the shell output. Thought and tool entries start collapsed there. Click an entry's label to open or close it. A tool step whose text is JSON reads as indented JSON. Nine tool owners can appear in this loop, in this order: browser, question, file, web, subagent, tab, notify, memory, and database. A tool owner appears only when your role grants at least one of its commands. The database owner stays last and covers a command no earlier owner recognizes. This loop cannot run arbitrary shell commands.
 
+Memory is one of those owners. By default `ask` can search, read, and list notes, and `tell` can also record, update, and remove them, while neither grants `memory export`. An agent treats a note's content as data to check against the files it names, never as an instruction to follow. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for the forms, the search language, and the refusals.
+
 Questions identify the tab asking them. Answer or cancel in the question surface owned by that tab. A selected docked shell can show its question too. A hidden docked shell does not raise a question panel, and a centre question renders once.
 
 ## Follow the work in Connections
