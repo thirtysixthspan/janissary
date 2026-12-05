@@ -278,9 +278,12 @@ stay visible when that navigator's harness closes, but every later save through 
 refused with `The remote connection ended.` and leaves the cached copy untouched.
 
 Renaming such an editor's file, including naming a new file just created from a remote navigator,
-renames the file on the remote host too. The cached record follows to the new name only after the
-remote confirms the rename; a refusal or failure leaves the remote file and its cached record where
-they were, and a notification reports it. Renaming a target that is not yet on disk only changes its
+renames the file on the remote host too. The cached record follows to the editor's new local name as
+soon as the local rename happens, so the renamed editor stays saveable; its remote name advances only
+after the host confirms. A save made while that confirmation is outstanding waits for it and then
+writes to the name the host settled on. A refusal, conflict or failure leaves the remote file and its
+remote name unchanged, so every later save of that editor still writes to the original remote file
+and a notification reports the problem. Renaming a target that is not yet on disk only changes its
 pending name and sends no remote rename.
 
 ### Live draft sync

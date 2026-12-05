@@ -61,7 +61,8 @@ function cachedEditor() {
   const project = mkdtempSync(path.join(tmpdir(), 'janus-remote-retarget-'));
   initRemoteFileCache(project);
   const rename = vi.fn().mockResolvedValue({ ok: true });
-  const filesystem = { rename, writeFile: vi.fn().mockResolvedValue({ ok: true }) } as unknown as FileSystemPort;
+  const writeFile = vi.fn().mockResolvedValue({ ok: true });
+  const filesystem = { rename, writeFile } as unknown as FileSystemPort;
   const file = materializeRemoteFile(
     { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude' },
     'notes.txt', Buffer.from('remote'),
@@ -75,7 +76,7 @@ function cachedEditor() {
   managers.schedule = { get: vi.fn() } as unknown as Managers['schedule'];
   const url = managers.tab.registerFile(file);
   managers.tab.openEditorTab({ name: 'notes.txt', path: file, size: '6 B', url });
-  return { managers, file, url, rename };
+  return { managers, file, url, rename, writeFile };
 }
 
 describe('retargeting a cached remote file on editor rename', () => {
@@ -103,31 +104,88 @@ describe('retargeting a cached remote file on editor rename', () => {
     expect(remoteFileFor(target)).toMatchObject({ relPath: 'plan.md' });
   });
 
-  it('leaves the cache and remote name as they were when the source refuses the rename', async () => {
-    const { managers, file, rename } = cachedEditor();
+  it('keeps the renamed editor saveable at the original remote name when the source refuses the rename', async () => {
+    const { managers, file, rename, writeFile } = cachedEditor();
     rename.mockResolvedValue({ ok: false, reason: 'read only' });
     openNotificationsTab(managers);
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
     const target = path.join(path.dirname(file), 'plan.md');
 
-    retargetRemoteFile(managers, file, target);
+    renameEditorFile(managers, tab.editor!.url, 'plan.md');
     await vi.waitFor(() => expect(notificationsTab(managers)?.log.length).toBe(1));
 
-    expect(remoteFileFor(file)).toMatchObject({ relPath: 'notes.txt' });
-    expect(remoteFileFor(target)).toBeUndefined();
+    expect(remoteFileFor(file)).toBeUndefined();
+    expect(remoteFileFor(target)).toMatchObject({ relPath: 'notes.txt' });
     expect(notificationsTab(managers)?.log.at(-1)?.output).toContain('Could not rename remote file notes.txt to plan.md: read only');
+
+    await saveFile(managers, tab.editor!.url, 'edited');
+
+    expect(writeFile).toHaveBeenCalledWith('/remote/ws', 'notes.txt', Buffer.from('edited'));
   });
 
-  it('leaves the cache as it was when the source reports a conflict', async () => {
-    const { managers, file, rename } = cachedEditor();
+  it('keeps the renamed editor saveable at the original remote name when the source reports a conflict', async () => {
+    const { managers, file, rename, writeFile } = cachedEditor();
     rename.mockResolvedValue({ conflict: true });
     openNotificationsTab(managers);
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
     const target = path.join(path.dirname(file), 'plan.md');
 
-    retargetRemoteFile(managers, file, target);
+    renameEditorFile(managers, tab.editor!.url, 'plan.md');
     await vi.waitFor(() => expect(notificationsTab(managers)?.log.length).toBe(1));
 
-    expect(remoteFileFor(file)).toMatchObject({ relPath: 'notes.txt' });
-    expect(remoteFileFor(target)).toBeUndefined();
+    expect(remoteFileFor(file)).toBeUndefined();
+    expect(remoteFileFor(target)).toMatchObject({ relPath: 'notes.txt' });
     expect(notificationsTab(managers)?.log.at(-1)?.output).toContain('a file with that name already exists');
+
+    await saveFile(managers, tab.editor!.url, 'edited');
+
+    expect(writeFile).toHaveBeenCalledWith('/remote/ws', 'notes.txt', Buffer.from('edited'));
+  });
+
+  it('saves a renamed editor immediately without waiting for the source to confirm', async () => {
+    const { managers, rename, writeFile } = cachedEditor();
+    const confirm = Promise.withResolvers<{ ok: true }>();
+    rename.mockImplementation(() => confirm.promise);
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
+
+    renameEditorFile(managers, tab.editor!.url, 'plan.md');
+    const saving = saveFile(managers, tab.editor!.url, 'hello');
+    confirm.resolve({ ok: true });
+    await saving;
+
+    expect(rename).toHaveBeenCalledWith('/remote/ws', 'notes.txt', 'plan.md');
+    expect(writeFile).toHaveBeenCalledWith('/remote/ws', 'plan.md', Buffer.from('hello'));
+    expect(readFileSync(tab.editor!.path, 'utf8')).toBe('hello');
+    expect(remoteFileFor(tab.editor!.path)).toMatchObject({ relPath: 'plan.md' });
+  });
+
+  it('retargets to the latest name through two renames while the first is pending', async () => {
+    const { managers, rename, writeFile } = cachedEditor();
+    const confirmations: Array<{ promise: Promise<{ ok: true }>; resolve: (value: { ok: true }) => void }> = [];
+    rename.mockImplementation(() => {
+      const confirmation = Promise.withResolvers<{ ok: true }>();
+      confirmations.push(confirmation);
+      return confirmation.promise;
+    });
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
+
+    renameEditorFile(managers, tab.editor!.url, 'middle.md');
+    const middle = tab.editor!.path;
+    renameEditorFile(managers, tab.editor!.url, 'final.md');
+    const latest = tab.editor!.path;
+
+    expect(remoteFileFor(middle)).toBeUndefined();
+    expect(remoteFileFor(latest)).toMatchObject({ relPath: 'notes.txt' });
+
+    const saving = saveFile(managers, tab.editor!.url, 'hello');
+    confirmations[0].resolve({ ok: true });
+    await vi.waitFor(() => expect(rename).toHaveBeenCalledTimes(2));
+    confirmations[1].resolve({ ok: true });
+    await saving;
+
+    expect(rename).toHaveBeenNthCalledWith(1, '/remote/ws', 'notes.txt', 'middle.md');
+    expect(rename).toHaveBeenNthCalledWith(2, '/remote/ws', 'middle.md', 'final.md');
+    expect(writeFile).toHaveBeenCalledWith('/remote/ws', 'final.md', Buffer.from('hello'));
+    expect(remoteFileFor(latest)).toMatchObject({ relPath: 'final.md' });
   });
 });

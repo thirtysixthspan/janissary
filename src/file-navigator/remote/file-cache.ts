@@ -53,15 +53,31 @@ export function remoteFileFor(file: string): RemoteFileRecord | undefined {
   return records.get(path.resolve(file));
 }
 
-// Follow a cached remote file to its new local name: the record moves to `newFile` and now names the
-// renamed remote path, so a save of the renamed file still writes back to the remote.
-export function retargetRemoteFileRecord(oldFile: string, newFile: string): void {
+// Move a cached record to the editor's new local name without changing the remote file it writes to:
+// the local rename happens before the source host confirms, and a refusal leaves the remote name as
+// it was.
+export function rekeyRemoteFileRecord(oldFile: string, newFile: string): void {
   const record = records.get(path.resolve(oldFile));
   if (!record) return;
   records.delete(path.resolve(oldFile));
-  records.set(path.resolve(newFile), {
-    ...record, relPath: path.posix.join(path.posix.dirname(record.relPath), path.basename(newFile)),
-  });
+  records.set(path.resolve(newFile), record);
+}
+
+// Advance the remote file a cached record writes to once the source host confirms its rename.
+export function updateRemoteFileRelPath(file: string, relPath: string): void {
+  const record = records.get(path.resolve(file));
+  if (!record) return;
+  records.set(path.resolve(file), { ...record, relPath });
+}
+
+// Follow a cached remote file to its new local and remote names together, for callers that retarget
+// only after the source host has confirmed.
+export function retargetRemoteFileRecord(oldFile: string, newFile: string): void {
+  const record = records.get(path.resolve(oldFile));
+  if (!record) return;
+  const relPath = path.posix.join(path.posix.dirname(record.relPath), path.basename(newFile));
+  rekeyRemoteFileRecord(oldFile, newFile);
+  updateRemoteFileRelPath(newFile, relPath);
 }
 
 // Whether `file` is a cached copy of a remote file, whether or not the navigator it came from is
