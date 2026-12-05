@@ -1,0 +1,69 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type * as NodeFs from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { EDITOR_MAX_BYTES } from '../openers/editor.js';
+import { classifyTextFile, harnessFileRoot, resolveFileTarget } from './file-target.js';
+
+const reads = vi.hoisted(() => [] as string[]);
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFs>();
+  return {
+    ...actual,
+    readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
+      reads.push(String(args[0]));
+      return actual.readFileSync(...args);
+    },
+  };
+});
+
+let dir: string | undefined;
+function tempRoot(): string {
+  dir = mkdtempSync(path.join(tmpdir(), 'janus-file-target-'));
+  return dir;
+}
+
+afterEach(() => {
+  if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
+  dir = undefined;
+  reads.length = 0;
+});
+
+describe('harnessFileRoot', () => {
+  it('uses the workspace root of a workspace-backed harness', () => {
+    expect(harnessFileRoot({ workspaceDir: '/srv/ws' }, '/project')).toBe('/srv/ws');
+  });
+
+  it('falls back to the project root when the harness has no clone', () => {
+    expect(harnessFileRoot({}, '/project')).toBe('/project');
+  });
+});
+
+describe('classifyTextFile', () => {
+  it('accepts a file at exactly 16 MiB', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'exact.txt');
+    writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES));
+    expect(classifyTextFile(target)).toEqual({ ok: true, path: target, newFile: false });
+    expect(reads).toContain(target);
+  });
+
+  it('refuses one byte over 16 MiB before reading the body', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'over.txt');
+    writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES + 1));
+    reads.length = 0;
+    expect(classifyTextFile(target)).toMatchObject({ ok: false, reason: expect.stringContaining('limit 16 MB') });
+    expect(reads).toEqual([]);
+  });
+});
+
+describe('resolveFileTarget new-file classification', () => {
+  it('returns a missing target as an authorized new file without creating it', () => {
+    const root = tempRoot();
+    const target = path.join(root, 'missing.txt');
+    expect(resolveFileTarget(root, 'missing.txt')).toEqual({ ok: true, path: target, newFile: true });
+    expect(existsSync(target)).toBe(false);
+  });
+});

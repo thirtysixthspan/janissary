@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fakeRequest, fakeResponse, type RecordedResponse } from '../http-test-fixture.js';
 import { parseByteRange, serveOpenFile } from './route.js';
+import { classifyTextFile } from '../mcp/file-target.js';
 
 // Every file stream the route opens is recorded so a test can check it was released.
 const opened = vi.hoisted(() => [] as ReadStream[]);
@@ -173,5 +174,15 @@ describe('serveOpenFile', () => {
     // And the route is untouched by it: the same path still answers through the non-ranged path.
     const next = await fetchRange('bytes=0-3', vanished);
     expect(next.status).toBe(206);
+  });
+});
+
+describe('registered editor reference policy', () => {
+  it('refuses a resolved reference at serve time once its target stops meeting the text policy', () => {
+    const target = path.join(dir, 'resolved.txt');
+    writeFileSync(target, 'plain text');
+    expect(classifyTextFile(target).ok).toBe(true);
+    writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
+    expect(classifyTextFile(target)).toEqual({ ok: false, reason: 'Not a text file' });
   });
 });
