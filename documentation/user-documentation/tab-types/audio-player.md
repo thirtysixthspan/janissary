@@ -54,13 +54,13 @@ The header carries five transport buttons, and each one has a key binding that w
 | `←` / `→` | Back or forward ten seconds in the current track |
 | `Shift+←` / `Shift+→` | Previous or next track |
 
-Seeking stops at either end of the track rather than spilling into its neighbor. Switch to another tab and the keys go back to that tab, so a hidden audio tab never swallows your arrow keys.
+Seeking stops at either end of the track rather than spilling into its neighbor. Switch to another tab and the keys go back to that tab, so a hidden audio tab never swallows your arrow keys. An audio tab in the other split pane ignores the bindings as well.
 
 While the audio tab is on screen, each track starts playing on its own as it becomes current. If your browser blocks playback with sound, the track waits paused instead, ready for the play button.
 
 ## Work the playlist
 
-Click any row to jump to that track. Each row carries its own remove control.
+The row of the track that is playing is marked. Click any row to jump to that track. Each row carries its own remove control.
 
 Removing the track that's playing moves you straight on to the next one. If the track you remove is the last row, the track above it becomes the playing one instead, since nothing follows it. Removing any other row leaves playback alone. Remove the only remaining row and the tab stays open on an empty playlist reading `No tracks queued`, ready to be refilled.
 
@@ -74,7 +74,7 @@ Select several audio files in a [file navigator](/user-documentation/tab-types/f
 
 <img class="agent-float" src="/agents/idris-south.png" alt="" />
 
-A playing track keeps playing when you switch away, including while the audio tab sits in an unfocused split pane. Sound can therefore come from a tab you can't see. To stop it, pause before you leave, or close the tab.
+A playing track keeps playing when you switch away, including while the audio tab sits in an unfocused split pane and while it is docked behind another sidebar entry. Sound can therefore come from a tab you can't see. To stop it, pause before you leave, or close the tab.
 
 The player also docks into a sidebar, so it can sit beside your work. Run `tab dock audio left` or `tab dock audio right`, and `tab undock audio` to bring it back to the center. A docked player has less room, so the header drops the track's location to keep the five transport buttons within reach. The key bindings answer while the player is the entry showing in its sidebar. See [Tabs](/user-documentation/getting-started/tabs) for how sidebars work.
 
@@ -102,7 +102,7 @@ Holding `Shift` while you double-click an audio row in the file navigator sends 
 
 A file can use a codec the app can't decode, or simply be damaged. When that happens the track is dropped from the playlist and the next one starts, so one bad file never stalls a queue. If the bad track was the last row, the track above it becomes the playing one.
 
-The player itself says nothing about the drop. The app posts a [notification](/user-documentation/tab-types/notifications) instead: `Dropped <name> — it could not be played.` It always arrives, even while you're watching the audio tab. It goes into the notifications queue and the record file, and shows as a toast in the corner when the feed isn't on screen. Three notifications within ten seconds, such as a folder of damaged files, open the feed on their own.
+The player itself says nothing about the drop, and no line is written to the originating transcript. The app posts a [notification](/user-documentation/tab-types/notifications) instead: `Dropped <name> — it could not be played.` It always arrives, even while you're watching the audio tab. It goes into the notifications queue and the record file, and shows as a toast in the corner when the feed isn't on screen. Three notifications within ten seconds, such as a folder of damaged files, open the feed on their own.
 
 By default the line also raises a desktop banner and plays the success cue. Both follow the usual focus rules and your alert settings; see [Desktop banners and bell sounds](/user-documentation/tab-types/notifications#desktop-banners-and-bell-sounds).
 
