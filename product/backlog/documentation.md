@@ -4,8 +4,6 @@
 
 ## development
 
-* diff-tab (5/10) — Of 24 groups, 15 are correct, 8 missing in part or whole, and 1 wrong: the repeated claim in `documentation/user-documentation/tab-types/diff-tab.md`, `documentation/user-documentation/tab-types/diff.md`, and `help/diff.md` that staged changes show every file as added before the first commit is wrong because the staged source reads only the index in `src/plugins/diff/source-range.ts`. Missing are header metadata order, removed text not crossed out, consistent gutter width, exact whitespace preservation, source choice persistence, no hover in staged/last-commit views, syntax highlighting roles and preservation, hover pointer rules, split geometry, and comment preservation. Correct the staged sentence and fill these in `documentation/user-documentation/tab-types/diff-tab.md`, mirrored in `documentation/user-documentation/tab-types/diff.md` and `help/diff.md`.
-
 * editor-plugins (5/10) — Of 22 facts, 16 are correct, 6 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/editor.md` the bundled-only boundary separating editor plugins from tab plugins, a no-network statement, the Shift+Tab fallback, no-partial and no-clamp refused-answer details with no undo step, and repeat-failure notification suppression. Add the Shift+Tab fallback to `help/keys.md` and the family boundary to `documentation/user-documentation/command-bar/plugins.md` and `help/plugins.md`, with ground truth in `product/specs/editor-plugins.md`, `web/src/editor/keys.ts`, and `web/src/editor/plugins/apply-edits.ts`.
 
 * editor-tab (7/10) — Of 40 groups, 28 are correct, 10 partially missing, and 2 wrong in Git-sync eligibility and defaults: `documentation/user-documentation/tab-types/editor-git-sync.md` presents the navigator root repository as governing unconditionally and claims hand-edited documentation ships configured, whereas `src/open/file-manager.ts` limits governing to a navigator rooted at or inside the project with metadata loaded and `src/config.ts` defaults `syncPaths` to `["product/backlog/", "product/plans/"]` only. Missing subfacts include scrubbing, reveal root choice and narrow-pane wrap, drag-off freeze, deletion-recreation watch, `.mts`/`.cts` extensions, syntax-picker click and checkmark, push-hook skip, detached sparse worktree, persona Tab-to-pill, and pill hidden while pending. Correct `editor-git-sync.md` and add the rest to `documentation/user-documentation/tab-types/editor.md`, `documentation/user-documentation/command-bar/commands.md`, and `documentation/user-documentation/tab-types/editor-persona-query.md`.
@@ -128,6 +126,7 @@
 
 ## resolved
 
+* diff-tab — documented in documentation/user-documentation/tab-types/diff-tab.md, documentation/user-documentation/tab-types/diff.md, help/diff.md (removed 2026-12-05)
 * database — documented in documentation/user-documentation/command-bar/database.md (removed 2026-12-05)
 * conversations — documented in documentation/user-documentation/tab-types/conversations.md, help/conversations.md (removed 2026-12-05)
 * context-menu — documented in documentation/user-documentation/getting-started/context-menus.md (removed 2026-12-05)
