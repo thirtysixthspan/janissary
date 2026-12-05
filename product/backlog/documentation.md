@@ -4,8 +4,6 @@
 
 ## development
 
-* embedded-web-page (5/10) — Of 39 facts, 36 are correct, 2 missing, and 1 wrong: `documentation/user-documentation/tab-types/web-pages.md` says typed navigation changes only the address, whereas `src/plugins/page/activate.ts` also updates the root-domain label and title. Missing are that ACP transcript snapshots have no clickable web links and that `X-Frame-Options` and CSP `frame-ancestors` are the framing-refusal headers removed for managed-browser pages. Correct the typed-navigation sentence and add the two facts in `documentation/user-documentation/tab-types/web-pages.md`, with the snapshot contrast near `documentation/user-documentation/tab-types/launcher.md`, ground truth in `product/specs/embedded-web-page.md`.
-
 * file-exists (4/10) — Of 23 facts, 19 are correct, 3 missing, and 1 wrong peripheral edge: in `help/file.md` Listing section, correct “`missing` or `forbidden` otherwise” because a socket answers `file` per the fallback in `src/file-exists/exists-core.ts`. Add remote-failure lines `Remote connection unavailable.`, `The remote connection ended.`, and `The remote machine did not answer in time.`, parser tolerance from `src/file-exists/command.ts`, and that `.git` and `.janissary` paths answer normally. Destination is the Listing and inspecting paths section of `help/file.md`, which feeds the generated command-reference page, with ground truth in `product/specs/file-exists.md`.
 
 * file-head-tail (5/10) — Of 31 facts, 26 are correct, 4 missing, and 1 wrong remote-only spelling claim: verbose failures do not always name the path as typed on remote tabs, unlike local `file read`, per `src/file-head-tail/tab-head-tail.ts`. Missing are the truncated-head footer `(showing lines <a>-<b> of <total>; continue with --offset <b+1>)` with no tail footer, malformed-argument triggers for `Usage: file head <path> [-n <lines>]` and the tail form, case-insensitive keywords with path case preserved, and whitespace, leading-zero, and `-n`-before-path tolerance. Expand the head/tail and malformed sentences in `help/file.md`, with ground truth in `product/specs/file-head-tail.md` and `src/file-head-tail/command.ts`.
@@ -122,6 +120,7 @@
 
 ## resolved
 
+* embedded-web-page — documented in documentation/user-documentation/tab-types/web-pages.md, documentation/user-documentation/tab-types/launcher.md (removed 2026-12-05)
 * editor-tab — documented in documentation/user-documentation/tab-types/editor-git-sync.md, documentation/user-documentation/tab-types/editor.md, documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/tab-types/editor-persona-query.md (removed 2026-12-05)
 * editor-plugins — documented in documentation/user-documentation/tab-types/editor.md, documentation/user-documentation/command-bar/plugins.md, help/keys.md, help/plugins.md (removed 2026-12-05)
 * diff-tab — documented in documentation/user-documentation/tab-types/diff-tab.md, documentation/user-documentation/tab-types/diff.md, help/diff.md (removed 2026-12-05)
