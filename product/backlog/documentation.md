@@ -4,8 +4,6 @@
 
 ## development
 
-* keyboard-navigation (3/10) — Of 55 facts, 53 are correct, 2 missing, and 0 wrong against shipped bindings: add to `documentation/user-documentation/getting-started/keyboard.md` that auto-repeated blocked shortcut keydowns stay blocked without being reported again, that attribution falls back to the active tab outside a tab, and that overlays track a multi-line command bar draft with no gap or overlap. Mirror the blocked-repeat sentence in `help/keys.md`, with ground truth in `product/specs/keyboard-navigation.md`, `web/src/shared/app-chords.ts`, and `web/src/useWindowKeys.ts`.
-
 * launcher (8/10) — Of 58 facts, 46 are correct, 10 missing, and 2 wrong: `documentation/user-documentation/tab-types/launcher.md` says opening in the other sidebar moves the first launcher back to the centre, but `src/plugins/launcher/activate.ts` docks the same singleton to the requested side, and it says a missing effective file reports file problems whereas missing simply yields defaults. Missing include batch counting as one pending tier entry, click handing keyboard to the tab list, `Ctrl+Tab` remaining available, labels shown as text, summarizer only while connected or active, unknown-icon retry, retained free id, Configure preserving an invalid existing file, a committed-file trust warning, and no core ACP response surface. Fix in `documentation/user-documentation/tab-types/launcher.md` and `help/launcher.md`.
 
 * layout (3/10) — Of 24 facts, 22 are correct, 2 missing, and 0 wrong: add to `help/layout.md`, with a matching sentence in `documentation/user-documentation/command-bar/commands.md`, that the `layout show` split line requires both a showing split and a client-reported layout, and that repeated whitespace and leading zeros such as `layout sidebar left 0400` are accepted. No standalone user page or dedicated `product/specs/layout.md` is needed, although the stale bare-layout wording in `product/specs/sidebars.md` should separately be corrected to `layout show`, with ground truth in `src/commands/parse-layout.ts` and `src/commands/layout.ts`.
@@ -104,6 +102,7 @@
 
 ## resolved
 
+* keyboard-navigation — documented in documentation/user-documentation/getting-started/keyboard.md, help/keys.md (removed 2026-12-05)
 * image-tab — documented in documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-05)
 * hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-05)
 * history — documented in documentation/user-documentation/command-bar/history.md (removed 2026-12-05)

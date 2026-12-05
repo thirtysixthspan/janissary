@@ -17,6 +17,8 @@
 | `Shift+Tab` | Move keyboard focus to the next application section (left → center → right sidebar/panel → reporting), looping; the visible tab in that section gets focus. No-op while a picker, the clipboard-history popup, or a modal dialog is open. A shell tab keeps the key for its own two surfaces; in an editor tab's text it outdents instead, or inserts a tab character there if the indenting plugin is disabled; in a pending free-text or approval question panel it moves backward between its buttons, and in a choice question panel it steps among the radios, the typed-answer field, Submit, and Cancel; in a batch step it steps among that step's controls and its enabled Back, Next or Submit, and Cancel buttons |
 | `Escape` | Cancel a pending question panel when focus is inside it, for free-text, approval, choice, pick, and batch questions (a batch cancels as a whole, not only its current step); while composing text with an input method it dismisses the composition instead and leaves the question pending |
 
+A command-backed shortcut blocked by a disabled command is attributed to the tab that has focus, or to the active tab when the key wasn't pressed inside one. Janissary reports it once per key press: holding the shortcut keeps it blocked, but auto-repeated keydowns aren't reported again.
+
 Modal pickers are mutually exclusive, and an open one takes every keystroke. A plugin-contributed overlay, such as the clipboard-history popup, ranks below the eight built-in pickers; two contributed overlays resolve in a fixed order. The clipboard-history popup shows on a shell, editor, harness, or ssh tab, though its chord is answered on every tab type.
 
 **Command bar controls**:
