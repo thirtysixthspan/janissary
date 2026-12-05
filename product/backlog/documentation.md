@@ -4,8 +4,6 @@
 
 ## development
 
-* connection (7/10) — Of 84 facts, 69 are correct, 11 missing, and 4 wrong: `documentation/user-documentation/command-bar/connections.md` wrongly gives an editor persona an `acp:<name>` identity, says persona rows do not open a record, reports `Closed connection acp:agent.` where source gives `Closed connection acp:ask:agent.`, and says a persona snapshot is the persona exchange alone instead of the shared core transcript. Missing include own-ssh position in `connections list`, validation errors as the command own output, invoking-tab attribution for close notifications, first-line `<reason>`, shell close clearing the busy indicator, no reset command for a custom role, path-backed database absent from its own panel, snapshot-versus-row independence, and whole-name retained comparison. Fix in `documentation/user-documentation/command-bar/connections.md` with ground truth in `product/specs/connection.md`, `src/connection/close.ts`, and `documentation/user-documentation/tab-types/editor-persona-query.md`.
-
 * connections-tab (7/10) — Of 125 facts, 82 are correct, 40 missing, and 3 wrong: the editor-persona exception in `documentation/user-documentation/command-bar/connections.md` wrongly calls persona rows live-only `Open` focus-only rows and gives the persona snapshot as that exchange alone, contradicted by `documentation/user-documentation/tab-types/editor-persona-query.md`, `src/editor-suggest/handler.ts`, and `src/plugins/connections-topic-rows.ts`. Missing include no leading gap for a closed-only list, non-selectable separator, equal-activity ordering by kind then id, 12px row treatment, docked wrapping, no-wrap arrow movement, `Partial` record controls, tool pairing by recorded phase, and loaded-window retention. Fix in `documentation/user-documentation/command-bar/connections.md` with matching terse corrections in `help/connections.md` and `help/connection.md`; there is no `documentation/user-documentation/tab-types/connections.md`.
 
 * context-menu (3/10) — Of 24 facts, 23 are correct, 1 missing, and 0 wrong: add to `documentation/user-documentation/getting-started/context-menus.md` the freshness guarantee for plugin-contributed entries, that a reply after close is ignored, only the newest successive menu supplies an entry, activation uses that menu selection, and a later right-click is offered entries afresh. Ground truth is `product/specs/context-menu.md` and `web/src/context-menu/useDefaultContextMenu.ts`; `help/clipboard.md` needs no change beyond the Paste from clipboard route it already states.
@@ -138,6 +136,7 @@
 
 ## resolved
 
+* connection — documented in documentation/user-documentation/command-bar/connections.md (removed 2026-12-05)
 * comments — documented in documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/automation/scheduling.md (removed 2026-12-05)
 * commands-tab — documented in documentation/user-documentation/tab-types/commands.md, help/commands.md, documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * command-queue — documented in documentation/user-documentation/command-bar/queue.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-05)
