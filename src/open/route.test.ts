@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fakeRequest, fakeResponse, type RecordedResponse } from '../http-test-fixture.js';
 import { parseByteRange, serveOpenFile } from './route.js';
-import { classifyTextFile } from '../mcp/file-target.js';
 
 // Every file stream the route opens is recorded so a test can check it was released.
 const opened = vi.hoisted(() => [] as ReadStream[]);
@@ -53,10 +52,10 @@ const waitFor = async (predicate: () => boolean, ms = 2000) => {
 //
 // A ranged answer is piped, so the route returns as soon as the pipe is set up and the body arrives
 // after it — the wait is for the response to reach a terminal state, not for a fixed delay.
-async function fetchRange(range?: string, filePath = file): Promise<RecordedResponse> {
+async function fetchRange(range?: string, filePath = file, contentType = 'video/mp4'): Promise<RecordedResponse> {
   const fake = fakeResponse();
   await serveOpenFile(fakeRequest({ headers: range ? { range } : {} }), fake.res, filePath, {
-    'content-type': 'video/mp4',
+    'content-type': contentType,
   });
   await waitFor(() => fake.recorded.ended || fake.recorded.destroyed);
   return fake.recorded;
@@ -178,11 +177,17 @@ describe('serveOpenFile', () => {
 });
 
 describe('registered editor reference policy', () => {
-  it('refuses a resolved reference at serve time once its target stops meeting the text policy', () => {
+  it('refuses a resolved reference at serve time once its target stops meeting the text policy', async () => {
     const target = path.join(dir, 'resolved.txt');
+    const textType = 'text/plain; charset=utf-8';
     writeFileSync(target, 'plain text');
-    expect(classifyTextFile(target).ok).toBe(true);
+    const before = await fetchRange(undefined, target, textType);
+    expect(before.status).toBe(200);
+    expect(before.body).toBe('plain text');
+
     writeFileSync(target, Buffer.from([0xff, 0xfe, 0xfd]));
-    expect(classifyTextFile(target)).toEqual({ ok: false, reason: 'Not a text file' });
+    const after = await fetchRange(undefined, target, textType);
+    expect(after.status).toBe(403);
+    expect(after.body).toBe('Not a text file');
   });
 });

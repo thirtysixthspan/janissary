@@ -2,6 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
+import { classifyTextFile } from '../mcp/file-target.js';
 
 export type ByteRange = { start: number; end: number };
 
@@ -39,6 +40,14 @@ export async function serveOpenFile(
   } catch {
     res.writeHead(404, { ...headers, 'accept-ranges': 'bytes' }).end();
     return;
+  }
+
+  if (headers['content-type']?.startsWith('text/')) {
+    const policy = classifyTextFile(filePath);
+    if (!policy.ok) {
+      res.writeHead(403, { ...headers, 'accept-ranges': 'bytes' }).end(policy.reason);
+      return;
+    }
   }
 
   const range = parseByteRange(request.headers.range, size);

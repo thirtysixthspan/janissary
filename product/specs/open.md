@@ -65,7 +65,10 @@ The dispatcher resolves the opener and surfaces these errors; the opener owns ev
 An inline view or editor fetches a file through its authenticated registered reference. If that file
 is deleted or becomes unreadable after the tab opens, the reference answers with an HTTP error
 rather than a successful empty document, so the consuming view can report a load failure without
-mistaking missing bytes for real content.
+mistaking missing bytes for real content. A text reference is checked against the editor's text
+policy again when it is served: a target that has since become invalid text or outgrown the editor's
+size limit is refused with an HTTP error instead of being streamed as a document, while a target
+that has disappeared answers not found.
 
 A request the server cannot make sense of — a path that is not a valid URL, or a reference with a
 broken percent escape — is answered `400 bad request`, and any other failure while answering one is
