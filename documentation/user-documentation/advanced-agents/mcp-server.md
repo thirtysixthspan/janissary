@@ -36,6 +36,8 @@ For each `question` you send, include the question and the context the reader ne
 
 The panel behaves just like the one an agent opens with the [question command](/user-documentation/advanced-agents/agent-questions). If the asking tab isn't focused, it gets an unread badge and the notifications feed records `Question from <tab>`.
 
+An agent falls back to its harness's own way of asking only when the MCP server is not connected, when the `question` tool is not available, or when the tool cannot do what the question needs. A cancelled question counts as your answer rather than a reason to fall back, so **Cancel** returning `Question cancelled.` ends that question instead of moving it elsewhere. The fallback never permits asking where the task in front of the agent forbids questions.
+
 ## When a call is refused
 
 Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with its own input-validation error. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
