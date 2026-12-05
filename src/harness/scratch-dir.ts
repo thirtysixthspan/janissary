@@ -43,7 +43,7 @@ export type HarnessSpawnEnv = {
 export function harnessSpawnEnv(
   options: {
     name: string; cwd: string; label: string; browser: boolean;
-    mcp?: { url: string; token: string; memory?: string };
+    mcp?: { url: string; token: string; memory?: string; scope?: string };
     onBrowserGone: (message: string, log?: string) => void;
     onBrowserStarted: () => void;
   },
@@ -52,7 +52,7 @@ export function harnessSpawnEnv(
   const mcp = options.mcp === undefined ? undefined : {
     [MCP_ENV.tab]: options.label,
     [MCP_ENV.url]: options.mcp.url,
-    [MCP_ENV.token]: options.mcp.token,
+    [MCP_ENV.token]: options.mcp.scope ?? options.mcp.token,
     ...(options.mcp.memory !== undefined && { [MCP_ENV.memory]: options.mcp.memory }),
     ...(options.name === 'claude' && {
       CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS: '0',

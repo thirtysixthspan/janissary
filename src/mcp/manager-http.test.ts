@@ -6,6 +6,8 @@ import { loopbackReachable } from '../http-test-fixture.js';
 import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
+import { makeToken } from '../security.js';
+import { command as mcpCommand } from '../commands/mcp.js';
 import type { Tab } from '../tab/types.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
@@ -220,6 +222,26 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
 
     expect(result).toMatchObject({ result: { isError: true } });
     expect(text).toMatch(/^Input validation error: Invalid arguments for tool web:/);
+  });
+
+  it('verifies a registered scoped bearer without exposing it in the launch record or mcp output', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const result = await sendToolCall(
+      { ...launch, token: scope }, 5, 'web',
+      { action: 'search', query: 'IANA example domains', provider: 'local' },
+      new AbortController().signal,
+    );
+
+    expect(result).toMatchObject(expectedError(5, 'Web search: unknown provider "local" (available: auto, tavily, tinyfish).'));
+    expect(manager.localLaunch()).toEqual(launch);
+    const append = vi.fn<(label: string, entry: { input: string; output: string }) => void>();
+    const managers = {
+      tab: { append, appendForInvocation: vi.fn() },
+      mcp: { status: () => manager.status() },
+    } as unknown as Managers;
+    mcpCommand.run('mcp', { label: TAB } as Tab, managers);
+    expect(append.mock.calls[0]?.[1].output).not.toContain(scope);
   });
 
   it('stops a web call when the caller disconnects', async () => {

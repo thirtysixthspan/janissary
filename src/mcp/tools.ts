@@ -7,10 +7,13 @@ import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './we
 
 export type ToolResult = { text: string; isError: boolean };
 
+export type ToolIdentity = { sourceId: string };
+
 export type ToolExecutor = (
   name: string,
   args: Record<string, unknown>,
   signal: AbortSignal,
+  identity?: ToolIdentity,
 ) => Promise<ToolResult>;
 
 const choiceOptionSchema = z.object({

@@ -9,11 +9,14 @@ type ToolCallback = (
   ctx: { mcpReq: { signal: AbortSignal } },
 ) => Promise<{ content: { type: string; text: string }[]; isError: boolean }>;
 
-const { registerToolSpy } = vi.hoisted(() => ({ registerToolSpy: vi.fn() }));
+const { registerToolSpy, factoryState } = vi.hoisted(() => ({
+  registerToolSpy: vi.fn(),
+  factoryState: { authInfo: undefined as { sourceId: string } | undefined },
+}));
 
 vi.mock('@modelcontextprotocol/server', () => ({
-  createMcpHandler: (factory: () => unknown) => {
-    factory();
+  createMcpHandler: (factory: (ctx: unknown) => unknown) => {
+    factory(factoryState);
     return 'handler';
   },
   McpServer: class {
@@ -21,8 +24,9 @@ vi.mock('@modelcontextprotocol/server', () => ({
   },
 }));
 
-function capturedCallback(executor: ToolExecutor, index = 0): ToolCallback {
+function capturedCallback(executor: ToolExecutor, index = 0, authInfo?: { sourceId: string }): ToolCallback {
   vi.clearAllMocks();
+  factoryState.authInfo = authInfo;
   createHandler(executor);
   expect(registerToolSpy).toHaveBeenCalledTimes(TOOLS.length);
   const call = registerToolSpy.mock.calls[index];
@@ -231,7 +235,29 @@ describe('createHandler', () => {
       maxChars: 10_000,
       depth: 'basic',
       provider: 'auto',
-    }, signal);
+    }, signal, undefined);
+  });
+
+  it('passes the scoped launch identity into tool execution', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+
+    await capturedCallback(executor, 0, { sourceId: 'build' })(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'build' });
+  });
+
+  it('passes no identity into tool execution for a shared bearer', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+
+    await capturedCallback(executor)(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(executor.mock.calls[0]?.[3]).toBeUndefined();
   });
 
   it('maps a web validator refusal to an error result without calling the executor', async () => {

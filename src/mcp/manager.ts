@@ -8,6 +8,7 @@ import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { createLocalExecutor } from './executor.js';
+import type { ScopedBearer, ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from './listener.js';
 
@@ -18,7 +19,7 @@ export type McpStatus =
   | { status: 'running'; url: string; port: number }
   | { status: 'not running'; reason: string };
 
-export type McpLaunch = { url: string; token: string; memory?: string };
+export type McpLaunch = { url: string; token: string; memory?: string; scope?: string };
 
 type State = { port?: number; token: string };
 
@@ -76,9 +77,9 @@ function stateToSave(
   return state?.port === undefined ? { port: bound, token } : undefined;
 }
 
-async function listen(port: number, token: string, managers: Managers) {
+async function listen(port: number, token: string, managers: Managers, scoped: ScopedBearers) {
   const handler = createHandler(createLocalExecutor(managers));
-  const server = createMcpServer(handler, token);
+  const server = createMcpServer(handler, token, scoped);
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => { server.off('error', onError); reject(error); };
     server.once('error', onError);
@@ -102,6 +103,7 @@ export class McpManager {
   private releasePort?: () => void;
   private disposed = false;
   private readonly stateFile: string;
+  private readonly scoped = new Map<string, ScopedBearer>();
   readonly ready: Promise<void>;
 
   constructor(managers: Managers, projectDir = process.cwd()) {
@@ -118,6 +120,10 @@ export class McpManager {
 
   localLaunch(): McpLaunch | undefined {
     return this.launch;
+  }
+
+  registerScope(label: string, scope: string): void {
+    this.scoped.set(label, { token: scope, sourceId: label });
   }
 
   dispose(): void {
@@ -147,7 +153,7 @@ export class McpManager {
         ? reserveReachablePort()
         : reservePort(configured);
       try {
-        const listener = await listen(chosen.port, token, managers);
+        const listener = await listen(chosen.port, token, managers, this.scoped);
         if (this.disposed) {
           listener.server.close();
           await listener.handler.close();
