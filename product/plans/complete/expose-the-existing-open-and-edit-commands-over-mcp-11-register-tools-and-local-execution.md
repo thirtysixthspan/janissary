@@ -49,7 +49,7 @@ Advertise `open` and `edit` on the MCP endpoint and execute them locally: valida
 
 ## Implementation steps
 
-1. Add `open` and `edit` definitions to `TOOLS` in `src/mcp/tools.ts` using the schemas and validators from the schema subplan, and add the two handler entries in `src/mcp/dispatch.ts` in the same change. Build and verify with `$janissary/scripts/run.mjs check-diff`.
+1. Add `open` and `edit` definitions to `TOOLS` in `src/mcp/tools.ts` using the schemas and validators from the schema subplan, and add the two handler entries in `src/mcp/dispatch.ts` in the same change. Also update the `tools/list` expectation in `src/mcp/manager.test.ts`: it pins the advertised registry through a real HTTP call, so the change cannot pass its checks until that list includes the two new names. Build and verify with `$janissary/scripts/run.mjs check-diff`.
 2. Add the sibling local file-tool executor that checks identity, calls the resolver from `expose-the-existing-open-and-edit-commands-over-mcp-10-file-target-resolution-and-policy.md`, and returns `Opened <name> in Janissary.` or the short error result. Build and verify with `$janissary/scripts/run.mjs check-diff`.
 3. Pass a verified scoped identity from `createHandler` into the file executor, and keep the shared bearer on the existing three-tool path with `Unauthorized` for file tools. Build and verify with `$janissary/scripts/run.mjs check-diff`.
 4. Update `VALID_ARGS` in `src/mcp/executor.test.ts`, the running-block expectation in `src/commands/mcp.test.ts`, and `src/mcp/handler.test.ts` / `src/mcp/manager-http.test.ts` for both definitions, malformed input, shared-bearer refusal, oversized refusal and cancellation. Build and verify with `$janissary/scripts/run.mjs check-diff`.
@@ -63,6 +63,7 @@ Advertise `open` and `edit` on the MCP endpoint and execute them locally: valida
 - `src/mcp/handler.test.ts` and `src/mcp/manager-http.test.ts` — both definitions, literal-path arguments, `line` validation, exact `Opened <name> in Janissary.` text, standard error result, missing or invalid token, disallowed Origin, shared bearer on a file tool and a revoked scoped bearer. Covers requirements 1–5.
 - `src/mcp/executor.test.ts` — keep the registered-tool handler test green with the two new names and add cancellation before tab creation. Covers requirements 2 and 6.
 - `src/commands/mcp.test.ts` — update the running tool list to include `open` and `edit` in registry order while keeping the token hidden. Covers requirement 1.
+- `src/mcp/manager.test.ts` — extend the HTTP `tools/list` expectation to the five registered names, since it pins the same registry the command output renders. Covers requirement 1.
 
 ## Out of scope
 

@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +18,7 @@ vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }))
 const mocks = vi.hoisted(() => ({
   runWebFetch: vi.fn(),
   runWebSearch: vi.fn(),
+  openEditorTab: vi.fn(() => 'editor'),
   realRunWebFetch: undefined as unknown as typeof FetchModule.runWebFetch,
   realRunWebSearch: undefined as unknown as typeof SearchModule.runWebSearch,
 }));
@@ -43,13 +44,16 @@ vi.mock('../web/search/search.js', async (importOriginal) => {
 const canReachLoopback = await loopbackReachable();
 const TAB = 'build';
 
-function fixtureManagers(questions: Questions): Managers {
-  const tab = { label: TAB, dotColor: '#fff' } as Tab;
+function fixtureManagers(questions: Questions, root: string): Managers {
+  const tab = { label: TAB, dotColor: '#fff', workspaceDir: root } as Tab;
   return {
     tab: {
       tabs: [tab],
       cur: () => tab,
       byLabel: (label: string) => label === TAB ? tab : undefined,
+      launchDir: root,
+      registerFile: (file: string) => `/open/${path.basename(file)}`,
+      openEditorTab: mocks.openEditorTab,
     },
     questions,
   } as unknown as Managers;
@@ -121,12 +125,14 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     vi.mocked(deliverNotification).mockClear();
     mocks.runWebFetch.mockReset();
     mocks.runWebSearch.mockReset();
+    mocks.openEditorTab.mockReset();
+    mocks.openEditorTab.mockReturnValue('editor');
     mocks.runWebFetch.mockImplementation((...args) => mocks.realRunWebFetch(...args));
     mocks.runWebSearch.mockImplementation((...args) => mocks.realRunWebSearch(...args));
     root = mkdtempSync(path.join(tmpdir(), 'janus-mcp-http-'));
     questions = new Questions();
     calls = [];
-    manager = new McpManager(fixtureManagers(questions), root);
+    manager = new McpManager(fixtureManagers(questions, root), root);
     await manager.ready;
     const available = manager.localLaunch();
     if (!available) throw new Error('expected a running MCP listener');
@@ -269,5 +275,78 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
 
     await expect(reply).rejects.toMatchObject({ name: 'AbortError' });
     await vi.waitFor(() => { expect(seen[0]?.aborted).toBe(true); });
+  });
+
+  it('opens a file for a verified scoped bearer and returns the exact confirmation', async () => {
+    const file = path.join(root, 'notes.txt');
+    writeFileSync(file, 'hello');
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const result = await sendToolCall(
+      { ...launch, token: scope }, 6, 'open', { path: 'notes.txt' }, new AbortController().signal,
+    );
+
+    expect(result).toMatchObject(expectedReply(6, 'Opened notes.txt in Janissary.'));
+    expect(mocks.openEditorTab).toHaveBeenCalledWith(expect.objectContaining({ name: 'notes.txt', path: file }));
+  });
+
+  it('opens an edit at the requested line for a scoped bearer', async () => {
+    writeFileSync(path.join(root, 'notes.txt'), 'hello');
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const result = await sendToolCall(
+      { ...launch, token: scope }, 7, 'edit', { path: 'notes.txt', line: 2 }, new AbortController().signal,
+    );
+
+    expect(result).toMatchObject(expectedReply(7, 'Opened notes.txt in Janissary.'));
+    expect(mocks.openEditorTab).toHaveBeenCalledWith(expect.objectContaining({ line: 2 }));
+  });
+
+  it('refuses a file tool called with only the shared server bearer', async () => {
+    const result = await sendToolCall(launch, 8, 'open', { path: 'notes.txt' }, new AbortController().signal);
+
+    expect(result).toMatchObject(expectedError(8, 'Unauthorized'));
+    expect(mocks.openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('refuses a malformed file call through input validation without opening a tab', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const result = await sendToolCall(
+      { ...launch, token: scope }, 9, 'open', { path: '' }, new AbortController().signal,
+    );
+    const text = (result as { result: { content: { text: string }[] } }).result.content[0]?.text ?? '';
+
+    expect(result).toMatchObject({ result: { isError: true } });
+    expect(text).toMatch(/^Input validation error: Invalid arguments for tool open:/);
+    expect(mocks.openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('refuses a revoked scoped bearer before a file tool runs', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    manager.closeTab(TAB);
+
+    const response = await fetch(launch.url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${scope}`,
+        accept: 'application/json, text/event-stream',
+        connection: 'close',
+      },
+      body: JSON.stringify({
+        jsonrpc: '2.0', id: 10, method: 'tools/call',
+        params: { name: 'open', arguments: { path: 'notes.txt' } },
+      }),
+      signal: new AbortController().signal,
+    });
+
+    expect(response.status).toBe(401);
+    expect(await response.text()).toBe('Unauthorized');
+    expect(mocks.openEditorTab).not.toHaveBeenCalled();
   });
 });

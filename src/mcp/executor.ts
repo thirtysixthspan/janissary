@@ -2,6 +2,7 @@ import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { getProjectTokens } from '../project/tokens.js';
+import { createFileExecutor } from './file-executor.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
@@ -36,5 +37,5 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
       },
     );
     return { text: formatQuestionAnswer(answer), isError: false };
-  }, createWebExecutor(getProjectTokens()));
+  }, createWebExecutor(getProjectTokens()), createFileExecutor(managers));
 }

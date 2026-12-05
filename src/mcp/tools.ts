@@ -2,6 +2,16 @@ import { z } from 'zod';
 import { MEMORY_DESCRIPTION, memoryInputSchema } from '../memory/tool.js';
 import { validateMemoryArgs } from '../memory/validate.js';
 import { lenient } from './lenient.js';
+import {
+  EDIT_DESCRIPTION,
+  EDIT_TOOL,
+  OPEN_DESCRIPTION,
+  OPEN_TOOL,
+  editInputSchema,
+  openInputSchema,
+  validateEditArgs,
+  validateOpenArgs,
+} from './file-tools.js';
 import { validateQuestionArgs } from './question-tool.js';
 import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './web-tool.js';
 
@@ -97,5 +107,17 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: WEB_DESCRIPTION,
     inputSchema: webInputSchema,
     validate: validateWebArgs,
+  },
+  {
+    name: OPEN_TOOL,
+    description: OPEN_DESCRIPTION,
+    inputSchema: openInputSchema,
+    validate: validateOpenArgs,
+  },
+  {
+    name: EDIT_TOOL,
+    description: EDIT_DESCRIPTION,
+    inputSchema: editInputSchema,
+    validate: validateEditArgs,
   },
 ];

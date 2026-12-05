@@ -2,13 +2,16 @@ import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import type { Tab } from '../tab/types.js';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, truncateSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../bus.js';
 import { initMemoryDirectory } from '../memory/directory.js';
+import { EDITOR_MAX_BYTES } from '../openers/editor.js';
+import { FILE_CANCELLED, FILE_UNAUTHORIZED } from './file-executor.js';
 import { createLocalExecutor } from './executor.js';
+import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError } from './tools.js';
 import { WEB_TOOL } from './web-tool.js';
 
@@ -18,19 +21,24 @@ function fixture(title?: string) {
   const tabs = [
     {
       label: 'build', ...(title && { title }), dotColor: '#fff', number: 1, view: 'harness',
+      workspaceDir: projectDir,
       harness: { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' },
     },
   ] as unknown as Tab[];
   const questions = new Questions();
+  const openEditorTab = vi.fn(() => 'editor');
   const managers = {
     tab: {
       tabs,
       byLabel: (label: string) => tabs.find((tab) => tab.label === label),
       cur: () => tabs[0],
+      launchDir: projectDir,
+      registerFile: (file: string) => `/open/${path.basename(file)}`,
+      openEditorTab,
     },
     questions,
   } as unknown as Managers;
-  return { managers, questions, tabs, execute: createLocalExecutor(managers) };
+  return { managers, questions, tabs, openEditorTab, execute: createLocalExecutor(managers) };
 }
 
 let projectDir = '';
@@ -51,6 +59,8 @@ const VALID_ARGS: Record<string, Record<string, unknown>> = {
   [QUESTION_TOOL]: { tab: 'build', kind: 'ask', question: 'Which port?' },
   [MEMORY_TOOL]: { memory: STORE, action: 'search', query: 'handler' },
   [WEB_TOOL]: { action: 'search', query: 'IANA example domains' },
+  [OPEN_TOOL]: { path: 'notes.txt' },
+  [EDIT_TOOL]: { path: 'notes.txt', line: 2 },
 };
 
 describe('createLocalExecutor', () => {
@@ -303,5 +313,89 @@ describe('createLocalExecutor', () => {
     expect(questions.answer('build', questions.pendingFor('build')!.id, null)).toBe(true);
 
     await expect(result).resolves.toEqual({ text: QUESTION_CANCELLED, isError: false });
+  });
+
+  const identity = { sourceId: 'build' };
+
+  it('refuses a file tool called without a verified scoped identity', async () => {
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(OPEN_TOOL, { path: 'notes.txt' }, new AbortController().signal);
+
+    expect(result).toEqual({ text: FILE_UNAUTHORIZED, isError: true });
+    expect(openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('stops an already-aborted file call before a tab opens', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(OPEN_TOOL, { path: 'notes.txt' }, controller.signal, identity);
+
+    expect(result).toEqual({ text: FILE_CANCELLED, isError: true });
+    expect(openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('opens an authorized file for the verified launch with the exact confirmation', async () => {
+    const file = path.join(projectDir, 'notes.txt');
+    writeFileSync(file, 'hello');
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(OPEN_TOOL, { path: 'notes.txt' }, new AbortController().signal, identity);
+
+    expect(result).toEqual({ text: 'Opened notes.txt in Janissary.', isError: false });
+    expect(openEditorTab).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'notes.txt', path: file, url: '/open/notes.txt',
+    }));
+  });
+
+  it('forwards the 1-based edit line to the editor tab', async () => {
+    writeFileSync(path.join(projectDir, 'notes.txt'), 'hello');
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(EDIT_TOOL, { path: 'notes.txt', line: 2 }, new AbortController().signal, identity);
+
+    expect(result).toEqual({ text: 'Opened notes.txt in Janissary.', isError: false });
+    expect(openEditorTab).toHaveBeenCalledWith(expect.objectContaining({ line: 2 }));
+  });
+
+  it('returns the resolver reason for a refused target without opening a tab', async () => {
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(
+      OPEN_TOOL,
+      { path: path.join(projectDir, '..', 'outside.txt') },
+      new AbortController().signal,
+      identity,
+    );
+
+    expect(result).toEqual({ text: 'Outside the workspace', isError: true });
+    expect(openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('returns the editor size refusal for an oversized target without opening a tab', async () => {
+    const file = path.join(projectDir, 'big.txt');
+    writeFileSync(file, '');
+    truncateSync(file, EDITOR_MAX_BYTES + 1);
+    const { execute, openEditorTab } = fixture();
+
+    const result = await execute(OPEN_TOOL, { path: 'big.txt' }, new AbortController().signal, identity);
+
+    expect(result.isError).toBe(true);
+    expect(result.text).toContain('limit 16 MB');
+    expect(openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('keeps an opened tab when the call is cancelled after creation', async () => {
+    writeFileSync(path.join(projectDir, 'notes.txt'), 'hello');
+    const { execute, openEditorTab } = fixture();
+    const controller = new AbortController();
+    openEditorTab.mockImplementation(() => { controller.abort(); return 'editor'; });
+
+    const result = await execute(OPEN_TOOL, { path: 'notes.txt' }, controller.signal, identity);
+
+    expect(result).toEqual({ text: 'Opened notes.txt in Janissary.', isError: false });
+    expect(openEditorTab).toHaveBeenCalledOnce();
   });
 });

@@ -1,4 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import {
+  EDIT_DESCRIPTION,
+  EDIT_TOOL,
+  OPEN_DESCRIPTION,
+  OPEN_TOOL,
+  editInputSchema,
+  openInputSchema,
+} from './file-tools.js';
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import { questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
@@ -276,5 +284,47 @@ describe('createHandler', () => {
     } finally {
       validate.mockRestore();
     }
+  });
+
+  it('registers open and edit as the fourth and fifth tools with their advertised schemas', () => {
+    capturedCallback(vi.fn<ToolExecutor>());
+
+    expect(TOOLS[3]).toMatchObject({ name: OPEN_TOOL, description: OPEN_DESCRIPTION, inputSchema: openInputSchema });
+    expect(TOOLS[4]).toMatchObject({ name: EDIT_TOOL, description: EDIT_DESCRIPTION, inputSchema: editInputSchema });
+  });
+
+  it('forwards a literal-path open call with the scoped identity to the executor', async () => {
+    const signal = new AbortController().signal;
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Opened *.md in Janissary.', isError: false }));
+
+    const result = await capturedCallback(executor, 3, { sourceId: 'build' })(
+      { path: '*.md' },
+      context(signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: 'Opened *.md in Janissary.' }], isError: false });
+    expect(executor).toHaveBeenCalledWith('open', { path: '*.md' }, signal, { sourceId: 'build' });
+  });
+
+  it('passes no identity to a file tool called with the shared bearer', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Opened notes.md in Janissary.', isError: false }));
+
+    await capturedCallback(executor, 4)({ path: 'notes.md' }, context(new AbortController().signal));
+
+    expect(executor.mock.calls[0]?.[3]).toBeUndefined();
+  });
+
+  it('refuses an invalid edit line in the advertised definition before execution', async () => {
+    expect(editInputSchema.safeParse({ path: 'notes.md', line: 0 }).success).toBe(false);
+    expect(TOOLS[4]!.validate({ path: 'notes.md', line: 0 })).toHaveProperty('error');
+
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const result = await capturedCallback(executor, 4)(
+      { path: 'notes.md', line: 0 },
+      context(new AbortController().signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: 'line must be a positive whole number.' }], isError: true });
+    expect(executor).not.toHaveBeenCalled();
   });
 });

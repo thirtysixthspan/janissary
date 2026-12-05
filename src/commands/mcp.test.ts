@@ -7,7 +7,7 @@ import { command } from './mcp.js';
 const TOKEN = 'never-print-this-token';
 const RUNNING: McpStatus = { status: 'running', url: 'http://127.0.0.1:43127/mcp', port: 43_127 };
 const STOPPED: McpStatus = { status: 'not running', reason: 'not started' };
-const RUNNING_OUTPUT = 'status: running\nurl: http://127.0.0.1:43127/mcp\nport: 43127\ntools: question, memory, web';
+const RUNNING_OUTPUT = 'status: running\nurl: http://127.0.0.1:43127/mcp\nport: 43127\ntools: question, memory, web, open, edit';
 const STOPPED_OUTPUT = 'status: not running\nreason: not started';
 
 type Entry = { input: string; output: string };
@@ -56,7 +56,7 @@ describe('mcp command', () => {
       'status: running',
       'url: http://127.0.0.1:43127/mcp',
       'port: 43127',
-      'tools: question, memory, web',
+      'tools: question, memory, web, open, edit',
     ]);
     expect(append).toHaveBeenCalledWith('janus', { input: 'mcp', output: RUNNING_OUTPUT });
   });
