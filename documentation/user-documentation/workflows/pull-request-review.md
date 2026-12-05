@@ -62,6 +62,8 @@ It doesn't build or test either. It runs no install, lint, typecheck, or test co
 
 The file is one flat list with no status headings. Every entry is ready to work, and the order is the priority. New findings go on the end. To move an entry up, move it up in the file. To decline a finding, delete its entry.
 
+Each entry is a one-line summary followed by four labelled parts: `Existing Issue`, `Existing Risk`, `Proposal Risk`, and `Proposal`. [Testing a pull request](/user-documentation/workflows/testing-a-pull-request#where-the-failures-go) writes failures to the same file in the same shape.
+
 Existing entries are kept as they are, and a finding that matches one already in the file isn't recorded again. If every finding was already on file, the report says nothing new was found rather than calling the pull request clean.
 
 ## Fix a finding
