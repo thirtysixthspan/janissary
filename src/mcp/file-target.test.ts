@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import type * as NodeFs from 'node:fs';
+import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
-import { classifyTextFile, harnessFileRoot, resolveFileTarget } from './file-target.js';
+import { classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget } from './file-target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
+const asyncReads = vi.hoisted(() => [] as string[]);
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return {
@@ -14,6 +16,16 @@ vi.mock('node:fs', async (importOriginal) => {
     readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
       reads.push(String(args[0]));
       return actual.readFileSync(...args);
+    },
+  };
+});
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof NodeFsPromises>();
+  return {
+    ...actual,
+    readFile: (...args: Parameters<typeof actual.readFile>) => {
+      asyncReads.push(String(args[0]));
+      return actual.readFile(...args);
     },
   };
 });
@@ -28,6 +40,7 @@ afterEach(() => {
   if (dir !== undefined) rmSync(dir, { recursive: true, force: true });
   dir = undefined;
   reads.length = 0;
+  asyncReads.length = 0;
 });
 
 describe('harnessFileRoot', () => {
@@ -73,6 +86,25 @@ describe('classifyTextFile', () => {
     reads.length = 0;
     expect(classifyTextFile(target)).toMatchObject({ ok: false, reason: expect.stringContaining('limit 16 MB') });
     expect(reads).toEqual([]);
+  });
+});
+
+describe('classifyTextFileAsync', () => {
+  it('accepts a file at exactly 16 MiB', async () => {
+    const root = tempRoot();
+    const target = path.join(root, 'exact-async.txt');
+    writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES));
+    expect(await classifyTextFileAsync(target)).toEqual({ ok: true, path: target, newFile: false });
+    expect(asyncReads).toContain(target);
+  });
+
+  it('refuses one byte over 16 MiB before reading the body', async () => {
+    const root = tempRoot();
+    const target = path.join(root, 'over-async.txt');
+    writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES + 1));
+    asyncReads.length = 0;
+    expect(await classifyTextFileAsync(target)).toMatchObject({ ok: false, reason: expect.stringContaining('limit 16 MB') });
+    expect(asyncReads).toEqual([]);
   });
 });
 

@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { canonicalPath } from '../file-read/canonical.js';
 import { checkProtectedPath, checkRealTarget, createRequestedTargetCheck, type FilePolicyFailure } from '../file-read/policy.js';
-import { readBoundedEditorFile } from '../file-write/bounded-read.js';
+import { readBoundedEditorFile, readBoundedEditorFileAsync } from '../file-write/bounded-read.js';
 import { EDITOR_MAX_BYTES, editorSizeRefusal } from '../openers/editor.js';
 
 export type FileTargetResult =
@@ -27,6 +27,13 @@ export function classifyTextFile(filePath: string): FileTargetResult {
   const name = path.basename(filePath);
   const tooLarge = (bytes: number) => editorSizeRefusal(name, bytes)!;
   const result = readBoundedEditorFile(filePath, EDITOR_MAX_BYTES, tooLarge);
+  return result.ok ? { ok: true, path: filePath, newFile: false } : { ok: false, reason: result.reason };
+}
+
+export async function classifyTextFileAsync(filePath: string): Promise<FileTargetResult> {
+  const name = path.basename(filePath);
+  const tooLarge = (bytes: number) => editorSizeRefusal(name, bytes)!;
+  const result = await readBoundedEditorFileAsync(filePath, EDITOR_MAX_BYTES, tooLarge);
   return result.ok ? { ok: true, path: filePath, newFile: false } : { ok: false, reason: result.reason };
 }
 

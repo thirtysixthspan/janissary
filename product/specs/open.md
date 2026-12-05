@@ -69,8 +69,9 @@ mistaking missing bytes for real content. A reference to a file the plain-text e
 checked against the editor's text policy again when it is served, whatever content type it is served
 as — JSON and XML included. A target that has since become invalid text or outgrown the editor's
 size limit is refused with an HTTP error instead of being streamed as a document, while a target
-that has disappeared answers not found. References to binary types such as video and images keep
-their byte-range serving.
+that has disappeared answers not found. The size decision is made before the body is read, so an
+oversized reference is refused without stalling the server or the other tabs it serves. References
+to binary types such as video and images keep their byte-range serving.
 
 A request the server cannot make sense of — a path that is not a valid URL, or a reference with a
 broken percent escape — is answered `400 bad request`, and any other failure while answering one is

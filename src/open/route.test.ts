@@ -5,10 +5,12 @@ import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fakeRequest, fakeResponse, type RecordedResponse } from '../http-test-fixture.js';
+import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 import { parseByteRange, serveOpenFile } from './route.js';
 
 // Every file stream the route opens is recorded so a test can check it was released.
 const opened = vi.hoisted(() => [] as ReadStream[]);
+const syncReads = vi.hoisted(() => [] as string[]);
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFs>();
   return {
@@ -18,15 +20,24 @@ vi.mock('node:fs', async (importOriginal) => {
       opened.push(stream);
       return stream;
     },
+    readFileSync: (...args: Parameters<typeof actual.readFileSync>) => {
+      syncReads.push(String(args[0]));
+      return actual.readFileSync(...args);
+    },
   };
 });
 
 // A path whose `stat` still reports a size although the file is gone: the window between the route's
 // `stat` and its open, held open deterministically.
+const bodyReads = vi.hoisted(() => [] as string[]);
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof NodeFsPromises>();
   return {
     ...actual,
+    readFile: (...args: Parameters<typeof actual.readFile>) => {
+      bodyReads.push(String(args[0]));
+      return actual.readFile(...args);
+    },
     stat: (target: string) => (target.endsWith('vanished.mp4') ? Promise.resolve({ size: 10 }) : actual.stat(target)),
   };
 });
@@ -35,7 +46,11 @@ const dir = mkdtempSync(path.join(tmpdir(), 'janus-open-route-'));
 const file = path.join(dir, 'clip.mp4');
 writeFileSync(file, 'abcdefghij');
 
-afterEach(() => { opened.length = 0; });
+afterEach(() => {
+  opened.length = 0;
+  bodyReads.length = 0;
+  syncReads.length = 0;
+});
 
 const waitFor = async (predicate: () => boolean, ms = 2000) => {
   const start = Date.now();
@@ -204,6 +219,28 @@ describe('registered editor reference policy', () => {
     const after = await fetchRange(undefined, target, jsonType);
     expect(after.status).toBe(403);
     expect(after.body).toBe('Not a text file');
+  });
+
+  it('rechecks a text reference without a synchronous whole-file read', async () => {
+    const target = path.join(dir, 'awaited.txt');
+    writeFileSync(target, 'plain text');
+    syncReads.length = 0;
+
+    const response = await fetchRange(undefined, target, 'text/plain');
+    expect(response.status).toBe(200);
+    expect(response.body).toBe('plain text');
+    expect(syncReads).toEqual([]);
+  });
+
+  it('refuses a just-over-ceiling text reference before reading its body', async () => {
+    const target = path.join(dir, 'oversize.txt');
+    writeFileSync(target, 'x'.repeat(EDITOR_MAX_BYTES + 1));
+    bodyReads.length = 0;
+
+    const response = await fetchRange(undefined, target, 'text/plain');
+    expect(response.status).toBe(403);
+    expect(response.body).toContain('limit 16 MB');
+    expect(bodyReads).toEqual([]);
   });
 
   it('keeps serving a video reference with its original status and body', async () => {

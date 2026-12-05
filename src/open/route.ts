@@ -2,7 +2,7 @@ import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
-import { classifyTextFile } from '../mcp/file-target.js';
+import { classifyTextFileAsync } from '../mcp/file-target.js';
 import { isEditorTextFile } from '../openers/editor.js';
 
 export type ByteRange = { start: number; end: number };
@@ -44,7 +44,7 @@ export async function serveOpenFile(
   }
 
   if (isEditorTextFile(filePath)) {
-    const policy = classifyTextFile(filePath);
+    const policy = await classifyTextFileAsync(filePath);
     if (!policy.ok) {
       res.writeHead(403, { ...headers, 'accept-ranges': 'bytes' }).end(policy.reason);
       return;
