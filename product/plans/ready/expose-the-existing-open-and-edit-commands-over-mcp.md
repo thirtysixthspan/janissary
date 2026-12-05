@@ -22,7 +22,7 @@ Let a local or remote harness show a text file in the user's local Janissary UI 
 12. Create any missing parent folders inside the authorized root on that first explicit save, per “Create missing parent folders.”
 13. If another process creates the file first, retain the file and draft and show the existing `Overwrite` and `Cancel` dialog, per “Ask before replacing the file.”
 14. Save a text editor backed by a remote file to that file on its own host, per “Save back to the remote workspace.”
-15. If a remote save fails, keep the editor open with its unsaved draft and report the error through the existing editor, per “If the remote write fails, keep the draft open and dirty.”
+15. If a remote save fails, keep the editor open with its unsaved draft and report the error through the existing editor with a notification, per “If the remote write fails, keep the draft open and dirty.”
 16. Raise the plain-text editor's file size ceiling to 16 MiB, per “up the editor file size limit to 16 MiB.”
 17. Transfer an accepted remote file into the local editor's cache, with the ordinary remote save route back to the source host, per “no more [streaming] in this plan.”
 18. Refuse an in-app open or edit above 16 MiB on the source host before reading or transferring the file body, per “Report the editor limit.”
