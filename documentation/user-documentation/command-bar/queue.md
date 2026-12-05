@@ -24,7 +24,9 @@ A queue has no size limit.
 
 Each shell tab has its own first-in-first-out queue. While zsh is running a command or the shell's workspace is still being prepared, its command prompt reads `queue >`. Anything you submit in the bar waits in the queue and is recorded in that bar's history.
 
-Queued lines run one at a time when zsh returns to its prompt. A command answered by Janissary proceeds straight to the next queued line. A line sent to zsh waits for the next prompt. Submitting two lines quickly preserves their order even before the shell reports the first as running. A line also waits until the shell's terminal is attached, so nothing jumps ahead of an earlier line that can't reach zsh yet.
+Queued lines run one at a time when zsh returns to its prompt. A command answered by Janissary proceeds straight to the next queued line. A line sent to zsh waits for the next prompt. Submitting two lines quickly preserves their order even before the shell reports the first as running. A line also waits until the shell's terminal is attached, so nothing jumps ahead of an earlier line that can't reach zsh yet. If the shell's terminal is replaced, waiting lines stay waiting until the replacement terminal attaches.
+
+A queued command is checked again when its turn comes, not when you queue it. If the command it names is disabled by then, that line is consumed and prints `Command is disabled: <command>.`. It does not fall through to zsh.
 
 [`send`](/user-documentation/command-bar/send) to a shell joins the same queue. This works when the shell is current, docked in a sidebar, or hidden behind another tab. Keys typed directly into the terminal bypass the queue, and so does a [timer scheduled in a shell tab](/user-documentation/automation/scheduling#how-firing-behaves).
 
@@ -36,7 +38,7 @@ Shell tabs have a command queue; harness tabs do not. Other tab types can offer 
 
 [`execute <name>`](/user-documentation/automation/scheduling#run-a-runscript-now) and a due [system schedule](/user-documentation/automation/scheduling) both queue a runscript's lines in the hidden `system` shell. The system shell drains its queue without being shown or focused.
 
-All lines of one runscript join the end of the queue together, so another run can't slip a line in between them. A line that fails doesn't stop the lines after it, and a scheduled run doesn't post a failure notice for any single line. An empty runscript adds nothing.
+All lines of one runscript join the end of the queue together, so another run can't slip a line in between them. A line that fails doesn't stop the lines after it, and a scheduled run doesn't post a failure notice for any single line. An empty runscript adds nothing. A system-scheduled line keeps its scheduled origin when the command it runs starts a child command, so rules that apply only to scheduled lines still apply to that child command.
 
 The queue isn't saved. If Janissary quits with lines still waiting, they don't run on the next launch.
 
@@ -46,7 +48,7 @@ The queue isn't saved. If Janissary quits with lines still waiting, they don't r
 
 Press `Ctrl+E`, or enter bare `queue`, to open a queue popup. It opens only over a tab that has both a queue and a command bar, which today means a shell tab. On a harness tab or any other tab without both, those inputs do nothing.
 
-When `queue` is disabled in the Commands tab, `Ctrl+E` and bare `queue` do nothing; the line is refused by the server.
+When `queue` is disabled in the Commands tab, `Ctrl+E` and bare `queue` do nothing; the line is refused by the server. If bare `queue` arrives outside an interactive command bar, such as from a scheduled dispatch, Janissary does nothing with it.
 
 The next command to run appears at the top. An empty queue shows `(no commands queued)`. A popup opened from a docked shell belongs to that shell even while another tab is current.
 
@@ -63,7 +65,7 @@ Opening the popup replaces whatever you had typed in the owner's command bar wit
 
 Each keystroke changes the queued row right away. There is no save step, and `Escape` doesn't undo your edits. Empty rows are allowed and run as no-ops. Closing the popup leaves other tabs' drafts and focus alone.
 
-The list updates while the popup is open, for example when the front line starts running. Rows are addressed by position, so after the front line leaves, your selection points at whatever now sits in that position. An edit or delete aimed at a position that no longer exists does nothing. If the tab behind the popup closes and the tab you land on has no queue and command bar, the popup closes.
+The list updates while the popup is open, for example when the front line starts running. Rows are addressed by position, so after the front line leaves, your selection points at whatever now sits in that position. An edit or delete aimed at a position that no longer exists does nothing. If the queue shrinks past your selection, your selection clamps to the last row still there, or to none when the queue is empty. The command bar keeps the text it already holds, so Janissary does not copy a different row into it. If the tab behind the popup closes and the tab you land on has no queue and command bar, the popup closes.
 
 Editing a row that a system schedule queued turns it into an ordinary row. That matters for one rule: a scheduled `harness` line is the only kind that can [take the next free numbered label](/user-documentation/advanced-agents/harness#labels) when its name is taken. An edited copy gets the normal refusal instead.
 
