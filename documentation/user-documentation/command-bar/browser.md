@@ -49,7 +49,7 @@ A tab never starts a second browser. Commands that arrive while the first launch
 
 <img class="agent-float left" src="/agents/demir-south-east.png" alt="" />
 
-A tab's browser runs headless (no visible window) unless you launch it with `browser open --headed` (or `-H`). The mode is set once, when the browser first launches for that tab, and stays fixed for as long as that browser process runs. Each tab picks its own mode, so one tab can run headless while another runs headed at the same time. Asking for `--headed` against a browser that's already running headless does nothing but note that it's already headless. To switch modes, close every window in that tab (`browser close` for each, or `browser window close <id>`), which ends the process, then `browser open --headed` again.
+A tab's browser runs headless (no visible window) unless you launch it with `browser open --headed` (or `-H`). The mode is set once, when the browser first launches for that tab, and stays fixed for as long as that browser process runs. Each tab picks its own mode, so one tab can run headless while another runs headed at the same time. If a tab's browser is already running headless and you ask for `--headed`, you still get a new window, still in headless mode, with a note added to the reply. Asking again after `w1` gives `Opened browser window w2 (headless). (this tab is already running headless; close all windows to relaunch headed)`. To switch modes, close every window in that tab (`browser close` for each, or `browser window close <id>`), which ends the process, then `browser open --headed` again.
 
 Headed mode needs a display. On a machine without one, such as a remote server or a container, the launch fails and you get a `Browser error: …` line in the transcript rather than a crash.
 
@@ -67,7 +67,7 @@ None of this is a guarantee. A site that blocks automated traffic outright can s
 
 `browser goto <url>` waits for the page to load, then answers with its title and address, so you can see where you landed. A page with no title shows as `(untitled)`. `browser content` returns the page title, a blank line, and the raw text of the page body. It isn't limited to what you can see on screen. Text in hidden elements, scripts, and style blocks comes along, and runs of whitespace stay as they are. A long page is cut off at 10,000 characters, with the title counted in that total, and the output ends with a line like `… (truncated, 2500 more chars)` that says how much was dropped. That keeps a long page from overflowing the transcript.
 
-`browser eval <js>` runs JavaScript in the page and prints the result as formatted JSON. An expression with no value prints `undefined`. If the script throws, or `goto` can't load the address, the transcript shows a `Browser error: …` line with the reason.
+`browser eval <js>` runs JavaScript in the page and prints the result as formatted JSON. It runs arbitrary JavaScript in the page context, so it can read or change anything the page can on your behalf. Only run it with code meant for that page. An expression with no value prints `undefined`. If the script throws, or `goto` can't load the address, the transcript shows a `Browser error: …` line with the reason.
 
 ## Screenshots
 

@@ -4,8 +4,6 @@
 
 ## development
 
-* browser (7/10) — Of 28 facts, 25 are correct, 1 missing, and 2 wrong: `help/commands.md` says `browser open` opens a URL, but the optional name has no effect and navigation is `browser goto <url>`, as `help/browser.md` correctly states. `documentation/user-documentation/command-bar/browser.md` also says `--headed` against a running headless browser does nothing but note it, whereas source still opens a new window and returns `Opened browser window w2 (headless). (this tab is already running headless; close all windows to relaunch headed)`. Missing is a caution that `browser eval <js>` is arbitrary JavaScript in the page context. Fix in `documentation/user-documentation/command-bar/browser.md` and the `help/commands.md` row, with ground truth in `product/specs/browser.md` and `src/browser/tab.ts`.
-
 * clear (5/10) — Of 11 facts, 7 are correct, 4 missing, and 0 wrong: core behavior is in `help/clear.md`, the `help/commands.md` row, `documentation/user-documentation/command-bar/commands.md`, and `documentation/user-documentation/command-bar/shell.md`, but exact no-argument matching so `clear all` does not run app clear, case-insensitive matching, silent successful clear, and the disabled exception that bare `clear` in a shell tab still goes to zsh are unstated. Expand `help/clear.md` with those facts and carry the disabled exception into the `clear` row in `documentation/user-documentation/command-bar/commands.md` and the bare-clear sentence in `documentation/user-documentation/command-bar/shell.md`, with ground truth in `src/commands/clear.ts` and `web/src/plugins/shell/command-line-rules.ts`; there is no clear spec file.
 
 * cli (4/10) — Of 46 facts, 37 are correct, 2 wrong, and 7 missing: `documentation/user-documentation/getting-started/startup.md` shows `janissary 0.20.0` where `package.json` read by `src/cli-info.ts` gives `janissary 0.22.0`, and its cross-account lock sentence overstates refusal, whereas `src/instance-lock.ts` fails closed when the owner query is unreadable. Missing are the UTC log stamp format and collision advance, the bare-filename `latest.log` target, server logs regardless of `logEnabled`, the legacy server log never written or reaped, leftover stop-request clearing, and `init` facts that the standard Claude config pre-approves `mcp__janissary` tools and the Codex config omits `sandbox_permissions`. Fix in `documentation/user-documentation/getting-started/startup.md` and `documentation/user-documentation/workflows/creating-a-new-project.md`, with ground truth in `product/specs/cli.md`, `bin/janus.mjs`, and `src/cli-args.ts`.
@@ -152,6 +150,7 @@
 
 ## resolved
 
+* browser — documented in documentation/user-documentation/command-bar/browser.md, help/commands.md (removed 2026-12-05)
 * audio-tab — documented in documentation/user-documentation/tab-types/audio-player.md, help/keys.md (removed 2026-12-05)
 * application-themes — documented in documentation/user-documentation/command-bar/commands.md (removed 2026-12-05)
 * application-config — documented in documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/activity-log.md, documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/advanced-agents/harness.md (removed 2026-12-05)
