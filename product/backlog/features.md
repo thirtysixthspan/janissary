@@ -2,7 +2,6 @@
 
 ## ready
 
-* expose the existing open and edit commands over mcp. This should allow a harness to open a file externally for example a pdf in the external pdf viewer, or open a pdf locally in a janissary pdf tab. Edit a text file should open an editor tab for the provided file. 
 
 
 ## development
