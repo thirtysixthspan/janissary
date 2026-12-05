@@ -288,17 +288,23 @@ Every harness session is recorded automatically. The full session, with its timi
 
 Recording covers named harness tabs, dedicated SSH tabs, and [shell tabs](/user-documentation/command-bar/shell#open-a-shell-tab). Interactive programs launched through `!`, such as `!vim`, are not recorded — a tab whose body is a terminal records, a program the `!` command took a tab over to does not. The three kinds share one directory and are told apart by the file's header: a harness recording names the bare program in `command` and the tab label in `title`, an SSH recording carries the full invocation you typed, and a shell recording names the shell's own path (`/bin/zsh`). That is worth knowing before you type one: an invocation with a secret passed in an ssh flag value puts that secret in a plaintext file under `.janissary/recordings/`.
 
-A recording captures terminal output, not keystrokes. Text that a program displays is still output, though: shell tabs show command lines as zsh echoes them, and an interactive program can also display text you type. Don't type secrets into a recorded session unless you are comfortable with them appearing in its recording. A password prompt that hides your typing does not display the password. Recordings stay under `.janissary/recordings/` across launches and quitting. Once per launch Janissary removes recordings older than `logRetentionInDays` days (default `7`); a value of `0` removes those from earlier launches but keeps files from the current run.
+A recording captures terminal output, not keystrokes. Text that a program displays is still output, though: shell tabs show command lines as zsh echoes them, and an interactive program can also display text you type. Don't type secrets into a recorded session unless you are comfortable with them appearing in its recording. A password prompt that hides your typing does not display the password. Recordings stay under `.janissary/recordings/` across launches and quitting. Once per launch Janissary removes recordings older than `logRetentionInDays` days (default `7`); a value of `0` removes those from earlier launches but keeps files from the current run. The sweep runs in the background, so startup does not wait for it, and it runs whether recording is on or off. It looks only at files directly in the recordings directory: subfolders, links, and other file types are left alone, and a file it cannot read or delete is skipped. Because earlier runs are kept, playing a session by name finds its newest recording from any run.
 
-To turn off recording for every tab and the activity log, set `"logEnabled": false` in `.janissary/config.json` and restart. Shell, harness, and ssh tabs then write no recording, and their recording flags read `not recording`. Shell and harness tabs write no transcript file, and a shell tab draws no **Open transcript** button. Captures and per-run server logs are still written and swept, and monitors keep receiving transcript entries either way. See [app configuration](/user-documentation/getting-started/configuration) for the other settings.
+To turn off recording for every tab and the activity log, set `"logEnabled": false` in `.janissary/config.json` and restart. Shell, harness, and ssh tabs then write no recording, and their recording flags read `not recording`. Shell and harness tabs write no transcript file, and a shell tab draws no **Open transcript** button. Captures and per-run server logs are still written and swept, and monitors keep receiving transcript entries either way. An older shell-only `recordShellTabs` setting is ignored: a project that set it to `false` while `logEnabled` was on records shell tabs again. See [app configuration](/user-documentation/getting-started/configuration#editing-and-validation) for how the old key is dropped.
 
 Closing the harness tab or quitting the app closes the recording before the process ends.
 
 A recording covers one stretch of time the tab is attached, so a session you detach and later reattach is spread over two files. [Detach](/user-documentation/tab-types/sessions) closes the current one, and the [Attach](/user-documentation/advanced-agents/remote-agents#coming-back-after-a-restart) that brings the tab back starts a new `<label>-<timestamp>.cast` rather than picking up the old one. The time a session spends detached is not recorded while it is away; the new file picks up from whatever the host replays when it accepts the attach, and then carries on live. A local harness tab has no detach, so it always produces exactly one file.
 
-The file is created only once the harness produces its first output, so a harness that exits immediately (for example, a binary that isn't found) leaves no recording behind. A resize before that first output updates the recording's starting dimensions without creating a file. Each file begins with an asciicast v3 header containing the session start time, command, tab label, and initial terminal size; later output, resizes, and a reported process exit are stored as timed events. Recordings written by older versions or other tools can also use asciicast v2, which the player reads.
+The file is created only once the harness produces its first output, so a harness that exits immediately (for example, a binary that isn't found) leaves no recording behind. A resize before that first output updates the recording's starting dimensions without creating a file. Each file begins with a header and then a timed stream of output, resizes, and a reported exit; [What the file contains](#what-the-file-contains) has the details. Recordings written by older versions or other tools can also use asciicast v2, which the player reads.
 
-The files are standard [asciicast v3](https://docs.asciinema.org/manual/asciicast/v3/), so they also drop into any asciicast web player, and reading one recorded by an older version or another tool works both ways. SSH sessions and shell tabs are recorded the same way and land in the same directory (see [SSH sessions](#ssh-sessions) below).
+### What the file contains
+
+A recording is an [asciicast v3](https://docs.asciinema.org/manual/asciicast/v3/) file. The first line is a header with the format version `3`, the terminal the session ran in, the start time as a whole number of seconds, the command it ran, and the tab label. The terminal entry carries the columns and rows the session started at, updated by a resize that arrives before any output, and the terminal name. A named harness writes the bare program name, such as `claude`. An SSH tab writes the whole invocation you typed, and a shell tab writes the shell's own path, such as `/bin/zsh`. A secret in an SSH flag value therefore goes into the header.
+
+The header carries the colours the session ran under when the terminal reported them: a foreground, a background, and sixteen ANSI colours as one colon-separated list in `term.theme.palette`, in ANSI order, which is the order a player's palette table uses. Janissary resolves those colours from its own theme, the same ones the live terminal renders with, so a themed session replays with the colours it really had. A terminal that reports only a foreground and background gets a header with no palette, and an older recording keeps exactly the header it was written with. There is no `env` entry and no idle-time limit, which would only tell a player to rewrite the recording's timing.
+
+Each later line is one event: the gap in seconds since the previous event, what happened, and the data. Output events hold one chunk of terminal bytes exactly as it was written, with control characters escaped. Resize events hold the new dimensions as `<cols>x<rows>`. An exit event holds the process's exit status as the last line, only when the process reported one. Gaps are rounded to milliseconds with the leftover error carried into the next one, so a long session stays in step with what happened. A recording from an older version or another tool may use asciicast v2, where times run from the start of the session instead, and the player puts both on the same timeline.
 
 ### The recording flag
 
@@ -314,6 +320,14 @@ harness opencode as devbox     → click the film flag on the devbox tab
 A live session is followed as it records; a finished one plays through. The flag stays green and
 still works after the session has ended and the tab is still open, which is the way back into a
 harness recording after its process has exited.
+
+The flag is plain and inert until the session has produced output, so there is nothing to click or
+focus while a harness tab's clone is still being made or a workspaced or remote tab is still being
+set up. It turns green and pressable with the first output. A tab that will record but has not
+produced output yet keeps that plain **recording** flag. A tab opened while recording is off never
+gets a pressable flag: it shows the same film icon, plain for the whole life of the tab, with
+**not recording** as its tooltip and screen-reader label. That holds even while the tab is still
+being set up, before any session runs.
 
 ### Playing a recording back
 
@@ -435,9 +449,36 @@ Transcript collection follows the current harness session from when the tab open
 The transcript file is created lazily at `.janissary/transcripts/harness/<label>-<timestamp>.txt`
 when the first transcript entry arrives. A harness that produces no transcript leaves no empty file.
 Janissary reads the harness's own session data to produce this file; it does not write to the harness's data directory. Closing the harness tab or quitting the app stops transcript updates and closes the file cleanly.
+
+Where Janissary reads that session depends on the harness. For claude it finds one file per session
+in the harness's projects directory, named for the tab's working directory, plus one file for each
+subagent the session dispatched. For codex it finds one rollout file per session, filed under the
+date the session started and matched against the working directory in that file's header. For
+opencode it reads rows in the harness's session database, where a subagent is a session whose parent
+is the tab's own session. Janissary follows the parent chain, so a subagent spawned by a subagent
+appears too, each labeled with its own session id. Both the original database layout and the table
+layout opencode 2.0 introduced are read, so transcripts keep working across that upgrade. The
+database follows the launch's data location, including the private temporary location a workspace
+with ChatGPT OAuth uses, on local and remote tabs alike. When private storage is available it takes
+precedence over other data-location settings; other launches use their configured location.
+
+A tab follows only the session belonging to its own harness process, from the moment the tab opened.
+Earlier sessions in the same directory are never read, and no history predating the tab is imported.
+The harness's own directories are only ever read, never written. A harness launched into a sandboxed
+workspace still records its session normally.
+
 Transcripts stay on disk across launches and quitting. Once per launch Janissary removes transcripts
-older than `logRetentionInDays` days (default `7`; `0` removes those from earlier launches). SSH tabs
-never have a session transcript.
+older than `logRetentionInDays` days (default `7`; `0` removes those from earlier launches). The sweep
+runs in the background and looks only at `.txt` files directly in the transcripts directory:
+subfolders, links, and files of another type are left alone, and a file it cannot read or delete is
+skipped. SSH tabs never have a session transcript.
+
+With `"logEnabled": false` in `.janissary/config.json`, no harness tab writes a transcript file,
+whether the tab is local or remote. Monitors still receive the tab's transcript entries, so what they
+see is unchanged. `harness transcript <name>` then reports `No transcript available for "<name>" yet.`,
+and the tab's transcript button does nothing. Janissary reads the setting when a tab opens, so a
+change applies to tabs opened after the next launch. The launch sweep still runs and ages out files
+an earlier session wrote.
 
 If Janissary cannot find the session record in time, the notifications feed reports `no harness transcript found` once for that tab. Janissary retries temporarily locked OpenCode databases. If a read fails permanently, the feed reports `could not read OpenCode session transcript: <reason>` as soon as collection stops. You can still monitor the screen or open the transcript collected so far. Both reports concern the session transcript, separately from a `.cast` recording failure. They are queued whether or not the feed is open and apply only to harness tabs.
 

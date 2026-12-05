@@ -4,8 +4,6 @@
 
 ## development
 
-* harness-recording (6/10) — Of 30 groups, 17 are correct, 13 missing, and 0 wrong: transcript origins for Claude, Codex, and OpenCode layouts, the retired `recordShellTabs` key, inert pre-output recording flag states, `logEnabled:false` monitor and sweep exceptions, asciicast header and palette rules including `term.theme.palette`, and background sweep scope are largely undocumented. Primary destination is `documentation/user-documentation/advanced-agents/harness.md`, with supporting updates to `documentation/user-documentation/tab-types/recording-player.md`, `documentation/user-documentation/getting-started/configuration.md`, and `documentation/user-documentation/getting-started/tabs.md`, ground truth in `product/specs/harness-recording.md` and `src/state/reaper.ts`.
-
 * history (3/10) — Of 39 facts, 38 are correct, 1 missing, and 0 wrong: add to the multi-instance paragraph of `documentation/user-documentation/command-bar/history.md` that cross-instance global consecutive-duplicate suppression is judged against the last command currently in the shared history file, so another instance intervening command can make the same command recordable again. Ground truth is `product/specs/history.md` and `src/global-history.ts`; `help/hist.md` and `help/keys.md` need no change.
 
 * hosts-tab (6/10) — Of 71 facts, 38 are correct, 32 missing, and 1 wrong: `help/hosts.md` blanket claim that import and export commands refresh an open Hosts tab is wrong for export, which publishes nothing per `src/plugins/hosts/ssh-intents.ts`. There is no authored hosts page under `documentation/user-documentation/`, and missing facts include `__proto__` names, `Missing destination.`, whitespace-only fields, operand expansion for `$HOME/`, `$root`, and `$workspace`, skipped scientific or hex ports, managed-section markers, and file modes `0600` and `0700`. Create `documentation/user-documentation/tab-types/hosts.md` for tab, form, catalog, and import/export rules and expand `help/hosts.md`, ground truth in `product/specs/hosts-tab.md` and `src/plugins/hosts/`.
@@ -112,6 +110,7 @@
 
 ## resolved
 
+* harness-recording — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/tab-types/recording-player.md, documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-05)
 * harness — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/getting-started/tabs.md, documentation/user-documentation/tab-types/sessions.md (removed 2026-12-05)
 * file-navigator-tab — documented in documentation/user-documentation/tab-types/file-navigator.md, help/files.md (removed 2026-12-05)
 * file-head-tail — documented in help/file.md (removed 2026-12-05)
