@@ -4,8 +4,6 @@
 
 ## development
 
-* database (3/10) — Of 37 facts, 35 are correct, 2 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/database.md`, beside the storage location and persistent-connection material, that the database directory is created on demand and that pragmas survive between commands alongside transactions and `TEMP` tables. No other page is needed because `help/db.md` already covers the command forms, with ground truth in `product/specs/database.md`, `src/database/parsing.ts`, and `src/connections.ts`.
-
 * diff-tab (5/10) — Of 24 groups, 15 are correct, 8 missing in part or whole, and 1 wrong: the repeated claim in `documentation/user-documentation/tab-types/diff-tab.md`, `documentation/user-documentation/tab-types/diff.md`, and `help/diff.md` that staged changes show every file as added before the first commit is wrong because the staged source reads only the index in `src/plugins/diff/source-range.ts`. Missing are header metadata order, removed text not crossed out, consistent gutter width, exact whitespace preservation, source choice persistence, no hover in staged/last-commit views, syntax highlighting roles and preservation, hover pointer rules, split geometry, and comment preservation. Correct the staged sentence and fill these in `documentation/user-documentation/tab-types/diff-tab.md`, mirrored in `documentation/user-documentation/tab-types/diff.md` and `help/diff.md`.
 
 * editor-plugins (5/10) — Of 22 facts, 16 are correct, 6 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/editor.md` the bundled-only boundary separating editor plugins from tab plugins, a no-network statement, the Shift+Tab fallback, no-partial and no-clamp refused-answer details with no undo step, and repeat-failure notification suppression. Add the Shift+Tab fallback to `help/keys.md` and the family boundary to `documentation/user-documentation/command-bar/plugins.md` and `help/plugins.md`, with ground truth in `product/specs/editor-plugins.md`, `web/src/editor/keys.ts`, and `web/src/editor/plugins/apply-edits.ts`.
@@ -130,6 +128,7 @@
 
 ## resolved
 
+* database — documented in documentation/user-documentation/command-bar/database.md (removed 2026-12-05)
 * conversations — documented in documentation/user-documentation/tab-types/conversations.md, help/conversations.md (removed 2026-12-05)
 * context-menu — documented in documentation/user-documentation/getting-started/context-menus.md (removed 2026-12-05)
 * connections-tab — documented in documentation/user-documentation/command-bar/connections.md, help/connections.md, help/connection.md (removed 2026-12-05)
