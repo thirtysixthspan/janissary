@@ -33,6 +33,8 @@ Right-click a text selection, on the page, in an editor, or in a terminal, and t
 
 **Open this URL** is there the moment the menu opens. **Search for this** and **Chat about this** are looked up while it is open, so they can join the group a moment later. The highlighted entry stays highlighted when they arrive. If it is one that disappears, the highlight moves to the first entry left.
 
+Janissary looks those plugin entries up again for each right-click. A reply that arrives after the menu has closed is ignored, so entries from a closed menu never carry into the next one. If you right-click again before an earlier reply arrives, only the newest menu can take its entries, even when the earlier reply comes back last. When you choose an entry, it acts on the selection that menu opened for.
+
 These entries act on the tab the selection is in, which is the tab you right-clicked. For `Cmd+I`, it is the tab that holds the keyboard. When the selection isn't in any tab, they use the active tab.
 
 ## What the menu does not replace
