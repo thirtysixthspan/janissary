@@ -17,6 +17,12 @@ export const EDIT_DESCRIPTION = [
 ].join('\n');
 
 const PATH_DESCRIPTION = 'Required. A literal file path kept verbatim: * and ? are filename characters, not wildcards.';
+const PATH_ERROR = 'path must be a non-empty string.';
+const LINE_ERROR = 'line must be a positive whole number.';
+
+function isSafeLine(line: unknown): line is number {
+  return typeof line === 'number' && Number.isSafeInteger(line) && line >= 1;
+}
 
 export const openInputSchema = z.object({
   path: z.string().min(1).describe(PATH_DESCRIPTION),
@@ -24,7 +30,7 @@ export const openInputSchema = z.object({
 
 export const editInputSchema = z.object({
   path: z.string().min(1).describe(PATH_DESCRIPTION),
-  line: z.number().int().min(1).optional().describe('Optional 1-based target line; a positive whole number when given.'),
+  line: z.number().refine(isSafeLine, LINE_ERROR).optional().describe('Optional 1-based target line; a positive whole number when given.'),
 });
 
 export type OpenArgs = { path: string };
@@ -32,9 +38,6 @@ export type EditArgs = { path: string; line?: number };
 
 type Args = Record<string, unknown>;
 type Refusal = { error: string };
-
-const PATH_ERROR = 'path must be a non-empty string.';
-const LINE_ERROR = 'line must be a positive whole number.';
 
 function readPath(args: Args): string | Refusal {
   const { path } = args;
@@ -51,6 +54,6 @@ export function validateEditArgs(args: Args): EditArgs | Refusal {
   if (typeof path !== 'string') return path;
   const { line } = args;
   if (line === undefined) return { path };
-  if (typeof line !== 'number' || !Number.isSafeInteger(line) || line < 1) return { error: LINE_ERROR };
+  if (!isSafeLine(line)) return { error: LINE_ERROR };
   return { path, line };
 }

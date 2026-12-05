@@ -54,6 +54,7 @@ describe('edit line contract', () => {
     { label: 'fraction', line: 1.5 },
     { label: 'numeric string', line: '3' },
     { label: 'non-number', line: null },
+    { label: 'beyond safe integer', line: Number.MAX_SAFE_INTEGER + 1 },
   ])('refuses a $label line in both the schema and the validator', ({ line }) => {
     expect(editInputSchema.safeParse({ path: FILE, line }).success).toBe(false);
     expect(validateEditArgs({ path: FILE, line })).toEqual({ error: expect.any(String) });
