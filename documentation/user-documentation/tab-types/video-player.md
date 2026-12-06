@@ -71,7 +71,7 @@ To pick the moment and the file yourself, use `video snapshot` from any tab's co
 video snapshot clip.mp4 at 1:05 frames/title.png
 ```
 
-The time can be seconds (`12.5`), `m:ss`, or `h:mm:ss`. In `m:ss` and `h:mm:ss`, the minutes and seconds after the first field must each be below 60. The destination has to end in `.png`, `.jpg`, or `.jpeg`, its folder has to exist already, and the file itself must not, because a snapshot never overwrites anything.
+The time can be seconds (`12.5`), `m:ss`, or `h:mm:ss`, and the seconds field takes a fraction in every form (`1:05.5`, `1:02:03.25`). In `m:ss` and `h:mm:ss`, the minutes and seconds after the first field must each be below 60. The destination has to end in `.png`, `.jpg`, or `.jpeg`, its folder has to exist already, and the file itself must not, because a snapshot never overwrites anything.
 
 Both paths resolve from the tab you typed the command in, and a leading `~` means your home directory. Either path may contain spaces: the first `at` followed by a valid time and something after it splits the video path from the destination. If that tab's session runs on another machine, the app refuses the command with `Cannot snapshot from a remote tab: its files are on another machine.`
 
@@ -110,7 +110,7 @@ If no player can be launched at all, the app reports the file's path so you can 
 
 Some files use a format the app recognizes but a codec it can't decode, and some files are simply damaged. When that happens the player is replaced by the message `This video cannot be played in the app.`, the file's full path, and a button that hands the file to your player — labelled `Open in <player>` with the player's name, or `Open externally` when none is configured.
 
-Nothing launches on its own — the tab stays put and you decide. A file the app can't decode is an ordinary media outcome, not a failure of the player, so the tab keeps working. A genuine plugin failure is different: it closes every video tab and reports the standard failure line — see [Bundled plugins](/user-documentation/command-bar/plugins).
+Nothing launches on its own — the tab stays put and you decide. A file the app can't decode is an ordinary media outcome, not a failure of the player, so the tab keeps working. A malformed capture or external-player request is refused, and the tab keeps working too. A genuine plugin failure is different: it closes every video tab and reports the standard failure line — see [Bundled plugins](/user-documentation/command-bar/plugins).
 
 ## Lifecycle
 
