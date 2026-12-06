@@ -40,7 +40,7 @@ Each line holds those three fields. The field named `agent` identifies the tab l
 
 Set `logEnabled` to `false` in `.janissary/config.json` to stop writing activity entries. The default is `true`. With `false`, Janissary writes no entries and creates no log directory. Monitors keep receiving transcript entries with `false`. Set it before you launch the app.
 
-If a write fails, Janissary prints `activity log: write failed, not logging for the rest of this run:` in the terminal you launched it from and stops logging for the rest of that run. It does not retry later entries.
+If a write fails, Janissary writes `activity log: write failed, not logging for the rest of this run:` to `.janissary/logs/server/latest.log`, the current run's [server log](/user-documentation/getting-started/startup#troubleshooting), and stops logging for the rest of that run. It does not retry later entries.
 
 ## Retention
 
