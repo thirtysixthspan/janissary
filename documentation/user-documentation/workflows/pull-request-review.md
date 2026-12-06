@@ -87,7 +87,7 @@ Building a feature from a ready plan runs this loop for you. After the pull requ
 
 ### How a complex feature is staged
 
-A feature can start from a ready plan rated anywhere from 1–10. A plan rated 1–5 stays intact as the single work unit, with no split and no duplicate plan. A plan rated 6–10 is split once into ordered subplans, each initially rated 1–4. If a subplan comes back rated above 4, the split is blocked until it's divided again. The builder accepts a final subplan rating below 7; a rating of 7 or higher blocks implementation and leaves the plans as they are.
+A feature can start from a ready plan rated anywhere from 1–10. A plan rated 1–5 stays intact as the single work unit, with no split and no duplicate plan. A plan rated 6–10 is split once into ordered subplans. Decomposition improves each subplan and promotes it with its final rating, even when that rating grows after improvement. A subplan is never split again, and growth is reported rather than treated as a reason to divide it again.
 
 All the improved subplans are published to one open pull request before any implementation begins. The feature's original plan moves to the completed plans in that same first commit, so it becomes the pull request's own plan.
 
