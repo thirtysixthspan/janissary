@@ -74,3 +74,5 @@ A call outside the advertised shapes is refused by the MCP layer with an error b
 - `Invalid choice question.`
 - `Invalid pick question.`
 - `Invalid question batch.`
+
+A missing or non-string question on `choose` or `pick` returns that kind's text, and an `ask` or `approve` call carrying `defaultOptions` or `max` returns `Invalid pick question.`

@@ -34,7 +34,7 @@ The **Effort** dropdown in the dialog offers a default, which adds no `--effort`
 
 `--auto-resume` is supported only by `opencode` and `codex`. Passing it to another harness is refused with `--auto-resume is only supported for the opencode and codex harnesses.`
 
-MCP injection is on by default, giving the harness the Janissary MCP server connection. `--no-mcp` opts out. A launch with `--offline`, or one made while the local MCP server is not running, also gets no MCP config.
+MCP injection is on by default, giving the harness the Janissary MCP server connection. `--no-mcp` opts out. A launch with `--offline`, or one made while the local MCP server is not running, also gets no MCP config. Claude launches with MCP also get `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS=0` and `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT=0`, so a call waiting on you stays in the foreground and is not abandoned after five idle minutes.
 
 A harness launched with MCP also gets a fresh memory store id in `JANISSARY_MEMORY`, which every agent in that run shares. A harness launched on another host keeps its store on that host. `--no-memory` opts out and leaves MCP on, and so does the **Memory** checkbox in the New harness dialog, which follows **MCP server**. Memory needs MCP, so a launch without MCP gets no store id either.
 
