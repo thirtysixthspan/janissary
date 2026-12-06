@@ -5,8 +5,6 @@
 ## development
 
 
-* pdf-tab (3/10) — 37 facts: 33 documented correctly, 4 missing, 0 wrong. `documentation/user-documentation/tab-types/pdf-viewer.md` covers commands, layouts, page strip, zoom, find matching, failures, and lifecycle, but omits four spec behaviors: there is no click-drag panning when zoomed (the stage moves only by scrollbar or wheel); Return keeps the find overlay open after jumping to the best match; a find overlay open when the document fails closes, clears its marks, and stops reading; and each find row shows the match's 1-based page number where the editor shows a line number. These belong in the existing Zoom, Finding text, and failure sections. Ground truth: `product/specs/pdf-tab.md`, `web/src/plugins/pdf/PdfStage.tsx`, `web/src/plugins/pdf/usePdfFind.ts`, `web/src/plugins/pdf/PdfTab.tsx`, and `web/src/shared/line-find/LineFind.tsx`.
-
 * pull-request-updating (3/10) — 43 facts: 41 documented correctly, 2 missing, 0 wrong. The Screenshots paragraph of `documentation/user-documentation/workflows/updating-a-pull-request.md` never states that a capture keeps only the few shots that explain the feature (typically two to five), nor that a blank page, login screen, or error toast is a failed shot that is dropped rather than embedded. Both rules are shipped in `ai/tasks/feature/screen-shot-feature.md` and summarized in `product/specs/pull-request-updating.md`; add one sentence to that paragraph. Ground truth: `product/specs/pull-request-updating.md`, `ai/tasks/feature/update-pull-request.md`, `ai/tasks/feature/screen-shot-feature.md`, and `documentation/user-documentation/workflows/updating-a-pull-request.md`.
 
 * quit-confirmation (3/10) — 62 facts: 59 documented correctly, 3 missing, 0 wrong. `documentation/user-documentation/command-bar/commands.md` (and optionally `help/quit.md`) never says: the confirmation and save dialogs' buttons can be clicked for every action (Quit, Cancel, Save, Don't Save); a failed save in the quit walk dismisses the dialog and focuses the tab so its error or overwrite prompt is visible; and tabs in the other half of a split center or docked in a sidebar are asked in the same tab-strip order. Extend the quit section; `help/commands.md` and `help/close.md` are accurate. Ground truth: `product/specs/quit-confirmation.md`, `web/src/QuitDialog/QuitDialog.tsx`, `web/src/shared/ConfirmDialogShell.tsx`, `web/src/shared/useConfirmDialogKeys.ts`, `web/src/unsaved-work/SaveChangesDialog.tsx`, `web/src/unsaved-work/useQuitWalk.ts`, and `web/src/unsaved-work/useSaveConfirm.ts`.
@@ -82,6 +80,8 @@
 ## declined
 
 ## resolved
+
+* pdf-tab — documented in documentation/user-documentation/tab-types/pdf-viewer.md (removed 2026-12-06)
 
 * models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md (removed 2026-12-06)
 
