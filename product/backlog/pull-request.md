@@ -1,3 +1,13 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Correct the pull request's reload step to expect the editor's `Failed to load` message rather than `Not a text file`.
+
+Existing Issue: How to verify step 20 expects the editor to report `Not a text file` after an invalid-UTF-8 reload, but the editor shows `Failed to load notes.txt`. Severity: 3/10
+
+Existing Risk: 2/10 - A tester watching for a string the editor never renders can mistake a correct 403 text-policy refusal for a broken feature and reopen the issue.
+
+Proposal Risk: 1/10 - Once the step names the rendered message, only a change to the editor's error display could make it stale, and that would show up on the next manual run.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "Correct step 20's reload wording". Step 20 (description, How to verify) reads verbatim: "Do: Open `notes.txt` in an editor, rewrite it on disk with invalid UTF-8, and reload the tab; then register a 16 MiB plus one byte text reference and reload it. Expect: the editor reports a load failure with `Not a text file`, the oversized reference is refused with `limit 16 MB` from its size before a body read, while a video reference and a Markdown reference not held by an editor still serve (`src/open/route.test.ts:197-209`; `src/open/route.test.ts:237-246`; `src/open/route.test.ts:273`; `src/open/route.test.ts:289`)." Reproduce at tested commit 4d14110: in a scratch project create `notes.txt` with three lines, run `open notes.txt`, overwrite the file with bytes `ff fe 61 0a`, focus the notes.txt tab and reload; the editor shows `Failed to load notes.txt` and the console reports a 403, while `open big.txt` on a 16 MiB plus one byte file prints `edit: big.txt is 16 MB — too large to edit in-app (limit 16 MB).` with no editor tab. Root cause: `src/open/route.ts` `serveOpenFile` answers 403 with the policy reason `Not a text file` in the HTTP body, but `web/src/editor/useEditorFile.ts` replaces every failed load with `Failed to load ${name}`; the assertion in `src/open/route.test.ts` checks the route body, not rendered editor text. Fix the description step to expect `Failed to load notes.txt` in the editor and a 403 response whose body is `Not a text file`, keeping the `limit 16 MB` clause and citing `src/open/route.ts` and `web/src/editor/useEditorFile.ts` as the source of truth. A regression test should assert both the 403 body and the editor's rendered load-error string so the two cannot drift.
