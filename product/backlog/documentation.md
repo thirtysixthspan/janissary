@@ -5,8 +5,6 @@
 ## development
 
 
-* quit-confirmation (3/10) — 62 facts: 59 documented correctly, 3 missing, 0 wrong. `documentation/user-documentation/command-bar/commands.md` (and optionally `help/quit.md`) never says: the confirmation and save dialogs' buttons can be clicked for every action (Quit, Cancel, Save, Don't Save); a failed save in the quit walk dismisses the dialog and focuses the tab so its error or overwrite prompt is visible; and tabs in the other half of a split center or docked in a sidebar are asked in the same tab-strip order. Extend the quit section; `help/commands.md` and `help/close.md` are accurate. Ground truth: `product/specs/quit-confirmation.md`, `web/src/QuitDialog/QuitDialog.tsx`, `web/src/shared/ConfirmDialogShell.tsx`, `web/src/shared/useConfirmDialogKeys.ts`, `web/src/unsaved-work/SaveChangesDialog.tsx`, `web/src/unsaved-work/useQuitWalk.ts`, and `web/src/unsaved-work/useSaveConfirm.ts`.
-
 * remote-server (5/10) — 56 facts: 53 documented correctly, 2 missing, 1 wrong. `documentation/user-documentation/advanced-agents/mcp-server.md` says a far-side MCP port collision leaves the harness "starting with no MCP" and shows the bind message, but the shipped server refuses that harness with exit code 1 after sending it the message, while the session and other tabs keep running; describe a refused harness instead. `documentation/user-documentation/advanced-agents/remote-agents.md` never says a saved host name that would otherwise parse as a keyword or option (`with`, `as`, `in`, `--offline`, a leading hyphen, `build-with-ssh`) is still read as the `on` operand, nor documents the remote agent name-pool refusal `Cannot launch agent on <host>: 5 names tried (…) are already running on <host>.` beside the harness and shell pool lines. Ground truth: `product/specs/remote-server.md`, `src/harness/command-parse.ts`, `src/remote/saved-host.ts`, `src/launch-name/messages.ts`, `src/remote/serve-mcp.ts`, and `src/remote/serve.ts`.
 
 * sandbox (5/10) — 58 facts: 54 documented correctly, 3 missing, 1 wrong. `documentation/user-documentation/advanced-agents/workspacing.md` says `/tmp` and `/private/tmp` are readable and writable with only execution blocked, but the harness profile allows writes only to the workspace, its private temp dir, the Darwin cache dir, the harness scratch tree, home carve-outs, and device nodes, so `/tmp` writes hit the top-level deny default (`src/sandbox/profile.ts`, `src/sandbox/harness-spawn.ts`). Missing: Chromium's enterprise `URLBlocklist` policy with `file://*` as an optional third containment layer an operator can apply (Janissary does not apply it itself); `.cargo/credentials.toml` as a denied secret path; and the rule that a git identity with only one half plants no variable for the missing half (`src/git/identity.ts`). Fix the `/tmp` sentence and add these in `workspacing.md`, with the browser note also in `documentation/user-documentation/advanced-agents/harness.md`. Ground truth: `product/specs/sandbox.md`, `src/sandbox/profile.ts`, `src/sandbox/paths.ts`, `src/sandbox/browser/ports.ts`, and `src/git/identity.ts`.
@@ -78,6 +76,8 @@
 ## declined
 
 ## resolved
+
+* quit-confirmation — documented in documentation/user-documentation/command-bar/commands.md (removed 2026-12-06)
 
 * pull-request-updating — documented in documentation/user-documentation/workflows/updating-a-pull-request.md (removed 2026-12-06)
 
