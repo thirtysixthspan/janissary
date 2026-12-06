@@ -146,6 +146,10 @@ export class McpManager {
     this.scoped.delete(label);
     releaseRemoteFileToolPortOnClose(label);
     if (incarnation !== undefined) {
+      // Deferred until after the close walk writes the post-close tab array: cancelling a run
+      // closes its child tab and re-enters that walk, whose nested write the outer walk would
+      // otherwise overwrite from its pre-close snapshot. The bearer delete and the remote
+      // file-tool port release above stay synchronous.
       queueMicrotask(() => { discardDelegationCaller(this.managers, { label, incarnation }); });
     }
   }

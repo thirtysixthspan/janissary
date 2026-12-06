@@ -47,8 +47,9 @@ function callerFor(identity?: ToolIdentity): RunCaller | undefined {
   return { label: identity.sourceId, incarnation: identity.incarnation };
 }
 
-// Ending a tab's session drops the runs and retry entries it owns. The MCP manager calls this from
-// its per-tab release, while the closing tab is still in the table, so the incarnation is readable.
+// Ending a tab's session drops the runs and retry entries it owns. The MCP manager captures the
+// closing tab's incarnation during its per-tab release and passes it in; the discard itself runs
+// in a microtask, after the tab is removed.
 export function discardDelegationCaller(managers: Managers, caller: RunCaller): void {
   delegationServices.get(managers)?.discardCallerSession(caller);
 }
