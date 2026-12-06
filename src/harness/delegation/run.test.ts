@@ -541,8 +541,11 @@ describe('run cancellation lifecycle', () => {
     workspace.resolve();
     await provisioning;
     expect(spawned).toBe(1);
+    expect(record.stopChild).toBeDefined();
+    expect(stopped).toEqual([]);
     expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
     expect(stopped).toEqual(['run-1']);
+    expect(record.stopChild).toBeUndefined();
   });
 
   it('stops a child whose spawn finishes after the run was cancelled', async () => {
@@ -568,6 +571,33 @@ describe('run cancellation lifecycle', () => {
     await provisioning;
     expect(stopped).toEqual(['run-1']);
     expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual(['run-1']);
+  });
+
+  it('stops a child that registers its handle and then rejects after the run was cancelled', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const spawnStarted = Promise.withResolvers<void>();
+    const spawnFinished = Promise.withResolvers<void>();
+    const stopped: string[] = [];
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: async (run) => {
+        spawnStarted.resolve();
+        await spawnFinished.promise;
+        run.stopChild = () => { stopped.push(run.runId); };
+        throw new Error('spawn failed');
+      },
+    });
+    workspace.resolve();
+    await spawnStarted.promise;
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual([]);
+    spawnFinished.resolve();
+    await expect(provisioning).resolves.toBe('cancelled');
+    expect(record.status).toBe('cancelled');
+    expect(record.reason).toBe('Caller cancelled.');
     expect(stopped).toEqual(['run-1']);
   });
 
