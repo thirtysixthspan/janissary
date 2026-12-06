@@ -5,8 +5,6 @@
 ## development
 
 
-* pull-request-updating (3/10) — 43 facts: 41 documented correctly, 2 missing, 0 wrong. The Screenshots paragraph of `documentation/user-documentation/workflows/updating-a-pull-request.md` never states that a capture keeps only the few shots that explain the feature (typically two to five), nor that a blank page, login screen, or error toast is a failed shot that is dropped rather than embedded. Both rules are shipped in `ai/tasks/feature/screen-shot-feature.md` and summarized in `product/specs/pull-request-updating.md`; add one sentence to that paragraph. Ground truth: `product/specs/pull-request-updating.md`, `ai/tasks/feature/update-pull-request.md`, `ai/tasks/feature/screen-shot-feature.md`, and `documentation/user-documentation/workflows/updating-a-pull-request.md`.
-
 * quit-confirmation (3/10) — 62 facts: 59 documented correctly, 3 missing, 0 wrong. `documentation/user-documentation/command-bar/commands.md` (and optionally `help/quit.md`) never says: the confirmation and save dialogs' buttons can be clicked for every action (Quit, Cancel, Save, Don't Save); a failed save in the quit walk dismisses the dialog and focuses the tab so its error or overwrite prompt is visible; and tabs in the other half of a split center or docked in a sidebar are asked in the same tab-strip order. Extend the quit section; `help/commands.md` and `help/close.md` are accurate. Ground truth: `product/specs/quit-confirmation.md`, `web/src/QuitDialog/QuitDialog.tsx`, `web/src/shared/ConfirmDialogShell.tsx`, `web/src/shared/useConfirmDialogKeys.ts`, `web/src/unsaved-work/SaveChangesDialog.tsx`, `web/src/unsaved-work/useQuitWalk.ts`, and `web/src/unsaved-work/useSaveConfirm.ts`.
 
 * remote-server (5/10) — 56 facts: 53 documented correctly, 2 missing, 1 wrong. `documentation/user-documentation/advanced-agents/mcp-server.md` says a far-side MCP port collision leaves the harness "starting with no MCP" and shows the bind message, but the shipped server refuses that harness with exit code 1 after sending it the message, while the session and other tabs keep running; describe a refused harness instead. `documentation/user-documentation/advanced-agents/remote-agents.md` never says a saved host name that would otherwise parse as a keyword or option (`with`, `as`, `in`, `--offline`, a leading hyphen, `build-with-ssh`) is still read as the `on` operand, nor documents the remote agent name-pool refusal `Cannot launch agent on <host>: 5 names tried (…) are already running on <host>.` beside the harness and shell pool lines. Ground truth: `product/specs/remote-server.md`, `src/harness/command-parse.ts`, `src/remote/saved-host.ts`, `src/launch-name/messages.ts`, `src/remote/serve-mcp.ts`, and `src/remote/serve.ts`.
@@ -80,6 +78,8 @@
 ## declined
 
 ## resolved
+
+* pull-request-updating — documented in documentation/user-documentation/workflows/updating-a-pull-request.md (removed 2026-12-06)
 
 * pdf-tab — documented in documentation/user-documentation/tab-types/pdf-viewer.md (removed 2026-12-06)
 
