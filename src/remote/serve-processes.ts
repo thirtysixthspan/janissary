@@ -18,6 +18,7 @@ import type { BrowserHandle, Entry, McpResultFrame, ProcessResources, SpawnFrame
 import { disposeProcessResources } from './serve-processes-dispose.js';
 import { releaseSqlStore } from './serve-sql.js';
 import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
+import { restoreAdoptedScope } from './serve-adopt.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
 import { processShellCwd } from './serve-processes-cwd.js';
 
@@ -40,7 +41,7 @@ export class RemoteProcesses {
 
   spawn(frame: SpawnFrame): Promise<void> | undefined {
     frame = normalizeSpawnFrame(frame);
-    if (this.entries.has(frame.id) || this.pending.has(frame.id)) return;
+    if (this.entries.has(frame.id) || this.pending.has(frame.id)) return restoreAdoptedScope(this.mcp, frame);
     if (frame.mode === 'pipe') {
       const pipe = spawnPipeProcess(frame.id, {
         workspaceDir: this.workspaceDir, tokens: this.tokens, name: frame.agentName ?? this.label,
@@ -63,7 +64,7 @@ export class RemoteProcesses {
   private async spawnWithMcp(frame: SpawnFrame, endpoint: FarSideMcp): Promise<void> {
     let mcp: McpLaunch;
     try {
-      mcp = await endpoint.launch(frame.id, frame.memory === true);
+      mcp = await endpoint.launch(frame.id, frame.memory === true, ...(frame.mcpScope === undefined ? [] : [frame.mcpScope]));
     } catch (error) {
       this.pending.end(frame.id);
       throw error;

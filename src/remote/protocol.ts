@@ -287,7 +287,10 @@
 // Version 51 adds optional launch identity and file-tool kind to `mcp-call`, so a version-50 peer
 // would drop the fields the local side needs to authorize a relayed file tool. The exact-version
 // handshake refuses that pairing before any frame can be misread.
-export const REMOTE_PROTOCOL_VERSION = 51;
+// Version 52 carries the harness's own scoped MCP credential on the spawn frame and process state,
+// so a reattach can register the value the harness still holds. A version-51 peer would drop the
+// field and leave that harness's file tools refused after an adopt, so the handshake refuses it.
+export const REMOTE_PROTOCOL_VERSION = 52;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.

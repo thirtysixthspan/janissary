@@ -968,6 +968,17 @@ describe('frame codec', () => {
     });
   });
 
+  it('round-trips a spawn frame carrying a scoped MCP credential', () => {
+    const encoded = encodeFrame({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true, mcpScope: 'recorded-scope',
+    });
+    expect(decodeFrame(encoded)).toEqual({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true, mcpScope: 'recorded-scope',
+    });
+  });
+
   it('round-trips an explicit mcp: false rather than dropping it', () => {
     const encoded = encodeFrame({
       type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
@@ -1419,7 +1430,7 @@ describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
   it('is 51', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(51);
+    expect(REMOTE_PROTOCOL_VERSION).toBe(52);
   });
 
   it('refuses a version 50 handshake', () => {

@@ -315,6 +315,21 @@ describe('the far-side MCP endpoint', () => {
     }
   });
 
+  it('registers a supplied scoped credential and revokes it with its process', async () => {
+    const mcp = new FarSideMcp(vi.fn(), 'r1');
+    try {
+      const launch = await mcp.launch('r1', false, 'recorded-scope');
+      expect(launch.scope).toBe('recorded-scope');
+      expect(await callEndpoint(endpointListener(), 'recorded-scope')).toBe(200);
+
+      mcp.revoke('r1');
+      expect(await callEndpoint(endpointListener(), 'recorded-scope')).toBe(401);
+      expect(await callEndpoint(endpointListener(), launch.token)).toBe(200);
+    } finally {
+      mcp.dispose();
+    }
+  });
+
   it('gives each harness in one session its own scoped credential in the spawn environment', async () => {
     const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
     processes.spawn(spawnFrame('r1'));

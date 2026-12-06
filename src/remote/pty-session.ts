@@ -37,6 +37,8 @@ export type RemotePtyOptions = {
   // Same shape as autoApprove: a fact the far side acts on, meaningful only alongside `harness`.
   autoResume?: boolean;
   mcp?: boolean;
+  // The harness's own scoped credential, minted on this side and registered again on an adopt.
+  mcpScope?: string;
   memory?: boolean;
 };
 
@@ -54,7 +56,7 @@ export function createRemotePtySession(
   options: RemotePtyOptions,
   onExit: (exitCode: number) => void,
 ): PtySession {
-  const { id, program, command, harness, cwd, shell, launch, env, offline, browser, cols, rows, agentName, autoApprove, autoResume, mcp, memory } = options;
+  const { id, program, command, harness, cwd, shell, launch, env, offline, browser, cols, rows, agentName, autoApprove, autoResume, mcp, mcpScope, memory } = options;
   let attaching = true;
   const pending: Array<() => void> = [];
   const deliver = (callback: () => void) => {
@@ -122,7 +124,7 @@ export function createRemotePtySession(
     pending.length = 0;
   });
   channel.send({
-    type: 'spawn', id, program, command, mode: 'pty', harness, cwd, shell, launch, env, cols, rows, offline, browser, autoApprove, autoResume, mcp,
+    type: 'spawn', id, program, command, mode: 'pty', harness, cwd, shell, launch, env, cols, rows, offline, browser, autoApprove, autoResume, mcp, mcpScope,
     ...(memory === true && { memory }),
     ...(agentName && { agentName }),
   });

@@ -95,6 +95,18 @@ describe('remote session store round trip', () => {
     expect(loadRemoteSessions()).toEqual([entry]);
   });
 
+  it('persists a harness process\'s scoped MCP credential', () => {
+    project();
+    const entry = record({
+      activity: Date.now(),
+      processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcp: true, mcpScope: 'scoped-credential' }],
+    });
+
+    saveRemoteSessions([entry]);
+
+    expect(loadRemoteSessions()).toEqual([entry]);
+  });
+
   it('persists a harness process\'s memory flag and accepts a process with none', () => {
     project();
     const withMemory = record({
@@ -161,6 +173,11 @@ describe('remote session store parsing', () => {
 
   it('refuses a record whose process MCP flag is not a boolean', () => {
     const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcp: 'yes' }] as never })]);
+    expect(parseRemoteSessions(text)).toEqual([]);
+  });
+
+  it('refuses a record whose process scoped credential is not a non-empty string', () => {
+    const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcpScope: '' }] as never })]);
     expect(parseRemoteSessions(text)).toEqual([]);
   });
 

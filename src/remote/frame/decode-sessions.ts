@@ -10,7 +10,7 @@ import { isShellMarkerNonce } from '../../value-guards.js';
 
 function decodeProcessState(value: unknown): RemoteProcessState | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
-  const { id, program, mode, harness, autoApprove, autoResume, mcp, memory, store, agentName, shell, offline, cwd } = value as Record<string, unknown>;
+  const { id, program, mode, harness, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd } = value as Record<string, unknown>;
   const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
     ? shell as Record<string, unknown> : undefined;
   const shellNonce = shellRecord?.nonce;
@@ -19,6 +19,7 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     || !(autoApprove === undefined || typeof autoApprove === 'boolean')
     || !(autoResume === undefined || typeof autoResume === 'boolean')
     || !(mcp === undefined || typeof mcp === 'boolean')
+    || !optionalNonEmptyString(mcpScope)
     || !(memory === undefined || typeof memory === 'boolean')
     || !optionalNonEmptyString(store)
     || !(shell === undefined || isShellMarkerNonce(shellNonce))
@@ -30,6 +31,7 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     ...(autoApprove !== undefined && { autoApprove }),
     ...(autoResume !== undefined && { autoResume }),
     ...(mcp !== undefined && { mcp }),
+    ...(mcpScope !== undefined && { mcpScope }),
     ...(memory !== undefined && { memory }),
     ...(store !== undefined && { store }),
     ...(agentName !== undefined && { agentName }),

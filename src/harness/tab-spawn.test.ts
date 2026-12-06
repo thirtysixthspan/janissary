@@ -534,6 +534,49 @@ describe('HarnessTabSpawn MCP environment', () => {
     expect(mocks.spawnEnvCalls).toHaveLength(0);
   });
 
+  it('mints and registers a scoped bearer for a fresh remote MCP launch', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(args[2]).toMatchObject({ mcp: true });
+    expect((args[2] as { mcpScope: string }).mcpScope).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(mocks.scopeRegistrations).toEqual([
+      { label: 'claude', scope: (args[2] as { mcpScope: string }).mcpScope },
+    ]);
+  });
+
+  it('reuses a recorded scoped bearer on an adopt and mints none', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    new HarnessManager(managers).attachRemote({ ...attachOptions(true), mcpScope: 'recorded-scope' });
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(args[2]).toMatchObject({ mcp: true, mcpScope: 'recorded-scope' });
+    expect(mocks.scopeRegistrations).toEqual([{ label: 'claude', scope: 'recorded-scope' }]);
+  });
+
+  it('mints no scoped bearer for an adopt with no recorded value', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    new HarnessManager(managers).attachRemote(attachOptions(true));
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(args[2]).toMatchObject({ mcp: true });
+    expect(args[2]).not.toHaveProperty('mcpScope');
+    expect(mocks.scopeRegistrations).toEqual([]);
+  });
+
   it('forwards mcp false for a remote launch while the local server is down', async () => {
     const { managers } = makeManagers();
     withMcp(managers, undefined);

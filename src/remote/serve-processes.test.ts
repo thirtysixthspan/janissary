@@ -15,18 +15,19 @@ const farSide = vi.hoisted(() => ({
   launch: vi.fn(),
   created: vi.fn(),
   constructedWith: vi.fn(),
-  instances: [] as Array<{ revoke: (id: string) => void; revokeAll: () => void; dispose: () => void }>,
+  instances: [] as Array<{ revoke: (id: string) => void; revokeAll: () => void; restoreScope: (id: string, scope?: string) => void; dispose: () => void }>,
 }));
 vi.mock('./serve-mcp.js', () => ({
   FarSideMcp: class {
     constructor(send: unknown, id: unknown, disconnectedAt: unknown, tokens: unknown) {
       farSide.created();
       farSide.constructedWith(send, id, disconnectedAt, tokens);
-      farSide.instances.push({ revoke: this.revoke, revokeAll: this.revokeAll, dispose: this.dispose });
+      farSide.instances.push({ revoke: this.revoke, revokeAll: this.revokeAll, restoreScope: this.restoreScope, dispose: this.dispose });
     }
     launch = farSide.launch;
     revoke = vi.fn();
     revokeAll = vi.fn();
+    restoreScope = vi.fn();
     dispose = vi.fn();
     linkChanged = vi.fn();
   },
@@ -742,6 +743,17 @@ describe('RemoteProcesses far-side scoped bearer lifecycle', () => {
     expect(farSide.instances[0]?.revoke).toHaveBeenCalledWith('r1');
     expect(farSide.instances[0]?.revokeAll).not.toHaveBeenCalled();
     expect(vi.mocked(harnessSpawnEnv).mock.calls.map(([options]) => options.mcp?.scope)).toEqual(['scope-r1', 'scope-r2']);
+  });
+
+  it('restores the recorded credential when an adopted spawn id is resent', async () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    await processes.spawn(frame('r1'));
+
+    processes.spawn({ ...frame('r1'), mcpScope: 'recorded-scope' });
+
+    expect(farSide.instances[0]?.restoreScope).toHaveBeenCalledWith('r1', 'recorded-scope');
+    expect(farSide.launch).toHaveBeenCalledOnce();
+    expect(vi.mocked(spawnPty)).toHaveBeenCalledOnce();
   });
 
   it('clears every remaining credential when the session is killed', async () => {

@@ -142,9 +142,9 @@ export type ClientFrame =
     // directory, exactly as `harnessEnv`'s doc comment states the general rule.
     browser?: boolean;
     // Whether this harness wants an MCP server. The far side starts its own endpoint for it and
-    // publishes that endpoint's own URL and token in the harness environment; the local side only
-    // carries the decision, never its own MCP connection details.
-    mcp?: boolean;
+    // publishes that endpoint's own URL and token in the harness environment; `mcpScope` is the
+    // harness's own credential, recorded so an adopt can register it again.
+    mcp?: boolean; mcpScope?: string;
     // Whether this harness was launched with agent memory on; absence means off.
     memory?: boolean;
     // Whether this harness process should auto-approve its own permission gates on the far side.
@@ -350,7 +350,7 @@ export type RemoteProcessState = {
   harness?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
-  mcp?: boolean;
+  mcp?: boolean; mcpScope?: string;
   memory?: boolean;
   store?: string;
   agentName?: string;

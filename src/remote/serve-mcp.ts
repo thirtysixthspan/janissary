@@ -79,17 +79,21 @@ export class FarSideMcp {
     this.linkChanged(disconnectedAt);
   }
 
-  async launch(id: string = this.id, memory = false): Promise<McpLaunch> {
+  async launch(id: string = this.id, memory = false, supplied?: string): Promise<McpLaunch> {
     try {
       await this.ready;
     } catch (error: unknown) {
       this.send({ type: 'output', id, data: `${this.failure}\n` });
       throw error;
     }
-    const scope = makeToken();
+    const scope = supplied ?? makeToken();
     this.scoped.set(id, { token: scope, sourceId: id });
     const launch = { url: mcpUrl(this.port), token: this.token, scope };
     return memory ? { ...launch, memory: randomUUID() } : launch;
+  }
+
+  restoreScope(id: string, scope?: string): void {
+    if (scope !== undefined) this.scoped.set(id, { token: scope, sourceId: id });
   }
 
   revoke(id: string): void {

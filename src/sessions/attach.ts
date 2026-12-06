@@ -123,6 +123,7 @@ export function startSessionAttach(
       const spawnId = spawnIdOf(record);
       const recorded = record.processes.find((process) => process.id === spawnId);
       const mcp = recorded?.mcp ?? false;
+      const mcpScope = mcp ? recorded?.mcpScope : undefined;
       const memory = recorded?.memory ?? false;
       const offline = recorded?.offline ?? false;
       // The recorded `mcp` travels with the adopted spawn id: the far process already holds whatever
@@ -135,7 +136,10 @@ export function startSessionAttach(
         autoApprove: recorded?.autoApprove ?? false,
         autoResume: recorded?.autoResume ?? false,
         browser: false, remote: address, resume: { ...resumed, mcpPtyId: mcp && !offline ? spawnId : undefined },
-        ...(spawnId !== undefined && { resumePtyId: spawnId, mcp, memory }),
+        ...(spawnId !== undefined && {
+          resumePtyId: spawnId, mcp, memory,
+          ...(mcpScope !== undefined && { mcpScope }),
+        }),
       });
       return;
     }

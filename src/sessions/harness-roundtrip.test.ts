@@ -27,7 +27,10 @@ vi.mock(import('./store.js'), async (importOriginal) => ({
 }));
 vi.mock('../pty.js', () => ({ spawnPty: vi.fn() }));
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
-const built = vi.hoisted(() => ({ runtimes: [] as { dispose: ReturnType<typeof vi.fn> }[] }));
+const built = vi.hoisted(() => ({
+  runtimes: [] as { dispose: ReturnType<typeof vi.fn> }[],
+  farSides: [] as { restoreScope: ReturnType<typeof vi.fn> }[],
+}));
 vi.mock('../harness/observers.js', () => ({
   harnessRuntime: () => {
     const runtime = { dispose: vi.fn() };
@@ -42,7 +45,9 @@ vi.mock('../remote/serve-mcp.js', () => ({
     launch = vi.fn().mockResolvedValue({ url: 'http://127.0.0.1:51234/mcp', token: 'far-test-token' });
     revoke = vi.fn();
     revokeAll = vi.fn();
+    restoreScope = vi.fn();
     dispose = vi.fn();
+    constructor() { built.farSides.push(this); }
   },
 }));
 
@@ -107,7 +112,7 @@ function harness() {
     };
   });
   managers = Object.fromEntries(MANAGER_TAB_RELEASE.map((key) => [key, { closeTab: vi.fn() }])) as unknown as Managers;
-  managers.mcp = { closeTab: vi.fn(), localLaunch: vi.fn() } as unknown as Managers['mcp'];
+  managers.mcp = { closeTab: vi.fn(), registerScope: vi.fn(), localLaunch: vi.fn() } as unknown as Managers['mcp'];
   managers.database.closeAll = vi.fn();
   managers.schedule.get = vi.fn(() => []);
   managers.tab = new TabManager(managers, process.cwd());
@@ -130,6 +135,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   saved.records = [];
   built.runtimes = [];
+  built.farSides = [];
 });
 
 afterEach(() => {
@@ -149,6 +155,7 @@ async function launch(mcp = false) {
   if (mcp) {
     managers.mcp = {
       closeTab: vi.fn(),
+      registerScope: vi.fn(),
       localLaunch: () => ({ url: 'http://127.0.0.1:51235/mcp', token: 'local-test-token' }),
     } as unknown as Managers['mcp'];
   }
@@ -223,6 +230,7 @@ describe('harness sessions round trip', () => {
     expect(managers.tab.byLabel('claude')?.mcp).toBe(false);
     managers.mcp = {
       closeTab: vi.fn(),
+      registerScope: vi.fn(),
       localLaunch: () => ({ url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' }),
     } as unknown as Managers['mcp'];
     for (let cycle = 0; cycle < 2; cycle++) {
@@ -250,6 +258,23 @@ describe('harness sessions round trip', () => {
       expect(managers.tab.byLabel('claude')?.memory).toBe(true);
     }
     expect(h.remoteSpawns).toHaveBeenCalledOnce();
+  });
+
+  it('restores the recorded scoped bearer when an MCP harness is reattached', async () => {
+    await launch(true);
+    const scope = saved.records[0]?.processes[0]?.mcpScope;
+    expect(scope).toMatch(/^[A-Za-z0-9_-]{32}$/);
+    expect(managers.mcp.registerScope).toHaveBeenCalledWith('claude', scope);
+
+    expect(managers.sessions.detach('claude')).toBe(true);
+    await vi.advanceTimersByTimeAsync(PROVISION_FAILURE_CLOSE_DELAY_MS + 10);
+    expect(saved.records[0]?.processes[0]).toMatchObject({ mcp: true, mcpScope: scope });
+
+    expect(managers.sessions.attach(SESSION)).toBe(true);
+    await vi.advanceTimersByTimeAsync(PROVISION_FAILURE_CLOSE_DELAY_MS + 10);
+    expect(managers.tab.harnessTab('claude')?.harness.status).toBe('running');
+    expect(managers.mcp.registerScope).toHaveBeenCalledWith('claude', scope);
+    expect(built.farSides.at(-1)?.restoreScope).toHaveBeenCalledWith(saved.records[0]?.processes[0]?.id, scope);
   });
 
   it('keeps a restored MCP harness targeting its rebuilt tab when its original label is occupied', async () => {

@@ -69,8 +69,16 @@ export function decodeAttachResult(record: Record<string, unknown>): DecodeResul
   };
 }
 
+function mcpFieldsValid(mcp: unknown, scope: unknown): boolean {
+  return (mcp === undefined || typeof mcp === 'boolean') && optionalNonEmptyString(scope);
+}
+
+function optionalBooleansValid(...values: unknown[]): boolean {
+  return values.every((value) => value === undefined || typeof value === 'boolean');
+}
+
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
-  const { id, program, command, mode, harness, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, memory, shell, cwd } = record;
+  const { id, program, command, mode, harness, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
   const launch = decodeLaunch(record.launch);
   const env = decodeEnv(record.env);
   const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
@@ -79,11 +87,8 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   if (!nonEmptyString(id) || !nonEmptyString(program) || !nonEmptyString(command)
     || !(mode === 'pty' || mode === 'pipe') || !optionalNonEmptyString(harness)
     || !positiveInteger(cols) || !positiveInteger(rows)
-    || !(offline === undefined || typeof offline === 'boolean')
-    || !(browser === undefined || typeof browser === 'boolean')
-    || !(autoApprove === undefined || typeof autoApprove === 'boolean')
-    || !(autoResume === undefined || typeof autoResume === 'boolean')
-    || !(mcp === undefined || typeof mcp === 'boolean')
+    || !optionalBooleansValid(offline, browser, autoApprove, autoResume)
+    || !mcpFieldsValid(mcp, mcpScope)
     || !(memory === undefined || typeof memory === 'boolean')
     || !(shell === undefined || isShellMarkerNonce(shellNonce))
     || !(cwd === undefined || nonEmptyString(cwd)) || (shell !== undefined && mode !== 'pty')
@@ -92,11 +97,12 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   return {
     type: 'spawn', id, program, command, mode, cols, rows,
     ...(harness !== undefined && { harness }),
-    ...(offline !== undefined && { offline }),
-    ...(browser !== undefined && { browser }),
-    ...(autoApprove !== undefined && { autoApprove }),
-    ...(autoResume !== undefined && { autoResume }),
-    ...(mcp !== undefined && { mcp }),
+    ...(offline !== undefined && { offline: offline as boolean }),
+    ...(browser !== undefined && { browser: browser as boolean }),
+    ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),
+    ...(autoResume !== undefined && { autoResume: autoResume as boolean }),
+    ...(mcp !== undefined && { mcp: mcp as boolean }),
+    ...(mcpScope !== undefined && { mcpScope: mcpScope as string }),
     ...(memory !== undefined && { memory }),
     ...(shell !== undefined && { shell: { nonce: shellNonce as string } }),
     ...(cwd !== undefined && { cwd }),

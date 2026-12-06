@@ -39,6 +39,9 @@ export type RemoteSessionProcess = {
   // Whether the far harness was launched with MCP config. An attach shows the MCP flag from this,
   // not from whether the local server happens to be running when it reattaches.
   mcp?: boolean;
+  // The scoped MCP credential the harness was launched with. An adopt registers it again so the
+  // harness keeps its file access without being relaunched.
+  mcpScope?: string;
   // Whether the far harness was launched with memory. An attach shows the Memory flag from this.
   memory?: boolean;
   shell?: { nonce: string };
@@ -94,6 +97,7 @@ function isProcess(value: unknown): value is RemoteSessionProcess {
     && (value.autoApprove === undefined || typeof value.autoApprove === 'boolean')
     && (value.autoResume === undefined || typeof value.autoResume === 'boolean')
     && (value.mcp === undefined || typeof value.mcp === 'boolean')
+    && (value.mcpScope === undefined || (typeof value.mcpScope === 'string' && value.mcpScope.length > 0))
     && (value.memory === undefined || typeof value.memory === 'boolean')
     && (value.shell === undefined || (isRecord(value.shell) && isZshHookNonce(value.shell.nonce)))
     && (value.offline === undefined || typeof value.offline === 'boolean')
