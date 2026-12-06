@@ -4,8 +4,6 @@
 
 ## development
 
-* tab-navigator (3/10) — Of 24 facts, 23 are correct, 1 missing, and 0 wrong in the docs: add to the Opening section of `documentation/user-documentation/command-bar/tab-navigator.md` the guarantee that the navigator overlays whichever tab was focused when it opened, never a different unrelated tab. No change is needed in `help/nav.md` for `nav` syntax, and the spec clause that a renamed tab underlying label is not searched is stale against `web/src/pickers/tab-nav-match.ts`, which searches both label and alias as the docs correctly state.
-
 * tab-plugins (5/10) — Of 13 user-visible groups, 10 are correct, 2 missing only a subfact, and 1 wrong: `documentation/user-documentation/command-bar/plugins.md` sample `shell 1.0.0 api=3 state=declared` and restart-to-declared claim are wrong because startup activates `shell` for the launch `janus` tab in `src/launch-shell.ts` before a user can run `plugins`. Add that the shell command bar submits on `Ctrl+Enter` in `documentation/user-documentation/getting-started/keyboard.md` and `help/keys.md`, and document schedules pause and resume icons with labels `Pause schedule <name>` and `Resume schedule <name>` and paused `paused` next run in `documentation/user-documentation/automation/scheduling.md` and `help/schedules.md`. Ground truth is `product/specs/tab-plugins.md`; plugin-author API contracts remain internal.
 
 * tabs (7/10) — Of 24 groups, 22 are correct, 0 standalone missing, and 2 wrong: `documentation/user-documentation/getting-started/tabs.md` presents only four metadata flags while `web/src/shared/tab/flag-display.ts` also defines Auto-resume, MCP server, and Memory states, with the Memory flag wholly absent from user documentation, and its alias sentence wrongly says `send`, `queue`, and `schedule … in <tab>` cannot reach a tab by a spaced alias although `src/commands/send.ts` and `src/commands/queue.ts` parse quoted first tokens. Fix the flag enumeration with a Memory paragraph and the alias-routing sentence in `documentation/user-documentation/getting-started/tabs.md`, with a possible harness cross-link in `documentation/user-documentation/advanced-agents/harness.md`, ground truth in `product/specs/tabs.md`.
@@ -30,6 +28,7 @@
 
 ## resolved
 
+* tab-navigator — documented in documentation/user-documentation/command-bar/tab-navigator.md (removed 2026-12-06)
 * tab-completion — documented in documentation/user-documentation/command-bar/tab-completion.md, help/keys.md (removed 2026-12-06)
 * subagent — documented in help/subagent.md (removed 2026-12-06)
 * state-directory — documented in documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/startup.md, help/memory.md, help/hosts.md (removed 2026-12-06)
