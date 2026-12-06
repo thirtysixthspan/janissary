@@ -4,8 +4,6 @@
 
 ## development
 
-* send (3/10) — Of 25 facts, 22 are correct, 3 missing counting one internal mechanism, and 0 wrong: add to `documentation/user-documentation/command-bar/send.md` that a provisioning plugin or shell tab is accepted and enqueued before it owns a terminal, and explicitly that `exit`, like `close`, receives unquoted completion because it reads the entire remaining text as the name. The Codex bracketed-paste framing in `src/harness/input.ts` is internal-only and needs no user sentence. Ground truth is `product/specs/send.md`, `src/commands/send.ts`, and `src/completion/target-handlers.ts`.
-
 * sessions-tab (7/10) — Of 86 facts, 62 are correct, 22 missing, and 2 wrong: `documentation/user-documentation/tab-types/sessions.md` wrongly says a legacy agent-only record still appears as detached, whereas `src/sessions/rows.ts` filters agent processes out, and wrongly gives an unqualified failed-terminate notification that `src/sessions/actions.ts` posts only on the rejection path. Missing include fixed actions-column width and row padding, docked indent and wrapping, glyph and hover treatment, saved-name persistence, restored MCP and Memory launch rules, original-label MCP routing, ssh-versus-joined Close distinction, metadata placement, and dialog focus landing. Fix in `documentation/user-documentation/tab-types/sessions.md` mirrored in `help/sessions.md`, ground truth in `product/specs/sessions-tab.md`.
 
 * shell (5/10) — Of 27 facts, 23 are correct, 3 missing, and 1 wrong in one instance: `documentation/user-documentation/command-bar/shell.md` gives shorthand `connections close shell`, whereas `src/plugins/connections/parse.ts` requires `connections close shell:<name>` as `documentation/user-documentation/command-bar/connections.md` correctly states. Add to the captured-shell section of `documentation/user-documentation/command-bar/shell.md` lazy first-use spawn, literal starting-directory handling for quotes, dollar signs, backticks, and newlines, and the truncation note appearing during streamed progress. Ground truth is `product/specs/shell.md` and `src/shell/manager.ts`; `help/shell.md` documents the interactive tab, not captured execution.
@@ -54,6 +52,7 @@
 
 ## resolved
 
+* send — documented in documentation/user-documentation/command-bar/send.md (removed 2026-12-06)
 * search-tab — documented in documentation/user-documentation/command-bar/project-search.md, documentation/user-documentation/getting-started/configuration.md (removed 2026-12-06)
 * scripts-tab — documented in documentation/user-documentation/tab-types/scripts.md (removed 2026-12-06)
 * script-runner — documented in documentation/user-documentation/command-bar/tasks.md, documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-06)
