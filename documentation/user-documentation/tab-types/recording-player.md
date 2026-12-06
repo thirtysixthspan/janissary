@@ -62,14 +62,15 @@ sixteen ANSI colours as one colon-separated list in `term.theme.palette`, in the
 palette table uses. Janissary takes those from its own theme, so a themed session replays with the
 colours it actually had. A recording made before colours were reported has no theme in its header and
 plays with the app's palette instead. Each event's time is the gap since the event before it, so the
-playback follows the pace the session ran at rather than a rewritten one. See
+playback follows the pace the session ran at rather than a rewritten one. A file written by another
+tool may carry an `idle_time_limit`; the player ignores it and keeps the recorded timing. See
 [What the file contains](/user-documentation/advanced-agents/harness#what-the-file-contains) for the
 full format.
 
 ## What it can do
 
 Play and pause, speed from 0.5× to 4×, one recorded moment at a time forward and back, and a seek bar.
-Every one of those is a button as well as a key:
+The player shows no markers. Every one of those controls is a button as well as a key:
 
 | Key | Does |
 | --- | --- |
@@ -89,7 +90,7 @@ metadata line reads `live`, and reaching the end holds the last frame and contin
 stopping. The badge reports the session rather than the last thing it said, so it stays on while a
 session sits waiting for your next prompt.
 
-A slow initial load finishes before the player checks for new output. Switching away and back during a read continues from where it reached without adding duplicate moments to the timeline.
+A slow initial load finishes before the player checks for new output. Switching away and back during a read continues from where it reached without adding duplicate moments to the timeline. Closing the player cancels a read that is still pending, and changing the recording discards late output and liveness answers from the previous one.
 
 A recording of a session that has **ended** simply plays out. Speed is the way through an unattended
 run rather than silence. See
@@ -112,10 +113,11 @@ If `play` cannot open a file, it reports one of these lines in the tab where you
 - `play: <path>: no such file` when neither a file nor a recording with that session name exists.
 - `play: <file>: not a playable file` when no player claims the file type.
 
-A recording file that exists but cannot be read still opens in the player, which shows the reason in
-its metadata line. A bad terminal size is one such reason, and a recorded resize with an invalid size
-is simply ignored; see [Playing a recording back](/user-documentation/advanced-agents/harness#playing-a-recording-back)
-for the exact rules.
+A recording file that exists but cannot be read, or that has no events yet, still opens in the player,
+with any reason on its metadata line. A bad terminal size is one such reason, and a recorded resize
+with an invalid size is simply ignored; see
+[Playing a recording back](/user-documentation/advanced-agents/harness#playing-a-recording-back) for
+the exact rules.
 
 ## Turning shell recording off
 
