@@ -12,7 +12,7 @@ Three routes, all to the same window:
 - **`clip`** typed alone in a command bar, like `hist` is to `Ctrl+R`. `clipboard` is the name of its help page (`help clipboard`), and typing it does not open the popup.
 - **Paste from clipboard…** in the right-click menu.
 
-It opens above the command line with the newest copy at the bottom, nearest the input. With nothing copied it still opens, showing `(no clipboard history)`.
+It opens above the command line with the newest copy at the bottom, nearest the input. Each time it opens, that newest entry is selected, and the title row reads `clipboard`. With nothing copied it still opens, showing `(no clipboard history)`.
 
 `Ctrl+V` and `Cmd+V` are untouched. In an editor tab they are the ordinary paste. The shifted chords suppress the browser's own shortcuts on them: **paste as plain text** for `Ctrl+Shift+V`, and **paste and match style** for `Cmd+Shift+V`.
 
