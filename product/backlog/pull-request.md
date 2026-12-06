@@ -44,14 +44,3 @@ Existing Risk: 4/10 - Error-path regressions in the cancellation lifecycle would
 Proposal Risk: 1/10 - The tests pin current behavior only; every branch is small and the assertions are direct.
 
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "test the cancellation lifecycle's failure paths". In src/harness/delegation/run.test.ts add cases using the existing fakeWorkspace and lifecycleFixture: a requestWorkspace that throws settles failed and returns the status; a workspace whose ready rejects settles failed and clears workspaceRequest; a spawnChild that rejects settles failed and stops a handle it registered; a stopChild whose promise rejects does not escape cancelRun; cancelDescendants on a parent returns only the descendants' statuses and leaves the parent live; and cancelRun on an unknown ID returns undefined. Keep every existing case in the suite passing and do not change src/harness/delegation/run-lifecycle.ts behavior in this entry.
-
-
-* Enforce the spec's ownership rule in the new cancel entry point instead of letting any run ID be cancelled by anyone.
-
-Existing Issue: RunService.cancel(runId) and RunLifecycle.cancelRun(runId) take no caller and check no owner, so the new cancellation surface can cancel any run whose ID it is given, while product/specs/harness.md's delegated-run records and cancellation sections both say a run is visible only to its owner and that a caller cancels a run it owns. Severity: 5/10
-
-Existing Risk: 5/10 - Once the MCP cancel action is wired, an agent that learns another run's ID (from a log, an error, or a shared child environment) can cancel that run and cascade into its descendants, crossing the caller boundary the record model is built around.
-
-Proposal Risk: 2/10 - An ID-only entry point may remain for shutdown and internal paths, so the check has to live on the caller-facing method rather than be assumed everywhere.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "scope cancellation to the run's owning caller". In src/harness/delegation/run-service.ts add an owner-checked entry point (for example cancelOwned(caller, runId)) that looks up the record, refuses when the record's caller label or incarnation differs, and otherwise delegates to the existing lifecycle cancel; keep the ID-only method for shutdown and tests but state its trust requirement in its comment. Keep cancelCaller in src/harness/delegation/run-lifecycle.ts as the bulk owner path. Add cases to src/harness/delegation/run.test.ts showing the owner cancels its run, a different incarnation with the same label is refused, and a different label is refused; the existing nested-launch cascade test must keep passing.
