@@ -1,6 +1,6 @@
 ### memory
 
-Read and write the memory store that agents in a harness session share, and find and open the local stores. Every form acts on this project's local `.janissary/memory/` and never reaches a remote host's store. The `ask` and `tell` agents run the memory commands as their role grants them, and `memory open` is for people only; see `help roles`. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for the full behavior.
+Read and write the memory store that agents in a harness session share, and find and open the local stores. Every form acts on this project's local `.janissary/memory/` and never reaches a remote host's store. An agent with a store id follows a trusted task's explicit memory lookup order when it defines one, and otherwise searches the selected store before exploring the repository. The `ask` and `tell` agents run the memory commands as their role grants them, and `memory open` is for people only; see `help roles`. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for the full behavior.
 
 **Usage**
 
