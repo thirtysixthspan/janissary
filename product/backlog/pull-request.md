@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Repoint the pull request description's line anchors that drifted after the recent repairs (description fidelity).
-
-Existing Issue: Several cited anchors now resolve to unrelated lines: src/mcp/file-executor.ts:70 and :105 are a callback close and a refusal branch rather than the Opened-in-Janissary success returns, :78 is a closing brace rather than the Unauthorized guard, and src/remote/mcp-relay.test.ts:435, :452 and :479 point at question replay and batch-option assertions instead of the new file-tool relay tests. Severity: 5/10
-
-Existing Risk: 5/10 - A reviewer following the cited anchors cannot confirm the confirmation, refusal, or relay claims, so a wrong claim can pass review while its real proof sits at different lines.
-
-Proposal Risk: 2/10 - The repair changes only description text; the code and tests it points at stay untouched, so no behavior can regress.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 232 "repoint the stale line anchors in the pull request description". Read the live body with gh pr view and repoint only the drifted anchors against the checked-out PR head: the confirmation anchors src/mcp/file-executor.ts:70 and :105 become :73 (remote success return) and :108 (local success return); the Unauthorized anchor src/mcp/file-executor.ts:78 becomes :81 in both the behavior-example transcript and How-to-verify step 11; the relay anchors src/remote/mcp-relay.test.ts:435, :452 and :479 become :7652 (relays an open call with the harness resolved from the verified launch identity), :7669 (relays an edit with its line and reattaches an in-flight call) and :7696 (replays a settled file open from its stored result). Keep every other transcript, sentence, anchor and How-to-verify step byte-for-byte as the author wrote them, and change no source, test, spec or help file. Apply the body through gh pr edit --body-file only after the bookkeeping commit is pushed to the PR head, then re-read it to confirm the PR stays open with headRefOid equal to local HEAD. The four file-target anchors repointed by the earlier repair already resolve and must be left alone.
-
-
 * Revoke a remote harness's scoped bearer when its MCP spawn is cancelled before the PTY starts (security).
 
 Existing Issue: src/remote/serve-processes.ts registers the far-side scoped bearer in spawnWithMcp through endpoint.launch before the bind settles, but the cancellation branch where held is undefined, reached when kill cancels a pending spawn, throws without calling endpoint.revoke, leaving a live credential for a harness that never started. Severity: 6/10
