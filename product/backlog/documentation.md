@@ -4,8 +4,6 @@
 
 ## development
 
-* tab-plugins (5/10) — Of 13 user-visible groups, 10 are correct, 2 missing only a subfact, and 1 wrong: `documentation/user-documentation/command-bar/plugins.md` sample `shell 1.0.0 api=3 state=declared` and restart-to-declared claim are wrong because startup activates `shell` for the launch `janus` tab in `src/launch-shell.ts` before a user can run `plugins`. Add that the shell command bar submits on `Ctrl+Enter` in `documentation/user-documentation/getting-started/keyboard.md` and `help/keys.md`, and document schedules pause and resume icons with labels `Pause schedule <name>` and `Resume schedule <name>` and paused `paused` next run in `documentation/user-documentation/automation/scheduling.md` and `help/schedules.md`. Ground truth is `product/specs/tab-plugins.md`; plugin-author API contracts remain internal.
-
 * tabs (7/10) — Of 24 groups, 22 are correct, 0 standalone missing, and 2 wrong: `documentation/user-documentation/getting-started/tabs.md` presents only four metadata flags while `web/src/shared/tab/flag-display.ts` also defines Auto-resume, MCP server, and Memory states, with the Memory flag wholly absent from user documentation, and its alias sentence wrongly says `send`, `queue`, and `schedule … in <tab>` cannot reach a tab by a spaced alias although `src/commands/send.ts` and `src/commands/queue.ts` parse quoted first tokens. Fix the flag enumeration with a Memory paragraph and the alias-routing sentence in `documentation/user-documentation/getting-started/tabs.md`, with a possible harness cross-link in `documentation/user-documentation/advanced-agents/harness.md`, ground truth in `product/specs/tabs.md`.
 
 * task-picker (6/10) — Of 101 counted facts, 53 are correct, 47 missing, and 1 wrong: the picker core in `documentation/user-documentation/command-bar/tasks.md` is thorough, but shipped tasks it launches are documented only as choosing summaries, with `create-a-feature-map`, standalone `research-a-feature`, and the safeguards of `remove-an-existing-feature` and `find-bugs` absent. Missing blocked contracts include `Status: blocked` with `Reason: explicit pull request number, #number, or PR URL required`, the `fix-build` reason and `complete; no failure on master` outcome, and preservation negative-assertion-plus-named-test requirements. The wrong statement in `documentation/user-documentation/workflows/pull-request-review.md` says an over-target subplan split is blocked until divided again, contradicting the no-resplit rule in `ai/tasks/planning/decompose-plan.md`, and the stale `auto-build-a-feature` spec section should be fixed in `product/specs/task-picker.md` rather than documented. Destination is mainly `documentation/user-documentation/command-bar/tasks.md`.
@@ -28,6 +26,7 @@
 
 ## resolved
 
+* tab-plugins — documented in documentation/user-documentation/command-bar/plugins.md, documentation/user-documentation/getting-started/keyboard.md, help/keys.md (removed 2026-12-06)
 * tab-navigator — documented in documentation/user-documentation/command-bar/tab-navigator.md (removed 2026-12-06)
 * tab-completion — documented in documentation/user-documentation/command-bar/tab-completion.md, help/keys.md (removed 2026-12-06)
 * subagent — documented in help/subagent.md (removed 2026-12-06)
