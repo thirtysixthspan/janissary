@@ -4,8 +4,6 @@
 
 ## development
 
-* search-tab (4/10) — Of 110 facts, 89 are correct, 20 missing, and 1 wrong: `documentation/user-documentation/command-bar/project-search.md` says a wrapped match line shows instead of neighbouring lines, whereas `web/src/plugins/search/match-window.ts` supplies neighbouring lines up to the remaining display lines. Missing include `Ctrl+Shift+F` elsewhere pending source reconciliation in `web/src/shared/app-chords.ts`, searched-once seeding, split-control header, shell-identical bar styling, empty query history, toggle persistence edges, own-list ghost completion, result order and context cutting, publish granularity, generic failure reasons, focus and scroll rules, and no-browser self-closure. Destination is `documentation/user-documentation/command-bar/project-search.md` with persistence edges in `documentation/user-documentation/getting-started/configuration.md`, ground truth in `product/specs/search-tab.md`.
-
 * send (3/10) — Of 25 facts, 22 are correct, 3 missing counting one internal mechanism, and 0 wrong: add to `documentation/user-documentation/command-bar/send.md` that a provisioning plugin or shell tab is accepted and enqueued before it owns a terminal, and explicitly that `exit`, like `close`, receives unquoted completion because it reads the entire remaining text as the name. The Codex bracketed-paste framing in `src/harness/input.ts` is internal-only and needs no user sentence. Ground truth is `product/specs/send.md`, `src/commands/send.ts`, and `src/completion/target-handlers.ts`.
 
 * sessions-tab (7/10) — Of 86 facts, 62 are correct, 22 missing, and 2 wrong: `documentation/user-documentation/tab-types/sessions.md` wrongly says a legacy agent-only record still appears as detached, whereas `src/sessions/rows.ts` filters agent processes out, and wrongly gives an unqualified failed-terminate notification that `src/sessions/actions.ts` posts only on the rejection path. Missing include fixed actions-column width and row padding, docked indent and wrapping, glyph and hover treatment, saved-name persistence, restored MCP and Memory launch rules, original-label MCP routing, ssh-versus-joined Close distinction, metadata placement, and dialog focus landing. Fix in `documentation/user-documentation/tab-types/sessions.md` mirrored in `help/sessions.md`, ground truth in `product/specs/sessions-tab.md`.
@@ -56,6 +54,7 @@
 
 ## resolved
 
+* search-tab — documented in documentation/user-documentation/command-bar/project-search.md, documentation/user-documentation/getting-started/configuration.md (removed 2026-12-06)
 * scripts-tab — documented in documentation/user-documentation/tab-types/scripts.md (removed 2026-12-06)
 * script-runner — documented in documentation/user-documentation/command-bar/tasks.md, documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-06)
 * scheduling — documented in documentation/user-documentation/automation/scheduling.md, help/schedule.md, help/schedules.md (removed 2026-12-06)
