@@ -5,8 +5,6 @@
 ## development
 
 
-* sandbox (5/10) — 58 facts: 54 documented correctly, 3 missing, 1 wrong. `documentation/user-documentation/advanced-agents/workspacing.md` says `/tmp` and `/private/tmp` are readable and writable with only execution blocked, but the harness profile allows writes only to the workspace, its private temp dir, the Darwin cache dir, the harness scratch tree, home carve-outs, and device nodes, so `/tmp` writes hit the top-level deny default (`src/sandbox/profile.ts`, `src/sandbox/harness-spawn.ts`). Missing: Chromium's enterprise `URLBlocklist` policy with `file://*` as an optional third containment layer an operator can apply (Janissary does not apply it itself); `.cargo/credentials.toml` as a denied secret path; and the rule that a git identity with only one half plants no variable for the missing half (`src/git/identity.ts`). Fix the `/tmp` sentence and add these in `workspacing.md`, with the browser note also in `documentation/user-documentation/advanced-agents/harness.md`. Ground truth: `product/specs/sandbox.md`, `src/sandbox/profile.ts`, `src/sandbox/paths.ts`, `src/sandbox/browser/ports.ts`, and `src/git/identity.ts`.
-
 * scripts-tab (5/10) — 30 facts: 29 documented correctly, 0 missing, 1 wrong. `documentation/user-documentation/tab-types/scripts.md` says the scripts list cannot dock into a sidebar, but `documentation/user-documentation/getting-started/tabs.md` documents `tab dock <tab> left|right` for bundled-plugin tabs (only hosts is exempt) and `src/tab/dock.ts` with `src/tab/arrange.ts` accepts any plugin-view tab, so `tab dock scripts left` works. Correct the sentence to say the `scripts` command has no left/right form because it ignores its argument, while `tab dock`/`tab undock` can still move the list; `product/specs/scripts-tab.md` repeats the stale claim. Ground truth: `product/specs/scripts-tab.md`, `documentation/user-documentation/tab-types/scripts.md`, `documentation/user-documentation/getting-started/tabs.md`, `src/tab/dock.ts`, `src/tab/arrange.ts`, and `src/plugins/scripts/activate.ts`.
 
 * sessions-tab (3/10) — 64 facts: 56 documented correctly, 8 missing, 0 wrong. `documentation/user-documentation/tab-types/sessions.md` and `help/sessions.md` omit: the tab is titled `sessions`; the header layout holds when Sessions is the first plugin opened; the plus/minus plug glyphs mean attach/detach; the diff action is offered while a transport is reconnecting; Attach from any row of a parked session restores the whole peer over one connection; a restored harness keeps its offline mode (records without one attach online); restored shell history omits the shell's sentinel lines; and when the launching tab is gone, surviving rows carry the launching row's other verbs including Terminate, not only Detach. Extend the existing page and help notes. Ground truth: `product/specs/sessions-tab.md`, `src/plugins/sessions/activate.ts`, `src/sessions/rows.ts`, `src/sessions/attach.ts`, `src/sessions/actions.ts`, `src/remote/protocol-frames.ts`, `web/src/plugins/sessions/SessionRowActions.tsx`, and `web/src/plugins/SessionsDockedHeader.test.tsx`.
@@ -74,6 +72,8 @@
 ## declined
 
 ## resolved
+
+* sandbox — documented in documentation/user-documentation/advanced-agents/workspacing.md, documentation/user-documentation/advanced-agents/harness.md (removed 2026-12-06)
 
 * remote-server — documented in documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-06)
 
