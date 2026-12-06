@@ -4,8 +4,6 @@
 
 ## development
 
-* root-path (5/10) — Of 31 facts, 29 are correct, 1 missing, and 1 wrong: `documentation/user-documentation/getting-started/tabs.md` states the `$workspace` fallback as a tab whose shell lives on another host, whereas `src/tab/view.ts` triggers it when the clone directory is gone or a remote channel no longer knows its workspace, and ordinary remote tabs correctly show `$workspace/<name>`. Missing is the titlebar purpose of telling several project windows and the running version apart beside the existing format sentence in the same section. Rewrite the fallback sentence and add the purpose in `documentation/user-documentation/getting-started/tabs.md`, ground truth in `product/specs/root-path.md`.
-
 * sandbox (7/10) — Of 29 groups, 16 are correct, 10 missing, and 3 wrong: `documentation/user-documentation/advanced-agents/workspacing.md` blanket claims of no editing elsewhere, blocked other-project reads, and installation off limits including `node_modules` are contradicted by narrow HOME and package-tree exceptions in `src/sandbox/profile.ts`, `src/sandbox/paths.ts`, and `src/sandbox/install-reads.ts`. Missing exact inventories include write/read carve-outs, secret denies, environment scrub names such as `GNUPGHOME` and `KRB5CCNAME`, `GH_CONFIG_DIR`, keychain-refresh paths, guard redirect limits, separate browser profile with `MAC_CHROMIUM_TMPDIR`, operator-only `URLBlocklist`, and ACP private scratch. Amend Workspacing with harness, tokens, and ACP cross-links rather than a new page, ground truth in `product/specs/sandbox.md`.
 
 * scheduling (7/10) — Of 62 facts, 41 are correct, 19 missing, and 2 wrong: the system usage quoted in `documentation/user-documentation/automation/scheduling.md` omits pause and resume from `src/schedule/usage.ts`, and its missed-run paragraph wrongly includes paused entries that `src/schedule/system/boot-recovery.ts` excludes from missed recovery. The pause cluster is missing throughout the user guide, including `schedule system pause <name>` and resume syntax and errors, `Pause schedule <id>` and `Resume schedule <id>` controls, failed-save behavior, and completion offers, plus exact schedules-table headings and harness one-per-tick delivery. Fix in `documentation/user-documentation/automation/scheduling.md`, `help/schedule.md`, and `help/schedules.md`, ground truth in `product/specs/scheduling.md`.
@@ -66,6 +64,7 @@
 
 ## resolved
 
+* root-path — documented in documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 * roles — documented in documentation/user-documentation/tab-types/roles.md, documentation/user-documentation/automation/monitoring.md (removed 2026-12-06)
 * remote-server — documented in documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-06)
 * quit-confirmation — documented in documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-06)

@@ -183,9 +183,11 @@ one step further: the clone reads as `$workspace/<name>` (its own directory name
 where the raw clone path has no meaning to the local root shortcut. The same form is used by the
 [notifications](/user-documentation/tab-types/notifications) feed, where an
 [agent](/user-documentation/getting-started/agents#workspaced-agents) or shell launch announces its
-clone as `Agent "emrah" ready. ($workspace/emrah)`. Paths you type keep the forms above. Where the
-app does not know the clone's directory — a tab whose shell lives on another host — the metadata row
-drops `$workspace` and uses the ordinary shortening instead. A path inside your local project reads
+clone as `Agent "emrah" ready. ($workspace/emrah)`. Paths you type keep the forms above. A remote tab
+whose channel still knows its workspace shows `$workspace/<name>` just like a local one. The metadata
+row drops `$workspace` and uses the ordinary shortening only where the app no longer knows the
+clone's directory, either because the directory is gone or because a remote channel no longer knows
+its workspace. A path inside your local project reads
 as `$root/...`, a path under your home directory reads as `~/...`, and any other path, which
 includes most paths on another host, appears in full.
 
@@ -217,6 +219,9 @@ Only a path prefix is expanded. `$root` counts as a prefix when it is the whole 
 the middle of a path. In a remote tab, `files $root` means that tab's remote workspace and `~` means your
 home directory on that host. If the app doesn't know that home directory yet, a `~` path is refused as
 outside the remote workspace. The window titlebar reads `Janissary (<version>): <full absolute path>`.
+The version and full path tell you which project window this is among several you have open, and which
+version of the app it is running. That is why the titlebar names the root directory outright instead
+of shortening it.
 
 ## Shell output and ACP replies
 
