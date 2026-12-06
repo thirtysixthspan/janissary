@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Refresh the pull request description's stale line anchors so each claimed behavior points at the code or test that proves it.
-
-Existing Issue: Several Behavior-example and How-to-verify anchors in the description name lines that no longer hold the cited behavior, including the Unauthorized and confirmation anchors in src/mcp/file-executor.ts and the symlink anchors in src/mcp/file-target.ts and src/mcp/file-target.test.ts. Severity: 4/10
-
-Existing Risk: 4/10 - A reader following those line references lands on unrelated code, so the transcripts and verification steps cannot be checked against the implementation even though the claims themselves are true.
-
-Proposal Risk: 2/10 - Only prose references move; behavior, tests and specs stay as they are, so the correction cannot regress the feature.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "refresh the pull request description's stale line anchors". Re-read every path:line anchor in the description against the checked-out PR head and repoint the ones that no longer resolve: the file-tool Unauthorized anchor to the FILE_UNAUTHORIZED guard in src/mcp/file-executor.ts and the confirmation anchor to that module's success returns; the in-root symlink anchors to the canonicalTarget and checkRealTarget block in src/mcp/file-target.ts and to the symlink test in src/mcp/file-target.test.ts. Leave every transcript's wording, every anchor that still resolves, and all code, tests, specs and plans untouched. Verify by opening each repaired anchor at HEAD and confirming it names the assertion or code path the sentence cites.
-
-
 * Handle a harness whose authorization root no longer exists instead of throwing out of the file executor.
 
 Existing Issue: resolveFileTarget in src/mcp/file-target.ts calls canonicalPath(root) without a guard, so a harness whose workspace root has been removed makes an open or edit tool call throw instead of returning the short MCP error result the plan requires. Severity: 4/10
