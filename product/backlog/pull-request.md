@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Route remote harness file tools through the remote navigator cache so they open and save the source host's file.
-
-Existing Issue: MCP file calls from a remote harness are executed locally by createFileExecutor, which resolves paths under managers.tab.launchDir because a remote tab deliberately has no workspaceDir, so open reads a same-named local file and saves never take the remote write-back route. Severity: 9/10
-
-Existing Risk: 8/10 - A remote harness silently opens a local file and writes edits to the wrong machine, which is data misdirection on the feature's core path.
-
-Proposal Risk: 4/10 - Routing through the remote port and cache adds a transfer and identity check on a path already covered by src/remote/mcp-relay.test.ts and src/file-navigator/remote/file-cache.test.ts; a mistake there could duplicate tabs or discard drafts.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "route remote harness file tools through the remote navigator". In src/mcp/file-executor.ts, detect a remote caller from the verified identity's tab, a tab with no workspaceDir but a live remote entry, and hand the resolved target to the transfer path in src/file-navigator/manager/files.ts (openNavigatorFile) instead of managers.openFile.openResolved, carrying the source-side size refusal and the calling identity. Keep the local path unchanged for local harnesses. Ensure the materialized record in src/file-navigator/remote/file-cache.ts carries authorizedRoot and sourceId so saveFile in src/editor/save.ts writes back to the source host, and reuse an existing editor via findOpenEditor in src/tab/open-editor-tab.ts without rematerializing. Add a test in src/remote/mcp-relay.test.ts with a remote harness tab that has no workspaceDir, asserting the read goes through the remote port and the saved bytes reach the source host rather than the local project directory. Existing local open, dedupe and line-placement tests must keep passing untouched.
-
-
 * Restore a harness's scoped bearer when its session is reattached.
 
 Existing Issue: launchDecision in src/harness/tab-spawn.ts mints a scope only for fresh local launches, so a resumed harness keeps its scoped token in the environment while a fresh McpManager and far-side FarSideMcp hold no registered value and refuse its calls. Severity: 7/10

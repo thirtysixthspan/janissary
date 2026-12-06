@@ -1,19 +1,28 @@
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
-import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
+import { createFileExecutor, FILE_CANCELLED, FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
+import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { deliverNotification } from '../notifications/deliver.js';
+import { NotificationQueue } from '../notifications/queue.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
+import { TabManager } from '../tab/manager.js';
 import type { Tab } from '../tab/types.js';
+import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
+import { initRemoteFileCache, remoteFileFor } from '../file-navigator/remote/file-cache.js';
+import { saveFile } from '../editor/save.js';
+import { EDITOR_MAX_BYTES } from '../openers/editor.js';
+import { OpenFileManager } from '../open/file-manager.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RemoteChannel } from './channel/index.js';
 import type { ChannelTransport } from './channel/types.js';
 import { createMcpRelay } from './mcp-relay.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
+vi.mock('../mcp/remote-file-port.js', () => ({ remoteFileToolPort: vi.fn() }));
 
 function fixture() {
   const tabs = [
@@ -64,7 +73,50 @@ const fileCall = (
   ...(fileTool && { fileTool: true as const }),
 });
 
-beforeEach(() => { vi.mocked(deliverNotification).mockClear(); });
+beforeEach(() => {
+  vi.mocked(deliverNotification).mockClear();
+  vi.mocked(remoteFileToolPort).mockReset();
+});
+
+function remoteFileFixture(size?: number) {
+  const projectDir = mkdtempSync(path.join(tmpdir(), 'relay-remote-file-'));
+  initRemoteFileCache(projectDir);
+  writeFileSync(path.join(projectDir, 'notes.md'), 'local bytes');
+  const managers = {} as Managers;
+  managers.notifications = new NotificationQueue();
+  managers.tab = new TabManager(managers, projectDir);
+  managers.editorWatch = { watch: vi.fn(), markSaved: vi.fn() } as unknown as Managers['editorWatch'];
+  managers.openFile = new OpenFileManager(managers);
+  managers.tab.tabs.push({
+    label: 'asker', view: 'harness', group: 1, groupColor: '#fff', log: [],
+    harness: { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' },
+    remote: { address: 'devbox', host: 'devbox' },
+  } as unknown as Tab);
+  managers.remote = {
+    entryOf: vi.fn(() => ({
+      address: { destination: 'devbox' }, workspaceDir: '/remote/ws', workspaceLabel: 'claude',
+      closed: false,
+    })),
+  } as unknown as Managers['remote'];
+  let remoteContent = 'remote bytes';
+  const readFile = vi.fn(async () => Buffer.from(remoteContent));
+  const statRows = vi.fn(async () => ({
+    'notes.md': { size: size ?? Buffer.byteLength(remoteContent) },
+  }));
+  const writeFile = vi.fn(async (_root: string, _relPath: string, content: Uint8Array) => {
+    remoteContent = Buffer.from(content).toString('utf8');
+    return { ok: true };
+  });
+  const port = { readFile, statRows, writeFile } as unknown as FileSystemPort;
+  vi.mocked(remoteFileToolPort).mockReturnValue({
+    port, root: '/remote/ws', owner: {
+      destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude',
+    },
+  } as unknown as ReturnType<typeof remoteFileToolPort>);
+  const send = vi.fn();
+  const relay = createMcpRelay(managers, send);
+  return { managers, relay, send, readFile, writeFile, projectDir, remoteContent: () => remoteContent };
+}
 
 describe('createMcpRelay', () => {
   it('attaches a re-sent call to the in-flight question instead of registering a second', () => {
@@ -528,6 +580,126 @@ describe('createMcpRelay', () => {
       const text = label === 'malformed arguments' ? 'path must be a non-empty string.' : FILE_UNAUTHORIZED;
       expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'mcp-result', call: 'file-refused', text, isError: true });
       expect(openResolved).not.toHaveBeenCalled();
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('reads a remote harness file through the port and saves edits back to the source host', async () => {
+    const { managers, relay, send, readFile, writeFile, projectDir, remoteContent } = remoteFileFixture();
+    try {
+      relay.handle(fileCall('remote-open', OPEN_TOOL, { path: 'notes.md' }));
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-open', text: 'Opened notes.md in Janissary.', isError: false,
+      }));
+
+      expect(readFile).toHaveBeenCalledWith('/remote/ws', 'notes.md');
+      const editor = managers.tab.tabs.find((tab) => tab.editor?.name === 'notes.md');
+      expect(editor).toBeDefined();
+      expect(editor!.group).toBe(1);
+      expect(editor!.editor).toMatchObject({ authorizedRoot: '/remote/ws', sourceId: 'asker' });
+      expect(remoteFileFor(editor!.editor.path)).toMatchObject({
+        root: '/remote/ws', relPath: 'notes.md', authorizedRoot: '/remote/ws', sourceId: 'asker',
+      });
+      expect(readFileSync(editor!.editor.path, 'utf8')).toBe('remote bytes');
+      expect(readFileSync(path.join(projectDir, 'notes.md'), 'utf8')).toBe('local bytes');
+
+      await saveFile(managers, editor!.editor.url, 'edited on the remote host');
+
+      expect(writeFile).toHaveBeenCalledWith(
+        '/remote/ws', 'notes.md', Buffer.from('edited on the remote host'),
+        undefined, undefined, { authorizedRoot: '/remote/ws', sourceId: 'asker' },
+      );
+      expect(remoteContent()).toBe('edited on the remote host');
+      expect(readFileSync(path.join(projectDir, 'notes.md'), 'utf8')).toBe('local bytes');
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('focuses the same remote editor for a repeated call and moves the requested line', async () => {
+    const { managers, relay, send, readFile, projectDir } = remoteFileFixture();
+    try {
+      relay.handle(fileCall('remote-open', OPEN_TOOL, { path: 'notes.md' }));
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      const editor = managers.tab.tabs.find((tab) => tab.editor?.name === 'notes.md')!;
+      editor.editorDraft = { content: 'unsaved', updatedAt: Date.now() };
+      send.mockClear();
+
+      relay.handle(fileCall('remote-edit', EDIT_TOOL, { path: 'notes.md', line: 2 }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-edit', text: 'Opened notes.md in Janissary.', isError: false,
+      }));
+      expect(readFile).toHaveBeenCalledTimes(1);
+      expect(managers.tab.tabs.filter((tab) => tab.editor?.name === 'notes.md')).toHaveLength(1);
+      expect(editor.editor).toMatchObject({ line: 2, lineRequest: 1 });
+      expect(editor.editorDraft?.content).toBe('unsaved');
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['an escaping path', { path: '../outside.md' }, 'Outside the workspace'],
+    ['a secret path', { path: '.env' }, 'Secret file'],
+  ])('refuses %s before reading the remote file', async (_label, args, text) => {
+    const { relay, send, readFile, projectDir } = remoteFileFixture();
+    try {
+      relay.handle(fileCall('remote-refused', OPEN_TOOL, args));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-refused', text, isError: true,
+      });
+      expect(readFile).not.toHaveBeenCalled();
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns the source size refusal before transferring a remote body', async () => {
+    const { relay, send, readFile, projectDir } = remoteFileFixture(EDITOR_MAX_BYTES + 1);
+    try {
+      relay.handle(fileCall('remote-large', OPEN_TOOL, { path: 'notes.md' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(send.mock.calls[0][0].text).toContain('limit 16 MB');
+      expect(send.mock.calls[0][0].isError).toBe(true);
+      expect(readFile).not.toHaveBeenCalled();
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('stops an already-aborted remote call before a transfer', async () => {
+    const { managers, readFile, projectDir } = remoteFileFixture();
+    try {
+      const controller = new AbortController();
+      controller.abort();
+
+      const result = await createFileExecutor(managers)(
+        OPEN_TOOL, { path: 'notes.md' }, controller.signal, { sourceId: 'asker' },
+      );
+
+      expect(result).toEqual({ text: FILE_CANCELLED, isError: true });
+      expect(readFile).not.toHaveBeenCalled();
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('opens no editor when the remote workspace is unavailable', async () => {
+    const { managers, relay, send, projectDir } = remoteFileFixture();
+    try {
+      vi.mocked(remoteFileToolPort).mockReturnValue(undefined);
+      relay.handle(fileCall('remote-unavailable', OPEN_TOOL, { path: 'notes.md' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'remote-unavailable', text: 'Remote connection unavailable.', isError: true,
+      });
+      expect(managers.tab.tabs.some((tab) => tab.editor?.name === 'notes.md')).toBe(false);
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }

@@ -5,7 +5,9 @@ import type * as NodeFsPromises from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
-import { classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget } from './file-target.js';
+import {
+  classifyTextFile, classifyTextFileAsync, harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget,
+} from './file-target.js';
 
 const reads = vi.hoisted(() => [] as string[]);
 const asyncReads = vi.hoisted(() => [] as string[]);
@@ -54,6 +56,23 @@ describe('harnessFileRoot', () => {
 
   it('falls back to the project root for an empty workspaceDir', () => {
     expect(harnessFileRoot({ workspaceDir: '' }, '/project')).toBe('/project');
+  });
+});
+
+describe('resolveRemoteFileTarget', () => {
+  it('normalizes a relative target and an in-root absolute target to the same remote relative path', () => {
+    expect(resolveRemoteFileTarget('/remote/ws', 'src/notes.md')).toEqual({ ok: true, relative: 'src/notes.md' });
+    expect(resolveRemoteFileTarget('/remote/ws', '/remote/ws/src/notes.md')).toEqual({ ok: true, relative: 'src/notes.md' });
+  });
+
+  it.each([
+    ['../outside.md', 'Outside the workspace'],
+    [path.join('/remote', 'outside.md'), 'Outside the workspace'],
+    ['.env', 'Secret file'],
+    ['.git/config', 'Protected file'],
+    ['.janissary/state.json', 'Protected file'],
+  ])('refuses %s without touching this machine', (requested, reason) => {
+    expect(resolveRemoteFileTarget('/remote/ws', requested)).toEqual({ ok: false, reason });
   });
 });
 

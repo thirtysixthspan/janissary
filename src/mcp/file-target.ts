@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { canonicalPath } from '../file-read/canonical.js';
-import { checkProtectedPath, checkRealTarget, createRequestedTargetCheck, type FilePolicyFailure } from '../file-read/policy.js';
+import {
+  checkProtectedPath, checkRealTarget, createRequestedTargetCheck, isSecretPath, type FilePolicyFailure,
+} from '../file-read/policy.js';
 import { readBoundedEditorFile, readBoundedEditorFileAsync } from '../file-write/bounded-read.js';
 import { EDITOR_MAX_BYTES, editorSizeRefusal } from '../openers/editor.js';
 
@@ -15,6 +17,24 @@ const OUTSIDE = 'Outside the workspace';
 
 export function harnessFileRoot(launch: HarnessLaunch, projectDir: string): string {
   return launch.workspaceDir || projectDir;
+}
+
+export type RemoteFileTarget =
+  | { ok: true; relative: string }
+  | { ok: false; reason: string };
+
+// A remote root does not exist on this machine, so neither realpath nor existsSync can judge its
+// paths. Normalize into the root and apply only the lexical rules the source host's own validators
+// agree on; the port applies the remaining checks where the file actually lives.
+export function resolveRemoteFileTarget(root: string, requested: string): RemoteFileTarget {
+  const relative = path.isAbsolute(requested) ? path.relative(root, requested) : requested;
+  if (relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
+    return { ok: false, reason: OUTSIDE };
+  }
+  if (isSecretPath(relative)) return { ok: false, reason: 'Secret file' };
+  const protectedRefusal = checkProtectedPath(relative);
+  if (protectedRefusal !== undefined) return { ok: false, reason: protectedRefusal };
+  return { ok: true, relative };
 }
 
 function requestedRelative(root: string, requested: string): { relative: string } | { reason: FilePolicyFailure } {

@@ -7,18 +7,31 @@ import { materializeRemoteFile, remoteCacheFilePath } from '../remote/file-cache
 import { editorSizeRefusal } from '../../openers/editor.js';
 import { findOpenEditor } from '../../tab/open-editor-tab.js';
 import { remoteCacheOwner } from '../../remote/attach.js';
+import { ENDED_REASON } from '../remote/port-requests.js';
 import type { FilesTabState } from '../state.js';
+
+export type NavigatorFileOptions = {
+  // The source-host root and calling identity a file-tool editor carries into later saves.
+  authorization?: { authorizedRoot: string; sourceId: string };
+  line?: number;
+  // A caller that must answer with the refusal instead of notifying a tab takes it here.
+  note?: (text: string) => void;
+  // A caller with its own open context supplies it; navigator rows keep the ordinary gesture.
+  open?: (file: string) => void;
+};
 
 // The size comes from the source host, so the ceiling can refuse before a body crosses the channel.
 // A host that cannot stat reports no size and leaves the check to the source-side read.
 async function readAcceptedRemoteFile(
   managers: Managers, filesystem: FilesTabState['filesystem'], root: string, relPath: string, label: string,
+  note?: (text: string) => void,
 ): Promise<Uint8Array | undefined> {
   const rows = await filesystem.statRows(root, [relPath]);
   const size = rows[relPath]?.size;
   const refusal = size === undefined ? undefined : editorSizeRefusal(path.basename(relPath), size);
   if (refusal !== undefined) {
-    notify(managers, 'file-operation', label, refusal);
+    if (note) note(refusal);
+    else notify(managers, 'file-operation', label, refusal);
     return undefined;
   }
   return await filesystem.readFile(root, relPath);
@@ -26,7 +39,7 @@ async function readAcceptedRemoteFile(
 
 export function openNavigatorFile(
   managers: Managers, state: FilesTabState, label: string, relPath: string,
-  command: FileOpenerChoice['command'],
+  command: FileOpenerChoice['command'], options: NavigatorFileOptions = {},
 ): MaybePromise<void> {
   const { remote, root, filesystem } = state;
   if (!remote) {
@@ -45,18 +58,27 @@ export function openNavigatorFile(
   const existing = candidate !== undefined && !candidate.editor.newFile ? candidate : undefined;
   if (existing) {
     // No new reference is registered, so the dedupe branch must not release the one the editor
-    // already holds; its URL is what later saves resolve through.
-    if (!entry.closed) managers.tab.openEditorTab({ ...existing.editor, url: '' });
+    // already holds; its URL is what later saves resolve through. A line-less call clears the old
+    // one so a focus does not move the cursor again.
+    if (entry.closed) options.note?.(ENDED_REASON);
+    else managers.tab.openEditorTab({
+      ...existing.editor, ...options.authorization, url: '', line: options.line,
+    });
     return;
   }
-  return mapMaybe(readAcceptedRemoteFile(managers, filesystem, root, relPath, label), (content) => {
-    if (content === undefined || entry.closed) return;
-    const file = materializeRemoteFile(
-      owner, relPath, content,
-      { filesystem, root, relPath, label },
-    );
-    openMaterialized(managers, label, file, command);
-  });
+  return mapMaybe(
+    readAcceptedRemoteFile(managers, filesystem, root, relPath, label, options.note),
+    (content) => {
+      if (entry.closed) { options.note?.(ENDED_REASON); return; }
+      if (content === undefined) return;
+      const file = materializeRemoteFile(
+        owner, relPath, content,
+        { filesystem, root, relPath, label, ...options.authorization },
+      );
+      if (options.open) options.open(file);
+      else openMaterialized(managers, label, file, command);
+    },
+  );
 }
 
 export function createNavigatorFile(

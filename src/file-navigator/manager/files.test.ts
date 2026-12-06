@@ -3,7 +3,8 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createNavigatorDirectory, createNavigatorFile, openNavigatorFile } from './files.js';
-import { initRemoteFileCache, remoteFileFor } from '../remote/file-cache.js';
+import { initRemoteFileCache, remoteCacheFilePath, remoteFileFor } from '../remote/file-cache.js';
+import { ENDED_REASON } from '../remote/port-requests.js';
 import { NOTIFICATIONS_LABEL } from '../../notifications/tab.js';
 import { NotificationQueue } from '../../notifications/queue.js';
 import type { FilesTabState } from '../state.js';
@@ -36,13 +37,14 @@ function makeManagers() {
   const entryOf = vi.fn(() => ({
     address: { destination: 'alice@devbox' }, workspaceDir: '/remote/ws', workspaceLabel: 'creator',
   }));
+  const openEditorTab = vi.fn(() => 'editor-1');
   const managers = {
-    tab: { tabs, cur: () => active, byLabel: () => active, append },
+    tab: { tabs, cur: () => active, byLabel: () => active, append, openEditorTab },
     openFile: { edit, editAsText, run },
     remote: { workspaceLabelOf, entryOf },
     notifications: new NotificationQueue(),
   } as unknown as Managers;
-  return { managers, edit, editAsText, run, append, workspaceLabelOf, entryOf, editor };
+  return { managers, edit, editAsText, run, append, openEditorTab, workspaceLabelOf, entryOf, editor };
 }
 
 function stateFor(filesystem: Partial<FileSystemPort>, ownerLabel?: string): FilesTabState {
@@ -118,6 +120,55 @@ describe('openNavigatorFile', () => {
     const file = harness.edit.mock.calls[0][1];
     expect(file).toMatch(/remote-files\/[a-f0-9]{64}\/[a-f0-9]{64}\/a\.ts$/);
     expect(harness.entryOf).toHaveBeenCalledWith('joined');
+  });
+
+  it('puts the caller authorization on the materialized record', async () => {
+    initRemoteFileCache(project());
+    const { managers, edit } = makeManagers();
+    await openNavigatorFile(managers, remoteState({ readFile: readFile() }, 'joined'), 'files', 'a.ts', 'edit', {
+      authorization: { authorizedRoot: '/remote/ws', sourceId: 'asker' },
+      open: (file) => { managers.openFile.edit('edit', file, 'asker'); },
+    });
+
+    expect(remoteFileFor(edit.mock.calls[0][1])).toMatchObject({
+      authorizedRoot: '/remote/ws', sourceId: 'asker',
+    });
+  });
+
+  it('stamps authorization on a reused editor without a second transfer', async () => {
+    initRemoteFileCache(project());
+    const { managers, editor, openEditorTab } = makeManagers();
+    const readFile = vi.fn();
+    const file = remoteCacheFilePath(
+      { destination: 'alice@devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' },
+      '/remote/ws', 'a.ts',
+    )!;
+    editor.editor.path = file;
+    await openNavigatorFile(managers, remoteState({ readFile }, 'joined'), 'files', 'a.ts', 'edit', {
+      authorization: { authorizedRoot: '/remote/ws', sourceId: 'asker' },
+      line: 2,
+    });
+
+    expect(readFile).not.toHaveBeenCalled();
+    expect(openEditorTab).toHaveBeenCalledWith(expect.objectContaining({
+      path: file, url: '', line: 2, authorizedRoot: '/remote/ws', sourceId: 'asker',
+    }));
+  });
+
+  it('reports a closed entry through the refusal callback and transfers nothing', async () => {
+    initRemoteFileCache(project());
+    const { managers, entryOf } = makeManagers();
+    const readFile = vi.fn();
+    const note = vi.fn();
+    vi.mocked(entryOf).mockReturnValue({
+      address: { destination: 'alice@devbox' }, workspaceDir: '/remote/ws', workspaceLabel: 'creator',
+      closed: true,
+    } as never);
+
+    await openNavigatorFile(managers, remoteState({ readFile }, 'joined'), 'files', 'a.ts', 'edit', { note });
+
+    expect(note).toHaveBeenCalledWith(ENDED_REASON);
+    expect(managers.openFile.edit).not.toHaveBeenCalled();
   });
 });
 
