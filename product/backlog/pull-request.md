@@ -2,28 +2,6 @@
 
 # pull-request
 
-* Settle a non-terminal run when its child tab closes instead of stranding it as running and un-completable.
-
-Existing Issue: RunRegistry.closeChildTab deletes a record's childLabel and childProcessId without checking terminalStatus, so a run that is still provisioning, running, or waiting loses the child identity that settleRun requires for a completed settlement while nothing in the registry settles it. Severity: 5/10
-
-Existing Risk: 5/10 - A child tab that closes while its run is live leaves a permanently running entry in the caller's list, silently refuses any completion the child had already queued, and gives the caller no signal that the run is dead until its session ends.
-
-Proposal Risk: 2/10 - The record becomes terminal at tab close, but the registry chooses the reason and timestamp rather than the caller, so a caller wanting a more specific outcome loses that choice.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "settle a non-terminal run when its child tab closes". RunRegistry.closeChildTab in src/harness/delegation/run-registry.ts deletes childLabel and childProcessId from whatever record it finds, without checking terminalStatus. Give it a now argument and, when the record is not terminal, settle it through settleRun from src/harness/delegation/run-settlement.ts as cancelled with reason "Child tab closed." before clearing the child identity; keep today's behaviour for a terminal record so the retained snapshot stays readable. Extend the closeChildTab cases in src/harness/delegation/run.test.ts: the existing terminal-retention test must keep passing unchanged, and add a test that closes a running record and asserts it is cancelled with that reason, with a later completed settlement from the old child identity returning false.
-
-
-* Clear a pending clarification when a run transitions away from waiting for input.
-
-Existing Issue: transitionRun in src/harness/delegation/run-settlement.ts clears reason and resumeAt when they are absent but never clears pendingClarification, so a record moved from waiting_for_input back to running keeps a stale question that only settleRun or an explicit setRunClarification(record, undefined, ...) removes. Severity: 3/10
-
-Existing Risk: 3/10 - A surface that projects the pending clarification for the answer action shows a question that is already answered, and the caller can be asked to answer it twice.
-
-Proposal Risk: 1/10 - Clearing on every transition out of waiting_for_input also drops a clarification a caller intended to keep across a status change, though no current path does that.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "clear a stale pending clarification on transition". In src/harness/delegation/run-settlement.ts, delete record.pendingClarification in transitionRun whenever the transition sets a status other than waiting_for_input, matching settleRun's cleanup, and keep setRunClarification as the explicit way to set or replace one. Add a case to src/harness/delegation/run.test.ts that sets a clarification, transitions back to running, and asserts it is gone; the existing settle test that clears it must keep passing.
-
-
 * Protect a run record's identity fields from mutation so the registry's key and ownership checks cannot drift.
 
 Existing Issue: RunRecord in src/harness/delegation/run-record.ts declares runId and caller mutable, and RunRegistry.publish and get hand out the same object stored in the map, so any holder can reassign the identity the registry uses as its map key and ownership filter. Severity: 3/10
