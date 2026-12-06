@@ -8,7 +8,7 @@ The command bar accepts the shortcuts below while a shell tab is active. Window 
 
 | Key | Action |
 |---|---|
-| `Return` | Execute the input line |
+| `Return` / `Ctrl+Enter` | Execute the input line |
 | `Ctrl+C` | No window action. In a shell command bar, interrupt zsh or copy selected command text; in a focused shell, harness, or SSH terminal, send it to the program |
 | `←` | Move the input cursor left |
 | `→` | Move the input cursor right |

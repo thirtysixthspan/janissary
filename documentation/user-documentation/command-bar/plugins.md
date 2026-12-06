@@ -28,7 +28,7 @@ schedules 1.0.0 api=3 state=declared
 scripts 1.0.0 api=3 state=declared
 search 1.0.0 api=3 state=declared
 sessions 1.0.0 api=3 state=declared
-shell 1.0.0 api=3 state=declared
+shell 1.0.0 api=3 state=active activation=<n>ms
 sql 1.0.0 api=3 state=declared
 video 1.0.0 api=3 state=declared
 ```
@@ -48,10 +48,10 @@ Plugin tabs are live views. They aren't restored, except for remote shell tabs, 
 | State | Meaning |
 |---|---|
 | `declared` | Known about, never started. Nothing of it has been loaded. |
-| `active` | Started, because you used one of its routes. `activation=<n>ms` reports how long that took. |
+| `active` | Started, because you used one of its routes or startup opened the launch `janus` tab with it. `activation=<n>ms` reports how long that took. |
 | `disabled` | It broke, or its claim on a file type or command was refused. `reason=` says why. |
 
-A plugin starts the first time you use it and not before, so a plugin you never reach costs nothing. States last as long as the app is running; restart and everything goes back to `declared`.
+States last as long as the app is running. Restart the app and most plugins go back to `declared`; you start each one again the first time you use it, so a plugin you never reach costs nothing. `shell` is the exception. Startup opens the launch `janus` tab with it, so it is already `active` when you run `plugins`, and it is `active` again after a restart for the same reason.
 
 ## When a plugin breaks
 
