@@ -71,7 +71,7 @@ as — JSON, XML and Markdown included — and whichever route opened that edito
 the editor declares for `open`. A target that has since become invalid text or outgrown the editor's
 size limit is refused with an HTTP error instead of being streamed as a document, while a target
 that has disappeared answers not found. The size decision is made before the body is read, so an
-oversized reference is refused without stalling the server or the other tabs it serves. References
+oversized reference is refused without stalling the server or the other tabs it serves. The editor's ceiling is 16 MiB, quoted in refusals as `limit 16 MB`; its text rule accepts bytes that decode as strict UTF-8 with no NUL bytes, so an empty file and an extensionless file both qualify while binary content does not. References
 to binary types such as video and images keep their byte-range serving.
 
 A request the server cannot make sense of — a path that is not a valid URL, or a reference with a

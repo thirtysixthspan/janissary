@@ -10,10 +10,13 @@ Bring the behavior specs, the MCP help page and the harness startup instructions
 
 ## Requirements
 
-1. `product/specs/mcp-server.md` describes the `open` and `edit` tools, their literal `path` and optional `line`, the exact success text `Opened <name> in Janissary.`, the `Unauthorized` shared-bearer refusal, the scoped-bearer identity, malformed-call input validation and the updated `mcp` status tool list.
+1. `product/specs/mcp-server.md` describes the `open` and `edit` tools, their literal `path` and optional `line`, the exact success text `Opened <name> in Janissary.`, the `Unauthorized` shared-bearer refusal, the scoped-bearer identity, malformed-call input validation, the relayed file tools and the updated `mcp` status tool list.
 2. `product/specs/open.md` and `product/specs/editor-tab.md` describe the 16 MiB editor ceiling, a missing target opened clean and created on first save, the atomic first-save conflict prompt, and the text classification rule including empty and extensionless files.
-3. `product/specs/remote-server.md` describes the relayed file tools with verified launch identity, the full-file cache transfer bounded at 16 MiB, save back to the source host with write-back ending on close, and protocol version 51.
+3. `product/specs/remote-server.md` describes the relayed file tools with verified launch identity, the full-file cache transfer bounded at 16 MiB, save back to the source host with write-back ending on close, protocol version 52, and the version-51 peer refusal.
 4. `help/mcp.md` shows the status tool list in registry order, and `MCP_INSTRUCTIONS` in `src/mcp/instructions.ts` names both file tools alongside the existing three; the browser keeps its existing dirty-buffer behavior.
+5. Folded full-review finding: `MCP_INSTRUCTIONS` names `open` and `edit` with their literal `path` and optional 1-based `line`, keeping `WEB_STARTUP_SENTENCE` as the shared last line.
+6. Folded full-review finding: the `question` tool section keeps "any authenticated caller may name any tab" while distinguishing the server-wide token from scoped bearers carrying launch identity, replacing "the token is not bound to a tab".
+7. Folded full-review finding: `help/mcp.md` describes what `MCP_INSTRUCTIONS` actually says after the update.
 
 ## Design decisions
 
@@ -33,7 +36,7 @@ Bring the behavior specs, the MCP help page and the harness startup instructions
 2. `product/specs/mcp-server.md:65` shows the `mcp` status output with `tools: question, memory, web`.
 3. `help/mcp.md:11` shows the same status line and line 21 names the three tools.
 4. `src/mcp/instructions.ts:5` defines `MCP_INSTRUCTIONS` as an array joined into the startup instructions.
-5. `src/remote/protocol.ts:287` is updated to version 51 by `expose-the-existing-open-and-edit-commands-over-mcp-13-remote-relay-and-identity.md`.
+5. `src/remote/protocol.ts:293` is updated to version 52 by `expose-the-existing-open-and-edit-commands-over-mcp-13-remote-relay-and-identity.md`, with a version-51 peer refused at the handshake.
 
 ## Existing functionality
 
@@ -46,9 +49,9 @@ Bring the behavior specs, the MCP help page and the harness startup instructions
 
 ## Implementation steps
 
-1. Extend `product/specs/mcp-server.md` with the two tools, their fields, exact results and refusals, the scoped-bearer rule and the new status tool list. Build and verify with `$janissary/scripts/run.mjs check-diff`.
-2. Extend `product/specs/open.md`, `product/specs/editor-tab.md` and `product/specs/remote-server.md` with the editor ceiling, missing-target first save and conflict prompt, text rule, remote transfer, save-back and close behavior, and version 51. Build and verify with `$janissary/scripts/run.mjs check-diff`.
-3. Update `help/mcp.md` so its status block reads `tools: question, memory, web, open, edit`, matching `TOOLS` order, and add both names to `MCP_INSTRUCTIONS` in `src/mcp/instructions.ts` beside the existing startup guidance. Build and verify with `$janissary/scripts/run.mjs check-diff`.
+1. Extend `product/specs/mcp-server.md` with the two tools, their fields, exact results and refusals, the scoped-bearer rule, the relayed file tools and the new status tool list; rewrite the question tool's "token is not bound to a tab" clause so any authenticated caller may still name any tab while the server-wide token is distinguished from scoped bearers carrying launch identity. Build and verify with `$janissary/scripts/run.mjs check-diff`.
+2. Extend `product/specs/open.md`, `product/specs/editor-tab.md` and `product/specs/remote-server.md` with the editor ceiling, missing-target first save and conflict prompt, text rule, remote transfer, save-back and close behavior, and version 52 with the version-51 peer refusal. Build and verify with `$janissary/scripts/run.mjs check-diff`.
+3. Keep `help/mcp.md`'s status block at `tools: question, memory, web, open, edit` in `TOOLS` order and describe the startup instructions accurately; add `open` and `edit` to `MCP_INSTRUCTIONS` in `src/mcp/instructions.ts` with their literal path and optional 1-based line, keeping `WEB_STARTUP_SENTENCE` as the shared last line. Build and verify with `$janissary/scripts/run.mjs check-diff`.
 4. Read each edited document beside the code it describes and confirm the quoted strings match exactly; run the dirty-buffer test named in Preserved behavior 1. Build and verify with `$janissary/scripts/run.mjs check-diff`.
 
 ## UI design
@@ -69,4 +72,4 @@ Bring the behavior specs, the MCP help page and the harness startup instructions
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff`. Read the five named specs and help page and confirm the status block reads `tools: question, memory, web, open, edit` in the same order as `TOOLS`, the ceiling reads 16 MiB, and the refusal strings are `Unauthorized`, `The remote connection ended.` and `limit 16 MB`. Confirm `MCP_INSTRUCTIONS` names both new tools, then open a remote editor, change it externally and confirm the dirty buffer is not replaced.
+Run `$janissary/scripts/run.mjs check-diff`. Read the five named specs and help page and confirm the status block reads `tools: question, memory, web, open, edit` in the same order as `TOOLS`, the ceiling reads 16 MiB with the `limit 16 MB` refusal, the remote protocol reads version 52 with a version-51 peer refused at the handshake, and the refusal strings are `Unauthorized` and `The remote connection ended.`. Confirm `MCP_INSTRUCTIONS` names both new tools with their literal path and optional 1-based line while keeping the web sentence last, that the question-tool section keeps "any authenticated caller may name any tab", and that `help/mcp.md` describes the instructions. Then open a remote editor, change it externally and confirm the dirty buffer is not replaced.

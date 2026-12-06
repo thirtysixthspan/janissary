@@ -24,7 +24,7 @@ where it was.
 
 Unlike a shell tab, an editor tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a live, in-memory view — like markdown tabs and image
-tabs, it is not saved and is not restored.
+tabs, it is not saved and is not restored. When the target already exists it must be a regular file within the editor's 16 MiB ceiling, quoted in refusals as `limit 16 MB`, and its bytes must decode as strict UTF-8 with no NUL bytes; an empty file and an extensionless file both count as text, while binary content is refused.
 
 The file-content reference used by an editor is valid only while that editor owns the current file.
 Opening an already-open file does not leave an additional reference behind, changing the editor's
