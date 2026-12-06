@@ -4,8 +4,6 @@
 
 ## development
 
-* roles (7/10) — Of 103 propositions, 61 are correct, 40 missing, and 2 wrong: `documentation/user-documentation/tab-types/roles.md` says tell starts with every native command except `tab` instead of thirty-four of thirty-six excluding `memory export` per `help/tell.md` and `src/plugins/roles/default-roles.ts`, and `documentation/user-documentation/automation/monitoring.md` wrongly requires a persona role to exist in the roles file instead of built-in-or-file resolution in `src/acp/ask-role.ts`. Missing include singleton open-or-focus, no file extensions claimed, never docked, `roles list` reload and order facts, seven default descriptions verbatim, picker search rules, editing safeguards, and any-role resolution wholesale-replacement consequences. Fix in `documentation/user-documentation/tab-types/roles.md` and `documentation/user-documentation/automation/monitoring.md`.
-
 * root-path (5/10) — Of 31 facts, 29 are correct, 1 missing, and 1 wrong: `documentation/user-documentation/getting-started/tabs.md` states the `$workspace` fallback as a tab whose shell lives on another host, whereas `src/tab/view.ts` triggers it when the clone directory is gone or a remote channel no longer knows its workspace, and ordinary remote tabs correctly show `$workspace/<name>`. Missing is the titlebar purpose of telling several project windows and the running version apart beside the existing format sentence in the same section. Rewrite the fallback sentence and add the purpose in `documentation/user-documentation/getting-started/tabs.md`, ground truth in `product/specs/root-path.md`.
 
 * sandbox (7/10) — Of 29 groups, 16 are correct, 10 missing, and 3 wrong: `documentation/user-documentation/advanced-agents/workspacing.md` blanket claims of no editing elsewhere, blocked other-project reads, and installation off limits including `node_modules` are contradicted by narrow HOME and package-tree exceptions in `src/sandbox/profile.ts`, `src/sandbox/paths.ts`, and `src/sandbox/install-reads.ts`. Missing exact inventories include write/read carve-outs, secret denies, environment scrub names such as `GNUPGHOME` and `KRB5CCNAME`, `GH_CONFIG_DIR`, keychain-refresh paths, guard redirect limits, separate browser profile with `MAC_CHROMIUM_TMPDIR`, operator-only `URLBlocklist`, and ACP private scratch. Amend Workspacing with harness, tokens, and ACP cross-links rather than a new page, ground truth in `product/specs/sandbox.md`.
@@ -68,6 +66,7 @@
 
 ## resolved
 
+* roles — documented in documentation/user-documentation/tab-types/roles.md, documentation/user-documentation/automation/monitoring.md (removed 2026-12-06)
 * remote-server — documented in documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-06)
 * quit-confirmation — documented in documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-06)
 * quick-open — documented in documentation/user-documentation/command-bar/quick-open.md (removed 2026-12-06)

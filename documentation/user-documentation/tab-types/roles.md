@@ -6,6 +6,8 @@ Name what kind of work you are about to do once, and keep the model choices and 
 roles
 ```
 
+Run `roles` to open the roles tab, or to return to the one you already have open. It opens in the center strip and is never docked. It opens on no file and claims no file types, so this command is the only way to reach it.
+
 ## Set up your roles
 
 <img class="agent-float" src="/agents/dogan-south-west.png" alt="" />
@@ -14,11 +16,22 @@ The tab opens with your role cards and the line above them names the file you ar
 
 A role has a name, a description, an ordered list of model choices, and native commands it makes available to `ask` or `tell` prompts. The description is plain text: write what the role is for, so you or an agent can tell `planning` from `research` at a glance. The `ask` and `tell` commands use their matching role; the `subagent` command reads a named role's ordered model choices and native grants, so any role with enabled model choices can be launched by name. Selecting, editing, or reordering a card launches no harness on its own.
 
-If neither your project nor your home folder has a `roles.json` file, opening the tab creates eight roles for you: **planning**, **research**, **code review**, **implementation**, **documentation**, **ask**, **tell**, and **user-interface**. Ask and tell start with the same three model choices. Ask can read a file from the workspace, find workspace files by path, find text inside workspace files, list a folder with `file list`, describe a path with `file stat`, check whether a path exists with `file exists`, read the first or last lines of a file with `file head` and `file tail`, list and query databases, browse to a page and read its content, search the web, read a web page, and ask or approve a question, and can print the roles with `roles list`. Tell starts with those commands plus database create/delete, browser eval, writing and editing workspace files, applying a patch that changes several files at once, and `subagent`. The built-in tell default carries the launch command, so tell can start another agent using a named role's model choices and native grants. The built-in tell role grants thirty-four of the thirty-six native commands, leaving out `tab` and `memory export`. User-interface starts with the same three model choices and grants only `tab`, which lets an agent arrange tabs. A saved tell role does not gain `subagent` automatically: you need to grant it explicitly. **Research**, **code review**, **implementation**, and **documentation** start with no model choices, so give them enabled entries before you use them; their descriptions are guidance for you, not instructions the app runs. Planning and Research grant `roles list`; code review, implementation, and documentation start without command grants. Planning comes with two model choices, and the rest start without any. If either file already exists, the tab uses it instead and does not add the defaults; an existing roles file is not changed, so a saved tell keeps the grants it lists. A file holding just `{}` counts as a file: it means you chose zero roles, so the tab shows none.
+If neither your project nor your home folder has a `roles.json` file, opening the tab creates eight roles for you: **planning**, **research**, **code review**, **implementation**, **documentation**, **ask**, **tell**, and **user-interface**. Their descriptions are the text you see on each card:
+
+* **planning**: Research and development of plans for new product features.
+* **research**: Research, comparison, and information gathering for a task or question.
+* **code review**: Review of code changes for correctness, style, and risk.
+* **implementation**: Implementation of an approved plan or a described change.
+* **documentation**: Writing and updating specs, plans, and user or developer documentation.
+* **ask**: When you ask a question via ACP.
+* **tell**: When you tell a model to carry out a task via ACP.
+* **user-interface**: When you ask a model to arrange the user interface via ACP.
+
+Ask and tell start with the same three model choices. Ask can read a file from the workspace, find workspace files by path, find text inside workspace files, list a folder with `file list`, describe a path with `file stat`, check whether a path exists with `file exists`, read the first or last lines of a file with `file head` and `file tail`, list and query databases, browse to a page and read its content, search the web, read a web page, and ask or approve a question, and can print the roles with `roles list`. Tell starts with those commands plus database create/delete, browser eval, writing and editing workspace files, applying a patch that changes several files at once, and `subagent`. The built-in tell default carries the launch command, so tell can start another agent using a named role's model choices and native grants. The built-in tell role grants thirty-four of the thirty-six native commands, leaving out `tab` and `memory export`. User-interface starts with the same three model choices and grants only `tab`, which lets an agent arrange tabs. A saved tell role does not gain `subagent` automatically: you need to grant it explicitly. **Research**, **code review**, **implementation**, and **documentation** start with no model choices, so give them enabled entries before you use them; their descriptions are guidance for you, not instructions the app runs. Planning and Research grant `roles list`; code review, implementation, and documentation start without command grants. Planning comes with two model choices, and the rest start without any. If either file already exists, the tab uses it instead and does not add the defaults; an existing roles file is not changed, so a saved tell keeps the grants it lists. A file holding just `{}` counts as a file: it means you chose zero roles, so the tab shows none.
 
 ## Add a model to a role
 
-Each card has **Models** and **Commands** sections. Click **Add model** in the Models section, pick the harness, then type to search for the model. The field offers only the harness's enabled models: typing narrows the list to at most ten matches, `Tab` completes a single match or a common prefix, and you can click a row to fill the field. Press `Return` on a highlighted row to fill the field with that model, then press `Return` again to add it. With the field blank, the list shows at most ten models your roles use most, or `type to search` when none are used; text that matches nothing shows `No matching models`. Press **Add** when the field holds an exact model id — it stays unavailable for partial or unknown text. The effort picker starts on `default` and returns to it when you change the harness or reopen the picker, so a choice never carries over to an entry you did not make it for.
+Each card has **Models** and **Commands** sections. Click **Add model** in the Models section, pick the harness, then type to search for the model. The field offers only the harness's enabled models. Typing finds a contiguous run of characters, ignores case, and shows the best matches first, at most ten, with the matching characters marked in the list. Moving the pointer over a row highlights it, and clicking a row fills the field. Press `Tab` to replace the text with a single match, or with the common prefix shared by several matches when that prefix adds characters. Press `Return` on a highlighted row to fill the field with that model, then press `Return` again to add it. With no row highlighted, `Return` adds the entry when the field holds an exact enabled model id. With the field blank, the list shows at most ten models your roles use most, counting each role once per model and only enabled models, or `type to search` when none are used; text that matches nothing shows `No matching models`. Changing the harness clears the model text. Press **Add** when the field holds an exact model id, which is the only time it becomes available. The effort picker starts on `default` and returns to it when you change the harness or reopen the picker, so a choice never carries over to an entry you did not make it for.
 
 The **Models** list has the accessible name `Models of role <name>` for screen readers. When a role has no model choices, the section shows a muted `No models` row.
 
@@ -50,11 +63,17 @@ If another edit changes the entry list before your removal, reorder, or effort c
 
 <img class="agent-float left" src="/agents/mahir-south-east.png" alt="" />
 
-Renaming happens in place: click the name, type the new one, and press `Enter` or click away. `Escape` puts the old name back. The same goes for a description. Names are matched ignoring case, so two roles can never end up named `Review` and `review` — the second one is refused with `A role named "<name>" already exists.` and nothing is saved. A refused name stays in the field it was typed in, so you can fix the typo and commit again without retyping it. Numeric names such as `10` and `2`, and names such as `__proto__`, keep their descriptions, choices, and the order you give them.
+Names are matched ignoring case, so two roles can never end up named `Review` and `review` — the second one is refused with `A role named "<name>" already exists.` and nothing is saved. A refused name stays in the field it was typed in, so you can fix the typo and commit again without retyping it. Numeric names such as `10` and `2`, and names such as `__proto__`, keep their descriptions, choices, and the order you give them.
 
 ## Use your roles with a project
 
 Roles you write yourself live in `~/.janissary/roles.json` and are yours everywhere. Drop a `.janissary/roles.json` into a project and it **replaces** your home roles for that project entirely — nothing is merged, so a project either shows your project's roles or your home ones, never a mixture. The line above the cards always tells you which file you are looking at.
+
+## How changes are saved
+
+Every edit is written to the file in effect before the tab redraws, so what you see is what the file holds. There is no Save button and nothing left unsaved. Two quick edits are applied one after the other, with the second reading the file the first wrote.
+
+A name or description changes in place. Press `Enter` or click away to save it, or `Escape` to put the old text back. A field you have not typed in follows a change saved in another window and writes nothing when you later click away. A field holding your own draft keeps your typing. If the stored text moves underneath that draft, the stored text replaces it and the tab reports `The description of "<name>" changed elsewhere — showing the stored one.` A refused edit leaves your text in place so you can correct it, and the refusal line clears on your next edit, whether that edit is accepted or refused. Adding a command a role already has, or removing one it does not have, leaves the file unchanged.
 
 ## Edit the file by hand
 
@@ -94,11 +113,11 @@ If the app cannot read the command restrictions when you open the tab, it report
 
 If no file exists and the tab can't create `~/.janissary/roles.json`, it shows the default roles with `roles.json could not be created at <path> — showing default roles.` Edits are refused the same way.
 
-If you type a description while another window changes it, the newer saved description replaces your draft when the change reaches this tab. The tab reports `The description of role "<name>" changed elsewhere — nothing was written.` Review the saved text, then enter your change again.
+If you type a description while another window changes it, the newer saved description replaces your draft when the change reaches this tab, and the tab reports `The description of "<name>" changed elsewhere — showing the stored one.` If the change arrives too late for the tab to notice it first, the app reports `The description of role "<name>" changed elsewhere — nothing was written.` Review the saved text, then enter your change again.
 
 You can always open the file itself in an editor if you would rather fix it by hand. The tab reads the file again every time you open it, so hand edits and tab edits can take turns without fighting.
 
-Run `roles` without an argument to open the tab. `roles list` is the exception: it prints every role with its enabled model choices and native command grants as pretty-printed JSON instead of opening a tab. Any other argument, such as `roles left`, reports `Usage: roles`; extra words after `roles list` report `Usage: roles list`.
+Run `roles` without an argument to open or return to the roles tab. `roles list` prints the roles to the transcript as pretty-printed JSON instead of opening a tab. It refreshes the model catalog and reads the file in effect without creating one, so hand edits and model changes show up. Each role shows its name, description, the enabled model choices in the order you gave them, and its native commands in file order; model choices whose harness or model is no longer enabled are left out. `roles list` is a native command granted by default to `ask`, `tell`, `planning`, and `research`. Any other argument, such as `roles left`, reports `Usage: roles`; extra words after `roles list` report `Usage: roles list`.
 
 ## Use ask and tell with roles
 
@@ -107,3 +126,9 @@ Run `roles` without an argument to open the tab. `roles list` is the exception: 
 The built-in `ask` and `tell` roles also grant `notify`, so an agent can post a line to your [notifications](/user-documentation/tab-types/notifications#post-your-own-line-with-notify) feed from a final `janissary` fenced block. A saved role keeps only the grants it lists, so add `notify` there if you want that.
 
 Any role with enabled model choices can be launched by name with `subagent`, which reads that role's ordered model choices and native grants. Selecting, editing, or reordering a card still launches no harness, and a role's description stays a human label rather than an instruction the app follows. Reordering roles or model choices uses drag and drop. Adding and removing roles, models, and commands can be done without a pointer.
+
+## Resolve a role by name
+
+A role name is matched without surrounding spaces and without regard to case, and the name reported back is the spelling stored in the file in effect. A name resolves when it is one of the built-in roles or is in that file. Because a project file replaces your home file wholesale, a custom role saved only at home does not resolve while a project file is present, even when that file is empty. An unrecognized name is reported as unknown with the text you gave, trimmed. A recognized name returns its entries and grants read fresh, without creating a file, for `ask`, `tell`, `subagent`, and personas.
+
+A role in the file with no model choices uses the built-in choices while keeping its own command grants. An empty or missing command list grants no tools. A role whose model choices are all disabled does not fall back to the built-in models.
