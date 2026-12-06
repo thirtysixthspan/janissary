@@ -43,6 +43,10 @@ A plugin owns a kind of tab and the ways you reach it. The [agent monitor](/user
 
 Plugin tabs are live views. They aren't restored, except for remote shell tabs, which return on their existing remote PTYs. A [profile](/user-documentation/automation/profiles) can reopen most plugin tabs by reissuing the same command you would type.
 
+## How a command answers in a plugin tab
+
+When you run a command from a plugin tab, the plugin receives the answer as structured data as well as the usual transcript output: whether the command ran, the text it produced, whether it was a core response (the command's own output is the whole answer, so it is not shown twice), and any result the command returned. The plugin decides how to display it. Output is captured for up to 30 seconds; anything the command prints after that still reaches its transcript, but not the reply.
+
 ## What the states mean
 
 | State | Meaning |

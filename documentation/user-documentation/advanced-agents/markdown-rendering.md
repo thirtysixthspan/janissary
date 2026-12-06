@@ -18,6 +18,16 @@ Replies come back structured because the app asks for that before your prompt re
 
 In an autonomous-agent monitor tab, the agent's message activity renders as Markdown. Other activity, such as commands and results, stays plain text. This is separate from the periodic `monitor` command and its suggestion feed; see [Monitoring with personas](/user-documentation/automation/monitoring).
 
+## Read usage messages as written
+
+A reply whose first non-whitespace content is a `Usage:` line is shown as command text, not Markdown. Angle brackets stay visible, so a placeholder such as `<path>` is not mistaken for HTML and dropped, and the whitespace around the message is kept. Indented lines after it get the same treatment, which keeps a multi-line usage message aligned:
+
+```
+Usage: notify <message>.
+```
+
+Every other reply still renders as Markdown, including legitimate inline HTML.
+
 ## Follow source locations
 
 Regular transcript output and Markdown replies turn text like `src/app.ts:42` into a file link when the path contains `/` or `\` before the line number:
