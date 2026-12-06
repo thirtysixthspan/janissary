@@ -90,6 +90,7 @@ export default defineConfig({
             { text: "Command queue", link: "/user-documentation/command-bar/queue" },
             { text: "Send input to a tab", link: "/user-documentation/command-bar/send" },
             { text: "Task picker", link: "/user-documentation/command-bar/tasks" },
+            { text: "Checking your changes", link: "/user-documentation/command-bar/checking-your-changes" },
             { text: "Tab navigator", link: "/user-documentation/command-bar/tab-navigator" },
             { text: "Quick open", link: "/user-documentation/command-bar/quick-open" },
           ],
