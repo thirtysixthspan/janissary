@@ -29,6 +29,8 @@ Everything after the first colon is a path, never a port. A trailing `:2222` nam
 
 A bare name that matches a saved host resolves to that host's saved user, host, port, and path before the launch starts. A host saved as `Lab` pointing at `ops@lab.local:2222` with path `~/work` means `on Lab` runs there, with no `Host` alias needed just to carry the port. The match ignores case. When the saved host has no path, the remote finds its project root by walking up from the SSH login directory, the same as a typed host without a path. The [`hosts` command reference](/user-documentation/command-reference/hosts) covers saving hosts.
 
+The saved endpoint stays fixed for the life of the launch. Your first connection, every automatic retry after a dropped transport, and a retry under a different tab label all use the same user, host, port, and path, even if you edit the saved host in between. A capture query for a parked session reconnects with what was recorded at launch. Janissary also records the port and saved name when you launch through a saved host, so Attach, Terminate, and a parked capture keep using them even if you later change or delete the host entry.
+
 An address you type with `@` or `:` is always used as written, so the saved hosts are never consulted. `on devbox:/srv/proj` keeps that path, and a trailing `:2222` is still a directory name. An unmatched name or an unusable hosts catalog falls back to a plain host name, which SSH resolves the way it always does. After `on`, completion offers saved host names for `shell`, `harness`, and `agent` commands.
 
 The typed address takes no SSH options at all. No ports, no identity files, no jump hosts. A saved host can carry a port; otherwise give a host that needs those options a `Host` alias in your `~/.ssh/config` and name the alias instead:
@@ -100,6 +102,12 @@ Remote file requests fail if the host doesn't answer within a minute. Pulls, com
 
 File moves and clipboard pastes stay on one machine. Dropping between hosts is not offered; pasting onto a different host is refused without clearing your clipboard. Dragging a remote row into a command bar or editor inserts a path such as `devbox:/srv/project/src/index.ts`, so the host is never ambiguous.
 
+## Open a remote memory store
+
+A harness on another host keeps its memory store there. Click **Open memory store** on its metadata row to open the live database in a [SQL browser](/user-documentation/tab-types/sql-browser) tab titled with the store id. No local copy is made. See [Agent memory](/user-documentation/advanced-agents/agent-memory#remote-harnesses) for the flag states and when the tab closes.
+
+Exports and console results are formatted on the remote host and sent back in chunks. A finished artifact is capped at 64 MiB: a transfer over that limit is refused, its staged bytes are deleted, and only that request fails while other SQL requests keep working. Each request has fifteen seconds of inactivity to get its first reply or next chunk. A stalled request reports `Remote SQL request timed out.` once, with no download link, and a timed-out write is not replayed. Submit it again on the same attached channel.
+
 ## When a launch fails
 
 The message appears in the placeholder tab, which closes a few seconds later. A launch refused because its name is already in use on the host is the exception: nothing is shown, and the placeholder closes at once. A failed remote launch otherwise looks the same as a failed local clone.
@@ -107,6 +115,7 @@ The message appears in the placeholder tab, which closes a few seconds later. A 
 SSH's own text shows up verbatim when it can't connect or authentication fails, since it was already rendering in that terminal. Janissary adds these:
 
 - `Remote janissary speaks protocol version <n>; this one speaks <m>. Update janissary so both hosts match.`
+- `Remote Node.js is <version>. Update it to 24.10.0 or later.` when the host runs an older Node.js. The launch is refused before a workspace is cloned or a process starts, and the same line goes to the notifications feed. Node.js 24.10.0 and newer releases launch as before.
 - A `Cannot launch "<name>": …` line when the host has no usable clone of this project, for example `Cannot launch "fariz": /srv/proj on devbox is a clone of git@github.com:you/other.git, not git@github.com:you/project.git.` It also goes to the notifications feed.
 
 The version check is stricter than it looks, and deliberately so. It covers what the two sides put in each message, not just the shape of the messages, so an older install that would quietly drop a forwarded token is refused at the handshake rather than opening a tab that runs perfectly and can't push or can't sign in.
@@ -170,6 +179,8 @@ Every one of those lines goes to the notifications feed, attributed to the tab y
 
 A remote workspace and its SSH session can be shared by the launching tab, shells joined with ➕, and its file navigator. Closing the launching tab leaves joined shells running; a navigator opened from that tab's 📁 button closes with it. Closing the final tab or explicitly closing `ssh:<address>` stops the remaining remote processes, removes the remote workspace, and then closes SSH. A lost connection retries automatically. See [Sleep and resume](/user-documentation/getting-started/sleep-and-resume#remote-sessions) for what that reconnect covers and what it doesn't.
 
+When `janus remote-serve` settles the host's project root, it runs the same age-based sweep the local app runs at launch. Old captures, recordings, transcripts, activity logs, server logs, and memory stores on that host are removed using that host's `logRetentionInDays`. It clears no per-run folders, since a live session may own one. See [App configuration](/user-documentation/getting-started/configuration) for the setting.
+
 See [Sessions](/user-documentation/tab-types/sessions) for the full list of remote sessions this project holds, and how to detach, attach, terminate, or forget one.
 
 Attaching a harness redraws its retained terminal output and restores its recent transcript history without waiting for new output. Surviving shell tabs reattach to their existing terminals and replay retained output. If another tab has taken the original name, the restored tab gets a unique name. Older history may be trimmed; a notice appears when terminal history was trimmed, and the oldest surviving output may appear without the command that produced it. Sessions started before display-history retention was available cannot recover output they did not retain.
@@ -188,7 +199,7 @@ Every launch runs this restore, so a parked session with a shell or harness in i
 
 ## What stays local
 
-While connected, screen captures, recordings, and busy detection are worked out on your machine from the terminal output streaming back. A detached or reconnecting harness is different: `harness capture <name>` asks the remote host for a fresh capture, and one capture is retained for each permission prompt detected while detached. Captures are saved under `.janissary/captures/`; there is no separate screen for browsing them. A detached capture uses a separate SSH query and returns authentication, protocol, or timeout failures to the requesting transcript. `harness transcript` also reads the harness's own session record on the remote and sends the rendered result across.
+Permission-gate detection, auto-approve keystrokes, busy/ready status, subscription-limit detection, and screen captures are worked out by `janus remote-serve` on the host, not from terminal output streaming back to your machine. That is why they keep working while the tab is detached. Session recordings stay local: they are written from the streamed output the way a local harness's are, so a detached remote harness produces no recording for the gap. `harness capture <name>` asks the host for a fresh capture while the harness is detached or reconnecting, and one capture is retained for each permission prompt detected during that window. Captures land under `.janissary/captures/`; there is no separate screen for browsing them. A detached capture uses a separate SSH query and returns authentication, protocol, or timeout failures to the requesting transcript. `harness transcript` also reads the harness's own session record on the remote and sends the rendered result across.
 
 Remote harnesses continue to handle permission prompts while detached or reconnecting when auto-accept is enabled. If Janissary cannot clear a prompt, its notification is queued and appears in the notifications feed after you attach again, in the order it happened. Captures and queued notifications do not survive the remote session expiring or being terminated.
 
@@ -221,3 +232,5 @@ agent on devbox execute fix the tests
 The host resolves the task and requested skills from its workspace and Janissary installation. It must already have `janus` available and accept non-interactive SSH authentication, since an autonomous run has no tab in which to answer a password prompt. A missing host, failed authentication, unsupported protocol, or task-resolution error fails the run. Janissary does not fall back to running it locally.
 
 If the host matches an established remote workspace and you leave off a path, the run shares that workspace. Otherwise, Janissary opens a run-only SSH connection and provisions the project there. The selected agent and model run remotely, and the autonomous tool loop runs beside them on the remote host. `file read` reads the run's remote workspace. Its `db`, `browser`, and `question` commands use your local app and files, and other granted commands still run and are authorized locally. Closing the caller, detaching its remote session, or losing the connection stops the run. The remote agent's close is acknowledged before cleanup; if that acknowledgment is missing, the result includes `Cleanup warning: Remote agent close was not acknowledged.`
+
+Each remote subagent run gets its own shallow clone beside the main workspace. The clone appears only after its setup finishes and stays on the host until the remote process shuts down. A name already taken reports `Remote run clone "<label>" already exists.`; a cancelled clone reports `git clone cancelled.`; and a request after the clone service stops reports `Remote run clone service is stopping.` Naming a clone that isn't ready reports `Unknown remote run clone "<label>".`, and a release the host doesn't answer in time reports `Remote run clone release timed out.`

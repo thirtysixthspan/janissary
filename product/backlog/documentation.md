@@ -4,8 +4,6 @@
 
 ## development
 
-* remote-server (7/10) — Of 18 groups, 10 are correct, 6 missing or partial, and 2 wrong: `documentation/user-documentation/advanced-agents/remote-agents.md` wrongly says captures, recordings, and busy detection are worked out locally while connected, whereas gate detection, auto-approve, busy/ready, and captures are computed in `janus remote-serve` per `src/remote/serve-processes-detect.ts` and only recordings are local. `documentation/user-documentation/advanced-agents/mcp-server.md` also wrongly presents remote calls as travelling locally with only `question` accepted, whereas the far side answers `memory` and `web` itself and relays only `question`. Add the Node floor refusal `Remote Node.js is <version>. Update it to 24.10.0 or later.`, pinned saved endpoints, MCP port collision, remote memory SQL timeout and 64 MiB cap, launch sweeps, and run-clone errors to the remote pages, with ground truth in `product/specs/remote-server.md`.
-
 * roles (7/10) — Of 103 propositions, 61 are correct, 40 missing, and 2 wrong: `documentation/user-documentation/tab-types/roles.md` says tell starts with every native command except `tab` instead of thirty-four of thirty-six excluding `memory export` per `help/tell.md` and `src/plugins/roles/default-roles.ts`, and `documentation/user-documentation/automation/monitoring.md` wrongly requires a persona role to exist in the roles file instead of built-in-or-file resolution in `src/acp/ask-role.ts`. Missing include singleton open-or-focus, no file extensions claimed, never docked, `roles list` reload and order facts, seven default descriptions verbatim, picker search rules, editing safeguards, and any-role resolution wholesale-replacement consequences. Fix in `documentation/user-documentation/tab-types/roles.md` and `documentation/user-documentation/automation/monitoring.md`.
 
 * root-path (5/10) — Of 31 facts, 29 are correct, 1 missing, and 1 wrong: `documentation/user-documentation/getting-started/tabs.md` states the `$workspace` fallback as a tab whose shell lives on another host, whereas `src/tab/view.ts` triggers it when the clone directory is gone or a remote channel no longer knows its workspace, and ordinary remote tabs correctly show `$workspace/<name>`. Missing is the titlebar purpose of telling several project windows and the running version apart beside the existing format sentence in the same section. Rewrite the fallback sentence and add the purpose in `documentation/user-documentation/getting-started/tabs.md`, ground truth in `product/specs/root-path.md`.
@@ -70,6 +68,7 @@
 
 ## resolved
 
+* remote-server — documented in documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-06)
 * quit-confirmation — documented in documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/tab-types/image-viewer.md (removed 2026-12-06)
 * quick-open — documented in documentation/user-documentation/command-bar/quick-open.md (removed 2026-12-06)
 * pull-request-updating — documented in documentation/user-documentation/workflows/updating-a-pull-request.md (removed 2026-12-05)
