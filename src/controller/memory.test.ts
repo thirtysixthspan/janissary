@@ -17,7 +17,8 @@ function fixture() {
   const first = { label: 'claude-1', memoryStoreId: 'store-1', memoryReady: false } as unknown as Tab;
   const second = { label: 'claude-2', memoryStoreId: 'store-2', memoryReady: false } as unknown as Tab;
   const plain = { label: 'claude-3' } as unknown as Tab;
-  const tabs = [first, second, plain];
+  const sibling = { label: 'claude-4', memoryStoreId: 'store-1', memoryReady: false } as unknown as Tab;
+  const tabs = [first, second, plain, sibling];
   const executeCommand = vi.fn(async () => {});
   const managers = {
     tab: {
@@ -27,7 +28,7 @@ function fixture() {
     },
     command: { executeCommand },
   } as unknown as Managers;
-  return { managers, first, second, executeCommand };
+  return { managers, first, second, sibling, executeCommand };
 }
 
 beforeEach(() => {
@@ -101,6 +102,36 @@ describe('openMemoryFor', () => {
     expect(dirty).toHaveBeenCalledWith({ type: 'dirty' });
     expect(notify).toHaveBeenCalledWith(managers, 'manual', 'claude-1', 'No memory store "store-1".');
     expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('clears readiness on every tab sharing the refused store id', () => {
+    const { managers, first, second, sibling, executeCommand } = fixture();
+    first.memoryReady = true;
+    sibling.memoryReady = true;
+    second.memoryReady = true;
+    vi.mocked(memoryOpenTarget).mockReturnValue({ error: 'No memory store "store-1".' });
+    const dirty = vi.fn();
+    messageBus.on('state', 'dirty', dirty);
+
+    openMemoryFor(managers, 'claude-1');
+
+    expect(first.memoryReady).toBe(false);
+    expect(sibling.memoryReady).toBe(false);
+    expect(second.memoryReady).toBe(true);
+    expect(dirty).toHaveBeenCalledOnce();
+    expect(dirty).toHaveBeenCalledWith({ type: 'dirty' });
+    expect(notify).toHaveBeenCalledWith(managers, 'manual', 'claude-1', 'No memory store "store-1".');
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('leaves a tab with a different store id ready when an open is refused', () => {
+    const { managers, second } = fixture();
+    second.memoryReady = true;
+    vi.mocked(memoryOpenTarget).mockReturnValue({ error: 'No memory store "store-1".' });
+
+    openMemoryFor(managers, 'claude-1');
+
+    expect(second.memoryReady).toBe(true);
   });
 
   it('leaves the sql command\'s own refusal win over resolving the store', () => {
