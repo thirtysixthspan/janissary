@@ -89,6 +89,83 @@ Proposal Risk: 1/10 - All three persistent view layers render through one frame 
 Proposal: Create `web/src/shared/tab/MountedTabBody.tsx` exporting a `MountedTabBody` component that accepts `tab: TabView`, `index: number`, `current?: TabView`, `visible: boolean`, `overlay?: React.ReactNode`, and `children: React.ReactNode` (or a render prop receiving `{ isVisible, isActive }`), computes `const isVisible = visible && !tab.hidden && !tab.dock` and `const isActive = isVisible && tab.label === current?.label`, and renders `<div className="tab-body" data-tab-label={tab.label} data-pane-index={index} inert={!isVisible} style={{ borderLeft: tabBodyBorder(tab.dotColor, isActive), position: 'relative', display: isVisible ? 'flex' : 'none', gridColumn: tab.pane === 'right' ? 2 : 1, gridRow: 2 }}>{children}{isActive && overlay}</div>`. Replace `TabBodyDiv` in `web/src/MountedViewLayers.tsx` (gating `EditorTab`'s `onSplit` on `isVisible` to match the other two layers) and the outer `<div className="tab-body">` wrappers in `web/src/harness/HarnessTabLayer.tsx` and `web/src/plugins/PluginTabLayer.tsx` with `MountedTabBody`. Keep `web/src/MountedViewLayers.test.tsx`, `web/src/MountedViewLayers.split-dirty.test.tsx`, and `web/src/MountedViewLayers.video-playback.test.tsx` passing.
 
 
+* Give the server's fire-and-forget dispatches one settle-and-report path instead of dropping their rejections.
+
+Existing Debt: More than a dozen server call sites discard a returned promise with a bare `void` and no rejection handler, while the ones that do catch use an anonymous `.catch(() => {})` that throws the reason away, so there is no shared answer to what happens when background work fails. Severity: 4/10
+
+Existing Risk: 6/10 - One rejected background dispatch becomes an unhandled rejection, which terminates the server process and every open tab with it; the plugin close capability is the sharpest path, since it drops the promise from the tab manager's close, whose resource walk deliberately rejects with an `AggregateError` when any manager's release fails.
+
+Proposal Risk: 2/10 - Every retained promise gets an explicit failure owner, but a deliberately silent drop must still be written as one, or the next reader cannot tell it from a forgotten `void`.
+
+Proposal: Add `src/background.ts` exporting `settleInBackground(task: Promise<unknown>, onError: (error: unknown) => void = reportToStderr): void`, which attaches `task.catch(onError)` and defaults to the one-line stderr report `defaultListenerError` in `src/bus.ts` already uses. Adopt it at the uncaught sites: `closeOwnTab` in `src/plugins/own-tab-capabilities.ts` (reporting through `notify` with the tab's label), `launchShell` in `src/conversations/manager.ts`, `src/controller/plugin-adapter.ts`, `src/controller/file/navigator-adapter.ts`, `src/file-navigator/manager/files.ts`, `src/file-navigator/filesystem-port.ts`, `src/plugins/diff/activate.ts`, `src/plugins/video/activate.ts`, `src/plugins/topics.ts`, and `dispatch` in `src/plugins/host-state.ts`. Rewrite the existing silent drops in `src/launch-sweeps.ts`, `src/plugins/activate.ts`, `src/agent/manager.ts`, `src/agent/launch.ts`, `src/agent/run.ts`, `src/acp/subagent-delivery.ts`, `src/subagent/execute-session.ts`, `src/subagent/launch.ts`, `src/remote/entry-factory.ts`, `src/remote/serve-mcp.ts`, and `src/remote/acp-session.ts` through the same helper with a one-line comment saying why the failure is intentionally quiet, so a new silent drop is a visible decision rather than the default. Add `src/background.test.ts` proving a rejected task reaches the handler and leaves no unhandled rejection, and keep `src/tab/close.test.ts` and the own-tab capability suites green.
+
+
+* Drive the agent-side ACP command gate from the same file-command predicates the tool table lists, instead of a second hand-copied denylist.
+
+Existing Debt: `gateAgentCommand` in `src/acp/tool-table.ts` refuses workspace commands by naming eight file predicates plus the web one one by one, while `createAcpToolTable` builds the file tool's `isCommandLine` from those same eight predicates in a separate expression and `nativeCommandTool` decides tool ownership from a third, prefix-based chain. Severity: 5/10
+
+Existing Risk: 5/10 - A file subcommand added to the tool table and to `NATIVE_ACP_COMMANDS` but not to the gate is not refused: it falls through to the caller side, so a subagent granted a workspace runs it against the caller's machine and can read or mutate files the workspace was supposed to confine it to.
+
+Proposal Risk: 2/10 - One predicate list now drives both the tool's ownership test and the gate's refusal, but the gate must keep allowing plain non-file lines on the caller side, so its default stays permissive for everything no predicate claims.
+
+Proposal: In `src/acp/tool-table.ts`, declare `const WORKSPACE_FILE_PREDICATES: ReadonlyArray<(line: string) => boolean> = [isFileReadCommandLine, isFileGlobCommandLine, isFileGrepCommandLine, isFileMutationCommandLine, isFileListCommandLine, isFileStatCommandLine, isFileExistsCommandLine, isFileHeadTailCommandLine]` with a `workspaceFileCommand(line)` helper, use it for the file tool's `isCommandLine`, and rewrite `gateAgentCommand` to refuse any line it claims unless it is `isFileReadCommandLine`, keeping the existing `file` grant check and workspace routing for the read; leave the web pair as its own two predicates (`isWebCommandLine` for the gate, `isWebSearchReplyLine`/`isWebFetchReplyLine` for the tool) because the command and reply grammars differ there. In `src/acp/tool-table.test.ts`, add cases that every entry in `WORKSPACE_FILE_PREDICATES` is refused for an agent snapshot with a representative line, that `file read` still routes to the workspace with a `file` grant and is refused without one, and that an ordinary line no predicate claims still runs on the caller.
+
+
+* Derive the conversation harness set from one declared tuple instead of restating the same two names across the protocol, guards, views, and pickers.
+
+Existing Debt: `ConversationHarness` in `src/protocol.ts`, `ConversationModelPair` in `src/plugins/conversations/shared.ts` and `src/plugins/api-topics.ts`, `isModelPair` in `src/value-guards.ts`, `availableConversationModels` in `src/conversations/view.ts`, `modelGroups` in `web/src/plugins/conversations/model-pairs.ts`, and `PersonaHarness` in `src/acp/launch.ts` each spell out the same two-harness subset by hand, while the application knows three harnesses and `acpLaunchFor` treats anything that is not opencode as Claude. Severity: 4/10
+
+Existing Risk: 4/10 - Widening the list in one module leaves the others behind: a picker can offer a pair a payload guard rejects, and a pair that reaches the launch helper runs the Claude adapter against another harness's model with no error, which surfaces as a broken conversation rather than a refused one.
+
+Proposal Risk: 1/10 - One tuple feeds the host type, both guards, the picker grouping, and the launch decision, but the plugin's shared contract must stay import-free, so its copy is pinned by a parity test rather than imported.
+
+Proposal: Add the tuple to the plugin contract `src/plugins/conversations/shared.ts` (`export const CONVERSATION_HARNESSES = ['claude', 'opencode'] as const`) and derive `ConversationModelPair['harness']` and `isModelPair` from it, so the client plugin can read it through `@shared/plugins/conversations/shared` in `web/src/plugins/conversations/model-pairs.ts`. Add `src/shared/conversation-harnesses.ts` as an import-free host leaf exporting the same tuple plus its type, and import it in `src/protocol.ts` for `ConversationHarness`, `src/value-guards.ts` for `isModelPair`, `src/conversations/view.ts` for `availableConversationModels`, `src/plugins/api-topics.ts`, and `src/acp/launch.ts` for `PersonaHarness`. Change `acpLaunchFor` to return `AcpLaunch | undefined` for a harness with no adapter instead of falling back to Claude, and have `ConversationSessions.session` in `src/conversations/sessions.ts` refuse a pair it cannot launch through the existing `onError` path. Add a parity assertion in `src/plugins/conversations/shared.test.ts` that the contract tuple equals the host tuple, and a case (there or in `src/conversations/sessions.test.ts`) that a codex pair is refused rather than handed to Claude; `src/conversations/manager.test.ts`, `src/conversations/responder.test.ts`, and `web/src/plugins/conversations/ConversationComposer.test.tsx` stay green.
+
+
+* Route the Claude configuration trust writes through the shared atomic-write helper instead of a private copy.
+
+Existing Debt: `writeJsonAtomically` in `src/workspace/index.ts` reimplements the temp-file-plus-rename sequence that `src/atomic-write.ts` already owns, with its own permission handling and cleanup, so the codebase has two atomic JSON writers whose guarantees can drift apart. Severity: 3/10
+
+Existing Risk: 3/10 - A fix to the shared writer's crash cleanup or its preservation of an existing file's mode does not reach the Claude configuration path, and the local copy's unconditional owner-only mode is stated nowhere the other private writes state theirs.
+
+Proposal Risk: 1/10 - The private shared writer is exactly the behavior this path wants, and the existing trust and untrust suites already cover the round trip.
+
+Proposal: In `src/workspace/index.ts`, delete the local `writeJsonAtomically` and replace its two call sites (the trust write in `trustWorkspace` and the untrust write in `untrustWorkspace`) with `atomicWritePrivateFile(claudeJson, `${JSON.stringify(data, null, 2)}\n`)` imported from `src/atomic-write.ts`, keeping the read-modify-write and the parse and shape errors exactly as they are. `src/workspace/index.test.ts`'s `trustWorkspace` and `untrustWorkspace` suites pin the behavior; add an assertion that the written file is owner-only and that a failed rename leaves no temporary sibling behind.
+
+
+* Make the web client's server-event dispatch exhaustive so a new wire event cannot be silently ignored.
+
+Existing Debt: `JanusClient.onEvent` in `web/src/shared/ws/ws.ts` switches over the server event union with a `// No default` tail and no `never` guard, while two of the codebase's other wire dispatchers end in one (`unhandledClientMethod` in `src/client-message.ts` and `unhandledRemoteFrame` in `src/remote/frame/decode.ts`). Severity: 3/10
+
+Existing Risk: 3/10 - A new event added to `src/protocol/events.ts` compiles everywhere, is sent by the server, and is dropped by every client with no runtime symptom, so the feature looks wired but never fires.
+
+Proposal Risk: 1/10 - The guard turns that omission into a build error, but it cannot decide what a client should do with the new event, so its handler still has to be written deliberately.
+
+Proposal: Because `src/shared/ws/ws.ts` sits at the file-size limit, move `onEvent` into a new `web/src/shared/ws/server-event-dispatch.ts` exporting `dispatchServerEvent(client, event: ServerEvent): void` with the existing switch and a `default: { return unhandledServerEvent(event); }` branch, where `unhandledServerEvent(event: never): never` throws `Unhandled server event: ...` as the runtime backstop; `JanusClient` keeps a private one-line `onEvent` that delegates. Add cases to `web/src/shared/ws/ws.test.ts` that a phantom event cast to the union throws, and that each real event kind still reaches its listener, following the phantom-method shape `src/message/handler-exhaustive.test.ts` uses on the server side.
+
+
+* Route the remaining plugin record lists through the published list-selection rule and hook instead of hand-rolled copies.
+
+Existing Debt: `nextListSelection` and `useListSelection` are published from `web/src/shared/list-selection.ts` and used by the launcher, hosts, sessions, conversations, and diff tabs, but `web/src/plugins/sql/sql-keys.ts` reimplements the rule as `nextRowSelection` with a comment claiming a plugin cannot import it, `web/src/plugins/schedules/SchedulesTab.tsx` hand-rolls the scroll-into-view and clamp effects the hook already owns, and `web/src/plugins/scripts/ScriptsTab.tsx` hand-rolls name-keyed selection. Severity: 3/10
+
+Existing Risk: 3/10 - The copies have already diverged: with nothing selected, ArrowDown steps to the second row through the shared rule but stays on the first in the SQL grid, so the same key starts a selection differently depending on the focused tab, and a later fix to the shared rule reaches five lists and not these three.
+
+Proposal Risk: 1/10 - The shared rule and hook are already tested, and each list keeps only its own row-identity mapping.
+
+Proposal: In `web/src/plugins/sql/sql-keys.ts`, delete `nextRowSelection` and have `web/src/plugins/sql/selection.tsx` import `nextListSelection` from `../api` (it already imports `tryCopyText` from there); keep `GRID_NAVIGATION_KEYS` local because it is the set the grid answers. Decide the null-start behavior once in `web/src/shared/list-selection.ts` (the SQL copy's "start on the first row" is the intended one), update `web/src/plugins/schedules/schedules-keys.test.ts` and any other pinned expectation, and replace `SchedulesTab`'s `useState`, scroll effect, and clamp effect with `useListSelection(entries.length)`. For `ScriptsTab`, keep name identity but express it as a projection over `useListSelection` (its `rowIndexOf` already maps name to index) rather than a second clamp rule. `web/src/plugins/sql/Selection.test.tsx`, `web/src/plugins/schedules/SchedulesTab.test.tsx`, and `web/src/plugins/scripts/ScriptsTab.test.tsx` stay green, and a case pins ArrowDown from no selection in both the shared rule and the grid.
+
+
+* Cover the tab-strip drag's slot math and stale-strip guard with unit tests before the next change touches it.
+
+Existing Debt: `web/src/useTabReorder.ts` holds the drag gesture's geometry and guards (`measuredTabs`, `allowedRange`, `nearestSlot`, `previewOrder`, `dragMatchesStrip`) in one untested hook, while the sibling file-navigator drag has `web/src/file-navigator/useFileNavigatorDrag.test.ts` and nothing else verifies the rectangles the strip's preview reads. Severity: 3/10
+
+Existing Risk: 4/10 - A change to the slot math or to the guard is verified only by dragging a tab by hand, and the guard exists because indexing frozen rectangles with a slot from a changed live list reads past their end and blanks the window with a render throw.
+
+Proposal Risk: 1/10 - The helpers move out unchanged and are pinned directly; the hook keeps its behavior and its existing integration coverage.
+
+Proposal: Extract the pure helpers and their `Point`/`Rect`/`Drag` types from `web/src/useTabReorder.ts` into `web/src/tab-reorder.ts`, exporting `measuredTabs`, `allowedRange`, `nearestSlot`, `previewOrder`, and `dragMatchesStrip`, and have the hook import them. Add `web/src/tab-reorder.test.ts` covering: `nearestSlot` picks the closest center inside the allowed range and never leaves it, `allowedRange` spans the whole strip for a docked or group-0 tab and only the tab's group run otherwise, `previewOrder` is a permutation that moves one entry from `from` to `to`, and `dragMatchesStrip` rejects a shorter or longer list and a list whose entry at `from` carries another label. Keep `web/src/TabStrip.test.tsx` green and leave the hook's behavior unchanged.
+
+
 
 
 
