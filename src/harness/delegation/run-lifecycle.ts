@@ -33,6 +33,14 @@ async function releaseWorkspace(workspace: RunWorkspaceRequest): Promise<void> {
   }
 }
 
+function cancelWorkspace(workspace: RunWorkspaceRequest): void {
+  try {
+    workspace.cancel();
+  } catch {
+    // The run settles on this path regardless; a failed cancel cannot change its outcome.
+  }
+}
+
 // The cancellation lifecycle for delegated runs. Every source aborts the record's own token and
 // settles through the one settlement path; the child is stopped through the handle the launch
 // orchestration registered on the record, which is the existing tab close or remote disposal path.
@@ -110,7 +118,7 @@ export class RunLifecycle {
     record.abortController.abort();
     const workspace = record.workspaceRequest;
     record.workspaceRequest = undefined;
-    workspace?.cancel();
+    if (workspace !== undefined) cancelWorkspace(workspace);
     settleRun(record, { status: 'cancelled', reason, now: this.options.now() });
     this.stopChild(record);
     return record.status;

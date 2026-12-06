@@ -487,6 +487,26 @@ describe('run cancellation lifecycle', () => {
     expect(workspace.state.cancelled).toBe(1);
   });
 
+  it('settles the run and keeps cancelling others when the workspace cancel throws', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const first = registry.publish({ runId: 'run-1', caller, now });
+    const second = registry.publish({ runId: 'run-2', caller, now });
+    first.workspaceRequest = {
+      cancel: () => { throw new Error('cancel failed'); },
+      release: () => {},
+    };
+    const stopped: string[] = [];
+    first.stopChild = () => { stopped.push(first.runId); };
+
+    expect(() => lifecycle.cancelAll()).not.toThrow();
+
+    expect(first.status).toBe('cancelled');
+    expect(first.workspaceRequest).toBeUndefined();
+    expect(stopped).toEqual(['run-1']);
+    expect(second.status).toBe('cancelled');
+  });
+
   it('releases a workspace that becomes ready after cancellation and creates no tab', async () => {
     const { registry, lifecycle } = lifecycleFixture();
     const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });

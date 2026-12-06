@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Guard the workspace cancel callback the same way release and child stop are guarded so one throwing teardown cannot leave a run unsettled.
-
-Existing Issue: RunLifecycle.settleCancelled calls workspace?.cancel() outside any try/catch, so a workspace handle whose cancel throws leaves the run aborted but non-terminal and aborts the rest of the cancelCaller or cancelAll iteration, while stopChild and releaseWorkspace in the same file are explicitly guarded against exactly this. Severity: 4/10
-
-Existing Risk: 5/10 - On shutdown or caller-tab close, one failing clone cancel can leave later runs uncancelled and their children running, and the thrown error escapes to the caller of RunService.cancel.
-
-Proposal Risk: 2/10 - Settlement then always latches; a cancel that fails is swallowed, so the clone's own failure still needs the workspace manager's logging.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "guard a throwing workspace cancel during run cancellation". In src/harness/delegation/run-lifecycle.ts wrap the workspace.cancel() call in settleCancelled in a try/catch (a small helper beside releaseWorkspace), keeping record.workspaceRequest cleared and continuing to settleRun and stopChild; mirror the comment used for stopChild. Add a case to the cancellation suite in src/harness/delegation/run.test.ts with a fake workspace whose cancel throws, asserting the record ends cancelled, stopChild still runs, and a second record in the same registry is still cancelled by cancelAll; the existing fakeWorkspace happy path must keep passing.
-
-
 * Replace the ACP-prompt test that asserts nothing about the run with one that pins the per-run isolation it names.
 
 Existing Issue: The test 'leaves a run live when its caller aborts an unrelated ACP prompt' creates a fresh AbortController, aborts it, and then asserts the run record is untouched, but that controller is never connected to the service or the record, so the test passes no matter how prompt aborts are wired and cannot catch the regression its name and the spec sentence claim to pin. Severity: 3/10
