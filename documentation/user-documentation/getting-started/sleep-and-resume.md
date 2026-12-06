@@ -12,6 +12,8 @@ A window that loses its connection keeps retrying on its own, with delays that g
 
 A small status announcement appears in the top-right corner of the tab area while this happens: `Reconnecting…`, escalating to `Cannot reach session` after six failed attempts, then `Reconnected` for two seconds once the connection is back. It never covers or resizes whatever the active tab is showing. A window that stays unreachable keeps retrying and never forces a reload or starts a replacement session.
 
+Reconnecting opens a fresh attachment to each terminal, and the newest attachment receives the live output. Releasing an earlier attachment after it has been replaced does not interrupt output to the newer one, so a late release from an old connection cannot silence a terminal you have already reconnected to. If a shell ended while you were away, you find that out when you reconnect. An exit report for a shell that has since been replaced changes nothing, while the exit of the shell a tab currently shows closes that tab.
+
 ## What a gap loses
 
 <img class="agent-float left" src="/agents/idris-south-east.png" alt="" />
