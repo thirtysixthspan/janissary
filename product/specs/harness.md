@@ -469,7 +469,7 @@ A caller can cancel a run it owns, and cancellation settles the run `cancelled` 
 
 Closing the caller's tab, ending the caller's session, or shutting down the server cancels every outstanding child of that caller, including ones that are provisioning or paused. Ending the caller's session then discards its run records and retry entries. Closing a parent run cascades to its descendants through each child's direct caller link, so a grandchild is cancelled through its own parent and the same ownership and lifetime rules hold at every depth.
 
-Cancellation is idempotent: cancelling an already settled run returns its existing terminal status and leaves its result unchanged. It is driven by the run's own cancellation, so aborting an unrelated prompt in the caller's harness leaves a delegated run live.
+Cancellation is idempotent: cancelling an already settled run returns its existing terminal status and leaves its result unchanged. It is driven by the run's own cancellation, so aborting an unrelated prompt in the caller's harness leaves a delegated run live. Cancellation is scoped to the run it names and that run's descendants: every other run keeps its status and stays live, even when it shares a caller with the cancelled one.
 
 ### Launch prompt (`with <prompt>`)
 

@@ -707,17 +707,24 @@ describe('run cancellation lifecycle', () => {
     expect(record.abortController.signal.aborted).toBe(false);
   });
 
-  it('leaves a run live when its caller aborts an unrelated ACP prompt', () => {
-    const { service } = launchService();
-    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
-    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
-    const record = service.get(outcome.receipt.runId)!;
-    const acpPrompt = new AbortController();
-    acpPrompt.abort();
-    expect(record.terminalStatus).toBeUndefined();
-    expect(record.status).toBe('provisioning');
-    expect(record.abortController.signal.aborted).toBe(false);
+  it('cancels only the run it names and leaves a sibling run live in the same registry', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const first = registry.publish({ runId: 'run-1', caller, now });
+    const second = registry.publish({ runId: 'run-2', caller, now });
+
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+
+    expect(first.status).toBe('cancelled');
+    expect(first.terminalStatus).toBe('cancelled');
+    expect(first.abortController.signal.aborted).toBe(true);
+    expect(second.status).toBe('provisioning');
+    expect(second.terminalStatus).toBeUndefined();
+    expect(second.abortController.signal.aborted).toBe(false);
   });
+
+  // The caller-prompt direction is not wired yet: the launch path does not thread the caller's
+  // prompt controller into the run, so aborting it cannot be asserted against a run record.
 });
 
 // Never called: both assignments must stay type errors, and @ts-expect-error pins that.

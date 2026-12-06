@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Replace the ACP-prompt test that asserts nothing about the run with one that pins the per-run isolation it names.
-
-Existing Issue: The test 'leaves a run live when its caller aborts an unrelated ACP prompt' creates a fresh AbortController, aborts it, and then asserts the run record is untouched, but that controller is never connected to the service or the record, so the test passes no matter how prompt aborts are wired and cannot catch the regression its name and the spec sentence claim to pin. Severity: 3/10
-
-Existing Risk: 3/10 - The spec's promise that an unrelated prompt abort leaves a delegated run live is treated as covered when it is not, so a later wiring mistake that ties the two together ships unnoticed.
-
-Proposal Risk: 1/10 - The replacement can only pin the isolation the lifecycle owns today; the caller-prompt wiring still needs its own test when the launch path connects it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "make the ACP prompt abort test exercise the run's real isolation". In src/harness/delegation/run.test.ts, replace the vacuous case with one that publishes two records in the same registry, cancels only the first through RunLifecycle, and asserts the first record's abortController signal is aborted and its status terminal while the second record stays provisioning with an un-aborted signal and untouched status. The caller-prompt direction (aborting a controller that is not the run's) cannot be tested until the launch path threads that controller into the run, so leave a short comment in the suite naming that missing seam instead of asserting it against a local controller. Keep the existing repeated-cancel and paused-run cases unchanged.
-
-
 * Cover the new lifecycle's failure paths, which currently have no test at all.
 
 Existing Issue: The cancellation suite exercises only happy paths; requestWorkspace throwing, workspace.ready rejecting, spawnChild rejecting, stopChild rejecting, cancelDescendants, and cancelling an unknown run are all unexercised even though each is a branch in the new RunLifecycle. Severity: 3/10
