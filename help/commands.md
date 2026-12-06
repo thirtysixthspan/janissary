@@ -53,6 +53,7 @@
 | `files select` | `files select <path>` restores the selection |
 | `harness` | Open an AI coding harness with a disposable workspace and browser. Use `--no-workspace`, `--no-browser`, `--no-auto-approve`, `--no-mcp`, `--no-memory`, or `--no-auto-resume` to opt out |
 | `harness capture` | `harness capture <name>` saves a screen capture |
+| `harness transcript` | `harness transcript <name>` opens a harness tab's session transcript |
 | `help` | `help` lists the commands; use a help subcommand for a page or the key bindings |
 | `help <command>` | Show one command's usage, use cases, and examples |
 | `help commands` | Print the alphabetical commands table |
