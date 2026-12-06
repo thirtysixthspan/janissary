@@ -477,6 +477,12 @@ Every delegated run has its own deadline. It starts when the launch receipt is i
 
 A result call may wait briefly for the run to settle. The wait is optional, defaults to none, and is at most 30 seconds; a negative, fractional, or longer value is refused. The wait belongs to the request, not to the run: when it expires the call returns the run's current status and the run keeps going, and ending the request releases the wait without cancelling the run. A wait that ends, whether by expiry, request abort, or settlement, releases its hold on the run instead of staying attached until the run settles. A settled run's result, with its answer and run link, is readable whether or not a terminal event was delivered.
 
+### Delegated child launch
+
+A delegated child opens as an ordinary harness tab in the tab group of the harness that launched it, but in the background: the caller keeps its active tab and keyboard focus, and the child is reached through the tab strip or the switching shortcuts, which focus its terminal once it is ready. The child gets a fresh networked workspace and starts with the E2E browser, MCP, memory, Auto-approve, and Auto-resume enabled. While its workspace clone is still provisioning it shows the ordinary provisioning placeholder, and no harness process starts before the clone is ready.
+
+The child's tab and process identities are recorded on the run as soon as they exist. A provisioning failure settles the run failed with the original error, and the placeholder shows the ordinary failure treatment. A person closing the child tab before the run settles settles it cancelled with the reason `Child tab closed.`, whether the child was still provisioning or already running; a harness process that exits on its own settles it failed. The first terminal outcome stays: a close or exit after settlement changes nothing.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and

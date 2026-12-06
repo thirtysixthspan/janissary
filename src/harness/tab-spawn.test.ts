@@ -12,7 +12,7 @@ import { TerminalRuntimeManager } from '../terminal-runtime/manager.js';
 import { parseRemoteAddress } from '../remote/address.js';
 import { PseudoterminalManager } from '../pseudoterminal-manager.js';
 import { RemoteProcesses } from '../remote/serve-processes.js';
-import type { SpawnTabOptions } from './spawn-options.js';
+import type { HarnessLaunchOutcome, SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';
 import { buildTabView } from '../tab/view.js';
@@ -641,5 +641,35 @@ describe('memoryOn', () => {
     [false, true, false],
   ])('with mcp %s and memory %s is %s', (mcp, memory, expected) => {
     expect(memoryOn(mcp, memory)).toBe(expected);
+  });
+});
+
+describe('HarnessTabSpawn background launch', () => {
+  it('reports the tab and PTY without focusing it, keeping every delegated flag on', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    const reports: HarnessLaunchOutcome[] = [];
+    const error = new HarnessManager(managers).openDelegated(
+      {
+        name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
+        browser: true, mcp: true, memory: true,
+      },
+      {
+        runId: 'run-1', invocationId: 'run-1',
+        caller: { label: 'janus', cwd: '/project', context: [] },
+        signal: new AbortController().signal,
+      },
+      { report: (outcome) => { reports.push(outcome); } },
+    );
+
+    expect(error).toBeUndefined();
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+    expect(reports).toEqual([
+      { type: 'tab', label: 'claude' },
+      { type: 'started', label: 'claude', ptyId: 'pty-1' },
+    ]);
+    expect(tabs.at(-1)).toMatchObject({
+      browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
+    });
   });
 });

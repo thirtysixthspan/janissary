@@ -8,7 +8,7 @@ import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { harnessRuntime } from './observers.js';
-import type { SpawnTabOptions } from './spawn-options.js';
+import type { BackgroundLaunch, SpawnTabOptions } from './spawn-options.js';
 import type { HarnessView } from '../tab/types.js';
 import { messageBus } from '../bus.js';
 import { getConfig } from '../config.js';
@@ -89,7 +89,7 @@ export class HarnessTabSpawn {
     this.managers.tab.insertTabInGroup(tab);
     this.managers.tab.setCwd(label, cwd);
     this.managers.tab.addBusy(label);
-    this.managers.tab.setActiveTab(this.managers.tab.findIndex(tab.label));
+    this.activate(label, options.background);
 
     if (remote) {
       startRemoteTab(this.managers, options, remote, (remoteCwd, notice) => this.finishSpawn({ ...options, cwd: remoteCwd }, mcp, notice));
@@ -108,7 +108,7 @@ export class HarnessTabSpawn {
       ready,
       (l) => this.managers.tab.tabs.some((t) => t.label === l),
       () => this.finishSpawn(options, mcp),
-      (message, error) => { failHarnessSpawn(this.managers, options, message, error); },
+      (message, error) => { this.failSpawn(options, label, message, error); },
     );
   }
 
@@ -137,6 +137,7 @@ export class HarnessTabSpawn {
       });
     // Until the runtime owns the handle, nothing else will ever close it: a throw from the PTY
     // spawn or the runtime construction would otherwise strand a fully started browser.
+    let spawnedId: string | undefined;
     try {
       const id = channel
         ? this.managers.pty.registerRemotePty(label, channel, {
@@ -151,6 +152,7 @@ export class HarnessTabSpawn {
          harnessRuntime({ managers: this.managers, name, label, id, cwd, autoApprove, autoResume, channel, browser: spawnEnv.handle }),
        );
       this.markRunning(label, id);
+      spawnedId = id;
     } catch (error) {
       spawnEnv.handle?.close();
       throw error;
@@ -165,6 +167,7 @@ export class HarnessTabSpawn {
     const warning = remote || workspaceDir ? undefined : autoApproveWithoutWorkspaceWarning(autoApprove);
     if (warning) notify(this.managers, 'auto-approve-no-workspace', label, warning);
     messageBus.emit('state', { type: 'dirty' });
+    this.reportStarted(options, label, spawnedId);
   }
 
   // Point the live tab at the PTY it just got. Inside `finishSpawn`'s ownership block, so a tab is
@@ -174,5 +177,24 @@ export class HarnessTabSpawn {
     if (!liveTab) return;
     liveTab.harness.ptyId = id;
     liveTab.harness.status = 'running';
+  }
+
+  // An ordinary launch focuses the tab it just made; a delegated child leaves the caller's active
+  // tab and keyboard focus alone and reports its label to the run instead.
+  private activate(label: string, background: BackgroundLaunch | undefined): void {
+    if (background === undefined) this.managers.tab.setActiveTab(this.managers.tab.findIndex(label));
+    else background.report({ type: 'tab', label });
+  }
+
+  // A provisioning failure is the run's to settle before the ordinary failure treatment runs, so a
+  // delegated child's run reasons from the original error rather than the tab's later removal.
+  private failSpawn(options: SpawnTabOptions, label: string, message: string, error: unknown): void {
+    options.background?.report({ type: 'provisioning-failed', label, message, error });
+    failHarnessSpawn(this.managers, options, message, error);
+  }
+
+  private reportStarted(options: SpawnTabOptions, label: string, ptyId: string | undefined): void {
+    if (ptyId === undefined) return;
+    options.background?.report({ type: 'started', label, ptyId });
   }
 }

@@ -1,0 +1,155 @@
+import { messageBus, type Subscription } from '../../bus.js';
+import { errorText } from '../../error-text.js';
+import type { CommandInvocationContext } from '../../commands/types.js';
+import type { Managers } from '../../managers.js';
+import type { HarnessLaunch } from '../command-parse.js';
+import type { HarnessLaunchOutcome } from '../spawn-options.js';
+import type { RunRecord } from './run-record.js';
+import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
+
+export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
+export const CHILD_EXITED_REASON = 'Child harness exited.';
+
+// What the local launch needs from the admitted request. Later subplans extend it with the
+// explicit memory ID, the model and effort selection, and the first prompt.
+export type LocalLaunchOptions = Readonly<{
+  harness: string;
+  label?: string;
+}>;
+
+// The delegated child's fixed launch environment: a fresh networked workspace with the E2E
+// browser, MCP, memory, Auto-approve, and Auto-resume on. Stated explicitly so a future default
+// change cannot silently reduce a delegated child.
+function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
+  return {
+    name: options.harness,
+    workspace: true,
+    offline: false,
+    autoApprove: true,
+    autoResume: true,
+    browser: true,
+    mcp: true,
+    memory: true,
+    ...(options.label !== undefined && { label: options.label }),
+  };
+}
+
+// The local launch path for a delegated child. It opens the ordinary background harness tab and
+// maps the launch's outcome onto the run: the exact tab and PTY identities, a provisioning
+// failure, a person's close, or an exit.
+export class LocalLaunch {
+  constructor(private readonly managers: Managers) {}
+
+  start(record: RunRecord, options: LocalLaunchOptions): void {
+    if (record.terminalStatus !== undefined) return;
+    const outcome = new RunLaunchOutcome(this.managers, record);
+    try {
+      const error = this.managers.harness.openDelegated(
+        delegatedLaunch(options),
+        this.invocation(record),
+        { report: (event) => outcome.report(event) },
+      );
+      if (error !== undefined) {
+        outcome.report({ type: 'provisioning-failed', label: options.label ?? options.harness, message: error, error: new Error(error) });
+      }
+    } catch (error) {
+      outcome.report({ type: 'provisioning-failed', label: options.label ?? options.harness, message: errorText(error), error });
+      outcome.abandon();
+    }
+  }
+
+  private invocation(record: RunRecord): CommandInvocationContext {
+    const cwd = this.managers.tab.cwdOf(record.caller.label) ?? process.cwd();
+    return {
+      runId: record.runId,
+      invocationId: record.runId,
+      caller: { label: record.caller.label, incarnation: record.caller.incarnation, cwd, context: [] },
+      signal: record.abortController.signal,
+    };
+  }
+}
+
+// The run-owned latch over one background launch. It keeps the child identity current, settles the
+// run from the first terminal edge, and ignores every later one. The cancellation handle it
+// installs cancels a pending clone and closes the tab, so the ordinary cleanup walk releases the
+// workspace and runtime.
+class RunLaunchOutcome {
+  private terminal = false;
+  private label: string | undefined;
+  private exit: Subscription | undefined;
+
+  constructor(
+    private readonly managers: Managers,
+    private readonly record: RunRecord,
+  ) {}
+
+  report(event: HarnessLaunchOutcome): void {
+    this.label = event.label;
+    switch (event.type) {
+      case 'tab': { this.tab(event.label); return; }
+      case 'started': { this.started(event.label, event.ptyId); return; }
+      case 'provisioning-failed': { this.settle({ status: 'failed', reason: event.message }); return; }
+      case 'closed': { this.settle({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON }); return; }
+      case 'exited': { this.exited(); return; }
+    }
+  }
+
+  private tab(label: string): void {
+    if (this.terminal || this.record.terminalStatus !== undefined) {
+      this.closeTab(label);
+      return;
+    }
+    this.record.stopChild = () => { this.stopTab(label); };
+  }
+
+  private started(label: string, ptyId: string): void {
+    if (this.terminal || this.record.terminalStatus !== undefined) {
+      this.closeTab(label);
+      return;
+    }
+    attachRunChild(this.record, { label, processId: ptyId }, this.now());
+    transitionRun(this.record, { status: 'running', now: this.now() });
+    this.exit = messageBus.on('pty', 'exit', (event) => {
+      if (event.type === 'exit' && event.id === ptyId) this.exited();
+    });
+  }
+
+  private exited(): void {
+    this.settle({ status: 'failed', reason: CHILD_EXITED_REASON });
+    this.closeTab(this.label);
+  }
+
+  // A launch that threw after its tab appeared has no ordinary failure treatment to show, so the
+  // tab is torn down here instead of being left open with no error and no PTY.
+  abandon(): void {
+    this.stopTab(this.label);
+  }
+
+  private stopTab(label: string | undefined): void {
+    if (label === undefined) return;
+    try {
+      this.managers.workspace.cancel(label);
+    } finally {
+      this.closeTab(label);
+    }
+  }
+
+  private settle(settlement: Readonly<{ status: 'failed' | 'cancelled'; reason: string }>): boolean {
+    if (this.terminal) return false;
+    this.terminal = true;
+    this.exit?.unsubscribe();
+    this.exit = undefined;
+    this.record.stopChild = undefined;
+    return settleRun(this.record, { ...settlement, now: this.now() });
+  }
+
+  private closeTab(label: string | undefined): void {
+    if (label === undefined) return;
+    const index = this.managers.tab.findIndex(label);
+    if (index !== -1) void this.managers.tab.closeTab(index);
+  }
+
+  private now(): string {
+    return new Date().toISOString();
+  }
+}

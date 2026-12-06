@@ -7,10 +7,13 @@ import type { HarnessTabHandle } from '../shared/tab/handles';
 import type { JanusClient } from '../shared/ws/ws';
 import { HarnessTabLayer } from './HarnessTabLayer';
 
+const harnessProps = vi.hoisted(() => ({ active: [] as (boolean | undefined)[] }));
+
 vi.mock('./HarnessTab', () => {
   const { forwardRef, useImperativeHandle, createElement } = React;
   return {
-    HarnessTab: forwardRef((_props, ref) => {
+    HarnessTab: forwardRef((props: { active?: boolean }, ref) => {
+      harnessProps.active.push(props.active);
       useImperativeHandle(ref, () => ({ focus: () => {} }), []);
       return createElement('div', { 'data-testid': 'harness' });
     }),
@@ -87,5 +90,19 @@ describe('HarnessTabLayer status windows', () => {
       method: 'openConnectionRecord', params: { tab: 'ssh1', recordId: 'record-1' },
     });
     expect(document.querySelector('.panel-row-transcript')).toBeNull();
+  });
+});
+
+describe('HarnessTabLayer background child', () => {
+  it('leaves the current tab and keyboard focus alone until a normal tab switch focuses its terminal', () => {
+    harnessProps.active.length = 0;
+    const caller = makeHarnessTab('caller');
+    const child = makeHarnessTab('child');
+
+    const { rerender } = render(layer(child, caller));
+    expect(harnessProps.active.at(-1)).toBe(false);
+
+    rerender(layer(child, child));
+    expect(harnessProps.active.at(-1)).toBe(true);
   });
 });

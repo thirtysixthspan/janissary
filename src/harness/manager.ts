@@ -12,7 +12,7 @@ import { autoApproveHarnessNames } from './auto-approve.js';
 import { autoResumeHarnessNames } from './auto-resume.js';
 import { recordingOf, screenTextOf, tailerOf } from './runtime-access.js';
 import { HarnessTabSpawn } from './tab-spawn.js';
-import type { SpawnTabOptions } from './spawn-options.js';
+import type { BackgroundLaunch, SpawnTabOptions } from './spawn-options.js';
 import { captureSubcommand, transcriptSubcommand } from './subcommands.js';
 import type { HarnessTranscriptTailer } from './transcript/tailer.js';
 import type { Tab } from '../tab/types.js';
@@ -30,9 +30,11 @@ import { readRolesFile } from '../plugins/roles/roles-file.js';
 export class HarnessManager extends HarnessTabSpawn {
   private launchDialogOpen = false;
   private launchRoleEntries: HarnessLaunchView['roleEntries'] = [];
+  private readonly backgroundLaunches = new Map<string, BackgroundLaunch>();
 
   dispose(): void {
     disposeHarnessIdleEscalations(this.managers);
+    this.backgroundLaunches.clear();
   }
 
   // Release the closing tab's runtimes: its screen reader, recorder, transcript tailer, and e2e
@@ -43,6 +45,10 @@ export class HarnessManager extends HarnessTabSpawn {
   // escalation from firing for a tab that no longer exists.
   closeTab(label: string): void {
     cancelHarnessIdleEscalation(this.managers, label);
+    const background = this.backgroundLaunches.get(label);
+    if (background === undefined) return;
+    this.backgroundLaunches.delete(label);
+    background.report({ type: 'closed', label });
   }
 
 // The named harness tab's most recent rendered-screen capture, or undefined when the tab is
@@ -124,6 +130,7 @@ export class HarnessManager extends HarnessTabSpawn {
     launch: HarnessLaunch,
     invocation?: CommandInvocationContext,
     retry?: { creator: Tab; cwd: string; tried: readonly string[]; systemSchedule?: true; baseLabel?: string },
+    background?: BackgroundLaunch,
   ): string | undefined {
     const {
       name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, label: label_, model, effort, prompt, remote,
@@ -162,10 +169,12 @@ export class HarnessManager extends HarnessTabSpawn {
     const { cwd, workspaceDir, workspaceCancel, ready } = dir;
     const dotColor = distinctColor(this.managers.tab.tabs.map((t) => t.dotColor));
     const group = resolveTabGroup(this.managers.tab.tabs, launch.group, creator, dotColor);
+    if (background !== undefined) this.backgroundLaunches.set(label, background);
     this.spawnTab({
       name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
       dotColor, autoApprove, autoResume, browser, mcp, memory, model, effort, ready, workspaceCancel, remote,
       ...(nameRetry && { nameRetry }),
+      ...(background !== undefined && { background }),
     });
     if (prompt) this.managers.schedule.set(label, [oneShotRunEntry('run-1', prompt)]);
     return undefined;
@@ -176,4 +185,14 @@ export class HarnessManager extends HarnessTabSpawn {
   // attach rather than to provision, and the PTY adopts the spawn id the far side already knows
   // the harness by. No workspace is cloned — the one this tab had is still there.
   attachRemote(options: SpawnTabOptions): void { this.spawnTab(options); }
+
+  // Open a delegated child: the ordinary launch path with the caller kept active instead of the
+  // new tab, and every identity and terminal edge reported to the run that owns it.
+  openDelegated(
+    launch: HarnessLaunch,
+    invocation: CommandInvocationContext,
+    background: BackgroundLaunch,
+  ): string | undefined {
+    return this.open(launch, invocation, undefined, background);
+  }
 }

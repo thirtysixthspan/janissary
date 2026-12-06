@@ -51,4 +51,21 @@ export interface SpawnTabOptions {
   // tried so far, and how to relaunch under the next one, so a host's label refusal is reported to
   // the right tab or, for a default name, retried. Never set for an attach.
   nameRetry?: RemoteNameRetry;
+  // Set for a delegated child: the tab still opens in its caller's group and provisions like any
+  // other, but it never takes the active tab or keyboard focus, and it reports its identities and
+  // terminal edges to the run that owns it instead.
+  background?: BackgroundLaunch;
 }
+
+// The identity and terminal edges a delegated launch reports to the run that owns it. A successful
+// launch reports `tab` then `started`; a failed one reports `tab` then `provisioning-failed`. A
+// person closing the tab reports `closed`, and a PTY exit with no close reports `exited`. The run
+// latches the first terminal edge, so a close after settlement changes nothing.
+export type HarnessLaunchOutcome =
+  | Readonly<{ type: 'tab'; label: string }>
+  | Readonly<{ type: 'started'; label: string; ptyId: string }>
+  | Readonly<{ type: 'provisioning-failed'; label: string; message: string; error: unknown }>
+  | Readonly<{ type: 'closed'; label: string }>
+  | Readonly<{ type: 'exited'; label: string }>;
+
+export type BackgroundLaunch = Readonly<{ report: (outcome: HarnessLaunchOutcome) => void }>;

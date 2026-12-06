@@ -62,6 +62,8 @@ A delegated launch reuses the ordinary harness launch path, but it must not beha
 
 5. Extend `src/harness/manager.test.ts` and `src/harness/tab-spawn.test.ts` with the cases below, and add the client focus case to `web/src/harness/HarnessTabLayer.test.tsx`.
 
+6. Update `product/specs/harness.md` beside the delegated run sections with the child launch behavior: a background tab in the caller's group that keeps the caller's active tab and focus, the full delegated environment, the provisioning placeholder, and the mapping from a provisioning failure, a close, or an exit to the run's outcome. The build workflow requires every feature to be reflected in the functional specs, and no earlier subplan covers this behavior.
+
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
 ## UI design
