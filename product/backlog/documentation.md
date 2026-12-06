@@ -5,8 +5,6 @@
 ## development
 
 
-* remote-server (5/10) — 56 facts: 53 documented correctly, 2 missing, 1 wrong. `documentation/user-documentation/advanced-agents/mcp-server.md` says a far-side MCP port collision leaves the harness "starting with no MCP" and shows the bind message, but the shipped server refuses that harness with exit code 1 after sending it the message, while the session and other tabs keep running; describe a refused harness instead. `documentation/user-documentation/advanced-agents/remote-agents.md` never says a saved host name that would otherwise parse as a keyword or option (`with`, `as`, `in`, `--offline`, a leading hyphen, `build-with-ssh`) is still read as the `on` operand, nor documents the remote agent name-pool refusal `Cannot launch agent on <host>: 5 names tried (…) are already running on <host>.` beside the harness and shell pool lines. Ground truth: `product/specs/remote-server.md`, `src/harness/command-parse.ts`, `src/remote/saved-host.ts`, `src/launch-name/messages.ts`, `src/remote/serve-mcp.ts`, and `src/remote/serve.ts`.
-
 * sandbox (5/10) — 58 facts: 54 documented correctly, 3 missing, 1 wrong. `documentation/user-documentation/advanced-agents/workspacing.md` says `/tmp` and `/private/tmp` are readable and writable with only execution blocked, but the harness profile allows writes only to the workspace, its private temp dir, the Darwin cache dir, the harness scratch tree, home carve-outs, and device nodes, so `/tmp` writes hit the top-level deny default (`src/sandbox/profile.ts`, `src/sandbox/harness-spawn.ts`). Missing: Chromium's enterprise `URLBlocklist` policy with `file://*` as an optional third containment layer an operator can apply (Janissary does not apply it itself); `.cargo/credentials.toml` as a denied secret path; and the rule that a git identity with only one half plants no variable for the missing half (`src/git/identity.ts`). Fix the `/tmp` sentence and add these in `workspacing.md`, with the browser note also in `documentation/user-documentation/advanced-agents/harness.md`. Ground truth: `product/specs/sandbox.md`, `src/sandbox/profile.ts`, `src/sandbox/paths.ts`, `src/sandbox/browser/ports.ts`, and `src/git/identity.ts`.
 
 * scripts-tab (5/10) — 30 facts: 29 documented correctly, 0 missing, 1 wrong. `documentation/user-documentation/tab-types/scripts.md` says the scripts list cannot dock into a sidebar, but `documentation/user-documentation/getting-started/tabs.md` documents `tab dock <tab> left|right` for bundled-plugin tabs (only hosts is exempt) and `src/tab/dock.ts` with `src/tab/arrange.ts` accepts any plugin-view tab, so `tab dock scripts left` works. Correct the sentence to say the `scripts` command has no left/right form because it ignores its argument, while `tab dock`/`tab undock` can still move the list; `product/specs/scripts-tab.md` repeats the stale claim. Ground truth: `product/specs/scripts-tab.md`, `documentation/user-documentation/tab-types/scripts.md`, `documentation/user-documentation/getting-started/tabs.md`, `src/tab/dock.ts`, `src/tab/arrange.ts`, and `src/plugins/scripts/activate.ts`.
@@ -76,6 +74,8 @@
 ## declined
 
 ## resolved
+
+* remote-server — documented in documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-06)
 
 * quit-confirmation — documented in documentation/user-documentation/command-bar/commands.md (removed 2026-12-06)
 
