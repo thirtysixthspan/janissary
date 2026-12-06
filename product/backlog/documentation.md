@@ -4,8 +4,6 @@
 
 ## development
 
-* sandbox (7/10) — Of 29 groups, 16 are correct, 10 missing, and 3 wrong: `documentation/user-documentation/advanced-agents/workspacing.md` blanket claims of no editing elsewhere, blocked other-project reads, and installation off limits including `node_modules` are contradicted by narrow HOME and package-tree exceptions in `src/sandbox/profile.ts`, `src/sandbox/paths.ts`, and `src/sandbox/install-reads.ts`. Missing exact inventories include write/read carve-outs, secret denies, environment scrub names such as `GNUPGHOME` and `KRB5CCNAME`, `GH_CONFIG_DIR`, keychain-refresh paths, guard redirect limits, separate browser profile with `MAC_CHROMIUM_TMPDIR`, operator-only `URLBlocklist`, and ACP private scratch. Amend Workspacing with harness, tokens, and ACP cross-links rather than a new page, ground truth in `product/specs/sandbox.md`.
-
 * scheduling (7/10) — Of 62 facts, 41 are correct, 19 missing, and 2 wrong: the system usage quoted in `documentation/user-documentation/automation/scheduling.md` omits pause and resume from `src/schedule/usage.ts`, and its missed-run paragraph wrongly includes paused entries that `src/schedule/system/boot-recovery.ts` excludes from missed recovery. The pause cluster is missing throughout the user guide, including `schedule system pause <name>` and resume syntax and errors, `Pause schedule <id>` and `Resume schedule <id>` controls, failed-save behavior, and completion offers, plus exact schedules-table headings and harness one-per-tick delivery. Fix in `documentation/user-documentation/automation/scheduling.md`, `help/schedule.md`, and `help/schedules.md`, ground truth in `product/specs/scheduling.md`.
 
 * script-runner (8/10) — Of 16 facts, 2 are correct, 14 missing, and 0 wrong: `documentation/user-documentation/command-bar/tasks.md` gives `$janissary/scripts/run.mjs <script>` and working-directory behavior but omits argument passthrough, resolution order `<name>.mjs` then `<name>.sh` then `<name>`, bash versus node execution, exit-status passthrough, `run: script not found: <name>`, the `Available scripts:` listing rules, and quiet-mode behavior for `pr-check-gate --quiet` and `pr-rebase`. Expand the `$janissary` section of `documentation/user-documentation/command-bar/tasks.md`, optionally cross-linked from `documentation/user-documentation/advanced-agents/workspacing.md`, with ground truth in `product/specs/script-runner.md` and `scripts/run.mjs`.
@@ -64,6 +62,7 @@
 
 ## resolved
 
+* sandbox — documented in documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-06)
 * root-path — documented in documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 * roles — documented in documentation/user-documentation/tab-types/roles.md, documentation/user-documentation/automation/monitoring.md (removed 2026-12-06)
 * remote-server — documented in documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-06)
