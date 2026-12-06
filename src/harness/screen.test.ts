@@ -140,4 +140,30 @@ describe('HarnessScreenReader', () => {
     expect(onCapture.mock.calls[0][0].text).toBe('watched');
     observed.dispose();
   });
+
+  it('drains pending writes into a snapshot carrying the screen, mouse encoding, and cursor', async () => {
+    emitData('pty-1', 'hello \u{1B}[?1002h\u{1B}[?1006h\u{1B}[?25l');
+    const snapshot = new Promise<string>((resolve) => { reader.snapshot(resolve); });
+    await vi.advanceTimersByTimeAsync(10);
+    const data = await snapshot;
+    expect(data).toContain('hello');
+    expect(data).toContain('\u{1B}[?1002h');
+    expect(data).toContain('\u{1B}[?1006h');
+    expect(data).toContain('\u{1B}[?25l');
+  });
+
+  it('drops the mouse encoding when the harness resets it', async () => {
+    emitData('pty-1', '\u{1B}[?1006h\u{1B}[?1006l');
+    const snapshot = new Promise<string>((resolve) => { reader.snapshot(resolve); });
+    await vi.advanceTimersByTimeAsync(10);
+    expect(await snapshot).not.toContain('\u{1B}[?1006h');
+  });
+
+  it('takes no snapshot after dispose', async () => {
+    const onReady = vi.fn();
+    reader.dispose();
+    reader.snapshot(onReady);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(onReady).not.toHaveBeenCalled();
+  });
 });

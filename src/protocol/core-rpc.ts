@@ -39,6 +39,11 @@ export type CoreRpcCall =
   | { method: 'resize'; params: { cols: number; rows: number } }
   | { method: 'ptyInput'; params: { id: string; data: string; tab?: string } }
   | { method: 'ptyResize'; params: { id: string; cols: number; rows: number; tab?: string } }
+  // Ask for the current screen of a mirrored PTY as terminal output, so a terminal that attached
+  // late (a reloaded page, a second window, a reconnect) can adopt the state the program on the
+  // other end believes it has. The snapshot is written back as ordinary `pty` data for `id`, and a
+  // PTY with no server-side mirror simply produces none.
+  | { method: 'ptyResync'; params: { id: string } }
   | { method: 'pluginTerminalAttach'; params: { id: string; tab: string } }
   | { method: 'ptyKill'; params: { id: string } }
   // The terminal colors a pty-backed surface resolved, reported once after it mounts so the session's

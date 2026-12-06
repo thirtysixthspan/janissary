@@ -1,5 +1,6 @@
 import type { Managers } from '../managers.js';
 import type { TerminalColors } from '../harness/terminal-colors.js';
+import type { ServerEvent } from '../protocol.js';
 import { escalateToFeed } from '../notifications/deliver.js';
 import { shellTabPtyId } from '../shell/shell-tab-terminal.js';
 
@@ -17,6 +18,7 @@ export type TabControllerAdapter = {
   revealNotifications(): void;
   ptyInput(id: string, data: string, tab?: string): void;
   ptyResize(id: string, cols: number, rows: number, tab?: string): void;
+  ptyResync(id: string, send: (event: ServerEvent) => void): void;
   pluginTerminalAttach(id: string, tab: string): boolean;
   ptyKill(id: string): void;
   reportTerminalColors(id: string, colors: TerminalColors): void;
@@ -53,6 +55,11 @@ export function createTabControllerAdapter(managers: Managers): TabControllerAda
     revealNotifications: () => escalateToFeed(managers),
     ptyInput: (id, data, tab) => { if (!tab || managers.pty.isRunningFor(id, [tab])) managers.pty.input(id, data); },
     ptyResize: (id, cols, rows, tab) => { if (!tab || managers.pty.isRunningFor(id, [tab])) managers.pty.resizeOne(id, cols, rows); },
+    // Only a mirrored PTY has a screen to hand back; a shell or inline terminal produces nothing
+    // and simply keeps the output it already received.
+    ptyResync: (id, send) => {
+      managers.terminalRuntime.get(id)?.reader?.snapshot((data) => send({ t: 'pty', id, data }));
+    },
     pluginTerminalAttach: (id, tab) => managers.pty.isRunningFor(id, [tab]),
     ptyKill: (id) => managers.pty.kill(id),
     reportTerminalColors: (id, colors) => managers.terminalRuntime.reportTerminalColors(id, colors),

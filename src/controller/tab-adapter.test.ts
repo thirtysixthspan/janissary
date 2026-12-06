@@ -66,6 +66,28 @@ describe('tab adapter focus', () => {
     expect(managers.pty.resizeOne).toHaveBeenCalledWith('pty1', 100, 32);
   });
 
+  it('answers a resync with the mirror snapshot addressed to the requesting terminal', () => {
+    const { managers } = makeManagers();
+    const snapshot = vi.fn((onReady: (data: string) => void) => { onReady('screen data'); });
+    Object.assign(managers, { terminalRuntime: { get: vi.fn((id: string) => id === 'pty1' ? { reader: { snapshot } } : undefined) } });
+    const send = vi.fn();
+
+    createTabControllerAdapter(managers).ptyResync('pty1', send);
+
+    expect(snapshot).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith({ t: 'pty', id: 'pty1', data: 'screen data' });
+  });
+
+  it('answers a resync for a PTY with no mirror with nothing', () => {
+    const { managers } = makeManagers();
+    Object.assign(managers, { terminalRuntime: { get: vi.fn() } });
+    const send = vi.fn();
+
+    createTabControllerAdapter(managers).ptyResync('unknown', send);
+
+    expect(send).not.toHaveBeenCalled();
+  });
+
   // Addressing a tab by label has to go through the index the tab manager holds, or a rename or a
   // close would leave the client focusing a position rather than the tab it named.
   it('focusTab activates the index the label resolves to', () => {

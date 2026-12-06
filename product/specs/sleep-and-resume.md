@@ -10,7 +10,7 @@ The window reconnects automatically, retrying indefinitely with delays increasin
 
 A small announcement in the center column appears for every tab type. It reads `Reconnecting…`, escalates to `Cannot reach session` after six unsuccessful retries, and shows `Reconnected` for two seconds after recovery. It is overlaid in the column's top-right corner rather than placed above the tab's content, so appearing and disappearing never moves or resizes what the tab is showing. A session that remains unreachable leaves the window open and keeps retrying. Reconnection never forces a reload or starts a replacement session.
 
-Requests outstanding when the local connection closes fail and are never resent. Input during a disconnected period is not queued. Terminal output produced while disconnected is not replayed, so a terminal can show a gap even though its process continued running.
+Requests outstanding when the local connection closes fail and are never resent. Input during a disconnected period is not queued. Terminal output produced while disconnected is not replayed, so a terminal can show a gap even though its process continued running. A harness terminal repairs that gap once it mounts or reconnects, by adopting the harness's current screen from the server's mirror (see [[harness]] § Terminal resynchronization); shell and inline terminals keep the gap.
 
 ### Remote work
 

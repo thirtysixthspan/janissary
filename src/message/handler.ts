@@ -74,6 +74,8 @@ function dispatch(controller: Controller, message: ClientMessage, send: Reply): 
     }
     case 'ptyResize': { controller.ptyResize(message.params.id, message.params.cols, message.params.rows, message.params.tab); break;
     }
+    case 'ptyResync': { controller.ptyResync(message.params.id, send); break;
+    }
     case 'pluginTerminalAttach': { return controller.pluginTerminalAttach(message.params.id, message.params.tab);
     }
     case 'ptyKill': { controller.ptyKill(message.params.id); break;
