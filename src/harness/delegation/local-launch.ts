@@ -6,7 +6,7 @@ import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
-import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
+import { openCodeSessionFor, runOpenCodeApi, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
 
 export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
 export const CHILD_EXITED_REASON = 'Child harness exited.';
@@ -137,20 +137,31 @@ class RunLaunchOutcome {
     this.exit = messageBus.on('pty', 'exit', (event) => {
       if (event.type === 'exit' && event.id === ptyId) this.exited();
     });
-    this.selectSession(label);
+    void this.selectSession(label);
   }
 
   // OpenCode has no effort flag, so its model variant is applied to the private session the child's
-  // own standalone server owns, before any first prompt. A session that cannot be found, a missing
-  // capability, or a measured effort that disagrees with the request settles the child as failed.
-  private selectSession(label: string): void {
-    if (this.options.harness !== 'opencode' || this.options.model === undefined) return;
-    const session = this.options.openCodeSession?.(label) ?? openCodeSessionFor(this.managers, label);
+  // own standalone server owns, before any first prompt. The TUI creates that session shortly
+  // after the PTY starts, so discovery waits for it, bounded by the run's deadline and abort
+  // signal. A session that never appears, a missing capability, or a measured effort that
+  // disagrees with the request settles the child as failed.
+  private async selectSession(label: string): Promise<void> {
+    const model = this.options.model;
+    if (this.options.harness !== 'opencode' || model === undefined) return;
+    const provider = this.options.openCodeSession;
+    const session = provider === undefined
+      ? await openCodeSessionFor(this.managers, label, runOpenCodeApi, {
+        signal: this.record.abortController.signal,
+        settled: () => this.record.terminalStatus !== undefined,
+        since: Date.parse(this.record.updatedAt),
+      })
+      : provider(label);
+    if (this.terminal || this.record.terminalStatus !== undefined) return;
     if (session === undefined) {
       this.failSelection(label, 'The OpenCode session for the child is unavailable.');
       return;
     }
-    const outcome = selectOpenCodeSession(session, this.options.model, this.options.effort);
+    const outcome = selectOpenCodeSession(session, model, this.options.effort);
     if ('refusal' in outcome) this.failSelection(label, outcome.refusal.reason ?? outcome.refusal.message);
   }
 

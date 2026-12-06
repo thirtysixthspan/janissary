@@ -1124,7 +1124,7 @@ function fakeSession(
 
 // A real RunService and LocalLaunch over a fake Managers: the delegated child reports its tab and
 // PTY synchronously, so the OpenCode selection runs exactly where the real launch would run it.
-function openCodeLocalLaunch(session: OpenCodeSession): { service: RunService; closeTab: ReturnType<typeof vi.fn> } {
+function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: RunService; closeTab: ReturnType<typeof vi.fn> } {
   const closeTab = vi.fn();
   const managers = {
     pty: { terminalIdFor: () => 'pty-opencode' },
@@ -1196,7 +1196,7 @@ describe('OpenCode session selection', () => {
     service.dispose();
   });
 
-  it('discovers the private session through the tab terminal and applies the variant in order', () => {
+  it('discovers the private session through the tab terminal and applies the variant in order', async () => {
     const calls: string[] = [];
     const run = (args: readonly string[]) => {
       calls.push(args[0]!);
@@ -1224,14 +1224,119 @@ describe('OpenCode session selection', () => {
       tab: { cwdOf: () => '/workspace/opencode' },
     } as unknown as Pick<Managers, 'pty' | 'tab'>;
     const noTerminal = { ...managers, pty: { terminalIdFor: () => {} } } as unknown as Pick<Managers, 'pty' | 'tab'>;
-    expect(openCodeSessionFor(noTerminal, 'child', run)).toBeUndefined();
-    const session = openCodeSessionFor(managers, 'child', run);
+    await expect(openCodeSessionFor(noTerminal, 'child', run)).resolves.toBeUndefined();
+    const session = await openCodeSessionFor(managers, 'child', run, { since: 0 });
     expect(session).toBeDefined();
     expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
       .toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
     expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
   });
+
+  it('waits for the child session to appear after several probes', async () => {
+    let attempts = 0;
+    const run = (args: readonly string[]) => {
+      if (args[0] !== 'session.list') return { ok: true };
+      attempts += 1;
+      return attempts < 4
+        ? { ok: true, data: { data: [] } }
+        : { ok: true, data: { data: [topLevelSession('ses-1', 5)] } };
+    };
+    const slept: number[] = [];
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, {
+      since: 0,
+      deadlineMs: 1000,
+      intervalMs: 25,
+      sleep: async (ms) => { slept.push(ms); },
+    });
+    expect(session).toBeDefined();
+    expect(attempts).toBe(4);
+    expect(slept).toEqual([25, 25, 25]);
+  });
+
+  it('stops waiting when the run is cancelled during the wait', async () => {
+    const controller = new AbortController();
+    let probes = 0;
+    const run = () => {
+      probes += 1;
+      return { ok: true, data: { data: [] } };
+    };
+    const sleep = vi.fn(async () => { controller.abort(); });
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, {
+      since: 0,
+      signal: controller.signal,
+      sleep,
+      intervalMs: 25,
+      deadlineMs: 1000,
+    });
+    expect(session).toBeUndefined();
+    expect(probes).toBe(1);
+    expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an older session and a subagent session when selecting', async () => {
+    const calls: string[][] = [];
+    const run = (args: readonly string[]) => {
+      calls.push([...args]);
+      if (args[0] === 'session.list') {
+        return {
+          ok: true,
+          data: {
+            data: [
+              topLevelSession('older', 5),
+              { id: 'subagent', parentID: 'ses-parent', location: { directory: '/workspace/opencode' }, time: { created: 30 } },
+              topLevelSession('mine', 20),
+            ],
+          },
+        };
+      }
+      return { ok: true };
+    };
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, { since: 10 });
+    expect(session).toBeDefined();
+    session!.apply('opencode-go/deepseek-v4-pro', 'high');
+    expect(calls.some((args) => args.includes('sessionID=mine'))).toBe(true);
+  });
+
+  it('stops at the bounded deadline when no session ever appears', async () => {
+    let probes = 0;
+    let time = 0;
+    const run = () => {
+      probes += 1;
+      return { ok: true, data: { data: [] } };
+    };
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, {
+      since: 0,
+      now: () => time,
+      sleep: async (ms) => { time += ms; },
+      intervalMs: 25,
+      deadlineMs: 100,
+    });
+    expect(session).toBeUndefined();
+    expect(probes).toBe(5);
+  });
+
+  it('settles the child as failed and closes its tab when the session is unavailable', async () => {
+    const { service, closeTab } = openCodeLocalLaunch(undefined);
+    await Promise.resolve();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed',
+      reason: 'The OpenCode session for the child is unavailable.',
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
 });
+
+function discoveryManagers(): Pick<Managers, 'pty' | 'tab'> {
+  return {
+    pty: { terminalIdFor: () => 'pty-opencode' },
+    tab: { cwdOf: () => '/workspace/opencode' },
+  } as unknown as Pick<Managers, 'pty' | 'tab'>;
+}
+
+function topLevelSession(id: string, created: number): Record<string, unknown> {
+  return { id, location: { directory: '/workspace/opencode' }, time: { created } };
+}
 
 // Never called: both assignments must stay type errors, and @ts-expect-error pins that.
 function reassignIdentity(record: RunRecord): void {

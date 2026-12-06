@@ -2,16 +2,6 @@
 
 # pull-request
 
-* Wait for the OpenCode child's private session to exist before selecting its model variant.
-
-Existing Issue: The delegated launch discovers the OpenCode child's session with a single synchronous probe at the PTY started edge, taken before the child's TUI has had time to create that session, and with no since-launch or top-level bound on which session it picks. Severity: 7/10
-
-Existing Risk: 7/10 - A normal delegated OpenCode launch with an explicit model can fail and close the child because the probe ran too early, and a second session created in the same workspace could be selected instead of the child's own.
-
-Proposal Risk: 2/10 - A bounded wait still fails on a TUI that never creates a session, but it fails at a known deadline with a clear reason instead of racing.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "wait for the OpenCode child's private session before selecting its model variant". In src/harness/delegation/opencode-session.ts, make openCodeSessionFor retry session discovery while the child terminal is alive and the run has not settled, with a short interval and a bounded deadline tied to the run's abort signal, instead of returning undefined on the first empty session.list. Apply the same bounds OpencodePoller.resolve already uses in src/harness/transcript/opencode-poll.ts: only a top-level session with no parent, created at or after the run's start instant, newest first, so a subagent or pre-existing session is never selected. In src/harness/delegation/local-launch.ts, keep the failed settlement and tab close for the exhausted deadline, and preserve the current ordering so no first prompt can be delivered while selection is pending. Add run.test.ts cases for a session that appears after several probes, for cancellation during the wait, and for ignoring an older or child session, keeping the synchronous fake cases passing.
-
 * Make OpenCode session selection asynchronous so it cannot freeze the server while the CLI runs.
 
 Existing Issue: runOpenCodeApi performs each private-session request with execFileSync and a ten-second timeout, and one selection makes up to four such requests on the server's event loop, so a delegated OpenCode launch blocks every tab, PTY, and client message for as long as those CLI calls take. Severity: 5/10

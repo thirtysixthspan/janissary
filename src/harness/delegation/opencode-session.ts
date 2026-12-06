@@ -3,6 +3,8 @@ import type { Managers } from '../../managers.js';
 import { invalidLaunch, type LaunchRefusal } from './admission.js';
 
 const OPEN_CODE_API_TIMEOUT_MS = 10_000;
+const OPEN_CODE_SESSION_WAIT_MS = 10_000;
+const OPEN_CODE_SESSION_POLL_MS = 100;
 
 // What the private session reports back: the selected model and, when one was selected, its
 // variant. The variant is OpenCode's own name for the effort level.
@@ -67,24 +69,54 @@ export function runOpenCodeApi(args: readonly string[], cwd: string): OpenCodeAp
   }
 }
 
+// The wait around session discovery. The child's TUI creates its private session shortly after
+// the PTY starts, so an empty first probe is ordinary. The run's abort signal and the child
+// terminal's lifetime end the wait early, and a bounded deadline keeps a TUI that never creates a
+// session from hanging the run. Tests inject the clock and sleep to drive both deterministically.
+export type OpenCodeSessionWait = Readonly<{
+  signal?: AbortSignal;
+  settled?: () => boolean;
+  since?: number;
+  now?: () => number;
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
+  deadlineMs?: number;
+  intervalMs?: number;
+}>;
+
 // The adapter for one delegated child. It resolves the terminal attached to the child's tab first,
-// then the tab's working directory, and only then discovers the private session: a tab with no
+// then the tab's working directory, and only then waits for the private session: a tab with no
 // running terminal has no session to select into.
-export function openCodeSessionFor(
+export async function openCodeSessionFor(
   managers: Pick<Managers, 'pty' | 'tab'>,
   label: string,
   run: OpenCodeApiRunner = runOpenCodeApi,
-): OpenCodeSession | undefined {
+  wait: OpenCodeSessionWait = {},
+): Promise<OpenCodeSession | undefined> {
   if (managers.pty.terminalIdFor(label) === undefined) return undefined;
   const cwd = managers.tab.cwdOf(label);
   if (cwd === undefined) return undefined;
-  const sessionId = discoverSessionId(run, cwd);
+  const sessionId = await discoverSessionId(managers, label, run, cwd, wait);
   if (sessionId === undefined) return undefined;
   return {
     variantsFor: (model) => variantsFor(run, cwd, model),
     apply: (model, variant) => applyModel(run, cwd, sessionId, model, variant),
     measured: () => measuredModel(run, cwd, sessionId),
   };
+}
+
+// A short pause that ends early when the run's signal aborts, so a cancelled run stops probing at
+// once rather than at the next interval.
+function abortableSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted === true) return Promise.resolve();
+  return new Promise((resolve) => {
+    const timer = setTimeout(finish, ms);
+    function finish(): void {
+      clearTimeout(timer);
+      signal?.removeEventListener('abort', finish);
+      resolve();
+    }
+    signal?.addEventListener('abort', finish, { once: true });
+  });
 }
 
 function record(value: unknown): Record<string, unknown> | undefined {
@@ -121,14 +153,46 @@ function splitModel(model: string): { providerID: string; id: string } | undefin
 }
 
 // The child's own session, not a sibling's: a delegated child gets a fresh workspace, so the
-// newest top-level session created in that directory is the one its TUI opened.
-function discoverSessionId(run: OpenCodeApiRunner, cwd: string): string | undefined {
+// newest top-level session created in that directory since the run started is the one its TUI
+// opened. The bounds match OpencodePoller.resolve: a top-level session only, created at or after
+// the run's start instant, newest first.
+async function discoverSessionId(
+  managers: Pick<Managers, 'pty'>,
+  label: string,
+  run: OpenCodeApiRunner,
+  cwd: string,
+  wait: OpenCodeSessionWait,
+): Promise<string | undefined> {
+  const now = wait.now ?? Date.now;
+  const deadline = now() + (wait.deadlineMs ?? OPEN_CODE_SESSION_WAIT_MS);
+  const since = wait.since ?? now();
+  const sleep = wait.sleep ?? abortableSleep;
+  for (;;) {
+    if (managers.pty.terminalIdFor(label) === undefined) return undefined;
+    if (wait.signal?.aborted === true || wait.settled?.() === true) return undefined;
+    const sessionId = discoverSessionIdOnce(run, cwd, since);
+    if (sessionId !== undefined) return sessionId;
+    if (now() >= deadline) return undefined;
+    await sleep(wait.intervalMs ?? OPEN_CODE_SESSION_POLL_MS, wait.signal);
+  }
+}
+
+function discoverSessionIdOnce(run: OpenCodeApiRunner, cwd: string, since: number): string | undefined {
   const result = run(['session.list'], cwd);
   if (!result.ok) return undefined;
   const sessions = records(record(result.data)?.data)
     .filter((session) => text(record(session.location)?.directory) === cwd)
+    .filter((session) => !hasParent(session))
+    .filter((session) => created(session) >= since)
     .toSorted((left, right) => created(right) - created(left));
   return text(sessions[0]?.id);
+}
+
+// The session API marks a subagent's session with its parent's id; an absent or empty value is
+// top-level, the same bound the transcript poller applies to SQLite's parent_id column.
+function hasParent(session: Record<string, unknown>): boolean {
+  const parent = session.parentID;
+  return parent !== undefined && parent !== null && parent !== '';
 }
 
 function created(session: Record<string, unknown>): number {
