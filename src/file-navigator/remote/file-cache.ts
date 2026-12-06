@@ -31,15 +31,25 @@ export function initRemoteFileCache(projectDirectory: string): void {
   cacheRoot = path.join(projectDirectory, '.janissary', 'remote-files');
 }
 
+// The one local path a canonical remote file occupies for a workspace identity. A second open of
+// the same file resolves to this path without writing anything, so an existing editor can be found
+// before a transfer would overwrite its cached bytes.
+export function remoteCacheFilePath(
+  owner: RemoteFileCacheOwner, root: string, relPath: string,
+): string | undefined {
+  if (!cacheRoot) return undefined;
+  const remotePath = containedPath(root, relPath);
+  if (!remotePath) return undefined;
+  const identity = createHash('sha256').update(remotePath).digest('hex');
+  return path.join(ownerDirectory(owner), identity, path.basename(remotePath));
+}
+
 export function materializeRemoteFile(
   owner: RemoteFileCacheOwner, relPath: string, content: Uint8Array, record: RemoteFileRecord,
 ): string {
   if (!cacheRoot) throw new Error('Remote file cache is not initialized.');
-  const workspace = ownerDirectory(owner);
-  const remotePath = containedPath(record.root, relPath);
-  if (!remotePath) throw new Error('The path is outside the remote file cache.');
-  const identity = createHash('sha256').update(remotePath).digest('hex');
-  const file = path.join(workspace, identity, path.basename(remotePath));
+  const file = remoteCacheFilePath(owner, record.root, relPath);
+  if (!file) throw new Error('The path is outside the remote file cache.');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, content);
   records.set(path.resolve(file), record);

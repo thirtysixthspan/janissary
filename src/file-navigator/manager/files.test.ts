@@ -51,7 +51,8 @@ function stateFor(filesystem: Partial<FileSystemPort>, ownerLabel?: string): Fil
 
 function remoteState(filesystem: Partial<FileSystemPort>, ownerLabel?: string): FilesTabState {
   return {
-    root: '/remote/ws', filesystem, ownerLabel, remote: { host: 'devbox', address: 'devbox' },
+    root: '/remote/ws', filesystem: { statRows: () => ({}), ...filesystem }, ownerLabel,
+    remote: { host: 'devbox', address: 'devbox' },
   } as unknown as FilesTabState;
 }
 
@@ -68,6 +69,7 @@ describe('openNavigatorFile', () => {
     const opening = openNavigatorFile(managers, state, 'files', 'a.ts', 'edit');
     state.root = '/remote/ws/other';
     state.filesystem = {} as FileSystemPort;
+    await vi.waitFor(() => expect(answer).toBeTypeOf('function'));
     answer(Buffer.from('original'));
     await opening;
     const file = edit.mock.calls[0][1];

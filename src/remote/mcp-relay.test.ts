@@ -476,6 +476,26 @@ describe('createMcpRelay', () => {
     }
   });
 
+  it('replays a settled file open from its stored result without opening a second tab', async () => {
+    const { projectDir, relay, send, openResolved } = fileFixture();
+    try {
+      relay.handle(fileCall('file-open', OPEN_TOOL, { path: 'notes.md' }));
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'file-open', text: 'Opened notes.md in Janissary.', isError: false,
+      }));
+      send.mockClear();
+
+      relay.handle(fileCall('file-open', OPEN_TOOL, { path: 'notes.md' }));
+
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'file-open', text: 'Opened notes.md in Janissary.', isError: false,
+      });
+      expect(openResolved).toHaveBeenCalledTimes(1);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
   it('reopens a settled file call after its result is acknowledged', async () => {
     const { projectDir, relay, send, openResolved } = fileFixture();
     try {

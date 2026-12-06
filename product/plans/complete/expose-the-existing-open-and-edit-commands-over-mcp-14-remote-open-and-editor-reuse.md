@@ -4,6 +4,13 @@
 
 Source plan: `./product/plans/complete/expose-the-existing-open-and-edit-commands-over-mcp.md`. Depends on: `expose-the-existing-open-and-edit-commands-over-mcp-4-remote-writeback-and-lifecycle.md`, `expose-the-existing-open-and-edit-commands-over-mcp-5-rename-policy.md`, `expose-the-existing-open-and-edit-commands-over-mcp-13-remote-relay-and-identity.md`.
 
+## Scope expansions
+
+Files this work unit touches beyond those named in the original steps, each with its reason:
+
+- `src/file-navigator/manager/files.ts` — `openNavigatorFile` is the remote file-tool path that already owns the full-body transfer into the cache. Steps 1, 2 and 4 need the source-side size ceiling, the existing-editor lookup and the post-transfer liveness check at the one place that holds the port, the owner, the relative path and the open gesture together; the named cache module only receives bytes after a transfer and cannot refuse one.
+- `src/file-navigator/manager/files.test.ts` — its `openNavigatorFile` fixtures supply only a `readFile` stub; they need a `statRows` stub now that the path stats the source before transferring a body, so the existing cases stay green.
+
 ## Goal
 
 Transfer an accepted remote text file into the local editor cache with its ordinary write-back route, and find an already-open editor by canonical remote file and workspace identity before creating a new cache entry. Reusing that editor must keep its cached bytes, dirty draft and write-back state, and write-back stays unavailable once the original harness has closed.

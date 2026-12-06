@@ -15,13 +15,21 @@ type EditorTabTarget = {
   groupOverride?: TabGroup;
 };
 
+// The editor already showing a literal path, if any. A reopen asks this before transferring a body
+// so a cache write cannot discard an unsaved draft or replace a retired write-back route.
+export function findOpenEditor(
+  tabs: readonly Tab[], file: string,
+): (Tab & { editor: EditorView }) | undefined {
+  return tabs.find(
+    (tab): tab is Tab & { editor: EditorView } => tab.editor?.path === file,
+  );
+}
+
 export function openEditorTab(
   target: EditorTabTarget, view: EditorView, watch: (label: string, path: string) => void,
   onCreated?: (label: string) => void,
 ): string {
-  const existing = view.newFile ? undefined : target.tabs.find(
-    (tab): tab is Tab & { editor: EditorView } => tab.editor?.path === view.path,
-  );
+  const existing = view.newFile ? undefined : findOpenEditor(target.tabs, view.path);
   if (existing) {
     releaseFileReference(target.openFiles, view.url);
     if (view.line !== undefined) {

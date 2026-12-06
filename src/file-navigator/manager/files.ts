@@ -3,9 +3,26 @@ import type { Managers } from '../../managers.js';
 import { notify } from '../../notifications/index.js';
 import type { FileOpenerChoice } from '../../protocol.js';
 import { mapMaybe, type MaybePromise } from '../../maybe-promise.js';
-import { materializeRemoteFile } from '../remote/file-cache.js';
+import { materializeRemoteFile, remoteCacheFilePath } from '../remote/file-cache.js';
+import { editorSizeRefusal } from '../../openers/editor.js';
+import { findOpenEditor } from '../../tab/open-editor-tab.js';
 import { remoteCacheOwner } from '../../remote/attach.js';
 import type { FilesTabState } from '../state.js';
+
+// The size comes from the source host, so the ceiling can refuse before a body crosses the channel.
+// A host that cannot stat reports no size and leaves the check to the source-side read.
+async function readAcceptedRemoteFile(
+  managers: Managers, filesystem: FilesTabState['filesystem'], root: string, relPath: string, label: string,
+): Promise<Uint8Array | undefined> {
+  const rows = await filesystem.statRows(root, [relPath]);
+  const size = rows[relPath]?.size;
+  const refusal = size === undefined ? undefined : editorSizeRefusal(path.basename(relPath), size);
+  if (refusal !== undefined) {
+    notify(managers, 'file-operation', label, refusal);
+    return undefined;
+  }
+  return await filesystem.readFile(root, relPath);
+}
 
 export function openNavigatorFile(
   managers: Managers, state: FilesTabState, label: string, relPath: string,
@@ -23,7 +40,17 @@ export function openNavigatorFile(
   const entry = managers.remote.entryOf(state.ownerLabel ?? label);
   const owner = entry && remoteCacheOwner(entry);
   if (!owner) throw new Error('The remote workspace is not ready yet.');
-  return mapMaybe(filesystem.readFile(root, relPath), (content) => {
+  const cached = remoteCacheFilePath(owner, root, relPath);
+  const candidate = cached === undefined ? undefined : findOpenEditor(managers.tab.tabs, cached);
+  const existing = candidate !== undefined && !candidate.editor.newFile ? candidate : undefined;
+  if (existing) {
+    // No new reference is registered, so the dedupe branch must not release the one the editor
+    // already holds; its URL is what later saves resolve through.
+    if (!entry.closed) managers.tab.openEditorTab({ ...existing.editor, url: '' });
+    return;
+  }
+  return mapMaybe(readAcceptedRemoteFile(managers, filesystem, root, relPath, label), (content) => {
+    if (content === undefined || entry.closed) return;
     const file = materializeRemoteFile(
       owner, relPath, content,
       { filesystem, root, relPath, label },
