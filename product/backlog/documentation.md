@@ -4,13 +4,13 @@
 
 ## development
 
-* workspaced-agent (5/10) — 68 facts: 63 documented correctly, 4 missing, 1 wrong. `documentation/user-documentation/getting-started/tabs.md` says a workspace error stays on the tab until the user closes it, but a failed harness workspace tab shows the error and closes itself after a short delay (`src/harness/manager.test.ts`, `src/plugins/launch-tab.ts`, `product/specs/workspaced-agent.md`); correct it in `tabs.md` or the harness provisioning section. Missing: `~/.claude.json` trust updates are written atomically so an interrupted write cannot leave a partial document (`src/workspace/index.ts`); an expired saved Codex access token is kept so OpenCode can refresh it and malformed JWTs are ignored (`src/project/opencode-oauth.ts`); the private OAuth copy is owner-only, refuses symlinked destinations, and is the OpenCode data location even when isolation is off (`src/sandbox/opencode-data.ts`, `src/sandbox/environment.ts`); and an incomplete OAuth copy is never published while an unsafe destination is refused without writing through it. Add these to `documentation/user-documentation/advanced-agents/tokens.md` and `workspacing.md`. Ground truth: `product/specs/workspaced-agent.md`.
-
 ## deferred
 
 ## declined
 
 ## resolved
+
+* workspaced-agent — documented in documentation/user-documentation/advanced-agents/tokens.md, documentation/user-documentation/advanced-agents/workspacing.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 
 * testing — documented in documentation/user-documentation/command-bar/checking-your-changes.md, documentation/user-documentation/command-bar/tasks.md (removed 2026-12-06)
 
