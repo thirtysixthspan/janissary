@@ -73,12 +73,18 @@ function canonicalTarget(location: string): string | undefined {
 }
 
 export function resolveFileTarget(root: string, requested: string): FileTargetResult {
+  let realRoot: string;
+  try {
+    realRoot = canonicalPath(root);
+  } catch (error) {
+    if (!missingPath(error)) throw error;
+    return { ok: false, reason: OUTSIDE };
+  }
   const resolved = requestedRelative(root, requested);
   if ('reason' in resolved) return { ok: false, reason: resolved.reason };
   const { relative } = resolved;
   const refusal = createRequestedTargetCheck(root)(relative) ?? checkProtectedPath(relative);
   if (refusal !== undefined) return { ok: false, reason: refusal };
-  const realRoot = canonicalPath(root);
   const realTarget = canonicalTarget(path.resolve(root, relative));
   if (realTarget === undefined) return { ok: false, reason: OUTSIDE };
   const canonicalRefusal = checkRealTarget(realRoot, realTarget) ?? checkProtectedPath(path.relative(realRoot, realTarget));

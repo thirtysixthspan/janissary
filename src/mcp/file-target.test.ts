@@ -136,6 +136,17 @@ describe('resolveFileTarget new-file classification', () => {
   });
 });
 
+describe('resolveFileTarget with a missing authorization root', () => {
+  it('refuses a target under a removed root without reading a body', () => {
+    const root = tempRoot();
+    writeFileSync(path.join(root, 'notes.md'), 'hello');
+    rmSync(root, { recursive: true, force: true });
+
+    expect(resolveFileTarget(root, 'notes.md')).toEqual({ ok: false, reason: 'Outside the workspace' });
+    expect(reads).toEqual([]);
+  });
+});
+
 describe('resolveFileTarget canonical target', () => {
   it('resolves an in-root symlink to its canonical target and reads that path', () => {
     const root = tempRoot();

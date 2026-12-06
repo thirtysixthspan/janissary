@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Handle a harness whose authorization root no longer exists instead of throwing out of the file executor.
-
-Existing Issue: resolveFileTarget in src/mcp/file-target.ts calls canonicalPath(root) without a guard, so a harness whose workspace root has been removed makes an open or edit tool call throw instead of returning the short MCP error result the plan requires. Severity: 4/10
-
-Existing Risk: 4/10 - A harness with a stale workspace gets an opaque SDK failure for every file call, with no readable reason and no tab, while the stated contract promises a short refusal.
-
-Proposal Risk: 2/10 - The change is a local error-path guard with a colocated test; existing resolution and symlink cases continue to pin the accepted paths.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "handle a missing harness authorization root in resolveFileTarget". In src/mcp/file-target.ts, guard the canonicalPath(root) call so a missing root yields a short refusal result rather than throwing, while leaving the nearest-existing-parent fallback for a missing target inside a live root unchanged. Add a case to src/mcp/file-target.test.ts that points a harness at a removed directory and asserts resolveFileTarget returns an error result and reads no body, and keep the existing in-root symlink, empty-workspace and 16 MiB cases passing. No caller or spec change is needed.
