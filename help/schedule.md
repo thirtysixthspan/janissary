@@ -52,12 +52,16 @@ Create or manage a tab's timers, or schedule an existing project runscript.
 - Month and weekday names need at least three letters, so `aug` and `mon` work.
 - Recurring schedules accept an interval in minutes, hours, days, or weeks, or a daily or weekday time.
 - The first word is the timer's name. `list`, `cancel`, `clear`, and `system` can't be names, and names are case-sensitive.
-- The words `pause` and `resume` are reserved management words immediately after `schedule system`, so a token in that position is read as the verb rather than a schedule name.
+- Grammar keywords are case-insensitive, so `AT`, `EVERY`, `IN`, and `SYSTEM` work. Timer and runscript names keep their spelling.
+- The words `pause` and `resume` are reserved management words immediately after `schedule system`, so a token in that position is read as the verb rather than a schedule name. An entry already stored under either name still loads, fires, and can be cancelled with `schedule system cancel <name>`.
 - The `in <tab>` target is one word, so an alias that contains a space can't be targeted.
 - A bad value gets its own reply: `Invalid time: "<token>".`, `Invalid date. Try "on august 12th" or "on 8/12".`, `Invalid interval or day: "<token>".`, or `No command to schedule.`
 - System schedules use an existing runscript instead of a free-form command.
 - `schedule system list` shows `(paused)` in place of the next run for a paused schedule.
 - `schedule system pause <name>` pauses recurring schedules with that name and replies `Paused <name> in system.`, or `No recurring scheduled command "<name>" in system.` when no recurring schedule has that name. `schedule system resume <name>` replies `Resumed <name> in system.`, or `No paused scheduled command "<name>" in system.` when none is paused. One-shots alone don't count as recurring.
+- A successful system add replies `Scheduled <name> system: <spec> (script <runscript>).`; `schedule system cancel <name>` replies `Cancelled <name> in system.` or `No scheduled command "<name>" in system.`
+- System entries are keyed individually, so two with the same name fire independently. System commands need no eligible tab to issue from or target; their output appears in the issuing tab.
+- A recurring schedule that spawns a harness on each firing is out of scope; use a one-shot for that.
 - A failed save during add prints only `Could not save system schedule.`; during cancel, pause, resume, or clear it prints only `Could not save system schedules.`. No success message is printed and no entry changes.
 - Tab completion after `schedule system` offers `pause` and `resume` beside the other management words; after `pause` it offers active recurring names, and after `resume` paused names.
 - A system schedule that came due while Janissary was closed is reported as missed and does not run, unless it is paused. A paused one keeps its next run and is not reported as missed.
