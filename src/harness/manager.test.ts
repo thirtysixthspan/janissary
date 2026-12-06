@@ -1236,7 +1236,7 @@ function delegatedLaunch(options: { label?: string } = {}): {
   Object.assign(managers, { harness });
   const service = new RunService({
     newRunId: () => 'run-1',
-    startRun: (record) => { new LocalLaunch(managers).start(record, { harness: 'claude', ...options }); },
+    startRun: (record, retireChild) => { new LocalLaunch(managers, retireChild).start(record, { harness: 'claude', ...options }); },
   });
   expect(service.launch({ label: 'janus', incarnation: 'janus-incarnation' }, { harness: 'claude', command: 'go' }))
     .toHaveProperty('receipt');
@@ -1303,6 +1303,14 @@ describe('HarnessManager delegated launch', () => {
     });
   });
 
+  it('records the child tab label while the clone is still provisioning', async () => {
+    const { service } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    const record = service.get('run-1')!;
+    expect(record).toMatchObject({ status: 'provisioning', childLabel: 'claude' });
+    expect(record).not.toHaveProperty('childProcessId');
+  });
+
   it('settles the run failed with the provisioning error', async () => {
     const { service, rejectWorkspace } = start();
     await vi.advanceTimersByTimeAsync(0);
@@ -1346,9 +1354,12 @@ describe('HarnessManager delegated launch', () => {
   it('settles cancelled with Child tab closed. when the child tab closes during provisioning', async () => {
     const { managers, service } = start();
     await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ childLabel: 'claude' });
     managers.harness.closeTab('claude');
     await vi.advanceTimersByTimeAsync(0);
     expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childLabel');
+    expect(service.get('run-1')).not.toHaveProperty('childProcessId');
   });
 
   it('settles cancelled with Child tab closed. when the child tab closes after startup', async () => {
@@ -1359,6 +1370,8 @@ describe('HarnessManager delegated launch', () => {
     managers.harness.closeTab('claude');
     await vi.advanceTimersByTimeAsync(0);
     expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childLabel');
+    expect(service.get('run-1')).not.toHaveProperty('childProcessId');
   });
 
   // The controller's pty-exit listener is subscribed before the run's own and closes the tab
@@ -1386,9 +1399,12 @@ describe('HarnessManager delegated launch', () => {
     await vi.advanceTimersByTimeAsync(0);
     resolveWorkspace();
     await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ childLabel: 'claude', childProcessId: 'pty-1' });
 
     messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 1 });
     expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childLabel');
+    expect(service.get('run-1')).not.toHaveProperty('childProcessId');
 
     managers.harness.closeTab('claude');
     expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });

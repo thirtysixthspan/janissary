@@ -5,7 +5,7 @@ import type { Managers } from '../../managers.js';
 import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { RunRecord } from './run-record.js';
-import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
+import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
 
 export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
 export const CHILD_EXITED_REASON = 'Child harness exited.';
@@ -38,11 +38,14 @@ function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
 // maps the launch's outcome onto the run: the exact tab and PTY identities, a refusal, a
 // provisioning failure, a person's close, or an exit.
 export class LocalLaunch {
-  constructor(private readonly managers: Managers) {}
+  constructor(
+    private readonly managers: Managers,
+    private readonly retireChild: () => void,
+  ) {}
 
   start(record: RunRecord, options: LocalLaunchOptions): void {
     if (record.terminalStatus !== undefined) return;
-    const outcome = new RunLaunchOutcome(this.managers, record);
+    const outcome = new RunLaunchOutcome(this.managers, record, this.retireChild);
     try {
       const error = this.managers.harness.openDelegated(
         delegatedLaunch(options),
@@ -81,6 +84,7 @@ class RunLaunchOutcome {
   constructor(
     private readonly managers: Managers,
     private readonly record: RunRecord,
+    private readonly retireChild: () => void,
   ) {}
 
   report(event: HarnessLaunchOutcome): void {
@@ -89,7 +93,11 @@ class RunLaunchOutcome {
       case 'started': { this.started(event.label, event.ptyId); return; }
       case 'refused': { this.settle({ status: 'failed', reason: event.message }); return; }
       case 'provisioning-failed': { this.settle({ status: 'failed', reason: event.message }); return; }
-      case 'closed': { this.settle({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON }); return; }
+      case 'closed': {
+        this.settle({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+        this.retire();
+        return;
+      }
       case 'exited': { this.exited(); return; }
     }
   }
@@ -99,6 +107,7 @@ class RunLaunchOutcome {
       this.closeTab(label);
       return;
     }
+    attachRunChildLabel(this.record, label, this.now());
     this.label = label;
     this.record.stopChild = () => { this.stopTab(label); };
   }
@@ -148,6 +157,12 @@ class RunLaunchOutcome {
     if (label === undefined) return;
     const index = this.managers.tab.findIndex(label);
     if (index !== -1) void this.managers.tab.closeTab(index);
+    this.retire();
+  }
+
+  private retire(): void {
+    this.retireChild();
+    this.label = undefined;
   }
 
   private now(): string {

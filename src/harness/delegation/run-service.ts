@@ -24,7 +24,7 @@ import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait
 export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
-  startRun?: (record: RunRecord) => void;
+  startRun?: (record: RunRecord, retireChild: () => void) => void;
 }>;
 
 // A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
@@ -53,7 +53,7 @@ export class RunService {
   private readonly lifecycle: RunLifecycle;
   private readonly now: () => string;
   private readonly newRunId: () => string;
-  private readonly startRun: ((record: RunRecord) => void) | undefined;
+  private readonly startRun: ((record: RunRecord, retireChild: () => void) => void) | undefined;
 
   constructor(options: RunServiceOptions = {}) {
     this.now = options.now ?? systemClock;
@@ -92,7 +92,9 @@ export class RunService {
     }
     if (this.startRun !== undefined) {
       const start = this.startRun;
-      queueMicrotask(() => { start(record); });
+      queueMicrotask(() => {
+        start(record, () => { this.runs.closeChildTab(record.runId); });
+      });
     }
     return { receipt };
   }

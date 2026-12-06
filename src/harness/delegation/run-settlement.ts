@@ -91,3 +91,10 @@ export function attachRunChild(record: RunRecord, child: RunChild, now: string):
   record.updatedAt = now;
   return true;
 }
+
+export function attachRunChildLabel(record: RunRecord, label: string, now: string): boolean {
+  if (record.terminalStatus !== undefined) return false;
+  record.childLabel = label;
+  record.updatedAt = now;
+  return true;
+}
