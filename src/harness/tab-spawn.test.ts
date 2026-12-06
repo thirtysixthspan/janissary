@@ -715,6 +715,26 @@ describe('HarnessTabSpawn background launch', () => {
     expect(view).not.toHaveProperty('memoryReady');
   });
 
+  it('starts a delegated child ready when it shares an already-ready store id', () => {
+    const { managers, tabs } = backgroundManagers();
+    tabs[0].memoryStoreId = SUPPLIED_MEMORY_ID;
+    tabs[0].memoryReady = true;
+
+    openBackground(managers, { memoryId: SUPPLIED_MEMORY_ID });
+
+    expect(tabs.at(-1)).toMatchObject({ memoryStoreId: SUPPLIED_MEMORY_ID, memoryReady: true });
+  });
+
+  it('starts a delegated child not ready when its store id matches no ready tab', () => {
+    const { managers, tabs } = backgroundManagers();
+    tabs[0].memoryStoreId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a48';
+    tabs[0].memoryReady = true;
+
+    openBackground(managers, { memoryId: SUPPLIED_MEMORY_ID });
+
+    expect(tabs.at(-1)).toMatchObject({ memoryStoreId: SUPPLIED_MEMORY_ID, memoryReady: false });
+  });
+
   it('mints a distinct fresh memory id for each delegated launch that supplies none', () => {
     const { managers, tabs } = backgroundManagers();
     openBackground(managers);

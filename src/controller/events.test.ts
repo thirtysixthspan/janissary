@@ -159,7 +159,7 @@ describe('the bus subscriptions the controller projects onto clients', () => {
       sendPtyExit: vi.fn(),
     } as unknown as Sinks & Record<string, ReturnType<typeof vi.fn>>;
     wireControllerEvents(managers, sinks, tabView);
-    return { matching, plain, sinks };
+    return { matching, plain, sinks, managers };
   }
 
   it('marks the tab carrying the ready store id as memory ready', () => {
@@ -168,6 +168,21 @@ describe('the bus subscriptions the controller projects onto clients', () => {
     messageBus.emit('memory', { type: 'store-ready', memory: READY_STORE });
 
     expect(matching.memoryReady).toBe(true);
+  });
+
+  it('marks every tab sharing the ready store id from one event', () => {
+    const { matching, managers, sinks } = wireMemoryTabs();
+    const sibling = makeTab('sibling', 'green', 3);
+    sibling.view = 'harness';
+    sibling.memory = true;
+    sibling.memoryStoreId = READY_STORE;
+    managers.tab.tabs.push(sibling);
+
+    messageBus.emit('memory', { type: 'store-ready', memory: READY_STORE });
+
+    expect(matching.memoryReady).toBe(true);
+    expect(sibling.memoryReady).toBe(true);
+    expect(sinks.emitState).toHaveBeenCalledOnce();
   });
 
   it('leaves the tab with no store id alone when another store becomes ready', () => {
