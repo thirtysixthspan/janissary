@@ -52,7 +52,7 @@ You can run the app's own maintenance scripts from any tab with `$janissary/scri
 $janissary/scripts/run.mjs check-diff
 ```
 
-The scripts ship with the installation and act on the working directory of the tab running the task, so a Janissary task works against whatever project that tab has open rather than only against a checkout of Janissary. Anything you write after the script name passes through to the script unchanged.
+The scripts ship with the installation and act on the working directory of the tab running the task, so a Janissary task works against whatever project that tab has open rather than only against a checkout of Janissary. Anything you write after the script name passes through to the script unchanged. See [Checking your changes](/user-documentation/command-bar/checking-your-changes) for what `check-diff` runs, how to read its output, and the `:quiet` aliases behind the short forms.
 
 Give the script by name without an extension. The runner looks for `<name>.mjs`, then `<name>.sh`, then `<name>` exactly, and runs the first file it finds. A `.sh` file runs under `bash`; anything else runs under `node`. The runner exits with the script's own status, so a failed check fails the command and stops a task that depends on it. When no file matches, it prints `run: script not found: <name>` to stderr and exits 1.
 
