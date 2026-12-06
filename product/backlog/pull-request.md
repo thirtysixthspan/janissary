@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Rename the protocol-version test whose name still says 51 while it asserts 52.
-
-Existing Issue: `src/remote/protocol.test.ts` declares `it('is 51')` with `expect(REMOTE_PROTOCOL_VERSION).toBe(52)`, a title left behind when the reattach repair moved the constant. Severity: 3/10
-
-Existing Risk: 4/10 - A reader or a future repair that trusts the test name misstates the wire contract and can leave a one-version-behind description of the handshake next to a correct assertion.
-
-Proposal Risk: 1/10 - Renaming a single test title cannot change runtime behavior, and the literal assertion stays pinned.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "rename the protocol-version test that still claims version 51". Change the title in `src/remote/protocol.test.ts` from `is 51` to `is 52`, keeping the literal assertion on `REMOTE_PROTOCOL_VERSION` unchanged, and scan the same file for any other version-named test whose title disagrees with its body. No other test or source file changes.
-
-
 * Release the per-label remote file-tool port when its harness tab closes.
 
 Existing Issue: `src/mcp/remote-file-port.ts` keeps a module-level `ports` map that only deletes an entry when `remoteFileToolPort` replaces a stale channel, and its `releaseRemoteFileToolPort` has no caller outside that replacement path. Severity: 3/10
