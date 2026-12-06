@@ -4,8 +4,6 @@
 
 ## development
 
-* scheduling (7/10) — Of 62 facts, 41 are correct, 19 missing, and 2 wrong: the system usage quoted in `documentation/user-documentation/automation/scheduling.md` omits pause and resume from `src/schedule/usage.ts`, and its missed-run paragraph wrongly includes paused entries that `src/schedule/system/boot-recovery.ts` excludes from missed recovery. The pause cluster is missing throughout the user guide, including `schedule system pause <name>` and resume syntax and errors, `Pause schedule <id>` and `Resume schedule <id>` controls, failed-save behavior, and completion offers, plus exact schedules-table headings and harness one-per-tick delivery. Fix in `documentation/user-documentation/automation/scheduling.md`, `help/schedule.md`, and `help/schedules.md`, ground truth in `product/specs/scheduling.md`.
-
 * script-runner (8/10) — Of 16 facts, 2 are correct, 14 missing, and 0 wrong: `documentation/user-documentation/command-bar/tasks.md` gives `$janissary/scripts/run.mjs <script>` and working-directory behavior but omits argument passthrough, resolution order `<name>.mjs` then `<name>.sh` then `<name>`, bash versus node execution, exit-status passthrough, `run: script not found: <name>`, the `Available scripts:` listing rules, and quiet-mode behavior for `pr-check-gate --quiet` and `pr-rebase`. Expand the `$janissary` section of `documentation/user-documentation/command-bar/tasks.md`, optionally cross-linked from `documentation/user-documentation/advanced-agents/workspacing.md`, with ground truth in `product/specs/script-runner.md` and `scripts/run.mjs`.
 
 * scripts-tab (4/10) — Of 60 facts, 49 are correct, 11 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/scripts.md` the clock and `+` accessible names, row button icon identities, double-click on a row button not opening the row, single click selecting without changing the active tab, keys on the split control, scrolling the selected row into view, oversized-duplicate refusal naming the copy, selection clear and retain rules on delete, and dialog second-click swallowing. Keep `help/scripts.md` terse, with ground truth in `product/specs/scripts-tab.md`, `web/src/plugins/scripts/ScriptsTab.tsx`, and `src/plugins/runscript-topic-actions.ts`.
@@ -62,6 +60,7 @@
 
 ## resolved
 
+* scheduling — documented in documentation/user-documentation/automation/scheduling.md, help/schedule.md, help/schedules.md (removed 2026-12-06)
 * sandbox — documented in documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-06)
 * root-path — documented in documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 * roles — documented in documentation/user-documentation/tab-types/roles.md, documentation/user-documentation/automation/monitoring.md (removed 2026-12-06)

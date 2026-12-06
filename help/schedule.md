@@ -56,7 +56,11 @@ Create or manage a tab's timers, or schedule an existing project runscript.
 - The `in <tab>` target is one word, so an alias that contains a space can't be targeted.
 - A bad value gets its own reply: `Invalid time: "<token>".`, `Invalid date. Try "on august 12th" or "on 8/12".`, `Invalid interval or day: "<token>".`, or `No command to schedule.`
 - System schedules use an existing runscript instead of a free-form command.
-- A system schedule that came due while Janissary was closed is reported as missed and does not run.
+- `schedule system list` shows `(paused)` in place of the next run for a paused schedule.
+- `schedule system pause <name>` pauses recurring schedules with that name and replies `Paused <name> in system.`, or `No recurring scheduled command "<name>" in system.` when no recurring schedule has that name. `schedule system resume <name>` replies `Resumed <name> in system.`, or `No paused scheduled command "<name>" in system.` when none is paused. One-shots alone don't count as recurring.
+- A failed save during add prints only `Could not save system schedule.`; during cancel, pause, resume, or clear it prints only `Could not save system schedules.`. No success message is printed and no entry changes.
+- Tab completion after `schedule system` offers `pause` and `resume` beside the other management words; after `pause` it offers active recurring names, and after `resume` paused names.
+- A system schedule that came due while Janissary was closed is reported as missed and does not run, unless it is paused. A paused one keeps its next run and is not reported as missed.
 
 **Examples**
 
