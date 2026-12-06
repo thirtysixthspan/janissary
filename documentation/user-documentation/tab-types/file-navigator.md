@@ -52,9 +52,13 @@ After the branch, a connection plug shows whether the remote tree is connected, 
 
 A remote tree has the same browsing and editing tools as a local one: directory watches, file search, branch and git-status details, open and edit, new file and folder, rename, delete, drag-to-move, copy/cut/paste, and undo/redo. The work happens inside the remote workspace. Opened files use their ordinary viewer or editor, and an editor save writes back to the remote host. If the write fails, the editor stays marked as changed and the notifications feed explains why. A cached remote file keeps that route back only while the navigator you opened it from stays open on that remote root. If that navigator closes, or you retarget it away from that remote root with the 📁 button, saving the editor file is refused in the notifications feed with `Could not save remote file: its file navigator is closed. Reopen the file from the remote navigator to save it.` Janissary does not save the copy locally only. Reopen the file from a remote navigator to save it again. Choosing **Open externally** is refused because it runs outside that save route; plugin-added file actions are unavailable for the same reason.
 
+Cached copies are shared only between navigators that reach the same remote file through the same SSH destination, workspace root, and workspace name. Different remote entries keep separate cached copies and write-back routes, even when they share a host and absolute path, and closing one entry removes only its own cache.
+
 Row sizes, modified times, and permissions come from the remote host. Until those details arrive, the row shows a blank value. A failed detail read is retried on the next refresh.
 
 Moves and copies stay on one machine. A drag onto a tree on another host has no drop highlight, and a cross-host paste is refused without changing anything or clearing the clipboard marks. Dragging a remote row into a command bar, an editor, or a harness inserts a host-qualified absolute path such as `devbox:/srv/project/src/index.ts`; local rows still insert short paths.
+
+An agent's text edit or text write on a remote tree is bounded by the tree's own root, exactly as on a local tree: an absolute path, or one that climbs above the root, is refused as outside the workspace before anything is sent to the remote host, even when it would still land inside the remote workspace.
 
 A navigator opened from a remote tab's 📁 button closes when that tab closes, even if another joined tab keeps using the shared connection. Retargeting the navigator to a local directory removes that tie. Explicitly closing the SSH connection closes every tree and tab using it, and so does a connection lost before the workspace was ready. Once the workspace is ready, a dropped connection does not close the tree. Janissary reconnects on its own and the tree stays open (see [Sleep and resume](/user-documentation/getting-started/sleep-and-resume#remote-sessions)).
 
@@ -140,21 +144,25 @@ The button tells you how the pull is going. Its icon spins while the pull runs, 
 
 Clicking again while a pull is still running does nothing, so overlapping pulls can't collide — and neither can a pull collide with a commit that is still running, so pulling is also a no-op while a commit is in flight.
 
+A pull belongs to the tree that started it: if the tree closes before the request is handled, nothing runs. Once it is running, its notifications line appears even if the tree closes meanwhile.
+
 Either way it turns out, the pull reports one line in the [notifications](/user-documentation/tab-types/notifications) tab. A pull that works reads `Pulled from origin:` followed by git's own summary — `Already up to date.` when nothing came down, or the count of what changed when something did. A pull that fails (no upstream branch, a merge conflict, an authentication problem) leaves the tree untouched and reads `Could not pull:` followed by the first line of git's own error. When git said more than that, the full text is saved under `.janissary/git-errors/` and the line carries a link that opens it in an editor tab. These files clear the next time janissary starts. Each Git process in a pull, including its refresh and rollback work, has a ten-minute deadline and does not wait for terminal input; a timeout follows the same failure path as another Git error. Outside a git repository there is nothing to pull, and the button doesn't appear. When a pull fails, the button's own hover text points you at that notifications line rather than repeating git's error.
 
 ## Committing your changes to origin
 
-Anywhere the header shows a branch name, it also shows a **Commit changes to origin** button right after the Pull from origin button. Hovering names the branch your commit will push to (`Commit changes to origin (branch <name>)`) plus its current state. Clicking it commits and pushes everything that has changed in the tree's repository — and when nothing has changed at all, it asks no message and runs no commit: the same `Nothing to commit` line the notifications tab would have shown lands there instead. To commit just some of it, right-click a row and choose **Commit to origin** — that commits the selected file or files, or everything inside a folder if you right-click one.
+Anywhere the header shows a branch name, it also shows a **Commit changes to origin** button right after the Pull from origin button. Hovering names the branch your commit will push to (`Commit changes to origin (branch <name>)`) plus its current state. Clicking it commits and pushes everything that has changed under the tree's root — and when nothing has changed at all, it asks no message and runs no commit: the same `Nothing to commit` line the notifications tab would have shown lands there instead. To commit just some of it, right-click a row and choose **Commit to origin** — that commits the selected file or files, or everything inside a folder if you right-click one.
 
 Either way — or, for the row menu, either way and for the header button whenever the tree does have changes — a one-line field docked to the bottom of the tree opens, in the same style as the **Open with** picker, already filled in with a message. Its title reads `Commit message` for one file, or `Commit message (N files)` for the count otherwise. For the row menu, the pre-filled message is the file's name when one file is involved (`sync: notes.md`), or a count when several are (`sync: 3 files`). For the header button, it's always a count of every change under the tree's root — not just what's visible, and not just what's expanded — so even a single change reads as `sync: 1 file` rather than naming it. Type over it if you want something better. Press `Enter` to commit and push, or `Escape` to cancel. Leaving the field empty and pressing `Enter` cancels too. Clicking away does **not** close this field — it keeps whatever you have typed, so a message you were part-way through writing survives a stray click. Asking for a different commit while the field is open — say, from the row menu after the header button — re-targets it: the field comes back pre-filled with the new target's message, and whatever you had typed over the old default is discarded. Opening the search pop-up closes the commit field as well, since the two would otherwise sit in the same place.
 
-The commit stages what you named, commits it, rebases onto anything new on `origin`, and pushes. If someone else pushed while you were typing, the rebase absorbs their work and your commit still goes up. If that rebase hits a conflict, it is undone, your branch is left exactly where it was, and you are told — sort the conflict out in an editor or a terminal and try again. Any other uncommitted work in the tree — dirty or untracked files this commit was never asked to touch — is set aside before the rebase runs and put back afterward, whether the rebase lands or is abandoned, so the rebase never has to reconcile incoming history against work that has nothing to do with the commit you just made.
+The commit stages what you named, commits it, rebases onto anything new on `origin`, and pushes. A tree rooted at a subdirectory of a repository stages only what it shows, so changes elsewhere in the repository are left alone. If someone else pushed while you were typing, the rebase absorbs their work and your commit still goes up. If that rebase hits a conflict, it is undone, your branch is left exactly where it was, and you are told — sort the conflict out in an editor or a terminal and try again. Any other uncommitted work in the tree — dirty or untracked files this commit was never asked to touch — is set aside before the rebase runs and put back afterward, whether the rebase lands or is abandoned, so the rebase never has to reconcile incoming history against work that has nothing to do with the commit you just made.
 
 The push goes to your current branch's own name on `origin`, even when its configured upstream has a different name. If that branch does not exist on `origin` yet, the push creates it instead of failing, so a brand-new branch gets published the first time you commit from it.
 
 If the commit itself fails before it produces anything — a pre-commit hook that refuses it, or a message git won't accept — you aren't left with what it staged sitting in your repository unexplained. When nothing was staged before you clicked, that staging is undone. When something already was — staged by you, outside the tree — it's left alone rather than risk undoing your own work, and the failure message says so.
 
 The button spins while the commit runs, turns green when it lands, and turns red when it fails, going back to normal a few seconds later. Clicking again while one is running does nothing, so commits can't overlap — and neither can a commit collide with a pull that is still running, so committing is also a no-op while a pull is in flight.
+
+A commit belongs to the tree that started it too, and so does the `Nothing to commit` notice: if the tree closes before the request is handled, nothing runs. Once a commit is running, its notifications line appears even if the tree closes meanwhile.
 
 Each commit reports one line in the [notifications](/user-documentation/tab-types/notifications) tab: `Committed to origin:` followed by git's own summary when it lands, `Could not commit:` followed by the first line of git's own error when it fails (with a link to the rest of it, such as a rejected push's hook output, when there is more), and `Nothing to commit` when there was nothing to send — whether that verdict came from a commit that ran and found nothing staged, or from the header button on a tree that had no changes to begin with. Each Git process in a commit, including staging and rollback work, has a ten-minute deadline and does not wait for terminal input; a timeout follows the same failure and rollback path as another Git error. Once a commit lands, the rows that were colored as changed lose their color.
 
@@ -173,6 +181,8 @@ Press `Tab` to accept the ghost completion into the input without closing the po
 ## The tree stays current
 
 Every visible directory is watched: files that appear, disappear, or get renamed show up in the tree within about a second, even during a burst of changes like a `git checkout`. If watching stops working for a directory (permissions, exotic filesystems), the tree keeps working — collapse and re-expand to refresh by hand. Delete an expanded directory out from under the tree and it collapses itself, its watcher stops, and you get it back the same way as any other closed directory.
+
+When rows disappear or become hidden, the rows still visible stay selected. A cursor on a vanished row moves to its nearest visible parent, or else to the row now near its old position. A vanished anchor resets to the cursor. Re-rooting the tree, or confirming a delete, clears the cursor, anchor, and selection instead.
 
 Two rows behave differently from what their name suggests. A **symlink** is shown as a plain file with no chevron and cannot be expanded, even when it points at a directory; open it like a file instead. The **`..`** row is the way back up, and it re-roots the tree one directory higher.
 
@@ -232,7 +242,8 @@ usually the first half of the job.
 
 With the mouse: hold `Shift` while you click to select the visible range from the current anchor to
 that row, or hold `Cmd` (`Ctrl` on other platforms) to add or remove a single row. A click also
-makes that row the keyboard cursor and the new range anchor.
+makes that row the keyboard cursor and the new range anchor. A `Ctrl`+left-click never opens a
+context menu, even on macOS, where the system would otherwise treat it as a right-click.
 
 From the keyboard: `Shift+↑` and `Shift+↓` build the same range a `Shift`-click builds. Each press
 moves the cursor one visible row and selects everything between the anchor and the new cursor, so
@@ -314,7 +325,7 @@ A rename stays in the same directory. A name containing a path separator, such a
 
 If the filesystem refuses the rename, the item stays in place. The notifications feed names the item, explains the cause, and suggests what to try next.
 
-If the renamed file is already open in an editor tab, that tab's name and path update automatically, with unsaved content and cursor position preserved.
+If the renamed file is already open in an editor tab, that tab's name and path update automatically, with unsaved content and cursor position preserved. In a local tree, renaming or moving a directory does the same for every open editor on a file inside it: each editor follows to the new path with its unsaved content and state intact. Single moves, bulk moves, and cut-pastes follow the same rule for the files they move.
 
 ## Copying, cutting, and pasting
 
@@ -393,6 +404,8 @@ as it stays open; closing it clears that history. One bulk move is one history s
 its successful moves in reverse order, and redo reapplies them in forward order. A new move clears
 the redo stack. Grouped undo and redo use **Overwrite all**, **Skip conflicts**, and **Cancel** if
 destinations now contain conflicts. Failed and skipped items stay available for a later retry.
+
+Undoing a copy first checks that each copied item still has the identity and contents recorded when it was copied. If it changed, the usual conflict dialog opens instead of deleting the newer item: **Skip conflicts** keeps it, and **Overwrite** removes it anyway. A copy that is already gone is reported as a failed item. A grouped undo or redo advances the history stacks only while the step it replays is still the newest entry on the stack it came from. If another action changes that stack mid-replay, the files still move but neither stack changes, so a later undo or redo cannot apply to a mismatched step.
 
 Like other view tabs, a file navigator is a live view — closed with its × button or `close`, and not restored. Closing a tree also stops every directory watch it had open, so a folder that keeps changing stops costing anything the moment you close it.
 
