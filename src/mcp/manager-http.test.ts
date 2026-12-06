@@ -13,6 +13,7 @@ import type { Tab } from '../tab/types.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
 import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
+import { runLink } from '../harness/delegation/run-status.js';
 import { HARNESS_ERROR } from '../harness/delegation/tool.js';
 import type { BackgroundLaunch } from '../harness/spawn-options.js';
 import { McpManager, type McpLaunch } from './manager.js';
@@ -629,14 +630,14 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     ) as HarnessReply).result;
 
     const resource = (await readResource(
-      { ...launch, token: scope }, 53, `harness://runs/${runId}`, new AbortController().signal,
+      { ...launch, token: scope }, 53, runLink(runId), new AbortController().signal,
     )) as ResourceReply;
 
     expect(resource.result.contents).toHaveLength(1);
-    expect(resource.result.contents[0]).toMatchObject({ uri: `harness://runs/${runId}`, mimeType: 'application/json' });
+    expect(resource.result.contents[0]).toMatchObject({ uri: runLink(runId), mimeType: 'application/json' });
     expect(resource.result.contents[0]?.text).toBe(result.content[0]?.text);
     expect(JSON.parse(resource.result.contents[0]!.text)).toMatchObject({
-      runId, status: 'cancelled', runLink: `harness://runs/${runId}`,
+      runId, status: 'cancelled', runLink: runLink(runId),
     });
   });
 
@@ -668,7 +669,7 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     managers.tab.tabs.splice(managers.tab.tabs.indexOf(child), 1);
 
     const resource = (await readResource(
-      { ...launch, token: scope }, 55, `harness://runs/${runId}`, new AbortController().signal,
+      { ...launch, token: scope }, 55, runLink(runId), new AbortController().signal,
     )) as ResourceReply;
     expect(JSON.parse(resource.result.contents[0]!.text)).toMatchObject({
       runId, status: 'cancelled', reason: 'Child tab closed.',
@@ -694,7 +695,7 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     manager.registerScope(TAB, next);
 
     const resource = (await readResource(
-      { ...launch, token: next }, 58, `harness://runs/${runId}`, new AbortController().signal,
+      { ...launch, token: next }, 58, runLink(runId), new AbortController().signal,
     )) as ResourceReply;
     expect(resource.result.contents[0]?.text).toBe(REFUSAL_MESSAGES.run_not_found);
   });
@@ -717,10 +718,10 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     manager.registerScope('review', other);
 
     const foreign = (await readResource(
-      { ...launch, token: other }, 60, `harness://runs/${runId}`, new AbortController().signal,
+      { ...launch, token: other }, 60, runLink(runId), new AbortController().signal,
     )) as ResourceReply;
     const missing = (await readResource(
-      { ...launch, token: other }, 61, 'harness://runs/missing', new AbortController().signal,
+      { ...launch, token: other }, 61, runLink('missing'), new AbortController().signal,
     )) as ResourceReply;
 
     expect(foreign.result.contents[0]?.text).toBe(REFUSAL_MESSAGES.run_not_found);
@@ -730,7 +731,7 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
   it('applies the existing bearer and origin rules to the run resource', async () => {
     const scope = makeToken();
     manager.registerScope(TAB, scope);
-    const uri = 'harness://runs/run-1';
+    const uri = runLink('run-1');
 
     expect(await resourceStatus(launch.url, {}, uri)).toBe(401);
     expect(await resourceStatus(launch.url, { authorization: 'Bearer wrong' }, uri)).toBe(401);

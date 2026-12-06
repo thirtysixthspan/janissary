@@ -6,6 +6,7 @@ import {
   type CallToolResult,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
+import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
 import { TOOLS, type ToolExecutor, type ToolIdentity, type ToolResult } from './tools.js';
 
@@ -26,8 +27,6 @@ function identityOf(authInfo: AuthInfo | undefined, incarnationOf?: IncarnationR
   const incarnation = incarnationOf?.(sourceId);
   return { sourceId, ...(incarnation !== undefined && { incarnation }) };
 }
-
-const RUN_RESOURCE_TEMPLATE = 'harness://runs/{runId}';
 
 export type RunResourceReader = (runId: string, identity?: ToolIdentity) => ToolResult;
 

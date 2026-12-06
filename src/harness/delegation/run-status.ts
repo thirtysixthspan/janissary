@@ -20,6 +20,8 @@ export function runLink(runId: string): string {
   return `harness://runs/${runId}`;
 }
 
+export const RUN_RESOURCE_TEMPLATE = runLink('{runId}');
+
 // The one status projection every surface uses. Unknown fields are omitted, never sent as
 // undefined or null, and reason is always present so the shape never varies by key.
 export function projectRunStatus(record: RunRecord): RunStatusView {

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Derive the run resource's URI template from the one run-link builder so the registered resource cannot drift from the links the tool mints.
-
-Existing Issue: The new RUN_RESOURCE_TEMPLATE in src/mcp/handler.ts spells harness://runs/{runId} by hand while runLink in src/harness/delegation/run-status.ts spells the same namespace for every projected result, so one URI has two production sources of truth. Severity: 2/10
-
-Existing Risk: 3/10 - A later change to the link format updates the projection and leaves the template behind, so terminal results advertise a resource the handler no longer matches and reads fail as not found while the tests keep agreeing with the copies that changed together.
-
-Proposal Risk: 1/10 - The format gets one owner, though the MCP handler now depends directly on the harness delegation module for a constant.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "derive the run resource template from runLink". In src/harness/delegation/run-status.ts, export RUN_RESOURCE_TEMPLATE defined as runLink('{runId}') beside runLink, keeping runLink the only place the scheme and path are written. In src/mcp/handler.ts, import that constant and delete the local RUN_RESOURCE_TEMPLATE. In src/mcp/manager-http.test.ts, build the read URIs from runLink(runId) instead of the hardcoded harness://runs/ template literals so a stale test copy cannot hide the drift. No behavior change: the snapshot and refusal texts must stay identical, and the existing resource cases must keep passing.
-
-
 * Stop declaring the run resource's plain-text refusal as application/json.
 
 Existing Issue: The run resource is registered with mimeType application/json and every content entry repeats it, but a read of an unknown, foreign, or discarded run returns the tool's plain-text run_not_found message, which is not JSON. Severity: 2/10
