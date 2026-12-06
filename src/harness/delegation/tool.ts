@@ -1,5 +1,6 @@
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../../mcp/tools.js';
-import type { LaunchOutcome, LaunchReceipt, LaunchRefusal, LaunchRequest } from './admission.js';
+import type { LaunchOutcome, LaunchReceipt, LaunchRequest } from './admission.js';
+import { refusal, refusalText, type Refusal } from './refusals.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { isTerminalRunStatus, projectRunStatus, runLink, type RunStatusView } from './run-status.js';
@@ -44,17 +45,21 @@ export const HARNESS_ERROR = {
 } as const;
 
 type Args = Record<string, unknown>;
-type Refusal = { error: string };
+type ArgsRefusal = { error: string };
 
 const nonblank = (value: unknown): value is string => typeof value === 'string' && value.trim() !== '';
 
-function readLaunch(args: Args): HarnessRequest | Refusal {
-  if (!nonblank(args.harness) || !nonblank(args.command)) return { error: HARNESS_ERROR.launch };
+function invalidArgs(reason: string): ArgsRefusal {
+  return { error: refusalText(refusal('invalid_request', reason)) };
+}
+
+function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
+  if (!nonblank(args.harness) || !nonblank(args.command)) return invalidArgs(HARNESS_ERROR.launch);
   const strings = ['context', 'model', 'effort', 'memoryId'] as const;
   if (strings.some((field) => args[field] !== undefined && typeof args[field] !== 'string')) {
-    return { error: HARNESS_ERROR.launch };
+    return invalidArgs(HARNESS_ERROR.launch);
   }
-  if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') return { error: HARNESS_ERROR.launch };
+  if (args.timeoutMs !== undefined && typeof args.timeoutMs !== 'number') return invalidArgs(HARNESS_ERROR.launch);
   return {
     action: 'launch',
     launch: {
@@ -69,20 +74,20 @@ function readLaunch(args: Args): HarnessRequest | Refusal {
   };
 }
 
-function readRun(args: Args, action: 'status' | 'result' | 'cancel' | 'send' | 'answer' | 'progress' | 'complete'): HarnessRequest | Refusal {
-  if (!nonblank(args.runId)) return { error: HARNESS_ERROR.runId };
+function readRun(args: Args, action: 'status' | 'result' | 'cancel' | 'send' | 'answer' | 'progress' | 'complete'): HarnessRequest | ArgsRefusal {
+  if (!nonblank(args.runId)) return invalidArgs(HARNESS_ERROR.runId);
   if (action === 'send' || action === 'progress') {
-    if (typeof args.message !== 'string') return { error: HARNESS_ERROR.message };
+    if (typeof args.message !== 'string') return invalidArgs(HARNESS_ERROR.message);
     return { action, runId: args.runId, message: args.message };
   }
   if (action === 'answer') {
     if (typeof args.questionId !== 'string' || typeof args.answer !== 'string') {
-      return { error: HARNESS_ERROR.answer };
+      return invalidArgs(HARNESS_ERROR.answer);
     }
     return { action, runId: args.runId, questionId: args.questionId, answer: args.answer };
   }
   if (action === 'complete') {
-    if (typeof args.answer !== 'string') return { error: HARNESS_ERROR.answer };
+    if (typeof args.answer !== 'string') return invalidArgs(HARNESS_ERROR.answer);
     return { action, runId: args.runId, answer: args.answer };
   }
   return {
@@ -92,12 +97,12 @@ function readRun(args: Args, action: 'status' | 'result' | 'cancel' | 'send' | '
   };
 }
 
-export function validateHarnessArgs(args: Args): HarnessRequest | Refusal {
+export function validateHarnessArgs(args: Args): HarnessRequest | ArgsRefusal {
   const action = args.action;
   if (typeof action !== 'string' || !(HARNESS_ACTIONS as readonly string[]).includes(action)) {
-    return { error: HARNESS_ERROR.action };
+    return invalidArgs(HARNESS_ERROR.action);
   }
-  if (args.waitMs !== undefined && !isResultWaitMs(args.waitMs as number)) return { error: HARNESS_ERROR.waitMs };
+  if (args.waitMs !== undefined && !isResultWaitMs(args.waitMs as number)) return invalidArgs(HARNESS_ERROR.waitMs);
   if (action === 'launch') return readLaunch(args);
   if (action === 'list') return { action: 'list' };
   return readRun(args, action as Exclude<HarnessAction, 'launch' | 'list'>);
@@ -157,8 +162,6 @@ export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): Harn
 export type HarnessCallerResolver = (identity?: ToolIdentity) => RunCaller | undefined;
 
 export const HARNESS_CALLER_UNAVAILABLE = 'Harness caller identity is unavailable.';
-export const HARNESS_RUN_NOT_FOUND = 'Harness run not found.';
-export const HARNESS_ACTION_UNAVAILABLE = 'Harness action is unavailable in the current state.';
 
 function errorResult(text: string): ToolResult {
   return { text, isError: true };
@@ -168,8 +171,8 @@ function projection(value: Record<string, unknown>): ToolResult {
   return { text: JSON.stringify(value), isError: false, structuredContent: value };
 }
 
-function refusalResult(refusal: LaunchRefusal): ToolResult {
-  return errorResult(refusal.reason ?? refusal.message);
+function refusalResult(value: Refusal): ToolResult {
+  return errorResult(refusalText(value));
 }
 
 function launchResult(outcome: LaunchOutcome): ToolResult {
@@ -178,7 +181,7 @@ function launchResult(outcome: LaunchOutcome): ToolResult {
 
 function statusResult(record: RunRecord | undefined): ToolResult {
   return record === undefined
-    ? errorResult(HARNESS_RUN_NOT_FOUND)
+    ? refusalResult(refusal('run_not_found'))
     : projection({ ...projectRunStatus(record) });
 }
 
@@ -203,18 +206,18 @@ export function createHarnessExecutor(service: RunService, callerOf: HarnessCall
       }
       case 'result': {
         const outcome = await service.result(request.runId, request.waitMs ?? 0, signal);
-        if (outcome === undefined) return errorResult(HARNESS_RUN_NOT_FOUND);
+        if (outcome === undefined) return refusalResult(refusal('run_not_found'));
         return 'refusal' in outcome ? refusalResult(outcome.refusal) : projection({ ...outcome.result });
       }
       case 'cancel': {
-        if (service.cancel(request.runId) === undefined) return errorResult(HARNESS_RUN_NOT_FOUND);
+        if (service.cancel(request.runId) === undefined) return refusalResult(refusal('run_not_found'));
         return statusResult(service.get(request.runId));
       }
       case 'send':
       case 'answer':
       case 'progress':
       case 'complete': {
-        return errorResult(HARNESS_ACTION_UNAVAILABLE);
+        return refusalResult(refusal('invalid_state'));
       }
     }
   };

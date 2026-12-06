@@ -47,10 +47,11 @@ None found beyond the source's own wording.
 ## Implementation steps
 
 1. Create `src/harness/delegation/refusals.ts` with the four codes as a union type, the fixed default message table, and a factory that takes a code and an optional safe reason.
-2. Use the factory in admission, the retry index, settlement lookups, and the action dispatcher. Replace any ad hoc error string in those paths.
-3. Add the ownership refusal from subplan `harness-delegation-11-run-ownership.md` as `run_not_found`, with no reason that would distinguish it from a missing ID.
-4. Add the disconnected refusal as `invalid_state` with the exact reason, in the remote admission hook.
-5. Extend `src/mcp/handler.test.ts` and `src/harness/delegation/run.test.ts` with the cases below.
+2. Use the factory in admission, the retry index, settlement lookups, and the action dispatcher. Replace any ad hoc error string in those paths. This reaches `src/harness/delegation/run-service.ts`, which is where the retry lookup and the result-wait refusal are produced, so the service returns the factory's `request_conflict` and `invalid_request` refusals instead of ad hoc ones.
+3. Add the ownership refusal from subplan `harness-delegation-11-run-ownership.md` as `run_not_found`, with no reason that would distinguish it from a missing ID. This subplan delivers only the shared `run_not_found` factory entry point; the ownership check itself stays with subplan 11.
+4. Add the disconnected refusal as `invalid_state` with the exact reason. This subplan exports the exact reason from the factory contract; the remote admission hook that uses it stays with subplan 23.
+5. Extend `src/mcp/handler.test.ts` and `src/harness/delegation/run.test.ts` with the cases below. Also update the two validator-refusal expectations in `src/mcp/manager-http.test.ts`: they assert the exact malformed-call text, and requirement 1 makes that text the `invalid_request` default message with the field reason beside it.
+6. Update `product/specs/harness.md` so the delegated-run spec documents the four stable refusal codes, their exact default messages, the separate safe reason, and the disconnected exception. The build task requires every feature to be reflected in the functional specs, and this file is not otherwise named by the plan.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

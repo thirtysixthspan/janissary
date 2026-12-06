@@ -11,6 +11,13 @@ import {
 } from './admission.js';
 import { LocalLaunch } from './local-launch.js';
 import {
+  REFUSAL_CODES,
+  REFUSAL_MESSAGES,
+  REMOTE_CALLER_DISCONNECTED_REASON,
+  refusal,
+  refusalText,
+} from './refusals.js';
+import {
   openCodeSessionFor,
   selectOpenCodeSession,
   type OpenCodeSession,
@@ -379,6 +386,57 @@ describe('launch admission', () => {
       expect(admitLaunch({ harness, command: 'go', effort: 'high' })).toHaveProperty('launch');
     }
   });
+
+  it('never echoes a supplied path or token in a launch refusal', () => {
+    const capabilities = launchCapabilities();
+    for (const model of ['/Users/me/secret', 'sk-live-abcdef1234567890']) {
+      const refused = admitLaunch({ harness: 'claude', command: 'go', model }, capabilities);
+      if (!('refusal' in refused)) throw new Error('Expected a refusal.');
+      expect(refused.refusal.error).toBe('invalid_request');
+      expect(refused.refusal.message).toBe(REFUSAL_MESSAGES.invalid_request);
+      expect(refused.refusal.reason).not.toContain(model);
+    }
+    const memory = admitLaunch({ harness: 'claude', command: 'go', memoryId: '/Users/me/secret' });
+    if (!('refusal' in memory)) throw new Error('Expected a refusal.');
+    expect(memory.refusal.reason).not.toContain('/Users/me/secret');
+  });
+});
+
+describe('refusal contract', () => {
+  it('maps each code to its exact default message in the documented order', () => {
+    expect(REFUSAL_CODES).toEqual(['invalid_request', 'run_not_found', 'request_conflict', 'invalid_state']);
+    expect(REFUSAL_CODES.map((code) => REFUSAL_MESSAGES[code])).toEqual([
+      'Invalid harness request.',
+      'Harness run not found.',
+      'Harness launch request conflicts with an earlier request.',
+      'Harness action is unavailable in the current state.',
+    ]);
+    for (const code of REFUSAL_CODES) {
+      expect(refusal(code)).toEqual({ error: code, message: REFUSAL_MESSAGES[code] });
+      expect(refusalText(refusal(code))).toBe(REFUSAL_MESSAGES[code]);
+    }
+  });
+
+  it('shares one bare run_not_found refusal for a missing or inaccessible run', () => {
+    expect(refusal('run_not_found')).not.toHaveProperty('reason');
+    expect(refusalText(refusal('run_not_found'))).toBe(REFUSAL_MESSAGES.run_not_found);
+  });
+
+  it('keeps the exact disconnected reason beside invalid_state', () => {
+    expect(refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON)).toEqual({
+      error: 'invalid_state',
+      message: REFUSAL_MESSAGES.invalid_state,
+      reason: 'Remote caller is disconnected.',
+    });
+    expect(refusalText(refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON)))
+      .toBe(`${REFUSAL_MESSAGES.invalid_state} Remote caller is disconnected.`);
+  });
+
+  it('drops an empty or multiline reason that is not safe to show', () => {
+    for (const reason of ['', ' '.repeat(3), 'first line\nsecond line', 'tab\tseparated']) {
+      expect(refusal('invalid_request', reason)).not.toHaveProperty('reason');
+    }
+  });
 });
 
 describe('run service launch and retries', () => {
@@ -416,7 +474,9 @@ describe('run service launch and retries', () => {
       { harness: 'claude', command: 'go', timeoutMs: MAX_LAUNCH_TIMEOUT_MS + 1 },
     ];
     for (const request of invalid) {
-      expect(service.launch(caller, request)).toMatchObject({ refusal: { error: 'invalid_request' } });
+      expect(service.launch(caller, request)).toMatchObject({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      });
     }
     await Promise.resolve();
     expect(service.list(caller)).toEqual({ runs: [] });
@@ -460,7 +520,13 @@ describe('run service launch and retries', () => {
     const { service } = launchService();
     service.launch(caller, { harness: 'claude', command: 'one', requestId: 'req-1' });
     expect(service.launch(caller, { harness: 'claude', command: 'two', requestId: 'req-1' }))
-      .toMatchObject({ refusal: { error: 'request_conflict' } });
+      .toMatchObject({
+        refusal: {
+          error: 'request_conflict',
+          message: REFUSAL_MESSAGES.request_conflict,
+          reason: 'The same requestId was used with different launch arguments.',
+        },
+      });
     expect(service.list(caller).runs).toHaveLength(1);
   });
 

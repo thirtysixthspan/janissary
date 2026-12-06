@@ -12,6 +12,7 @@ import { command as mcpCommand } from '../commands/mcp.js';
 import type { Tab } from '../tab/types.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
+import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import { HARNESS_ERROR } from '../harness/delegation/tool.js';
 import { McpManager, type McpLaunch } from './manager.js';
 
@@ -415,14 +416,14 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     const missing = await sendToolCall(
       { ...launch, token: scope }, 24, 'harness', { action: 'status' }, new AbortController().signal,
     );
-    expect(missing).toMatchObject(expectedError(24, HARNESS_ERROR.runId));
+    expect(missing).toMatchObject(expectedError(24, `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.runId}`));
 
     const wait = await sendToolCall(
       { ...launch, token: scope }, 25, 'harness',
       { action: 'result', runId: 'run-1', waitMs: 30_001 },
       new AbortController().signal,
     );
-    expect(wait).toMatchObject(expectedError(25, HARNESS_ERROR.waitMs));
+    expect(wait).toMatchObject(expectedError(25, `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.waitMs}`));
   });
 
   it('refuses an unknown harness action through the advertised schema', async () => {

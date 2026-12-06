@@ -1,18 +1,13 @@
 import { isMemoryStoreId } from '../../memory/directory.js';
 import { HARNESS_COMMANDS } from '../index.js';
+import { refusal, type Refusal } from './refusals.js';
 import type { RunStatus } from './run-record.js';
 
 // A launch may ask for at most a day. The deadline's start, default, and pause behavior belong to
 // the deadline subplan; admission only rejects a value outside this range.
 export const MAX_LAUNCH_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
-export type LaunchRefusalCode = 'invalid_request' | 'request_conflict';
-
-export type LaunchRefusal = Readonly<{
-  error: LaunchRefusalCode;
-  message: string;
-  reason?: string;
-}>;
+export type LaunchRefusal = Refusal;
 
 // The raw launch arguments. Optional fields that a caller omits stay absent rather than blank.
 export type LaunchRequest = Readonly<{
@@ -53,23 +48,8 @@ export type LaunchAdmission = Readonly<{ launch: NormalizedLaunch }> | Readonly<
 
 export type LaunchOutcome = Readonly<{ receipt: LaunchReceipt }> | Readonly<{ refusal: LaunchRefusal }>;
 
-const INVALID_REQUEST_MESSAGE = 'Invalid harness request.';
-const REQUEST_CONFLICT_MESSAGE = 'Harness launch request conflicts with an earlier request.';
-
 export function invalidLaunch(reason?: string): LaunchRefusal {
-  return {
-    error: 'invalid_request',
-    message: INVALID_REQUEST_MESSAGE,
-    ...(reason !== undefined && { reason }),
-  };
-}
-
-export function conflictingLaunch(): LaunchRefusal {
-  return {
-    error: 'request_conflict',
-    message: REQUEST_CONFLICT_MESSAGE,
-    reason: 'The same requestId was used with different launch arguments.',
-  };
+  return refusal('invalid_request', reason);
 }
 
 function checkHarness(harness: string): LaunchRefusal | undefined {
@@ -124,11 +104,11 @@ function checkModel(
   if (model === undefined) return undefined;
   if (typeof model !== 'string' || model.trim() === '') return invalidLaunch('model must not be blank.');
   if (capabilities === undefined) {
-    return invalidLaunch(`Cannot validate model "${model}" without harness capabilities.`);
+    return invalidLaunch('Cannot validate the requested model without harness capabilities.');
   }
   return capabilities.isKnownModel(harness, model)
     ? undefined
-    : invalidLaunch(`Unknown model "${model}" for harness "${harness}".`);
+    : invalidLaunch(`Unknown model for harness "${harness}".`);
 }
 
 function checkEffort(
@@ -142,13 +122,13 @@ function checkEffort(
   if (EFFORT_FLAG_HARNESSES.has(harness)) return undefined;
   if (model === undefined) return invalidLaunch('OpenCode effort is a model variant and requires a model.');
   if (capabilities === undefined) {
-    return invalidLaunch(`Cannot validate variant "${effort}" without harness capabilities.`);
+    return invalidLaunch('Cannot validate the requested variant without harness capabilities.');
   }
   const variants = capabilities.variantsFor(harness, model);
-  if (variants === undefined) return invalidLaunch(`The installed ${harness} cannot enumerate variants for "${model}".`);
+  if (variants === undefined) return invalidLaunch(`The installed ${harness} cannot enumerate variants.`);
   return variants.includes(effort)
     ? undefined
-    : invalidLaunch(`Unsupported variant "${effort}" for model "${model}".`);
+    : invalidLaunch('Unsupported variant for the requested model.');
 }
 
 function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {

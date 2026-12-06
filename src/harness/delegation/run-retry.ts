@@ -1,4 +1,5 @@
 import type { LaunchReceipt, NormalizedLaunch } from './admission.js';
+import { refusal, type Refusal } from './refusals.js';
 import type { RunCaller } from './run-record.js';
 
 export type LaunchFingerprint = string;
@@ -7,6 +8,12 @@ export type RetryEntry = Readonly<{
   fingerprint: LaunchFingerprint;
   receipt: LaunchReceipt;
 }>;
+
+export type RetryLookup =
+  | Readonly<{ entry: RetryEntry }>
+  | Readonly<{ refusal: Refusal }>;
+
+const RETRY_CONFLICT_REASON = 'The same requestId was used with different launch arguments.';
 
 function compareKeys(left: readonly [string, unknown], right: readonly [string, unknown]): number {
   if (left[0] === right[0]) return 0;
@@ -36,11 +43,13 @@ export function launchFingerprint(launch: NormalizedLaunch): LaunchFingerprint {
 export class RunRetryIndex {
   private readonly sessions = new Map<string, Map<string, RetryEntry>>();
 
-  lookup(caller: RunCaller, requestId: string): RetryEntry | undefined {
+  lookup(caller: RunCaller, requestId: string, fingerprint: LaunchFingerprint): RetryLookup | undefined {
     const entry = this.sessions.get(caller.incarnation)?.get(requestId);
-    return entry === undefined
-      ? undefined
-      : { fingerprint: entry.fingerprint, receipt: { ...entry.receipt } };
+    if (entry === undefined) return undefined;
+    if (entry.fingerprint !== fingerprint) {
+      return { refusal: refusal('request_conflict', RETRY_CONFLICT_REASON) };
+    }
+    return { entry: { fingerprint: entry.fingerprint, receipt: { ...entry.receipt } } };
   }
 
   record(caller: RunCaller, requestId: string, fingerprint: LaunchFingerprint, receipt: LaunchReceipt): void {

@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
   admitLaunch,
-  conflictingLaunch,
-  invalidLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
   type LaunchCapabilities,
   type LaunchOutcome,
@@ -17,6 +15,7 @@ import {
   SERVER_SHUTDOWN_REASON,
   type ProvisioningHooks,
 } from './run-lifecycle.js';
+import { refusal } from './refusals.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
@@ -81,10 +80,9 @@ export class RunService {
     const { launch } = admission;
     const fingerprint = launchFingerprint(launch);
     if (launch.requestId !== undefined) {
-      const existing = this.retries.lookup(caller, launch.requestId);
+      const existing = this.retries.lookup(caller, launch.requestId, fingerprint);
       if (existing !== undefined) {
-        if (existing.fingerprint !== fingerprint) return { refusal: conflictingLaunch() };
-        return { receipt: existing.receipt };
+        return 'refusal' in existing ? existing : { receipt: existing.entry.receipt };
       }
     }
     const receivedAt = this.now();
@@ -129,7 +127,7 @@ export class RunService {
     const record = this.runs.get(runId);
     if (record === undefined) return undefined;
     if (!isResultWaitMs(waitMs)) {
-      return { refusal: invalidLaunch(`waitMs must be a whole number from 0 to ${MAX_RESULT_WAIT_MS}.`) };
+      return { refusal: refusal('invalid_request', `waitMs must be a whole number from 0 to ${MAX_RESULT_WAIT_MS}.`) };
     }
     return { result: await waitForRunResult(record, waitMs, signal) };
   }

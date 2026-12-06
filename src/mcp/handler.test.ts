@@ -7,10 +7,11 @@ import {
   settleRun,
 } from '../harness/delegation/run-settlement.js';
 import { RunService } from '../harness/delegation/run-service.js';
+import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import {
   HARNESS_ACTIONS,
   HARNESS_CALLER_UNAVAILABLE,
-  HARNESS_RUN_NOT_FOUND,
+  HARNESS_ERROR,
   createHarnessExecutor,
   projectRunEvent,
 } from '../harness/delegation/tool.js';
@@ -464,14 +465,53 @@ describe('harness tool', () => {
     service.dispose();
   });
 
-  it('reads a run by id and refuses an unknown one', async () => {
+  it('reads a run by id and refuses an unknown one identically for every read action', async () => {
     const service = harnessService();
     const executor = executorFor(service);
     await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
     expect(expectProjected(await call(executor, { action: 'status', runId: 'run-1' })))
       .toMatchObject({ runId: 'run-1', status: 'provisioning', updatedAt: NOW });
-    expect(await call(executor, { action: 'status', runId: 'missing' }))
-      .toEqual({ content: [{ type: 'text', text: HARNESS_RUN_NOT_FOUND }], isError: true });
+    for (const action of ['status', 'result', 'cancel']) {
+      expect(await call(executor, { action, runId: 'missing' }))
+        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    }
+    service.dispose();
+  });
+
+  it('reports a malformed call as invalid_request with the field reason', () => {
+    expect(definition.validate({ action: 'status' })).toEqual({
+      error: `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.runId}`,
+    });
+    expect(definition.validate({ action: 'result', runId: 'run-1', waitMs: 30_001 })).toEqual({
+      error: `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.waitMs}`,
+    });
+  });
+
+  it('refuses each harness path with its documented message and the error flag', async () => {
+    const launchService = harnessService();
+    expect(await call(executorFor(launchService), { action: 'launch', harness: 'nope', command: 'go' }))
+      .toEqual({
+        content: [{ type: 'text', text: `${REFUSAL_MESSAGES.invalid_request} Unknown harness.` }],
+        isError: true,
+      });
+    launchService.dispose();
+
+    const actionService = harnessService();
+    const actionExecutor = executorFor(actionService);
+    await call(actionExecutor, { action: 'launch', harness: 'claude', command: 'go' });
+    expect(await call(actionExecutor, { action: 'send', runId: 'run-1', message: 'more' }))
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
+    actionService.dispose();
+  });
+
+  it('never echoes a supplied path or token in a launch refusal', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    for (const memoryId of ['/Users/me/secret', 'sk-live-abcdef1234567890']) {
+      const result = await call(executor, { action: 'launch', harness: 'claude', command: 'go', memoryId });
+      expect(result.content[0]!.text).toBe(`${REFUSAL_MESSAGES.invalid_request} memoryId must be a lowercase UUID.`);
+      expect(result.content[0]!.text).not.toContain(memoryId);
+    }
     service.dispose();
   });
 
@@ -501,6 +541,17 @@ describe('harness tool', () => {
     expect(expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' }))).toMatchObject({
       runId: 'run-1', status: 'cancelled', reason: 'Caller cancelled.',
     });
+    service.dispose();
+  });
+
+  it('returns the terminal status again on a repeated cancel instead of invalid_state', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const first = expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' }));
+    const second = expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' }));
+    expect(first).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+    expect(second).toEqual(first);
     service.dispose();
   });
 
