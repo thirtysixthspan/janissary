@@ -16,6 +16,7 @@ import * as config from '../config.js';
 import type { Managers } from '../managers.js';
 import { BUNDLED_MODEL_CATALOG, type ModelCatalog } from '../models/catalog-file.js';
 import type { Tab } from '../tab/types.js';
+import { tabRuntime } from '../tab/runtime.js';
 import type { RemoteSessionView } from '../protocol.js';
 import { byLabel, harnessTab } from '../tab/lookup.js';
 import { DEFAULT_ROLES } from '../plugins/roles/default-roles.js';
@@ -1305,6 +1306,21 @@ describe('HarnessManager delegated launch', () => {
     expect(service.get('run-1')).toMatchObject({
       status: 'running', childLabel: 'claude', childProcessId: 'pty-1',
     });
+  });
+
+  it('records the child tab incarnation at start and retires it when the child tab closes', async () => {
+    const { managers, tabs, service, resolveWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const childTab = tabs.at(-1)!;
+    expect(service.get('run-1')?.childIncarnation).toBe(tabRuntime(childTab).incarnation);
+
+    managers.harness.closeTab('claude');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childIncarnation');
   });
 
   it('records the child tab label while the clone is still provisioning', async () => {

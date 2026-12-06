@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { closeSync, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -8,7 +7,7 @@ import { getConfig } from '../config.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
-import { tabRuntime } from '../tab/runtime.js';
+import { tabIncarnation } from '../tab/runtime.js';
 import { createLocalExecutor, discardDelegationCaller } from './executor.js';
 import type { ScopedBearer, ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
@@ -86,7 +85,7 @@ function stateToSave(
 function incarnationOf(managers: Managers): (label: string) => string | undefined {
   return (label) => {
     const tab = managers.tab.byLabel(label);
-    return tab === undefined ? undefined : (tabRuntime(tab).incarnation ??= randomUUID());
+    return tab === undefined ? undefined : tabIncarnation(tab);
   };
 }
 

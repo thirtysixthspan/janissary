@@ -695,6 +695,46 @@ describe('harness tool', () => {
     service.dispose();
   });
 
+  it('refuses the caller reporting progress with run_not_found', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    launchedChild(service);
+    expect(await call(executor, { action: 'progress', runId: 'run-1', message: 'halfway' }))
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    expect(service.get('run-1')?.progress).toBeUndefined();
+    service.dispose();
+  });
+
+  it('refuses child progress and completion once the run is terminal', async () => {
+    const service = harnessService();
+    await call(executorFor(service), { action: 'launch', harness: 'claude', command: 'go' });
+    launchedChild(service);
+    const child = executorAs(service, { label: 'child', incarnation: 'child-one' });
+    expect(expectProjected(await call(child, { action: 'complete', runId: 'run-1', answer: 'done' })))
+      .toMatchObject({ runId: 'run-1', status: 'completed', answer: 'done' });
+    for (const args of [
+      { action: 'progress', runId: 'run-1', message: 'late' },
+      { action: 'complete', runId: 'run-1', answer: 'again' },
+    ]) {
+      expect(await call(child, args))
+        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
+    }
+    expect(service.get('run-1')?.answer).toBe('done');
+    service.dispose();
+  });
+
+  it('refuses a fresh incarnation that reuses the child label', async () => {
+    const service = harnessService();
+    await call(executorFor(service), { action: 'launch', harness: 'claude', command: 'go' });
+    launchedChild(service);
+    const reused = executorAs(service, { label: 'child', incarnation: 'child-two' });
+    expect(await call(reused, { action: 'complete', runId: 'run-1', answer: 'done' }))
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    expect(service.get('run-1')?.status).toBe('provisioning');
+    service.dispose();
+  });
+
   it('refuses the child as caller and the caller as child', async () => {
     const service = harnessService();
     const executor = executorFor(service);

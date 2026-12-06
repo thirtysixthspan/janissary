@@ -1,9 +1,8 @@
-import { randomUUID } from 'node:crypto';
 import { messageBus, type Subscription } from '../../bus.js';
 import { errorText } from '../../error-text.js';
 import type { CommandInvocationContext } from '../../commands/types.js';
 import type { Managers } from '../../managers.js';
-import { tabRuntime } from '../../tab/runtime.js';
+import { tabIncarnation } from '../../tab/runtime.js';
 import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { RunRecord } from './run-record.js';
@@ -147,7 +146,7 @@ class RunLaunchOutcome {
   // the child identity agree. The lazy assignment is the one the MCP ingress uses.
   private childIncarnation(label: string): { incarnation?: string } {
     const tab = this.managers.tab.byLabel(label);
-    return tab === undefined ? {} : { incarnation: (tabRuntime(tab).incarnation ??= randomUUID()) };
+    return tab === undefined ? {} : { incarnation: tabIncarnation(tab) };
   }
 
   // OpenCode has no effort flag, so its model variant is applied to the private session the child's
