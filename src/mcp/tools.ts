@@ -14,10 +14,17 @@ import {
 } from './file-tools.js';
 import { validateQuestionArgs } from './question-tool.js';
 import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './web-tool.js';
+import {
+  HARNESS_ACTIONS,
+  HARNESS_DESCRIPTION,
+  HARNESS_TOOL,
+  validateHarnessArgs,
+} from '../harness/delegation/tool.js';
+import { MAX_RESULT_WAIT_MS } from '../harness/delegation/run-wait.js';
 
-export type ToolResult = { text: string; isError: boolean };
+export type ToolResult = { text: string; isError: boolean; structuredContent?: Record<string, unknown> };
 
-export type ToolIdentity = { sourceId: string };
+export type ToolIdentity = { sourceId: string; incarnation?: string };
 
 export type ToolExecutor = (
   name: string,
@@ -58,6 +65,22 @@ export const questionInputSchema = z.object({
   max: z.number().int().min(1).optional().describe(
     'For pick only, the whole number of labels that may be checked at most.',
   ),
+});
+
+export const harnessInputSchema = z.object({
+  action: z.enum(HARNESS_ACTIONS).describe(`Required. One of ${HARNESS_ACTIONS.join(', ')}.`),
+  harness: z.string().optional().describe('For launch, the child harness: claude, opencode, or codex.'),
+  context: z.string().optional().describe('For launch, optional context submitted with the task.'),
+  command: z.string().optional().describe('For launch, the task for the child. Required and nonblank.'),
+  model: z.string().optional().describe('For launch, the child model.'),
+  effort: z.string().optional().describe('For launch, the child effort or OpenCode model variant.'),
+  memoryId: z.string().optional().describe('For launch, the memory store id the child shares.'),
+  timeoutMs: z.number().optional().describe('For launch, the deadline in milliseconds, at most 24 hours.'),
+  runId: z.string().optional().describe('For every action except launch and list, the run to address.'),
+  message: z.string().optional().describe('For send and progress, the text to deliver or record.'),
+  questionId: z.string().optional().describe('For answer, the pending question being answered.'),
+  answer: z.string().optional().describe('For answer and complete, the answer text.'),
+  waitMs: z.number().optional().describe(`For result, how long to wait, 0 to ${MAX_RESULT_WAIT_MS} milliseconds.`),
 });
 
 export type ToolDefinition = {
@@ -119,5 +142,11 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: EDIT_DESCRIPTION,
     inputSchema: editInputSchema,
     validate: validateEditArgs,
+  },
+  {
+    name: HARNESS_TOOL,
+    description: HARNESS_DESCRIPTION,
+    inputSchema: harnessInputSchema,
+    validate: validateHarnessArgs,
   },
 ];

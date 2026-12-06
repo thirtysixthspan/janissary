@@ -1,4 +1,8 @@
 import { messageBus } from '../bus.js';
+import { LocalLaunch } from '../harness/delegation/local-launch.js';
+import type { RunCaller } from '../harness/delegation/run-record.js';
+import { RunService } from '../harness/delegation/run-service.js';
+import { createHarnessExecutor, type HarnessCallerResolver } from '../harness/delegation/tool.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { getProjectTokens } from '../project/tokens.js';
@@ -8,12 +12,46 @@ import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { createToolDispatch } from './dispatch.js';
-import type { ToolExecutor } from './tools.js';
+import type { ToolExecutor, ToolIdentity } from './tools.js';
 import { createWebExecutor } from './web-executor.js';
 
 export const MCP_CHANNEL_CLOSED = Symbol('MCP channel closed');
 
 export type RestoredMcpTab = { originalLabel: string; label: string; harness: HarnessView | undefined };
+
+// One run service per Managers instance, so the listener and every relay in the same app share the
+// same records instead of each answering from its own empty map.
+const delegationServices = new WeakMap<Managers, RunService>();
+
+function delegationService(managers: Managers): RunService {
+  const existing = delegationServices.get(managers);
+  if (existing !== undefined) return existing;
+  const service = new RunService({
+    capabilities: {
+      isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
+      variantsFor: () => {},
+    },
+    startRun: (record, launch, retireChild) => {
+      new LocalLaunch(managers, retireChild).start(record, launch);
+    },
+  });
+  delegationServices.set(managers, service);
+  return service;
+}
+
+// The caller is the scoped bearer's own tab incarnation, already resolved once at authenticated
+// ingress. A shared token carries no identity, and a scoped bearer whose tab is gone carries none
+// either, so neither can reach a run through a label or a run ID alone.
+function callerFor(identity?: ToolIdentity): RunCaller | undefined {
+  if (identity?.incarnation === undefined) return undefined;
+  return { label: identity.sourceId, incarnation: identity.incarnation };
+}
+
+// Ending a tab's session drops the runs and retry entries it owns. The MCP manager calls this from
+// its per-tab release, while the closing tab is still in the table, so the incarnation is readable.
+export function discardDelegationCaller(managers: Managers, caller: RunCaller): void {
+  delegationServices.get(managers)?.discardCallerSession(caller);
+}
 
 function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcpTab): Tab | undefined {
   if (name.toLowerCase() !== restoredTab?.originalLabel.toLowerCase()) return byLabelOrAlias(tabs, name);
@@ -22,6 +60,8 @@ function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcp
 }
 
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {
+  const caller: HarnessCallerResolver = callerFor;
+  const harness = createHarnessExecutor(delegationService(managers), caller);
   return createToolDispatch(async (_name, args, signal) => {
     const request = args as QuestionArgs;
     const tab = resolveQuestionTab(managers.tab.tabs, request.tab, restoredTab);
@@ -37,5 +77,5 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
       },
     );
     return { text: formatQuestionAnswer(answer), isError: false };
-  }, createWebExecutor(getProjectTokens()), createFileExecutor(managers));
+  }, createWebExecutor(getProjectTokens()), createFileExecutor(managers), harness);
 }

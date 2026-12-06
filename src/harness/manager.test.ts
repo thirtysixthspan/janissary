@@ -21,6 +21,8 @@ import { byLabel, harnessTab } from '../tab/lookup.js';
 import { DEFAULT_ROLES } from '../plugins/roles/default-roles.js';
 import { writeRolesFile } from '../plugins/roles/roles-file.js';
 import type { Role, RoleEntry } from '../plugins/roles/shared.js';
+import { RunService } from './delegation/run-service.js';
+import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON, LocalLaunch } from './delegation/local-launch.js';
 
 vi.mock('./capture/file.js', () => ({
   writeCaptureFile: vi.fn(() => '/project/.janissary/captures/claude-now.txt'),
@@ -111,7 +113,7 @@ function makeManagers(
       deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
       markUnread: vi.fn(),
       clearUnread: vi.fn(),
-      findIndex: () => tabs.length - 1,
+      findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
       // Delegates to the real lookup over the same array rather than re-implementing the scan, so
       // the fake cannot answer differently from the manager it stands in for.
       harnessTab: (label: string) => harnessTab(tabs, label),
@@ -119,7 +121,14 @@ function makeManagers(
       setActiveTab: vi.fn((index: number) => { managers.tab.activeTab = index; }),
       append: () => {},
       activeTab: 0,
-      closeTab: vi.fn((index: number) => { tabs.splice(index, 1); }),
+      // Runs the harness release the real close walk performs before dropping the tab, so a
+      // close through the tab manager settles a delegated run the way the application does.
+      closeTab: vi.fn((index: number) => {
+        const tab = tabs[index];
+        if (!tab) return;
+        managers.harness?.closeTab(tab.label);
+        tabs.splice(index, 1);
+      }),
     },
     pty: {
       spawn: vi.fn(() => 'pty-1'),
@@ -1194,6 +1203,258 @@ describe('HarnessManager workspace provisioning', () => {
     await vi.advanceTimersByTimeAsync(3000);
     expect(managers.tab.closeTab).toHaveBeenCalledTimes(1);
     expect(tabs.some((t) => t.label === 'claude')).toBe(false);
+  });
+});
+
+// A delegated child: the run is published first, then the local launch opens an ordinary
+// background harness tab for it. The workspace clone is held pending so each case can choose when
+// it resolves, rejects, or is cancelled. `options` reaches the local launch, so a case can name an
+// explicit label the launch-name check then refuses.
+function delegatedLaunch(options: { label?: string } = {}): {
+  managers: Managers;
+  tabs: Tab[];
+  service: RunService;
+  resolveWorkspace: () => void;
+  rejectWorkspace: (message: string) => void;
+  cancelWorkspace: ReturnType<typeof vi.fn>;
+} {
+  const { managers, tabs } = makeManagers();
+  const creator = tabs[0] as unknown as { group?: number; groupName?: string };
+  creator.group = 3;
+  creator.groupName = 'Review';
+  (managers as unknown as { mcp: unknown }).mcp = {
+    localLaunch: () => ({ url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' }),
+    registerScope: vi.fn(),
+  };
+  const { promise, resolve, reject } = Promise.withResolvers<void>();
+  const cancelWorkspace = vi.fn();
+  (managers.workspace as unknown as { create: unknown; cancel: unknown }).create = vi.fn(() => ({
+    dir: '/workspace/claude', ready: promise, cancel: cancelWorkspace,
+  }));
+  (managers.workspace as unknown as { cancel: unknown }).cancel = cancelWorkspace;
+  const harness = new HarnessManager(managers);
+  Object.assign(managers, { harness });
+  const service = new RunService({
+    newRunId: () => 'run-1',
+    capabilities: {
+      isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
+      variantsFor: () => [],
+    },
+    startRun: (record, _launch, retireChild) => { new LocalLaunch(managers, retireChild).start(record, { harness: 'claude', ...options }); },
+  });
+  expect(service.launch({ label: 'janus', incarnation: 'janus-incarnation' }, { harness: 'claude', command: 'go' }))
+    .toHaveProperty('receipt');
+  return {
+    managers, tabs, service, cancelWorkspace,
+    resolveWorkspace: resolve,
+    rejectWorkspace: (message) => reject(new Error(message)),
+  };
+}
+
+describe('HarnessManager delegated launch', () => {
+  const services: RunService[] = [];
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    recorderMock.instances.length = 0;
+  });
+
+  afterEach(() => {
+    for (const service of services) service.dispose();
+    services.length = 0;
+    messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 0 });
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  function start(options: { label?: string } = {}): ReturnType<typeof delegatedLaunch> {
+    const launched = delegatedLaunch(options);
+    services.push(launched.service);
+    return launched;
+  }
+
+  it('creates a fresh workspace clone in the caller group and leaves the active tab alone', async () => {
+    const { managers, tabs, resolveWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(managers.workspace.create).toHaveBeenCalledTimes(1);
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+    expect((managers.tab as unknown as { activeTab: number }).activeTab).toBe(0);
+    expect(tabs.at(-1)).toMatchObject({ label: 'claude', group: 3, groupName: 'Review' });
+    expect(tabs.at(-1)!.harness).toMatchObject({ status: 'provisioning', ptyId: '' });
+    expect(managers.pty.spawn).not.toHaveBeenCalled();
+
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(managers.pty.spawn).toHaveBeenCalledTimes(1);
+  });
+
+  it('launches the child with browser, MCP, memory, Auto-approve, and Auto-resume on', async () => {
+    const { tabs } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tabs.at(-1)).toMatchObject({
+      browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
+    });
+  });
+
+  it('records the exact tab and PTY identities on the run', async () => {
+    const { service, resolveWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({
+      status: 'running', childLabel: 'claude', childProcessId: 'pty-1',
+    });
+  });
+
+  it('records the child tab label while the clone is still provisioning', async () => {
+    const { service } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    const record = service.get('run-1')!;
+    expect(record).toMatchObject({ status: 'provisioning', childLabel: 'claude' });
+    expect(record).not.toHaveProperty('childProcessId');
+  });
+
+  it('settles the run failed with the provisioning error', async () => {
+    const { service, rejectWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    rejectWorkspace('no origin remote');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'no origin remote' });
+  });
+
+  // The launch-name check refuses a taken explicit label before any tab or workspace is made, and
+  // its line is the only explanation the caller gets: the run must settle on that line, not sit
+  // provisioning with no child until its deadline.
+  it('settles the run failed with the refusal when the explicit label is taken, and opens no tab', async () => {
+    const { tabs, service } = start({ label: 'janus' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({
+      status: 'failed', reason: 'Cannot launch "janus": a tab named "janus" is already open.',
+    });
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus']);
+  });
+
+  // The caller tab can be gone by the time the queued child start runs; the launch is refused then
+  // too, with no tab to report and no name check to explain it.
+  it('settles the run failed when the caller tab is gone, and opens no tab', async () => {
+    const { tabs, service } = start();
+    tabs.shift();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'The caller tab is no longer open.' });
+    expect(tabs).toHaveLength(0);
+  });
+
+  it('cancels a pending clone and spawns nothing when cancelled before the PTY starts', async () => {
+    const { managers, tabs, service, cancelWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.cancel('run-1')).toBe('cancelled');
+    expect(cancelWorkspace).toHaveBeenCalledTimes(1);
+    expect(managers.pty.spawn).not.toHaveBeenCalled();
+    expect(tabs.some((tab) => tab.label === 'claude')).toBe(false);
+  });
+
+  it('settles cancelled with Child tab closed. when the child tab closes during provisioning', async () => {
+    const { managers, service } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ childLabel: 'claude' });
+    managers.harness.closeTab('claude');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childLabel');
+    expect(service.get('run-1')).not.toHaveProperty('childProcessId');
+  });
+
+  it('settles cancelled with Child tab closed. when the child tab closes after startup', async () => {
+    const { managers, service, resolveWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    managers.harness.closeTab('claude');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childLabel');
+    expect(service.get('run-1')).not.toHaveProperty('childProcessId');
+  });
+
+  // The controller's pty-exit listener is subscribed before the run's own and closes the tab
+  // synchronously, so the tab-close walk reaches HarnessManager.closeTab during the same emit.
+  // The exit must own the outcome even then.
+  it('settles failed, not cancelled, when the exit closes the tab through the controller path', async () => {
+    const { managers, service, resolveWorkspace } = start();
+    const controller = messageBus.on('pty', 'exit', (event) => {
+      if (event.type !== 'exit' || event.id !== 'pty-1') return;
+      managers.tab.closeTab(managers.tab.findIndex('claude'));
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+
+    messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    controller.unsubscribe();
+
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });
+  });
+
+  it('settles failed on an unexpected child exit, and a later close changes nothing', async () => {
+    const { managers, service, resolveWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ childLabel: 'claude', childProcessId: 'pty-1' });
+
+    messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 1 });
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });
+    expect(service.get('run-1')).not.toHaveProperty('childLabel');
+    expect(service.get('run-1')).not.toHaveProperty('childProcessId');
+
+    managers.harness.closeTab('claude');
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });
+  });
+
+  // The workspace stub has no pending clone, so the PTY spawn throws synchronously inside the
+  // launch's own try block and reaches the teardown after the tab event has already named the
+  // suffixed child. Tearing down must use that name, never the base one another tab holds.
+  it('tears down the child tab, not one holding the base name, when the PTY spawn throws', async () => {
+    const { managers, tabs, service, cancelWorkspace } = start();
+    tabs.push({ label: 'claude' } as unknown as Tab);
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({
+      dir: '/workspace/claude', cancel: cancelWorkspace,
+    }));
+    vi.mocked(managers.pty.spawn).mockImplementation(() => { throw new Error('spawn boom'); });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude']);
+    expect(cancelWorkspace).toHaveBeenCalledWith('claude-2');
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'spawn boom' });
+  });
+
+  it('closes nothing when the launch throws before a tab is created', async () => {
+    const { managers, tabs, service, cancelWorkspace } = start();
+    tabs.push({ label: 'claude' } as unknown as Tab);
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => { throw new Error('clone boom'); });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude']);
+    expect(cancelWorkspace).not.toHaveBeenCalled();
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'clone boom' });
+  });
+
+  it('closes the child tab when the PTY spawn throws after its workspace is ready', async () => {
+    const { managers, tabs, service, resolveWorkspace } = start();
+    tabs.push({ label: 'claude' } as unknown as Tab);
+    vi.mocked(managers.pty.spawn).mockImplementation(() => { throw new Error('spawn boom'); });
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'spawn boom' });
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude', 'claude-2']);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude']);
   });
 });
 

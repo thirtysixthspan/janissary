@@ -14,6 +14,7 @@ import { FILE_CANCELLED, FILE_UNAUTHORIZED } from './file-executor.js';
 import { createLocalExecutor } from './executor.js';
 import { OpenFileManager } from '../open/file-manager.js';
 import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
+import { HARNESS_TOOL } from '../harness/delegation/tool.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError, type ToolExecutor } from './tools.js';
 import { WEB_TOOL } from './web-tool.js';
 
@@ -64,6 +65,7 @@ const VALID_ARGS: Record<string, Record<string, unknown>> = {
   [WEB_TOOL]: { action: 'search', query: 'IANA example domains' },
   [OPEN_TOOL]: { path: 'notes.txt' },
   [EDIT_TOOL]: { path: 'notes.txt', line: 2 },
+  [HARNESS_TOOL]: { action: 'list' },
 };
 
 describe('createLocalExecutor', () => {

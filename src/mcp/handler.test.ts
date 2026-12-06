@@ -1,4 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
+import { RunRegistry } from '../harness/delegation/run-registry.js';
+import {
+  attachRunChild,
+  setRunClarification,
+  setRunProgress,
+  settleRun,
+} from '../harness/delegation/run-settlement.js';
+import { RunService } from '../harness/delegation/run-service.js';
+import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
+import {
+  HARNESS_ACTIONS,
+  HARNESS_ERROR,
+  createHarnessExecutor,
+  projectRunEvent,
+} from '../harness/delegation/tool.js';
 import { FILE_UNAUTHORIZED } from './file-executor.js';
 import {
   EDIT_DESCRIPTION,
@@ -10,13 +25,17 @@ import {
 } from './file-tools.js';
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR } from './question-tool.js';
-import { questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
+import { harnessInputSchema, questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
 import { WEB_DESCRIPTION, WEB_TOOL, webInputSchema } from './web-tool.js';
 
 type ToolCallback = (
   args: Record<string, unknown>,
   ctx: { mcpReq: { signal: AbortSignal } },
-) => Promise<{ content: { type: string; text: string }[]; isError: boolean }>;
+) => Promise<{
+  content: { type: string; text: string }[];
+  isError: boolean;
+  structuredContent?: Record<string, unknown>;
+}>;
 
 const { registerToolSpy, factoryState } = vi.hoisted(() => ({
   registerToolSpy: vi.fn(),
@@ -33,10 +52,15 @@ vi.mock('@modelcontextprotocol/server', () => ({
   },
 }));
 
-function capturedCallback(executor: ToolExecutor, index = 0, authInfo?: { sourceId: string }): ToolCallback {
+function capturedCallback(
+  executor: ToolExecutor,
+  index = 0,
+  authInfo?: { sourceId: string },
+  incarnationOf?: (label: string) => string | undefined,
+): ToolCallback {
   vi.clearAllMocks();
   factoryState.authInfo = authInfo;
-  createHandler(executor);
+  createHandler(executor, incarnationOf);
   expect(registerToolSpy).toHaveBeenCalledTimes(TOOLS.length);
   const call = registerToolSpy.mock.calls[index];
   expect(call?.[0]).toBe(TOOLS[index]?.name);
@@ -269,6 +293,32 @@ describe('createHandler', () => {
     expect(executor.mock.calls[0]?.[3]).toBeUndefined();
   });
 
+  it('resolves the scoped bearer to its live tab incarnation once at ingress', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+    const incarnationOf = vi.fn((label: string) => label === 'build' ? 'build-incarnation' : undefined);
+
+    await capturedCallback(executor, 0, { sourceId: 'build' }, incarnationOf)(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(incarnationOf).toHaveBeenCalledOnce();
+    expect(incarnationOf).toHaveBeenCalledWith('build');
+    expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'build', incarnation: 'build-incarnation' });
+  });
+
+  it('carries no incarnation when the scoped bearer names no live tab', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+    const incarnations = new Map<string, string>();
+
+    await capturedCallback(executor, 0, { sourceId: 'gone' }, (label) => incarnations.get(label))(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'gone' });
+  });
+
   it('maps a web validator refusal to an error result without calling the executor', async () => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
     const validate = vi.spyOn(TOOLS[2]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
@@ -339,5 +389,276 @@ describe('createHandler', () => {
 
     expect(result).toEqual({ content: [{ type: 'text', text: 'line must be a positive whole number.' }], isError: true });
     expect(executor).not.toHaveBeenCalled();
+  });
+});
+
+describe('harness tool', () => {
+  const NOW = '2026-01-02T03:04:05.678Z';
+  const caller = { label: 'build', incarnation: 'build-one' };
+  const harnessIndex = TOOLS.findIndex((tool) => tool.name === 'harness');
+  const definition = TOOLS[harnessIndex]!;
+
+  function harnessService(): RunService {
+    return new RunService({
+      now: () => NOW,
+      newRunId: () => 'run-1',
+      capabilities: { isKnownModel: () => true, variantsFor: () => [] },
+    });
+  }
+
+  function executorFor(service: RunService, withIdentity = true): ToolExecutor {
+    return createHarnessExecutor(service, () => (withIdentity ? caller : undefined));
+  }
+
+  function call(executor: ToolExecutor, args: Record<string, unknown>, authInfo?: { sourceId: string }) {
+    return capturedCallback(executor, harnessIndex, authInfo)(args, context(new AbortController().signal));
+  }
+
+  function expectProjected(result: Awaited<ReturnType<ToolCallback>>): Record<string, unknown> {
+    expect(result.isError).toBe(false);
+    expect(result.structuredContent).toBeDefined();
+    expect(JSON.parse(result.content[0]!.text)).toEqual(result.structuredContent);
+    return result.structuredContent!;
+  }
+
+  it('advertises exactly the nine actions and the documented fields', () => {
+    expect(HARNESS_ACTIONS).toEqual([
+      'launch', 'list', 'status', 'result', 'send', 'answer', 'cancel', 'progress', 'complete',
+    ]);
+    for (const action of HARNESS_ACTIONS) {
+      expect(harnessInputSchema.safeParse({ action }).success).toBe(true);
+    }
+    expect(harnessInputSchema.safeParse({ action: 'stop' }).success).toBe(false);
+    expect(Object.keys(harnessInputSchema.shape)).toEqual([
+      'action', 'harness', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
+      'runId', 'message', 'questionId', 'answer', 'waitMs',
+    ]);
+    expect(harnessInputSchema.parse({
+      action: 'launch', harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high',
+      memoryId: 'memory', timeoutMs: 1000,
+    })).toMatchObject({
+      harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high', memoryId: 'memory', timeoutMs: 1000,
+    });
+    expect(harnessInputSchema.parse({
+      action: 'answer', runId: 'r', message: 'm', questionId: 'q', answer: 'a', waitMs: 5,
+    })).toMatchObject({ runId: 'r', message: 'm', questionId: 'q', answer: 'a', waitMs: 5 });
+  });
+
+  it.each([
+    ['launch without a harness', { action: 'launch', command: 'go' }],
+    ['launch without a command', { action: 'launch', harness: 'claude' }],
+    ['launch with a blank command', { action: 'launch', harness: 'claude', command: '  ' }],
+    ['status without a run id', { action: 'status' }],
+    ['result without a run id', { action: 'result' }],
+    ['cancel without a run id', { action: 'cancel' }],
+    ['send without a message', { action: 'send', runId: 'run-1' }],
+    ['answer without a question id', { action: 'answer', runId: 'run-1', answer: 'a' }],
+    ['answer without an answer', { action: 'answer', runId: 'run-1', questionId: 'q' }],
+    ['progress without a message', { action: 'progress', runId: 'run-1' }],
+    ['complete without an answer', { action: 'complete', runId: 'run-1' }],
+  ])('refuses %s', (_label, args) => {
+    expect(definition.validate(args as Record<string, unknown>)).toHaveProperty('error');
+  });
+
+  it('refuses an unknown action', () => {
+    expect(definition.validate({ action: 'stop' })).toHaveProperty('error');
+  });
+
+  it.each([0, 30_000])('accepts waitMs %i', (waitMs) => {
+    expect(definition.validate({ action: 'result', runId: 'run-1', waitMs })).not.toHaveProperty('error');
+  });
+
+  it.each([-1, 1.5, 30_001, NaN])('refuses waitMs %s', (waitMs) => {
+    expect(definition.validate({ action: 'result', runId: 'run-1', waitMs })).toHaveProperty('error');
+  });
+
+  it('returns the launch receipt as structured content and the same JSON text', async () => {
+    const service = harnessService();
+    const receipt = expectProjected(await call(executorFor(service), {
+      action: 'launch', harness: 'claude', command: 'go',
+    }));
+    expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    service.dispose();
+  });
+
+  it('returns an empty list, then list entries with exactly the shared status fields', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    expect(expectProjected(await call(executor, { action: 'list' }))).toEqual({ runs: [] });
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const { runs } = expectProjected(await call(executor, { action: 'list' })) as {
+      runs: Record<string, unknown>[];
+    };
+    expect(Object.keys(runs[0]!).toSorted((a, b) => a.localeCompare(b)))
+      .toEqual(['reason', 'runId', 'status', 'updatedAt']);
+    expect(runs[0]).toMatchObject({ runId: 'run-1', status: 'provisioning', reason: '', updatedAt: NOW });
+    service.dispose();
+  });
+
+  it('reads a run by id and refuses an unknown one identically for every read action', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    expect(expectProjected(await call(executor, { action: 'status', runId: 'run-1' })))
+      .toMatchObject({ runId: 'run-1', status: 'provisioning', updatedAt: NOW });
+    for (const action of ['status', 'result', 'cancel']) {
+      expect(await call(executor, { action, runId: 'missing' }))
+        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    }
+    service.dispose();
+  });
+
+  it('reports a malformed call as invalid_request with the field reason', () => {
+    expect(definition.validate({ action: 'status' })).toEqual({
+      error: `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.runId}`,
+    });
+    expect(definition.validate({ action: 'result', runId: 'run-1', waitMs: 30_001 })).toEqual({
+      error: `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.waitMs}`,
+    });
+  });
+
+  it('refuses each harness path with its documented message and the error flag', async () => {
+    const launchService = harnessService();
+    expect(await call(executorFor(launchService), { action: 'launch', harness: 'nope', command: 'go' }))
+      .toEqual({
+        content: [{ type: 'text', text: `${REFUSAL_MESSAGES.invalid_request} Unknown harness.` }],
+        isError: true,
+      });
+    launchService.dispose();
+
+    const actionService = harnessService();
+    const actionExecutor = executorFor(actionService);
+    await call(actionExecutor, { action: 'launch', harness: 'claude', command: 'go' });
+    expect(await call(actionExecutor, { action: 'send', runId: 'run-1', message: 'more' }))
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
+    actionService.dispose();
+  });
+
+  it('never echoes a supplied path or token in a launch refusal', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    for (const memoryId of ['/Users/me/secret', 'sk-live-abcdef1234567890']) {
+      const result = await call(executor, { action: 'launch', harness: 'claude', command: 'go', memoryId });
+      expect(result.content[0]!.text).toBe(`${REFUSAL_MESSAGES.invalid_request} memoryId must be a lowercase UUID.`);
+      expect(result.content[0]!.text).not.toContain(memoryId);
+    }
+    service.dispose();
+  });
+
+  it('adds the answer and run link to a settled result', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const record = service.get('run-1')!;
+    attachRunChild(record, { label: 'child', processId: 'pty-1' }, NOW);
+    settleRun(record, {
+      status: 'completed',
+      answer: 'done',
+      now: NOW,
+      from: { label: 'child', processId: 'pty-1' },
+    });
+    const result = expectProjected(await call(executor, { action: 'result', runId: 'run-1', waitMs: 0 }));
+    expect(result).toMatchObject({
+      runId: 'run-1', status: 'completed', answer: 'done', runLink: 'harness://runs/run-1',
+    });
+    service.dispose();
+  });
+
+  it('cancels a run and projects its terminal status', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    expect(expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' }))).toMatchObject({
+      runId: 'run-1', status: 'cancelled', reason: 'Caller cancelled.',
+    });
+    service.dispose();
+  });
+
+  it('returns the terminal status again on a repeated cancel instead of invalid_state', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const first = expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' }));
+    const second = expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' }));
+    expect(first).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+    expect(second).toEqual(first);
+    service.dispose();
+  });
+
+  it('refuses every delegation action when no caller incarnation is present', async () => {
+    const service = harnessService();
+    const executor = createHarnessExecutor(service, (identity) =>
+      identity?.incarnation === undefined
+        ? undefined
+        : { label: identity.sourceId, incarnation: identity.incarnation });
+    const args: Record<string, Record<string, unknown>> = {
+      launch: { action: 'launch', harness: 'claude', command: 'go' },
+      list: { action: 'list' },
+      status: { action: 'status', runId: 'run-1' },
+      result: { action: 'result', runId: 'run-1' },
+      send: { action: 'send', runId: 'run-1', message: 'more' },
+      answer: { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' },
+      cancel: { action: 'cancel', runId: 'run-1' },
+      progress: { action: 'progress', runId: 'run-1', message: 'halfway' },
+      complete: { action: 'complete', runId: 'run-1', answer: 'done' },
+    };
+    for (const action of HARNESS_ACTIONS) {
+      const message = action === 'launch' || action === 'list'
+        ? REFUSAL_MESSAGES.invalid_state
+        : REFUSAL_MESSAGES.run_not_found;
+      expect(await call(executor, args[action]!, { sourceId: 'build' }))
+        .toEqual({ content: [{ type: 'text', text: message }], isError: true });
+    }
+    service.dispose();
+  });
+
+  it('accepts the ingress incarnation as the caller identity', async () => {
+    const service = harnessService();
+    const executor = createHarnessExecutor(service, (identity) =>
+      identity?.incarnation === undefined
+        ? undefined
+        : { label: identity.sourceId, incarnation: identity.incarnation });
+    const executorWithIngress = (args: Record<string, unknown>, authInfo?: { sourceId: string }) =>
+      capturedCallback(executor, harnessIndex, authInfo, (label) => label === 'build' ? 'build-incarnation' : undefined)(
+        args, context(new AbortController().signal));
+    const receipt = expectProjected(await executorWithIngress(
+      { action: 'launch', harness: 'claude', command: 'go' }, { sourceId: 'build' },
+    ));
+    expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    expect(expectProjected(await executorWithIngress({ action: 'list' }, { sourceId: 'build' })))
+      .toEqual({ runs: [expect.objectContaining({ runId: 'run-1' })] });
+    service.dispose();
+  });
+
+  it('projects a run event with its status snapshot, progress, clarification, and terminal result', () => {
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: NOW });
+    setRunProgress(record, 'halfway', NOW);
+    setRunClarification(record, { questionId: 'q-1', question: 'Which file?' }, NOW);
+    expect(projectRunEvent(record, 'progress')).toMatchObject({
+      runId: 'run-1',
+      event: 'progress',
+      status: 'provisioning',
+      reason: '',
+      updatedAt: NOW,
+      progress: 'halfway',
+      questionId: 'q-1',
+      question: 'Which file?',
+    });
+    attachRunChild(record, { label: 'child', processId: 'pty-1' }, NOW);
+    settleRun(record, {
+      status: 'completed',
+      answer: 'done',
+      now: NOW,
+      from: { label: 'child', processId: 'pty-1' },
+    });
+    expect(projectRunEvent(record, 'terminal')).toMatchObject({
+      runId: 'run-1',
+      event: 'terminal',
+      status: 'completed',
+      answer: 'done',
+      runLink: 'harness://runs/run-1',
+    });
+    expect(projectRunEvent(record, 'terminal')).not.toHaveProperty('questionId');
   });
 });

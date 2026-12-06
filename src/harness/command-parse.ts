@@ -13,7 +13,7 @@ import { isValidGroupSelector } from '../tab/groups.js';
 // transposition typechecks and ships.
 export type HarnessLaunch = {
   name: string; workspace: boolean; offline: boolean; autoApprove: boolean; browser: boolean; autoResume: boolean; mcp: boolean; memory: boolean;
-  label?: string; model?: string; effort?: string; prompt?: string; remote?: RemoteAddress; group?: string;
+  label?: string; model?: string; effort?: string; memoryId?: string; prompt?: string; remote?: RemoteAddress; group?: string;
 };
 
 export type HarnessParsed =

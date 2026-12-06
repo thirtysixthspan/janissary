@@ -1,0 +1,46 @@
+import { TERMINAL_RUN_STATUSES, type RunRecord, type RunStatus, type TerminalRunStatus } from './run-record.js';
+
+export type RunStatusView = Readonly<{
+  runId: string;
+  status: RunStatus;
+  reason: string;
+  updatedAt: string;
+  resumeAt?: string;
+}>;
+
+export type RunResultView = RunStatusView & Readonly<{ answer?: string; runLink?: string }>;
+
+export type RunList = Readonly<{ runs: RunStatusView[] }>;
+
+export function isTerminalRunStatus(status: RunStatus): status is TerminalRunStatus {
+  return (TERMINAL_RUN_STATUSES as readonly RunStatus[]).includes(status);
+}
+
+export function runLink(runId: string): string {
+  return `harness://runs/${runId}`;
+}
+
+// The one status projection every surface uses. Unknown fields are omitted, never sent as
+// undefined or null, and reason is always present so the shape never varies by key.
+export function projectRunStatus(record: RunRecord): RunStatusView {
+  return {
+    runId: record.runId,
+    status: record.status,
+    reason: record.reason ?? '',
+    updatedAt: record.updatedAt,
+    ...(record.resumeAt !== undefined && { resumeAt: record.resumeAt }),
+  };
+}
+
+// The result projection adds the answer and, once terminal, the run link to the same status shape.
+export function projectRunResult(record: RunRecord): RunResultView {
+  return {
+    ...projectRunStatus(record),
+    ...(isTerminalRunStatus(record.status) && { runLink: runLink(record.runId) }),
+    ...(record.answer !== undefined && { answer: record.answer }),
+  };
+}
+
+export function projectRunList(records: Iterable<RunRecord>): RunList {
+  return { runs: [...records].map((record) => projectRunStatus(record)) };
+}

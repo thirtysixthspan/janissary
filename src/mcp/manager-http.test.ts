@@ -12,6 +12,8 @@ import { command as mcpCommand } from '../commands/mcp.js';
 import type { Tab } from '../tab/types.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
+import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
+import { HARNESS_ERROR } from '../harness/delegation/tool.js';
 import { McpManager, type McpLaunch } from './manager.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
@@ -45,21 +47,51 @@ vi.mock('../web/search/search.js', async (importOriginal) => {
 const canReachLoopback = await loopbackReachable();
 const TAB = 'build';
 
-function fixtureManagers(questions: Questions, root: string): Managers {
-  const tab = { label: TAB, dotColor: '#fff', workspaceDir: root } as Tab;
+function fixtureManagers(questions: Questions, root: string): { managers: Managers; tab: Tab } {
+  const tab = {
+    label: TAB,
+    dotColor: '#fff',
+    workspaceDir: root,
+    runtime: { incarnation: 'build-incarnation' },
+  } as Tab;
+  const tabs = [tab];
   const managers = {
     tab: {
-      tabs: [tab],
-      cur: () => tab,
-      byLabel: (label: string) => label === TAB ? tab : undefined,
+      tabs,
+      cur: () => tabs[0],
+      byLabel: (label: string) => tabs.find((candidate) => candidate.label === label),
+      cwdOf: () => root,
       launchDir: root,
       registerFile: (file: string) => `/open/${path.basename(file)}`,
       openEditorTab: mocks.openEditorTab,
     },
+    harness: { openDelegated: vi.fn() },
     questions,
   } as unknown as Managers;
   managers.openFile = new OpenFileManager(managers);
-  return managers;
+  return { managers, tab };
+}
+
+const HARNESS_LIST = { action: 'list' } as const;
+
+// A bearer-only probe: it answers with the HTTP status the guard chose, without needing a tool call.
+async function bearerStatus(
+  url: string,
+  headers: Record<string, string>,
+  name = 'harness',
+  args: Record<string, unknown> = HARNESS_LIST,
+): Promise<number> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      connection: 'close',
+      ...headers,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+  });
+  return response.status;
 }
 
 async function sendApprovalQuestion(launch: McpLaunch, id: number, question: string, signal: AbortSignal): Promise<unknown> {
@@ -117,9 +149,19 @@ function expectedReply(id: number, text: string) {
   return { jsonrpc: '2.0', id, result: { isError: false, content: [{ type: 'text', text }] } };
 }
 
+type HarnessReply = {
+  result: {
+    isError: boolean;
+    content: { type: string; text: string }[];
+    structuredContent?: Record<string, unknown>;
+  };
+};
+
 describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => {
   let root: string;
   let manager: McpManager;
+  let managers: Managers;
+  let tab: Tab;
   let questions: Questions;
   let launch: McpLaunch;
   let calls: { controller: AbortController; reply: Promise<unknown> }[];
@@ -135,7 +177,8 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     root = mkdtempSync(path.join(tmpdir(), 'janus-mcp-http-'));
     questions = new Questions();
     calls = [];
-    manager = new McpManager(fixtureManagers(questions, root), root);
+    ({ managers, tab } = fixtureManagers(questions, root));
+    manager = new McpManager(managers, root);
     await manager.ready;
     const available = manager.localLaunch();
     if (!available) throw new Error('expected a running MCP listener');
@@ -351,5 +394,176 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     expect(response.status).toBe(401);
     expect(await response.text()).toBe('Unauthorized');
     expect(mocks.openEditorTab).not.toHaveBeenCalled();
+  });
+
+  it('returns runs: [] for an empty harness list', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const reply = await sendToolCall(
+      { ...launch, token: scope }, 20, 'harness', { action: 'list' }, new AbortController().signal,
+    );
+
+    expect(reply).toMatchObject({ result: { isError: false, structuredContent: { runs: [] } } });
+  });
+
+  it('serves a harness launch with the same projection as text, then lists and reads the run', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = await sendToolCall(
+      { ...launch, token: scope }, 21, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' },
+      new AbortController().signal,
+    );
+    const launchResult = (launched as HarnessReply).result;
+    expect(launchResult.isError).toBe(false);
+    expect(launchResult.structuredContent).toMatchObject({ status: 'provisioning' });
+    expect(JSON.parse(launchResult.content[0]!.text)).toEqual(launchResult.structuredContent);
+    const runId = (launchResult.structuredContent as { runId: string }).runId;
+
+    const listed = (await sendToolCall(
+      { ...launch, token: scope }, 22, 'harness', { action: 'list' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runs = (listed.structuredContent as { runs: Record<string, unknown>[] }).runs;
+    expect(runs.map((run) => run.runId)).toEqual([runId]);
+    expect(Object.keys(runs[0]!).toSorted((a, b) => a.localeCompare(b)))
+      .toEqual(['reason', 'runId', 'status', 'updatedAt']);
+
+    const status = (await sendToolCall(
+      { ...launch, token: scope }, 23, 'harness', { action: 'status', runId }, new AbortController().signal,
+    ) as HarnessReply).result;
+    expect(status.structuredContent).toEqual(runs[0]);
+  });
+
+  it('refuses a harness action missing its run id and an out-of-range result wait', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const missing = await sendToolCall(
+      { ...launch, token: scope }, 24, 'harness', { action: 'status' }, new AbortController().signal,
+    );
+    expect(missing).toMatchObject(expectedError(24, `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.runId}`));
+
+    const wait = await sendToolCall(
+      { ...launch, token: scope }, 25, 'harness',
+      { action: 'result', runId: 'run-1', waitMs: 30_001 },
+      new AbortController().signal,
+    );
+    expect(wait).toMatchObject(expectedError(25, `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.waitMs}`));
+  });
+
+  it('refuses an unknown harness action through the advertised schema', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const reply = await sendToolCall(
+      { ...launch, token: scope }, 26, 'harness', { action: 'stop' }, new AbortController().signal,
+    );
+    const text = (reply as { result: { content: { text: string }[] } }).result.content[0]?.text ?? '';
+    expect(reply).toMatchObject({ result: { isError: true } });
+    expect(text).toMatch(/^Input validation error: Invalid arguments for tool harness:/);
+  });
+
+  it('keeps a caller run reachable after its tab is renamed', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 30, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    tab.title = 'renamed-build';
+
+    const listed = (await sendToolCall(
+      { ...launch, token: scope }, 31, 'harness', { action: 'list' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    expect((listed.structuredContent as { runs: { runId: string }[] }).runs.map((run) => run.runId))
+      .toEqual([runId]);
+
+    const status = (await sendToolCall(
+      { ...launch, token: scope }, 32, 'harness', { action: 'status', runId }, new AbortController().signal,
+    ) as HarnessReply).result;
+    expect(status.isError).toBe(false);
+    expect(status.structuredContent).toMatchObject({ runId });
+  });
+
+  it('reaches the ordinary tools with the shared token but refuses every delegation action', async () => {
+    const ordinary = await sendToolCall(
+      launch, 33, 'web',
+      { action: 'search', query: 'IANA example domains', provider: 'local' },
+      new AbortController().signal,
+    );
+    expect(ordinary).toMatchObject(
+      expectedError(33, 'Web search: unknown provider "local" (available: auto, tavily, tinyfish).'),
+    );
+
+    const actions: [number, Record<string, unknown>, string][] = [
+      [34, { action: 'list' }, REFUSAL_MESSAGES.invalid_state],
+      [35, { action: 'launch', harness: 'claude', command: 'go' }, REFUSAL_MESSAGES.invalid_state],
+      [36, { action: 'status', runId: 'run-1' }, REFUSAL_MESSAGES.run_not_found],
+      [37, { action: 'result', runId: 'run-1' }, REFUSAL_MESSAGES.run_not_found],
+      [38, { action: 'send', runId: 'run-1', message: 'more' }, REFUSAL_MESSAGES.run_not_found],
+      [39, { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' }, REFUSAL_MESSAGES.run_not_found],
+      [40, { action: 'cancel', runId: 'run-1' }, REFUSAL_MESSAGES.run_not_found],
+      [41, { action: 'progress', runId: 'run-1', message: 'halfway' }, REFUSAL_MESSAGES.run_not_found],
+      [42, { action: 'complete', runId: 'run-1', answer: 'done' }, REFUSAL_MESSAGES.run_not_found],
+    ];
+    for (const [id, args, message] of actions) {
+      expect(await sendToolCall(launch, id, 'harness', args, new AbortController().signal))
+        .toMatchObject(expectedError(id, message));
+    }
+  });
+
+  it('refuses a revoked scoped bearer before dispatch and leaves another harness bearer working', async () => {
+    const scope = makeToken();
+    const other = makeToken();
+    manager.registerScope(TAB, scope);
+    manager.registerScope('review', other);
+    manager.closeTab(TAB);
+
+    expect(await bearerStatus(launch.url, { authorization: `Bearer ${scope}` })).toBe(401);
+    expect(await bearerStatus(launch.url, { authorization: `Bearer ${other}` })).toBe(200);
+  });
+
+  it('starts a reused label with no runs and hides the old run from it', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 43, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+
+    manager.closeTab(TAB);
+    const replacement = { ...tab, runtime: { incarnation: 'build-again' } } as Tab;
+    managers.tab.tabs[0] = replacement;
+    const next = makeToken();
+    manager.registerScope(TAB, next);
+
+    const status = (await sendToolCall(
+      { ...launch, token: next }, 44, 'harness', { action: 'status', runId }, new AbortController().signal,
+    ) as HarnessReply).result;
+    expect(status).toMatchObject({
+      isError: true,
+      content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }],
+    });
+
+    const listed = (await sendToolCall(
+      { ...launch, token: next }, 45, 'harness', { action: 'list' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    expect(listed.structuredContent).toEqual({ runs: [] });
+  });
+
+  it('applies the existing bearer and origin rules to harness calls', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    expect(await bearerStatus(launch.url, {})).toBe(401);
+    expect(await bearerStatus(launch.url, { authorization: 'Bearer wrong' })).toBe(401);
+    expect(await bearerStatus(launch.url, {
+      authorization: `Bearer ${scope}`,
+      origin: 'https://evil.com',
+    })).toBe(403);
+    expect(await bearerStatus(launch.url, { authorization: `Bearer ${scope}` })).toBe(200);
   });
 });

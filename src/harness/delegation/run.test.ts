@@ -1,0 +1,1580 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
+import { HARNESS_NAMES } from '../index.js';
+import {
+  admitLaunch,
+  MAX_LAUNCH_TIMEOUT_MS,
+  type LaunchCapabilities,
+  type LaunchRequest,
+  type NormalizedLaunch,
+} from './admission.js';
+import { LocalLaunch } from './local-launch.js';
+import {
+  REFUSAL_CODES,
+  REFUSAL_MESSAGES,
+  REMOTE_CALLER_DISCONNECTED_REASON,
+  refusal,
+  refusalText,
+} from './refusals.js';
+import {
+  openCodeSessionFor,
+  selectOpenCodeSession,
+  type OpenCodeSession,
+  type OpenCodeSessionSnapshot,
+} from './opencode-session.js';
+import {
+  NON_TERMINAL_RUN_STATUSES,
+  RUN_STATUSES,
+  TERMINAL_RUN_STATUSES,
+  type RunRecord,
+} from './run-record.js';
+import { RunRegistry } from './run-registry.js';
+import { RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
+import { RunService, type RunServiceOptions } from './run-service.js';
+import {
+  attachRunChild,
+  settleRun,
+  setRunClarification,
+  setRunProgress,
+  transitionRun,
+} from './run-settlement.js';
+import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus } from './run-status.js';
+import { MAX_RESULT_WAIT_MS } from './run-wait.js';
+
+const caller = { label: 'caller', incarnation: 'caller-one' };
+const child = { label: 'child', processId: 'pty-one' };
+
+function clock(start = Date.UTC(2026, 0, 1)): () => string {
+  let tick = 0;
+  return () => new Date(start + tick++ * 1000).toISOString();
+}
+
+function running(registry: RunRegistry, now: () => string, runId = 'run-1'): RunRecord {
+  const record = registry.publish({ runId, caller, now: now() });
+  attachRunChild(record, child, now());
+  transitionRun(record, { status: 'running', now: now() });
+  return record;
+}
+
+describe('run records and settlement', () => {
+  it('publishes a record before provisioning begins with provisioning as the initial status', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    expect(projectRunStatus(record)).toEqual({
+      runId: 'run-1',
+      status: 'provisioning',
+      reason: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+    });
+    expect(projectRunResult(record)).not.toHaveProperty('runLink');
+  });
+
+  it('projects an empty list as runs: [] and a populated entry with exactly the shared shape', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    expect(projectRunList([])).toEqual({ runs: [] });
+    expect(registry.list(caller)).toEqual({ runs: [] });
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    record.resumeAt = '2026-01-01T00:05:00.000Z';
+    const [entry] = registry.list(caller).runs;
+    expect(entry).toEqual({
+      runId: 'run-1',
+      status: 'provisioning',
+      reason: '',
+      updatedAt: '2026-01-01T00:00:00.000Z',
+      resumeAt: '2026-01-01T00:05:00.000Z',
+    });
+    expect(Object.keys(entry!)).toEqual(['runId', 'status', 'reason', 'updatedAt', 'resumeAt']);
+  });
+
+  it('round-trips every status value through the projection unchanged', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    for (const status of RUN_STATUSES) {
+      const record = registry.publish({ runId: `run-${status}`, caller, now: now() });
+      record.status = status;
+      expect(projectRunStatus(record).status).toBe(status);
+      expect(isTerminalRunStatus(status)).toBe((TERMINAL_RUN_STATUSES as readonly string[]).includes(status));
+    }
+  });
+
+  it('classifies every status exactly once as terminal or non-terminal', () => {
+    for (const status of RUN_STATUSES) {
+      const terminal = (TERMINAL_RUN_STATUSES as readonly string[]).includes(status);
+      const nonTerminal = (NON_TERMINAL_RUN_STATUSES as readonly string[]).includes(status);
+      expect(terminal).not.toBe(nonTerminal);
+    }
+    expect(new Set(RUN_STATUSES).size).toBe(RUN_STATUSES.length);
+  });
+
+  it('transitions every non-terminal status and settles every terminal status', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    for (const status of NON_TERMINAL_RUN_STATUSES) {
+      const record = registry.publish({ runId: `run-transition-${status}`, caller, now: now() });
+      expect(transitionRun(record, { status, now: now() })).toBe(true);
+      expect(record.status).toBe(status);
+      expect(record.terminalStatus).toBeUndefined();
+    }
+    for (const status of TERMINAL_RUN_STATUSES) {
+      const record = registry.publish({ runId: `run-settle-${status}`, caller, now: now() });
+      attachRunChild(record, child, now());
+      expect(settleRun(record, { status, now: now(), from: child })).toBe(true);
+      expect(record.status).toBe(status);
+      expect(record.terminalStatus).toBe(status);
+    }
+  });
+
+  it('settles a completion from the child and refuses one from another identity', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = running(registry, now);
+    expect(settleRun(record, {
+      status: 'completed',
+      answer: 'done',
+      now: now(),
+      from: { label: 'child', processId: 'another-pty' },
+    })).toBe(false);
+    expect(record.status).toBe('running');
+    expect(settleRun(record, { status: 'completed', answer: 'done', now: now(), from: child })).toBe(true);
+    expect(record.status).toBe('completed');
+    expect(record.terminalStatus).toBe('completed');
+
+    const unpublishedChild = registry.publish({ runId: 'run-2', caller, now: now() });
+    expect(settleRun(unpublishedChild, { status: 'completed', now: now(), from: child })).toBe(false);
+  });
+
+  it('settles provisioning failure, early exit, cancellation, and deadline with their reasons', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const cases = [
+      { status: 'failed', reason: 'Clone failed.' },
+      { status: 'failed', reason: 'Child exited before completion.' },
+      { status: 'cancelled', reason: 'Caller cancelled.' },
+      { status: 'timed_out', reason: 'Deadline reached.' },
+    ] as const;
+    for (const [index, example] of cases.entries()) {
+      const record = registry.publish({ runId: `run-${index}`, caller, now: now() });
+      expect(settleRun(record, { ...example, now: now() })).toBe(true);
+      expect(record.status).toBe(example.status);
+      expect(projectRunStatus(record).reason).toBe(example.reason);
+    }
+  });
+
+  it('keeps the first terminal outcome in every race and ignores the loser', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    for (const first of TERMINAL_RUN_STATUSES) {
+      for (const second of TERMINAL_RUN_STATUSES) {
+        if (first === second) continue;
+        const record = running(registry, now, `run-${first}-${second}`);
+        const firstAnswer = first === 'completed' ? 'first answer' : undefined;
+        expect(settleRun(record, {
+          status: first,
+          answer: firstAnswer,
+          reason: `${first} reason`,
+          now: now(),
+          from: child,
+        })).toBe(true);
+        const settled = projectRunStatus(record);
+        expect(settleRun(record, {
+          status: second,
+          answer: 'second answer',
+          reason: `${second} reason`,
+          now: now(),
+          from: child,
+        })).toBe(false);
+        expect(projectRunStatus(record)).toEqual(settled);
+        expect(record.answer).toBe(firstAnswer);
+      }
+    }
+  });
+
+  it('replaces progress with the latest update only', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = running(registry, now);
+    expect(setRunProgress(record, 'reading files', now())).toBe(true);
+    expect(setRunProgress(record, 'writing tests', now())).toBe(true);
+    expect(record.progress).toBe('writing tests');
+  });
+
+  it('returns empty and multiline answers exactly as submitted', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const empty = running(registry, now, 'run-empty');
+    settleRun(empty, { status: 'completed', answer: '', now: now(), from: child });
+    expect(projectRunResult(empty).answer).toBe('');
+    const multiline = 'first line\nsecond line\n\nfourth line\n';
+    const record = running(registry, now, 'run-multiline');
+    settleRun(record, { status: 'completed', answer: multiline, now: now(), from: child });
+    expect(projectRunResult(record).answer).toBe(multiline);
+  });
+
+  it('keeps the terminal snapshot and run link readable after the child tab closes', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = running(registry, now);
+    settleRun(record, { status: 'completed', answer: 'done', now: now(), from: child });
+    const snapshot = projectRunResult(record);
+    expect(snapshot).toMatchObject({ runLink: 'harness://runs/run-1', answer: 'done' });
+    expect(registry.closeChildTab('run-1')).toBe(record);
+    expect(projectRunResult(registry.get('run-1')!)).toEqual(snapshot);
+  });
+
+  it('discards records when the caller session ends and hides them from a reused label', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    registry.publish({ runId: 'run-1', caller, now: now() });
+    registry.publish({ runId: 'run-2', caller, now: now() });
+    expect(registry.list(caller).runs).toHaveLength(2);
+    expect(registry.discardCallerSession(caller)).toBe(2);
+    expect(registry.get('run-1')).toBeUndefined();
+    const reused = { label: caller.label, incarnation: 'caller-two' };
+    expect(registry.list(reused)).toEqual({ runs: [] });
+  });
+
+  it('moves through the non-terminal statuses and ignores every transition after the latch', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    const resumeAt = '2026-01-01T01:00:00.000Z';
+    expect(transitionRun(record, { status: 'running', now: now() })).toBe(true);
+    expect(transitionRun(record, {
+      status: 'waiting_for_usage_limit',
+      reason: 'Usage limit reached.',
+      resumeAt,
+      now: now(),
+    })).toBe(true);
+    expect(projectRunStatus(record)).toMatchObject({
+      status: 'waiting_for_usage_limit',
+      reason: 'Usage limit reached.',
+      resumeAt,
+    });
+    expect(transitionRun(record, { status: 'running', now: now() })).toBe(true);
+    expect(projectRunStatus(record)).not.toHaveProperty('resumeAt');
+    expect(projectRunStatus(record).reason).toBe('');
+    attachRunChild(record, child, now());
+    settleRun(record, { status: 'cancelled', reason: 'Child tab closed.', now: now() });
+    expect(transitionRun(record, { status: 'running', now: now() })).toBe(false);
+    expect(projectRunStatus(record).status).toBe('cancelled');
+  });
+
+  it('clears a pending clarification when the run settles', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    setRunClarification(record, { questionId: 'q-1', question: 'Which file?' }, now());
+    expect(record.pendingClarification).toEqual({ questionId: 'q-1', question: 'Which file?' });
+    settleRun(record, { status: 'cancelled', reason: 'Caller cancelled.', now: now() });
+    expect(record.pendingClarification).toBeUndefined();
+  });
+
+  it('refuses a second record for the same run id', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    registry.publish({ runId: 'run-1', caller, now: now() });
+    expect(() => registry.publish({ runId: 'run-1', caller, now: now() })).toThrow('Run run-1 is already published.');
+  });
+
+});
+
+function idSequence(): () => string {
+  let next = 0;
+  return () => `run-${++next}`;
+}
+
+function launchService(overrides: RunServiceOptions = {}): {
+  service: RunService;
+  workspaceRequests: RunRecord[];
+} {
+  const workspaceRequests: RunRecord[] = [];
+  const service = new RunService({
+    now: clock(),
+    newRunId: idSequence(),
+    startRun: (record) => { workspaceRequests.push(record); },
+    capabilities: launchCapabilities(),
+    ...overrides,
+  });
+  return { service, workspaceRequests };
+}
+
+describe('launch admission', () => {
+  it('admits a command with no context and omits every absent optional field', () => {
+    const admitted = admitLaunch({ harness: 'claude', command: 'fix it' });
+    expect(admitted).toEqual({ launch: { harness: 'claude', command: 'fix it' } });
+    if (!('launch' in admitted)) throw new Error('Expected an admitted launch.');
+    expect(Object.keys(admitted.launch)).toEqual(['harness', 'command']);
+  });
+
+  it('admits a blank context and keeps a multiline context verbatim', () => {
+    expect(admitLaunch({ harness: 'codex', command: 'go', context: '' }))
+      .toEqual({ launch: { harness: 'codex', command: 'go', context: '' } });
+    const multiline = '  first line\n\nsecond\tline  \n';
+    const admitted = admitLaunch({ harness: 'codex', command: 'go', context: multiline });
+    if (!('launch' in admitted)) throw new Error('Expected an admitted launch.');
+    expect(admitted.launch.context).toBe(multiline);
+  });
+
+  it('accepts every catalog harness and refuses an unknown one', () => {
+    for (const harness of HARNESS_NAMES) {
+      expect(admitLaunch({ harness, command: 'go' })).toHaveProperty('launch');
+    }
+    for (const harness of ['Claude', 'other', '']) {
+      expect(admitLaunch({ harness, command: 'go' }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('refuses a blank or missing command', () => {
+    for (const command of ['', '   \n\t ']) {
+      expect(admitLaunch({ harness: 'claude', command }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+    expect(admitLaunch({ harness: 'claude' } as LaunchRequest))
+      .toMatchObject({ refusal: { error: 'invalid_request' } });
+  });
+
+  it('checks a supplied memory id with the memory store pattern', () => {
+    const memoryId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+    expect(admitLaunch({ harness: 'claude', command: 'go', memoryId })).toHaveProperty('launch');
+    const malformed = ['not-a-uuid', memoryId.toUpperCase(), '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a4'];
+    for (const bad of malformed) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', memoryId: bad }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('admits a whole timeout up to 24 hours and refuses anything outside it', () => {
+    for (const timeoutMs of [0, 1, MAX_LAUNCH_TIMEOUT_MS]) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', timeoutMs })).toHaveProperty('launch');
+    }
+    const outside = [-1, 1.5, MAX_LAUNCH_TIMEOUT_MS + 1, NaN, Infinity];
+    for (const timeoutMs of outside) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', timeoutMs }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('refuses a blank request id and admits a normal one', () => {
+    expect(admitLaunch({ harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', requestId: 'req-1' } });
+    for (const requestId of ['', '   \n\t ']) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', requestId }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('refuses a model when no capabilities are supplied instead of skipping the catalog check', () => {
+    const refused = admitLaunch({ harness: 'claude', command: 'go', model: 'missing' });
+    expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
+    expect(refused).not.toHaveProperty('launch');
+  });
+
+  it('refuses an OpenCode effort when no capabilities are supplied instead of skipping the variant check', () => {
+    const refused = admitLaunch({
+      harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high',
+    });
+    expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
+    expect(refused).not.toHaveProperty('launch');
+  });
+
+  it('admits a Claude or Codex effort without capabilities because it becomes a launch flag', () => {
+    for (const harness of ['claude', 'codex']) {
+      expect(admitLaunch({ harness, command: 'go', effort: 'high' })).toHaveProperty('launch');
+    }
+  });
+
+  it('never echoes a supplied path or token in a launch refusal', () => {
+    const capabilities = launchCapabilities();
+    for (const model of ['/Users/me/secret', 'sk-live-abcdef1234567890']) {
+      const refused = admitLaunch({ harness: 'claude', command: 'go', model }, capabilities);
+      if (!('refusal' in refused)) throw new Error('Expected a refusal.');
+      expect(refused.refusal.error).toBe('invalid_request');
+      expect(refused.refusal.message).toBe(REFUSAL_MESSAGES.invalid_request);
+      expect(refused.refusal.reason).not.toContain(model);
+    }
+    const memory = admitLaunch({ harness: 'claude', command: 'go', memoryId: '/Users/me/secret' });
+    if (!('refusal' in memory)) throw new Error('Expected a refusal.');
+    expect(memory.refusal.reason).not.toContain('/Users/me/secret');
+  });
+});
+
+describe('refusal contract', () => {
+  it('maps each code to its exact default message in the documented order', () => {
+    expect(REFUSAL_CODES).toEqual(['invalid_request', 'run_not_found', 'request_conflict', 'invalid_state']);
+    expect(REFUSAL_CODES.map((code) => REFUSAL_MESSAGES[code])).toEqual([
+      'Invalid harness request.',
+      'Harness run not found.',
+      'Harness launch request conflicts with an earlier request.',
+      'Harness action is unavailable in the current state.',
+    ]);
+    for (const code of REFUSAL_CODES) {
+      expect(refusal(code)).toEqual({ error: code, message: REFUSAL_MESSAGES[code] });
+      expect(refusalText(refusal(code))).toBe(REFUSAL_MESSAGES[code]);
+    }
+  });
+
+  it('shares one bare run_not_found refusal for a missing or inaccessible run', () => {
+    expect(refusal('run_not_found')).not.toHaveProperty('reason');
+    expect(refusalText(refusal('run_not_found'))).toBe(REFUSAL_MESSAGES.run_not_found);
+  });
+
+  it('keeps the exact disconnected reason beside invalid_state', () => {
+    expect(refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON)).toEqual({
+      error: 'invalid_state',
+      message: REFUSAL_MESSAGES.invalid_state,
+      reason: 'Remote caller is disconnected.',
+    });
+    expect(refusalText(refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON)))
+      .toBe(`${REFUSAL_MESSAGES.invalid_state} Remote caller is disconnected.`);
+  });
+
+  it('drops an empty or multiline reason that is not safe to show', () => {
+    for (const reason of ['', ' '.repeat(3), 'first line\nsecond line', 'tab\tseparated', 'first\u{2028}second', 'first\u{2029}second', 'nel\u{85}separated']) {
+      expect(refusal('invalid_request', reason)).not.toHaveProperty('reason');
+    }
+  });
+
+  it('keeps a printable non-ASCII reason', () => {
+    expect(refusal('invalid_request', 'café ☕')).toHaveProperty('reason', 'café ☕');
+  });
+});
+
+describe('run service launch and retries', () => {
+  it('returns the receipt before starting the run', async () => {
+    const { service, workspaceRequests } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    expect(workspaceRequests).toHaveLength(0);
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    expect(outcome.receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    expect(service.get('run-1')?.status).toBe('provisioning');
+    await Promise.resolve();
+    expect(workspaceRequests.map((record) => record.runId)).toEqual(['run-1']);
+  });
+
+  it('hands the admitted launch to startRun before the child starts', async () => {
+    const starts: NormalizedLaunch[] = [];
+    const service = new RunService({
+      newRunId: idSequence(),
+      capabilities: launchCapabilities(),
+      startRun: (_record, launch) => { starts.push(launch); },
+    });
+    service.launch(caller, { harness: 'claude', command: 'go', context: 'why', timeoutMs: 1000 });
+    expect(starts).toEqual([]);
+    await Promise.resolve();
+    expect(starts).toEqual([{ harness: 'claude', command: 'go', context: 'why', timeoutMs: 1000 }]);
+    service.dispose();
+  });
+
+  it('refuses an invalid launch before a record exists or a workspace request is made', async () => {
+    const { service, workspaceRequests } = launchService();
+    const invalid: LaunchRequest[] = [
+      { harness: 'unknown', command: 'go' },
+      { harness: 'claude', command: '' },
+      { harness: 'claude', command: 'go', memoryId: 'nope' },
+      { harness: 'claude', command: 'go', timeoutMs: MAX_LAUNCH_TIMEOUT_MS + 1 },
+    ];
+    for (const request of invalid) {
+      expect(service.launch(caller, request)).toMatchObject({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+  });
+
+  it('starts a distinct run for each launch without a request key', () => {
+    const { service } = launchService();
+    const first = service.launch(caller, { harness: 'claude', command: 'go' });
+    const second = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    expect(first.receipt.runId).not.toBe(second.receipt.runId);
+    expect(service.list(caller).runs.map((run) => run.runId))
+      .toEqual([first.receipt.runId, second.receipt.runId]);
+  });
+
+  it('returns the original receipt for a matching retry and publishes no second record', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', context: 'why', requestId: 'req-1' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    transitionRun(service.get(first.receipt.runId)!, { status: 'running', now: 'later' });
+    expect(service.launch(caller, { ...request })).toEqual(first);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('returns a copy of a retried receipt so a caller cannot mutate the retry index through it', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-1' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    const retry = service.launch(caller, request);
+    if (!('receipt' in retry)) throw new Error('Expected a receipt.');
+    Object.assign(retry.receipt, { runId: 'run-mutated', status: 'completed' });
+    const again = service.launch(caller, request);
+    if (!('receipt' in again)) throw new Error('Expected a receipt.');
+    expect(again.receipt).toEqual(first.receipt);
+  });
+
+  it('refuses a retry whose arguments changed for the same session and request key', () => {
+    const { service } = launchService();
+    service.launch(caller, { harness: 'claude', command: 'one', requestId: 'req-1' });
+    expect(service.launch(caller, { harness: 'claude', command: 'two', requestId: 'req-1' }))
+      .toMatchObject({
+        refusal: {
+          error: 'request_conflict',
+          message: REFUSAL_MESSAGES.request_conflict,
+          reason: 'The same requestId was used with different launch arguments.',
+        },
+      });
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('starts a distinct run for the same request key in a different caller session', () => {
+    const { service } = launchService();
+    const first = service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' });
+    const other = { label: caller.label, incarnation: 'caller-two' };
+    const second = service.launch(other, { harness: 'claude', command: 'go', requestId: 'req-1' });
+    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    expect(second.receipt.runId).not.toBe(first.receipt.runId);
+    expect(service.list(caller).runs).toHaveLength(1);
+    expect(service.list(other).runs).toHaveLength(1);
+  });
+
+  it('discards a run record together with its retry entry when the caller session ends', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-1' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    service.discardCallerSession(caller);
+    expect(service.get(first.receipt.runId)).toBeUndefined();
+    const again = service.launch(caller, request);
+    if (!('receipt' in again)) throw new Error('Expected a receipt.');
+    expect(again.receipt.runId).not.toBe(first.receipt.runId);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+});
+
+function fakeWorkspace(): {
+  handle: WorkspaceRequest;
+  state: { cancelled: number; released: number };
+  resolve: () => void;
+  reject: (error: unknown) => void;
+} {
+  const { promise: ready, resolve, reject } = Promise.withResolvers<void>();
+  const state = { cancelled: 0, released: 0 };
+  return {
+    handle: {
+      ready,
+      cancel: () => { state.cancelled += 1; },
+      release: () => { state.released += 1; },
+    },
+    state,
+    resolve,
+    reject,
+  };
+}
+
+function lifecycleFixture(): { registry: RunRegistry; lifecycle: RunLifecycle } {
+  const registry = new RunRegistry();
+  return { registry, lifecycle: new RunLifecycle(registry, { now: clock() }) };
+}
+
+describe('run cancellation lifecycle', () => {
+  it('installs the token before the workspace request and cancels it without spawning the child', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    let tokenAtRequest: AbortSignal | undefined;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => {
+        tokenAtRequest = record.abortController.signal;
+        return workspace.handle;
+      },
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(tokenAtRequest).toBe(record.abortController.signal);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(record.status).toBe('cancelled');
+    expect(record.abortController.signal.aborted).toBe(true);
+    expect(workspace.state.cancelled).toBe(1);
+    workspace.resolve();
+    await provisioning;
+    expect(spawned).toBe(0);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(workspace.state.cancelled).toBe(1);
+  });
+
+  it('settles the run and keeps cancelling others when the workspace cancel throws', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const first = registry.publish({ runId: 'run-1', caller, now });
+    const second = registry.publish({ runId: 'run-2', caller, now });
+    first.workspaceRequest = {
+      cancel: () => { throw new Error('cancel failed'); },
+      release: () => {},
+    };
+    const stopped: string[] = [];
+    first.stopChild = () => { stopped.push(first.runId); };
+
+    expect(() => lifecycle.cancelAll()).not.toThrow();
+
+    expect(first.status).toBe('cancelled');
+    expect(first.workspaceRequest).toBeUndefined();
+    expect(stopped).toEqual(['run-1']);
+    expect(second.status).toBe('cancelled');
+  });
+
+  it('releases a workspace that becomes ready after cancellation and creates no tab', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: () => { spawned += 1; },
+    });
+    lifecycle.cancelRun('run-1');
+    workspace.resolve();
+    await provisioning;
+    expect(workspace.state.released).toBe(1);
+    expect(spawned).toBe(0);
+  });
+
+  it('spawns the child once the workspace is ready and stops it on a later cancel', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const stopped: string[] = [];
+    let spawned = 0;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: (run) => {
+        spawned += 1;
+        run.stopChild = () => { stopped.push(run.runId); };
+      },
+    });
+    workspace.resolve();
+    await provisioning;
+    expect(spawned).toBe(1);
+    expect(record.stopChild).toBeDefined();
+    expect(stopped).toEqual([]);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual(['run-1']);
+    expect(record.stopChild).toBeUndefined();
+  });
+
+  it('stops a child whose spawn finishes after the run was cancelled', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const spawnStarted = Promise.withResolvers<void>();
+    const spawnFinished = Promise.withResolvers<void>();
+    const stopped: string[] = [];
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: async (run) => {
+        spawnStarted.resolve();
+        await spawnFinished.promise;
+        run.stopChild = () => { stopped.push(run.runId); };
+      },
+    });
+    workspace.resolve();
+    await spawnStarted.promise;
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual([]);
+    spawnFinished.resolve();
+    await provisioning;
+    expect(stopped).toEqual(['run-1']);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual(['run-1']);
+  });
+
+  it('stops a child that registers its handle and then rejects after the run was cancelled', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const spawnStarted = Promise.withResolvers<void>();
+    const spawnFinished = Promise.withResolvers<void>();
+    const stopped: string[] = [];
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: async (run) => {
+        spawnStarted.resolve();
+        await spawnFinished.promise;
+        run.stopChild = () => { stopped.push(run.runId); };
+        throw new Error('spawn failed');
+      },
+    });
+    workspace.resolve();
+    await spawnStarted.promise;
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual([]);
+    spawnFinished.resolve();
+    await expect(provisioning).resolves.toBe('cancelled');
+    expect(record.status).toBe('cancelled');
+    expect(record.reason).toBe('Caller cancelled.');
+    expect(stopped).toEqual(['run-1']);
+  });
+
+  it('cancels a paused run and clears its pending resume', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    transitionRun(record, {
+      status: 'waiting_for_usage_limit',
+      reason: 'Usage limit reached.',
+      resumeAt: '2026-01-01T00:05:00.000Z',
+      now: '2026-01-01T00:01:00.000Z',
+    });
+    expect(record.resumeAt).toBe('2026-01-01T00:05:00.000Z');
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(record.status).toBe('cancelled');
+    expect(record.resumeAt).toBeUndefined();
+  });
+
+  it('closing the caller tab cancels its outstanding children, including a provisioning one', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const runningRecord = registry.publish({ runId: 'run-1', caller, now });
+    const provisioningRecord = registry.publish({ runId: 'run-2', caller, now });
+    const otherRecord = registry.publish({
+      runId: 'run-3',
+      caller: { label: 'other', incarnation: 'other-one' },
+      now,
+    });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    const provisioning = lifecycle.provision(provisioningRecord, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(lifecycle.cancelCaller(caller)).toEqual(['cancelled', 'cancelled']);
+    expect(runningRecord.status).toBe('cancelled');
+    expect(workspace.state.cancelled).toBe(1);
+    expect(otherRecord.status).toBe('provisioning');
+    workspace.resolve();
+    await provisioning;
+    expect(spawned).toBe(0);
+  });
+
+  it('ending the caller session cancels its runs before discarding them', () => {
+    const { service } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    const observed: string[] = [];
+    record.stopChild = () => {
+      observed.push(`${record.runId}:${record.status}:${service.get(record.runId) === record}`);
+    };
+    service.discardCallerSession(caller);
+    expect(observed).toEqual([`${record.runId}:cancelled:true`]);
+    expect(service.get(record.runId)).toBeUndefined();
+  });
+
+  it('server shutdown cancels every outstanding run', () => {
+    const { service } = launchService();
+    const first = service.launch(caller, { harness: 'claude', command: 'one' });
+    const second = service.launch(caller, { harness: 'claude', command: 'two' });
+    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    const records = [service.get(first.receipt.runId)!, service.get(second.receipt.runId)!];
+    const stopped: string[] = [];
+    for (const record of records) record.stopChild = () => { stopped.push(record.runId); };
+    service.dispose();
+    expect(records.map((record) => record.status)).toEqual(['cancelled', 'cancelled']);
+    expect(stopped).toEqual(records.map((record) => record.runId));
+  });
+
+  it('closing a parent cancels its child and grandchild through direct caller links', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const parent = registry.publish({ runId: 'parent', caller, now });
+    const child = registry.publish({
+      runId: 'child',
+      caller: { label: 'child-tab', incarnation: 'child-one' },
+      callerRunId: 'parent',
+      now,
+    });
+    const grandchild = registry.publish({
+      runId: 'grandchild',
+      caller: { label: 'grandchild-tab', incarnation: 'grandchild-one' },
+      callerRunId: 'child',
+      now,
+    });
+    const detached = registry.publish({
+      runId: 'detached',
+      caller: { label: 'detached-tab', incarnation: 'detached-one' },
+      now,
+    });
+    const stopped: string[] = [];
+    for (const record of [child, grandchild]) record.stopChild = () => { stopped.push(record.runId); };
+    lifecycle.cancelRun('parent');
+    expect([parent.status, child.status, grandchild.status]).toEqual(['cancelled', 'cancelled', 'cancelled']);
+    expect(detached.status).toBe('provisioning');
+    expect(stopped).toEqual(['child', 'grandchild']);
+  });
+
+  it('keeps the direct caller link on nested launches and cancels the whole branch', () => {
+    const { service } = launchService();
+    const parent = service.launch(caller, { harness: 'claude', command: 'parent' });
+    if (!('receipt' in parent)) throw new Error('Expected a receipt.');
+    const childCaller = { label: 'child-tab', incarnation: 'child-one' };
+    const grandchildCaller = { label: 'grandchild-tab', incarnation: 'grandchild-one' };
+    const child = service.launch(
+      childCaller,
+      { harness: 'claude', command: 'child' },
+      { callerRunId: parent.receipt.runId },
+    );
+    if (!('receipt' in child)) throw new Error('Expected a receipt.');
+    const grandchild = service.launch(
+      grandchildCaller,
+      { harness: 'claude', command: 'grandchild' },
+      { callerRunId: child.receipt.runId },
+    );
+    if (!('receipt' in grandchild)) throw new Error('Expected a receipt.');
+    expect(service.get(child.receipt.runId)?.callerRunId).toBe(parent.receipt.runId);
+    expect(service.get(grandchild.receipt.runId)?.callerRunId).toBe(child.receipt.runId);
+    service.cancel(parent.receipt.runId);
+    for (const runId of [parent.receipt.runId, child.receipt.runId, grandchild.receipt.runId]) {
+      expect(service.get(runId)?.status).toBe('cancelled');
+    }
+  });
+
+  it('returns the existing terminal status on a repeated cancel and leaves the result unchanged', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    attachRunChild(record, child, '2026-01-01T00:00:01.000Z');
+    settleRun(record, {
+      status: 'completed',
+      answer: 'the answer',
+      now: '2026-01-01T00:00:02.000Z',
+      from: child,
+    });
+    expect(lifecycle.cancelRun('run-1')).toBe('completed');
+    expect(record.status).toBe('completed');
+    expect(record.answer).toBe('the answer');
+    expect(record.abortController.signal.aborted).toBe(false);
+  });
+
+  it('cancels only the run it names and leaves a sibling run live in the same registry', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const first = registry.publish({ runId: 'run-1', caller, now });
+    const second = registry.publish({ runId: 'run-2', caller, now });
+
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+
+    expect(first.status).toBe('cancelled');
+    expect(first.terminalStatus).toBe('cancelled');
+    expect(first.abortController.signal.aborted).toBe(true);
+    expect(second.status).toBe('provisioning');
+    expect(second.terminalStatus).toBeUndefined();
+    expect(second.abortController.signal.aborted).toBe(false);
+  });
+
+  it('settles failed with the error reason when the workspace request throws', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    let spawned = 0;
+    const status = await lifecycle.provision(record, {
+      requestWorkspace: () => { throw new Error('clone refused'); },
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(status).toBe('failed');
+    expect(record.status).toBe('failed');
+    expect(record.terminalStatus).toBe('failed');
+    expect(record.reason).toBe('clone refused');
+    expect(record.workspaceRequest).toBeUndefined();
+    expect(spawned).toBe(0);
+  });
+
+  it('settles failed and clears the workspace request when readiness rejects', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(record.workspaceRequest).toBe(workspace.handle);
+    workspace.reject(new Error('clone failed'));
+    await expect(provisioning).resolves.toBe('failed');
+    expect(record.status).toBe('failed');
+    expect(record.terminalStatus).toBe('failed');
+    expect(record.reason).toBe('clone failed');
+    expect(record.workspaceRequest).toBeUndefined();
+    expect(spawned).toBe(0);
+  });
+
+  it('settles failed and stops a registered child when the spawn rejects', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const stopped: string[] = [];
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: async (run) => {
+        run.stopChild = () => { stopped.push(run.runId); };
+        throw new Error('spawn failed');
+      },
+    });
+    workspace.resolve();
+    await expect(provisioning).resolves.toBe('failed');
+    expect(record.status).toBe('failed');
+    expect(record.terminalStatus).toBe('failed');
+    expect(record.reason).toBe('spawn failed');
+    expect(stopped).toEqual(['run-1']);
+  });
+
+  it('contains a rejecting child stop during cancellation', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const stop = Promise.withResolvers<void>();
+    record.stopChild = () => stop.promise;
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(record.stopChild).toBeUndefined();
+    stop.reject(new Error('stop failed'));
+    await Promise.resolve();
+    expect(record.status).toBe('cancelled');
+    expect(record.terminalStatus).toBe('cancelled');
+  });
+
+  it('cancels only the descendants and leaves the parent live', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const parent = registry.publish({ runId: 'parent', caller, now });
+    const child = registry.publish({
+      runId: 'child',
+      caller: { label: 'child-tab', incarnation: 'child-one' },
+      callerRunId: 'parent',
+      now,
+    });
+    const grandchild = registry.publish({
+      runId: 'grandchild',
+      caller: { label: 'grandchild-tab', incarnation: 'grandchild-one' },
+      callerRunId: 'child',
+      now,
+    });
+    expect(lifecycle.cancelDescendants('parent')).toEqual(['cancelled', 'cancelled']);
+    expect(child.status).toBe('cancelled');
+    expect(grandchild.status).toBe('cancelled');
+    expect(parent.status).toBe('provisioning');
+    expect(parent.terminalStatus).toBeUndefined();
+    expect(parent.abortController.signal.aborted).toBe(false);
+  });
+
+  it('returns undefined for an unknown run id', () => {
+    const { lifecycle } = lifecycleFixture();
+    expect(lifecycle.cancelRun('missing')).toBeUndefined();
+  });
+
+  // The caller-prompt direction is not wired yet: the launch path does not thread the caller's
+  // prompt controller into the run, so aborting it cannot be asserted against a run record.
+});
+
+describe('run deadlines and result waits', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => {
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  function launched(timeoutMs?: number): { service: RunService; record: RunRecord; receivedAt: string } {
+    const service = new RunService({ newRunId: idSequence(), capabilities: launchCapabilities() });
+    const receivedAt = new Date().toISOString();
+    const outcome = service.launch(caller, {
+      harness: 'claude',
+      command: 'go',
+      ...(timeoutMs !== undefined && { timeoutMs }),
+    });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    return { service, record: service.get(outcome.receipt.runId)!, receivedAt };
+  }
+
+  it('defaults a run deadline to 24 hours from its receipt time', () => {
+    const { service, record, receivedAt } = launched();
+    expect(record.deadlineAt).toBe(new Date(Date.parse(receivedAt) + MAX_LAUNCH_TIMEOUT_MS).toISOString());
+    expect(record.deadlineTimer).toBeDefined();
+    service.cancel(record.runId);
+  });
+
+  it('settles timed_out at the deadline and stops the child', () => {
+    const { record, receivedAt } = launched(5000);
+    expect(record.deadlineAt).toBe(new Date(Date.parse(receivedAt) + 5000).toISOString());
+    const stopped = vi.fn();
+    record.stopChild = stopped;
+    vi.advanceTimersByTime(4999);
+    expect(record.status).toBe('provisioning');
+    expect(stopped).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(record.status).toBe('timed_out');
+    expect(record.terminalStatus).toBe('timed_out');
+    expect(record.reason).toBe('Deadline reached.');
+    expect(record.abortController.signal.aborted).toBe(true);
+    expect(record.deadlineTimer).toBeUndefined();
+    expect(stopped).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the original deadline through input and usage-limit pauses', () => {
+    const { record } = launched(5000);
+    const deadlineAt = record.deadlineAt;
+    transitionRun(record, { status: 'waiting_for_input', now: new Date().toISOString() });
+    setRunClarification(record, { questionId: 'q-1', question: 'Which?' }, new Date().toISOString());
+    vi.advanceTimersByTime(2000);
+    transitionRun(record, {
+      status: 'waiting_for_usage_limit',
+      reason: 'Usage limit reached.',
+      resumeAt: '2026-01-01T01:00:00.000Z',
+      now: new Date().toISOString(),
+    });
+    expect(record.deadlineAt).toBe(deadlineAt);
+    vi.advanceTimersByTime(3000);
+    expect(record.status).toBe('timed_out');
+    expect(record.resumeAt).toBeUndefined();
+    expect(record.pendingClarification).toBeUndefined();
+  });
+
+  it('returns the current status when a result wait expires and leaves the run live', async () => {
+    const { service, record } = launched();
+    transitionRun(record, { status: 'running', now: new Date().toISOString() });
+    const pending = service.result(record.runId, 1000);
+    expect(vi.getTimerCount()).toBe(2);
+    vi.advanceTimersByTime(1000);
+    const outcome = await pending;
+    if (outcome === undefined || !('result' in outcome)) throw new Error('Expected a result.');
+    expect(outcome.result).toMatchObject({ runId: record.runId, status: 'running' });
+    expect(outcome.result).not.toHaveProperty('runLink');
+    expect(record.terminalStatus).toBeUndefined();
+    expect(record.deadlineTimer).toBeDefined();
+    attachRunChild(record, child, new Date().toISOString());
+    settleRun(record, {
+      status: 'completed',
+      answer: 'later answer',
+      now: new Date().toISOString(),
+      from: child,
+    });
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: { status: 'completed', answer: 'later answer' },
+    });
+  });
+
+  it('resolves a result wait with the terminal status, answer, and link', async () => {
+    const { service, record } = launched();
+    attachRunChild(record, child, new Date().toISOString());
+    const pending = service.result(record.runId, MAX_RESULT_WAIT_MS);
+    expect(vi.getTimerCount()).toBe(2);
+    settleRun(record, { status: 'completed', answer: 'done', now: new Date().toISOString(), from: child });
+    await expect(pending).resolves.toEqual({
+      result: {
+        runId: record.runId,
+        status: 'completed',
+        reason: '',
+        updatedAt: expect.any(String),
+        runLink: `harness://runs/${record.runId}`,
+        answer: 'done',
+      },
+    });
+  });
+
+  it('returns immediately for a zero wait and for an already settled run', async () => {
+    const { service, record } = launched();
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: { status: 'provisioning' },
+    });
+    expect(vi.getTimerCount()).toBe(1);
+    service.cancel(record.runId);
+    await expect(service.result(record.runId, MAX_RESULT_WAIT_MS)).resolves.toMatchObject({
+      result: { status: 'cancelled' },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('refuses a negative, fractional, or oversized wait without creating a wait timer', async () => {
+    const { service, record } = launched();
+    for (const waitMs of [-1, 1.5, MAX_RESULT_WAIT_MS + 1, NaN]) {
+      await expect(service.result(record.runId, waitMs)).resolves.toMatchObject({
+        refusal: { error: 'invalid_request' },
+      });
+    }
+    expect(vi.getTimerCount()).toBe(1);
+    service.cancel(record.runId);
+  });
+
+  it('aborting a result wait removes its waiter and leaves the run and deadline intact', async () => {
+    const { service, record } = launched();
+    const controller = new AbortController();
+    const pending = service.result(record.runId, MAX_RESULT_WAIT_MS, controller.signal);
+    expect(vi.getTimerCount()).toBe(2);
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ result: { status: 'provisioning' } });
+    expect(vi.getTimerCount()).toBe(1);
+    expect(record.terminalStatus).toBeUndefined();
+    expect(record.deadlineTimer).toBeDefined();
+    service.cancel(record.runId);
+  });
+
+  it('releases an expired and an aborted wait from the settlement waiters', async () => {
+    const { service, record } = launched();
+    const expired = service.result(record.runId, 1000);
+    expect(record.settlementWaiters.size).toBe(1);
+    vi.advanceTimersByTime(1000);
+    await expect(expired).resolves.toMatchObject({ result: { status: 'provisioning' } });
+    expect(record.settlementWaiters.size).toBe(0);
+    expect(record.deadlineTimer).toBeDefined();
+    const controller = new AbortController();
+    const aborted = service.result(record.runId, MAX_RESULT_WAIT_MS, controller.signal);
+    expect(record.settlementWaiters.size).toBe(1);
+    controller.abort();
+    await expect(aborted).resolves.toMatchObject({ result: { status: 'provisioning' } });
+    expect(record.settlementWaiters.size).toBe(0);
+    expect(record.deadlineTimer).toBeDefined();
+    service.cancel(record.runId);
+  });
+
+  it('clears the settlement waiters when settlement resolves a pending wait', async () => {
+    const { service, record } = launched();
+    attachRunChild(record, child, new Date().toISOString());
+    const pending = service.result(record.runId, MAX_RESULT_WAIT_MS);
+    expect(record.settlementWaiters.size).toBe(1);
+    settleRun(record, { status: 'completed', answer: 'done', now: new Date().toISOString(), from: child });
+    expect(record.settlementWaiters.size).toBe(0);
+    await expect(pending).resolves.toMatchObject({
+      result: { status: 'completed', answer: 'done', runLink: `harness://runs/${record.runId}` },
+    });
+  });
+
+  it('reads a settled result without any terminal event delivery', async () => {
+    const { service, record } = launched();
+    attachRunChild(record, child, new Date().toISOString());
+    settleRun(record, { status: 'completed', answer: 'ready', now: new Date().toISOString(), from: child });
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: {
+        status: 'completed',
+        answer: 'ready',
+        runLink: `harness://runs/${record.runId}`,
+      },
+    });
+  });
+
+  it('returns no outcome for an unknown run id', async () => {
+    const service = new RunService({ capabilities: launchCapabilities() });
+    await expect(service.result('missing')).resolves.toBeUndefined();
+  });
+});
+
+const CATALOG: Record<string, readonly string[]> = {
+  'claude:claude-sonnet': [],
+  'codex:gpt-5': [],
+  'opencode:opencode-go/deepseek-v4-pro': ['low', 'high'],
+};
+
+function launchCapabilities(): LaunchCapabilities {
+  return {
+    isKnownModel: (harness, model) => Object.hasOwn(CATALOG, `${harness}:${model}`),
+    variantsFor: (harness, model) => CATALOG[`${harness}:${model}`],
+  };
+}
+
+describe('delegated model and effort selection', () => {
+  it('admits a known model with a supported effort for each harness', () => {
+    const { service } = launchService({ capabilities: launchCapabilities() });
+    for (const [harness, model] of [
+      ['claude', 'claude-sonnet'],
+      ['codex', 'gpt-5'],
+      ['opencode', 'opencode-go/deepseek-v4-pro'],
+    ] as const) {
+      expect(service.launch(caller, { harness, command: 'go', model, effort: 'high' })).toHaveProperty('receipt');
+    }
+    service.dispose();
+  });
+
+  it('refuses an unknown model before a record or workspace request exists', async () => {
+    const { service, workspaceRequests } = launchService({ capabilities: launchCapabilities() });
+    expect(service.launch(caller, { harness: 'claude', command: 'go', model: 'missing' }))
+      .toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('Unknown model') } });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
+
+  it('refuses an effort a harness cannot express', () => {
+    const { service } = launchService({ capabilities: launchCapabilities() });
+    expect(service.launch(caller, { harness: 'opencode', command: 'go', effort: 'high' }))
+      .toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('requires a model') } });
+    service.dispose();
+  });
+
+  it('refuses an OpenCode variant the model does not support before provisioning', async () => {
+    const { service, workspaceRequests } = launchService({ capabilities: launchCapabilities() });
+    expect(service.launch(caller, {
+      harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'max',
+    })).toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('Unsupported variant') } });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
+
+  it('refuses a model or OpenCode effort when the service has no capabilities', async () => {
+    const { service, workspaceRequests } = launchService({
+      // @ts-expect-error The launch boundary requires capabilities; a stale caller is still refused.
+      capabilities: undefined,
+    });
+    const invalid: LaunchRequest[] = [
+      { harness: 'claude', command: 'go', model: 'claude-sonnet' },
+      { harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high' },
+    ];
+    for (const request of invalid) {
+      expect(service.launch(caller, request)).toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
+});
+
+function fakeSession(
+  snapshot: OpenCodeSessionSnapshot | undefined,
+  applied: [string, string | undefined][] = [],
+): OpenCodeSession {
+  return {
+    variantsFor: async () => ['low', 'high'],
+    apply: async (model, variant) => { applied.push([model, variant]); return true; },
+    measured: async () => snapshot,
+  };
+}
+
+function flush(): Promise<void> {
+  return new Promise((resolve) => { setImmediate(resolve); });
+}
+
+// A real RunService and LocalLaunch over a fake Managers: the delegated child reports its tab and
+// PTY synchronously, so the OpenCode selection runs exactly where the real launch would run it.
+function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: RunService; closeTab: ReturnType<typeof vi.fn> } {
+  const closeTab = vi.fn();
+  const managers = {
+    pty: { terminalIdFor: () => 'pty-opencode' },
+    tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab },
+    workspace: { cancel: vi.fn() },
+    harness: {
+      openDelegated: (
+        _launch: unknown,
+        _invocation: unknown,
+        background: { report: (event: { type: string; label: string; ptyId?: string }) => void },
+      ) => {
+        background.report({ type: 'tab', label: 'opencode-child' });
+        background.report({ type: 'started', label: 'opencode-child', ptyId: 'pty-opencode' });
+        return;
+      },
+    },
+  } as unknown as Managers;
+  const service = new RunService({
+    newRunId: () => 'run-opencode',
+    capabilities: launchCapabilities(),
+    startRun: (record, _launch, retireChild) => {
+      new LocalLaunch(managers, retireChild).start(record, {
+        harness: 'opencode',
+        model: 'opencode-go/deepseek-v4-pro',
+        effort: 'high',
+        openCodeSession: () => session,
+      });
+    },
+  });
+  service.launch(caller, { harness: 'opencode', command: 'go' });
+  return { service, closeTab };
+}
+
+describe('OpenCode session selection', () => {
+  it('applies the model and variant before the first prompt and keeps the child running', async () => {
+    const applied: [string, string | undefined][] = [];
+    const { service } = openCodeLocalLaunch(fakeSession(
+      { model: 'opencode-go/deepseek-v4-pro', variant: 'high' }, applied,
+    ));
+    await flush();
+    expect(applied).toEqual([['opencode-go/deepseek-v4-pro', 'high']]);
+    expect(service.get('run-opencode')?.status).toBe('running');
+    service.dispose();
+    messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
+  });
+
+  it('settles the child as failed when the measured effort disagrees with the request', async () => {
+    const { service, closeTab } = openCodeLocalLaunch(fakeSession(
+      { model: 'opencode-go/deepseek-v4-pro', variant: 'low' },
+    ));
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed', reason: 'OpenCode did not apply the requested model and effort.',
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('refuses a model when the installed OpenCode cannot enumerate variants', async () => {
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: async () => {},
+      apply: async () => true,
+      measured: async () => {},
+    });
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed', reason: expect.stringContaining('cannot enumerate variants'),
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('discovers the private session through the tab terminal and applies the variant in order', async () => {
+    const calls: string[] = [];
+    const run = async (args: readonly string[]) => {
+      calls.push(args[0]!);
+      if (args[0] === 'session.list') {
+        return {
+          ok: true,
+          data: {
+            data: [
+              { id: 'older', location: { directory: '/workspace/opencode' }, time: { created: 1 } },
+              { id: 'ses-1', location: { directory: '/workspace/opencode' }, time: { created: 2 } },
+            ],
+          },
+        };
+      }
+      if (args[0] === 'model.list') {
+        return { ok: true, data: { data: [{ id: 'deepseek-v4-pro', providerID: 'opencode-go', variants: [{ id: 'high' }] }] } };
+      }
+      if (args[0] === 'session.get') {
+        return { ok: true, data: { data: { model: { id: 'deepseek-v4-pro', providerID: 'opencode-go', variant: 'high' } } } };
+      }
+      return { ok: true };
+    };
+    const managers = {
+      pty: { terminalIdFor: () => 'pty-opencode' },
+      tab: { cwdOf: () => '/workspace/opencode' },
+    } as unknown as Pick<Managers, 'pty' | 'tab'>;
+    const noTerminal = { ...managers, pty: { terminalIdFor: () => {} } } as unknown as Pick<Managers, 'pty' | 'tab'>;
+    await expect(openCodeSessionFor(noTerminal, 'child', run)).resolves.toBeUndefined();
+    const session = await openCodeSessionFor(managers, 'child', run, { since: 0 });
+    expect(session).toBeDefined();
+    await expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
+      .resolves.toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
+    expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
+  });
+
+  it('waits for the child session to appear after several probes', async () => {
+    let attempts = 0;
+    const run = async (args: readonly string[]) => {
+      if (args[0] !== 'session.list') return { ok: true };
+      attempts += 1;
+      return attempts < 4
+        ? { ok: true, data: { data: [] } }
+        : { ok: true, data: { data: [topLevelSession('ses-1', 5)] } };
+    };
+    const slept: number[] = [];
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, {
+      since: 0,
+      deadlineMs: 1000,
+      intervalMs: 25,
+      sleep: async (ms) => { slept.push(ms); },
+    });
+    expect(session).toBeDefined();
+    expect(attempts).toBe(4);
+    expect(slept).toEqual([25, 25, 25]);
+  });
+
+  it('stops waiting when the run is cancelled during the wait', async () => {
+    const controller = new AbortController();
+    let probes = 0;
+    const signals: (AbortSignal | undefined)[] = [];
+    const run = async (_args: readonly string[], _cwd: string, signal?: AbortSignal) => {
+      probes += 1;
+      signals.push(signal);
+      return { ok: true, data: { data: [] } };
+    };
+    const sleep = vi.fn(async () => { controller.abort(); });
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, {
+      since: 0,
+      signal: controller.signal,
+      sleep,
+      intervalMs: 25,
+      deadlineMs: 1000,
+    });
+    expect(session).toBeUndefined();
+    expect(probes).toBe(1);
+    expect(sleep).toHaveBeenCalledTimes(1);
+    expect(signals).toEqual([controller.signal]);
+  });
+
+  it('ignores an older session and a subagent session when selecting', async () => {
+    const calls: string[][] = [];
+    const run = async (args: readonly string[]) => {
+      calls.push([...args]);
+      if (args[0] === 'session.list') {
+        return {
+          ok: true,
+          data: {
+            data: [
+              topLevelSession('older', 5),
+              { id: 'subagent', parentID: 'ses-parent', location: { directory: '/workspace/opencode' }, time: { created: 30 } },
+              topLevelSession('mine', 20),
+            ],
+          },
+        };
+      }
+      return { ok: true };
+    };
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, { since: 10 });
+    expect(session).toBeDefined();
+    await session!.apply('opencode-go/deepseek-v4-pro', 'high');
+    expect(calls.some((args) => args.includes('sessionID=mine'))).toBe(true);
+  });
+
+  it('stops at the bounded deadline when no session ever appears', async () => {
+    let probes = 0;
+    let time = 0;
+    const run = async () => {
+      probes += 1;
+      return { ok: true, data: { data: [] } };
+    };
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, {
+      since: 0,
+      now: () => time,
+      sleep: async (ms) => { time += ms; },
+      intervalMs: 25,
+      deadlineMs: 100,
+    });
+    expect(session).toBeUndefined();
+    expect(probes).toBe(5);
+  });
+
+  it('does not delay another message-bus event while a session call is pending', async () => {
+    const applyStarted = Promise.withResolvers<void>();
+    const pendingApply = Promise.withResolvers<boolean>();
+    const { service } = openCodeLocalLaunch({
+      variantsFor: async () => ['high'],
+      apply: () => { applyStarted.resolve(); return pendingApply.promise; },
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro', variant: 'high' }),
+    });
+    await applyStarted.promise;
+
+    const delivered: string[] = [];
+    const subscription = messageBus.on('pty', 'exit', (event) => {
+      if (event.type === 'exit') delivered.push(event.id);
+    });
+    messageBus.emit('pty', { type: 'exit', id: 'another-pty', exitCode: 0 });
+    expect(delivered).toEqual(['another-pty']);
+    subscription.unsubscribe();
+
+    pendingApply.resolve(true);
+    await flush();
+    expect(service.get('run-opencode')?.status).toBe('running');
+    service.dispose();
+  });
+
+  it('ignores a selection result that arrives after the run settled', async () => {
+    const measuredStarted = Promise.withResolvers<void>();
+    const pendingMeasured = Promise.withResolvers<OpenCodeSessionSnapshot | undefined>();
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: async () => ['high'],
+      apply: async () => true,
+      measured: () => { measuredStarted.resolve(); return pendingMeasured.promise; },
+    });
+    await measuredStarted.promise;
+    expect(service.get('run-opencode')?.status).toBe('running');
+    expect(service.cancel('run-opencode')).toBe('cancelled');
+    const settled = service.get('run-opencode')!;
+    expect(settled.abortController.signal.aborted).toBe(true);
+    const outcome = { status: settled.status, reason: settled.reason };
+    const closes = closeTab.mock.calls.length;
+
+    pendingMeasured.resolve(undefined);
+    await flush();
+
+    expect({ status: settled.status, reason: settled.reason }).toEqual(outcome);
+    expect(outcome).toEqual({ status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(closeTab).toHaveBeenCalledTimes(closes);
+    service.dispose();
+  });
+
+  it('settles the child as failed and closes its tab when session selection rejects', async () => {
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: async () => { throw new Error('session provider unavailable'); },
+      apply: async () => true,
+      measured: async () => {},
+    });
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed',
+      reason: 'session provider unavailable',
+    });
+    expect(closeTab).toHaveBeenCalledTimes(1);
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('ignores a selection rejection that arrives after the run was cancelled', async () => {
+    const variantsStarted = Promise.withResolvers<void>();
+    const pendingVariants = Promise.withResolvers<readonly string[] | undefined>();
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: () => { variantsStarted.resolve(); return pendingVariants.promise; },
+      apply: async () => true,
+      measured: async () => {},
+    });
+    await variantsStarted.promise;
+    expect(service.cancel('run-opencode')).toBe('cancelled');
+    const settled = service.get('run-opencode')!;
+    const outcome = { status: settled.status, reason: settled.reason };
+    const closes = closeTab.mock.calls.length;
+
+    pendingVariants.reject(new Error('late failure'));
+    await flush();
+
+    expect({ status: settled.status, reason: settled.reason }).toEqual(outcome);
+    expect(outcome).toEqual({ status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(closeTab).toHaveBeenCalledTimes(closes);
+    service.dispose();
+  });
+
+  it('settles the child as failed and closes its tab when the session is unavailable', async () => {
+    const { service, closeTab } = openCodeLocalLaunch(undefined);
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed',
+      reason: 'The OpenCode session for the child is unavailable.',
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+});
+
+function discoveryManagers(): Pick<Managers, 'pty' | 'tab'> {
+  return {
+    pty: { terminalIdFor: () => 'pty-opencode' },
+    tab: { cwdOf: () => '/workspace/opencode' },
+  } as unknown as Pick<Managers, 'pty' | 'tab'>;
+}
+
+function topLevelSession(id: string, created: number): Record<string, unknown> {
+  return { id, location: { directory: '/workspace/opencode' }, time: { created } };
+}
+
+// Never called: both assignments must stay type errors, and @ts-expect-error pins that.
+function reassignIdentity(record: RunRecord): void {
+  // @ts-expect-error A record's run id is its registry key and is fixed at publication.
+  record.runId = 'run-2';
+  // @ts-expect-error A record's caller owns it and is fixed at publication.
+  record.caller = { label: 'other', incarnation: 'other-one' };
+}
+void reassignIdentity;
+
+// Never called: a terminal outcome must stay a type error as a transition target.
+function transitionToTerminal(record: RunRecord): void {
+  // @ts-expect-error A terminal status is not a non-terminal transition target.
+  transitionRun(record, { status: 'completed', now: '' });
+}
+void transitionToTerminal;
