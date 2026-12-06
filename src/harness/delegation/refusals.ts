@@ -26,10 +26,7 @@ export const REFUSAL_MESSAGES: Readonly<Record<RefusalCode, string>> = {
 export const REMOTE_CALLER_DISCONNECTED_REASON = 'Remote caller is disconnected.';
 
 function isSingleLine(value: string): boolean {
-  return [...value].every((character) => {
-    const point = character.codePointAt(0) ?? 0;
-    return point >= 0x20 && point !== 0x7F;
-  });
+  return !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value);
 }
 
 // One refusal for every harness path: the code picks the fixed message, and the optional reason is

@@ -433,9 +433,13 @@ describe('refusal contract', () => {
   });
 
   it('drops an empty or multiline reason that is not safe to show', () => {
-    for (const reason of ['', ' '.repeat(3), 'first line\nsecond line', 'tab\tseparated']) {
+    for (const reason of ['', ' '.repeat(3), 'first line\nsecond line', 'tab\tseparated', 'first\u{2028}second', 'first\u{2029}second', 'nel\u{85}separated']) {
       expect(refusal('invalid_request', reason)).not.toHaveProperty('reason');
     }
+  });
+
+  it('keeps a printable non-ASCII reason', () => {
+    expect(refusal('invalid_request', 'café ☕')).toHaveProperty('reason', 'café ☕');
   });
 });
 
