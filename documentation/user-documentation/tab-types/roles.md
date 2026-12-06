@@ -123,6 +123,8 @@ Run `roles` without an argument to open or return to the roles tab. `roles list`
 
 `ask <prompt>` asks the ask role's models to answer a question. `tell <prompt>` asks the tell role's models to carry out a task and report what they did. Each role's model order and command grants are read for every prompt. They keep separate conversations, so one ask and one tell prompt can run at the same time. Use `ask reset` or `tell reset` to start a fresh conversation for only that role. See [Query ACP from a shell](/user-documentation/advanced-agents/acp-agent) for prompt behavior and connection controls.
 
+When a prompt begins with its role's own name, in any case, that leading word is dropped before the model sees it. Only one whole word is dropped, and a leading word that merely begins with the name is kept: with the `ask` role, `ask asking` sends `asking`. With nothing left after the name, the reply is `Usage: <role> <prompt>.`
+
 The built-in `ask` and `tell` roles also grant `notify`, so an agent can post a line to your [notifications](/user-documentation/tab-types/notifications#post-your-own-line-with-notify) feed from a final `janissary` fenced block. A saved role keeps only the grants it lists, so add `notify` there if you want that.
 
 Any role with enabled model choices can be launched by name with `subagent`, which reads that role's ordered model choices and native grants. Selecting, editing, or reordering a card still launches no harness, and a role's description stays a human label rather than an instruction the app follows. Reordering roles or model choices uses drag and drop. Adding and removing roles, models, and commands can be done without a pointer.
