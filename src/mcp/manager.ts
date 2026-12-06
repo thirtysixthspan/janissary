@@ -11,6 +11,7 @@ import { createLocalExecutor } from './executor.js';
 import type { ScopedBearer, ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from './listener.js';
+import { releaseRemoteFileToolPortOnClose } from './remote-file-port.js';
 
 const SYSTEM_LABEL = 'janus';
 const STATE_REMEDY = 'delete it and restart Janissary to replace it';
@@ -128,6 +129,7 @@ export class McpManager {
 
   closeTab(label: string): void {
     this.scoped.delete(label);
+    releaseRemoteFileToolPortOnClose(label);
   }
 
   dispose(): void {

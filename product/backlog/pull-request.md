@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Release the per-label remote file-tool port when its harness tab closes.
-
-Existing Issue: `src/mcp/remote-file-port.ts` keeps a module-level `ports` map that only deletes an entry when `remoteFileToolPort` replaces a stale channel, and its `releaseRemoteFileToolPort` has no caller outside that replacement path. Severity: 3/10
-
-Existing Risk: 4/10 - In a long-running server, each launched harness label leaves a `RemoteFileSystemPort` and its navigator listener attached to the channel after the tab is gone, so stale sessions accumulate and an editor whose record still names that port can keep a dead route.
-
-Proposal Risk: 2/10 - Releasing on close must not cut write-back from an editor that still has an unsaved draft; the existing `ENDED_REASON` refusal is what should remain for such an editor.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "release remote MCP file-tool ports when their harness closes". Call `releaseRemoteFileToolPort(label)` from the tab-close path nearest the channel release, for example `McpManager.closeTab` in `src/mcp/manager.ts`, after checking that no live editor still routes saves through that port and that `src/editor/save.ts` continues to surface `The remote connection ended.` for a record whose port has ended. Add a test asserting the map entry and navigator listener are gone after close, and that an unrelated harness's port remains usable. Keep `remoteFileToolPort`'s channel-replacement behavior unchanged.
-
-
 * Describe the reattach credential persistence that the pull request adds.
 
 Existing Issue: The description says each MCP-enabled harness gets its own scoped bearer but never says the value is recorded with the harness session and re-registered when a detached harness is reattached. Severity: 3/10

@@ -6,6 +6,7 @@ import { RemoteFileSystemPort } from '../file-navigator/remote/port.js';
 
 export type RemoteFileToolPort = {
   channel: RemoteChannel;
+  session: string;
   port: RemoteFileSystemPort;
   root: string;
   owner: RemoteFileCacheOwner;
@@ -16,10 +17,20 @@ export type RemoteFileToolPort = {
 // answers through it with the connection's own reason, the way a navigator port does.
 const ports = new Map<string, RemoteFileToolPort>();
 
-export function releaseRemoteFileToolPort(label: string): void {
+function forgetPort(label: string): RemoteFileToolPort | undefined {
   const existing = ports.get(label);
-  if (!existing) return;
-  ports.delete(label);
+  if (existing) ports.delete(label);
+  return existing;
+}
+
+export function releaseRemoteFileToolPort(label: string): void {
+  forgetPort(label)?.port.dispose();
+}
+
+export function releaseRemoteFileToolPortOnClose(label: string): void {
+  const existing = forgetPort(label);
+  if (!existing || existing.channel.attached) return;
+  existing.channel.detachNavigator(existing.session);
   existing.port.dispose();
 }
 
@@ -35,8 +46,9 @@ export function remoteFileToolPort(managers: Managers, label: string): RemoteFil
   const existing = ports.get(label);
   if (existing?.channel === channel && existing.root === root) return existing;
   if (existing) releaseRemoteFileToolPort(label);
-  const port = new RemoteFileSystemPort(channel, `mcp-${label}`, ready);
-  const created = { channel, port, root, owner };
+  const session = `mcp-${label}`;
+  const port = new RemoteFileSystemPort(channel, session, ready);
+  const created = { channel, session, port, root, owner };
   ports.set(label, created);
   return created;
 }
