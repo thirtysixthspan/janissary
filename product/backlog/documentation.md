@@ -4,7 +4,6 @@
 
 ## development
 
-* hosts-tab (3/10) — 52 facts: 46 documented correctly, 6 missing, 0 wrong. `documentation/user-documentation/tab-types/hosts.md` and `help/hosts.md` omit the save write failure `Could not write hosts.json at <path>.`, the catalog-shape refusals (`Hosts catalog is not an object.`, `Host "<name>" is not an object.`, `Duplicate host name "<name>".`) that make a hand-edited file unusable, and the open-row `No host named "<name>".` report with row republish. They also omit that a successful save clears the prior click identity, that a replaced row cannot inherit a pending open, that keys on a focused button belong to the button, and that an import adding nothing leaves the catalog byte for byte unchanged. Extend the existing pages. Ground truth: `product/specs/hosts-tab.md`, `src/plugins/hosts/hosts-file.ts`, `src/plugins/hosts/hosts-values.ts`, `src/plugins/hosts/activate.ts`, `src/plugins/hosts/import-ssh.ts`, `web/src/plugins/hosts/HostList.tsx`, and `web/src/plugins/hosts/HostForm.tsx`.
 
 * models-tab (4/10) — 55 facts: 50 documented correctly, 5 missing, 0 wrong. `documentation/user-documentation/tab-types/models.md` and `help/models.md` omit: the tab is a singleton focused rather than duplicated when `models` runs again; the catalog order of provider groups; the `Delete` label on the confirmation button of the `Delete <model id>?` dialog; the catalog order of unreported OpenCode prefixes in the refresh notification; and that a failed catalog write leaves the in-memory catalog and the view unchanged as well as the file. Add them to `models.md` and `help/models.md`. Ground truth: `product/specs/models-tab.md`, `src/models/groups.ts`, `src/models/merge.ts`, `src/models/manager.ts`, `web/src/plugins/models/ModelsTab.tsx`, and `src/plugins/define-list-tab.ts`.
 
@@ -85,6 +84,8 @@
 ## declined
 
 ## resolved
+
+* hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-06)
 
 * harness-recording — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/tab-types/recording-player.md, documentation/user-documentation/automation/monitoring.md, help/commands.md (removed 2026-12-06)
 
