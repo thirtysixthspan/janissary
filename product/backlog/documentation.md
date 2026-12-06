@@ -4,8 +4,6 @@
 
 ## development
 
-* shell (5/10) — Of 27 facts, 23 are correct, 3 missing, and 1 wrong in one instance: `documentation/user-documentation/command-bar/shell.md` gives shorthand `connections close shell`, whereas `src/plugins/connections/parse.ts` requires `connections close shell:<name>` as `documentation/user-documentation/command-bar/connections.md` correctly states. Add to the captured-shell section of `documentation/user-documentation/command-bar/shell.md` lazy first-use spawn, literal starting-directory handling for quotes, dollar signs, backticks, and newlines, and the truncation note appearing during streamed progress. Ground truth is `product/specs/shell.md` and `src/shell/manager.ts`; `help/shell.md` documents the interactive tab, not captured execution.
-
 * shell-tab (4/10) — Of 29 groups, 24 are correct, 5 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/shell.md` the terminal focus line, its no-columns cost, hidden waiting prompt, `ZDOTDIR` restoration, startup-output clearing, and bold prompt and command. Add to `documentation/user-documentation/advanced-agents/acp-agent.md` the subagent durable-record marker, caller-supplied pending echo, and marker tooltip and accessible-name rules, with brief mirrors in `help/ask.md`, `help/tell.md`, and `help/subagent.md`, ground truth in `product/specs/shell-tab.md`.
 
 * sidebars (5/10) — Of 41 facts, 34 are correct, 5 missing in explicit form, and 2 wrong rows: `help/commands.md` rows for `monitors left` and `monitors right` claim sidebar docking with no implementation in `src/commands/monitor.ts`, which matches only bare `monitors`, and generic bundled-plugin wording in `documentation/user-documentation/getting-started/tabs.md` and `help/tab.md` omits the hosts exception enforced in `src/tab/dock.ts`. Missing include fixed-width sidebar labels, named dock refusals for harness, editor, and monitor tabs, hidden records counted in visible `tab move`, widths kept on centre collapse, and multi-client last-report-wins. Fix in `documentation/user-documentation/getting-started/tabs.md`, `help/tab.md`, and `help/commands.md`, ground truth in `product/specs/sidebars.md`.
@@ -50,6 +48,7 @@
 
 ## resolved
 
+* shell — documented in documentation/user-documentation/command-bar/shell.md (removed 2026-12-06)
 * sessions-tab — documented in documentation/user-documentation/tab-types/sessions.md, help/sessions.md (removed 2026-12-06)
 * send — documented in documentation/user-documentation/command-bar/send.md (removed 2026-12-06)
 * search-tab — documented in documentation/user-documentation/command-bar/project-search.md, documentation/user-documentation/getting-started/configuration.md (removed 2026-12-06)
