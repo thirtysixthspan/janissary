@@ -13,7 +13,7 @@ play clip.mp4
 `video <path>` is the same thing under another name, and takes the same paths and wildcards `open` does.
 `play <file>` reaches the same tab by the file's type — it takes one file rather than a wildcard.
 
-The tab shows a compact header with the file's name, size, and location, and the player fills the space below it, fitted to that space rather than stretched, so a portrait clip keeps its shape. The header carries a **Split** control at its right edge. The tab is named after the file in the strip and carries a × close button, which closes it without selecting it first. The new tab lands in the same [group](/user-documentation/getting-started/groups) as the tab you ran the command from, with its own dot color, and takes focus; it is an ordinary member of that band, so you can move it within the group and the rest of the strip reads it like any other tab. If that video is already open, `open <video>` focuses the existing tab instead of creating a duplicate.
+The tab shows a compact header with the file's name, size, and location, and the player fills the space below it, fitted to that space rather than stretched, so a portrait clip keeps its shape. The header carries a **Split** control at its right edge. The tab is named after the file in the strip, with its × close button right-aligned within the tab. The button closes the tab without selecting it first. The new tab lands in the same [group](/user-documentation/getting-started/groups) as the tab you ran the command from, with its own dot color, and takes focus; it is an ordinary member of that band, so you can move it within the group and the rest of the strip reads it like any other tab. If that video is already open, `open <video>` focuses the existing tab instead of creating a duplicate.
 
 ## Formats that play in a tab
 
@@ -34,7 +34,7 @@ Either way, opening a video does something useful. You'll see a note in the curr
 
 ## Playback controls
 
-The video starts playing as soon as the tab opens — you don't have to click play. If your browser blocks playback with sound, the video just waits paused instead, ready for the play button.
+The video starts playing as soon as the tab opens — you don't have to click play. If your browser refuses to start playback with sound, the refusal is silent: the video waits paused with its controls ready, nothing is muted to get around the refusal, and no error is reported.
 
 Only the tab you're actually looking at starts itself. A video tab that comes back behind another one when you reload the page stays paused, so a session holding several videos never starts them all at once, and switching to a video tab later never starts it either. A video you paused stays paused.
 
@@ -59,7 +59,7 @@ clip.mp4  →  clip.shot-1.png
              clip.shot-2.png
 ```
 
-Frames are captured at the video's full resolution, whatever size the tab is. Each capture takes the next free number, so pressing the button repeatedly builds up a set instead of overwriting one file. The name it used appears briefly in the header.
+Frames are captured at the video's full resolution, whatever size the tab is. Numbering starts at one and always takes the lowest unused number, so pressing the button repeatedly builds up a set instead of overwriting one file. Deleting `clip.shot-1.png` frees that number, and the next capture reuses it. The name it used appears briefly in the header.
 
 You can't choose where it goes or what it's called — the file always lands beside the video. Open one like any other image: `open clip.shot-1.png`. A capture is written to disk and nothing else: it is not opened for you, so no image viewer appears over the tab.
 
@@ -75,7 +75,14 @@ The time can be seconds (`12.5`), `m:ss`, or `h:mm:ss`. In `m:ss` and `h:mm:ss`,
 
 Both paths resolve from the tab you typed the command in, and a leading `~` means your home directory. Either path may contain spaces: the first `at` followed by a valid time and something after it splits the video path from the destination. If that tab's session runs on another machine, the app refuses the command with `Cannot snapshot from a remote tab: its files are on another machine.`
 
-This one needs [ffmpeg](https://ffmpeg.org) on your `PATH`, and in return it works for every video format the app recognizes, including the ones that only play externally. When it's done, a line in the tab tells you where the frame went, or why it couldn't be written.
+If part of the command is missing, the app prints `Usage: video snapshot <video path> at <time> <destination path>`. The other refusals name the problem and write nothing:
+
+- `Cannot snapshot <video path>: no such file.`
+- `Cannot snapshot to <destination path>: the destination must end in .png, .jpg, or .jpeg.`
+- `Cannot snapshot to <destination path>: its directory does not exist.`
+- `Cannot snapshot to <destination path>: the file already exists.`
+
+This one needs [ffmpeg](https://ffmpeg.org) on your `PATH`, and in return it works for every video format the app recognizes, including the ones that only play externally. When it finishes, a line in the tab tells you the outcome. On success it reads `Saved the frame at <time> in <video name> to <destination path>`. If the time is past the end of the video, it reads `No frame at <time> in <video name>: the video is shorter than that.` If `ffmpeg` cannot be found, it reads `Cannot snapshot <video name>: ffmpeg is not installed or not on PATH.` Any other failure shows `ffmpeg`'s first line of complaint after `Cannot snapshot <video name>:`. A failed snapshot never disables the video plugin.
 
 ## Opening in an external player
 
