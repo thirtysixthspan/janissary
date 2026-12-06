@@ -3,17 +3,6 @@
 # pull-request
 
 
-* Refresh the description's file-target anchors that shifted when the missing-root repair added code and tests.
-
-Existing Issue: The description cites the in-root symlink case, the canonical recheck block, and the empty-workspace and just-over-ceiling cases at line ranges that now name the missing-root test, the new early-return guard, and unrelated tests, so those claims cannot be checked against the code. Severity: 4/10
-
-Existing Risk: 5/10 - A reviewer follows an anchor, lands on a different assertion, and either distrusts a correct claim or concludes the behavior is unpinned when it is pinned elsewhere.
-
-Proposal Risk: 2/10 - The anchors then name the current lines; a later edit to the same files can shift them again, which only a fresh read at review time catches.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "repoint the description's stale file-target anchors after the missing-root repair". Re-read the live body with gh pr view and the files at the PR head, then change only the cited anchors: point the in-root symlink claim at the canonical-target block in src/mcp/file-target.ts and at the in-root symlink case in src/mcp/file-target.test.ts; point the empty-workspace and project-root resolution claim at the harnessFileRoot and empty-workspace cases in src/mcp/file-target.test.ts; point the just-over-ceiling claim at the size-refusal case in src/mcp/file-target.test.ts. Leave every transcript sentence, the code, tests, specs, help page, pending plan and PR title untouched, and apply the body through the body-file path. Verify by reading each new anchor at HEAD and confirming the named test or code path proves its sentence, and that no other anchor changed.
-
-
 * Deliver the plan's dedicated local rename root so renaming an unsaved nested MCP editor updates the pending path instead of throwing.
 
 Existing Issue: The editor view defines an optional localRoot that no production code sets, and a rename of an MCP editor carrying an authorization root falls back to the directory of the editor path, which a containment check canonicalizes up front and throws on when that directory does not yet exist. Severity: 6/10
