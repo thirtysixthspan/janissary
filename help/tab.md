@@ -25,11 +25,11 @@ Quote a target or group name with single or double quotes when it contains space
 **Use cases**
 
 - `focus` selects a tab and reveals a hidden system tab, undocking it into the center if needed.
-- `move` reorders a tab at a 1-based position. Center tabs move within their group and pane; visible docked tabs move among every tab on the same sidebar; reporting tabs move among reporting tabs. A hidden tab uses its group-and-pane order even while docked and stays hidden. A position past the end puts the tab last.
+- `move` reorders a tab at a 1-based position. Center tabs move within their group and pane; visible docked tabs move among every tab docked on the same sidebar, including hidden records on that side, which count in the position even though they have no sidebar entry; reporting tabs move among reporting tabs. A hidden tab uses its group-and-pane order even while docked and stays hidden. A position past the end puts the tab last.
 - `pane` moves a tab to the named pane, opening or collapsing a split as needed. `split` moves it to the other pane.
 - `color` sets a tab's dot to the six-digit color as typed, without changing its group's band color.
 - `group` moves a tab into an existing group or creates a group by name or positive ID. A new group name gets the next available ID; an unknown numeric ID is named `group-<id>`.
-- `dock` puts a file navigator, notifications tab, or bundled-plugin tab in a sidebar. It displaces an existing tab of the same kind on that side. `undock` returns a visible docked tab to the focused pane without changing focus.
+- `dock` puts a file navigator, notifications tab, or bundled-plugin tab in a sidebar. The hosts tab is the exception among bundled-plugin tabs and never docks. A harness tab, an editor tab, and a monitor reporting tab also refuse `dock`. It displaces an existing tab of the same kind on that side. `undock` returns a visible docked tab to the focused pane without changing focus.
 
 A hidden tab can be moved, recolored, regrouped, or docked without being revealed. It can't be sent to a pane, split, or undocked. `pane` and `split` also refuse a docked tab, a notifications tab, and a monitor reporting tab. A moved tab becomes the visible one in its new pane unless that pane holds the active tab. A split that loses its last tab collapses.
 
@@ -37,7 +37,7 @@ Successful commands print nothing. An arrangement that is already complete print
 
 Refusals send a `tab` notification and do not write to the command transcript:
 
-- `Cannot dock "<name>".` when the tab cannot be docked or is the last visible center tab.
+- `Cannot dock "<name>".` when the tab is a harness, editor, monitor reporting, or hosts tab, when it has no dockable view, or when it is the last visible center tab.
 - `Cannot group "<name>".` for a monitor reporting tab.
 - `Cannot move "<name>" to a pane.` when the tab cannot move to a pane or an unsplit strip has fewer than two eligible tabs.
 - `Cannot undock "<name>".` for a hidden tab.
