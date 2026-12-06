@@ -20,7 +20,7 @@ Requests still outstanding when the connection closes fail and aren't retried au
 
 ## Remote sessions
 
-A [remote shell or harness](/user-documentation/advanced-agents/remote-agents) keeps running on its host when your connection drops, and reconnecting opens a fresh SSH connection back into the same workspace and processes. Output it produces while you're disconnected is kept up to a fixed size; a long gap that produces more than that drops the oldest of it, and the tab notes that some output was dropped once you're back. Related tabs and file navigators stay open while Janissary reconnects.
+A [remote shell or harness](/user-documentation/advanced-agents/remote-agents) keeps running on its host when your connection drops, and reconnecting opens a fresh SSH connection back into the same workspace and processes. Output it produces while you're disconnected is kept up to a fixed size; a long gap that produces more than that drops the oldest of it. When you're back, a non-harness tab's log says `Some remote output produced while disconnected was dropped to limit memory use.` A harness tab shows no such note. Related tabs and file navigators stay open while Janissary reconnects.
 
 A host waits up to seven days for you to come back. After that the session expires: the host stops its processes and removes the workspace clone.
 
