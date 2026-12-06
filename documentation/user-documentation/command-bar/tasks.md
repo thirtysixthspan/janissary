@@ -46,7 +46,27 @@ Picking a **Project** task inserts `execute ./ai/tasks/<path>`. Picking a **Jani
 
 `$janissary` is an environment variable set on every process the app spawns — a tab's shell, a harness terminal, an agent connection, and anything those start in turn. It holds the install root of the Janissary that spawned the process, so a command built around it resolves correctly no matter where that process ends up running: inside a sandboxed workspace that can't see an arbitrary absolute path, or on a remote machine where the installation that matters is the one running there, not the one your browser is connected to. Inside a [sandboxed workspace](/user-documentation/advanced-agents/workspacing), the installation's `ai/`, `scripts/`, and `security/` directories stay readable specifically so a Janissary task and the `run.mjs` commands it runs still work. During Claude or Codex role sessions, the bundled runner can read its own files and the packages it needs; unrelated installed packages stay blocked.
 
-A Janissary task reaches the app's own maintenance scripts the same way it was reached itself: `$janissary/scripts/run.mjs <script>`. Those scripts ship with the installation and act on the working directory of the tab running the task, so a Janissary task works against whatever project that tab has open rather than only against a checkout of Janissary. Inside a workspace, `JANISSARY_NODE` is also set, pointing at the Node binary the app itself runs on, so a hook in a project's `.claude/settings.json` can invoke a known-good `node` without having to find one on the sandboxed `PATH`.
+You can run the app's own maintenance scripts from any tab with `$janissary/scripts/run.mjs`. Run one by name:
+
+```bash
+$janissary/scripts/run.mjs check-diff
+```
+
+The scripts ship with the installation and act on the working directory of the tab running the task, so a Janissary task works against whatever project that tab has open rather than only against a checkout of Janissary. Anything you write after the script name passes through to the script unchanged.
+
+Give the script by name without an extension. The runner looks for `<name>.mjs`, then `<name>.sh`, then `<name>` exactly, and runs the first file it finds. A `.sh` file runs under `bash`; anything else runs under `node`. The runner exits with the script's own status, so a failed check fails the command and stops a task that depends on it. When no file matches, it prints `run: script not found: <name>` to stderr and exits 1.
+
+Run the runner with no name to see what is available:
+
+```bash
+$janissary/scripts/run.mjs
+```
+
+It prints `Available scripts:` and then one name per line, indented two spaces and sorted alphabetically. The list holds regular files ending in `.mjs` or `.sh`. Directories, test suites named `*.test.mjs`, and the runner itself are left out, since none of them can be run this way. A `release/` directory beside `release.mjs`, or a `.mjs` and a `.sh` sharing a base name, still produces a single `release` line. A helper module that another script imports appears in the list too, because it is an ordinary `.mjs` file.
+
+Some scripts take a `--quiet` flag to keep their output short. `$janissary/scripts/run.mjs pr-check-gate --quiet` prints one status line per check instead of each check's own console output. A failed check reports the path of a retained log that holds its full output, so you can read the detail there. `$janissary/scripts/run.mjs pr-rebase origin <branch> --quiet --check-diff` forwards `--quiet` to whichever check gate the rebase selects, and never reads the flag as the remote or branch name. For a quiet diff on its own, call the npm alias as `npm --silent run check:diff -- --quiet`, which keeps npm's launch banner out of the output. Name resolution, the script list, and exit-status passthrough all behave the same in quiet mode; detailed commands keep their full output for people and CI.
+
+Inside a workspace, `JANISSARY_NODE` is also set, pointing at the Node binary the app itself runs on, so a hook in a project's `.claude/settings.json` can invoke a known-good `node` without having to find one on the sandboxed `PATH`.
 
 ## Building a multi-stage workflow
 
