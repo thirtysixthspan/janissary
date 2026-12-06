@@ -43,6 +43,7 @@ export const CORE_PARAMS: Record<CoreRpcCall['method'], ParamsDecoder> = {
   resize: (p) => isInteger(p.cols) && isInteger(p.rows),
   ptyInput: (p) => isString(p.id) && isString(p.data) && (p.tab === undefined || isString(p.tab)),
   ptyResize: (p) => isString(p.id) && isInteger(p.cols) && isInteger(p.rows) && (p.tab === undefined || isString(p.tab)),
+  ptyResync: (p) => isString(p.id),
   pluginTerminalAttach: (p) => isString(p.id) && isString(p.tab),
   ptyKill: (p) => isString(p.id),
   reportLayout: (p) => isFiniteNumber(p.sidebarLeft) && isFiniteNumber(p.sidebarRight)

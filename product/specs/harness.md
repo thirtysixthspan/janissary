@@ -704,6 +704,29 @@ The xterm terminal is focused automatically in two cases:
 Switching away from a harness tab restores the normal focus model (command-line input for agent
 tabs; no special focus for image/page tabs).
 
+## Terminal resynchronization
+
+A harness terminal is a stateful screen fed an incremental stream, and the harness draws only what
+changed since its last frame. A terminal that attaches to a harness that was already running
+therefore cannot be brought up by the stream alone: a page reload (including the reload a browser
+performs after discarding an idle tab), a second window, or a reconnect after the connection was
+lost would otherwise show a blank or garbled screen, and the modes the harness enabled at startup
+would never be enabled at all.
+
+So whenever a harness terminal mounts, and again whenever its connection comes back after being
+lost, it asks the server for the harness's current screen and adopts it: the visible rows with their
+colors and attributes, the alternate or normal screen, the cursor's position and visibility, and the
+modes the harness has set — mouse tracking and its encoding among them, along with bracketed paste,
+application cursor keys and keypad, insert, origin, reverse wraparound, focus reporting, and
+wraparound. The adopted state travels in the same stream as the harness's own output, so it lands in
+order with it: output before it is already applied, and output after it applies on top.
+
+What it does not restore is scrollback history, scroll margins, the saved cursor, or the cursor
+style; after a resynchronization the terminal scrolls back no further than the screen it adopted.
+A terminal with no server-side mirror behind it — a shell tab, an inline terminal card, or a
+harness running on another host — is unaffected and keeps the ordinary replay of recent output
+described in [[sleep-and-resume]].
+
 ## Input model
 
 All keys, clicks, and mouse events are delivered to the harness **except**:

@@ -13,7 +13,8 @@ const mockedUseXterm = useXterm as ReturnType<typeof vi.fn>;
 
 function fakeActions(overrides: Partial<PtyActions> = {}): PtyActions {
   return {
-    attach: vi.fn(() => () => {}), input: vi.fn(), resize: vi.fn(), reportColors: vi.fn(), kill: vi.fn(), ...overrides,
+    attach: vi.fn(() => () => {}), input: vi.fn(), resize: vi.fn(), resync: vi.fn(), onReconnect: vi.fn(() => () => {}),
+    reportColors: vi.fn(), kill: vi.fn(), ...overrides,
   };
 }
 

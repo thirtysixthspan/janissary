@@ -10,7 +10,8 @@ const NO_INTENTS: TranscriptIntents = {
   onFocusTab: () => {},
 };
 const NO_PTY_ACTIONS: PtyActions = {
-  attach: () => () => {}, input: () => {}, resize: () => {}, reportColors: () => {}, kill: () => {},
+  attach: () => () => {}, input: () => {}, resize: () => {}, resync: () => {}, onReconnect: () => () => {},
+  reportColors: () => {}, kill: () => {},
 };
 
 export function ReadOnlyTranscript({ lines }: { lines: BufferLine[] }) {

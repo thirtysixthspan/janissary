@@ -1,5 +1,6 @@
 import xterm, { type Terminal } from '@xterm/headless';
 import { messageBus, type Subscription } from '../bus.js';
+import { serializeScreen, isMouseEncodingMode, type MouseEncodingMode } from './screen-snapshot.js';
 
 // `@xterm/headless` ships a CommonJS bundle whose named exports Node's ESM loader cannot detect
 // statically — the module namespace it synthesizes holds only `default`. So `import { Terminal }`
@@ -31,6 +32,8 @@ export class HarnessScreenReader {
   private settle: ReturnType<typeof setTimeout> | undefined;
   private capture: ScreenCapture | undefined;
   private title: string | undefined;
+  private mouseEncodingMode: MouseEncodingMode | undefined;
+  private cursorVisible = true;
   private disposed = false;
 
   constructor(private id: string, cols: number, rows: number, private onCapture?: (capture: ScreenCapture) => void) {
@@ -39,6 +42,16 @@ export class HarnessScreenReader {
     // The terminal parses OSC 0/2 title sequences itself; retain the latest so each capture can
     // carry the title alongside the rendered text (harness busy/ready detection reads it).
     this.term.onTitleChange((title) => { this.title = title; });
+    // Two states a snapshot needs that the terminal's public modes do not expose: cursor
+    // visibility and the mouse encoding. Both arrive as DEC private modes, and xterm hands a CSI
+    // handler the whole parameter list of every sequence it matches, so one handler per set/reset
+    // reads all of them while returning false so the terminal still applies them itself.
+    for (const final of ['h', 'l'] as const) {
+      this.term.parser.registerCsiHandler({ prefix: '?', final }, (params) => {
+        this.rememberModes(params, final === 'h');
+        return false;
+      });
+    }
     this.subscription = messageBus.on('pty', ['data', 'exit', 'resize'], (event) => {
       if (event.id !== this.id) return;
       if (event.type === 'data') this.onData(event.data);
@@ -49,6 +62,31 @@ export class HarnessScreenReader {
 
   // The most recent capture, or undefined if the PTY has never been quiet 1s after output.
   latestCapture(): ScreenCapture | undefined { return this.capture; }
+
+  // The terminal's whole current state as one self-contained sequence, for a terminal attaching
+  // to this PTY. The empty write's callback runs after every byte already received has been
+  // parsed, so the snapshot cannot lag the stream it describes.
+  snapshot(onReady: (data: string) => void): void {
+    if (this.disposed) return;
+    this.term.write('', () => {
+      if (this.disposed) return;
+      onReady(serializeScreen(this.term, {
+        mouseEncodingMode: this.mouseEncodingMode,
+        cursorVisible: this.cursorVisible,
+      }));
+    });
+  }
+
+  private rememberModes(params: (number | number[])[], set: boolean): void {
+    for (const param of params) {
+      if (typeof param !== 'number') continue;
+      if (param === 25) this.cursorVisible = set;
+      else if (isMouseEncodingMode(param)) {
+        if (set) this.mouseEncodingMode = param;
+        else if (this.mouseEncodingMode === param) this.mouseEncodingMode = undefined;
+      }
+    }
+  }
 
   dispose(): void {
     if (this.disposed) return;

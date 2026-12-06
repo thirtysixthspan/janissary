@@ -38,6 +38,7 @@ describe('useXterm', () => {
 
     const { unmount } = renderHook(() => useXterm({ ptyId: 'p1', actions, containerRef }));
     expect(attachPty).toHaveBeenCalledWith('p1', expect.any(Function));
+    expect(send).toHaveBeenCalledWith({ method: 'ptyResync', params: { id: 'p1' } });
     receive?.('output');
     expect(terminal.write).toHaveBeenCalledWith('output');
     expect(send).toHaveBeenCalledWith({ method: 'ptyResize', params: { id: 'p1', cols: 80, rows: 24 } });
@@ -47,5 +48,26 @@ describe('useXterm', () => {
     unmount();
     expect(detach).toHaveBeenCalledOnce();
     expect(terminal.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('requests a fresh screen when the connection comes back', () => {
+    let report: ((phase: 'connected' | 'reconnecting' | 'escalated') => void) | undefined;
+    const unsubscribe = vi.fn();
+    const send = vi.fn();
+    const container = document.createElement('div');
+    const actions = ptyActions({
+      send,
+      attachPty: vi.fn(() => () => {}),
+      onConnectionStatus: (listener) => { report = listener; return unsubscribe; },
+    });
+
+    const { unmount } = renderHook(() => useXterm({ ptyId: 'p1', actions, containerRef: { current: container } }));
+    send.mockClear();
+    report?.('reconnecting');
+    expect(send).not.toHaveBeenCalled();
+    report?.('connected');
+    expect(send).toHaveBeenCalledWith({ method: 'ptyResync', params: { id: 'p1' } });
+    unmount();
+    expect(unsubscribe).toHaveBeenCalledOnce();
   });
 });

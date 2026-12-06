@@ -18,7 +18,7 @@ Reconnecting opens a fresh attachment to each terminal, and the newest attachmen
 
 <img class="agent-float left" src="/agents/idris-south-east.png" alt="" />
 
-Requests still outstanding when the connection closes fail and aren't retried automatically. Nothing you type while disconnected is queued for delivery once you're back. Terminal output produced during the gap isn't replayed either, so a terminal's history can show a jump even though the process behind it kept running the whole time.
+Requests still outstanding when the connection closes fail and aren't retried automatically. Nothing you type while disconnected is queued for delivery once you're back. Terminal output produced during the gap isn't replayed either, so a terminal's history can show a jump even though the process behind it kept running the whole time. A harness tab repairs that once it reconnects: its terminal adopts the harness's current screen, including the mouse and other modes the harness had turned on, instead of staying out of step. Shell tabs and inline terminals keep the gap.
 
 ## Remote sessions
 

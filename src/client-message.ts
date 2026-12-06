@@ -58,6 +58,7 @@ export const CLIENT_METHOD_CONTRACTS = {
   pluginTerminalAttach: 'result',
   ptyKill: 'ack',
   ptyResize: 'ack',
+  ptyResync: 'ack',
   pluginFailed: 'ack',
   pluginIntent: 'deferred',
   rateSuggestion: 'ack',

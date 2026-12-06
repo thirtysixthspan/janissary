@@ -78,6 +78,12 @@ export function useXterm({ ptyId, actions, containerRef, keyFilter, onMount, act
     syncSize();
 
     const detach = actions.attach(ptyId, (data) => term.write(data));
+    // The PTY may have been running long before this terminal existed (a reloaded page, a second
+    // window, a reconnect), and the program drawing into it emits diffs, not a fresh screen. Adopt
+    // the server's mirror of the screen now, and again after every reconnect, whose gap can leave
+    // this terminal behind the same way.
+    actions.resync(ptyId);
+    const stopReconnect = actions.onReconnect(() => actions.resync(ptyId));
     const onInput = term.onData((data) => actions.input(ptyId, data));
     const sendKey = (data: string) => actions.input(ptyId, data);
     const isMac = isMacPlatform();
@@ -113,7 +119,7 @@ export function useXterm({ ptyId, actions, containerRef, keyFilter, onMount, act
     onMount?.(term);
 
     return () => {
-      termRef.current = null; detach(); onInput.dispose(); ro.disconnect(); app.dispose();
+      termRef.current = null; detach(); onInput.dispose(); ro.disconnect(); stopReconnect(); app.dispose();
       if (container) unregisterTerminalSelection(container);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyFilterRef carries the latest filter and selectionRef the latest selection layer; setup callbacks apply per PTY/client
