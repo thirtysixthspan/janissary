@@ -34,12 +34,13 @@ These bundled viewers match extensions without regard to letter case:
 | Video, external only | `.mkv`, `.avi`, `.wmv`, `.flv`, `.mpg`, `.mpeg` | Configured video player |
 | Audio | `.mp3`, `.m4a`, `.aac`, `.wav`, `.flac`, `.ogg`, `.oga`, `.opus`, `.aiff` | Audio tab |
 | Audio, external only | `.wma` | Configured audio player |
+| Terminal recording | `.cast` | Recording player tab |
 | Markdown | `.md`, `.markdown` | Markdown tab |
 | PDF | `.pdf` | PDF tab |
 | SQLite | `.sqlite`, `.sqlite3`, `.db` | SQL tab |
 | Plain text | `.txt`, `.text`, `.log`, `.json`, `.yaml`, `.yml`, `.toml`, `.ini`, `.conf`, `.cfg`, `.env`, `.ts`, `.tsx`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.py`, `.rb`, `.go`, `.rs`, `.c`, `.h`, `.cpp`, `.hpp`, `.java`, `.sh`, `.bash`, `.zsh`, `.css`, `.html`, `.xml`, `.sql`, `.csv` | Editor tab |
 
-`open` only knows the extensions in this table. A file with no extension, such as `Makefile` or `.gitignore`, has no viewer, so `open Makefile` reports `No opener for "(none)" files.` Use `edit Makefile` to open any file as text (see [Opening a file to change it](#opening-a-file-to-change-it-edit)). You can also hand an unrecognized type to your operating system with `open external <file>`.
+This table lists every file type `open` recognizes. A file with no extension, such as `Makefile` or `.gitignore`, is not one of them, so `open Makefile` reports `No opener for "(none)" files.` Use `edit Makefile` to open any file as text (see [Opening a file to change it](#opening-a-file-to-change-it-edit)). You can also hand an unrecognized type to your operating system with `open external <file>`.
 
 ## Opening outside the app: `open external`
 
@@ -55,6 +56,8 @@ open external page example.com    the same, for a bare address
 ```
 
 This works for any file, including types Janissary has no viewer of its own for. Your operating system already knows what opens a `.zip`, so `open external` hands the file over and confirms with `Opening papers.zip in your default viewer…`. A video, an audio file, and a PDF each name their own reader: `Opening clip.mp4 in your default video player…`, `Opening track.mp3 in your default audio player…`, `Opening paper.pdf in your default PDF viewer…`. When you've named an application in `externalViewers`, the confirmation names that one instead: `Opening clip.mp4 in QuickTime Player…`. Set viewer names in [app configuration](/user-documentation/getting-started/configuration). Janissary launches a named application only on macOS. On Windows and Linux the name is ignored, and the file goes to the system default and the confirmation says `default`. If nothing can be launched at all, you get the path rather than an application: `No video player available. The file is at <file>`. A PDF names its reader the same way: `No PDF viewer available. The file is at <file>`.
+
+A terminal recording has no external viewer, so `open external recording.cast` reports `A terminal recording has no external viewer.`
 
 The viewer starts in the background, so Janissary stays responsive while it opens and you can keep typing. Janissary reports a problem only when the platform has no known launcher. If the viewer fails after it starts, you won't see a message.
 
@@ -79,7 +82,7 @@ edit shop.sqlite                  the SQL tab
 edit notes.md:42                  the plain-text editor, cursor on line 42
 ```
 
-Images, PDFs, and SQLite files have their own edit actions. For any of those files, use the file navigator's **Open with** → **Edit as text** when you want the text editor. Other types, including Markdown, open as text with `edit`. A `:<line>` suffix applies to the plain-text editor. `open` rejects the suffix, as [Errors](#errors) below describes. A missing `.sqlite`, `.sqlite3`, or `.db` file passed to `edit` reports `No database file at "<path>".`
+Images, PDFs, and SQLite files have their own edit actions. For any of those files, use the file navigator's **Open with** → **Edit as text** when you want the text editor. Other types, including Markdown, open as text with `edit`. A `:<line>` suffix applies to the plain-text editor; the image, PDF, and SQL tabs ignore it. `open` rejects the suffix, as [Errors](#errors) below describes. A missing `.sqlite`, `.sqlite3`, or `.db` file passed to `edit` reports `No database file at "<path>".`
 
 The editor holds the whole file in memory, so `edit` refuses anything over 2 MB and opens no tab at all:
 
@@ -113,7 +116,7 @@ Past 10 matches, the first 10 open and a note reports how many matched in total.
 
 Matches are deduplicated and sorted by path before opening. If a plugin handles them, Janissary waits for each file to finish opening before it starts the next, so the order stays predictable.
 
-The `image`, `video`, `audio`, and `pdf` commands use the same wildcard rules and ten-file limit as `open`, but each accepts only its own file type. `audio` adds matching tracks to the playlist in order. `play` accepts one file or recording name and never expands wildcards.
+The `image`, `video`, `audio`, and `pdf` commands use the same wildcard rules and ten-file limit as `open`, but each accepts only its own file type. Each also takes `external`, which hands the file to the same outside viewer as `open external`: `pdf external paper.pdf`, `video external clip.mp4`, `audio external track.mp3`, and `image external photo.png`. `audio` adds matching tracks to the playlist in order. `play` accepts one file or recording name and never expands wildcards.
 
 In a [file navigator](/user-documentation/tab-types/file-navigator#mouse), double-click opens a file and `Shift`+double-click edits it. `Shift+Enter` does the same as `Shift`+double-click. Some file types change what the edit gesture does: Markdown opens its preview, while video and audio files go to their external player. The [file navigator guide](/user-documentation/tab-types/file-navigator#keyboard) lists the complete keyboard behavior.
 
