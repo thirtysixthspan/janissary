@@ -22,7 +22,7 @@ Claude Code does not update itself during a Janissary session. This applies whet
 
 ## Typing into a harness
 
-Everything you type goes to the harness — including `Ctrl+C`, `Ctrl+D`, and `Ctrl+R`. A few things are held back for the app: `Shift+←`/`Shift+→` still switch tabs, clicks on the tab strip still work, and the copy chords below are taken while text is selected. Switching to a harness tab focuses its terminal automatically, so you can type immediately. `Shift+Enter` is delivered as a line continuation rather than a submit, which is how you compose multi-line prompts in harnesses like claude.
+Everything you type goes to the harness — including `Ctrl+C`, `Ctrl+D`, and `Ctrl+R`. A few things are held back for the app: `Shift+←`/`Shift+→` and `Cmd+Shift+[`/`Cmd+Shift+]` still switch tabs, `Ctrl+A` and `Ctrl+G` still open the task picker and tab navigator, `Ctrl+Shift+V`/`Cmd+Shift+V` still open the clipboard-history popup, clicks on the tab strip still work, and the copy chords below are taken while text is selected. [Keyboard shortcuts](/user-documentation/getting-started/keyboard) has the full table. Switching to a harness tab focuses its terminal automatically, so you can type immediately. `Shift+Enter` is delivered as a line continuation rather than a submit, which is how you compose multi-line prompts in harnesses like claude.
 
 Tab reordering (`Ctrl+←/→`) isn't available while a harness has focus — switch to another tab first.
 
@@ -43,7 +43,7 @@ drag talks to the harness rather than selecting anything; holding `Shift` keeps 
 yourself. The still image is the screen exactly as it looked — the harness's colours, its bold and
 dim text, and the cursor are all there, in the same places — so apart from the highlight you cannot
 tell the frozen screen from the live one. The highlight over the picked text is the one thing on it
-that follows the application theme, so it stays visible whichever theme you are on.
+that follows the application theme, so it stays visible whichever theme you are on. Characters that take two terminal cells, such as CJK glyphs and emoji, are picked by cell: the highlight names grid columns, and the copied text holds exactly the glyphs it showed.
 
 `Cmd+C` — or `Ctrl+Shift+C` on any platform — copies the selection, and copying it releases it,
 unfreezing the screen the same as dismissing it does; make a new Shift+drag to copy again. Press
@@ -53,28 +53,29 @@ Releasing the drag over a pick opens the app's own menu
 automatically, offering **Copy**, **Paste from clipboard…**, **Search for this**, and **Chat about
 this** (also `Cmd+I` on macOS, `Ctrl+I` elsewhere), but not **Paste**. Right-clicking the held
 selection afterward opens the same menu again instead of the browser's. Copy releases the selection
-there too; choosing Search for this or Chat about this does not. Pressing `Escape` while that menu is open closes it and releases the selection.
+there too; choosing Search for this or Chat about this does not. Pressing `Escape` while that menu is open closes it and releases the selection. `Cmd+I` on macOS (`Ctrl+I` elsewhere) runs Chat about this directly on the selection without opening the menu, and leaves the selection in place.
 See [Right-click menus](/user-documentation/getting-started/context-menus).
 
 The copy chords are taken only while something is selected. With nothing selected they go straight
 to the harness, so `Ctrl+C` never stops being the interrupt. An `Escape` pressed anywhere else —
 another tab, a dialog — never touches a held selection, except the menu the drag or a right-click
 opened for it: `Escape` there closes that menu and dismisses the selection together, so one press
-always leaves you fully out of the pick.
+always leaves you fully out of the pick. A drag that never leaves its starting cell, or one that crosses only blank screen, picks nothing: the copy chords stay the harness's, the clipboard keeps what it held, and the frozen screen goes away when you release.
 
 A selection you've made survives while you keep working in the tab, but clears once you copy it,
 if you switch tabs and back, if you resize the window, or if the harness exits. A plain click in the
-terminal clears the selection without sending the click to the harness. The frozen image covers the
+terminal clears the selection without sending the click to the harness, and a second Shift+drag replaces the selection, re-freezing the screen as it stands then. The frozen image covers the
 visible screen at the moment the drag started — text that has scrolled off is selected by scrolling
 the terminal back first and then dragging again. In an inline terminal card, scrolling its surrounding
 transcript does not clear the selection; the card has no tab identity of its own.
 
 The harness's own copy command works too, including in a tab running `on <host>`. A harness copying
 something reaches for the clipboard of the machine it is running on; when that machine is a remote
-one it asks the terminal instead, and the text arrives on the clipboard in front of you.
+one it asks the terminal instead, and the text arrives on the clipboard in front of you. A request to read the clipboard back is refused, so the harness gets nothing.
 
 Pasting needs nothing special: `Cmd+V` (`Ctrl+V` on Windows and Linux) types the clipboard into the
-harness.
+harness. When the harness has asked for bracketed paste, the text arrives as one bracketed paste
+rather than as separate keystrokes.
 
 Selecting and copying work the same in every terminal in the app, including
 [shell tabs](/user-documentation/command-bar/shell) and [SSH sessions](#ssh-sessions).
@@ -102,7 +103,7 @@ Two cases change the rule for a label you typed. The reserved name `system` is a
 
 ## New harness dialog
 
-Typing `harness` with no arguments opens a **New harness** dialog instead of erroring: a form with a harness selector, a **Label** field, **Workspace**, **Offline**, and **E2E browser** toggles, an **MCP server** toggle, a **Memory** toggle, an **Auto-approve** toggle, an **Auto-resume** toggle, a **Model** search field, and an **Effort** dropdown. **Workspace** starts checked. **Auto-approve** starts checked for every harness. **Auto-resume** starts checked for opencode and codex and is unavailable for claude. **E2E browser** starts checked and stays available for every harness. **MCP server** also starts checked for every harness, and checking **Offline** clears and disables it. **Memory** sits right after **MCP server** and starts checked. It follows **MCP server**: unchecking **MCP server** or checking **Offline** clears and disables **Memory**, and turning **MCP server** back on, or unchecking **Offline**, checks **Memory** again. Unchecking **Memory** while **MCP server** is on adds `--no-memory` to the command **Create** launches.
+Typing `harness` with no arguments opens a **New harness** dialog instead of erroring: a form with a harness selector, a **Label** field, **Workspace**, **Offline**, and **E2E browser** toggles, an **MCP server** toggle, a **Memory** toggle, an **Auto-approve** toggle, an **Auto-resume** toggle, a **Model** search field, and an **Effort** dropdown. **Workspace** starts checked. **Auto-approve** starts checked for every harness. **Auto-resume** starts checked for opencode and codex and is unavailable for claude. **E2E browser** starts checked and stays available for every harness. **MCP server** also starts checked for every harness, and checking **Offline** clears and disables it. **Memory** sits right after **MCP server** and starts checked. It follows **MCP server**: unchecking **MCP server** or checking **Offline** clears and disables **Memory**, and turning **MCP server** back on, or unchecking **Offline**, checks **Memory** again. Unchecking **Memory** while **MCP server** is on adds `--no-memory` to the command **Create** launches. Opening the dialog writes no line to the transcript.
 
 The **Effort** dropdown offers a default plus `low`, `medium`, `high`, `xhigh`, and `max`; the default adds no `--effort` flag.
 
@@ -140,7 +141,7 @@ harness claude --effort high
 
 `--model` and `--effort` can be combined with each other and with `as <label>`, `-w`, and `-y` in any order.
 
-Whichever of `--model` and `--effort` you set show up as small chips in the harness tab's metadata row, next to the working directory — see [the tab metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). A launch with neither flag shows no chips.
+Whichever of `--model` and `--effort` you set show up as small chips in the harness tab's metadata row, next to the working directory — see [the tab metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). A launch with neither flag shows no chips. Hover a chip to see its name and value, `Model: <value>` or `Effort: <value>`.
 
 ## Workspaces
 
@@ -431,7 +432,7 @@ Writes the harness tab labeled `<name>`'s current screen to a file under `.janis
 - More than one detached session was recorded under that label: `Multiple detached sessions are labeled "<name>". Attach the intended session before capturing.`
 - A remote harness tab is reconnecting, with no live connection to ask: `No capture available for "<name>" — connection is reconnecting.`
 
-A session detached from the [Sessions tab](/user-documentation/tab-types/sessions) can still be captured by the label it was recorded under, even though a deliberate Detach closes its tab — a capture doesn't need an open tab to work against a detached remote session.
+A session detached from the [Sessions tab](/user-documentation/tab-types/sessions) can still be captured by the label it was recorded under, even though a deliberate Detach closes its tab — a capture doesn't need an open tab to work against a detached remote session. While a remote harness is detached, one capture is also kept automatically for each permission gate the app detects, the same as for a live one.
 
 For a detached remote harness, Janissary runs a short non-interactive query instead of opening an authentication prompt. If it cannot connect, the remote protocol fails, or the query times out, the requesting tab reports `Detached capture query failed: <reason>`.
 
