@@ -1,11 +1,12 @@
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../../mcp/tools.js';
 import type { LaunchOutcome, LaunchReceipt, LaunchRequest } from './admission.js';
-import { refusal, refusalText, type Refusal } from './refusals.js';
+import { refusal, refusalText } from './refusals.js';
 import { runActionResult } from './run-action.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { isTerminalRunStatus, projectRunStatus, runLink, type RunStatusView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS } from './run-wait.js';
+import { projection, refusalResult } from './tool-result.js';
 
 export const HARNESS_TOOL = 'harness';
 
@@ -142,14 +143,6 @@ export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): Harn
 }
 
 export type HarnessCallerResolver = (identity?: ToolIdentity) => RunCaller | undefined;
-
-function refusalResult(value: Refusal): ToolResult {
-  return { text: refusalText(value), isError: true };
-}
-
-function projection(value: Record<string, unknown>): ToolResult {
-  return { text: JSON.stringify(value), isError: false, structuredContent: value };
-}
 
 function launchResult(outcome: LaunchOutcome): ToolResult {
   return 'refusal' in outcome ? refusalResult(outcome.refusal) : projection({ ...projectLaunchReceipt(outcome.receipt) });

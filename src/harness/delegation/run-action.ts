@@ -1,8 +1,9 @@
 import type { ToolResult } from '../../mcp/tools.js';
-import { refusal, refusalText, type Refusal } from './refusals.js';
+import { refusal } from './refusals.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { projectRunResult, projectRunStatus } from './run-status.js';
+import { projection, refusalResult } from './tool-result.js';
 
 // The run-addressed half of the harness tool. The caller identity is already resolved at this
 // point, and each action has exactly one owner, so every read starts from the owned lookup.
@@ -29,14 +30,6 @@ function projectHarnessAcknowledgement(
     ...(fields.questionId !== undefined && { questionId: fields.questionId }),
     ...(fields.answer !== undefined && { answer: fields.answer }),
   };
-}
-
-function refusalResult(value: Refusal): ToolResult {
-  return { text: refusalText(value), isError: true };
-}
-
-function projection(value: Record<string, unknown>): ToolResult {
-  return { text: JSON.stringify(value), isError: false, structuredContent: value };
 }
 
 function statusResult(record: RunRecord | undefined): ToolResult {
