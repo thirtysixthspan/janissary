@@ -43,7 +43,14 @@ function registerRunResource(server: McpServer, readRun: RunResourceReader, iden
     },
     (uri, variables) => {
       const runId = typeof variables.runId === 'string' ? variables.runId : '';
-      return { contents: [{ uri: uri.href, text: readRun(runId, identity).text, mimeType: 'application/json' }] };
+      const result = readRun(runId, identity);
+      return {
+        contents: [{
+          uri: uri.href,
+          text: result.text,
+          mimeType: result.isError ? 'text/plain' : 'application/json',
+        }],
+      };
     },
   );
 }

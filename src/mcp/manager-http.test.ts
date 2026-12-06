@@ -697,7 +697,9 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     const resource = (await readResource(
       { ...launch, token: next }, 58, runLink(runId), new AbortController().signal,
     )) as ResourceReply;
-    expect(resource.result.contents[0]?.text).toBe(REFUSAL_MESSAGES.run_not_found);
+    expect(resource.result.contents[0]).toMatchObject({
+      text: REFUSAL_MESSAGES.run_not_found, mimeType: 'text/plain',
+    });
   });
 
   it('returns the same run_not_found text for another session as for a missing run', async () => {
@@ -726,6 +728,8 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
 
     expect(foreign.result.contents[0]?.text).toBe(REFUSAL_MESSAGES.run_not_found);
     expect(foreign.result.contents[0]?.text).toBe(missing.result.contents[0]?.text);
+    expect(foreign.result.contents[0]?.mimeType).toBe('text/plain');
+    expect(missing.result.contents[0]?.mimeType).toBe('text/plain');
   });
 
   it('applies the existing bearer and origin rules to the run resource', async () => {
