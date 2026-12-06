@@ -36,7 +36,7 @@ The agent reads every line the pull request adds, changes, or removes, in every 
 - What technical debt does the change add?
 - What security issues does it add?
 
-There is no limit on the number of findings, and a minor one is recorded with a low severity rather than dropped. A review that finds nothing says so and records nothing. Its report states how many changed files and promise items it covered.
+There is no limit on the number of findings, and a minor one is recorded with a low severity rather than dropped. A review that finds nothing says so and records nothing. Its report names the scope it reviewed and how many changed files it covered. Only an aggregate review reports a promise-item count, since commit and range reviews check no promises.
 
 Some pull requests have no plan of their own, which is normal for a hygiene or documentation change. The agent uses the description and the commit subjects as the statement of intent, judges plan fidelity against them, and says so in the report.
 
@@ -51,6 +51,8 @@ Feature reviews leave user and developer documentation to the documentation work
 Both documentation trees become the main scope only when the pull request's own plan and title are about adding or updating user or developer documentation. Then they're judged as carefully as code. What the description mentions doesn't move that line: a feature pull request that describes a user-visible change is still a feature pull request.
 
 When a recorded finding asks for a change in either documentation tree, the repair removes it from the pull request backlog, adds a ready item to `product/backlog/documentation.md`, and reports the work as out of scope rather than editing those pages.
+
+A feature plan names only the specs and help pages it touches, never a page in either documentation tree. A user-documentation gap found while planning or building is a separate follow-up feature, not a plan requirement.
 
 ## Where the findings go
 
@@ -101,7 +103,7 @@ A subplan can need a file its plan didn't name to deliver its own requirements o
 
 ### Focused reviews and resolution reviews
 
-Once a subplan's implementation is pushed, that commit gets a `commit`-scope review of just that commit, without comparing it to its subplan. The whole pull request isn't reviewed during these cycles. Every finding goes into the backlog. Before any repair starts, the workflow declines findings whose remedy is work a later subplan owns or work the plan left out of the feature, removes them from the backlog, and publishes the removal. The final report names each declined finding with the subplan that owns it, or as out of scope. The rest are repaired one at a time, in file order, before any other review runs.
+Once a subplan's implementation is pushed, that commit gets a `commit`-scope review of just that commit, without comparing it to its subplan. The whole pull request isn't reviewed during these cycles. Every finding goes into the backlog. Before any repair starts, the workflow declines findings whose remedy is work a later subplan owns or work the plan left out of the feature, removes them from the backlog, and publishes the removal. The final report names each declined finding with the subplan that owns it, or as out of scope. The rest are repaired one at a time, in file order, before any other review runs. Those repairs use the same repair task as a standalone fix, with one override: its 7/10 cutoff is lifted for recorded review findings, so an entry rated 7 or higher is still repaired rather than abandoned for its rating. The standalone cutoff in [Fix a finding](#fix-a-finding) is unchanged.
 
 Each cycle numbers its reviews. A subplan's focused review is run 1, and each resolution review after it is the next number. The full pull-request review works the same way: its first review is run 1, and each follow-up full review is the next number. The count restarts for every cycle. After a review, any finding whose existing risk score is below that run's number is removed from the backlog before any repair starts, so run 1 removes nothing and later rounds repair only increasingly risky findings. The workflow publishes the removal, and the final report names each finding removed this way with the run number. A finding whose risk can't be read is kept and repaired. Behavioral test findings are never removed this way.
 
