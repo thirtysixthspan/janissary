@@ -24,17 +24,6 @@ Proposal Risk: 2/10 - Only prose references move; behavior, tests and specs stay
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "refresh the pull request description's stale line anchors". Re-read every path:line anchor in the description against the checked-out PR head and repoint the ones that no longer resolve: the file-tool Unauthorized anchor to the FILE_UNAUTHORIZED guard in src/mcp/file-executor.ts and the confirmation anchor to that module's success returns; the in-root symlink anchors to the canonicalTarget and checkRealTarget block in src/mcp/file-target.ts and to the symlink test in src/mcp/file-target.test.ts. Leave every transcript's wording, every anchor that still resolves, and all code, tests, specs and plans untouched. Verify by opening each repaired anchor at HEAD and confirming it names the assertion or code path the sentence cites.
 
 
-* Complete subplan 15's owned startup instruction update so harnesses learn the two file tools.
-
-Existing Issue: The shipped MCP startup text in src/mcp/instructions.ts still names only question, memory and web, while the edited help/mcp.md now tells the reader that the server sends instructions explaining the new open and edit tools as well. Severity: 5/10
-
-Existing Risk: 5/10 - A harness that defers tool descriptions never learns that open and edit exist, so the advertised tools go unused while the help page promises guidance the harness never receives.
-
-Proposal Risk: 2/10 - The work is additive startup prose with no runtime behavior, and the existing registry tests already pin the advertised tool list.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "complete subplan 15's owned MCP_INSTRUCTIONS update". This finding belongs exclusively to the pending ready subplan product/plans/ready/expose-the-existing-open-and-edit-commands-over-mcp-15-specs-help-and-ui-verification.md, which owns MCP_INSTRUCTIONS in its requirement 4; the orchestrator may decline it if that subplan is to land separately. Add one short sentence to MCP_INSTRUCTIONS in src/mcp/instructions.ts naming open and edit with their literal path and optional line, matching the descriptions in src/mcp/file-tools.ts, and keep the existing sentences byte-for-byte. Add a small assertion in the existing instructions test file if one exists, otherwise verify by reading the rendered instruction text, and re-read help/mcp.md so its claim about the sent instructions is true. Do not change tool behavior, other specs, or user/developer documentation.
-
-
 * Handle a harness whose authorization root no longer exists instead of throwing out of the file executor.
 
 Existing Issue: resolveFileTarget in src/mcp/file-target.ts calls canonicalPath(root) without a guard, so a harness whose workspace root has been removed makes an open or edit tool call throw instead of returning the short MCP error result the plan requires. Severity: 4/10
