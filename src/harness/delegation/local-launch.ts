@@ -6,7 +6,8 @@ import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
-import { openCodeSessionFor, runOpenCodeApi, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
+import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
+import { runOpenCodeApi } from './opencode-api.js';
 
 export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
 export const CHILD_EXITED_REASON = 'Child harness exited.';
@@ -161,7 +162,8 @@ class RunLaunchOutcome {
       this.failSelection(label, 'The OpenCode session for the child is unavailable.');
       return;
     }
-    const outcome = selectOpenCodeSession(session, model, this.options.effort);
+    const outcome = await selectOpenCodeSession(session, model, this.options.effort);
+    if (this.terminal || this.record.terminalStatus !== undefined) return;
     if ('refusal' in outcome) this.failSelection(label, outcome.refusal.reason ?? outcome.refusal.message);
   }
 

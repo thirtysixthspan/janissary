@@ -2,16 +2,6 @@
 
 # pull-request
 
-* Make OpenCode session selection asynchronous so it cannot freeze the server while the CLI runs.
-
-Existing Issue: runOpenCodeApi performs each private-session request with execFileSync and a ten-second timeout, and one selection makes up to four such requests on the server's event loop, so a delegated OpenCode launch blocks every tab, PTY, and client message for as long as those CLI calls take. Severity: 5/10
-
-Existing Risk: 5/10 - A slow or wedged opencode binary freezes the entire application for up to forty seconds, and the freeze presents as an unexplained hang for every other tab.
-
-Proposal Risk: 2/10 - An asynchronous runner adds ordering and cancellation work at the started edge, but the run's terminal latch and abort signal already define what a late result may do.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "make OpenCode session selection asynchronous so it cannot block the server event loop". Change OpenCodeApiRunner in src/harness/delegation/opencode-session.ts to an asynchronous runner backed by execFile or spawn from node:child_process, thread the run's AbortSignal through every adapter call, and await selection from src/harness/delegation/local-launch.ts while ignoring any result that arrives after the run settled. Keep the ten-second per-call timeout, the argv-only invocation with no shell, and the child cwd, and kill the CLI process on abort. Convert the fakes in src/harness/delegation/run.test.ts to promises, add a case proving a pending session call does not delay another message-bus event, and a case proving cancellation abandons the call without changing a settled run.
-
 * Close the admission guard that silently skips model and variant validation when harness capabilities are absent.
 
 Existing Issue: admitLaunch takes optional LaunchCapabilities and its model and effort checks return success when the value is missing, while RunServiceOptions.capabilities is optional too, so a launch surface that omits it admits unknown models and unsupported OpenCode variants even though product/specs/harness.md's Delegated child launch section says the combination is checked before the run exists. Severity: 5/10

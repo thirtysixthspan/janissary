@@ -1,8 +1,7 @@
-import { execFileSync } from 'node:child_process';
 import type { Managers } from '../../managers.js';
 import { invalidLaunch, type LaunchRefusal } from './admission.js';
+import { runOpenCodeApi, type OpenCodeApiRunner } from './opencode-api.js';
 
-const OPEN_CODE_API_TIMEOUT_MS = 10_000;
 const OPEN_CODE_SESSION_WAIT_MS = 10_000;
 const OPEN_CODE_SESSION_POLL_MS = 100;
 
@@ -14,9 +13,9 @@ export type OpenCodeSessionSnapshot = Readonly<{ model: string; variant?: string
 // installed OpenCode cannot enumerate a model's variants at all, which is the missing-capability
 // case; an empty list is a supported model with no variants.
 export type OpenCodeSession = Readonly<{
-  variantsFor: (model: string) => readonly string[] | undefined;
-  apply: (model: string, variant: string | undefined) => boolean;
-  measured: () => OpenCodeSessionSnapshot | undefined;
+  variantsFor: (model: string) => Promise<readonly string[] | undefined>;
+  apply: (model: string, variant: string | undefined) => Promise<boolean>;
+  measured: () => Promise<OpenCodeSessionSnapshot | undefined>;
 }>;
 
 export type OpenCodeSelection = Readonly<{ model: string; variant?: string }>;
@@ -29,44 +28,26 @@ export type OpenCodeSelectionOutcome =
 // requested effort must be one of the model's variants, the application must be accepted, and the
 // session itself must report the requested combination back. Janissary's own launch record is not
 // evidence that the provider took it.
-export function selectOpenCodeSession(
+export async function selectOpenCodeSession(
   session: OpenCodeSession,
   model: string,
   effort: string | undefined,
-): OpenCodeSelectionOutcome {
-  const variants = session.variantsFor(model);
+): Promise<OpenCodeSelectionOutcome> {
+  const variants = await session.variantsFor(model);
   if (variants === undefined) {
     return { refusal: invalidLaunch(`The installed OpenCode cannot enumerate variants for "${model}".`) };
   }
   if (effort !== undefined && !variants.includes(effort)) {
     return { refusal: invalidLaunch(`Unsupported variant "${effort}" for model "${model}".`) };
   }
-  if (!session.apply(model, effort)) {
+  if (!(await session.apply(model, effort))) {
     return { refusal: invalidLaunch(`OpenCode refused model "${model}".`) };
   }
-  const measured = session.measured();
+  const measured = await session.measured();
   if (measured === undefined || measured.model !== model || (effort !== undefined && measured.variant !== effort)) {
     return { refusal: invalidLaunch('OpenCode did not apply the requested model and effort.') };
   }
   return { selection: { model, ...(effort !== undefined && { variant: effort }) } };
-}
-
-export type OpenCodeApiResult = Readonly<{ ok: boolean; data?: unknown }>;
-
-// One request to the private server, run from the child's own directory so the installed CLI finds
-// the lock of the server that child started. Tests inject a fake instead of starting OpenCode.
-export type OpenCodeApiRunner = (args: readonly string[], cwd: string) => OpenCodeApiResult;
-
-export function runOpenCodeApi(args: readonly string[], cwd: string): OpenCodeApiResult {
-  try {
-    const output = execFileSync('opencode', ['api', '--standalone', ...args], {
-      cwd, encoding: 'utf8', timeout: OPEN_CODE_API_TIMEOUT_MS, stdio: ['ignore', 'pipe', 'ignore'],
-    });
-    const text = output.trim();
-    return { ok: true, ...(text !== '' && { data: JSON.parse(text) as unknown }) };
-  } catch {
-    return { ok: false };
-  }
 }
 
 // The wait around session discovery. The child's TUI creates its private session shortly after
@@ -98,9 +79,9 @@ export async function openCodeSessionFor(
   const sessionId = await discoverSessionId(managers, label, run, cwd, wait);
   if (sessionId === undefined) return undefined;
   return {
-    variantsFor: (model) => variantsFor(run, cwd, model),
-    apply: (model, variant) => applyModel(run, cwd, sessionId, model, variant),
-    measured: () => measuredModel(run, cwd, sessionId),
+    variantsFor: (model) => variantsFor(run, cwd, model, wait.signal),
+    apply: (model, variant) => applyModel(run, cwd, sessionId, model, variant, wait.signal),
+    measured: () => measuredModel(run, cwd, sessionId, wait.signal),
   };
 }
 
@@ -170,15 +151,20 @@ async function discoverSessionId(
   for (;;) {
     if (managers.pty.terminalIdFor(label) === undefined) return undefined;
     if (wait.signal?.aborted === true || wait.settled?.() === true) return undefined;
-    const sessionId = discoverSessionIdOnce(run, cwd, since);
+    const sessionId = await discoverSessionIdOnce(run, cwd, since, wait.signal);
     if (sessionId !== undefined) return sessionId;
     if (now() >= deadline) return undefined;
     await sleep(wait.intervalMs ?? OPEN_CODE_SESSION_POLL_MS, wait.signal);
   }
 }
 
-function discoverSessionIdOnce(run: OpenCodeApiRunner, cwd: string, since: number): string | undefined {
-  const result = run(['session.list'], cwd);
+async function discoverSessionIdOnce(
+  run: OpenCodeApiRunner,
+  cwd: string,
+  since: number,
+  signal: AbortSignal | undefined,
+): Promise<string | undefined> {
+  const result = await run(['session.list'], cwd, signal);
   if (!result.ok) return undefined;
   const sessions = records(record(result.data)?.data)
     .filter((session) => text(record(session.location)?.directory) === cwd)
@@ -200,8 +186,13 @@ function created(session: Record<string, unknown>): number {
   return typeof value === 'number' ? value : 0;
 }
 
-function variantsFor(run: OpenCodeApiRunner, cwd: string, model: string): readonly string[] | undefined {
-  const result = run(['model.list'], cwd);
+async function variantsFor(
+  run: OpenCodeApiRunner,
+  cwd: string,
+  model: string,
+  signal: AbortSignal | undefined,
+): Promise<readonly string[] | undefined> {
+  const result = await run(['model.list'], cwd, signal);
   if (!result.ok) return undefined;
   const match = records(record(result.data)?.data).find((entry) => modelRef(entry) === model);
   if (match === undefined) return undefined;
@@ -212,21 +203,28 @@ function variantsFor(run: OpenCodeApiRunner, cwd: string, model: string): readon
   });
 }
 
-function applyModel(
+async function applyModel(
   run: OpenCodeApiRunner,
   cwd: string,
   sessionId: string,
   model: string,
   variant: string | undefined,
-): boolean {
+  signal: AbortSignal | undefined,
+): Promise<boolean> {
   const parts = splitModel(model);
   if (parts === undefined) return false;
   const body = JSON.stringify({ model: { ...parts, ...(variant !== undefined && { variant }) } });
-  return run(['session.switchModel', '--param', `sessionID=${sessionId}`, '--data', body], cwd).ok;
+  const result = await run(['session.switchModel', '--param', `sessionID=${sessionId}`, '--data', body], cwd, signal);
+  return result.ok;
 }
 
-function measuredModel(run: OpenCodeApiRunner, cwd: string, sessionId: string): OpenCodeSessionSnapshot | undefined {
-  const result = run(['session.get', '--param', `sessionID=${sessionId}`], cwd);
+async function measuredModel(
+  run: OpenCodeApiRunner,
+  cwd: string,
+  sessionId: string,
+  signal: AbortSignal | undefined,
+): Promise<OpenCodeSessionSnapshot | undefined> {
+  const result = await run(['session.get', '--param', `sessionID=${sessionId}`], cwd, signal);
   if (!result.ok) return undefined;
   const model = record(record(record(result.data)?.data)?.model);
   const ref = modelRef(model);
