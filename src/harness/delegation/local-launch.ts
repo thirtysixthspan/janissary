@@ -138,7 +138,7 @@ class RunLaunchOutcome {
     this.exit = messageBus.on('pty', 'exit', (event) => {
       if (event.type === 'exit' && event.id === ptyId) this.exited();
     });
-    void this.selectSession(label);
+    void this.selectSession(label).catch((error) => { this.failSelection(label, errorText(error)); });
   }
 
   // OpenCode has no effort flag, so its model variant is applied to the private session the child's
@@ -168,7 +168,7 @@ class RunLaunchOutcome {
   }
 
   private failSelection(label: string, reason: string): void {
-    this.settle({ status: 'failed', reason });
+    if (!this.settle({ status: 'failed', reason })) return;
     this.closeTab(label);
   }
 

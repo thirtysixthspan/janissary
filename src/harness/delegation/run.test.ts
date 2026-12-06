@@ -1411,6 +1411,45 @@ describe('OpenCode session selection', () => {
     service.dispose();
   });
 
+  it('settles the child as failed and closes its tab when session selection rejects', async () => {
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: async () => { throw new Error('session provider unavailable'); },
+      apply: async () => true,
+      measured: async () => {},
+    });
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed',
+      reason: 'session provider unavailable',
+    });
+    expect(closeTab).toHaveBeenCalledTimes(1);
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('ignores a selection rejection that arrives after the run was cancelled', async () => {
+    const variantsStarted = Promise.withResolvers<void>();
+    const pendingVariants = Promise.withResolvers<readonly string[] | undefined>();
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: () => { variantsStarted.resolve(); return pendingVariants.promise; },
+      apply: async () => true,
+      measured: async () => {},
+    });
+    await variantsStarted.promise;
+    expect(service.cancel('run-opencode')).toBe('cancelled');
+    const settled = service.get('run-opencode')!;
+    const outcome = { status: settled.status, reason: settled.reason };
+    const closes = closeTab.mock.calls.length;
+
+    pendingVariants.reject(new Error('late failure'));
+    await flush();
+
+    expect({ status: settled.status, reason: settled.reason }).toEqual(outcome);
+    expect(outcome).toEqual({ status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(closeTab).toHaveBeenCalledTimes(closes);
+    service.dispose();
+  });
+
   it('settles the child as failed and closes its tab when the session is unavailable', async () => {
     const { service, closeTab } = openCodeLocalLaunch(undefined);
     await flush();
