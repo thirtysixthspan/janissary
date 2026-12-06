@@ -455,7 +455,7 @@ A harness launched on this machine with MCP config also gets `JANISSARY_MEMORY`,
 
 ### Delegated run records
 
-A delegated run gets one record when it is published, and that record's identity is fixed for its lifetime: its run ID never changes, and the caller incarnation that launched it stays its owner. Every status, result, list entry, and `harness://runs/<runId>` link for the run therefore names the same run and is visible only to that owner. Settlement changes the run's status, reason, timestamps, progress, clarification, answer, and child identity, never its run ID or owner. Closing the child tab retires the child identity but keeps the record readable; ending or replacing the owner's session discards it, and a later tab that reuses the owner's label never sees it.
+A delegated run gets one record when it is published, and that record's identity is fixed for its lifetime: its run ID never changes, and the caller incarnation that launched it stays its owner. Every status, result, list entry, and `harness://runs/<runId>` link for the run therefore names the same run and is visible only to that owner. Settlement changes the run's status, reason, timestamps, progress, clarification, answer, and child identity, never its run ID or owner. Closing the child tab retires the child identity but keeps the record readable; ending or replacing the owner's session discards it, and a later tab that reuses the owner's label never sees it. Every run status is either non-terminal or terminal: `provisioning`, `running`, `waiting_for_input`, and `waiting_for_usage_limit` are non-terminal, while `completed`, `failed`, `cancelled`, and `timed_out` are terminal.
 
 ### Launch prompt (`with <prompt>`)
 

@@ -1,17 +1,15 @@
-export const RUN_STATUSES = [
+export const NON_TERMINAL_RUN_STATUSES = [
   'provisioning',
   'running',
   'waiting_for_input',
   'waiting_for_usage_limit',
-  'completed',
-  'failed',
-  'cancelled',
-  'timed_out',
 ] as const;
 
-export type RunStatus = (typeof RUN_STATUSES)[number];
-
 export const TERMINAL_RUN_STATUSES = ['completed', 'failed', 'cancelled', 'timed_out'] as const;
+
+export const RUN_STATUSES = [...NON_TERMINAL_RUN_STATUSES, ...TERMINAL_RUN_STATUSES] as const;
+
+export type RunStatus = (typeof RUN_STATUSES)[number];
 
 export type TerminalRunStatus = (typeof TERMINAL_RUN_STATUSES)[number];
 

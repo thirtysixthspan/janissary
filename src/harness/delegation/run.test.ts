@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  NON_TERMINAL_RUN_STATUSES,
   RUN_STATUSES,
   TERMINAL_RUN_STATUSES,
   type RunRecord,
@@ -69,6 +70,33 @@ describe('run records and settlement', () => {
       record.status = status;
       expect(projectRunStatus(record).status).toBe(status);
       expect(isTerminalRunStatus(status)).toBe((TERMINAL_RUN_STATUSES as readonly string[]).includes(status));
+    }
+  });
+
+  it('classifies every status exactly once as terminal or non-terminal', () => {
+    for (const status of RUN_STATUSES) {
+      const terminal = (TERMINAL_RUN_STATUSES as readonly string[]).includes(status);
+      const nonTerminal = (NON_TERMINAL_RUN_STATUSES as readonly string[]).includes(status);
+      expect(terminal).not.toBe(nonTerminal);
+    }
+    expect(new Set(RUN_STATUSES).size).toBe(RUN_STATUSES.length);
+  });
+
+  it('transitions every non-terminal status and settles every terminal status', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    for (const status of NON_TERMINAL_RUN_STATUSES) {
+      const record = registry.publish({ runId: `run-transition-${status}`, caller, now: now() });
+      expect(transitionRun(record, { status, now: now() })).toBe(true);
+      expect(record.status).toBe(status);
+      expect(record.terminalStatus).toBeUndefined();
+    }
+    for (const status of TERMINAL_RUN_STATUSES) {
+      const record = registry.publish({ runId: `run-settle-${status}`, caller, now: now() });
+      attachRunChild(record, child, now());
+      expect(settleRun(record, { status, now: now(), from: child })).toBe(true);
+      expect(record.status).toBe(status);
+      expect(record.terminalStatus).toBe(status);
     }
   });
 
@@ -234,3 +262,10 @@ function reassignIdentity(record: RunRecord): void {
   record.caller = { label: 'other', incarnation: 'other-one' };
 }
 void reassignIdentity;
+
+// Never called: a terminal outcome must stay a type error as a transition target.
+function transitionToTerminal(record: RunRecord): void {
+  // @ts-expect-error A terminal status is not a non-terminal transition target.
+  transitionRun(record, { status: 'completed', now: '' });
+}
+void transitionToTerminal;
