@@ -20,11 +20,11 @@
 | `commands enable` | `commands enable [agent\|global] <command>` turns on a command or its agent access |
 | `connection` | Open the connections tab; `connection <text>` opens a live connection or retained session by UUID or full title |
 | `connection close <connection>` | Close a live connection by name or id |
-| `connection list` | List live connections and retained sessions |
+| `connection list` | List open connections |
 | `connections` | Open the connections tab; `connections <text>` looks up a live connection or retained session by UUID or title |
 | `connections close <connection>` | Close a live connection by name or id |
 | `connections left` | Dock the connections tab in the left sidebar |
-| `connections list` | List live connections and retained sessions |
+| `connections list` | List open connections |
 | `connections right` | Dock the connections tab in the right sidebar |
 | `conversation` | Bare `conversation` opens the conversation list; `conversation <title>` opens a saved conversation by title, ignoring case, or creates one and sends `<title>` as its first query |
 | `conversations` | Open the conversation list; `conversations <title>` opens a saved conversation by title, ignoring case |
