@@ -21,6 +21,9 @@ export type LocalLaunchName = {
   candidates?: Iterable<string>;
   skip?: readonly string[];
   suffixOnClash?: boolean;
+  // Called with the refusal line when the launch is refused, so a caller that must settle a run
+  // can report the same reason the notifications feed shows. The notification is posted either way.
+  onRefused?: (message: string) => void;
 };
 
 // The refusal for an explicit `-w` name that cannot become one workspace folder, checked before
@@ -45,12 +48,12 @@ function runningCheck(managers: Managers, workspace: boolean): ((name: string) =
  */
 export function resolveLocalLaunchName(managers: Managers, request: LocalLaunchName): string | undefined {
   if (request.suffixOnClash && isReservedTabLabel(request.name)) {
-    notify(managers, 'launch-refused', request.creator, RESERVED_SYSTEM_LABEL_REFUSAL);
+    refuse(managers, request, RESERVED_SYSTEM_LABEL_REFUSAL);
     return undefined;
   }
   const invalid = invalidWorkspaceName(request);
   if (invalid !== undefined) {
-    notify(managers, 'launch-refused', request.creator, invalid);
+    refuse(managers, request, invalid);
     return undefined;
   }
   const result = checkLaunchName({
@@ -63,24 +66,31 @@ export function resolveLocalLaunchName(managers: Managers, request: LocalLaunchN
     running: runningCheck(managers, request.workspace),
   });
   if (!result.accepted) {
-    notify(managers, 'launch-refused', request.creator, result.message);
+    refuse(managers, request, result.message);
     return undefined;
   }
-  if (request.workspace && !clearLeftover(managers, request.creator, result.name)) return undefined;
+  if (request.workspace && !clearLeftover(managers, request, result.name)) return undefined;
   return result.name;
+}
+
+// Post the refusal and hand the same line to an interested caller. A delegated run settles on the
+// line it would otherwise only find in the feed.
+function refuse(managers: Managers, request: LocalLaunchName, message: string): void {
+  notify(managers, 'launch-refused', request.creator, message);
+  request.onRefused?.(message);
 }
 
 // Remove a leftover folder under `name`, if there is one. False once a failed removal has been
 // posted as the launch's refusal. A launch that cannot clone keeps the leftover and goes on, so the
 // caller's `create` fails with the same error it always has and nothing was lost for it.
-function clearLeftover(managers: Managers, creator: string, name: string): boolean {
+function clearLeftover(managers: Managers, request: LocalLaunchName, name: string): boolean {
   if (!hasLeftoverWorkspace(name)) return true;
   if (managers.workspace.preflight() !== undefined) return true;
   const failure = removeLeftoverWorkspace(name);
   if (failure !== undefined) {
-    notify(managers, 'launch-refused', creator, removalFailedRefusal(name, failure));
+    refuse(managers, request, removalFailedRefusal(name, failure));
     return false;
   }
-  notify(managers, 'launch-workspace-cleaned', creator, cleanedNotice(name));
+  notify(managers, 'launch-workspace-cleaned', request.creator, cleanedNotice(name));
   return true;
 }

@@ -59,12 +59,14 @@ export interface SpawnTabOptions {
 
 // The identity and terminal edges a delegated launch reports to the run that owns it. A successful
 // launch reports `tab` then `started`; a failed one reports `tab` then `provisioning-failed`. A
-// person closing the tab reports `closed`, and a PTY exit with no close reports `exited`. The run
-// latches the first terminal edge, so a close after settlement changes nothing.
+// launch the harness refuses before creating a tab reports `refused` alone. A person closing the tab
+// reports `closed`, and a PTY exit with no close reports `exited`. The run latches the first
+// terminal edge, so a close after settlement changes nothing.
 export type HarnessLaunchOutcome =
   | Readonly<{ type: 'tab'; label: string }>
   | Readonly<{ type: 'started'; label: string; ptyId: string }>
   | Readonly<{ type: 'provisioning-failed'; label: string; message: string; error: unknown }>
+  | Readonly<{ type: 'refused'; message: string }>
   | Readonly<{ type: 'closed'; label: string }>
   | Readonly<{ type: 'exited'; label: string }>;
 

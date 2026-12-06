@@ -35,8 +35,8 @@ function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
 }
 
 // The local launch path for a delegated child. It opens the ordinary background harness tab and
-// maps the launch's outcome onto the run: the exact tab and PTY identities, a provisioning
-// failure, a person's close, or an exit.
+// maps the launch's outcome onto the run: the exact tab and PTY identities, a refusal, a
+// provisioning failure, a person's close, or an exit.
 export class LocalLaunch {
   constructor(private readonly managers: Managers) {}
 
@@ -87,6 +87,7 @@ class RunLaunchOutcome {
     switch (event.type) {
       case 'tab': { this.tab(event.label); return; }
       case 'started': { this.started(event.label, event.ptyId); return; }
+      case 'refused': { this.settle({ status: 'failed', reason: event.message }); return; }
       case 'provisioning-failed': { this.settle({ status: 'failed', reason: event.message }); return; }
       case 'closed': { this.settle({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON }); return; }
       case 'exited': { this.exited(); return; }

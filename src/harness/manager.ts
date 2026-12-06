@@ -23,6 +23,12 @@ import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import { readRolesFile } from '../plugins/roles/roles-file.js';
 
+// A delegated launch whose caller tab is gone has no name check to explain it and no tab to open:
+// report the refusal so the run settles instead of provisioning until its deadline.
+function reportCallerGone(background: BackgroundLaunch | undefined): void {
+  background?.report({ type: 'refused', message: 'The caller tab is no longer open.' });
+}
+
 // Owns harness command handling: launching a harness `<name>` as a PTY-backed tab (optionally in a
 // fresh `--workspace` git clone, and optionally under a custom `as <label>`) and naming it uniquely.
 // The controller owns the shared tab and PTY state; this module owns the harness-specific decisions
@@ -142,7 +148,11 @@ export class HarnessManager extends HarnessTabSpawn {
     const creator = retry?.creator ?? (invocation === undefined
       ? this.managers.tab.cur()
       : this.managers.tab.byLabel(invocation.caller.label));
-    if (!creator) return undefined;
+    if (!creator) {
+      reportCallerGone(background);
+      return undefined;
+    }
+    const report = background?.report;
     const explicit = label_ !== undefined;
     const tried = retry?.tried ?? [];
     const systemSchedule = invocation?.systemSchedule !== undefined || retry?.systemSchedule === true;
@@ -155,6 +165,7 @@ export class HarnessManager extends HarnessTabSpawn {
       workspace: workspace && !remote,
       skip: tried,
       ...(systemSchedule && { candidates: suffixCandidates(baseLabel), suffixOnClash: true }),
+      onRefused: (message: string) => { report?.({ type: 'refused', message }); },
     });
     if (label === undefined) return undefined;
     const nameRetry = remote && {

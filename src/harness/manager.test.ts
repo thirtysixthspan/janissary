@@ -1208,8 +1208,9 @@ describe('HarnessManager workspace provisioning', () => {
 
 // A delegated child: the run is published first, then the local launch opens an ordinary
 // background harness tab for it. The workspace clone is held pending so each case can choose when
-// it resolves, rejects, or is cancelled.
-function delegatedLaunch(): {
+// it resolves, rejects, or is cancelled. `options` reaches the local launch, so a case can name an
+// explicit label the launch-name check then refuses.
+function delegatedLaunch(options: { label?: string } = {}): {
   managers: Managers;
   tabs: Tab[];
   service: RunService;
@@ -1235,7 +1236,7 @@ function delegatedLaunch(): {
   Object.assign(managers, { harness });
   const service = new RunService({
     newRunId: () => 'run-1',
-    startRun: (record) => { new LocalLaunch(managers).start(record, { harness: 'claude' }); },
+    startRun: (record) => { new LocalLaunch(managers).start(record, { harness: 'claude', ...options }); },
   });
   expect(service.launch({ label: 'janus', incarnation: 'janus-incarnation' }, { harness: 'claude', command: 'go' }))
     .toHaveProperty('receipt');
@@ -1262,8 +1263,8 @@ describe('HarnessManager delegated launch', () => {
     vi.clearAllMocks();
   });
 
-  function start(): ReturnType<typeof delegatedLaunch> {
-    const launched = delegatedLaunch();
+  function start(options: { label?: string } = {}): ReturnType<typeof delegatedLaunch> {
+    const launched = delegatedLaunch(options);
     services.push(launched.service);
     return launched;
   }
@@ -1308,6 +1309,28 @@ describe('HarnessManager delegated launch', () => {
     rejectWorkspace('no origin remote');
     await vi.advanceTimersByTimeAsync(0);
     expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'no origin remote' });
+  });
+
+  // The launch-name check refuses a taken explicit label before any tab or workspace is made, and
+  // its line is the only explanation the caller gets: the run must settle on that line, not sit
+  // provisioning with no child until its deadline.
+  it('settles the run failed with the refusal when the explicit label is taken, and opens no tab', async () => {
+    const { tabs, service } = start({ label: 'janus' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({
+      status: 'failed', reason: 'Cannot launch "janus": a tab named "janus" is already open.',
+    });
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus']);
+  });
+
+  // The caller tab can be gone by the time the queued child start runs; the launch is refused then
+  // too, with no tab to report and no name check to explain it.
+  it('settles the run failed when the caller tab is gone, and opens no tab', async () => {
+    const { tabs, service } = start();
+    tabs.shift();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'The caller tab is no longer open.' });
+    expect(tabs).toHaveLength(0);
   });
 
   it('cancels a pending clone and spawns nothing when cancelled before the PTY starts', async () => {
