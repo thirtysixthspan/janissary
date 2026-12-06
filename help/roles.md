@@ -21,6 +21,6 @@ Open the roles tab to edit each role's model choices and native commands for `as
 **Examples**
 
 - `roles` opens the roles tab, where each card has **Models** and **Commands** sections.
-- `roles list` prints the roles as pretty JSON. Each role shows its name, description, the model choices that are still in the enabled catalog, and its native command grants.
+- `roles list` prints one JSON object with a top-level `roles` array. Each role shows its name, description, the model choices that are still in the enabled catalog, and its native command grants.
 - `roles left` is refused with `Usage: roles`. `roles list left` is refused with `Usage: roles list`.
 - `models` opens the model catalog used by role choices.

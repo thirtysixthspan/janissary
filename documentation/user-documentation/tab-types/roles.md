@@ -35,13 +35,15 @@ Each card has **Models** and **Commands** sections. Click **Add model** in the M
 
 The **Models** list has the accessible name `Models of role <name>` for screen readers. When a role has no model choices, the section shows a muted `No models` row.
 
+The tab re-reads the model catalog when it opens or comes into focus, after each edit, and whenever the catalog or the Commands settings change, so a catalog refreshed in another window or edited by hand appears without running `models`.
+
 Both the model and command pickers focus their first control when they open. In the model field, the first `Escape` closes the candidate list and the next `Escape` closes the picker; in the command picker, `Escape` closes it directly. Adding, canceling, or pressing `Escape` returns focus to the button you opened them from.
 
 Each choice row carries an effort dropdown: `default`, `low`, `medium`, `high`, `xhigh`, or `max`. `default` stores no effort at all for that choice; the other levels are the same ones the **New harness** dialog offers. If a hand-written role has another effort value, that value stays visible as an option in its dropdown. Change it whenever you like: the tab saves as you go. If saving fails, it shows `Could not write roles.json at <path>.` and preserves your previous file and the choices on screen. An effort on a `claude` entry is saved with the choice but ignored by Claude's ACP adapter, so it has no effect on the `ask` or `tell` prompts that use it. A `codex` entry does use its level as a reasoning-effort setting.
 
 ## Grant commands to a role
 
-In the **Commands** section, choose **Add command**, select a native command, and press **Add**. The picker only offers commands the role does not already have. Remove a command with its **Remove `<command>`** control; removing a command removes every duplicate copy from the file. When all native commands are granted, **Add command** is hidden.
+In the **Commands** section, choose **Add command**, select a native command, and press **Add**. **Add** stays disabled until you select a command, and **Cancel** closes the picker. The picker only offers commands the role does not already have. If another client changes the role's commands while the picker is open, a selection that is no longer available clears, and the picker closes when there is nothing left to add. Remove a command with its **Remove `<command>`** control; removing a command removes every duplicate copy from the file. When all native commands are granted, **Add command** is hidden.
 
 A granted command that is currently disabled is dimmed and carries the tooltip `Disabled application-wide` when it is off everywhere or `Disabled for agents` when only its agent access is off. A disabled parent command is off everywhere for every command beneath it, so those commands also read `Disabled application-wide`. The grant stays in your roles file, and the picker still offers the command.
 
@@ -53,11 +55,11 @@ The built-in **ask** role can read a file from the workspace, find workspace fil
 
 ## Reorder and remove
 
-Drag an entry row onto another row in the same card to move it. Drag a role's handle onto another card — its model rows included — to move the role itself. To remove an entry, click the trash can icon on its row. To remove a role, click the trash can icon in the top right of its card. Removing your last role is allowed; the tab then reads `No roles yet.` and keeps an **Add role** button.
+Drag an entry row onto another row in the same card to move it. Drag a role's handle onto another card — its model rows included — to move the role itself. A card outlines while a compatible drag is over it. There are no drag targets for the model catalog: add models with the picker instead. To remove an entry, click the trash can icon on its row. To remove a role, click the trash can icon in the top right of its card. Removing your last role is allowed; the tab then reads `No roles yet.` and keeps an **Add role** button.
 
 If an entry names a model that is disabled or no longer in the catalog, it stays in your roles file and appears dimmed with the tooltip `Not in the model catalog`. Enable or restore the model through the [Models tab](/user-documentation/tab-types/models), or edit the entry by hand.
 
-When adding a role, pressing `Enter` and then clicking away while the same name is still pending sends it only once. You can enter and submit a different name while that request is pending; it may be added independently. If the earlier request succeeds after you have typed a newer name, your newer draft and the **Add role** control stay in place.
+When adding a role, pressing `Enter` and then clicking away while the same name is still pending sends it only once. You can enter and submit a different name while that request is pending; it may be added independently. If the earlier request succeeds after you have typed a newer name, your newer draft and the **Add role** control stay in place. The add-role field closes as soon as the role exists.
 
 If another edit changes the entry list before your removal, reorder, or effort change arrives, the tab shows the current choices and says `The entries of role "<name>" changed elsewhere — retry the edit on the current list. Nothing was written.` Retry using the refreshed list; the refused edit leaves the file untouched.
 
@@ -92,7 +94,7 @@ A name or description changes in place. Press `Enter` or click away to save it, 
 }
 ```
 
-An effort outside the dropdown's levels is kept as written. The tab drops three kinds of damage when it reads a hand-written file:
+An effort outside the dropdown's levels is kept as written. The tab drops four kinds of damage when it reads a hand-written file:
 
 * A role that isn't an object with a `description` string and an `entries` list.
 * An entry with no `harness` or no `model`, or with an `effort` that isn't a string.
@@ -117,7 +119,7 @@ If you type a description while another window changes it, the newer saved descr
 
 You can always open the file itself in an editor if you would rather fix it by hand. The tab reads the file again every time you open it, so hand edits and tab edits can take turns without fighting.
 
-Run `roles` without an argument to open or return to the roles tab. `roles list` prints the roles to the transcript as pretty-printed JSON instead of opening a tab. It refreshes the model catalog and reads the file in effect without creating one, so hand edits and model changes show up. Each role shows its name, description, the enabled model choices in the order you gave them, and its native commands in file order; model choices whose harness or model is no longer enabled are left out. `roles list` is a native command granted by default to `ask`, `tell`, `planning`, and `research`. Any other argument, such as `roles left`, reports `Usage: roles`; extra words after `roles list` report `Usage: roles list`.
+Run `roles` without an argument to open or return to the roles tab. `roles list` prints the roles to the transcript as pretty-printed JSON instead of opening a tab. The output is one object with a top-level `roles` array, so a script can read the whole listing as a single value. It refreshes the model catalog and reads the file in effect without creating one, so hand edits and model changes show up. Each role shows its name, description, the enabled model choices in the order you gave them, and its native commands in file order; model choices whose harness or model is no longer enabled are left out. `roles list` is a native command granted by default to `ask`, `tell`, `planning`, and `research`. Any other argument, such as `roles left`, reports `Usage: roles`; extra words after `roles list` report `Usage: roles list`.
 
 ## Use ask and tell with roles
 
