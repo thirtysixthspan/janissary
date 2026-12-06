@@ -55,7 +55,8 @@ Each browser window handles its own banner and sound. It suppresses both only wh
 window has focus and the notification's tab is visible there, including the selected tab in either
 center pane. A background tab or an unselected docked tab can therefore alert while Janissary is in
 front. A visible notifications feed does not silence a banner. Clicking a banner focuses the window
-and selects the tab where it currently lives.
+and selects the tab where it currently lives. Banners and bell sounds are one-shot too: reloading
+or reconnecting a window does not replay them, though the feed still holds every line.
 
 A banner is titled `Janissary`, and its body reads `<tab name>: <message>`. Clicking it focuses the window and takes you to the tab where it lives right now. A docked tab becomes the selected entry in its sidebar without being undocked. If the tab has closed since, nothing happens. When a window is hidden or replaced, the banners it still has open are closed, and clicking one afterwards does nothing.
 
@@ -108,7 +109,8 @@ reach in the sense that clearing empties it too — but nothing ever reads it ba
 loads it, never rotates it, and never caps its size; it grows one line per notification until you
 clear it or delete it yourself. Each line carries `detectedAt` as a full timestamp, the `event` that
 produced it, the `tab` it came from, and the `message` you saw, plus `openFile` and `openTab` entries
-when the event carries somewhere to jump to. A write that fails — a read-only checkout, a full disk —
+when the event carries somewhere to jump to. The tab's dot color is not in the file: it is a display
+detail of the session that wrote the line, and the file outlives that session. A write that fails — a read-only checkout, a full disk —
 is abandoned silently for the rest of the run. Delivery doesn't depend on it: the queue, the feed, toasts, banners, and bells all work as before. Nothing reports the failure, so a
 file that has stopped growing has no symptom to explain it.
 
@@ -187,7 +189,7 @@ The schedule name is the schedule's name. The missed time uses the same local da
 
 ### Models refresh notices
 
-A Models refresh posts one result line even when the Models tab is active. The `modelsRefresh` toggle defaults to `true`; set it to `false` to suppress the line from the queue, feed, record file, toast, banner, and bell. The default desktop alert uses a banner and the success cue. See [Models](/user-documentation/tab-types/models#refresh-provider-lists) for the provider results in that line.
+A Models refresh posts one result line even when the Models tab is active. The line is attributed to the open Models tab, or to `models` when the tab is closed. The `modelsRefresh` toggle defaults to `true`; set it to `false` to suppress the line from the queue, feed, record file, toast, banner, and bell. The default desktop alert uses a banner and the success cue. See [Models](/user-documentation/tab-types/models#refresh-provider-lists) for the provider results in that line.
 
 ## A harness that finished and you weren't looking
 
@@ -230,7 +232,7 @@ When a workspace you launched finishes provisioning, the feed reports how long t
 
 Every path on a feed line is shortened the way [paths are shown everywhere else](/user-documentation/getting-started/tabs#how-paths-are-shown-root): a workspace clone as `$workspace/<name>`, whatever host holds it, and anything else inside the project as `$root/…`. The one line that keeps a full path is a directory a remote host was asked to use as its project root and couldn't — a missing path, a folder with no `origin`, an occupied home-directory target — since `$root` would misname it and it's the one thing on that line you can go and fix.
 
-These four bypass the seven configured event toggles and focus suppression, the way the recording diagnostics do, and each is attributed to the tab you typed the command in.
+These four bypass the seven configured event toggles and focus suppression, the way the recording diagnostics do. Each is attributed to the tab you typed the command in, except `Remote janus on <host> refused a request: <message>`, which is attributed to the first tab still holding the remote connection.
 
 A harness launched with `-y` and no workspace raises this warning as soon as it starts: `auto-approve is on without a workspace: prompts are approved unattended against your real files, with no sandbox confining the harness`. It shows even when that tab is the active one. Nothing is written into the harness tab itself.
 
