@@ -24,8 +24,8 @@ export type RunClarification = Readonly<{ questionId: string; question: string }
 // One owner-local record per child run. Every field stays JSON-compatible so the same shape can
 // cross the remote channel: no functions, class instances, or undefined-only markers.
 export type RunRecord = {
-  runId: string;
-  caller: RunCaller;
+  readonly runId: string;
+  readonly caller: RunCaller;
   childLabel?: string;
   childProcessId?: string;
   status: RunStatus;

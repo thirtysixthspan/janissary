@@ -223,4 +223,14 @@ describe('run records and settlement', () => {
     registry.publish({ runId: 'run-1', caller, now: now() });
     expect(() => registry.publish({ runId: 'run-1', caller, now: now() })).toThrow('Run run-1 is already published.');
   });
+
 });
+
+// Never called: both assignments must stay type errors, and @ts-expect-error pins that.
+function reassignIdentity(record: RunRecord): void {
+  // @ts-expect-error A record's run id is its registry key and is fixed at publication.
+  record.runId = 'run-2';
+  // @ts-expect-error A record's caller owns it and is fixed at publication.
+  record.caller = { label: 'other', incarnation: 'other-one' };
+}
+void reassignIdentity;

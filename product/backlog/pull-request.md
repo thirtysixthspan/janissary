@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Protect a run record's identity fields from mutation so the registry's key and ownership checks cannot drift.
-
-Existing Issue: RunRecord in src/harness/delegation/run-record.ts declares runId and caller mutable, and RunRegistry.publish and get hand out the same object stored in the map, so any holder can reassign the identity the registry uses as its map key and ownership filter. Severity: 3/10
-
-Existing Risk: 3/10 - A later producer that reassigns caller or runId makes the record invisible to its owner's list, immune to discardCallerSession, and mismatched with its harness://runs/<runId> link, all silently.
-
-Proposal Risk: 1/10 - Readonly types stop compile-time writes only; a cast or a mutable alias can still bypass them, so the guarantee stays a TypeScript boundary rather than a runtime one.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "make run record identity immutable". In src/harness/delegation/run-record.ts, declare runId and caller as readonly on RunRecord so the settlement functions in src/harness/delegation/run-settlement.ts keep mutating only status, reason, timestamps, progress, clarification, answer, and child identity, and keep RunRegistry's map keyed by the published run ID. The colocated tests in src/harness/delegation/run.test.ts already exercise publish, list, discard, and settlement and should compile unchanged, since none of them assigns identity.
-
-
 * Derive the run status vocabulary from one classified list so no status can become terminal by omission.
 
 Existing Issue: src/harness/delegation/run-record.ts defines RUN_STATUSES and TERMINAL_RUN_STATUSES as independent arrays, so nothing statically proves every status in RUN_STATUSES is classified as terminal or non-terminal, and NonTerminalRunStatus in src/harness/delegation/run-settlement.ts is an Exclude that silently treats an unlisted status as non-terminal. Severity: 3/10
