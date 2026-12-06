@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Tear down the real delegated child tab when a launch throws after creating it, instead of closing whichever tab holds the unsuffixed name.
-
-Existing Issue: RunLaunchOutcome.report assigns `this.label` from every event, so the synthetic `provisioning-failed` label (`options.label ?? options.harness`) overwrites the suffixed label the `tab` event reported, and `abandon()` then cancels and closes a tab under the wrong name. Severity: 5/10
-
-Existing Risk: 6/10 - If a tab already holds the base name (which is why the child was suffixed) and the PTY spawn throws, the cleanup closes that unrelated tab and kills its process while the real child tab is left open with no PTY and no error.
-
-Proposal Risk: 2/10 - The throw path would tear down exactly the tab it created; the remaining risk is only that a future event type again carries a label that is not the tab's.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "keep the reported tab label when a delegated launch throws after opening its tab". In src/harness/delegation/local-launch.ts, RunLaunchOutcome.report should not overwrite a label already learned from the `tab` event (assign only when unset, or pass the actual tab label on the synthetic failure), and LocalLaunch.start's catch should tear the tab down through that same recorded label after settling. src/harness/manager.ts resolves the unique label through resolveLocalLaunchName in src/launch-name/local.ts, so the base name can already belong to another tab. Add a regression test in src/harness/manager.test.ts that fills the base name, makes the PTY spawn throw through managers.pty.spawn, and asserts the created child tab is closed while the pre-existing tab survives; the existing delegated-launch tests must keep passing.
-
-
 * Settle a delegated run failed when the harness refuses the launch, instead of leaving it provisioning until its deadline.
 
 Existing Issue: HarnessManager.open returns undefined both when it opened a tab and when resolveLocalLaunchName or the creator lookup refused the launch, so LocalLaunch.start cannot tell the two apart and leaves a refused run in `provisioning` with no child. Severity: 3/10

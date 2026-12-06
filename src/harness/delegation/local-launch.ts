@@ -84,7 +84,6 @@ class RunLaunchOutcome {
   ) {}
 
   report(event: HarnessLaunchOutcome): void {
-    this.label = event.label;
     switch (event.type) {
       case 'tab': { this.tab(event.label); return; }
       case 'started': { this.started(event.label, event.ptyId); return; }
@@ -99,6 +98,7 @@ class RunLaunchOutcome {
       this.closeTab(label);
       return;
     }
+    this.label = label;
     this.record.stopChild = () => { this.stopTab(label); };
   }
 

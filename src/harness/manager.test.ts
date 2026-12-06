@@ -1370,6 +1370,49 @@ describe('HarnessManager delegated launch', () => {
     managers.harness.closeTab('claude');
     expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });
   });
+
+  // The workspace stub has no pending clone, so the PTY spawn throws synchronously inside the
+  // launch's own try block and reaches the teardown after the tab event has already named the
+  // suffixed child. Tearing down must use that name, never the base one another tab holds.
+  it('tears down the child tab, not one holding the base name, when the PTY spawn throws', async () => {
+    const { managers, tabs, service, cancelWorkspace } = start();
+    tabs.push({ label: 'claude' } as unknown as Tab);
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({
+      dir: '/workspace/claude', cancel: cancelWorkspace,
+    }));
+    vi.mocked(managers.pty.spawn).mockImplementation(() => { throw new Error('spawn boom'); });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude']);
+    expect(cancelWorkspace).toHaveBeenCalledWith('claude-2');
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'spawn boom' });
+  });
+
+  it('closes nothing when the launch throws before a tab is created', async () => {
+    const { managers, tabs, service, cancelWorkspace } = start();
+    tabs.push({ label: 'claude' } as unknown as Tab);
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => { throw new Error('clone boom'); });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude']);
+    expect(cancelWorkspace).not.toHaveBeenCalled();
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'clone boom' });
+  });
+
+  it('closes the child tab when the PTY spawn throws after its workspace is ready', async () => {
+    const { managers, tabs, service, resolveWorkspace } = start();
+    tabs.push({ label: 'claude' } as unknown as Tab);
+    vi.mocked(managers.pty.spawn).mockImplementation(() => { throw new Error('spawn boom'); });
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: 'spawn boom' });
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude', 'claude-2']);
+
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude']);
+  });
 });
 
 // The tab-creation options travel as one object, so each of these pins a field that shares a type
