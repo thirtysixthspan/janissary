@@ -11,7 +11,7 @@ send worker db sqlite list
 
 Name the tab by its label, the way it appears in the strip. A tab you renamed answers to its display name too, ignoring case; quote the name if it contains spaces. `Tab` completes the name against every open tab, so you rarely have to type it in full. Tab numbers don't work here — `send 2 …` looks for a tab actually named `2`.
 
-`send` reads the first name after it as the tab name, and a name with spaces works when it is quoted. Say you renamed a tab to `review notes`: `send "review notes" hello` delivers `hello` to it, and `Tab` completes a spaced name inside quotes for you. Without quotes, `send review notes hello` reads `review` as the name and fails with `No tab named "review".`. Only top-level tabs can be addressed, so a terminal card embedded in a transcript can't receive a `send`.
+`send` reads the first name after it as the tab name, and a name with spaces works when it is quoted. Say you renamed a tab to `review notes`: `send "review notes" hello` delivers `hello` to it, and `Tab` completes a spaced name inside quotes for you. Without quotes, `send review notes hello` reads `review` as the name and fails with `No tab named "review".`. `close` and `exit` complete differently: `Tab` keeps their names unquoted because both commands read the entire remaining text as the name. Only top-level tabs can be addressed, so a terminal card embedded in a transcript can't receive a `send`.
 
 Everything after the tab name is delivered as one line. Runs of spaces between words collapse to a single space, so `send worker echo   a    b` types `echo a b`.
 
@@ -20,8 +20,10 @@ Everything after the tab name is delivered as one line. Runs of spaces between w
 
 For a [harness](/user-documentation/advanced-agents/harness) or [SSH](/user-documentation/advanced-agents/harness#ssh-sessions) tab, the text is typed into the terminal and submitted, exactly like typing into it by hand. That's how you drive a running `claude` or `codex` session from somewhere else. A [shell tab](/user-documentation/command-bar/shell) receives the line through its command bar: application commands run in the app, while unclaimed lines go to zsh. The line joins the shell's FIFO queue and waits for zsh's prompt when the shell is busy.
 
+A shell or plugin tab that is still provisioning its workspace accepts a `send` before it owns a terminal. The line waits in that tab's queue and runs once the terminal starts, just like a line queued while the shell is busy. See [Queue commands for a shell](/user-documentation/command-bar/queue) for how waiting lines behave.
 
-Other view tabs without a terminal do not accept input. Image, page, markdown, and editor tabs have no input line to deliver to.
+
+Other view tabs that never own a terminal do not accept input. Image, page, markdown, and editor tabs have no input line to deliver to.
 
 ## Where the result goes
 
