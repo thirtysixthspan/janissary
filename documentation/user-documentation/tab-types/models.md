@@ -20,7 +20,7 @@ The table shows the model id, its display name, the harness that uses it, and it
 
 ## Refresh provider lists
 
-Press **Refresh** in the metadata row, beside the split and dock-cycle controls, to fetch the latest models from the providers configured on your machine. The button is disabled and its icon spins while the refresh runs. When it finishes, the catalog updates and a line appears in the [notifications](/user-documentation/tab-types/notifications) feed, even when it is closed.
+Press **Refresh** in the metadata row, beside the split and dock-cycle controls, to fetch the latest models from the providers configured on your machine. The button is disabled and its icon spins while the refresh runs. When it finishes, the catalog updates and a line appears in the [notifications](/user-documentation/tab-types/notifications) feed, even when it is closed. The line is attributed to the open Models tab, or to `models` when the tab is closed.
 
 <img class="agent-float left" src="/agents/tahir-south.png" alt="" />
 
