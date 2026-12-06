@@ -25,7 +25,7 @@ Type `help s`, then press `Tab` to see matching help pages.
 | The first argument of `monitor` or `unmonitor` | Monitor persona names and `ask`; current monitor names and `--all` for `unmonitor` |
 | `monitor ask <name>` | Names of monitors running from this tab |
 | Later target arguments of `monitor` or `unmonitor` | Labels of other action tabs, then `group:<n>` for each action-tab group |
-| The target of [`connections close`](/user-documentation/command-bar/connections) | Open connection strings, the same ones `connections list` prints (`sqlite:my-db`, `shell:bash`, `acp:opencode/big-pickle`, `browser:w1`, `ssh:devbox`, `terminal:vim`) |
+| The target of [`connections close`](/user-documentation/command-bar/connections) | Open connection strings, the same ones `connections list` prints (`sqlite:my-db`, `shell:bash`, `acp:ask:opencode/big-pickle`, `browser:w1`, `ssh:devbox`, `terminal:vim`) |
 | After `browser` | Browser subcommands; after `browser use` or `browser window close`, the current tab's open window IDs |
 | After `web` | `search` and `fetch`; after a search query, the flags not yet used, `basic` and `advanced` after `--depth`, `auto` and the provider names after `--provider`; after a fetch URL, the flags not yet used, `markdown`, `text`, and `html` after `--format`, `auto` and the provider names after `--provider` |
 | After `harness <name>`, at `--model` | That harness's known model names; `--model` may appear anywhere after its name |
