@@ -4,8 +4,6 @@
 
 ## development
 
-* audio-tab (3/10) — 32 facts: 31 documented correctly, 1 missing, 0 wrong. Neither `documentation/user-documentation/tab-types/audio-player.md` nor `help/audio.md` says that audio serving honors partial requests, so seeking within a long track loads only the bytes it needs instead of the whole file; `documentation/user-documentation/tab-types/video-player.md` documents the analogous video behavior. Add one sentence to the playback-controls section of `audio-player.md`. Ground truth: `product/specs/audio-tab.md`, `web/src/plugins/audio/`, `documentation/user-documentation/tab-types/audio-player.md`, and `documentation/user-documentation/tab-types/video-player.md`.
-
 * clipboard-history (6/10) — 35 facts: 32 documented correctly, 2 missing, 1 wrong. The `clipboard` row in `help/commands.md` says typing `clipboard` opens the clipboard help page, but the shipped server command is a no-op (`src/commands/clipboard.ts`); only `help clipboard` shows that page, and the popup opens from `clip` or the two chords. `documentation/user-documentation/command-bar/clipboard.md` never says the popup preselects the newest entry on open or that its title row reads `clipboard`. Fix the help row and add the two details to the clipboard page. Ground truth: `product/specs/clipboard-history.md`, `src/commands/clipboard.ts`, `web/src/overlay-plugins/clipboard-history/index.tsx`, `web/src/overlay-plugins/clipboard-history/Popup.tsx`, `documentation/user-documentation/command-bar/clipboard.md`, and `help/commands.md`.
 
 * command-queue (5/10) — 23 facts: 22 documented correctly, 0 missing, 1 wrong. `documentation/user-documentation/command-bar/queue.md` says the command bar keeps its text when the queue shrinks, but `web/src/plugins/shell/useApplicationBarEdits.ts` mirrors `queueItems[queueIndex]` into the draft whenever the queue array changes, so a drain or delete rewrites the bar with the row now at that position (the clamp in `web/src/pickers/useQueuePicker.ts` does not prevent it); `product/specs/command-queue.md` repeats the stale claim. Correct the sentence in `queue.md`, or fix the app if no-recall is intended. Ground truth: `product/specs/command-queue.md`, `documentation/user-documentation/command-bar/queue.md`, `web/src/pickers/useQueuePicker.ts`, and `web/src/plugins/shell/useApplicationBarEdits.ts`.
@@ -104,6 +102,7 @@
 
 ## resolved
 
+* audio-tab — documented in documentation/user-documentation/tab-types/audio-player.md (removed 2026-12-06)
 * application-commands — documented in documentation/user-documentation/command-bar/commands.md, documentation/user-documentation/command-bar/plugins.md, documentation/user-documentation/advanced-agents/markdown-rendering.md, documentation/developer-documentation/tab-plugins.md (removed 2026-12-06)
 * transcript — spec corrected to shipped behavior in product/specs/transcript.md; user documentation already matched (removed 2026-12-06)
 * workspaced-agent — documented in documentation/user-documentation/advanced-agents/workspaced-agent.md, documentation/user-documentation/advanced-agents/tokens.md (removed 2026-12-06)

@@ -56,6 +56,8 @@ The header carries five transport buttons, and each one has a key binding that w
 
 Seeking stops at either end of the track rather than spilling into its neighbor. Switch to another tab and the keys go back to that tab, so a hidden audio tab never swallows your arrow keys. An audio tab in the other split pane ignores the bindings as well.
 
+When you seek through a long track, the player loads only the part it needs instead of the whole file. That keeps scrubbing responsive.
+
 While the audio tab is on screen, each track starts playing on its own as it becomes current. If your browser blocks playback with sound, the track waits paused instead, ready for the play button.
 
 ## Work the playlist
