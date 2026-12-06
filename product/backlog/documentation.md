@@ -2,10 +2,7 @@
 
 ## ready
 
-
 ## development
-
-* sql-database (4/10) — 125 facts: 104 documented correctly, 21 missing, 0 wrong. `documentation/user-documentation/tab-types/sql-browser.md` is accurate but incomplete. The most user-facing omissions are that the Search every column chip cannot be parked; hiding a column does not change the query (the column stays selected and filtered) and rereads the grid from the first page; the second figure in a filtered range line is the unfiltered object count re-counted after writes, console statements, and Refresh; and the Insert row form closes only after the server accepts the request while acceptance does not prove the write succeeded. The page also never says that exporting while a statement result is displayed exports the selected table's query rather than the result, that Open in SQL tab opens files in selection order, that the remote-tree refusal reads `Open a local copy to browse a remote SQLite database.`, or that a missing file passed to `edit` reports `No database file at "<path>".`. Smaller omissions include the console's left/right caret keys, grid arrows stopping at page ends, unchanged pages preserving highlight and scroll, a copy run that runs off the page copying only what is visible, and the row header being titled `Highlight row`. Fix by editing `sql-browser.md`, with the open/edit and remote-tree wording also reflected in `documentation/user-documentation/tab-types/opening-files.md` and `documentation/user-documentation/tab-types/file-navigator.md`; `help/sql.md` already covers the command forms. Ground truth: `product/specs/sql-database.md`, `src/plugins/sql/activate.ts`, `src/plugins/sql/open-tab.ts`, `src/database/export.ts`, `src/database/console-read.ts`, `src/remote/channel/sql-requests.ts`, `web/src/plugins/sql/grid-view.ts`, and `web/src/plugins/sql/SqlTab.tsx`.
 
 * ssh-config-host-patterns (3/10) — 20 facts: 18 documented correctly, 2 missing, 0 wrong. `help/hosts.md` and `documentation/user-documentation/tab-types/hosts.md` say only that a saved host shadowed by a "literal alias" outside the managed section is skipped; they never state that the same literal-name rule used for settings matching also decides those outside-section names, nor that wildcard, negated, and empty names are excluded from that list. Extend the import/export notes in `help/hosts.md` and the export paragraph in `hosts.md`. Ground truth: `product/specs/ssh-config-host-patterns.md`, `src/plugins/hosts/ssh-config/section.ts`, and `src/plugins/hosts/ssh-config/parse.ts`.
 
@@ -66,6 +63,8 @@
 ## declined
 
 ## resolved
+
+* sql-database — documented in documentation/user-documentation/tab-types/sql-browser.md, documentation/user-documentation/tab-types/opening-files.md, documentation/user-documentation/tab-types/file-navigator.md (removed 2026-12-06)
 
 * shell-tab — documented in documentation/user-documentation/command-bar/shell.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 
