@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the completed plans that still pin protocol version 51 after the reattach repair moved the wire to 52.
-
-Existing Issue: The own plan's Assumption 5, Implementation step 4 and Tests section still name version 51 and a version-50 peer, and the completed remote-relay subplan repeats that promise in its Requirement 5, a design decision and its Verification, while `src/remote/protocol.ts`, `product/specs/remote-server.md` and `src/remote/protocol.test.ts` all say 52. Severity: 5/10
-
-Existing Risk: 5/10 - A worker implementing a later fix from those promises could reinstate version 51, drop the `mcpScope` spawn-frame field at the handshake and leave reattached harnesses refused with `Unauthorized` after adoption.
-
-Proposal Risk: 1/10 - The correction touches only completed plan prose; the constant, handshake, frames and tests stay as they are.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "update the completed plan prose that still promises protocol version 51 to version 52". Edit `product/plans/complete/expose-the-existing-open-and-edit-commands-over-mcp.md` (Assumption 5, Implementation step 4, Tests bullet) and `product/plans/complete/expose-the-existing-open-and-edit-commands-over-mcp-13-remote-relay-and-identity.md` (Requirement 5, the design decision about the constant, and Verification) so they name version 52, the version-51 peer refusal and the two bumps in order. Verify each edited sentence against `src/remote/protocol.ts` and `product/specs/remote-server.md`; do not change code. The still-pending `product/plans/ready/expose-the-existing-open-and-edit-commands-over-mcp-15-specs-help-and-ui-verification.md` also carries version 51 in its Requirement 3 and Assumption 5; that file belongs to subplan 15 and can be declined here if the orchestrator defers it.
-
-
 * Rename the protocol-version test whose name still says 51 while it asserts 52.
 
 Existing Issue: `src/remote/protocol.test.ts` declares `it('is 51')` with `expect(REMOTE_PROTOCOL_VERSION).toBe(52)`, a title left behind when the reattach repair moved the constant. Severity: 3/10

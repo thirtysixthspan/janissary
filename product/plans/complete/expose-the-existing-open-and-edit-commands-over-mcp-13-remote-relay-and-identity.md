@@ -14,7 +14,7 @@ Make the remote endpoint advertise and relay the two new tools under the same be
 2. A relayed call carries the verified launch identity on its `mcp-call` frame, and the local relay resolves the calling harness from that identity, not from a caller-supplied label.
 3. Both ends validate the call: the far side uses its tool definition, and the local side rechecks arguments and identity before execution. A shared bearer cannot reach a file tool on either endpoint.
 4. Replay of an in-flight call still attaches to the existing execution and never starts a second panel or tab; a settled call replays its stored result.
-5. The remote protocol version becomes 51 and a version-50 peer is refused at the handshake, so the added frame fields cannot be dropped by a mixed deployment.
+5. The remote protocol version becomes 52, after version 51 added launch identity and file-tool kind to `mcp-call` and version 52 added the harness's scoped MCP credential on the spawn frame and process state; a version-51 peer is refused at the handshake, so neither added field can be dropped by a mixed deployment.
 
 ## Design decisions
 
@@ -22,7 +22,7 @@ Make the remote endpoint advertise and relay the two new tools under the same be
 - Keep the correlation id, `mcp-result`, `mcp-cancel`, grace window and `reconcile` logic in `src/remote/mcp-relay.ts:23` unchanged. Put the new identity resolution in a sibling module so the relay stays under the file-size limit.
 - Carry identity from `createFarSideExecutor` at `src/remote/serve-mcp-executor.ts:9` into `FarSideMcp.relay` at `src/remote/serve-mcp.ts:154`, using the per-launch scoped token map from `expose-the-existing-open-and-edit-commands-over-mcp-8-remote-per-launch-bearers.md` to find the launch that made the call. This replaces the no-file-handler placeholder from `expose-the-existing-open-and-edit-commands-over-mcp-11-register-tools-and-local-execution.md` with a real relaying handler; `createToolDispatch` then answers `open` and `edit` through the same lookup as the local endpoint.
 - Pass the identity into the local executor through the same context seam used locally in `expose-the-existing-open-and-edit-commands-over-mcp-11-register-tools-and-local-execution.md`; do not add a second identity field to `ToolResult`.
-- Bump `REMOTE_PROTOCOL_VERSION` at `src/remote/protocol.ts:287` from 50 to 51. The existing check at line 380 already refuses a mismatch, so no new handshake path is needed. Update the protocol-version note in `product/specs/remote-server.md` in the specs subplan.
+- Bump `REMOTE_PROTOCOL_VERSION` at `src/remote/protocol.ts:293` from 50 to 51 for launch identity and file-tool kind on `mcp-call`, then to 52 for the harness's scoped MCP credential on the spawn frame and process state. The existing check at line 386 already refuses a version-51 peer, so no new handshake path is needed. Update the protocol-version note in `product/specs/remote-server.md` in the specs subplan.
 
 ## Preserved behavior
 
@@ -70,4 +70,4 @@ Make the remote endpoint advertise and relay the two new tools under the same be
 
 ## Verification
 
-Run `$janissary/scripts/run.mjs check-diff`. In a scratch project connect a remote harness on protocol 51 and call `open` with its scoped bearer: the call reaches the local side with that launch's identity. Re-send the same call id while it is in flight and confirm no second tab or panel. Connect a peer still on version 50 and confirm the handshake refuses it with the existing version-mismatch message.
+Run `$janissary/scripts/run.mjs check-diff`. In a scratch project connect a remote harness on protocol 52 and call `open` with its scoped bearer: the call reaches the local side with that launch's identity. Re-send the same call id while it is in flight and confirm no second tab or panel. Connect a peer still on version 51 and confirm the handshake refuses it with the existing version-mismatch message.
