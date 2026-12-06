@@ -4,8 +4,6 @@
 
 ## development
 
-* task-picker (6/10) — Of 101 counted facts, 53 are correct, 47 missing, and 1 wrong: the picker core in `documentation/user-documentation/command-bar/tasks.md` is thorough, but shipped tasks it launches are documented only as choosing summaries, with `create-a-feature-map`, standalone `research-a-feature`, and the safeguards of `remove-an-existing-feature` and `find-bugs` absent. Missing blocked contracts include `Status: blocked` with `Reason: explicit pull request number, #number, or PR URL required`, the `fix-build` reason and `complete; no failure on master` outcome, and preservation negative-assertion-plus-named-test requirements. The wrong statement in `documentation/user-documentation/workflows/pull-request-review.md` says an over-target subplan split is blocked until divided again, contradicting the no-resplit rule in `ai/tasks/planning/decompose-plan.md`, and the stale `auto-build-a-feature` spec section should be fixed in `product/specs/task-picker.md` rather than documented. Destination is mainly `documentation/user-documentation/command-bar/tasks.md`.
-
 * transcript (4/10) — Of 39 facts, 35 are correct, 4 missing, and 0 wrong: add the one-line-per-tick wheel step beside the scrolling keys in `documentation/user-documentation/getting-started/keyboard.md`, and verify before documenting the prompt-bar scrollbar and terminal-move pair from `product/specs/transcript.md`, since source searches found no current implementation of the prompt-bar scrollbar or exact `open in terminal` and `(ran in terminal)` strings. If current, document the scrollbar in the keyboard guide and the terminal-move action and end state in `documentation/user-documentation/command-bar/shell.md` with a tabs cross-reference; all other scrolling, follow, link, and ANSI behavior is already correct.
 
 * video-tab (5/10) — Of 42 facts, 33 are correct, 8 missing, and 1 wrong: `help/video.md` says a snapshot destination is a `.png` or `.jpg`, whereas `src/plugins/video/snapshot.ts` also accepts `.jpeg` as `documentation/user-documentation/tab-types/video-player.md` correctly states. Add to `documentation/user-documentation/tab-types/video-player.md` the specific non-remote snapshot refusal lines with nothing written, outcome lines for saved, no-frame, and ffmpeg-not-installed cases, other failures showing ffmpeg first complaint, failed snapshots never disabling the plugin, lowest-unused capture numbering with reuse after delete, silent autoplay refusal with nothing muted, and right-aligned × placement. Ground truth is `product/specs/video-tab.md`.
@@ -24,6 +22,7 @@
 
 ## resolved
 
+* task-picker — documented in documentation/user-documentation/command-bar/tasks.md, documentation/user-documentation/workflows/pull-request-review.md (removed 2026-12-06)
 * tabs — documented in documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 * tab-plugins — documented in documentation/user-documentation/command-bar/plugins.md, documentation/user-documentation/getting-started/keyboard.md, help/keys.md (removed 2026-12-06)
 * tab-navigator — documented in documentation/user-documentation/command-bar/tab-navigator.md (removed 2026-12-06)
