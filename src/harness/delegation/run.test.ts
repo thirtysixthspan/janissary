@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { HARNESS_NAMES } from '../index.js';
+import { admitLaunch, MAX_LAUNCH_TIMEOUT_MS, type LaunchRequest } from './admission.js';
 import {
   NON_TERMINAL_RUN_STATUSES,
   RUN_STATUSES,
@@ -6,6 +8,7 @@ import {
   type RunRecord,
 } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
+import { RunService, type RunServiceOptions } from './run-service.js';
 import {
   attachRunChild,
   settleRun,
@@ -252,6 +255,164 @@ describe('run records and settlement', () => {
     expect(() => registry.publish({ runId: 'run-1', caller, now: now() })).toThrow('Run run-1 is already published.');
   });
 
+});
+
+function idSequence(): () => string {
+  let next = 0;
+  return () => `run-${++next}`;
+}
+
+function launchService(overrides: RunServiceOptions = {}): {
+  service: RunService;
+  workspaceRequests: RunRecord[];
+} {
+  const workspaceRequests: RunRecord[] = [];
+  const service = new RunService({
+    now: clock(),
+    newRunId: idSequence(),
+    startRun: (record) => { workspaceRequests.push(record); },
+    ...overrides,
+  });
+  return { service, workspaceRequests };
+}
+
+describe('launch admission', () => {
+  it('admits a command with no context and omits every absent optional field', () => {
+    const admitted = admitLaunch({ harness: 'claude', command: 'fix it' });
+    expect(admitted).toEqual({ launch: { harness: 'claude', command: 'fix it' } });
+    if (!('launch' in admitted)) throw new Error('Expected an admitted launch.');
+    expect(Object.keys(admitted.launch)).toEqual(['harness', 'command']);
+  });
+
+  it('admits a blank context and keeps a multiline context verbatim', () => {
+    expect(admitLaunch({ harness: 'codex', command: 'go', context: '' }))
+      .toEqual({ launch: { harness: 'codex', command: 'go', context: '' } });
+    const multiline = '  first line\n\nsecond\tline  \n';
+    const admitted = admitLaunch({ harness: 'codex', command: 'go', context: multiline });
+    if (!('launch' in admitted)) throw new Error('Expected an admitted launch.');
+    expect(admitted.launch.context).toBe(multiline);
+  });
+
+  it('accepts every catalog harness and refuses an unknown one', () => {
+    for (const harness of HARNESS_NAMES) {
+      expect(admitLaunch({ harness, command: 'go' })).toHaveProperty('launch');
+    }
+    for (const harness of ['Claude', 'other', '']) {
+      expect(admitLaunch({ harness, command: 'go' }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('refuses a blank or missing command', () => {
+    for (const command of ['', '   \n\t ']) {
+      expect(admitLaunch({ harness: 'claude', command }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+    expect(admitLaunch({ harness: 'claude' } as LaunchRequest))
+      .toMatchObject({ refusal: { error: 'invalid_request' } });
+  });
+
+  it('checks a supplied memory id with the memory store pattern', () => {
+    const memoryId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+    expect(admitLaunch({ harness: 'claude', command: 'go', memoryId })).toHaveProperty('launch');
+    const malformed = ['not-a-uuid', memoryId.toUpperCase(), '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a4'];
+    for (const bad of malformed) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', memoryId: bad }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('admits a whole timeout up to 24 hours and refuses anything outside it', () => {
+    for (const timeoutMs of [0, 1, MAX_LAUNCH_TIMEOUT_MS]) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', timeoutMs })).toHaveProperty('launch');
+    }
+    const outside = [-1, 1.5, MAX_LAUNCH_TIMEOUT_MS + 1, NaN, Infinity];
+    for (const timeoutMs of outside) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', timeoutMs }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+});
+
+describe('run service launch and retries', () => {
+  it('returns the receipt before starting the run', async () => {
+    const { service, workspaceRequests } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    expect(workspaceRequests).toHaveLength(0);
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    expect(outcome.receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    expect(service.get('run-1')?.status).toBe('provisioning');
+    await Promise.resolve();
+    expect(workspaceRequests.map((record) => record.runId)).toEqual(['run-1']);
+  });
+
+  it('refuses an invalid launch before a record exists or a workspace request is made', async () => {
+    const { service, workspaceRequests } = launchService();
+    const invalid: LaunchRequest[] = [
+      { harness: 'unknown', command: 'go' },
+      { harness: 'claude', command: '' },
+      { harness: 'claude', command: 'go', memoryId: 'nope' },
+      { harness: 'claude', command: 'go', timeoutMs: MAX_LAUNCH_TIMEOUT_MS + 1 },
+    ];
+    for (const request of invalid) {
+      expect(service.launch(caller, request)).toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+  });
+
+  it('starts a distinct run for each launch without a request key', () => {
+    const { service } = launchService();
+    const first = service.launch(caller, { harness: 'claude', command: 'go' });
+    const second = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    expect(first.receipt.runId).not.toBe(second.receipt.runId);
+    expect(service.list(caller).runs.map((run) => run.runId))
+      .toEqual([first.receipt.runId, second.receipt.runId]);
+  });
+
+  it('returns the original receipt for a matching retry and publishes no second record', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', context: 'why', requestId: 'req-1' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    transitionRun(service.get(first.receipt.runId)!, { status: 'running', now: 'later' });
+    expect(service.launch(caller, { ...request })).toEqual(first);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('refuses a retry whose arguments changed for the same session and request key', () => {
+    const { service } = launchService();
+    service.launch(caller, { harness: 'claude', command: 'one', requestId: 'req-1' });
+    expect(service.launch(caller, { harness: 'claude', command: 'two', requestId: 'req-1' }))
+      .toMatchObject({ refusal: { error: 'request_conflict' } });
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('starts a distinct run for the same request key in a different caller session', () => {
+    const { service } = launchService();
+    const first = service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' });
+    const other = { label: caller.label, incarnation: 'caller-two' };
+    const second = service.launch(other, { harness: 'claude', command: 'go', requestId: 'req-1' });
+    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    expect(second.receipt.runId).not.toBe(first.receipt.runId);
+    expect(service.list(caller).runs).toHaveLength(1);
+    expect(service.list(other).runs).toHaveLength(1);
+  });
+
+  it('discards a run record together with its retry entry when the caller session ends', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-1' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    service.discardCallerSession(caller);
+    expect(service.get(first.receipt.runId)).toBeUndefined();
+    const again = service.launch(caller, request);
+    if (!('receipt' in again)) throw new Error('Expected a receipt.');
+    expect(again.receipt.runId).not.toBe(first.receipt.runId);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
 });
 
 // Never called: both assignments must stay type errors, and @ts-expect-error pins that.

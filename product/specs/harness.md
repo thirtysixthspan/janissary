@@ -457,6 +457,12 @@ A harness launched on this machine with MCP config also gets `JANISSARY_MEMORY`,
 
 A delegated run gets one record when it is published, and that record's identity is fixed for its lifetime: its run ID never changes, and the caller incarnation that launched it stays its owner. Every status, result, list entry, and `harness://runs/<runId>` link for the run therefore names the same run and is visible only to that owner. Settlement changes the run's status, reason, timestamps, progress, clarification, answer, and child identity, never its run ID or owner. Closing the child tab retires the child identity but keeps the record readable; ending or replacing the owner's session discards it, and a later tab that reuses the owner's label never sees it. Every run status is either non-terminal or terminal: `provisioning`, `running`, `waiting_for_input`, and `waiting_for_usage_limit` are non-terminal, while `completed`, `failed`, `cancelled`, and `timed_out` are terminal.
 
+### Delegated launch admission and retries
+
+A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds no greater than 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace.
+
+A launch without a request ID always starts a new run. When a request ID is supplied, the retry key is the caller's live session plus that ID. A retry with the same arguments returns the original receipt (the run ID and its initial status) and starts nothing new, while a retry with different arguments under the same key is refused with `request_conflict`. A tab that reuses a caller's label in a new session starts with no retry entries, and ending the caller session discards its runs and retry entries together.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and

@@ -56,6 +56,8 @@ None found. This subplan adds new modules and changes no existing behavior.
 
 4. Extend `src/harness/delegation/run.test.ts` with the admission and retry cases below, using the fake child from subplan `harness-delegation-1-run-record-settlement.md`.
 
+5. Update `product/specs/harness.md` beside the delegated run records section with the admission and retry behavior: a launch is validated before a record exists, and a repeated request key returns the first receipt or is refused as a conflict. This is the functional spec for the behavior delivered here; the broader delegation surface stays with subplan `harness-delegation-24-specs-instructions.md`.
+
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
 ## Tests
