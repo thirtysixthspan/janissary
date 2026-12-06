@@ -34,6 +34,9 @@ export interface SpawnTabOptions {
   // The `--no-memory` opt-out from the parser. On an attach that adopts a recorded process
   // (`resumePtyId` set), it is instead the far harness's recorded memory flag, taken as is.
   memory?: boolean;
+  // Set for a delegated child whose caller supplied a memory store id: the MCP launch carries
+  // exactly this id instead of minting one. Absent for an ordinary launch.
+  memoryId?: string;
   model?: string;
   effort?: string;
   // Set only for a workspace clone still in flight: the PTY spawn waits on it.

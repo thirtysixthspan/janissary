@@ -143,7 +143,7 @@ export class HarnessManager extends HarnessTabSpawn {
     background?: BackgroundLaunch,
   ): string | undefined {
     const {
-      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, label: label_, model, effort, prompt, remote,
+      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, label: label_, model, effort, prompt, remote,
     } = launch;
     const creator = retry?.creator ?? (invocation === undefined
       ? this.managers.tab.cur()
@@ -187,7 +187,7 @@ export class HarnessManager extends HarnessTabSpawn {
     if (background !== undefined) this.backgroundLaunches.set(label, background);
     this.spawnTab({
       name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
-      dotColor, autoApprove, autoResume, browser, mcp, memory, model, effort, ready, workspaceCancel, remote,
+      dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, ready, workspaceCancel, remote,
       ...(nameRetry && { nameRetry }),
       ...(background !== undefined && { background }),
     });

@@ -43,7 +43,7 @@ function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined)
   const memory = memoryOn(enabled, options.memory);
   if (!enabled || launch === undefined) return { enabled, memory, launch };
   const scoped: McpLaunch = { ...launch };
-  if (memory && options.remote === undefined) scoped.memory = randomUUID();
+  if (memory && options.remote === undefined) scoped.memory = options.memoryId ?? randomUUID();
   scoped.scope = makeToken();
   return { enabled, memory, launch: scoped };
 }

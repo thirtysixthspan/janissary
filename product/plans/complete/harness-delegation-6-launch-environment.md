@@ -44,10 +44,11 @@ A delegated child runs on its caller's host and shares that host's memory store.
 
 ## Implementation steps
 
-1. Extend the delegated launch options from subplan `harness-delegation-5-local-launch.md` with the supplied `memoryId` and a minting step that runs on the caller's host before the spawn options are built.
-2. Pass the value into the launch decision so `McpLaunch.memory` carries it, and leave the existing scoped-bearer minting unchanged.
+1. Extend the delegated launch options in `src/harness/delegation/local-launch.ts` from subplan `harness-delegation-5-local-launch.md` with the supplied `memoryId`, and carry it on `HarnessLaunch` in `src/harness/command-parse.ts` beside the fixed MCP and memory flags. Both files are needed because `LocalLaunchOptions` is the delegated launch's input record and `HarnessLaunch` is the named record `openDelegated` accepts; the ordinary parser never sets a `memoryId`.
+2. Pass the value into the launch decision so `McpLaunch.memory` carries it. Add the optional `memoryId` to `SpawnTabOptions` in `src/harness/spawn-options.ts`, thread it from the launch through `HarnessManager.open` in `src/harness/manager.ts`, and in `launchDecision` in `src/harness/tab-spawn.ts` use it instead of minting, minting a fresh lowercase UUID with `randomUUID()` only when none is supplied. Those three files are the existing launch path between the delegated options and the MCP decision. Leave the existing scoped-bearer minting unchanged.
 3. Keep the tab's `memoryStoreId`/`memoryReady` writes on the existing path, and confirm the client projection still carries no ID.
 4. Extend `src/harness/tab-spawn.test.ts` with a delegated case that asserts the exact supplied UUID appears in the child's environment and that a distinct fresh UUID appears when none is supplied. The preserved tests above stay unchanged.
+5. Update `product/specs/harness.md` §Delegated child launch with the memory ID handoff: the supplied or freshly minted id reaches the child only through the MCP launch environment, and the tab keeps it server-side. The build workflow requires every feature to be reflected in the functional specs, and that section already owns the delegated child's launch environment.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

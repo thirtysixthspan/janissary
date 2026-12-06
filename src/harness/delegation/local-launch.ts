@@ -11,10 +11,13 @@ export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
 export const CHILD_EXITED_REASON = 'Child harness exited.';
 
 // What the local launch needs from the admitted request. Later subplans extend it with the
-// explicit memory ID, the model and effort selection, and the first prompt.
+// model and effort selection and the first prompt.
 export type LocalLaunchOptions = Readonly<{
   harness: string;
   label?: string;
+  // The caller's memory store id. It reaches the child only through the MCP launch environment,
+  // and an omitted one is minted on this host by the launch decision.
+  memoryId?: string;
 }>;
 
 // The delegated child's fixed launch environment: a fresh networked workspace with the E2E
@@ -31,6 +34,7 @@ function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
     mcp: true,
     memory: true,
     ...(options.label !== undefined && { label: options.label }),
+    ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
   };
 }
 

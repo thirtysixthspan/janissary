@@ -645,6 +645,35 @@ describe('memoryOn', () => {
 });
 
 describe('HarnessTabSpawn background launch', () => {
+  const SUPPLIED_MEMORY_ID = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+  const viewContext: BuildTabViewContext = {
+    busy: false, cwd: '/project', acp: undefined, connections: [], schedule: [], commandQueue: [],
+    shorten: (value) => value,
+  };
+
+  function backgroundManagers(): { managers: Managers; tabs: Tab[] } {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    return { managers, tabs };
+  }
+
+  function openBackground(managers: Managers, options: { memoryId?: string } = {}): void {
+    const error = new HarnessManager(managers).openDelegated(
+      {
+        name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
+        browser: true, mcp: true, memory: true,
+        ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
+      },
+      {
+        runId: 'run-1', invocationId: 'run-1',
+        caller: { label: 'janus', cwd: '/project', context: [] },
+        signal: new AbortController().signal,
+      },
+      { report: () => {} },
+    );
+    expect(error).toBeUndefined();
+  }
+
   it('reports the tab and PTY without focusing it, keeping every delegated flag on', () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);
@@ -670,6 +699,45 @@ describe('HarnessTabSpawn background launch', () => {
     ]);
     expect(tabs.at(-1)).toMatchObject({
       browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
+    });
+  });
+
+  it('passes a delegated launch the supplied memory id and keeps it on the tab, off the view', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { memoryId: SUPPLIED_MEMORY_ID });
+
+    expect(mocks.spawnEnvCalls.at(-1)?.mcp?.memory).toBe(SUPPLIED_MEMORY_ID);
+    expect((spawnArgs(managers)[6] as Record<string, string>).JANISSARY_MEMORY).toBe(SUPPLIED_MEMORY_ID);
+    const tab = tabs.at(-1)!;
+    expect(tab).toMatchObject({ memory: true, memoryStoreId: SUPPLIED_MEMORY_ID, memoryReady: false });
+    const view = buildTabView(tab, viewContext);
+    expect(view).not.toHaveProperty('memoryStoreId');
+    expect(view).not.toHaveProperty('memoryReady');
+  });
+
+  it('mints a distinct fresh memory id for each delegated launch that supplies none', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers);
+    openBackground(managers);
+
+    const ids = mocks.spawnEnvCalls.map((call) => call.mcp?.memory);
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(isMemoryStoreId(id ?? '')).toBe(true);
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(tabs.slice(1).map((tab) => tab.memoryStoreId)).toEqual(ids);
+  });
+
+  it('carries the three MCP variables together with the delegated memory id', () => {
+    const { managers } = backgroundManagers();
+    openBackground(managers);
+
+    const passed = mocks.spawnEnvCalls.at(-1)?.mcp;
+    expect(passed?.memory).toBeDefined();
+    expect(spawnArgs(managers)[6]).toMatchObject({
+      JANISSARY_TAB: 'claude',
+      JANISSARY_MCP_URL: MCP.url,
+      JANISSARY_MCP_TOKEN: passed?.scope,
+      JANISSARY_MEMORY: passed?.memory,
     });
   });
 });
