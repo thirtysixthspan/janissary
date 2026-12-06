@@ -6,14 +6,13 @@
 
 * transcript (4/10) — Of 39 facts, 35 are correct, 4 missing, and 0 wrong: add the one-line-per-tick wheel step beside the scrolling keys in `documentation/user-documentation/getting-started/keyboard.md`, and verify before documenting the prompt-bar scrollbar and terminal-move pair from `product/specs/transcript.md`, since source searches found no current implementation of the prompt-bar scrollbar or exact `open in terminal` and `(ran in terminal)` strings. If current, document the scrollbar in the keyboard guide and the terminal-move action and end state in `documentation/user-documentation/command-bar/shell.md` with a tabs cross-reference; all other scrolling, follow, link, and ANSI behavior is already correct.
 
-* workspaced-agent (5/10) — Of 56 facts, 48 are correct, 7 missing, and 1 wrong count wording: `documentation/user-documentation/advanced-agents/tokens.md` says “The two harness tokens say nothing either way” although the four harness credentials are `claude-token`, `opencode-token`, `kilo-token`, and `gemini-token` per `src/project/tokens.ts`. Missing are the Claude-trust failure asymmetry, the `!gh auth git-credential` helper reset with `GH_CONFIG_DIR` redirect, the exact Codex include list preserving `janissary`, `root`, and `workspace`, the denied `~/.claude/.credentials.json` carve-in, staging-clone race protections, tracked retention after borrowed-removal failure, and leftover names freed at once while contents delete in the background. Add these to `documentation/user-documentation/advanced-agents/workspaced-agent.md` and fix the token count in `documentation/user-documentation/advanced-agents/tokens.md`, ground truth in `product/specs/workspaced-agent.md`.
-
 ## deferred
 
 ## declined
 
 ## resolved
 
+* workspaced-agent — documented in documentation/user-documentation/advanced-agents/workspaced-agent.md, documentation/user-documentation/advanced-agents/tokens.md (removed 2026-12-06)
 * websocket-rpc — documented in documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/getting-started/sleep-and-resume.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 * web-search — documented in documentation/user-documentation/advanced-agents/mcp-server.md, help/web.md (removed 2026-12-06)
 * web-fetch — documented in documentation/user-documentation/advanced-agents/mcp-server.md, documentation/user-documentation/advanced-agents/acp-agent.md, help/web.md (removed 2026-12-06)

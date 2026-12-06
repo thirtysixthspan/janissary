@@ -120,4 +120,4 @@ Forwarding is what makes a remote work at all for a harness. A Linux host has no
 
 Both machines need a Janissary recent enough to forward the tokens. A launch against an older install stops with a message naming both protocol versions instead of opening a tab that runs but can't push or can't sign in. Update both ends together.
 
-Only the GitHub token reports back. When a remote tab opens, a line about the token means the forwarded one isn't what's in use. Silence means yours is. The two harness tokens say nothing either way, because a harness with no credential tells you so in its own output as soon as it starts.
+Only the GitHub token reports back. When a remote tab opens, a line about the token means the forwarded one isn't what's in use. Silence means yours is. The four harness tokens say nothing either way, because a harness with no credential tells you so in its own output as soon as it starts.
