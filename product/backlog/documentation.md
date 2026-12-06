@@ -4,8 +4,6 @@
 
 ## development
 
-* tab-completion (4/10) — Of 70 facts, 58 are correct, 12 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/tab-completion.md` the `files` trailing-root completion, the shared read root for `file glob`, `grep`, `list`, `ls`, `stat`, `exists`, `head`, and `tail`, no candidates under other `file` and `web` subcommands, `file grep` committed-value consumption, and saved-host token eligibility, leading-hyphen, real-`on` clause, text-after-cursor, shared-prefix, and trailing-space rules. Mirror the key summary in `help/keys.md`, ground truth in `product/specs/tab-completion.md` and `src/completion/`.
-
 * tab-navigator (3/10) — Of 24 facts, 23 are correct, 1 missing, and 0 wrong in the docs: add to the Opening section of `documentation/user-documentation/command-bar/tab-navigator.md` the guarantee that the navigator overlays whichever tab was focused when it opened, never a different unrelated tab. No change is needed in `help/nav.md` for `nav` syntax, and the spec clause that a renamed tab underlying label is not searched is stale against `web/src/pickers/tab-nav-match.ts`, which searches both label and alias as the docs correctly state.
 
 * tab-plugins (5/10) — Of 13 user-visible groups, 10 are correct, 2 missing only a subfact, and 1 wrong: `documentation/user-documentation/command-bar/plugins.md` sample `shell 1.0.0 api=3 state=declared` and restart-to-declared claim are wrong because startup activates `shell` for the launch `janus` tab in `src/launch-shell.ts` before a user can run `plugins`. Add that the shell command bar submits on `Ctrl+Enter` in `documentation/user-documentation/getting-started/keyboard.md` and `help/keys.md`, and document schedules pause and resume icons with labels `Pause schedule <name>` and `Resume schedule <name>` and paused `paused` next run in `documentation/user-documentation/automation/scheduling.md` and `help/schedules.md`. Ground truth is `product/specs/tab-plugins.md`; plugin-author API contracts remain internal.
@@ -32,6 +30,7 @@
 
 ## resolved
 
+* tab-completion — documented in documentation/user-documentation/command-bar/tab-completion.md, help/keys.md (removed 2026-12-06)
 * subagent — documented in help/subagent.md (removed 2026-12-06)
 * state-directory — documented in documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/startup.md, help/memory.md, help/hosts.md (removed 2026-12-06)
 * ssh-tab — documented in documentation/user-documentation/advanced-agents/harness.md, help/ssh.md (removed 2026-12-06)
