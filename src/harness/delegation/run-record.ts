@@ -19,11 +19,21 @@ export type RunChild = Readonly<{ label: string; processId: string }>;
 
 export type RunClarification = Readonly<{ questionId: string; question: string }>;
 
-// One owner-local record per child run. Every field stays JSON-compatible so the same shape can
-// cross the remote channel: no functions, class instances, or undefined-only markers.
+// The in-flight workspace request for a run: cancelling aborts the clone, releasing hands back a
+// clone that became ready after the run settled. The launch path supplies both from the workspace
+// manager it owns.
+export type RunWorkspaceRequest = {
+  cancel: () => void;
+  release: () => void | Promise<void>;
+};
+
+// One owner-local record per child run. The status fields stay JSON-compatible so the projection
+// can cross the remote channel; the runtime handles at the end stay on the host that owns the run
+// and are never projected.
 export type RunRecord = {
   readonly runId: string;
   readonly caller: RunCaller;
+  callerRunId?: string;
   childLabel?: string;
   childProcessId?: string;
   status: RunStatus;
@@ -34,12 +44,16 @@ export type RunRecord = {
   pendingClarification?: RunClarification;
   answer?: string;
   terminalStatus?: TerminalRunStatus;
+  readonly abortController: AbortController;
+  workspaceRequest?: RunWorkspaceRequest;
+  stopChild?: () => void | Promise<void>;
 };
 
 export type RunRecordInit = Readonly<{
   runId: string;
   caller: RunCaller;
   now: string;
+  callerRunId?: string;
   childLabel?: string;
   childProcessId?: string;
 }>;
@@ -50,6 +64,8 @@ export function createRunRecord(init: RunRecordInit): RunRecord {
     caller: { ...init.caller },
     status: 'provisioning',
     updatedAt: init.now,
+    abortController: new AbortController(),
+    ...(init.callerRunId !== undefined && { callerRunId: init.callerRunId }),
     ...(init.childLabel !== undefined && { childLabel: init.childLabel }),
     ...(init.childProcessId !== undefined && { childProcessId: init.childProcessId }),
   };

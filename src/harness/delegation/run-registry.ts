@@ -26,6 +26,20 @@ export class RunRegistry {
     return projectRunList(this.owned(caller));
   }
 
+  ownedRecords(caller: RunCaller): RunRecord[] {
+    return [...this.owned(caller)];
+  }
+
+  // The records whose direct caller is this run. Following these links recursively reaches every
+  // descendant without storing a full ancestor list on any record.
+  directChildren(runId: string): RunRecord[] {
+    return [...this.runs.values()].filter((record) => record.callerRunId === runId);
+  }
+
+  all(): RunRecord[] {
+    return [...this.runs.values()];
+  }
+
   // Ending or replacing the caller session discards every record it owns. A later tab that reuses
   // the caller's label has a new incarnation, so it can never see these records again.
   discardCallerSession(caller: RunCaller): number {
@@ -46,6 +60,15 @@ export class RunRegistry {
     delete record.childLabel;
     delete record.childProcessId;
     return record;
+  }
+
+  // Server shutdown drops every record after its owner has cancelled it. The returned records are
+  // the ones that were still held, so a shutdown path can finish any teardown the cancellation left
+  // behind.
+  dispose(): RunRecord[] {
+    const records = this.all();
+    this.runs.clear();
+    return records;
   }
 
   private *owned(caller: RunCaller): Iterable<RunRecord> {

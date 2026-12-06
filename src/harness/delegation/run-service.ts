@@ -6,7 +6,13 @@ import {
   type LaunchReceipt,
   type LaunchRequest,
 } from './admission.js';
-import type { RunCaller, RunRecord } from './run-record.js';
+import {
+  CALLER_SESSION_ENDED_REASON,
+  RunLifecycle,
+  SERVER_SHUTDOWN_REASON,
+  type ProvisioningHooks,
+} from './run-lifecycle.js';
+import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
 import type { RunList } from './run-status.js';
@@ -17,6 +23,10 @@ export type RunServiceOptions = Readonly<{
   startRun?: (record: RunRecord) => void;
 }>;
 
+// A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
+// the run record only needs to keep the link.
+export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
+
 function systemClock(): string {
   return new Date().toISOString();
 }
@@ -26,6 +36,7 @@ function systemClock(): string {
 export class RunService {
   private readonly runs = new RunRegistry();
   private readonly retries = new RunRetryIndex();
+  private readonly lifecycle: RunLifecycle;
   private readonly now: () => string;
   private readonly newRunId: () => string;
   private readonly startRun: ((record: RunRecord) => void) | undefined;
@@ -34,12 +45,13 @@ export class RunService {
     this.now = options.now ?? systemClock;
     this.newRunId = options.newRunId ?? randomUUID;
     this.startRun = options.startRun;
+    this.lifecycle = new RunLifecycle(this.runs, { now: this.now });
   }
 
   // The launch boundary: admit, dedupe, publish the record, remember the retry entry, and return
   // the receipt. The child start is queued so no workspace, tab, or PTY call can run before the
   // caller has the receipt.
-  launch(caller: RunCaller, request: LaunchRequest): LaunchOutcome {
+  launch(caller: RunCaller, request: LaunchRequest, options: RunLaunchOptions = {}): LaunchOutcome {
     const admission = admitLaunch(request);
     if ('refusal' in admission) return admission;
     const { launch } = admission;
@@ -51,7 +63,12 @@ export class RunService {
         return { receipt: existing.receipt };
       }
     }
-    const record = this.runs.publish({ runId: this.newRunId(), caller, now: this.now() });
+    const record = this.runs.publish({
+      runId: this.newRunId(),
+      caller,
+      now: this.now(),
+      ...(options.callerRunId !== undefined && { callerRunId: options.callerRunId }),
+    });
     const receipt: LaunchReceipt = { runId: record.runId, status: record.status };
     if (launch.requestId !== undefined) {
       this.retries.record(caller, launch.requestId, fingerprint, receipt);
@@ -71,10 +88,35 @@ export class RunService {
     return this.runs.list(caller);
   }
 
-  // Ending a caller session drops its retry entries and run records together, so no later launch
-  // can reach a run ID that no longer exists.
+  // Install the cancellation token before the workspace request and discard a workspace that
+  // becomes ready after settlement.
+  provision(record: RunRecord, hooks: ProvisioningHooks): Promise<RunStatus> {
+    return this.lifecycle.provision(record, hooks);
+  }
+
+  cancel(runId: string, reason?: string): RunStatus | undefined {
+    return this.lifecycle.cancelRun(runId, reason);
+  }
+
+  cancelCaller(caller: RunCaller, reason?: string): RunStatus[] {
+    return this.lifecycle.cancelCaller(caller, reason);
+  }
+
+  cancelDescendants(runId: string, reason?: string): RunStatus[] {
+    return this.lifecycle.cancelDescendants(runId, reason);
+  }
+
+  // Ending a caller session cancels every run it owns before dropping the retry entries and
+  // records together, so no later launch can reach a run ID that no longer exists.
   discardCallerSession(caller: RunCaller): void {
+    this.lifecycle.cancelCaller(caller, CALLER_SESSION_ENDED_REASON);
     this.retries.discardCallerSession(caller);
     this.runs.discardCallerSession(caller);
+  }
+
+  // Server shutdown: cancel every outstanding run through the same path, then drop the records.
+  dispose(): void {
+    this.lifecycle.cancelAll(SERVER_SHUTDOWN_REASON);
+    this.runs.dispose();
   }
 }

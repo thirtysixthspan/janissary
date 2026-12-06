@@ -1,0 +1,156 @@
+import { errorText } from '../../error-text.js';
+import type { RunCaller, RunRecord, RunStatus, RunWorkspaceRequest } from './run-record.js';
+import type { RunRegistry } from './run-registry.js';
+import { settleRun } from './run-settlement.js';
+
+export const RUN_CANCELLED_REASON = 'Caller cancelled.';
+export const CALLER_TAB_CLOSED_REASON = 'Caller tab closed.';
+export const CALLER_SESSION_ENDED_REASON = 'Caller session ended.';
+export const SERVER_SHUTDOWN_REASON = 'Server shutdown.';
+export const PARENT_RUN_ENDED_REASON = 'Caller run ended.';
+
+export type RunLifecycleOptions = Readonly<{
+  now: () => string;
+}>;
+
+export type WorkspaceRequest = RunWorkspaceRequest & Readonly<{ ready: Promise<void> }>;
+
+// The launch orchestration's side of provisioning: ask the workspace manager for a clone, then
+// create the child tab once the clone is ready. Both stay behind this boundary so the lifecycle
+// can be exercised with a fake workspace and a fake child.
+export type ProvisioningHooks = Readonly<{
+  requestWorkspace: (record: RunRecord) => WorkspaceRequest;
+  spawnChild: (record: RunRecord) => void | Promise<void>;
+}>;
+
+async function releaseWorkspace(workspace: RunWorkspaceRequest): Promise<void> {
+  try {
+    await workspace.release();
+  } catch {
+    // The run is already settled; a failed release cannot change its outcome.
+  }
+}
+
+// The cancellation lifecycle for delegated runs. Every source aborts the record's own token and
+// settles through the one settlement path; the child is stopped through the handle the launch
+// orchestration registered on the record, which is the existing tab close or remote disposal path.
+export class RunLifecycle {
+  constructor(
+    private readonly runs: RunRegistry,
+    private readonly options: RunLifecycleOptions,
+  ) {}
+
+  // Returns the record's status after the attempt, or undefined for an unknown run. A repeated
+  // cancel finds the latched terminal status and returns it without touching the result.
+  cancelRun(runId: string, reason: string = RUN_CANCELLED_REASON): RunStatus | undefined {
+    const record = this.runs.get(runId);
+    if (record === undefined) return undefined;
+    const status = this.settleCancelled(record, reason);
+    this.cascade(runId, reason, new Set([runId]));
+    return status;
+  }
+
+  // The caller tab close path: cancel every run owned by this caller incarnation, then their
+  // descendants. Records stay readable because retention follows the caller session.
+  cancelCaller(caller: RunCaller, reason: string = CALLER_TAB_CLOSED_REASON): RunStatus[] {
+    const visited = new Set<string>();
+    return this.runs.ownedRecords(caller).map((record) => {
+      const status = this.settleCancelled(record, reason);
+      this.cascade(record.runId, reason, visited);
+      return status;
+    });
+  }
+
+  // Follow direct caller links rather than a stored tree, so a detached grandchild is reached
+  // through its own parent.
+  cancelDescendants(runId: string, reason: string = PARENT_RUN_ENDED_REASON): RunStatus[] {
+    const statuses: RunStatus[] = [];
+    this.cascade(runId, reason, new Set([runId]), statuses);
+    return statuses;
+  }
+
+  cancelAll(reason: string = SERVER_SHUTDOWN_REASON): RunStatus[] {
+    return this.runs.all().map((record) => this.settleCancelled(record, reason));
+  }
+
+  // The provisioning continuation: the token is already on the record when this is called, so it
+  // is installed before the workspace request. A workspace that becomes ready after settlement is
+  // released instead of spawning a child.
+  async provision(record: RunRecord, hooks: ProvisioningHooks): Promise<RunStatus> {
+    if (record.terminalStatus !== undefined) return record.status;
+    const workspace = this.requestWorkspace(record, hooks);
+    if (workspace === undefined) return record.status;
+    record.workspaceRequest = workspace;
+    try {
+      await workspace.ready;
+    } catch (error) {
+      if (record.workspaceRequest === workspace) record.workspaceRequest = undefined;
+      this.fail(record, error);
+      return record.status;
+    }
+    if (record.abortController.signal.aborted || record.terminalStatus !== undefined) {
+      if (record.workspaceRequest === workspace) record.workspaceRequest = undefined;
+      await releaseWorkspace(workspace);
+      return record.status;
+    }
+    record.workspaceRequest = undefined;
+    try {
+      await hooks.spawnChild(record);
+    } catch (error) {
+      this.fail(record, error);
+    }
+    return record.status;
+  }
+
+  private settleCancelled(record: RunRecord, reason: string): RunStatus {
+    if (record.terminalStatus !== undefined) return record.status;
+    record.abortController.abort();
+    const workspace = record.workspaceRequest;
+    record.workspaceRequest = undefined;
+    workspace?.cancel();
+    settleRun(record, { status: 'cancelled', reason, now: this.options.now() });
+    this.stopChild(record);
+    return record.status;
+  }
+
+  private cascade(
+    parentId: string,
+    reason: string,
+    visited: Set<string>,
+    statuses: RunStatus[] = [],
+  ): void {
+    for (const child of this.runs.directChildren(parentId)) {
+      if (visited.has(child.runId)) continue;
+      visited.add(child.runId);
+      statuses.push(this.settleCancelled(child, reason));
+      this.cascade(child.runId, reason, visited, statuses);
+    }
+  }
+
+  private requestWorkspace(record: RunRecord, hooks: ProvisioningHooks): WorkspaceRequest | undefined {
+    try {
+      return hooks.requestWorkspace(record);
+    } catch (error) {
+      this.fail(record, error);
+      return undefined;
+    }
+  }
+
+  private fail(record: RunRecord, error: unknown): void {
+    if (settleRun(record, { status: 'failed', reason: errorText(error), now: this.options.now() })) {
+      this.stopChild(record);
+    }
+  }
+
+  private stopChild(record: RunRecord): void {
+    const stop = record.stopChild;
+    record.stopChild = undefined;
+    if (stop === undefined) return;
+    try {
+      const result = stop();
+      if (result !== undefined) void result.catch(() => {});
+    } catch {
+      // The run is already settled; teardown failures cannot undo it.
+    }
+  }
+}

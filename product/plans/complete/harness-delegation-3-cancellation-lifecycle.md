@@ -49,13 +49,15 @@ A delegated run can be cancelled by its caller, by the caller's tab closing, by 
 
 1. Create `src/harness/delegation/run-lifecycle.ts` with the cancellation entry points: cancel one run, cancel every run owned by a caller incarnation, cancel every descendant of a run, and cancel all on shutdown. Each resolves to the record's status after the attempt.
 
-2. Extend the record from subplan `harness-delegation-1-run-record-settlement.md` with the abort controller, the direct caller run ID, and the cancellation handle for an in-flight workspace request. Keep the handle in the record so a settle after readiness can still release it.
+2. Extend the record in `src/harness/delegation/run-record.ts` from subplan `harness-delegation-1-run-record-settlement.md` with the abort controller, the direct caller run ID, and the cancellation handle for an in-flight workspace request. Keep the handle in the record so a settle after readiness can still release it. A per-record child-stop handle is part of the same runtime state: the launch path supplies it, and cancellation invokes it instead of opening a second teardown path.
 
 3. Install the cancellation token before the workspace request in the launch orchestration, and have the readiness continuation check the token and the terminal latch before creating the tab. A settled run releases the ready workspace through the ordinary workspace release path.
 
-4. Wire the three caller-side sources: the MCP `cancel` action (subplan `harness-delegation-8-harness-tool.md`), tab close through the harness manager's close path, and caller session end or server shutdown through the run registry's dispose. Reuse `closeTabResources` for local child tabs and `RemoteProcesses.finish` for remote ones.
+4. Wire the three caller-side sources: the MCP `cancel` action (subplan `harness-delegation-8-harness-tool.md`), tab close through the harness manager's close path, and caller session end or server shutdown through the run registry's dispose. Reuse `closeTabResources` for local child tabs and `RemoteProcesses.finish` for remote ones. The service-side entry points live in `src/harness/delegation/run-service.ts` (cancel one run, cancel by caller, cancel before session discard, shutdown dispose) and `src/harness/delegation/run-registry.ts` (owned-record, direct-child, and dispose lookups); the MCP action, harness-manager close, and remote process disposal wiring stay with the subplans that own those sources.
 
 5. Extend `src/harness/delegation/run.test.ts` with the cancellation cases below, using the fake child and a fake workspace that can be held pending or resolved late.
+
+6. Update `product/specs/harness.md` beside the delegated run sections with the cancellation behavior: cancelling stops a provisioning or paused run, caller tab close and session end cancel outstanding children, a closing parent cascades to its descendants, shutdown cancels everything, and a repeated cancel returns the existing terminal status unchanged.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

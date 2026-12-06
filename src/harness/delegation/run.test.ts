@@ -8,6 +8,7 @@ import {
   type RunRecord,
 } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
+import { RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
 import { RunService, type RunServiceOptions } from './run-service.js';
 import {
   attachRunChild,
@@ -434,6 +435,242 @@ describe('run service launch and retries', () => {
     if (!('receipt' in again)) throw new Error('Expected a receipt.');
     expect(again.receipt.runId).not.toBe(first.receipt.runId);
     expect(service.list(caller).runs).toHaveLength(1);
+  });
+});
+
+function fakeWorkspace(): {
+  handle: WorkspaceRequest;
+  state: { cancelled: number; released: number };
+  resolve: () => void;
+} {
+  const { promise: ready, resolve } = Promise.withResolvers<void>();
+  const state = { cancelled: 0, released: 0 };
+  return {
+    handle: {
+      ready,
+      cancel: () => { state.cancelled += 1; },
+      release: () => { state.released += 1; },
+    },
+    state,
+    resolve,
+  };
+}
+
+function lifecycleFixture(): { registry: RunRegistry; lifecycle: RunLifecycle } {
+  const registry = new RunRegistry();
+  return { registry, lifecycle: new RunLifecycle(registry, { now: clock() }) };
+}
+
+describe('run cancellation lifecycle', () => {
+  it('installs the token before the workspace request and cancels it without spawning the child', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    let tokenAtRequest: AbortSignal | undefined;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => {
+        tokenAtRequest = record.abortController.signal;
+        return workspace.handle;
+      },
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(tokenAtRequest).toBe(record.abortController.signal);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(record.status).toBe('cancelled');
+    expect(record.abortController.signal.aborted).toBe(true);
+    expect(workspace.state.cancelled).toBe(1);
+    workspace.resolve();
+    await provisioning;
+    expect(spawned).toBe(0);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(workspace.state.cancelled).toBe(1);
+  });
+
+  it('releases a workspace that becomes ready after cancellation and creates no tab', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: () => { spawned += 1; },
+    });
+    lifecycle.cancelRun('run-1');
+    workspace.resolve();
+    await provisioning;
+    expect(workspace.state.released).toBe(1);
+    expect(spawned).toBe(0);
+  });
+
+  it('spawns the child once the workspace is ready and stops it on a later cancel', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const stopped: string[] = [];
+    let spawned = 0;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: (run) => {
+        spawned += 1;
+        run.stopChild = () => { stopped.push(run.runId); };
+      },
+    });
+    workspace.resolve();
+    await provisioning;
+    expect(spawned).toBe(1);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual(['run-1']);
+  });
+
+  it('cancels a paused run and clears its pending resume', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    transitionRun(record, {
+      status: 'waiting_for_usage_limit',
+      reason: 'Usage limit reached.',
+      resumeAt: '2026-01-01T00:05:00.000Z',
+      now: '2026-01-01T00:01:00.000Z',
+    });
+    expect(record.resumeAt).toBe('2026-01-01T00:05:00.000Z');
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(record.status).toBe('cancelled');
+    expect(record.resumeAt).toBeUndefined();
+  });
+
+  it('closing the caller tab cancels its outstanding children, including a provisioning one', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const runningRecord = registry.publish({ runId: 'run-1', caller, now });
+    const provisioningRecord = registry.publish({ runId: 'run-2', caller, now });
+    const otherRecord = registry.publish({
+      runId: 'run-3',
+      caller: { label: 'other', incarnation: 'other-one' },
+      now,
+    });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    const provisioning = lifecycle.provision(provisioningRecord, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(lifecycle.cancelCaller(caller)).toEqual(['cancelled', 'cancelled']);
+    expect(runningRecord.status).toBe('cancelled');
+    expect(workspace.state.cancelled).toBe(1);
+    expect(otherRecord.status).toBe('provisioning');
+    workspace.resolve();
+    await provisioning;
+    expect(spawned).toBe(0);
+  });
+
+  it('ending the caller session cancels its runs before discarding them', () => {
+    const { service } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    const observed: string[] = [];
+    record.stopChild = () => {
+      observed.push(`${record.runId}:${record.status}:${service.get(record.runId) === record}`);
+    };
+    service.discardCallerSession(caller);
+    expect(observed).toEqual([`${record.runId}:cancelled:true`]);
+    expect(service.get(record.runId)).toBeUndefined();
+  });
+
+  it('server shutdown cancels every outstanding run', () => {
+    const { service } = launchService();
+    const first = service.launch(caller, { harness: 'claude', command: 'one' });
+    const second = service.launch(caller, { harness: 'claude', command: 'two' });
+    if (!('receipt' in first) || !('receipt' in second)) throw new Error('Expected receipts.');
+    const records = [service.get(first.receipt.runId)!, service.get(second.receipt.runId)!];
+    const stopped: string[] = [];
+    for (const record of records) record.stopChild = () => { stopped.push(record.runId); };
+    service.dispose();
+    expect(records.map((record) => record.status)).toEqual(['cancelled', 'cancelled']);
+    expect(stopped).toEqual(records.map((record) => record.runId));
+  });
+
+  it('closing a parent cancels its child and grandchild through direct caller links', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const parent = registry.publish({ runId: 'parent', caller, now });
+    const child = registry.publish({
+      runId: 'child',
+      caller: { label: 'child-tab', incarnation: 'child-one' },
+      callerRunId: 'parent',
+      now,
+    });
+    const grandchild = registry.publish({
+      runId: 'grandchild',
+      caller: { label: 'grandchild-tab', incarnation: 'grandchild-one' },
+      callerRunId: 'child',
+      now,
+    });
+    const detached = registry.publish({
+      runId: 'detached',
+      caller: { label: 'detached-tab', incarnation: 'detached-one' },
+      now,
+    });
+    const stopped: string[] = [];
+    for (const record of [child, grandchild]) record.stopChild = () => { stopped.push(record.runId); };
+    lifecycle.cancelRun('parent');
+    expect([parent.status, child.status, grandchild.status]).toEqual(['cancelled', 'cancelled', 'cancelled']);
+    expect(detached.status).toBe('provisioning');
+    expect(stopped).toEqual(['child', 'grandchild']);
+  });
+
+  it('keeps the direct caller link on nested launches and cancels the whole branch', () => {
+    const { service } = launchService();
+    const parent = service.launch(caller, { harness: 'claude', command: 'parent' });
+    if (!('receipt' in parent)) throw new Error('Expected a receipt.');
+    const childCaller = { label: 'child-tab', incarnation: 'child-one' };
+    const grandchildCaller = { label: 'grandchild-tab', incarnation: 'grandchild-one' };
+    const child = service.launch(
+      childCaller,
+      { harness: 'claude', command: 'child' },
+      { callerRunId: parent.receipt.runId },
+    );
+    if (!('receipt' in child)) throw new Error('Expected a receipt.');
+    const grandchild = service.launch(
+      grandchildCaller,
+      { harness: 'claude', command: 'grandchild' },
+      { callerRunId: child.receipt.runId },
+    );
+    if (!('receipt' in grandchild)) throw new Error('Expected a receipt.');
+    expect(service.get(child.receipt.runId)?.callerRunId).toBe(parent.receipt.runId);
+    expect(service.get(grandchild.receipt.runId)?.callerRunId).toBe(child.receipt.runId);
+    service.cancel(parent.receipt.runId);
+    for (const runId of [parent.receipt.runId, child.receipt.runId, grandchild.receipt.runId]) {
+      expect(service.get(runId)?.status).toBe('cancelled');
+    }
+  });
+
+  it('returns the existing terminal status on a repeated cancel and leaves the result unchanged', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    attachRunChild(record, child, '2026-01-01T00:00:01.000Z');
+    settleRun(record, {
+      status: 'completed',
+      answer: 'the answer',
+      now: '2026-01-01T00:00:02.000Z',
+      from: child,
+    });
+    expect(lifecycle.cancelRun('run-1')).toBe('completed');
+    expect(record.status).toBe('completed');
+    expect(record.answer).toBe('the answer');
+    expect(record.abortController.signal.aborted).toBe(false);
+  });
+
+  it('leaves a run live when its caller aborts an unrelated ACP prompt', () => {
+    const { service } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    const acpPrompt = new AbortController();
+    acpPrompt.abort();
+    expect(record.terminalStatus).toBeUndefined();
+    expect(record.status).toBe('provisioning');
+    expect(record.abortController.signal.aborted).toBe(false);
   });
 });
 

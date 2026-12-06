@@ -463,6 +463,14 @@ A delegated launch is checked before any run exists. The harness must be one the
 
 A launch without a request ID always starts a new run. When a request ID is supplied, the retry key is the caller's live session plus that ID. A retry with the same arguments returns the original receipt (the run ID and its initial status) and starts nothing new, while a retry with different arguments under the same key is refused with `request_conflict`. Each retry returns its own copy of the receipt, so changing a returned receipt never changes what a later retry returns. A tab that reuses a caller's label in a new session starts with no retry entries, and ending the caller session discards its runs and retry entries together.
 
+### Delegated run cancellation
+
+A caller can cancel a run it owns, and cancellation settles the run `cancelled` with a reason. A run still provisioning is cancelled too: its pending workspace clone stops, and a clone that finishes afterwards is released instead of opening a child tab. A run paused on a usage limit or waiting for input is cancelled the same way, and its pending resume or clarification is cleared. Cancelling stops the child through the same tab-close and remote-process disposal paths an ordinary close uses, so no child process outlives its run.
+
+Closing the caller's tab, ending the caller's session, or shutting down the server cancels every outstanding child of that caller, including ones that are provisioning or paused. Ending the caller's session then discards its run records and retry entries. Closing a parent run cascades to its descendants through each child's direct caller link, so a grandchild is cancelled through its own parent and the same ownership and lifetime rules hold at every depth.
+
+Cancellation is idempotent: cancelling an already settled run returns its existing terminal status and leaves its result unchanged. It is driven by the run's own cancellation, so aborting an unrelated prompt in the caller's harness leaves a delegated run live.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and
