@@ -24,7 +24,7 @@ import { MAX_RESULT_WAIT_MS } from '../harness/delegation/run-wait.js';
 
 export type ToolResult = { text: string; isError: boolean; structuredContent?: Record<string, unknown> };
 
-export type ToolIdentity = { sourceId: string };
+export type ToolIdentity = { sourceId: string; incarnation?: string };
 
 export type ToolExecutor = (
   name: string,

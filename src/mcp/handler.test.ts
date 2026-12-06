@@ -10,7 +10,6 @@ import { RunService } from '../harness/delegation/run-service.js';
 import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import {
   HARNESS_ACTIONS,
-  HARNESS_CALLER_UNAVAILABLE,
   HARNESS_ERROR,
   createHarnessExecutor,
   projectRunEvent,
@@ -53,10 +52,15 @@ vi.mock('@modelcontextprotocol/server', () => ({
   },
 }));
 
-function capturedCallback(executor: ToolExecutor, index = 0, authInfo?: { sourceId: string }): ToolCallback {
+function capturedCallback(
+  executor: ToolExecutor,
+  index = 0,
+  authInfo?: { sourceId: string },
+  incarnationOf?: (label: string) => string | undefined,
+): ToolCallback {
   vi.clearAllMocks();
   factoryState.authInfo = authInfo;
-  createHandler(executor);
+  createHandler(executor, incarnationOf);
   expect(registerToolSpy).toHaveBeenCalledTimes(TOOLS.length);
   const call = registerToolSpy.mock.calls[index];
   expect(call?.[0]).toBe(TOOLS[index]?.name);
@@ -289,6 +293,32 @@ describe('createHandler', () => {
     expect(executor.mock.calls[0]?.[3]).toBeUndefined();
   });
 
+  it('resolves the scoped bearer to its live tab incarnation once at ingress', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+    const incarnationOf = vi.fn((label: string) => label === 'build' ? 'build-incarnation' : undefined);
+
+    await capturedCallback(executor, 0, { sourceId: 'build' }, incarnationOf)(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(incarnationOf).toHaveBeenCalledOnce();
+    expect(incarnationOf).toHaveBeenCalledWith('build');
+    expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'build', incarnation: 'build-incarnation' });
+  });
+
+  it('carries no incarnation when the scoped bearer names no live tab', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+    const incarnations = new Map<string, string>();
+
+    await capturedCallback(executor, 0, { sourceId: 'gone' }, (label) => incarnations.get(label))(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'gone' });
+  });
+
   it('maps a web validator refusal to an error result without calling the executor', async () => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
     const validate = vi.spyOn(TOOLS[2]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
@@ -380,8 +410,8 @@ describe('harness tool', () => {
     return createHarnessExecutor(service, () => (withIdentity ? caller : undefined));
   }
 
-  function call(executor: ToolExecutor, args: Record<string, unknown>) {
-    return capturedCallback(executor, harnessIndex)(args, context(new AbortController().signal));
+  function call(executor: ToolExecutor, args: Record<string, unknown>, authInfo?: { sourceId: string }) {
+    return capturedCallback(executor, harnessIndex, authInfo)(args, context(new AbortController().signal));
   }
 
   function expectProjected(result: Awaited<ReturnType<ToolCallback>>): Record<string, unknown> {
@@ -555,10 +585,48 @@ describe('harness tool', () => {
     service.dispose();
   });
 
-  it('refuses a caller action when no caller identity is present', async () => {
+  it('refuses every delegation action when no caller incarnation is present', async () => {
     const service = harnessService();
-    expect(await call(executorFor(service, false), { action: 'list' }))
-      .toEqual({ content: [{ type: 'text', text: HARNESS_CALLER_UNAVAILABLE }], isError: true });
+    const executor = createHarnessExecutor(service, (identity) =>
+      identity?.incarnation === undefined
+        ? undefined
+        : { label: identity.sourceId, incarnation: identity.incarnation });
+    const args: Record<string, Record<string, unknown>> = {
+      launch: { action: 'launch', harness: 'claude', command: 'go' },
+      list: { action: 'list' },
+      status: { action: 'status', runId: 'run-1' },
+      result: { action: 'result', runId: 'run-1' },
+      send: { action: 'send', runId: 'run-1', message: 'more' },
+      answer: { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' },
+      cancel: { action: 'cancel', runId: 'run-1' },
+      progress: { action: 'progress', runId: 'run-1', message: 'halfway' },
+      complete: { action: 'complete', runId: 'run-1', answer: 'done' },
+    };
+    for (const action of HARNESS_ACTIONS) {
+      const message = action === 'launch' || action === 'list'
+        ? REFUSAL_MESSAGES.invalid_state
+        : REFUSAL_MESSAGES.run_not_found;
+      expect(await call(executor, args[action]!, { sourceId: 'build' }))
+        .toEqual({ content: [{ type: 'text', text: message }], isError: true });
+    }
+    service.dispose();
+  });
+
+  it('accepts the ingress incarnation as the caller identity', async () => {
+    const service = harnessService();
+    const executor = createHarnessExecutor(service, (identity) =>
+      identity?.incarnation === undefined
+        ? undefined
+        : { label: identity.sourceId, incarnation: identity.incarnation });
+    const executorWithIngress = (args: Record<string, unknown>, authInfo?: { sourceId: string }) =>
+      capturedCallback(executor, harnessIndex, authInfo, (label) => label === 'build' ? 'build-incarnation' : undefined)(
+        args, context(new AbortController().signal));
+    const receipt = expectProjected(await executorWithIngress(
+      { action: 'launch', harness: 'claude', command: 'go' }, { sourceId: 'build' },
+    ));
+    expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    expect(expectProjected(await executorWithIngress({ action: 'list' }, { sourceId: 'build' })))
+      .toEqual({ runs: [expect.objectContaining({ runId: 'run-1' })] });
     service.dispose();
   });
 

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import { closeSync, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -7,7 +8,8 @@ import { getConfig } from '../config.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
-import { createLocalExecutor } from './executor.js';
+import { tabRuntime } from '../tab/runtime.js';
+import { createLocalExecutor, discardDelegationCaller } from './executor.js';
 import type { ScopedBearer, ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from './listener.js';
@@ -78,8 +80,18 @@ function stateToSave(
   return state?.port === undefined ? { port: bound, token } : undefined;
 }
 
+// The ingress identity is the scoped bearer's own live tab incarnation, resolved once here from the
+// label the bearer was registered with. A label with no live tab resolves to no incarnation, so the
+// delegation handler refuses it rather than falling back to the label.
+function incarnationOf(managers: Managers): (label: string) => string | undefined {
+  return (label) => {
+    const tab = managers.tab.byLabel(label);
+    return tab === undefined ? undefined : (tabRuntime(tab).incarnation ??= randomUUID());
+  };
+}
+
 async function listen(port: number, token: string, managers: Managers, scoped: ScopedBearers) {
-  const handler = createHandler(createLocalExecutor(managers));
+  const handler = createHandler(createLocalExecutor(managers), incarnationOf(managers));
   const server = createMcpServer(handler, token, scoped);
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => { server.off('error', onError); reject(error); };
@@ -105,9 +117,11 @@ export class McpManager {
   private disposed = false;
   private readonly stateFile: string;
   private readonly scoped = new Map<string, ScopedBearer>();
+  private readonly managers: Managers;
   readonly ready: Promise<void>;
 
   constructor(managers: Managers, projectDir = process.cwd()) {
+    this.managers = managers;
     this.stateFile = path.join(projectDir, '.janissary', 'mcp.json');
     this.ready = this.start(managers);
   }
@@ -128,8 +142,10 @@ export class McpManager {
   }
 
   closeTab(label: string): void {
+    const incarnation = this.managers.tab.byLabel(label)?.runtime?.incarnation;
     this.scoped.delete(label);
     releaseRemoteFileToolPortOnClose(label);
+    if (incarnation !== undefined) discardDelegationCaller(this.managers, { label, incarnation });
   }
 
   dispose(): void {

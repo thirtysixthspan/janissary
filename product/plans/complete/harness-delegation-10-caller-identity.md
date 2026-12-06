@@ -44,11 +44,12 @@ Every `harness` action must know who is calling before it reads or changes a run
 
 ## Implementation steps
 
-1. Extend the tool identity carried to the delegation handler with the resolved caller incarnation. Resolve it once at ingress from the scoped bearer's `sourceId` and the live tab table.
-2. Refuse every delegation action when the identity is absent. Return the shared refusal from `refusals.ts`, with no reason that reveals whether a run exists.
+1. Extend the tool identity carried to the delegation handler with the resolved caller incarnation. Resolve it once at ingress from the scoped bearer's `sourceId` and the live tab table. `src/mcp/tools.ts` declares `ToolIdentity`, so it is the file that gains the optional `incarnation` field; without it the resolved incarnation cannot travel from the handler to the delegation handler.
+2. Refuse every delegation action when the identity is absent. Return the shared refusal from `refusals.ts`, with no reason that reveals whether a run exists. `src/harness/delegation/tool.ts` is the delegation handler that owns the action switch and is where every action is refused before dispatch.
 3. Key the retry index and run ownership on the incarnation. Keep the label only for display and for the child's tab.
-4. On tab close, end the caller session's runs and discard its retry entries through the registry's existing dispose hook.
+4. On tab close, end the caller session's runs and discard its retry entries through the registry's existing dispose hook. The MCP manager's per-tab release in `src/mcp/manager.ts` is where the closing tab's incarnation is still readable and where its scoped bearer is already revoked.
 5. Extend `src/mcp/handler.test.ts` and `src/mcp/manager-http.test.ts` with the cases below.
+6. Update `product/specs/harness.md` with the caller-identity contract, since the build task requires every feature to be reflected in the functional specs and no other spec owns delegated-run identity.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

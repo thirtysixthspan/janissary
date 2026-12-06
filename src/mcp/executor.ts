@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { messageBus } from '../bus.js';
 import { LocalLaunch } from '../harness/delegation/local-launch.js';
 import type { RunCaller } from '../harness/delegation/run-record.js';
@@ -40,12 +39,18 @@ function delegationService(managers: Managers): RunService {
   return service;
 }
 
-function callerFor(managers: Managers, identity?: ToolIdentity): RunCaller | undefined {
-  if (identity === undefined) return undefined;
-  const runtime = managers.tab.byLabel(identity.sourceId)?.runtime;
-  if (runtime === undefined) return undefined;
-  runtime.incarnation ??= randomUUID();
-  return { label: identity.sourceId, incarnation: runtime.incarnation };
+// The caller is the scoped bearer's own tab incarnation, already resolved once at authenticated
+// ingress. A shared token carries no identity, and a scoped bearer whose tab is gone carries none
+// either, so neither can reach a run through a label or a run ID alone.
+function callerFor(identity?: ToolIdentity): RunCaller | undefined {
+  if (identity?.incarnation === undefined) return undefined;
+  return { label: identity.sourceId, incarnation: identity.incarnation };
+}
+
+// Ending a tab's session drops the runs and retry entries it owns. The MCP manager calls this from
+// its per-tab release, while the closing tab is still in the table, so the incarnation is readable.
+export function discardDelegationCaller(managers: Managers, caller: RunCaller): void {
+  delegationServices.get(managers)?.discardCallerSession(caller);
 }
 
 function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcpTab): Tab | undefined {
@@ -55,7 +60,7 @@ function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcp
 }
 
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {
-  const caller: HarnessCallerResolver = (identity) => callerFor(managers, identity);
+  const caller: HarnessCallerResolver = callerFor;
   const harness = createHarnessExecutor(delegationService(managers), caller);
   return createToolDispatch(async (_name, args, signal) => {
     const request = args as QuestionArgs;

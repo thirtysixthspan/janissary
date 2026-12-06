@@ -16,15 +16,19 @@ function toolResult(text: string, isError: boolean, structuredContent?: Record<s
   };
 }
 
-function identityOf(authInfo: AuthInfo | undefined): ToolIdentity | undefined {
+export type IncarnationResolver = (label: string) => string | undefined;
+
+function identityOf(authInfo: AuthInfo | undefined, incarnationOf?: IncarnationResolver): ToolIdentity | undefined {
   if (authInfo === undefined) return undefined;
   const sourceId = (authInfo as AuthInfo & { sourceId?: string }).sourceId;
-  return typeof sourceId === 'string' ? { sourceId } : undefined;
+  if (typeof sourceId !== 'string') return undefined;
+  const incarnation = incarnationOf?.(sourceId);
+  return { sourceId, ...(incarnation !== undefined && { incarnation }) };
 }
 
-export function createHandler(executor: ToolExecutor): McpHttpHandler {
+export function createHandler(executor: ToolExecutor, incarnationOf?: IncarnationResolver): McpHttpHandler {
   return createMcpHandler((ctx) => {
-    const identity = identityOf(ctx.authInfo);
+    const identity = identityOf(ctx.authInfo, incarnationOf);
     const server = new McpServer({ name: 'janissary', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
     for (const definition of TOOLS) {
       server.registerTool(

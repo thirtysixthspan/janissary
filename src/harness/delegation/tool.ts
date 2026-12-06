@@ -161,8 +161,6 @@ export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): Harn
 
 export type HarnessCallerResolver = (identity?: ToolIdentity) => RunCaller | undefined;
 
-export const HARNESS_CALLER_UNAVAILABLE = 'Harness caller identity is unavailable.';
-
 function errorResult(text: string): ToolResult {
   return { text, isError: true };
 }
@@ -185,21 +183,24 @@ function statusResult(record: RunRecord | undefined): ToolResult {
     : projection({ ...projectRunStatus(record) });
 }
 
+// Without a resolved caller incarnation there is no delegation access at all. A launch or list has
+// no run to name, so it is an unavailable action; every run-addressed action uses the same
+// run_not_found an unknown ID gets, so the refusal never reveals whether a run exists.
+function identityRefusal(action: HarnessAction): ToolResult {
+  return refusalResult(refusal(action === 'launch' || action === 'list' ? 'invalid_state' : 'run_not_found'));
+}
+
 export function createHarnessExecutor(service: RunService, callerOf: HarnessCallerResolver): ToolExecutor {
   return async (_name, args, signal, identity) => {
     const request = args as unknown as HarnessRequest;
+    const caller = callerOf(identity);
+    if (caller === undefined) return identityRefusal(request.action);
     switch (request.action) {
       case 'launch': {
-        const caller = callerOf(identity);
-        return caller === undefined
-          ? errorResult(HARNESS_CALLER_UNAVAILABLE)
-          : launchResult(service.launch(caller, request.launch));
+        return launchResult(service.launch(caller, request.launch));
       }
       case 'list': {
-        const caller = callerOf(identity);
-        return caller === undefined
-          ? errorResult(HARNESS_CALLER_UNAVAILABLE)
-          : projection({ ...service.list(caller) });
+        return projection({ ...service.list(caller) });
       }
       case 'status': {
         return statusResult(service.get(request.runId));
