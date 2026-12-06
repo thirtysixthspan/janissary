@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { userInfo } from 'node:os';
 import path from 'node:path';
-import { atomicWriteFile } from '../atomic-write.js';
+import { atomicWritePrivateFile } from '../atomic-write.js';
 import { REMOTE_DETACH_TIMEOUT_MS } from '../remote/serve-detach.js';
 import { isZshHookNonce } from '../shell/zsh-startup/script.js';
 import { isRecord } from '../value-guards.js';
@@ -209,5 +209,5 @@ function dedupeBySession(records: RemoteSessionRecord[]): RemoteSessionRecord[] 
 export function saveRemoteSessions(records: readonly RemoteSessionRecord[]): void {
   if (!recordFile) return;
   mkdirSync(path.dirname(recordFile), { recursive: true });
-  atomicWriteFile(recordFile, JSON.stringify(records, undefined, 2));
+  atomicWritePrivateFile(recordFile, JSON.stringify(records, undefined, 2));
 }

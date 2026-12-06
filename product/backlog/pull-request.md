@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Protect the scoped MCP bearer that is now persisted with remote harness sessions.
-
-Existing Issue: The reattach repair stores each harness's scoped MCP token in `RemoteSessionProcess.mcpScope`, and `saveRemoteSessions` still writes that record through `atomicWriteFile` with no owner-only mode, so the `.janissary/remote-sessions.<hash>.json` file is created with default permissions while carrying a live credential. Severity: 8/10
-
-Existing Risk: 8/10 - Another local user, or anyone who copies the project directory, can read a bearer that authenticates as that harness against the loopback MCP endpoint and use its open and edit file tools until the harness tab closes.
-
-Proposal Risk: 2/10 - The session file becomes owner-only and its mode is pinned by a test; harnesses still receive their own credential in `JANISSARY_MCP_TOKEN` exactly as before, so the change is confined to on-disk visibility.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "write remote session records with owner-only permissions because they now hold a scoped MCP bearer". In `src/sessions/store.ts`, change `saveRemoteSessions` to use the existing `atomicWritePrivateFile` from `src/atomic-write.ts` instead of `atomicWriteFile`, so both newly created and rewritten `remote-sessions.*.json` files are forced to mode 0600 by `fchmodSync` rather than inheriting a previous file's mode. Add a test in `src/sessions/store.test.ts` that saves a record carrying `mcpScope`, asserts the file mode is 0o600 after a first save and after rewriting a pre-existing 0644 file, and that the scope still round-trips through load. Leave `isProcess`, `processOf` and the attach path unchanged; no credential issuance or revocation behavior changes here.
-
-
 * Correct the completed plans that still pin protocol version 51 after the reattach repair moved the wire to 52.
 
 Existing Issue: The own plan's Assumption 5, Implementation step 4 and Tests section still name version 51 and a version-50 peer, and the completed remote-relay subplan repeats that promise in its Requirement 5, a design decision and its Verification, while `src/remote/protocol.ts`, `product/specs/remote-server.md` and `src/remote/protocol.test.ts` all say 52. Severity: 5/10
