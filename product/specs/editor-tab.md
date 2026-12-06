@@ -193,12 +193,16 @@ the file's own name is not a clash. Either refusal is posted as a file-operation
 the tab label, the file name, the path, and the file on disk all stay as they were.
 
 The containment check for a rename uses a local boundary, never the authorization root an editor
-carries for saving on a remote host. A remote editor whose authorization root does not exist on this
-machine renames by the same local rules as any other editor, keeps that authorization for later
-saves, and reports the rename to the remote host; it is not refused or failed merely because the
-source-host root is absent locally. A target that resolves outside the editor's local folder is still
-refused as outside the workspace, and names reserved by the workspace's protected-path rule stay
-refused.
+carries for saving on a remote host. An editor opened through an MCP file tool carries its own local
+boundary that already exists: a local file uses the harness root or launch directory, and a remote
+file uses the directory holding its cached copy. A remote editor whose authorization root does not
+exist on this machine renames by the same local rules as any other editor, keeps that authorization
+for later saves, and reports the rename to the remote host; it is not refused or failed merely because
+the source-host root is absent locally. Renaming a not-yet-saved nested file updates its pending name
+without an error even though its own parent folder does not exist yet. When no local boundary is
+available, the containment check is skipped but path separators, dot names and names reserved by the
+workspace's protected-path rule stay refused. A target that resolves outside the editor's local folder
+is still refused as outside the workspace.
 
 A new-file tab starts its own rename session the moment it opens: the file's name — `untitled.md`,
 or the next free name on a collision — is highlighted with keyboard focus directly in the metadata

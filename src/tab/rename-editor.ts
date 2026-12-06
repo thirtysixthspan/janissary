@@ -35,6 +35,7 @@ function refusalReason(
   if (destinationTaken(source, destination)) return NAME_TAKEN_REASON;
   if (isWriting(source)) return LIVE_SHELL_TRANSCRIPT_REASON;
   if (localRoot !== undefined) {
+    if (!existsSync(localRoot)) return checkProtectedPath(name);
     return createRequestedTargetCheck(localRoot)(destination)
       ?? checkProtectedPath(path.relative(localRoot, destination));
   }

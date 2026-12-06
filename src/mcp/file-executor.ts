@@ -15,10 +15,12 @@ import { remoteFileToolPort } from './remote-file-port.js';
 export const FILE_UNAUTHORIZED = 'Unauthorized';
 export const FILE_CANCELLED = 'File call cancelled.';
 
+type FileAuthorization = { authorizedRoot: string; sourceId: string; localRoot?: string };
+
 function fileContext(
   managers: Managers,
   refusal: { text?: string },
-  authorization: { authorizedRoot: string; sourceId: string },
+  authorization: FileAuthorization,
   group: { id: number; name: string; color: string } | undefined,
 ): OpenContext {
   return {
@@ -48,7 +50,7 @@ async function openRemoteFile(
   const group = tab.group === undefined ? undefined : {
     id: tab.group, name: tabGroupName(tab), color: tab.groupColor,
   };
-  const authorization = { authorizedRoot: tool.root, sourceId: identity.sourceId };
+  const authorization: FileAuthorization = { authorizedRoot: tool.root, sourceId: identity.sourceId };
   const context = fileContext(managers, refusal, authorization, group);
   const state = freshFileNavigatorState(tool.root, tool.port, 'name', tab.remote, tab.label);
   try {
@@ -58,6 +60,7 @@ async function openRemoteFile(
       note: (text) => { refusal.text = text; },
       open: (file) => {
         if (signal.aborted) { refusal.text = FILE_CANCELLED; return; }
+        authorization.localRoot = path.dirname(file);
         const opened = managers.openFile.openResolved(tab.label, file, context, {
           editorOnly: true, line, refuseMissing: toolName === OPEN_TOOL,
         });
@@ -94,7 +97,7 @@ export function createFileExecutor(managers: Managers): ToolExecutor {
     };
     const refusal: { text?: string } = {};
     const context = fileContext(
-      managers, refusal, { authorizedRoot: root, sourceId: identity.sourceId }, group,
+      managers, refusal, { authorizedRoot: root, sourceId: identity.sourceId, localRoot: root }, group,
     );
     const opened = managers.openFile.openResolved(identity.sourceId, target.path, context, {
       editorOnly: true, line, refuseMissing: toolName === OPEN_TOOL,

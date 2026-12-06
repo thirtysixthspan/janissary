@@ -350,7 +350,7 @@ describe('createLocalExecutor', () => {
     expect(result).toEqual({ text: 'Opened notes.txt in Janissary.', isError: false });
     expect(openEditorTab).toHaveBeenCalledWith(expect.objectContaining({
       name: 'notes.txt', path: file, url: '/open/notes.txt',
-      authorizedRoot: projectDir, sourceId: 'build',
+      authorizedRoot: projectDir, sourceId: 'build', localRoot: projectDir,
     }));
   });
 
@@ -362,7 +362,7 @@ describe('createLocalExecutor', () => {
     expect(result).toEqual({ text: 'Opened new.txt in Janissary.', isError: false });
     expect(openEditorTab).toHaveBeenCalledWith(expect.objectContaining({
       name: 'new.txt', path: path.join(projectDir, 'nested', 'new.txt'), newFile: true,
-      authorizedRoot: projectDir, sourceId: 'build',
+      authorizedRoot: projectDir, sourceId: 'build', localRoot: projectDir,
     }));
   });
 

@@ -256,6 +256,32 @@ describe('renameEditorTab with an authorization root', () => {
     expect(existsSync(path.join(dir, 'draft.md'))).toBe(false);
   });
 
+  it('renames an unsaved nested authorized editor whose parent directory does not exist', () => {
+    const { dir, tab, rename, onRenamed } = setup({ newFile: true });
+    const pending = path.join(dir, 'missing', 'notes.md');
+    tab().editor = { ...tab().editor!, path: pending, authorizedRoot: path.join(dir, 'source-host') };
+    expect(existsSync(path.dirname(pending))).toBe(false);
+
+    expect(rename('draft.md')).toBeUndefined();
+
+    expect(tab().editor?.path).toBe(path.join(dir, 'missing', 'draft.md'));
+    expect(tab().editor?.name).toBe('draft.md');
+    expect(tab().title).toBe('draft.md');
+    expect(onRenamed).not.toHaveBeenCalled();
+    expect(existsSync(path.join(dir, 'missing', 'draft.md'))).toBe(false);
+  });
+
+  it('still refuses protected and separator names when an authorized local root is absent', () => {
+    const { dir, tab, rename } = setup({ newFile: true });
+    const pending = path.join(dir, 'missing', 'notes.md');
+    tab().editor = { ...tab().editor!, path: pending, authorizedRoot: path.join(dir, 'source-host') };
+
+    expect(rename('.git')).toBe('Could not rename notes.md to .git. Protected file.');
+    expect(rename('sub/draft.md')).toBe(`Could not rename notes.md to sub/draft.md. ${SEPARATOR}.`);
+    expect(tab().editor?.path).toBe(pending);
+    expect(tab().editor?.name).toBe('notes.md');
+  });
+
   it('renames an ordinary editor with no authorization record', () => {
     const { dir, tab, rename } = setup();
 

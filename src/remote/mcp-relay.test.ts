@@ -597,7 +597,9 @@ describe('createMcpRelay', () => {
       const editor = managers.tab.tabs.find((tab) => tab.editor?.name === 'notes.md');
       expect(editor).toBeDefined();
       expect(editor!.group).toBe(1);
-      expect(editor!.editor).toMatchObject({ authorizedRoot: '/remote/ws', sourceId: 'asker' });
+      expect(editor!.editor).toMatchObject({
+        authorizedRoot: '/remote/ws', sourceId: 'asker', localRoot: path.dirname(editor!.editor.path),
+      });
       expect(remoteFileFor(editor!.editor.path)).toMatchObject({
         root: '/remote/ws', relPath: 'notes.md', authorizedRoot: '/remote/ws', sourceId: 'asker',
       });

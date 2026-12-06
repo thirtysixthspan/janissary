@@ -3,17 +3,6 @@
 # pull-request
 
 
-* Deliver the plan's dedicated local rename root so renaming an unsaved nested MCP editor updates the pending path instead of throwing.
-
-Existing Issue: The editor view defines an optional localRoot that no production code sets, and a rename of an MCP editor carrying an authorization root falls back to the directory of the editor path, which a containment check canonicalizes up front and throws on when that directory does not yet exist. Severity: 6/10
-
-Existing Risk: 6/10 - An authorized edit of a missing nested target opens a clean editor, and renaming its unsaved name from the metadata row throws instead of changing the pending save path, breaking the new-file rename flow the plan and spec describe while leaving no file or folder behind.
-
-Proposal Risk: 3/10 - A dedicated local root still has to be chosen and carried for every opener; a wrong root could either allow an escaping rename or refuse a valid one.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "carry a dedicated local rename root into MCP editor views". Set localRoot on the narrow open context in src/mcp/file-executor.ts for both local and remote file tools to an existing local directory that contains the editor path, the harness root or launch directory locally and the materialized cache directory remotely, so src/tab/rename-editor.ts uses it instead of deriving the root from the editor path. If a dedicated root cannot be supplied, guard the containment check in src/tab/rename-editor.ts against an absent local directory and skip it for an unsaved target while still refusing names with separators, dot segments and protected names. Add a regression in src/tab/rename-editor.test.ts that renames an unsaved authorized editor whose parent directory does not exist and asserts no throw, an updated pending path and no onRenamed call, plus a case that an escaping or protected name is still refused. Keep the source-host authorization root flowing to remote writes in src/editor/save.ts and leave ordinary command-bar renames unchanged.
-
-
 * Preserve the shared-channel remote port when a harness label is reattached so an existing editor's write route cannot be orphaned.
 
 Existing Issue: The close releaser drops the label's port entry but leaves the port attached when its channel is still shared, so a later tool port for the same label creates a second port under the same session id and overwrites the channel's navigator listener, orphaning the write route held by an already-open editor. Severity: 5/10
