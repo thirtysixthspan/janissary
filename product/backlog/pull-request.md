@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a cancellation that lands while the child spawn is still pending so a late-spawned child is stopped instead of orphaned.
-
-Existing Issue: RunLifecycle.provision awaits ProvisioningHooks.spawnChild and never re-checks the record afterwards, so a cancel that arrives during an asynchronous spawn settles the run before the launch path has registered stopChild, and the child that appears afterwards is never stopped. Severity: 6/10
-
-Existing Risk: 6/10 - A cancelled run can leave a child tab or remote process alive with no owner willing to close it, which is exactly the process leak the cancellation feature exists to prevent.
-
-Proposal Risk: 2/10 - The race narrows to a spawn that ignores the abort signal entirely, and the new test pins the late-stop behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "stop a child that finishes spawning after its run was cancelled". In src/harness/delegation/run-lifecycle.ts, after awaiting hooks.spawnChild(record) in provision, check the record's terminal status again and invoke the stopChild handle when the run settled while the spawn was pending; keep the stopChild invocation in settleCancelled so a handle registered before the cancel still stops immediately. Document on ProvisioningHooks.spawnChild that it must register stopChild synchronously before any await, or that the post-spawn check covers a late registration. Extend the cancellation suite in src/harness/delegation/run.test.ts with an async spawnChild that registers its stop handle only after a deferred resolves, cancel the run before resolving it, and assert the handle runs exactly once; the existing synchronous-spawn case must keep passing.
-
-
 * Guard the workspace cancel callback the same way release and child stop are guarded so one throwing teardown cannot leave a run unsettled.
 
 Existing Issue: RunLifecycle.settleCancelled calls workspace?.cancel() outside any try/catch, so a workspace handle whose cancel throws leaves the run aborted but non-terminal and aborts the rest of the cancelCaller or cancelAll iteration, while stopChild and releaseWorkspace in the same file are explicitly guarded against exactly this. Severity: 4/10

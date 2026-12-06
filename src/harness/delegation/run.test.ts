@@ -523,6 +523,32 @@ describe('run cancellation lifecycle', () => {
     expect(stopped).toEqual(['run-1']);
   });
 
+  it('stops a child whose spawn finishes after the run was cancelled', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const spawnStarted = Promise.withResolvers<void>();
+    const spawnFinished = Promise.withResolvers<void>();
+    const stopped: string[] = [];
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: async (run) => {
+        spawnStarted.resolve();
+        await spawnFinished.promise;
+        run.stopChild = () => { stopped.push(run.runId); };
+      },
+    });
+    workspace.resolve();
+    await spawnStarted.promise;
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual([]);
+    spawnFinished.resolve();
+    await provisioning;
+    expect(stopped).toEqual(['run-1']);
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(stopped).toEqual(['run-1']);
+  });
+
   it('cancels a paused run and clears its pending resume', () => {
     const { registry, lifecycle } = lifecycleFixture();
     const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });

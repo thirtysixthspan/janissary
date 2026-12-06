@@ -20,6 +20,8 @@ export type WorkspaceRequest = RunWorkspaceRequest & Readonly<{ ready: Promise<v
 // can be exercised with a fake workspace and a fake child.
 export type ProvisioningHooks = Readonly<{
   requestWorkspace: (record: RunRecord) => WorkspaceRequest;
+  // Register record.stopChild before the first await, so a cancel during the spawn stops the
+  // child immediately. A handle registered later is stopped by provision's post-spawn check.
   spawnChild: (record: RunRecord) => void | Promise<void>;
 }>;
 
@@ -99,6 +101,7 @@ export class RunLifecycle {
     } catch (error) {
       this.fail(record, error);
     }
+    if (record.terminalStatus !== undefined) this.stopChild(record);
     return record.status;
   }
 
