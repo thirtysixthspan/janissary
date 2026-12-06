@@ -4,8 +4,6 @@
 
 ## development
 
-* web-search (3/10) — 43 facts: 39 documented correctly, 4 missing, 0 wrong. `help/web.md` documents HTTP search failures only as `HTTP <status> <status text>`, while the shipped reason trims to `HTTP <status>` when the status text is empty (its fetch section already explains that). It also never says a result dropped for a non-HTTP(S) URL is excluded from the total in the showing note, that results stay in the provider's relevance order, or that the `Web provider "<name>" disabled: <reason>.` notification is not also written to the tab's transcript (`documentation/user-documentation/tab-types/notifications.md` also omits the last). Tighten `help/web.md` and the notifications pages. Ground truth: `product/specs/web-search.md`, `src/web/providers/http.ts`, `src/web/providers/failure-lines.ts`, `src/web/search/render.ts`, `src/web/search/search.ts`, and `src/web/disabled-notice.ts`.
-
 * acp (5/10) — 38 facts: 35 documented correctly, 2 missing, 1 wrong. `documentation/user-documentation/command-bar/tab-completion.md` and `help/keys.md` show `acp:<provider/model>` (or `acp:opencode/big-pickle`) for `connections close` completion, but `connections list` and completion print role-qualified names like `acp:ask:<provider/model>`; a bare `acp:<model>` is only a legacy close target that selects ask, as `documentation/user-documentation/command-bar/connections.md` and `help/connections.md` correctly explain. Missing: a core prompt strips its own role name as a case-insensitive leading word at a word boundary and refuses an empty remainder with `Usage: <role> <prompt>.` (not described in `documentation/user-documentation/advanced-agents/acp-agent.md`, `documentation/user-documentation/tab-types/roles.md`, `help/ask.md`, `help/tell.md`, or `help/roles.md`); and a cancellation that never drains keeps the role Running with no timeout or forced process kill until reset, close, or fatal loss (`acp-agent.md` describes the drain but not the absence of a timeout). Ground truth: `product/specs/acp.md`, `src/acp/role.ts`, `src/acp/manager.ts`, `src/acp/cancel-prompt.ts`, `src/connection/catalog.ts`, and `src/connection/list.ts`.
 
 * activity-log (5/10) — 26 facts: 25 documented correctly, 0 missing, 1 wrong. `documentation/user-documentation/getting-started/activity-log.md` says the first write-failure line `activity log: write failed, not logging for the rest of this run:` appears in the terminal you launched from, but a normal `janus` launch detaches the server and redirects stdout/stderr to the per-run file under `.janissary/logs/server/`, so it lands in `.janissary/logs/server/latest.log` (as `getting-started/startup.md` says). Fix that sentence. Ground truth: `product/specs/activity-log.md`, `src/activity-log/logger.ts`, `bin/janus.mjs`, and `documentation/user-documentation/getting-started/startup.md`.
@@ -55,6 +53,8 @@
 ## declined
 
 ## resolved
+
+* web-search — documented in help/web.md, documentation/user-documentation/tab-types/notifications.md (removed 2026-12-06)
 
 * video-tab — documented in documentation/user-documentation/tab-types/video-player.md, help/video.md (removed 2026-12-06)
 
