@@ -36,10 +36,13 @@ A database name must match `^[A-Za-z0-9_-]+$` — letters, numbers, `-`, and `_`
 
 `db sqlite query <name> <sql>` runs the SQL verbatim on the database:
 
+- **Matching outer quotes are stripped.** If the whole SQL argument starts and ends with the same single or double quote, that one pair is removed before the statement runs, so `db sqlite query notes "SELECT * FROM items"` sends `SELECT * FROM items`. Quotes inside the statement, like the `'Bob'` in `WHERE name = 'Bob'`, are left alone.
 - **Row-returning statements**, meaning those starting with `SELECT`, `PRAGMA`, `WITH`, or `EXPLAIN` (case-insensitive), print an aligned table: a header row, a dashed separator, one row per record, and a trailing `(<n> row(s))` count. No matching rows prints `(0 rows)`.
+- **A SQL `NULL` prints as an empty cell** in that table, exactly like an empty string, so the two look the same in the output.
 - **Every other statement**, like `CREATE TABLE`, `INSERT`, or `UPDATE`, runs and reports `OK.` on success. Multiple semicolon-separated statements are allowed.
 - A bad statement or a missing table reports `Query error: <message>` without crashing the tab.
 - If Janissary cannot open the database connection, the command instead reports `Failed to open database "<name>": <message>`. This is different from a SQL error: no statement ran. Check that the project database directory is accessible, then run the command again.
+- Creating or deleting can fail on the database file as well, reporting `Failed to create database "<name>": <message>` or `Failed to delete database "<name>": <message>`.
 - Querying a database that doesn't exist reports `Database "<name>" does not exist. Create it with: db sqlite create <name>`, and deleting one reports `Database "<name>" does not exist.`
 
 ## Connections are global and persistent
