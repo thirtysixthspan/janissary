@@ -10,7 +10,7 @@ scripts
 
 <img class="agent-float" src="/agents/malik-south-east.png" alt="" />
 
-`scripts` opens the list in the center. There is only ever one: a second `scripts` focuses the open tab. Words after the command are ignored, so `scripts left` opens the center tab like a bare `scripts`, and the list can't dock into a sidebar. Every `scripts` run also creates `.janissary/` and `.janissary/scripts/` if they're missing, and in a Git project adds `.janissary/scripts/` to your clone's `.git/info/exclude`. See [Runscripts](/user-documentation/command-bar/commands#edit-and-execute-runscripts) for what a runscript is and how to write one.
+`scripts` opens the list in the center. There is only ever one: a second `scripts` focuses the open tab. Words after the command are ignored, so `scripts left` opens the center tab like a bare `scripts`; the command has no `left`/`right` form of its own. The list still docks: `tab dock scripts left` or `tab dock scripts right` moves it into a sidebar, and `tab undock scripts` brings it back to the center. Every `scripts` run also creates `.janissary/` and `.janissary/scripts/` if they're missing, and in a Git project adds `.janissary/scripts/` to your clone's `.git/info/exclude`. See [Runscripts](/user-documentation/command-bar/commands#edit-and-execute-runscripts) for what a runscript is and how to write one.
 
 ## What a row shows
 
