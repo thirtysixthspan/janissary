@@ -17,9 +17,9 @@ The query is everything after `web search` up to the first word that starts with
 
 The output is a Markdown list with no header line. Each result is a `- [<title>](<url>)` line, with its snippet on the next line indented two spaces. A result with no snippet prints only its link line. At most `--results` results are printed, and a result whose URL is not an absolute HTTP or HTTPS URL is dropped.
 
-Before printing, each run of whitespace in a title or snippet becomes one space and the ends are trimmed. `[`, `]`, and `\` in a title are escaped, and spaces and parentheses in a URL are percent-encoded. An empty title is replaced by the URL. Two results whose URLs match after ignoring case of the scheme and host, dropping a `#fragment`, and dropping one trailing `/` from the path are duplicates, and the first is kept.
+Before printing, each run of whitespace in a title or snippet becomes one space and the ends are trimmed. `[`, `]`, and `\` in a title are escaped, and spaces and parentheses in a URL are percent-encoded. An empty title is replaced by the URL. Two results whose URLs match after ignoring case of the scheme and host, dropping a `#fragment`, and dropping one trailing `/` from the path are duplicates, and the first is kept. Query strings are kept, so two results that differ only by query are not duplicates.
 
-When results do not all fit within `--max-chars` and the first result's link line leaves room for the note, the list ends with `(showing <k> of <n> results; raise --max-chars for more)`. The first result always appears; its snippet is cut and ends in `…` when needed, the note is dropped when it cannot fit alongside the link line, and a link line too long for the budget prints whole with no snippet.
+When results do not all fit within `--max-chars` and the first result's link line leaves room for the note, the list ends with `(showing <k> of <n> results; raise --max-chars for more)`. The budget includes the note. The first result always appears; its snippet is cut and ends in `…` when needed, the note is dropped when it cannot fit alongside the link line, and a link line too long for the budget prints whole with no snippet. When the link line and the note fit but no snippet room remains, only the note follows the link line. When one character of snippet room remains, the snippet is just `…`.
 
 A successful search that kept no results prints `No results for "<query>".`, with the query as sent. That is an answer, not a failure.
 
@@ -37,17 +37,21 @@ A search prints one of these lines when it cannot answer:
 
 A reason is `HTTP <status> <status text>`, `timed out after 30 s`, `invalid response`, the first line of a network error, `provider failed: <first line>` when a provider plugin breaks, or `requires provider API <n>` when it expects another provider API version. Each provider attempt may take 30 seconds.
 
-On a remote tab, `Remote connection unavailable.` appears when the tab has no live connection or its workspace is still being prepared. A connection that drops or stops answering mid-search prints `The remote connection ended.` or `The remote machine did not answer in time.`.
+On a remote tab, `Remote connection unavailable.` appears when the tab has no live connection or its workspace is still being prepared. A connection that drops or stops answering mid-search prints `The remote connection ended.` or `The remote machine did not answer in time.`. Anything the remote side answers, results or a failure line, prints unchanged.
 
 **Providers**
 
 `auto`, the default, walks the providers in order — Tavily, then TinyFish — skipping any without a token and using the first one that has one. When that provider fails, the search falls back to the next configured provider and prints only the eventual results. The search fails only after every configured provider has been tried. An explicit `--provider` uses only that provider and never falls back.
 
-A provider that breaks is disabled for the rest of the server process, for both `web search` and `web fetch`: a provider disabled by either command is disabled for both. An explicit search of a disabled provider prints `Web search failed (<name>): <reason>.` without sending anything, and `auto` skips it. On a local tab one notification, `Web provider "<name>" disabled: <reason>.`, appears in the notifications tab even when a later provider succeeds, and the search output prints only the provider that answered, so that notification is the only report of the disable when it happens. A remote tab posts no notification and also prints only the answering provider, so a provider disabled before a successful fallback is reported nowhere; a later failure line names it only in an explicit search of it, or in `auto` once every configured provider is disabled.
+Search considers only search-capable providers. A provider counts when its manifest sets `search: true`, or when it leaves `search` unset and declares no fetch formats. A manifest that declares fetch formats without `search`, or sets `search: false`, is fetch-only for search, so `local` is never tried for search.
+
+A provider that breaks is disabled for the rest of the server process, for both `web search` and `web fetch`: a provider disabled by either command is disabled for both. An explicit search of a disabled provider prints `Web search failed (<name>): <reason>.` without sending anything, and `auto` skips it. On a local tab one notification, `Web provider "<name>" disabled: <reason>.`, appears in the notifications tab, attributed to the tab the command ran in, even when a later provider succeeds, and the search output prints only the provider that answered, so that notification is the only report of the disable when it happens. A remote tab posts no notification and also prints only the answering provider, so a provider disabled before a successful fallback is reported nowhere; a later failure line names it only in an explicit search of it, or in `auto` once every configured provider is disabled. In that last case `auto` prints those failure lines without trying any provider. A disabled provider stays disabled until the server restarts, and no command re-enables it.
 
 **Tokens**
 
 Tavily reads its key from `tavily-token` and TinyFish from `tinyfish-token`. The same files serve `web fetch`; the `local` provider needs no token. Put the file in the project's `.janissary/` or in `~/.janissary/`; the project's file wins. A file holding only whitespace counts as absent. Token files are read once at startup, so a new file takes effect after a restart.
+
+The search runs in the Janissary process, which reads the key itself, so neither key is set in a workspaced shell, harness, or ACP agent's environment, whether the key came from a token file or from the machine's own environment. A plain shell or harness spawn outside a workspace keeps your own environment, so an exported copy of either key stays there.
 
 A remote tab uses its workspace's tokens, where a token forwarded from the local machine wins over a file on the remote machine.
 
@@ -62,6 +66,12 @@ web search node.js permission model 2026 --results 5
 ````
 
 If the granted row is disabled or agent-off, the tool refuses with `Command is disabled: web search.`. Disabling the parent `web` row does the same. An `agent` run refuses every `web` line, so this tool is available only to `ask` and `tell` sessions.
+
+Cancelling the prompt, or aborting the run, aborts a search that runs in the same process as its prompt, such as a local tab's search or a remote-hosted run's own search, and tries no further provider. A search the tab forwards to its remote machine has no cancellation on the caller's side. An aborted search rejects with the abort instead of printing a result or a failure line, whether the abort lands before a provider is resolved, between attempts, after a provider has answered, or before the final failure lines would print. An attempt already under way that sees the abort counts as a cancellation, not a provider failure, so it disables no provider and reports nothing, even when the loaded provider has no search or answers with something other than a list. The provider API-version check is not a cancellation path. It runs before a provider is loaded, so a provider written for a different API version disables and reports as a failure, while the search checks its own signal before each attempt starts.
+
+**MCP tool**
+
+A harness can run the same search through the `web` MCP tool, with `action` set to `search`. See [MCP server](/user-documentation/advanced-agents/mcp-server) for its fields, defaults, strict refusals, cancellation, and remote harnesses.
 
 **Use cases**
 
