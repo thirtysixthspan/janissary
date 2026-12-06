@@ -14,6 +14,7 @@ import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
 import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import { HARNESS_ERROR } from '../harness/delegation/tool.js';
+import type { BackgroundLaunch } from '../harness/spawn-options.js';
 import { McpManager, type McpLaunch } from './manager.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
@@ -141,6 +142,45 @@ async function sendToolCall(
   return JSON.parse(data.slice('data: '.length));
 }
 
+async function readResource(
+  launch: McpLaunch,
+  id: number,
+  uri: string,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(launch.url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${launch.token}`,
+      accept: 'application/json, text/event-stream',
+      connection: 'close',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method: 'resources/read', params: { uri } }),
+    signal,
+  });
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  const data = body.split('\n').find((line) => line.startsWith('data: '));
+  if (!data) throw new Error('expected a JSON-RPC response');
+  return JSON.parse(data.slice('data: '.length));
+}
+
+// A bearer-only probe for the resource endpoint: it answers with the HTTP status the guard chose.
+async function resourceStatus(url: string, headers: Record<string, string>, uri: string): Promise<number> {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      connection: 'close',
+      ...headers,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'resources/read', params: { uri } }),
+  });
+  return response.status;
+}
+
 function expectedError(id: number, text: string) {
   return { jsonrpc: '2.0', id, result: { isError: true, content: [{ type: 'text', text }] } };
 }
@@ -154,6 +194,12 @@ type HarnessReply = {
     isError: boolean;
     content: { type: string; text: string }[];
     structuredContent?: Record<string, unknown>;
+  };
+};
+
+type ResourceReply = {
+  result: {
+    contents: { uri: string; mimeType?: string; text: string }[];
   };
 };
 
@@ -565,5 +611,133 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
       origin: 'https://evil.com',
     })).toBe(403);
     expect(await bearerStatus(launch.url, { authorization: `Bearer ${scope}` })).toBe(200);
+  });
+
+  it('serves the run resource with exactly the result action JSON for a settled run', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 50, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    await sendToolCall(
+      { ...launch, token: scope }, 51, 'harness', { action: 'cancel', runId }, new AbortController().signal,
+    );
+    const result = (await sendToolCall(
+      { ...launch, token: scope }, 52, 'harness', { action: 'result', runId }, new AbortController().signal,
+    ) as HarnessReply).result;
+
+    const resource = (await readResource(
+      { ...launch, token: scope }, 53, `harness://runs/${runId}`, new AbortController().signal,
+    )) as ResourceReply;
+
+    expect(resource.result.contents).toHaveLength(1);
+    expect(resource.result.contents[0]).toMatchObject({ uri: `harness://runs/${runId}`, mimeType: 'application/json' });
+    expect(resource.result.contents[0]?.text).toBe(result.content[0]?.text);
+    expect(JSON.parse(resource.result.contents[0]!.text)).toMatchObject({
+      runId, status: 'cancelled', runLink: `harness://runs/${runId}`,
+    });
+  });
+
+  it('keeps the run resource readable after the child tab closes', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const child = {
+      label: 'child',
+      dotColor: '#fff',
+      workspaceDir: root,
+      runtime: { incarnation: 'child-incarnation' },
+    } as Tab;
+    managers.tab.tabs.push(child);
+    let background: BackgroundLaunch | undefined;
+    vi.mocked(managers.harness.openDelegated).mockImplementation((_launch, _invocation, report) => {
+      background = report;
+      report.report({ type: 'tab', label: 'child' });
+      report.report({ type: 'started', label: 'child', ptyId: 'child-pty' });
+    });
+
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 54, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    await vi.waitFor(() => { expect(background).toBeDefined(); });
+
+    background!.report({ type: 'closed', label: 'child' });
+    managers.tab.tabs.splice(managers.tab.tabs.indexOf(child), 1);
+
+    const resource = (await readResource(
+      { ...launch, token: scope }, 55, `harness://runs/${runId}`, new AbortController().signal,
+    )) as ResourceReply;
+    expect(JSON.parse(resource.result.contents[0]!.text)).toMatchObject({
+      runId, status: 'cancelled', reason: 'Child tab closed.',
+    });
+  });
+
+  it('refuses the run resource after the caller session ends', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 56, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    await sendToolCall(
+      { ...launch, token: scope }, 57, 'harness', { action: 'cancel', runId }, new AbortController().signal,
+    );
+
+    manager.closeTab(TAB);
+    await Promise.resolve();
+    managers.tab.tabs[0] = { ...tab, runtime: { incarnation: 'build-again' } } as Tab;
+    const next = makeToken();
+    manager.registerScope(TAB, next);
+
+    const resource = (await readResource(
+      { ...launch, token: next }, 58, `harness://runs/${runId}`, new AbortController().signal,
+    )) as ResourceReply;
+    expect(resource.result.contents[0]?.text).toBe(REFUSAL_MESSAGES.run_not_found);
+  });
+
+  it('returns the same run_not_found text for another session as for a missing run', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 59, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    managers.tab.tabs.push({
+      label: 'review',
+      dotColor: '#fff',
+      workspaceDir: root,
+      runtime: { incarnation: 'review-incarnation' },
+    } as Tab);
+    const other = makeToken();
+    manager.registerScope('review', other);
+
+    const foreign = (await readResource(
+      { ...launch, token: other }, 60, `harness://runs/${runId}`, new AbortController().signal,
+    )) as ResourceReply;
+    const missing = (await readResource(
+      { ...launch, token: other }, 61, 'harness://runs/missing', new AbortController().signal,
+    )) as ResourceReply;
+
+    expect(foreign.result.contents[0]?.text).toBe(REFUSAL_MESSAGES.run_not_found);
+    expect(foreign.result.contents[0]?.text).toBe(missing.result.contents[0]?.text);
+  });
+
+  it('applies the existing bearer and origin rules to the run resource', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const uri = 'harness://runs/run-1';
+
+    expect(await resourceStatus(launch.url, {}, uri)).toBe(401);
+    expect(await resourceStatus(launch.url, { authorization: 'Bearer wrong' }, uri)).toBe(401);
+    expect(await resourceStatus(launch.url, {
+      authorization: `Bearer ${scope}`,
+      origin: 'https://evil.com',
+    }, uri)).toBe(403);
+    expect(await resourceStatus(launch.url, { authorization: `Bearer ${scope}` }, uri)).toBe(200);
   });
 });

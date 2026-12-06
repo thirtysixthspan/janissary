@@ -1,5 +1,6 @@
 import { messageBus } from '../bus.js';
 import { LocalLaunch } from '../harness/delegation/local-launch.js';
+import { runResourceResult } from '../harness/delegation/run-action.js';
 import type { RunCaller } from '../harness/delegation/run-record.js';
 import { RunService } from '../harness/delegation/run-service.js';
 import { createHarnessExecutor, type HarnessCallerResolver } from '../harness/delegation/tool.js';
@@ -12,6 +13,7 @@ import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import type { HarnessView, Tab } from '../tab/types.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { createToolDispatch } from './dispatch.js';
+import type { RunResourceReader } from './handler.js';
 import type { ToolExecutor, ToolIdentity } from './tools.js';
 import { createWebExecutor } from './web-executor.js';
 
@@ -58,6 +60,13 @@ function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcp
   if (name.toLowerCase() !== restoredTab?.originalLabel.toLowerCase()) return byLabelOrAlias(tabs, name);
   const tab = byLabel(tabs, restoredTab.label);
   return restoredTab.harness !== undefined && tab?.harness === restoredTab.harness ? tab : undefined;
+}
+
+// The run resource answers from the same per-Managers RunService and the same caller identity the
+// harness tool uses, so a resource read can never reach a run the tool would refuse.
+export function createRunResourceReader(managers: Managers): RunResourceReader {
+  const service = delegationService(managers);
+  return (runId, identity) => runResourceResult(service, callerFor(identity), runId);
 }
 
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {

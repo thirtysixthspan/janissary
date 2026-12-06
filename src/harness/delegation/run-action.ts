@@ -94,3 +94,13 @@ export async function runActionResult(
     }
   }
 }
+
+// The run resource's read: the result action's ownership lookup and projection with no wait, so the
+// MCP resource and the tool surface cannot disagree. A missing caller, an unknown run, and a run
+// owned by another incarnation all produce the same refusal.
+export function runResourceResult(service: RunService, caller: RunCaller | undefined, runId: string): ToolResult {
+  const record = caller === undefined ? undefined : service.owned(runId, caller, 'result');
+  return record === undefined
+    ? refusalResult(refusal('run_not_found'))
+    : projection({ ...projectRunResult(record) });
+}

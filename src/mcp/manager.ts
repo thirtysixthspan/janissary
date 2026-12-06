@@ -8,7 +8,7 @@ import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { tabIncarnation } from '../tab/runtime.js';
-import { createLocalExecutor, discardDelegationCaller } from './executor.js';
+import { createLocalExecutor, createRunResourceReader, discardDelegationCaller } from './executor.js';
 import type { ScopedBearer, ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from './listener.js';
@@ -90,7 +90,11 @@ function incarnationOf(managers: Managers): (label: string) => string | undefine
 }
 
 async function listen(port: number, token: string, managers: Managers, scoped: ScopedBearers) {
-  const handler = createHandler(createLocalExecutor(managers), incarnationOf(managers));
+  const handler = createHandler(
+    createLocalExecutor(managers),
+    incarnationOf(managers),
+    createRunResourceReader(managers),
+  );
   const server = createMcpServer(handler, token, scoped);
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => { server.off('error', onError); reject(error); };

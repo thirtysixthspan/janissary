@@ -40,10 +40,12 @@ None found beyond the ownership assumption in subplan `harness-delegation-11-run
 
 ## Implementation steps
 
-1. Register the `harness://runs/{runId}` template where the handler builds the `McpServer`, with a description that names the snapshot it returns.
+1. Register the `harness://runs/{runId}` template in `src/mcp/handler.ts`, where the handler builds the `McpServer`, with a description that names the snapshot it returns.
 2. Implement the read callback: resolve the caller identity, look up the record, check ownership, and return the result projection as JSON text.
-3. Reuse the refusal factory for a missing or inaccessible run and for a discarded record.
-4. Extend `src/mcp/manager-http.test.ts` with the cases below.
+3. Reuse the refusal factory for a missing or inaccessible run and for a discarded record. The read entry point lives in `src/harness/delegation/run-action.ts` so the resource and the `result` action share the ownership lookup and the projection: it applies `owned(runId, caller, 'result')` and `projectRunResult` with no wait, and it returns the shared `run_not_found` refusal when there is no caller or no owned record.
+4. Wire the reader through `src/mcp/executor.ts` and `src/mcp/manager.ts`: the executor builds it from the same per-`Managers` `RunService` and caller resolver the harness tool uses, and the manager passes it to `createHandler` on the existing local listener. Neither file gains a second server, port, or service.
+5. Extend `src/mcp/manager-http.test.ts` with the cases below.
+6. Update `product/specs/harness.md` with the resource contract, since every feature must be reflected in the functional specs and the delegated-run sections there already own the run link and refusals.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
