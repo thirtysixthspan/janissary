@@ -40,7 +40,7 @@ The transcript follows output for as long as it keeps arriving: a command that p
 
 ### Scroll up
 
-`Ctrl+↑` (or `Shift+ArrowUp`) increments scroll offset with acceleration (see below). `Ctrl+P` increments by exactly one line (no acceleration). The plain ↑/↓ arrows are reserved for command-history navigation; the mouse scroll wheel also scrolls the transcript (one line per tick).
+`Ctrl+↑` (or `Shift+ArrowUp`) increments scroll offset with acceleration (see below). `Ctrl+P` increments by exactly one line (no acceleration). The plain ↑/↓ arrows are reserved for command-history navigation; the mouse scroll wheel also scrolls the transcript.
 
 ### Scroll down
 
@@ -56,11 +56,7 @@ PageUp and PageDown scroll by approximately half the terminal height, measured i
 
 ### Scroll wheel
 
-Terminal scroll wheel events scroll the transcript line by line (one line per tick).
-
-### Scrollbar
-
-When scrolled above the bottom, a scrollbar appears in the prompt bar showing a position indicator. The bar displays filled segments (`│` in `faint` color) for scrolled-past content and empty segments (`·`) for remaining content, followed by a percentage. Position is calculated as `scrollOffset / totalBufferLines`.
+The mouse wheel scrolls the transcript. No wheel handler is installed and no wheel step is set, so a tick moves the view by the platform default — the browser's own scrolling for the transcript, and the terminal's own scrolling in a shell tab — not by a fixed number of lines.
 
 ### Clickable file:line links
 
@@ -79,10 +75,6 @@ only the command text after it does. A single click does
 nothing (letting a click-and-drag text selection happen without triggering a re-run); if the
 double click lands on text that is still selected from an earlier selection, it is likewise
 suppressed.
-
-### A command that moved into a terminal
-
-While a shell command is running, its entry carries an **open in terminal** action that hands the command a full-tab terminal (see `shell.md`). If a command ends up in a terminal — whether the user asked or Janissary detected it — its transcript entry reads `(ran in terminal)` once it finishes, rather than the partial screen it had captured.
 
 ### ANSI-colored output
 

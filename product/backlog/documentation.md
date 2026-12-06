@@ -4,14 +4,13 @@
 
 ## development
 
-* transcript (4/10) — Of 39 facts, 35 are correct, 4 missing, and 0 wrong: add the one-line-per-tick wheel step beside the scrolling keys in `documentation/user-documentation/getting-started/keyboard.md`, and verify before documenting the prompt-bar scrollbar and terminal-move pair from `product/specs/transcript.md`, since source searches found no current implementation of the prompt-bar scrollbar or exact `open in terminal` and `(ran in terminal)` strings. If current, document the scrollbar in the keyboard guide and the terminal-move action and end state in `documentation/user-documentation/command-bar/shell.md` with a tabs cross-reference; all other scrolling, follow, link, and ANSI behavior is already correct.
-
 ## deferred
 
 ## declined
 
 ## resolved
 
+* transcript — spec corrected to shipped behavior in product/specs/transcript.md; user documentation already matched (removed 2026-12-06)
 * workspaced-agent — documented in documentation/user-documentation/advanced-agents/workspaced-agent.md, documentation/user-documentation/advanced-agents/tokens.md (removed 2026-12-06)
 * websocket-rpc — documented in documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/getting-started/sleep-and-resume.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 * web-search — documented in documentation/user-documentation/advanced-agents/mcp-server.md, help/web.md (removed 2026-12-06)
