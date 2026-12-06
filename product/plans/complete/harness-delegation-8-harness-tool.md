@@ -53,9 +53,10 @@ None found. This subplan adds a new tool and changes no existing tool behavior.
 1. Define `harnessInputSchema` and the `HARNESS_TOOL` entry in `src/mcp/tools.ts`, with the nine-action enum, the launch fields, `runId`, `message`, `questionId`, `answer`, and `waitMs`. Describe each action in one line and state that existing-run actions use `runId`.
 2. Add the tool's validator: `launch` requires a nonblank `command` and a harness name; addressing actions require a nonblank `runId`; `send` requires `message`; `answer` requires both `questionId` and `answer`; `progress` requires `message`; `waitMs` is a whole number from 0 to 30,000. Delegate the deeper checks to admission and the run service.
 3. Create `src/harness/delegation/tool.ts` with the action dispatcher and the pure result projection. The projection returns the receipt, the list object, the status object, the result object, or the acknowledgement for the mutating actions.
-4. Route `harness` in `src/mcp/dispatch.ts` and compose it into `src/mcp/executor.ts` and the far-side executor.
+4. Route `harness` in `src/mcp/dispatch.ts` and compose it into `src/mcp/executor.ts` and the far-side executor. Extend `RunServiceOptions.startRun` in `src/harness/delegation/run-service.ts` to receive the admitted launch, so the local launch opened by the tool's `launch` action gets its harness, model, effort, memory, and timeout fields instead of an empty option set.
 5. In `src/mcp/handler.ts`, return the projection as structured content beside the JSON text for this tool, leaving every other tool's response unchanged.
 6. Extend `src/mcp/handler.test.ts` and `src/mcp/manager-http.test.ts` with the schema and projection cases below.
+7. Update the existing tests that observe the registered tool list and the `startRun` signature: `src/commands/mcp.test.ts`, `src/mcp/manager.test.ts`, `src/mcp/executor.test.ts`, `src/harness/manager.test.ts`, and `src/harness/delegation/run.test.ts`. They fail only because the tool list gained `harness` and `startRun` now receives the admitted launch before the retire callback; no preserved behavior changes.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

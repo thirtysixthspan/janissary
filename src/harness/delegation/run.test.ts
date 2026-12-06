@@ -2,7 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
 import { HARNESS_NAMES } from '../index.js';
-import { admitLaunch, MAX_LAUNCH_TIMEOUT_MS, type LaunchCapabilities, type LaunchRequest } from './admission.js';
+import {
+  admitLaunch,
+  MAX_LAUNCH_TIMEOUT_MS,
+  type LaunchCapabilities,
+  type LaunchRequest,
+  type NormalizedLaunch,
+} from './admission.js';
 import { LocalLaunch } from './local-launch.js';
 import {
   openCodeSessionFor,
@@ -385,6 +391,20 @@ describe('run service launch and retries', () => {
     expect(service.get('run-1')?.status).toBe('provisioning');
     await Promise.resolve();
     expect(workspaceRequests.map((record) => record.runId)).toEqual(['run-1']);
+  });
+
+  it('hands the admitted launch to startRun before the child starts', async () => {
+    const starts: NormalizedLaunch[] = [];
+    const service = new RunService({
+      newRunId: idSequence(),
+      capabilities: launchCapabilities(),
+      startRun: (_record, launch) => { starts.push(launch); },
+    });
+    service.launch(caller, { harness: 'claude', command: 'go', context: 'why', timeoutMs: 1000 });
+    expect(starts).toEqual([]);
+    await Promise.resolve();
+    expect(starts).toEqual([{ harness: 'claude', command: 'go', context: 'why', timeoutMs: 1000 }]);
+    service.dispose();
   });
 
   it('refuses an invalid launch before a record exists or a workspace request is made', async () => {
@@ -1188,7 +1208,7 @@ function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: R
   const service = new RunService({
     newRunId: () => 'run-opencode',
     capabilities: launchCapabilities(),
-    startRun: (record, retireChild) => {
+    startRun: (record, _launch, retireChild) => {
       new LocalLaunch(managers, retireChild).start(record, {
         harness: 'opencode',
         model: 'opencode-go/deepseek-v4-pro',

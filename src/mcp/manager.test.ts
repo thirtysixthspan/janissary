@@ -290,7 +290,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
     }
   });
 
-  it('serves a tools/list call that returns question, memory, web, open and edit', async () => {
+  it('serves a tools/list call that returns question, memory, web, open, edit and harness', async () => {
     const managers = fixtureManagers();
     const manager = new McpManager(managers, root);
     await manager.ready;
@@ -311,7 +311,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
       const data = body.split('\n').find((line) => line.startsWith('data: '));
       if (!data) throw new Error('expected a JSON-RPC response');
       const payload = JSON.parse(data.slice('data: '.length)) as { result: { tools: { name: string }[] } };
-      expect(payload.result.tools.map((tool) => tool.name)).toEqual(['question', 'memory', 'web', 'open', 'edit']);
+      expect(payload.result.tools.map((tool) => tool.name)).toEqual(['question', 'memory', 'web', 'open', 'edit', 'harness']);
     } finally {
       manager.dispose();
     }

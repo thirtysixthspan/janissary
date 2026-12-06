@@ -9,6 +9,7 @@ import {
   type LaunchReceipt,
   type LaunchRefusal,
   type LaunchRequest,
+  type NormalizedLaunch,
 } from './admission.js';
 import {
   CALLER_SESSION_ENDED_REASON,
@@ -25,7 +26,7 @@ import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait
 export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
-  startRun?: (record: RunRecord, retireChild: () => void) => void;
+  startRun?: (record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void;
   // The harness capabilities the launch is admitted against. A launch that names a model or an
   // effort that needs the variant list is refused without them, so the launch surface must supply
   // them rather than defaulting to no validation.
@@ -58,7 +59,9 @@ export class RunService {
   private readonly lifecycle: RunLifecycle;
   private readonly now: () => string;
   private readonly newRunId: () => string;
-  private readonly startRun: ((record: RunRecord, retireChild: () => void) => void) | undefined;
+  private readonly startRun:
+    | ((record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void)
+    | undefined;
   private readonly capabilities: LaunchCapabilities;
 
   constructor(options: RunServiceOptions) {
@@ -100,7 +103,7 @@ export class RunService {
     if (this.startRun !== undefined) {
       const start = this.startRun;
       queueMicrotask(() => {
-        start(record, () => { this.runs.closeChildTab(record.runId); });
+        start(record, launch, () => { this.runs.closeChildTab(record.runId); });
       });
     }
     return { receipt };
