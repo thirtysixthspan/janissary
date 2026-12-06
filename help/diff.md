@@ -29,7 +29,7 @@ Open the diff tab to review project changes, changes under one directory, or a s
 - A missing path or a file prints `Cannot diff <notes.txt>: no such directory.`
 - A path combined with `on`, or `on` with no name, prints `Usage: diff [path] [on <tab name>]`.
 - Each hunk opens with a `@@ -start,length +start,length @@` header. Added lines carry a green `+` and removed lines a red `−`, each beside its line number.
-- In a repository with no commits yet, the all-changes view shows every file as added, the staged-changes view shows only the files in the index, each as added, and the last-commit view shows **No changes**, rather than an error.
+- In a repository with no commits yet, the all-changes view shows untracked files as added, and indexed files that are gone from disk as deleted; a staged file that still exists on disk appears only in the staged-changes view. The staged-changes view shows only the files in the index, each as added, and the last-commit view shows **No changes**, rather than an error.
 - A workspace header lists the host first, then the directory, then the branch when the workspace has one checked out.
 - Removed text is not crossed out. The line-number gutters keep one width for a file, wide enough for its largest shown number, and indentation, whitespace-only lines, and empty lines appear exactly as they are.
 - A diff tab keeps its change-source choice through refreshes, through running `diff` again, and through pointing the tab at another directory. Closing the tab forgets the choice, so a new tab starts on all changes, and other diff tabs keep their own choices.
