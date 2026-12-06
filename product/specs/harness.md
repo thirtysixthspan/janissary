@@ -461,7 +461,7 @@ A delegated run gets one record when it is published, and that record's identity
 
 Every `harness` action requires a live caller session. The scoped bearer a harness receives at launch resolves to the tab incarnation that presented it, and that incarnation is the identity every delegation action uses; the shared server token carries no identity, and a run ID or a label alone grants nothing. A tab's label is only display data: renaming a tab keeps its incarnation, so a run stays reachable from the renamed tab, while a new tab that reuses an old label gets a new incarnation and starts with no runs and no retry entries.
 
-A call with no resolved caller identity is refused before any run is read or created. A launch or list is an `invalid_state`, and an action that names a run is the shared `run_not_found`, so the refusal never reveals whether a run exists. A revoked scoped bearer is refused before dispatch, and the other harnesses' bearers keep working. Closing a caller's tab ends that session: its outstanding runs are cancelled, and its run records and retry entries are discarded.
+A call with no resolved caller identity is refused before any run is read or created. A launch or list is an `invalid_state`, and an action that names a run is the shared `run_not_found`, so the refusal never reveals whether a run exists. A revoked scoped bearer is refused before dispatch, and the other harnesses' bearers keep working. Closing a caller's tab ends that session: its outstanding runs are cancelled, and its run records and retry entries are discarded. The child tabs those cancellations close are removed in the same close, so none is left behind as an unclosable tab.
 
 ### Delegated launch admission and retries
 

@@ -145,7 +145,9 @@ export class McpManager {
     const incarnation = this.managers.tab.byLabel(label)?.runtime?.incarnation;
     this.scoped.delete(label);
     releaseRemoteFileToolPortOnClose(label);
-    if (incarnation !== undefined) discardDelegationCaller(this.managers, { label, incarnation });
+    if (incarnation !== undefined) {
+      queueMicrotask(() => { discardDelegationCaller(this.managers, { label, incarnation }); });
+    }
   }
 
   dispose(): void {
