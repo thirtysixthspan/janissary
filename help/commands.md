@@ -13,7 +13,7 @@
 | `browser open` | Open a new browser window in this tab; the optional name has no effect, so use `browser goto <url>` to navigate |
 | `browser shot` | Save a screenshot of the current browser page |
 | `clear` | Clear the tab's output log; in a shell tab, bare `clear` is sent to zsh so it clears the terminal instead (use `/clear` to clear the output log) |
-| `clipboard` | Show session clipboard history with `clip`, Ctrl+Shift+V, or Cmd+Shift+V. Selecting an entry pastes it at the cursor; typing `clipboard` opens this help page |
+| `clipboard` | Show session clipboard history with `clip`, Ctrl+Shift+V, or Cmd+Shift+V. Selecting an entry pastes it at the cursor; typing `clipboard` itself does nothing (`help clipboard` explains it) |
 | `close` | Close the current tab (exits if last); `close <tabname>` closes a tab by label or display alias, and Cancel on its dirty prompt activates that tab. `/close` and `/exit` are equivalent |
 | `commands` | Open the Commands tab to enable or disable application commands and control native agent access |
 | `commands disable` | `commands disable [agent\|global] <command>` turns off a command or its agent access |
