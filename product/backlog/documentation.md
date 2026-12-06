@@ -4,8 +4,6 @@
 
 ## development
 
-* ssh-tab (4/10) — Of 47 facts, 44 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/advanced-agents/harness.md` and mirror in `help/ssh.md` the imported-alias launch consequence that only destination, user, and port are kept so a named `IdentityFile` block no longer matches a real-destination launch while `Host *` or real-destination blocks still apply. Also add that `-w` is ssh tunnel-device forwarding with no workspace use, and re-verify before publishing the spec claim that `ssh` remains listed for shell-pipeline detection, since no such list was found in `src/` or `web/src`, ground truth in `product/specs/ssh-tab.md` and `src/ssh-saved-host.ts`.
-
 * state-directory (6/10) — Of 31 facts, 23 are correct, 8 missing, and 0 wrong: add memory-store retention under `logRetentionInDays` judged as one database/WAL/shared-memory unit with WAL-first removal to `documentation/user-documentation/getting-started/configuration.md` and `help/memory.md`, remote-host sweeps with no per-run clear to `documentation/user-documentation/advanced-agents/remote-agents.md` and `documentation/user-documentation/getting-started/startup.md`, and conditional lock release, server-log direct regular-file scope, and hosts save preservation to `documentation/user-documentation/getting-started/startup.md` and `help/hosts.md`. Ground truth is `product/specs/state-directory.md`, `src/memory/directory.ts`, and `src/remote/serve-root-settle.ts`.
 
 * subagent (6/10) — Of 40 facts, 25 are correct, 14 missing, and 1 wrong: `help/subagent.md` overgeneralizes that subagent must be granted to the caller role, whereas the typed path in `src/subagent/command-policy.ts` has no caller-role grant check and only the ACP gate in `src/acp/tool-table.ts` applies grants. Missing verbatim facts include both `Usage: subagent` forms, `Subagent: unknown role "<trimmed input>".`, `Subagent: the <canonical role> role lists no models.`, provider-id semantics, entry fallback exhaustion, verbatim output preservation, `<final_result>` extraction fallback, delivery echo, `git clone cancelled.`, and first-entry record model rules. Destination is `help/subagent.md` as rendered in the command reference, ground truth in `product/specs/subagent.md` and `src/subagent/`.
@@ -38,6 +36,7 @@
 
 ## resolved
 
+* ssh-tab — documented in documentation/user-documentation/advanced-agents/harness.md, help/ssh.md (removed 2026-12-06)
 * ssh-config-host-patterns — documented in help/hosts.md (removed 2026-12-06)
 * sql-database — documented in documentation/user-documentation/tab-types/sql-browser.md, documentation/user-documentation/tab-types/file-navigator.md, documentation/user-documentation/tab-types/opening-files.md, help/sql.md (removed 2026-12-06)
 * sleep-and-resume — documented in documentation/user-documentation/getting-started/sleep-and-resume.md (removed 2026-12-06)
