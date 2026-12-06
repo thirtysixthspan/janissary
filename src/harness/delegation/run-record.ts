@@ -1,4 +1,5 @@
-
+import type { QuestionArgs } from '../../mcp/question-tool.js';
+import type { QuestionAnswer } from '../../questions.js';
 
 export const NON_TERMINAL_RUN_STATUSES = [
   'provisioning',
@@ -21,7 +22,13 @@ export type RunCaller = Readonly<{ label: string; incarnation: string }>;
 // identity the child's scoped bearer resolves to, and the process id names the PTY it settles.
 export type RunChild = Readonly<{ label: string; processId: string; incarnation?: string }>;
 
-export type RunClarification = Readonly<{ questionId: string; question: string }>;
+// The child's one pending caller-routed question. The arguments are the validated question call,
+// kept so the caller's answer can be checked against the same kind and batch rules the panel uses.
+export type RunClarification = Readonly<{
+  questionId: string;
+  question: string;
+  arguments: QuestionArgs;
+}>;
 
 // The in-flight workspace request for a run: cancelling aborts the clone, releasing hands back a
 // clone that became ready after the run settled. The launch path supplies both from the workspace
@@ -55,6 +62,10 @@ export type RunRecord = {
   deadlineTimer?: ReturnType<typeof setTimeout>;
   workspaceRequest?: RunWorkspaceRequest;
   stopChild?: () => void | Promise<void>;
+  // The waiting child's resolver and the queue of later questions stay host-local like the other
+  // runtime handles; only the clarification's ID, text, and arguments are ever projected.
+  clarificationResolve?: (answer: QuestionAnswer) => void;
+  clarificationWaiters?: Set<() => void>;
 };
 
 export type RunRecordInit = Readonly<{

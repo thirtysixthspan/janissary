@@ -17,7 +17,7 @@ export function createToolDispatch(
     [QUESTION_TOOL, question],
     [MEMORY_TOOL, async (_name, args) => runMemoryAction(args as MemoryRequest)],
   ]);
-  const identityTools = new Set([OPEN_TOOL, EDIT_TOOL, HARNESS_TOOL]);
+  const identityTools = new Set([OPEN_TOOL, EDIT_TOOL, HARNESS_TOOL, QUESTION_TOOL]);
   if (web) handlers.set(WEB_TOOL, web);
   if (files) {
     handlers.set(OPEN_TOOL, files);

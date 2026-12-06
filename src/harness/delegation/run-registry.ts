@@ -36,6 +36,15 @@ export class RunRegistry {
     return [...this.runs.values()].filter((record) => record.callerRunId === runId);
   }
 
+  // The run whose child tab is this incarnation. A child asks as itself, so the lookup uses the
+  // never-reused incarnation and never a label that a later tab could take over.
+  childRun(incarnation: string): RunRecord | undefined {
+    for (const record of this.runs.values()) {
+      if (record.childIncarnation === incarnation) return record;
+    }
+    return undefined;
+  }
+
   all(): RunRecord[] {
     return [...this.runs.values()];
   }

@@ -15,6 +15,11 @@ import { createLocalExecutor } from './executor.js';
 import { OpenFileManager } from '../open/file-manager.js';
 import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
 import { HARNESS_TOOL } from '../harness/delegation/tool.js';
+import { askCaller, endClarification } from '../harness/delegation/caller-question.js';
+import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
+import { RunService } from '../harness/delegation/run-service.js';
+import { attachRunChild } from '../harness/delegation/run-settlement.js';
+import { QUESTION_ERROR } from './question-tool.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError, type ToolExecutor } from './tools.js';
 import { WEB_TOOL } from './web-tool.js';
 
@@ -318,6 +323,180 @@ describe('createLocalExecutor', () => {
     expect(questions.answer('build', questions.pendingFor('build')!.id, null)).toBe(true);
 
     await expect(result).resolves.toEqual({ text: QUESTION_CANCELLED, isError: false });
+  });
+
+  it('keeps a delegated child on the human panel when audience is omitted', async () => {
+    const { execute, questions } = fixture();
+
+    const result = execute(
+      QUESTION_TOOL,
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      new AbortController().signal,
+      { sourceId: 'build', incarnation: 'child-incarnation' },
+    );
+    const pending = questions.pendingFor('build');
+    expect(pending?.question).toBe('Which port?');
+    expect(questions.answer('build', pending!.id, '3000')).toBe(true);
+    await expect(result).resolves.toEqual({ text: '3000', isError: false });
+  });
+
+  it('refuses a caller-routed question without a delegated identity', async () => {
+    const { execute } = fixture();
+
+    const result = await execute(
+      QUESTION_TOOL,
+      { tab: 'build', kind: 'ask', question: 'Which port?', audience: 'caller' },
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual({ text: QUESTION_ERROR.noCaller, isError: true });
+  });
+
+  it.each([{}, { audience: 'caller' }])('refuses a malformed batch with or without audience', (extra) => {
+    const question = TOOLS.find((tool) => tool.name === QUESTION_TOOL);
+
+    expect(question?.validate({ tab: 'build', questions: [{ id: '', kind: 'ask', question: '?' }], ...extra }))
+      .toEqual({ error: QUESTION_ERROR.invalidBatch });
+  });
+
+  it('refuses an audience other than caller', () => {
+    const question = TOOLS.find((tool) => tool.name === QUESTION_TOOL);
+
+    expect(question?.validate({ tab: 'build', kind: 'ask', question: '?', audience: 'root' }))
+      .toEqual({ error: QUESTION_ERROR.invalidAudience });
+  });
+
+  describe('caller-routed questions', () => {
+    function callerTabs() {
+      const runtime = (incarnation: string) => ({ incarnation, busy: false, context: [], queue: [] });
+      const tabs = [
+        { label: 'root', harness: { name: 'claude', ptyId: 'pty-root', status: 'running' }, runtime: runtime('root-inc') },
+        { label: 'child-a', harness: { name: 'codex', ptyId: 'pty-a', status: 'running' }, runtime: runtime('a-inc') },
+      ] as unknown as Tab[];
+      const input = vi.fn();
+      const terminals: Record<string, string | undefined> = { root: 'pty-root', 'child-a': 'pty-a' };
+      const questions = new Questions();
+      const managers = {
+        tab: { tabs, byLabel: (label: string) => tabs.find((tab) => tab.label === label) },
+        pty: { input, terminalIdFor: (label: string) => terminals[label] },
+        questions,
+      } as unknown as Managers;
+      return { managers, input, questions };
+    }
+
+    function serviceWithRuns() {
+      const service = new RunService({ capabilities: { isKnownModel: () => true, variantsFor: () => {} } });
+      const launch = (caller: RunCaller): RunRecord => {
+        const outcome = service.launch(caller, { harness: 'claude', command: 'work' });
+        if (!('receipt' in outcome)) throw new Error('launch refused');
+        return service.get(outcome.receipt.runId)!;
+      };
+      const now = new Date().toISOString();
+      const root = launch({ label: 'root', incarnation: 'root-inc' });
+      attachRunChild(root, { label: 'child-a', processId: 'pty-a', incarnation: 'a-inc' }, now);
+      const nested = launch({ label: 'child-a', incarnation: 'a-inc' });
+      attachRunChild(nested, { label: 'child-b', processId: 'pty-b', incarnation: 'b-inc' }, now);
+      return { service, root, nested };
+    }
+
+    async function flush(): Promise<void> {
+      for (let index = 0; index < 5; index += 1) await Promise.resolve();
+    }
+
+    it('delivers a structured prompt to the immediate caller and opens no panel', async () => {
+      const { managers, input, questions } = callerTabs();
+      const { service } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          controller.signal,
+        );
+        await flush();
+
+        const prompt = input.mock.calls[0]?.[1] as string;
+        expect(input).toHaveBeenCalledWith('pty-root', expect.stringMatching(/Delegated question question-\d+ from child-a/));
+        expect(prompt).toContain('Which port?');
+        expect(prompt).toContain('"kind":"ask"');
+        expect(questions.pendingFor('child-a')).toBeUndefined();
+
+        vi.advanceTimersByTime(50);
+        expect(input).toHaveBeenCalledWith('pty-root', '\r');
+        controller.abort();
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reaches a nested child its own direct caller instead of the root', async () => {
+      const { managers, input } = callerTabs();
+      const { service } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-b', incarnation: 'b-inc' },
+          { tab: 'child-b', kind: 'approve', question: 'Deploy?', options: ['Staging', 'Production'] },
+          controller.signal,
+        );
+        await flush();
+
+        expect(input).toHaveBeenCalledWith('pty-a', expect.stringContaining('from child-b'));
+        expect(input).not.toHaveBeenCalledWith('pty-root', expect.anything());
+        controller.abort();
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('returns the answer to the waiting child and clears the pending entry', async () => {
+      const { managers, input } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          new AbortController().signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+
+        endClarification(root, questionId, '3000');
+
+        await expect(pending).resolves.toEqual({ answer: '3000' });
+        expect(root.pendingClarification).toBeUndefined();
+        expect(input.mock.calls[0]?.[0]).toBe('pty-root');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refuses to deliver when the recorded caller tab is gone', async () => {
+      const { managers } = callerTabs();
+      const { service } = serviceWithRuns();
+      managers.tab.tabs.shift();
+
+      const outcome = await askCaller(
+        managers,
+        service,
+        { label: 'child-a', incarnation: 'a-inc' },
+        { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+
+      expect(outcome).toEqual({ error: 'The delegated caller is not reachable.' });
+    });
   });
 
   const identity = { sourceId: 'build' };

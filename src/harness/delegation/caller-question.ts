@@ -1,0 +1,147 @@
+import type { Managers } from '../../managers.js';
+import type { QuestionArgs } from '../../mcp/question-tool.js';
+import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
+import { tabIncarnation } from '../../tab/runtime.js';
+import { typeIntoHarness } from '../input.js';
+import type { RunCaller, RunRecord } from './run-record.js';
+import type { RunService } from './run-service.js';
+
+export const CALLER_QUESTION_NO_RUN = 'audience caller needs a delegated child tab.';
+export const CALLER_QUESTION_ENDED = 'The delegated run has ended.';
+export const CALLER_QUESTION_UNREACHABLE = 'The delegated caller is not reachable.';
+
+export type CallerQuestionOutcome =
+  | Readonly<{ answer: QuestionAnswer }>
+  | Readonly<{ error: string }>;
+
+let clarificationSeq = 0;
+
+// Hold the child's pending question on its run and return the server-generated question ID. A
+// second caller-routed question waits for the first to settle, matching the panel's per-tab queue.
+export async function beginClarification(
+  record: RunRecord,
+  request: QuestionArgs,
+  resolve: (answer: QuestionAnswer) => void,
+  signal: AbortSignal,
+): Promise<string | undefined> {
+  while (record.pendingClarification !== undefined && record.terminalStatus === undefined && !signal.aborted) {
+    await new Promise<void>((wake) => {
+      const waiters = record.clarificationWaiters ?? new Set<() => void>();
+      record.clarificationWaiters = waiters;
+      const done = (): void => {
+        waiters.delete(done);
+        signal.removeEventListener('abort', done);
+        wake();
+      };
+      waiters.add(done);
+      signal.addEventListener('abort', done, { once: true });
+    });
+  }
+  if (record.pendingClarification !== undefined || record.terminalStatus !== undefined || signal.aborted) {
+    return undefined;
+  }
+  const questionId = `question-${++clarificationSeq}`;
+  record.pendingClarification = {
+    questionId,
+    question: request.kind === 'batch'
+      ? request.questions.map((item) => item.question).join(' / ')
+      : request.question,
+    arguments: request,
+  };
+  record.clarificationResolve = resolve;
+  return questionId;
+}
+
+// Clear the pending entry and release its waiting call. The answer path passes the validated
+// answer; an abort, a failed delivery, or an ended run leaves the default cancellation.
+export function endClarification(
+  record: RunRecord,
+  questionId: string,
+  answer: QuestionAnswer = QUESTION_CANCELLED,
+): void {
+  if (record.pendingClarification?.questionId !== questionId) return;
+  delete record.pendingClarification;
+  const resolve = record.clarificationResolve;
+  delete record.clarificationResolve;
+  const waiters = record.clarificationWaiters;
+  record.clarificationWaiters = undefined;
+  if (waiters !== undefined) {
+    for (const wake of waiters) wake();
+  }
+  resolve?.(answer);
+}
+
+// The fields the caller needs to answer with the existing `answer` action. The tab is left out:
+// the caller already knows which child asked, and the run ID names it.
+function questionFields(request: QuestionArgs): Record<string, unknown> {
+  if (request.kind === 'batch') return { kind: 'batch', questions: request.questions };
+  return {
+    kind: request.kind,
+    question: request.question,
+    ...(request.options !== undefined && { options: request.options }),
+    ...(request.choices !== undefined && { choices: request.choices }),
+    ...(request.defaultOption !== undefined && { defaultOption: request.defaultOption }),
+    ...(request.defaultOptions !== undefined && { defaultOptions: request.defaultOptions }),
+    ...(request.max !== undefined && { max: request.max }),
+  };
+}
+
+// One structured prompt carrying everything the caller's answer needs: the run and question IDs,
+// the kind, the question text, and the option fields.
+export function callerQuestionPrompt(record: RunRecord, questionId: string, request: QuestionArgs): string {
+  return [
+    `Delegated question ${questionId} from ${record.childLabel ?? 'a child'} (run ${record.runId}):`,
+    JSON.stringify(questionFields(request)),
+    `Answer with the harness tool: {"action":"answer","runId":"${record.runId}","questionId":"${questionId}","answer":"<your answer>"}`,
+  ].join('\n');
+}
+
+// Deliver into the caller's own terminal. The recorded incarnation must still own the tab, so a
+// reused label never receives a question meant for an ended session.
+function deliver(managers: Managers, caller: RunCaller, text: string): boolean {
+  const tab = managers.tab.byLabel(caller.label);
+  if (tab === undefined || tabIncarnation(tab) !== caller.incarnation) return false;
+  const ptyId = managers.pty.terminalIdFor(tab.label);
+  if (ptyId === undefined) return false;
+  typeIntoHarness(managers.pty, ptyId, tab.harness?.name ?? '', text);
+  return true;
+}
+
+// Route one child's question to its immediate caller and wait for the answer. The child's own tab
+// is not involved, so no panel opens; the pending entry lives on the run and its resolver is
+// released by an answer, an abort, or the run ending.
+export async function askCaller(
+  managers: Managers,
+  service: RunService,
+  asker: RunCaller,
+  request: QuestionArgs,
+  signal: AbortSignal,
+): Promise<CallerQuestionOutcome> {
+  const record = service.clarificationTarget(asker);
+  if (record === undefined) return { error: CALLER_QUESTION_NO_RUN };
+  if (signal.aborted) return { answer: QUESTION_CANCELLED };
+  let settle: (answer: QuestionAnswer) => void = () => {};
+  // Promise.withResolvers is not in the configured TypeScript library target.
+  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
+  const answer = new Promise<QuestionAnswer>((resolve) => { settle = resolve; });
+  const questionId = await beginClarification(record, request, settle, signal);
+  if (questionId === undefined) {
+    if (signal.aborted) return { answer: QUESTION_CANCELLED };
+    return { error: record.terminalStatus === undefined ? CALLER_QUESTION_UNREACHABLE : CALLER_QUESTION_ENDED };
+  }
+  if (!deliver(managers, record.caller, callerQuestionPrompt(record, questionId, request))) {
+    endClarification(record, questionId);
+    return { error: CALLER_QUESTION_UNREACHABLE };
+  }
+  if (signal.aborted) {
+    endClarification(record, questionId);
+    return { answer: QUESTION_CANCELLED };
+  }
+  const onAbort = (): void => { endClarification(record, questionId); };
+  signal.addEventListener('abort', onAbort, { once: true });
+  try {
+    return { answer: await answer };
+  } finally {
+    signal.removeEventListener('abort', onAbort);
+  }
+}

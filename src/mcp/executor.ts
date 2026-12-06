@@ -1,4 +1,5 @@
 import { messageBus } from '../bus.js';
+import { askCaller } from '../harness/delegation/caller-question.js';
 import { LocalLaunch } from '../harness/delegation/local-launch.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
 import type { RunCaller } from '../harness/delegation/run-record.js';
@@ -72,13 +73,20 @@ export function createRunResourceReader(managers: Managers): RunResourceReader {
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {
   const caller: HarnessCallerResolver = callerFor;
   const harness = createHarnessExecutor(delegationService(managers), caller);
-  return createToolDispatch(async (_name, args, signal) => {
+  return createToolDispatch(async (_name, args, signal, identity) => {
     const request = args as QuestionArgs;
     const tab = resolveQuestionTab(managers.tab.tabs, request.tab, restoredTab);
     if (!tab) return { text: QUESTION_ERROR.noTab(request.tab), isError: true };
     const label = tab.label;
     if (tab.harness) tab.harness.mcpUsed = true;
     messageBus.emit('state', { type: 'dirty' });
+    if (request.audience === 'caller') {
+      const asker = callerFor(identity);
+      if (asker === undefined) return { text: QUESTION_ERROR.noCaller, isError: true };
+      const outcome = await askCaller(managers, delegationService(managers), asker, request, signal);
+      if ('error' in outcome) return { text: outcome.error, isError: true };
+      return { text: formatQuestionAnswer(outcome.answer), isError: false };
+    }
     const answer = await managers.questions.register(
       { ...request, tab: label },
       signal,

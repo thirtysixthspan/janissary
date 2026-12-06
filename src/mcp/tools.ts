@@ -65,6 +65,9 @@ export const questionInputSchema = z.object({
   max: z.number().int().min(1).optional().describe(
     'For pick only, the whole number of labels that may be checked at most.',
   ),
+  audience: lenient(z.enum(['caller'])).optional().describe(
+    'Omit for the human panel. Use "caller" from a delegated child to ask the harness that launched this tab instead.',
+  ),
 });
 
 export const harnessInputSchema = z.object({
@@ -113,6 +116,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For pick, options uses the same objects, defaultOptions lists labels to preselect, max is a whole number capping how many can be checked, and the answer is compact JSON such as ["Intro","Conclusion"] or typed plain text.',
       'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
       'Omit directions to select "Type your own answer" from the question text.',
+      'Omit audience for the human panel; a delegated child passes audience "caller" to ask the harness that launched it.',
       'Cancel in the panel returns Question cancelled.',
       'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),

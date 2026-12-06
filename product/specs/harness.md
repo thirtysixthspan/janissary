@@ -469,6 +469,10 @@ Possessing a run ID is not authorization. The caller incarnation that owns a run
 
 Ownership follows the incarnation, never the label: renaming either tab keeps the run reachable, and a later tab that reuses a label does not acquire it. The child incarnation is recorded when the child starts and retired when its tab closes. With none recorded, no identity can report progress or complete the run; while it is recorded, a progress or completion report from it after the run settled is an `invalid_state`, while the same report from any other incarnation, including a tab that reuses the child's label, is the shared `run_not_found`. A result wait rechecks ownership after it returns, so a run discarded while the wait was pending is not exposed; aborting the request releases the wait without cancelling the run.
 
+### Delegated caller questions
+
+A delegated child can ask the harness that launched it instead of the human panel by passing `audience: "caller"` to the `question` tool. The question is not registered on the child's tab: it is written into the immediate caller's terminal as one structured prompt carrying the run ID, question ID, kind, question text, and option fields, and the child's call waits for the answer the caller submits through the `answer` action. A nested child reaches its own direct caller, never the root caller. Omitting `audience` keeps the ordinary human panel, including for a delegated child, and only `caller` is accepted when the field is present. The pending question is held on the run record, so a second caller-routed question waits behind the first.
+
 ### Delegated launch admission and retries
 
 A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace.

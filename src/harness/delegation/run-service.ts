@@ -179,6 +179,12 @@ export class RunService {
     });
   }
 
+  // The child half of caller routing: the run whose child tab is asking, found by the never-reused
+  // child incarnation so a reused label never receives another child's question.
+  clarificationTarget(asker: RunCaller): RunRecord | undefined {
+    return this.runs.childRun(asker.incarnation);
+  }
+
   private mutate(
     runId: string,
     identity: RunCaller,

@@ -46,11 +46,12 @@ None found beyond the source's own wording.
 
 ## Implementation steps
 
-1. Add `audience` to the question input schema and to `validateQuestionArgs`, accepting only `caller`. Keep the field out of the panel request when absent.
-2. In the local question executor, when `audience` is `caller`, resolve the asking child's run, find its direct caller, and enqueue the structured question prompt in that caller's delivery queue. Add the pending-clarification fields to the run record here (question ID, validated arguments, and the waiting call's resolver) and register the entry. Otherwise call `managers.questions.register` exactly as today.
+1. Add `audience` to the question input schema in `src/mcp/tools.ts` and to `validateQuestionArgs` in `src/mcp/question-tool.ts`, accepting only `caller`. Keep the field out of the panel request when absent.
+2. In `src/mcp/dispatch.ts`, forward the caller identity to the question handler: the shared dispatch only passes identity to its identity tools, and the asking tab's incarnation is the only way to find the child's run. Add the child-run lookup by incarnation to `src/harness/delegation/run-registry.ts` and the pending-clarification entry points to `src/harness/delegation/run-service.ts`. Add `src/harness/delegation/caller-question.ts` for the structured prompt and its delivery to the caller's terminal through the existing input path. In `src/mcp/executor.ts`, when `audience` is `caller`, resolve the asking child's run, find its direct caller, hold the pending entry, and type the prompt into that caller's terminal; otherwise call `managers.questions.register` exactly as today.
 3. Ensure the structured prompt carries the question ID, the kind, the question text, and the option fields, so the caller can answer with the existing `answer` action.
-4. Extend the far-side executor so the same routing happens on the host that owns the run state, and leave the ordinary question relay alone.
-5. Extend `src/mcp/executor.test.ts` with the cases below.
+4. Extend the far-side executor in `src/remote/serve-mcp-executor.ts` so the same routing happens on the host that owns the run state, and leave the ordinary question relay alone.
+5. Extend `src/mcp/executor.test.ts` with the cases below, and update `src/mcp/dispatch.test.ts` because the question handler now receives the caller identity.
+6. Update `product/specs/agent-questions.md` and `product/specs/harness.md` with the caller-routed question behavior.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
