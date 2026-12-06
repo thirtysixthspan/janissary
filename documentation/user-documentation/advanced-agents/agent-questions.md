@@ -48,7 +48,7 @@ question choose "Choose a release" --default stable stable --description "Stable
 question choose "Pick a mode" --option --verbose fast
 ```
 
-A malformed `question choose` returns the usage text above and opens no panel. That covers a repeated `--default`, a flag with no value, an unknown flag, a `--description` with no option before it or a second one for the same option, a default that isn't one of the labels, and two options with the same label. The same `--description` and `--option` rules apply to `question pick`.
+A malformed `question choose` returns the usage text above and opens no panel. That covers a repeated `--default`, a flag with no value, an unknown flag, a `--description` with no option before it, a blank `--description`, a second `--description` for the same option, a default that isn't one of the labels, and two options with the same label. The same `--description` and `--option` rules apply to `question pick`.
 
 ## Pick several options
 
@@ -60,13 +60,13 @@ question pick "Which sections should the plan cover?" --max 2 --default Intro In
 
 `--max <n>` takes a whole number of at least 1 and may be given once. It caps how many labels you can submit. Each `--default <label>` names one option label exactly and may be repeated, up to the cap when one is set. A `--max` above the option count is accepted and imposes no effective cap.
 
-The pick panel shows one checkbox per option, with a short description beneath an option that has one. It ends with a `Type your own answer` row with its own checkbox and text field. When a cap is set, the panel shows `Choose up to <n>.` and hides **Select all** if the cap is below the option count. **Clear all** is always shown.
+The pick panel shows one checkbox per option, with a short description beneath an option that has one. It ends with a `Type your own answer` row with its own checkbox and text field. The question names the checkbox group for screen readers, without a second visible copy above the options. When a cap is set, the panel shows `Choose up to <n>.` and hides **Select all** if the cap is below the option count. **Clear all** is always shown.
 
 **Select all** checks every option label and clears the typed alternative. **Clear all** unchecks every label and clears the typed alternative. Checking `Type your own answer` clears every checked label. Checking a label clears the typed alternative's checked state and leaves its text in the field. If you check more labels than the cap, **Submit** stays disabled until you are back within the cap.
 
 Checked labels reach the agent as compact JSON array text such as `["Intro","Conclusion"]`. Submitting nothing checked reaches it as `[]`. A typed alternative reaches it as its plain trimmed text. If `Type your own answer` is checked and the typed text is blank or whitespace only, the answer is `[]` just as nothing checked does.
 
-A malformed `question pick` returns the usage text above and opens no panel. That covers a blank question, zero options, a blank or duplicate label, the reserved label `Type your own answer`, an unknown flag-shaped token, a `--max` or `--default` after the first option, a `--max` that is not a whole number of at least 1, a repeated `--max`, an undeclared or repeated `--default`, and more `--default` labels than `--max`.
+A malformed `question pick` returns the usage text above and opens no panel. That covers a blank question, zero options, a blank or duplicate label, the reserved label `Type your own answer`, an unknown flag-shaped token, a blank `--description`, a `--max` or `--default` after the first option, a `--max` that is not a whole number of at least 1, a repeated `--max`, an undeclared or repeated `--default`, and more `--default` labels than `--max`.
 
 ## Ask several questions in one batch
 
@@ -76,17 +76,17 @@ A malformed `question pick` returns the usage text above and opens no panel. Tha
 question batch --id release choose "Release?" stable beta --id notes ask "Notes?" --default "Draft notes"
 ```
 
-An `ask` segment may also carry `--default <text>` after its question. That text prefills the step's text field and is submitted unless you change it. An id must be non-blank and unique within the batch. A label, description, or default introduced by `--option`, `--description`, or `--default` may literally spell `--id` without starting the next segment. An unescaped `--id` still starts the next segment.
+An `ask` segment may also carry `--default <text>` after its question. That text prefills the step's text field and is submitted unless you change it. An id must be non-blank and unique within the batch. A label, description, or default introduced by `--option`, `--description`, or `--default` may literally spell `--id` without starting the next segment. A question's text, or an `approve` option, may itself be `--option`, `--description`, `--default`, or `--max` without ending its segment. An unescaped `--id` still starts the next segment.
 
 A malformed batch returns the usage text above and opens no panel. That covers no segments, a missing, blank, or duplicate id, and an invalid segment.
 
 The batch panel is titled `Question <n> of <total>` for the step shown. The footer carries **Back**, **Next**, and **Cancel** in that order, with **Next** labelled **Submit** on the last step. A `pick` step also places **Select all** and **Clear all** at the left of that footer row, before **Back**. **Back** is disabled on the first step, and **Next** and **Submit** stay disabled until the current step can be submitted. Going **Back** shows answers already given.
 
-Leaving a step with **Next** or **Back** saves it. Typing alone does not. **Submit** sends the whole batch once. The answer is one compact JSON object keyed by question id, such as `{"release":"stable","sections":["Intro"],"notes":"ship it"}`. Within that object, a `pick` value is an array of checked labels, or plain trimmed text when a typed alternative is the answer, and every other kind is a string. A batch of one question uses the same id-keyed object form, never a bare value.
+Leaving a step with **Next** or **Back** saves it. Typing alone does not. **Submit** sends the whole batch once. The answer is one compact JSON object keyed by question id, such as `{"release":"stable","sections":["Intro"],"notes":"ship it"}`. Ids are exact keys, so an id such as `__proto__` settles like any other name. Within that object, a `pick` value is an array of checked labels, or plain trimmed text when a typed alternative is the answer, and every other kind is a string. A batch of one question uses the same id-keyed object form, never a bare value.
 
 ## The choice panel
 
-A choice panel shows one radio per option, with a short description under any option that has one, plus a **Type your own answer** field. An option is selected at the start only when the caller supplied a default. With no default, no option is selected, and **Submit** stays disabled until you select an option or type an answer. The answer you type is trimmed before it goes back to the agent.
+A choice panel shows one radio per option, with a short description under any option that has one, plus a **Type your own answer** field. The question names the radio group for screen readers, without a second visible copy above the options. An option is selected at the start only when the caller supplied a default. With no default, no option is selected, and **Submit** stays disabled until you select an option or type an answer. The answer you type is trimmed before it goes back to the agent. Only **Submit** and **Cancel** sit in the pinned footer below the form. The options, their descriptions, and the typed-answer field stay with the question.
 
 In a batch `choose` step, typing into the typed-answer field selects `Type your own answer`, so the typed text is submitted for that step instead of any previously selected label.
 
@@ -100,7 +100,7 @@ In the centre strip, only the current tab's question or batch appears, and it ap
 
 <img class="agent-float left" src="/agents/mahir-south-east.png" alt="" />
 
-The panel normally fits the tab body at a size that shows all its content. When the content cannot fit at any fitted size, such as a short docked sidebar or a question with many options, the panel fills the tab body instead and scrolls as a whole. A scroll bar appears only in that full-body case.
+The panel normally fits the tab body at the smallest equal percentage of its width and height that shows all its content plus a small spacing allowance. The question body does not scroll at that size, and the title and controls stay in place. A batch refits to each step as soon as **Next** or **Back** shows it, so a step with different controls is sized for its own content. When the content cannot fit at the largest fitted size, such as a short docked sidebar or a question with many options, the panel fills the tab body instead and scrolls as a whole. A scroll bar appears only in that full-body case.
 
 Switch to a different entry in the sidebar and the old body's question or batch disappears. Select the original entry again and one that is still pending comes back. Answer or cancel a question and it goes away for good.
 
@@ -110,7 +110,7 @@ Every form includes **Cancel**.
 
 ## Batch drafts
 
-A batch keeps its current step and the answers saved so far on the server. Switching away and back, or reloading the page while the batch is pending, returns to that step with those answers intact. Showing a different batch starts a fresh panel for that batch. Text typed on a step that was never left with **Next** or **Back** is discarded when the panel mounts again. A step left with **Next** or **Back** while it has no answer is removed from the saved answers rather than keeping an earlier value. A server restart clears the saved progress.
+A batch keeps its current step and the answers saved so far on the server. Switching away and back, or reloading the page while the batch is pending, returns to that step with those answers intact. A later server snapshot does not overwrite text you are still entering on the current step. Showing a different batch starts a fresh panel for that batch. Text typed on a step that was never left with **Next** or **Back** is discarded when the panel mounts again. A step left with **Next** or **Back** while it has no answer is removed from the saved answers rather than keeping an earlier value. Progress saved for a batch that is no longer pending, or for a step outside it, changes nothing and reports no error. A server restart clears the saved progress.
 
 ## Keyboard focus
 

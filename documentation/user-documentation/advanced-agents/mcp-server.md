@@ -40,7 +40,7 @@ To ask several questions in one panel, supply `questions` instead of `kind` and 
 {"tab":"opencode","questions":[{"id":"release","kind":"choose","question":"Release?","options":[{"label":"stable"},{"label":"beta"}],"defaultOption":"stable"},{"id":"notes","kind":"ask","question":"Notes?"}]}
 ```
 
-An id must be non-blank and unique in the batch. An `ask` item's `defaultOption` prefills its step. An `approve` or `pick` item that carries a `defaultOption` is refused. The panel steps through the items one at a time under a `Question <n> of <total>` title, and the result is one compact JSON object keyed by the ids, such as `{"release":"stable","notes":"ship it"}`. A `pick` value in that object is an array of checked labels, or plain text when a typed alternative is the answer, and every other kind is a string. A batch of one question uses the same id-keyed object form, never a bare value.
+An id must be non-blank and unique in the batch. An `ask` item's `defaultOption` prefills its step. An `approve` or `pick` item that carries a `defaultOption` is refused. The panel steps through the items one at a time under a `Question <n> of <total>` title, and the result is one compact JSON object keyed by the ids, such as `{"release":"stable","notes":"ship it"}`. Ids are exact keys, so an id such as `__proto__` works like any other. A `pick` value in that object is an array of checked labels, or plain text when a typed alternative is the answer, and every other kind is a string. A batch of one question uses the same id-keyed object form, never a bare value.
 
 The panel behaves just like the one an agent opens with the [question command](/user-documentation/advanced-agents/agent-questions). If the asking tab isn't focused, it gets an unread badge and the notifications feed records `Question from <tab>`.
 
@@ -79,7 +79,7 @@ A fetch through this tool runs with the same providers, output, and failure line
 
 ## When a call is refused
 
-Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with an error beginning `Input validation error:`. On the local MCP path, an ill-typed top-level `options`, `defaultOption`, `defaultOptions`, or `max` on a batch call gets that same prefix instead of the batch text below. A `memory` or `web` call whose fields have the wrong JSON type gets the same prefix before any store is opened or any request is sent. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
+Validation runs before a panel opens. A value outside the advertised shapes, such as a non-string `tab`, a `defaultOption` that isn't a string, or a fractional `max`, is refused by the MCP layer with an error beginning `Input validation error:`. The relay path has no schema check, so an ill-typed top-level `options`, `defaultOption`, `defaultOptions`, or `max` on a batch call returns `Invalid question batch.`. On the local MCP path, the same value gets the `Input validation error:` prefix instead. A `memory` or `web` call whose fields have the wrong JSON type gets the same prefix before any store is opened or any request is sent. A call that fits the shapes but fails validation returns one of these texts to the harness and opens no panel:
 
 - `No tab named "<tab>".` when no open tab has that name.
 - `kind must be "ask", "approve", "choose", or "pick".` for an unknown kind on the relay path.
