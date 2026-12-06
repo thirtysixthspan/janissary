@@ -463,6 +463,12 @@ Every `harness` action requires a live caller session. The scoped bearer a harne
 
 A call with no resolved caller identity is refused before any run is read or created. A launch or list is an `invalid_state`, and an action that names a run is the shared `run_not_found`, so the refusal never reveals whether a run exists. A revoked scoped bearer is refused before dispatch, and the other harnesses' bearers keep working. Closing a caller's tab ends that session: its outstanding runs are cancelled, and its run records and retry entries are discarded. The child tabs those cancellations close are removed in the same close, so none is left behind as an unclosable tab.
 
+### Delegated run ownership
+
+Possessing a run ID is not authorization. The caller incarnation that owns a run can read it with `status` and `result`, send it follow-ups, answer its questions, and cancel it; the child tab incarnation recorded on the run is the only identity that can report its progress or complete it with the final answer. Each action has exactly one owner, so the child cannot read or cancel its own run as the caller, and the caller cannot complete it. An unknown run ID and one owned by another incarnation return the same `run_not_found` refusal, with no reason that tells them apart, and a refused action changes nothing.
+
+Ownership follows the incarnation, never the label: renaming either tab keeps the run reachable, and a later tab that reuses a label does not acquire it. A result wait rechecks ownership after it returns, so a run discarded while the wait was pending is not exposed; aborting the request releases the wait without cancelling the run.
+
 ### Delegated launch admission and retries
 
 A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace.

@@ -410,8 +410,20 @@ describe('harness tool', () => {
     return createHarnessExecutor(service, () => (withIdentity ? caller : undefined));
   }
 
+  function executorAs(service: RunService, identity: { label: string; incarnation: string }): ToolExecutor {
+    return createHarnessExecutor(service, () => identity);
+  }
+
   function call(executor: ToolExecutor, args: Record<string, unknown>, authInfo?: { sourceId: string }) {
     return capturedCallback(executor, harnessIndex, authInfo)(args, context(new AbortController().signal));
+  }
+
+  function callWith(executor: ToolExecutor, args: Record<string, unknown>, signal: AbortSignal) {
+    return capturedCallback(executor, harnessIndex)(args, context(signal));
+  }
+
+  function launchedChild(service: RunService): void {
+    attachRunChild(service.get('run-1')!, { label: 'child', processId: 'pty-1', incarnation: 'child-one' }, NOW);
   }
 
   function expectProjected(result: Awaited<ReturnType<ToolCallback>>): Record<string, unknown> {
@@ -627,6 +639,98 @@ describe('harness tool', () => {
     expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
     expect(expectProjected(await executorWithIngress({ action: 'list' }, { sourceId: 'build' })))
       .toEqual({ runs: [expect.objectContaining({ runId: 'run-1' })] });
+    service.dispose();
+  });
+
+  it('admits the caller to read, send, answer, and cancel its own run', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    expect(expectProjected(await call(executor, { action: 'status', runId: 'run-1' })))
+      .toMatchObject({ runId: 'run-1', status: 'provisioning' });
+    expect(expectProjected(await call(executor, { action: 'result', runId: 'run-1', waitMs: 0 })))
+      .toMatchObject({ runId: 'run-1', status: 'provisioning' });
+    // send delivery and answer matching belong to later subplans; ownership admits both here.
+    for (const args of [
+      { action: 'send', runId: 'run-1', message: 'more' },
+      { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' },
+    ]) {
+      expect(await call(executor, args))
+        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
+    }
+    expect(expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' })))
+      .toMatchObject({ runId: 'run-1', status: 'cancelled' });
+    service.dispose();
+  });
+
+  it('refuses another caller run id with run_not_found for every caller action', async () => {
+    const service = harnessService();
+    await call(executorFor(service), { action: 'launch', harness: 'claude', command: 'go' });
+    const other = executorAs(service, { label: 'other', incarnation: 'other-one' });
+    for (const args of [
+      { action: 'status', runId: 'run-1' },
+      { action: 'result', runId: 'run-1' },
+      { action: 'send', runId: 'run-1', message: 'more' },
+      { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' },
+      { action: 'cancel', runId: 'run-1' },
+    ]) {
+      expect(await call(other, args))
+        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    }
+    expect(service.get('run-1')?.status).toBe('provisioning');
+    service.dispose();
+  });
+
+  it('lets the child report progress and complete its own run', async () => {
+    const service = harnessService();
+    await call(executorFor(service), { action: 'launch', harness: 'claude', command: 'go' });
+    launchedChild(service);
+    const child = executorAs(service, { label: 'child', incarnation: 'child-one' });
+    expect(expectProjected(await call(child, { action: 'progress', runId: 'run-1', message: 'halfway' })))
+      .toEqual({ runId: 'run-1', message: 'halfway' });
+    expect(service.get('run-1')?.progress).toBe('halfway');
+    expect(expectProjected(await call(child, { action: 'complete', runId: 'run-1', answer: 'done' })))
+      .toMatchObject({ runId: 'run-1', status: 'completed', answer: 'done', runLink: 'harness://runs/run-1' });
+    expect(service.get('run-1')?.status).toBe('completed');
+    service.dispose();
+  });
+
+  it('refuses the child as caller and the caller as child', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    launchedChild(service);
+    const child = executorAs(service, { label: 'child', incarnation: 'child-one' });
+    for (const args of [{ action: 'status', runId: 'run-1' }, { action: 'cancel', runId: 'run-1' }]) {
+      expect(await call(child, args))
+        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    }
+    expect(await call(executor, { action: 'complete', runId: 'run-1', answer: 'done' }))
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
+    expect(service.get('run-1')?.status).toBe('provisioning');
+    service.dispose();
+  });
+
+  it('returns an aborted result wait without cancelling the run', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const controller = new AbortController();
+    const pending = callWith(executor, { action: 'result', runId: 'run-1', waitMs: 30_000 }, controller.signal);
+    controller.abort();
+    expect(expectProjected(await pending)).toMatchObject({ runId: 'run-1', status: 'provisioning' });
+    expect(service.get('run-1')?.status).toBe('provisioning');
+    service.dispose();
+  });
+
+  it('does not expose a run discarded during an awaited result', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const pending = callWith(executor, { action: 'result', runId: 'run-1', waitMs: 30_000 }, new AbortController().signal);
+    service.discardCallerSession(caller);
+    expect(await pending)
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.run_not_found }], isError: true });
     service.dispose();
   });
 

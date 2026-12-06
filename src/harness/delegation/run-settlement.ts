@@ -88,6 +88,7 @@ export function attachRunChild(record: RunRecord, child: RunChild, now: string):
   if (record.terminalStatus !== undefined) return false;
   record.childLabel = child.label;
   record.childProcessId = child.processId;
+  if (child.incarnation !== undefined) record.childIncarnation = child.incarnation;
   record.updatedAt = now;
   return true;
 }

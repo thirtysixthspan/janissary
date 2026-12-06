@@ -41,10 +41,16 @@ None found. This subplan adds new modules and changes no existing behavior.
 
 ## Implementation steps
 
-1. Add the owner predicate to the run service, with the action-to-owner table: `launch` needs a caller identity; `list`, `status`, `result`, `send`, `answer`, and `cancel` need the caller owner; `progress` and `complete` need the child owner.
-2. Apply it in the action dispatcher before any read, and again after every await.
-3. Register the waiter cleanup on the MCP abort signal in the result wait and the question answer path.
+1. Add the owner predicate to the run service, with the action-to-owner table: `launch` needs a caller identity; `list`, `status`, `result`, `send`, `answer`, and `cancel` need the caller owner; `progress` and `complete` need the child owner. It lives in `src/harness/delegation/run-service.ts`, which also gains the owned-record lookup the dispatcher uses and the `progress` and `complete` entry points. To compare the child owner it needs the child tab's incarnation on the record, so this step also reaches:
+   - `src/harness/delegation/run-record.ts` — the record and `RunChild` gain the child incarnation beside the existing child label and process id.
+   - `src/harness/delegation/run-settlement.ts` — `attachRunChild` stores the incarnation with the other child fields.
+   - `src/harness/delegation/local-launch.ts` — the child's started edge records the child tab's incarnation, assigning the tab runtime's lazy incarnation so the record and the child's MCP ingress resolve the same value.
+   - `src/harness/delegation/run-registry.ts` — closing the child tab retires the child incarnation with the label and process id, so a reused label cannot be mistaken for it.
+   - `src/harness/delegation/run.test.ts` — the fake Managers used by the OpenCode selection tests gains the `byLabel` lookup the started edge now reads, returning no tab.
+2. Apply it in the action dispatcher `src/harness/delegation/tool.ts` before any read, and again after every await. The run-addressed half of the dispatcher moves to `src/harness/delegation/run-action.ts`, with the acknowledgement projection it needs, so both files stay under the 200-line production limit; `tool.ts` keeps launch, list, the schema, and the event projection.
+3. Register the waiter cleanup on the MCP abort signal in the result wait and the question answer path. The result wait already owns its abort listener in `src/harness/delegation/run-wait.ts`, and this step verifies it with a handler case. The question answer path and its waiter belong to subplan `harness-delegation-14-clarification-answers.md`, which owns the pending clarification this subplan only gates; no waiter exists here yet to clean up.
 4. Extend `src/mcp/handler.test.ts` with the cases below.
+5. Update `product/specs/harness.md` with the ownership contract, since the build task requires every feature to be reflected in the functional specs and the delegated-run sections there already own caller identity and refusals.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
@@ -58,6 +64,8 @@ Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs
 - The child cannot read or cancel its run as the caller, and the caller cannot complete it.
 - A result wait aborted by the MCP request returns without cancelling the run.
 - A run discarded during an awaited action is not exposed afterwards.
+
+For `send` and `answer`, ownership is the only behavior this subplan owns: their delivery and matching belong to subplans `harness-delegation-15-delivery.md` and `harness-delegation-14-clarification-answers.md`, so the caller case asserts the owned gate admits the caller while the action keeps its current unavailable refusal.
 
 ## Out of scope
 

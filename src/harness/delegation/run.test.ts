@@ -1261,7 +1261,7 @@ function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: R
   const closeTab = vi.fn();
   const managers = {
     pty: { terminalIdFor: () => 'pty-opencode' },
-    tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab },
+    tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab, byLabel: vi.fn() },
     workspace: { cancel: vi.fn() },
     harness: {
       openDelegated: (

@@ -17,7 +17,9 @@ export type TerminalRunStatus = (typeof TERMINAL_RUN_STATUSES)[number];
 
 export type RunCaller = Readonly<{ label: string; incarnation: string }>;
 
-export type RunChild = Readonly<{ label: string; processId: string }>;
+// The child tab's identity. Its label is display data, its incarnation is the never-reused
+// identity the child's scoped bearer resolves to, and the process id names the PTY it settles.
+export type RunChild = Readonly<{ label: string; processId: string; incarnation?: string }>;
 
 export type RunClarification = Readonly<{ questionId: string; question: string }>;
 
@@ -38,6 +40,7 @@ export type RunRecord = {
   callerRunId?: string;
   childLabel?: string;
   childProcessId?: string;
+  childIncarnation?: string;
   status: RunStatus;
   reason?: string;
   updatedAt: string;

@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { messageBus, type Subscription } from '../../bus.js';
 import { errorText } from '../../error-text.js';
 import type { CommandInvocationContext } from '../../commands/types.js';
 import type { Managers } from '../../managers.js';
+import { tabRuntime } from '../../tab/runtime.js';
 import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { RunRecord } from './run-record.js';
@@ -133,12 +135,19 @@ class RunLaunchOutcome {
       this.closeTab(label);
       return;
     }
-    attachRunChild(this.record, { label, processId: ptyId }, this.now());
+    attachRunChild(this.record, { label, processId: ptyId, ...this.childIncarnation(label) }, this.now());
     transitionRun(this.record, { status: 'running', now: this.now() });
     this.exit = messageBus.on('pty', 'exit', (event) => {
       if (event.type === 'exit' && event.id === ptyId) this.exited();
     });
     void this.selectSession(label).catch((error) => { this.failSelection(label, errorText(error)); });
+  }
+
+  // The child's scoped bearer resolves to this same tab incarnation at ingress, so the record and
+  // the child identity agree. The lazy assignment is the one the MCP ingress uses.
+  private childIncarnation(label: string): { incarnation?: string } {
+    const tab = this.managers.tab.byLabel(label);
+    return tab === undefined ? {} : { incarnation: (tabRuntime(tab).incarnation ??= randomUUID()) };
   }
 
   // OpenCode has no effort flag, so its model variant is applied to the private session the child's

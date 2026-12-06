@@ -1,6 +1,7 @@
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../../mcp/tools.js';
 import type { LaunchOutcome, LaunchReceipt, LaunchRequest } from './admission.js';
 import { refusal, refusalText, type Refusal } from './refusals.js';
+import { runActionResult } from './run-action.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { isTerminalRunStatus, projectRunStatus, runLink, type RunStatusView } from './run-status.js';
@@ -110,13 +111,6 @@ export function validateHarnessArgs(args: Args): HarnessRequest | ArgsRefusal {
 
 export type HarnessReceipt = Readonly<{ runId: string; status: RunStatus }>;
 
-export type HarnessAcknowledgement = Readonly<{
-  runId: string;
-  message?: string;
-  questionId?: string;
-  answer?: string;
-}>;
-
 export type HarnessRunEvent = 'started' | 'blocked' | 'resumed' | 'progress' | 'clarification' | 'terminal';
 
 export type HarnessEventView = RunStatusView & Readonly<{
@@ -130,18 +124,6 @@ export type HarnessEventView = RunStatusView & Readonly<{
 
 export function projectLaunchReceipt(receipt: LaunchReceipt): HarnessReceipt {
   return { runId: receipt.runId, status: receipt.status };
-}
-
-export function projectHarnessAcknowledgement(
-  record: RunRecord,
-  fields: Readonly<{ message?: string; questionId?: string; answer?: string }>,
-): HarnessAcknowledgement {
-  return {
-    runId: record.runId,
-    ...(fields.message !== undefined && { message: fields.message }),
-    ...(fields.questionId !== undefined && { questionId: fields.questionId }),
-    ...(fields.answer !== undefined && { answer: fields.answer }),
-  };
 }
 
 export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): HarnessEventView {
@@ -161,26 +143,16 @@ export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): Harn
 
 export type HarnessCallerResolver = (identity?: ToolIdentity) => RunCaller | undefined;
 
-function errorResult(text: string): ToolResult {
-  return { text, isError: true };
+function refusalResult(value: Refusal): ToolResult {
+  return { text: refusalText(value), isError: true };
 }
 
 function projection(value: Record<string, unknown>): ToolResult {
   return { text: JSON.stringify(value), isError: false, structuredContent: value };
 }
 
-function refusalResult(value: Refusal): ToolResult {
-  return errorResult(refusalText(value));
-}
-
 function launchResult(outcome: LaunchOutcome): ToolResult {
   return 'refusal' in outcome ? refusalResult(outcome.refusal) : projection({ ...projectLaunchReceipt(outcome.receipt) });
-}
-
-function statusResult(record: RunRecord | undefined): ToolResult {
-  return record === undefined
-    ? refusalResult(refusal('run_not_found'))
-    : projection({ ...projectRunStatus(record) });
 }
 
 // Without a resolved caller incarnation there is no delegation access at all. A launch or list has
@@ -202,23 +174,8 @@ export function createHarnessExecutor(service: RunService, callerOf: HarnessCall
       case 'list': {
         return projection({ ...service.list(caller) });
       }
-      case 'status': {
-        return statusResult(service.get(request.runId));
-      }
-      case 'result': {
-        const outcome = await service.result(request.runId, request.waitMs ?? 0, signal);
-        if (outcome === undefined) return refusalResult(refusal('run_not_found'));
-        return 'refusal' in outcome ? refusalResult(outcome.refusal) : projection({ ...outcome.result });
-      }
-      case 'cancel': {
-        if (service.cancel(request.runId) === undefined) return refusalResult(refusal('run_not_found'));
-        return statusResult(service.get(request.runId));
-      }
-      case 'send':
-      case 'answer':
-      case 'progress':
-      case 'complete': {
-        return refusalResult(refusal('invalid_state'));
+      default: {
+        return runActionResult(service, caller, request, signal);
       }
     }
   };

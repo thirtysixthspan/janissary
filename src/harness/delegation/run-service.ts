@@ -15,10 +15,11 @@ import {
   SERVER_SHUTDOWN_REASON,
   type ProvisioningHooks,
 } from './run-lifecycle.js';
-import { refusal } from './refusals.js';
-import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
+import { refusal, type Refusal } from './refusals.js';
+import type { RunCaller, RunChild, RunRecord, RunStatus } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
+import { settleRun, setRunProgress } from './run-settlement.js';
 import type { RunList, RunResultView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
 
@@ -35,6 +36,48 @@ export type RunServiceOptions = Readonly<{
 // A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
 // the run record only needs to keep the link.
 export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
+
+// Launch and list are caller-scoped before any record exists. Every action that names a run has
+// exactly one owner, decided here.
+export type RunActionOwner = 'caller' | 'child';
+
+export type OwnedRunAction =
+  | 'status'
+  | 'result'
+  | 'send'
+  | 'answer'
+  | 'cancel'
+  | 'progress'
+  | 'complete';
+
+const OWNER_BY_ACTION: Readonly<Record<OwnedRunAction, RunActionOwner>> = {
+  status: 'caller',
+  result: 'caller',
+  send: 'caller',
+  answer: 'caller',
+  cancel: 'caller',
+  progress: 'child',
+  complete: 'child',
+};
+
+// Possessing a run ID is not authorization. The caller incarnation owns the caller actions and the
+// child tab's incarnation owns progress and completion; a label never decides, so a rename keeps
+// the owner and a reused label does not acquire it.
+export function ownsRun(record: RunRecord, identity: RunCaller, action: OwnedRunAction): boolean {
+  if (OWNER_BY_ACTION[action] === 'caller') return record.caller.incarnation === identity.incarnation;
+  return record.childIncarnation !== undefined && record.childIncarnation === identity.incarnation;
+}
+
+export type RunActionOutcome = Readonly<{ record: RunRecord }> | Readonly<{ refusal: Refusal }>;
+
+function recordedChild(record: RunRecord): RunChild | undefined {
+  if (record.childLabel === undefined || record.childProcessId === undefined) return undefined;
+  return {
+    label: record.childLabel,
+    processId: record.childProcessId,
+    ...(record.childIncarnation !== undefined && { incarnation: record.childIncarnation }),
+  };
+}
 
 function systemClock(): string {
   return new Date().toISOString();
@@ -113,6 +156,38 @@ export class RunService {
 
   list(caller: RunCaller): RunList {
     return this.runs.list(caller);
+  }
+
+  // The authorized read every run-addressed action starts from. An unknown ID and one owned by
+  // another incarnation are the same undefined, so the tool layer refuses them identically.
+  owned(runId: string, identity: RunCaller, action: OwnedRunAction): RunRecord | undefined {
+    const record = this.runs.get(runId);
+    return record !== undefined && ownsRun(record, identity, action) ? record : undefined;
+  }
+
+  // The child's progress report: only the recorded child incarnation may write it, and a settled
+  // run refuses it.
+  progress(runId: string, identity: RunCaller, message: string): RunActionOutcome {
+    return this.mutate(runId, identity, 'progress', (record) => setRunProgress(record, message, this.now()));
+  }
+
+  // Only the child incarnation recorded on the run can complete it successfully.
+  complete(runId: string, identity: RunCaller, answer: string): RunActionOutcome {
+    return this.mutate(runId, identity, 'complete', (record) => {
+      const from = recordedChild(record);
+      return from !== undefined && settleRun(record, { status: 'completed', answer, now: this.now(), from });
+    });
+  }
+
+  private mutate(
+    runId: string,
+    identity: RunCaller,
+    action: OwnedRunAction,
+    apply: (record: RunRecord) => boolean,
+  ): RunActionOutcome {
+    const record = this.owned(runId, identity, action);
+    if (record === undefined) return { refusal: refusal('run_not_found') };
+    return apply(record) ? { record } : { refusal: refusal('invalid_state') };
   }
 
   // The result action's service entry point: a bounded wait, then the current result projection.

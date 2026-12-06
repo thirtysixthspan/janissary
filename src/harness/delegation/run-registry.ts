@@ -59,6 +59,7 @@ export class RunRegistry {
     if (record === undefined) return undefined;
     delete record.childLabel;
     delete record.childProcessId;
+    delete record.childIncarnation;
     return record;
   }
 
