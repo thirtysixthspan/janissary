@@ -23,6 +23,7 @@ import {
   type OpenCodeSession,
   type OpenCodeSessionSnapshot,
 } from './opencode-session.js';
+import { runResourceResult } from './run-action.js';
 import {
   NON_TERMINAL_RUN_STATUSES,
   RUN_STATUSES,
@@ -1164,6 +1165,28 @@ describe('run deadlines and result waits', () => {
   it('returns no outcome for an unknown run id', async () => {
     const service = new RunService({ capabilities: launchCapabilities() });
     await expect(service.result('missing')).resolves.toBeUndefined();
+  });
+});
+
+describe('run resource', () => {
+  it('refuses an existing run when no caller identity resolves', () => {
+    const { service } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const runId = outcome.receipt.runId;
+
+    expect(runResourceResult(service, caller, runId)).toMatchObject({
+      isError: false,
+      structuredContent: { runId },
+    });
+    expect(runResourceResult(service, undefined, runId)).toEqual({
+      text: REFUSAL_MESSAGES.run_not_found,
+      isError: true,
+    });
+    expect(runResourceResult(service, { label: caller.label, incarnation: 'other' }, runId)).toEqual({
+      text: REFUSAL_MESSAGES.run_not_found,
+      isError: true,
+    });
   });
 });
 

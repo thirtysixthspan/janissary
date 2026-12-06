@@ -732,6 +732,38 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     expect(missing.result.contents[0]?.mimeType).toBe('text/plain');
   });
 
+  it('refuses an existing run resource when no caller identity resolves', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 62, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+
+    const owner = (await readResource(
+      { ...launch, token: scope }, 63, runLink(runId), new AbortController().signal,
+    )) as ResourceReply;
+    expect(owner.result.contents[0]).toMatchObject({ mimeType: 'application/json' });
+    expect(JSON.parse(owner.result.contents[0]!.text)).toMatchObject({ runId });
+
+    const ghost = makeToken();
+    manager.registerScope('ghost', ghost);
+    const serverWide = (await readResource(
+      launch, 64, runLink(runId), new AbortController().signal,
+    )) as ResourceReply;
+    const noLiveTab = (await readResource(
+      { ...launch, token: ghost }, 65, runLink(runId), new AbortController().signal,
+    )) as ResourceReply;
+
+    expect(serverWide.result.contents[0]).toMatchObject({
+      text: REFUSAL_MESSAGES.run_not_found, mimeType: 'text/plain',
+    });
+    expect(noLiveTab.result.contents[0]).toMatchObject({
+      text: REFUSAL_MESSAGES.run_not_found, mimeType: 'text/plain',
+    });
+  });
+
   it('applies the existing bearer and origin rules to the run resource', async () => {
     const scope = makeToken();
     manager.registerScope(TAB, scope);
