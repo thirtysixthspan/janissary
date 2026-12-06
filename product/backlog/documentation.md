@@ -4,8 +4,6 @@
 
 ## development
 
-* state-directory (6/10) — Of 31 facts, 23 are correct, 8 missing, and 0 wrong: add memory-store retention under `logRetentionInDays` judged as one database/WAL/shared-memory unit with WAL-first removal to `documentation/user-documentation/getting-started/configuration.md` and `help/memory.md`, remote-host sweeps with no per-run clear to `documentation/user-documentation/advanced-agents/remote-agents.md` and `documentation/user-documentation/getting-started/startup.md`, and conditional lock release, server-log direct regular-file scope, and hosts save preservation to `documentation/user-documentation/getting-started/startup.md` and `help/hosts.md`. Ground truth is `product/specs/state-directory.md`, `src/memory/directory.ts`, and `src/remote/serve-root-settle.ts`.
-
 * subagent (6/10) — Of 40 facts, 25 are correct, 14 missing, and 1 wrong: `help/subagent.md` overgeneralizes that subagent must be granted to the caller role, whereas the typed path in `src/subagent/command-policy.ts` has no caller-role grant check and only the ACP gate in `src/acp/tool-table.ts` applies grants. Missing verbatim facts include both `Usage: subagent` forms, `Subagent: unknown role "<trimmed input>".`, `Subagent: the <canonical role> role lists no models.`, provider-id semantics, entry fallback exhaustion, verbatim output preservation, `<final_result>` extraction fallback, delivery echo, `git clone cancelled.`, and first-entry record model rules. Destination is `help/subagent.md` as rendered in the command reference, ground truth in `product/specs/subagent.md` and `src/subagent/`.
 
 * tab-completion (4/10) — Of 70 facts, 58 are correct, 12 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/tab-completion.md` the `files` trailing-root completion, the shared read root for `file glob`, `grep`, `list`, `ls`, `stat`, `exists`, `head`, and `tail`, no candidates under other `file` and `web` subcommands, `file grep` committed-value consumption, and saved-host token eligibility, leading-hyphen, real-`on` clause, text-after-cursor, shared-prefix, and trailing-space rules. Mirror the key summary in `help/keys.md`, ground truth in `product/specs/tab-completion.md` and `src/completion/`.
@@ -36,6 +34,7 @@
 
 ## resolved
 
+* state-directory — documented in documentation/user-documentation/getting-started/configuration.md, documentation/user-documentation/getting-started/startup.md, help/memory.md, help/hosts.md (removed 2026-12-06)
 * ssh-tab — documented in documentation/user-documentation/advanced-agents/harness.md, help/ssh.md (removed 2026-12-06)
 * ssh-config-host-patterns — documented in help/hosts.md (removed 2026-12-06)
 * sql-database — documented in documentation/user-documentation/tab-types/sql-browser.md, documentation/user-documentation/tab-types/file-navigator.md, documentation/user-documentation/tab-types/opening-files.md, help/sql.md (removed 2026-12-06)
