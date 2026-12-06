@@ -41,6 +41,14 @@ export type NormalizedLaunch = Readonly<{
 
 export type LaunchReceipt = Readonly<{ runId: string; status: RunStatus }>;
 
+// The harness capabilities a delegated launch is checked against before a record exists. The model
+// catalog answers which models a harness knows, and the OpenCode adapter answers which variants the
+// requested model supports; both are supplied by the launch surface that owns them.
+export type LaunchCapabilities = Readonly<{
+  isKnownModel: (harness: string, model: string) => boolean;
+  variantsFor: (harness: string, model: string) => readonly string[] | undefined;
+}>;
+
 export type LaunchAdmission = Readonly<{ launch: NormalizedLaunch }> | Readonly<{ refusal: LaunchRefusal }>;
 
 export type LaunchOutcome = Readonly<{ receipt: LaunchReceipt }> | Readonly<{ refusal: LaunchRefusal }>;
@@ -104,6 +112,40 @@ function checkRequestId(requestId: string | undefined): LaunchRefusal | undefine
     : invalidLaunch('requestId must not be blank.');
 }
 
+// Claude and Codex translate any effort level into their own flag. OpenCode has no effort flag, so
+// its effort is only expressible as a variant of a requested model.
+const EFFORT_FLAG_HARNESSES = new Set(['claude', 'codex']);
+
+function checkModel(
+  harness: string,
+  model: string | undefined,
+  capabilities: LaunchCapabilities | undefined,
+): LaunchRefusal | undefined {
+  if (model === undefined) return undefined;
+  if (typeof model !== 'string' || model.trim() === '') return invalidLaunch('model must not be blank.');
+  return capabilities === undefined || capabilities.isKnownModel(harness, model)
+    ? undefined
+    : invalidLaunch(`Unknown model "${model}" for harness "${harness}".`);
+}
+
+function checkEffort(
+  harness: string,
+  model: string | undefined,
+  effort: string | undefined,
+  capabilities: LaunchCapabilities | undefined,
+): LaunchRefusal | undefined {
+  if (effort === undefined) return undefined;
+  if (typeof effort !== 'string' || effort.trim() === '') return invalidLaunch('effort must not be blank.');
+  if (EFFORT_FLAG_HARNESSES.has(harness)) return undefined;
+  if (model === undefined) return invalidLaunch('OpenCode effort is a model variant and requires a model.');
+  if (capabilities === undefined) return undefined;
+  const variants = capabilities.variantsFor(harness, model);
+  if (variants === undefined) return invalidLaunch(`The installed ${harness} cannot enumerate variants for "${model}".`);
+  return variants.includes(effort)
+    ? undefined
+    : invalidLaunch(`Unsupported variant "${effort}" for model "${model}".`);
+}
+
 function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
   return {
     harness: request.harness,
@@ -118,16 +160,18 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
 }
 
 // A pure check of one launch. It returns the normalized launch or a refusal; it never creates a
-// record, starts a child, or asks for a workspace. Model and effort pass through for the
-// capability check that validates them against the chosen harness.
-export function admitLaunch(request: LaunchRequest): LaunchAdmission {
+// record, starts a child, or asks for a workspace. With capabilities supplied it also validates the
+// requested model and effort against the chosen harness before anything is published.
+export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities): LaunchAdmission {
   const refusal =
     checkHarness(request.harness) ??
     checkCommand(request.command) ??
     checkContext(request.context) ??
     checkMemoryId(request.memoryId) ??
     checkTimeout(request.timeoutMs) ??
-    checkRequestId(request.requestId);
+    checkRequestId(request.requestId) ??
+    checkModel(request.harness, request.model, capabilities) ??
+    checkEffort(request.harness, request.model, request.effort, capabilities);
   if (refusal !== undefined) return { refusal };
   return { launch: normalizeLaunch(request) };
 }

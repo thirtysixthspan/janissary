@@ -320,6 +320,15 @@ describe('buildHarnessCommand', () => {
       `opencode ${OPENCODE_STANDALONE_PROBE} --model 'opencode-go/deepseek-v4-pro'`,
     );
   });
+
+  // OpenCode's effort is a model variant selected in the private session, never a launch flag: the
+  // command carries only the model, so a variant name can never reach the binary as an argument.
+  it('keeps opencode effort out of the command and selects it as a session variant instead', () => {
+    const command = buildHarnessCommand('opencode', 'opencode-go/deepseek-v4-pro', 'max');
+    expect(command).toBe(`opencode ${OPENCODE_STANDALONE_PROBE} --model 'opencode-go/deepseek-v4-pro'`);
+    expect(command).not.toContain('max');
+    expect(command).not.toContain('--effort');
+  });
 });
 
 // Each probed harness: the flag its probe looks for, help text from a release with and without it,

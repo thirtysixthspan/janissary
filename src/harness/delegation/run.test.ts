@@ -1,6 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { messageBus } from '../../bus.js';
+import type { Managers } from '../../managers.js';
 import { HARNESS_NAMES } from '../index.js';
-import { admitLaunch, MAX_LAUNCH_TIMEOUT_MS, type LaunchRequest } from './admission.js';
+import { admitLaunch, MAX_LAUNCH_TIMEOUT_MS, type LaunchCapabilities, type LaunchRequest } from './admission.js';
+import { LocalLaunch } from './local-launch.js';
+import {
+  openCodeSessionFor,
+  selectOpenCodeSession,
+  type OpenCodeSession,
+  type OpenCodeSessionSnapshot,
+} from './opencode-session.js';
 import {
   NON_TERMINAL_RUN_STATUSES,
   RUN_STATUSES,
@@ -1044,6 +1053,183 @@ describe('run deadlines and result waits', () => {
   it('returns no outcome for an unknown run id', async () => {
     const service = new RunService();
     await expect(service.result('missing')).resolves.toBeUndefined();
+  });
+});
+
+const CATALOG: Record<string, readonly string[]> = {
+  'claude:claude-sonnet': [],
+  'codex:gpt-5': [],
+  'opencode:opencode-go/deepseek-v4-pro': ['low', 'high'],
+};
+
+function launchCapabilities(): LaunchCapabilities {
+  return {
+    isKnownModel: (harness, model) => Object.hasOwn(CATALOG, `${harness}:${model}`),
+    variantsFor: (harness, model) => CATALOG[`${harness}:${model}`],
+  };
+}
+
+describe('delegated model and effort selection', () => {
+  it('admits a known model with a supported effort for each harness', () => {
+    const { service } = launchService({ capabilities: launchCapabilities() });
+    for (const [harness, model] of [
+      ['claude', 'claude-sonnet'],
+      ['codex', 'gpt-5'],
+      ['opencode', 'opencode-go/deepseek-v4-pro'],
+    ] as const) {
+      expect(service.launch(caller, { harness, command: 'go', model, effort: 'high' })).toHaveProperty('receipt');
+    }
+    service.dispose();
+  });
+
+  it('refuses an unknown model before a record or workspace request exists', async () => {
+    const { service, workspaceRequests } = launchService({ capabilities: launchCapabilities() });
+    expect(service.launch(caller, { harness: 'claude', command: 'go', model: 'missing' }))
+      .toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('Unknown model') } });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
+
+  it('refuses an effort a harness cannot express', () => {
+    const { service } = launchService({ capabilities: launchCapabilities() });
+    expect(service.launch(caller, { harness: 'opencode', command: 'go', effort: 'high' }))
+      .toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('requires a model') } });
+    service.dispose();
+  });
+
+  it('refuses an OpenCode variant the model does not support before provisioning', async () => {
+    const { service, workspaceRequests } = launchService({ capabilities: launchCapabilities() });
+    expect(service.launch(caller, {
+      harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'max',
+    })).toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('Unsupported variant') } });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
+});
+
+function fakeSession(
+  snapshot: OpenCodeSessionSnapshot | undefined,
+  applied: [string, string | undefined][] = [],
+): OpenCodeSession {
+  return {
+    variantsFor: () => ['low', 'high'],
+    apply: (model, variant) => { applied.push([model, variant]); return true; },
+    measured: () => snapshot,
+  };
+}
+
+// A real RunService and LocalLaunch over a fake Managers: the delegated child reports its tab and
+// PTY synchronously, so the OpenCode selection runs exactly where the real launch would run it.
+function openCodeLocalLaunch(session: OpenCodeSession): { service: RunService; closeTab: ReturnType<typeof vi.fn> } {
+  const closeTab = vi.fn();
+  const managers = {
+    pty: { terminalIdFor: () => 'pty-opencode' },
+    tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab },
+    workspace: { cancel: vi.fn() },
+    harness: {
+      openDelegated: (
+        _launch: unknown,
+        _invocation: unknown,
+        background: { report: (event: { type: string; label: string; ptyId?: string }) => void },
+      ) => {
+        background.report({ type: 'tab', label: 'opencode-child' });
+        background.report({ type: 'started', label: 'opencode-child', ptyId: 'pty-opencode' });
+        return;
+      },
+    },
+  } as unknown as Managers;
+  const service = new RunService({
+    newRunId: () => 'run-opencode',
+    startRun: (record, retireChild) => {
+      new LocalLaunch(managers, retireChild).start(record, {
+        harness: 'opencode',
+        model: 'opencode-go/deepseek-v4-pro',
+        effort: 'high',
+        openCodeSession: () => session,
+      });
+    },
+  });
+  service.launch(caller, { harness: 'opencode', command: 'go' });
+  return { service, closeTab };
+}
+
+describe('OpenCode session selection', () => {
+  it('applies the model and variant before the first prompt and keeps the child running', async () => {
+    const applied: [string, string | undefined][] = [];
+    const { service } = openCodeLocalLaunch(fakeSession(
+      { model: 'opencode-go/deepseek-v4-pro', variant: 'high' }, applied,
+    ));
+    await Promise.resolve();
+    expect(applied).toEqual([['opencode-go/deepseek-v4-pro', 'high']]);
+    expect(service.get('run-opencode')?.status).toBe('running');
+    service.dispose();
+    messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
+  });
+
+  it('settles the child as failed when the measured effort disagrees with the request', async () => {
+    const { service, closeTab } = openCodeLocalLaunch(fakeSession(
+      { model: 'opencode-go/deepseek-v4-pro', variant: 'low' },
+    ));
+    await Promise.resolve();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed', reason: 'OpenCode did not apply the requested model and effort.',
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('refuses a model when the installed OpenCode cannot enumerate variants', async () => {
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: () => {},
+      apply: () => true,
+      measured: () => {},
+    });
+    await Promise.resolve();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed', reason: expect.stringContaining('cannot enumerate variants'),
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('discovers the private session through the tab terminal and applies the variant in order', () => {
+    const calls: string[] = [];
+    const run = (args: readonly string[]) => {
+      calls.push(args[0]!);
+      if (args[0] === 'session.list') {
+        return {
+          ok: true,
+          data: {
+            data: [
+              { id: 'older', location: { directory: '/workspace/opencode' }, time: { created: 1 } },
+              { id: 'ses-1', location: { directory: '/workspace/opencode' }, time: { created: 2 } },
+            ],
+          },
+        };
+      }
+      if (args[0] === 'model.list') {
+        return { ok: true, data: { data: [{ id: 'deepseek-v4-pro', providerID: 'opencode-go', variants: [{ id: 'high' }] }] } };
+      }
+      if (args[0] === 'session.get') {
+        return { ok: true, data: { data: { model: { id: 'deepseek-v4-pro', providerID: 'opencode-go', variant: 'high' } } } };
+      }
+      return { ok: true };
+    };
+    const managers = {
+      pty: { terminalIdFor: () => 'pty-opencode' },
+      tab: { cwdOf: () => '/workspace/opencode' },
+    } as unknown as Pick<Managers, 'pty' | 'tab'>;
+    const noTerminal = { ...managers, pty: { terminalIdFor: () => {} } } as unknown as Pick<Managers, 'pty' | 'tab'>;
+    expect(openCodeSessionFor(noTerminal, 'child', run)).toBeUndefined();
+    const session = openCodeSessionFor(managers, 'child', run);
+    expect(session).toBeDefined();
+    expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
+      .toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
+    expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
   });
 });
 

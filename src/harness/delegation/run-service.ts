@@ -4,6 +4,7 @@ import {
   conflictingLaunch,
   invalidLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
+  type LaunchCapabilities,
   type LaunchOutcome,
   type LaunchReceipt,
   type LaunchRefusal,
@@ -25,6 +26,9 @@ export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
   startRun?: (record: RunRecord, retireChild: () => void) => void;
+  // The harness capabilities the launch is admitted against. The launch surface supplies them;
+  // without them only the checks that need no catalog or session probe run.
+  capabilities?: LaunchCapabilities;
 }>;
 
 // A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
@@ -54,11 +58,13 @@ export class RunService {
   private readonly now: () => string;
   private readonly newRunId: () => string;
   private readonly startRun: ((record: RunRecord, retireChild: () => void) => void) | undefined;
+  private readonly capabilities: LaunchCapabilities | undefined;
 
   constructor(options: RunServiceOptions = {}) {
     this.now = options.now ?? systemClock;
     this.newRunId = options.newRunId ?? randomUUID;
     this.startRun = options.startRun;
+    this.capabilities = options.capabilities;
     this.lifecycle = new RunLifecycle(this.runs, { now: this.now });
   }
 
@@ -66,7 +72,7 @@ export class RunService {
   // the receipt. The child start is queued so no workspace, tab, or PTY call can run before the
   // caller has the receipt.
   launch(caller: RunCaller, request: LaunchRequest, options: RunLaunchOptions = {}): LaunchOutcome {
-    const admission = admitLaunch(request);
+    const admission = admitLaunch(request, this.capabilities);
     if ('refusal' in admission) return admission;
     const { launch } = admission;
     const fingerprint = launchFingerprint(launch);

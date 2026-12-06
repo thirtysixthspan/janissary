@@ -6,18 +6,26 @@ import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
+import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
 
 export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
 export const CHILD_EXITED_REASON = 'Child harness exited.';
 
-// What the local launch needs from the admitted request. Later subplans extend it with the
-// model and effort selection and the first prompt.
+// What the local launch needs from the admitted request. Later subplans extend it with the first
+// prompt.
 export type LocalLaunchOptions = Readonly<{
   harness: string;
   label?: string;
   // The caller's memory store id. It reaches the child only through the MCP launch environment,
   // and an omitted one is minted on this host by the launch decision.
   memoryId?: string;
+  // The validated model and effort. Claude and Codex translate them into their own launch flags;
+  // OpenCode takes the model on the command line and the effort as a session variant.
+  model?: string;
+  effort?: string;
+  // The private OpenCode session for the child, resolved by tab label. The production default
+  // finds it through the terminal attached to the tab; tests supply a fake.
+  openCodeSession?: (label: string) => OpenCodeSession | undefined;
 }>;
 
 // The delegated child's fixed launch environment: a fresh networked workspace with the E2E
@@ -35,6 +43,8 @@ function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
     memory: true,
     ...(options.label !== undefined && { label: options.label }),
     ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
+    ...(options.model !== undefined && { model: options.model }),
+    ...(options.effort !== undefined && { effort: options.effort }),
   };
 }
 
@@ -49,7 +59,7 @@ export class LocalLaunch {
 
   start(record: RunRecord, options: LocalLaunchOptions): void {
     if (record.terminalStatus !== undefined) return;
-    const outcome = new RunLaunchOutcome(this.managers, record, this.retireChild);
+    const outcome = new RunLaunchOutcome(this.managers, record, this.retireChild, options);
     try {
       const error = this.managers.harness.openDelegated(
         delegatedLaunch(options),
@@ -89,6 +99,7 @@ class RunLaunchOutcome {
     private readonly managers: Managers,
     private readonly record: RunRecord,
     private readonly retireChild: () => void,
+    private readonly options: LocalLaunchOptions,
   ) {}
 
   report(event: HarnessLaunchOutcome): void {
@@ -126,6 +137,26 @@ class RunLaunchOutcome {
     this.exit = messageBus.on('pty', 'exit', (event) => {
       if (event.type === 'exit' && event.id === ptyId) this.exited();
     });
+    this.selectSession(label);
+  }
+
+  // OpenCode has no effort flag, so its model variant is applied to the private session the child's
+  // own standalone server owns, before any first prompt. A session that cannot be found, a missing
+  // capability, or a measured effort that disagrees with the request settles the child as failed.
+  private selectSession(label: string): void {
+    if (this.options.harness !== 'opencode' || this.options.model === undefined) return;
+    const session = this.options.openCodeSession?.(label) ?? openCodeSessionFor(this.managers, label);
+    if (session === undefined) {
+      this.failSelection(label, 'The OpenCode session for the child is unavailable.');
+      return;
+    }
+    const outcome = selectOpenCodeSession(session, this.options.model, this.options.effort);
+    if ('refusal' in outcome) this.failSelection(label, outcome.refusal.reason ?? outcome.refusal.message);
+  }
+
+  private failSelection(label: string, reason: string): void {
+    this.settle({ status: 'failed', reason });
+    this.closeTab(label);
   }
 
   private exited(): void {
