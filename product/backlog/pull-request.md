@@ -24,17 +24,6 @@ Proposal Risk: 1/10 - The correction touches only completed plan prose; the cons
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "update the completed plan prose that still promises protocol version 51 to version 52". Edit `product/plans/complete/expose-the-existing-open-and-edit-commands-over-mcp.md` (Assumption 5, Implementation step 4, Tests bullet) and `product/plans/complete/expose-the-existing-open-and-edit-commands-over-mcp-13-remote-relay-and-identity.md` (Requirement 5, the design decision about the constant, and Verification) so they name version 52, the version-51 peer refusal and the two bumps in order. Verify each edited sentence against `src/remote/protocol.ts` and `product/specs/remote-server.md`; do not change code. The still-pending `product/plans/ready/expose-the-existing-open-and-edit-commands-over-mcp-15-specs-help-and-ui-verification.md` also carries version 51 in its Requirement 3 and Assumption 5; that file belongs to subplan 15 and can be declined here if the orchestrator defers it.
 
 
-* Complete the pending subplan 15 consolidation of startup instructions and the open and editor specs.
-
-Existing Issue: `src/mcp/instructions.ts` still lists only question, memory and web, `product/specs/open.md` and `product/specs/editor-tab.md` never state the 16 MiB editor ceiling or the valid-UTF-8-without-NUL text rule, and the updated `help/mcp.md` still says the harness instructions explain all tools. Severity: 4/10
-
-Existing Risk: 5/10 - A harness that defers reading tool descriptions never learns that open and edit exist, and a reader of the behavior specs cannot check the ceiling and text rule the implementation enforces at open and serve time.
-
-Proposal Risk: 1/10 - The work changes startup text and spec prose only; no tool registration, policy or wire behavior moves.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "finish the pending specs and startup-instructions consolidation for the file tools". Add the `open` and `edit` names and a short worked call to `MCP_INSTRUCTIONS` in `src/mcp/instructions.ts`, preserving the existing memory and web guidance and its `WEB_STARTUP_SENTENCE` suffix; extend `product/specs/open.md` and `product/specs/editor-tab.md` with the 16 MiB ceiling and the regular-file, UTF-8, no-NUL text rule including empty and extensionless files, and align `help/mcp.md` so its instruction sentence matches. Check each quoted string against `src/mcp/file-tools.ts`, `src/openers/editor.ts` and `src/open/route.ts`. This is owned exclusively by the still-pending `product/plans/ready/expose-the-existing-open-and-edit-commands-over-mcp-15-specs-help-and-ui-verification.md`, so the orchestrator may decline this entry if it is keeping that subplan separate.
-
-
 * Rename the protocol-version test whose name still says 51 while it asserts 52.
 
 Existing Issue: `src/remote/protocol.test.ts` declares `it('is 51')` with `expect(REMOTE_PROTOCOL_VERSION).toBe(52)`, a title left behind when the reattach repair moved the constant. Severity: 3/10
