@@ -149,7 +149,7 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
 // needs the harness's variant list, is refused when capabilities are absent, so validation is
 // never silently skipped.
 export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities): LaunchAdmission {
-  const refusal =
+  const firstRefusal =
     checkHarness(request.harness) ??
     checkCommand(request.command) ??
     checkContext(request.context) ??
@@ -158,6 +158,6 @@ export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabil
     checkRequestId(request.requestId) ??
     checkModel(request.harness, request.model, capabilities) ??
     checkEffort(request.harness, request.model, request.effort, capabilities);
-  if (refusal !== undefined) return { refusal };
+  if (firstRefusal !== undefined) return { refusal: firstRefusal };
   return { launch: normalizeLaunch(request) };
 }
