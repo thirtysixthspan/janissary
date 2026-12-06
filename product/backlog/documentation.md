@@ -4,8 +4,6 @@
 
 ## development
 
-* scripts-tab (4/10) — Of 60 facts, 49 are correct, 11 missing, and 0 wrong: add to `documentation/user-documentation/tab-types/scripts.md` the clock and `+` accessible names, row button icon identities, double-click on a row button not opening the row, single click selecting without changing the active tab, keys on the split control, scrolling the selected row into view, oversized-duplicate refusal naming the copy, selection clear and retain rules on delete, and dialog second-click swallowing. Keep `help/scripts.md` terse, with ground truth in `product/specs/scripts-tab.md`, `web/src/plugins/scripts/ScriptsTab.tsx`, and `src/plugins/runscript-topic-actions.ts`.
-
 * search-tab (4/10) — Of 110 facts, 89 are correct, 20 missing, and 1 wrong: `documentation/user-documentation/command-bar/project-search.md` says a wrapped match line shows instead of neighbouring lines, whereas `web/src/plugins/search/match-window.ts` supplies neighbouring lines up to the remaining display lines. Missing include `Ctrl+Shift+F` elsewhere pending source reconciliation in `web/src/shared/app-chords.ts`, searched-once seeding, split-control header, shell-identical bar styling, empty query history, toggle persistence edges, own-list ghost completion, result order and context cutting, publish granularity, generic failure reasons, focus and scroll rules, and no-browser self-closure. Destination is `documentation/user-documentation/command-bar/project-search.md` with persistence edges in `documentation/user-documentation/getting-started/configuration.md`, ground truth in `product/specs/search-tab.md`.
 
 * send (3/10) — Of 25 facts, 22 are correct, 3 missing counting one internal mechanism, and 0 wrong: add to `documentation/user-documentation/command-bar/send.md` that a provisioning plugin or shell tab is accepted and enqueued before it owns a terminal, and explicitly that `exit`, like `close`, receives unquoted completion because it reads the entire remaining text as the name. The Codex bracketed-paste framing in `src/harness/input.ts` is internal-only and needs no user sentence. Ground truth is `product/specs/send.md`, `src/commands/send.ts`, and `src/completion/target-handlers.ts`.
@@ -58,6 +56,7 @@
 
 ## resolved
 
+* scripts-tab — documented in documentation/user-documentation/tab-types/scripts.md (removed 2026-12-06)
 * script-runner — documented in documentation/user-documentation/command-bar/tasks.md, documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-06)
 * scheduling — documented in documentation/user-documentation/automation/scheduling.md, help/schedule.md, help/schedules.md (removed 2026-12-06)
 * sandbox — documented in documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-06)
