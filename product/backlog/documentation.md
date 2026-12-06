@@ -4,8 +4,6 @@
 
 ## development
 
-* video-tab (3/10) — 58 facts: 56 documented correctly, 2 missing, 0 wrong. `video snapshot` accepts a fractional seconds field in every time form (`1:05.5`, `1:02:03.25`) because `src/plugins/video/snapshot-parse.ts` parses the seconds field as a decimal, but `documentation/user-documentation/tab-types/video-player.md` and `help/video.md` show `12.5` only as plain seconds and never say a fraction is allowed in `m:ss` or `h:mm:ss`. A malformed capture-frame or open-external payload is refused while the tab keeps working (`src/plugins/define-intents.ts`, used by `src/plugins/video/activate.ts`), an outcome missing from the failure discussion in `video-player.md`. Fix both with one sentence in the time-format paragraph of `video-player.md` and `help/video.md` and one in the failure paragraph of `video-player.md`. Ground truth: `product/specs/video-tab.md` and the source files named above.
-
 * web-search (3/10) — 43 facts: 39 documented correctly, 4 missing, 0 wrong. `help/web.md` documents HTTP search failures only as `HTTP <status> <status text>`, while the shipped reason trims to `HTTP <status>` when the status text is empty (its fetch section already explains that). It also never says a result dropped for a non-HTTP(S) URL is excluded from the total in the showing note, that results stay in the provider's relevance order, or that the `Web provider "<name>" disabled: <reason>.` notification is not also written to the tab's transcript (`documentation/user-documentation/tab-types/notifications.md` also omits the last). Tighten `help/web.md` and the notifications pages. Ground truth: `product/specs/web-search.md`, `src/web/providers/http.ts`, `src/web/providers/failure-lines.ts`, `src/web/search/render.ts`, `src/web/search/search.ts`, and `src/web/disabled-notice.ts`.
 
 * acp (5/10) — 38 facts: 35 documented correctly, 2 missing, 1 wrong. `documentation/user-documentation/command-bar/tab-completion.md` and `help/keys.md` show `acp:<provider/model>` (or `acp:opencode/big-pickle`) for `connections close` completion, but `connections list` and completion print role-qualified names like `acp:ask:<provider/model>`; a bare `acp:<model>` is only a legacy close target that selects ask, as `documentation/user-documentation/command-bar/connections.md` and `help/connections.md` correctly explain. Missing: a core prompt strips its own role name as a case-insensitive leading word at a word boundary and refuses an empty remainder with `Usage: <role> <prompt>.` (not described in `documentation/user-documentation/advanced-agents/acp-agent.md`, `documentation/user-documentation/tab-types/roles.md`, `help/ask.md`, `help/tell.md`, or `help/roles.md`); and a cancellation that never drains keeps the role Running with no timeout or forced process kill until reset, close, or fatal loss (`acp-agent.md` describes the drain but not the absence of a timeout). Ground truth: `product/specs/acp.md`, `src/acp/role.ts`, `src/acp/manager.ts`, `src/acp/cancel-prompt.ts`, `src/connection/catalog.ts`, and `src/connection/list.ts`.
@@ -57,6 +55,8 @@
 ## declined
 
 ## resolved
+
+* video-tab — documented in documentation/user-documentation/tab-types/video-player.md, help/video.md (removed 2026-12-06)
 
 * task-picker — documented in documentation/user-documentation/command-bar/tasks.md, documentation/user-documentation/workflows/product-development.md, documentation/user-documentation/workflows/pull-request-review.md, documentation/user-documentation/workflows/updating-a-pull-request.md (removed 2026-12-06)
 
