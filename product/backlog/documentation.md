@@ -5,8 +5,6 @@
 ## development
 
 
-* models-tab (4/10) — 55 facts: 50 documented correctly, 5 missing, 0 wrong. `documentation/user-documentation/tab-types/models.md` and `help/models.md` omit: the tab is a singleton focused rather than duplicated when `models` runs again; the catalog order of provider groups; the `Delete` label on the confirmation button of the `Delete <model id>?` dialog; the catalog order of unreported OpenCode prefixes in the refresh notification; and that a failed catalog write leaves the in-memory catalog and the view unchanged as well as the file. Add them to `models.md` and `help/models.md`. Ground truth: `product/specs/models-tab.md`, `src/models/groups.ts`, `src/models/merge.ts`, `src/models/manager.ts`, `web/src/plugins/models/ModelsTab.tsx`, and `src/plugins/define-list-tab.ts`.
-
 * pdf-tab (3/10) — 37 facts: 33 documented correctly, 4 missing, 0 wrong. `documentation/user-documentation/tab-types/pdf-viewer.md` covers commands, layouts, page strip, zoom, find matching, failures, and lifecycle, but omits four spec behaviors: there is no click-drag panning when zoomed (the stage moves only by scrollbar or wheel); Return keeps the find overlay open after jumping to the best match; a find overlay open when the document fails closes, clears its marks, and stops reading; and each find row shows the match's 1-based page number where the editor shows a line number. These belong in the existing Zoom, Finding text, and failure sections. Ground truth: `product/specs/pdf-tab.md`, `web/src/plugins/pdf/PdfStage.tsx`, `web/src/plugins/pdf/usePdfFind.ts`, `web/src/plugins/pdf/PdfTab.tsx`, and `web/src/shared/line-find/LineFind.tsx`.
 
 * pull-request-updating (3/10) — 43 facts: 41 documented correctly, 2 missing, 0 wrong. The Screenshots paragraph of `documentation/user-documentation/workflows/updating-a-pull-request.md` never states that a capture keeps only the few shots that explain the feature (typically two to five), nor that a blank page, login screen, or error toast is a failed shot that is dropped rather than embedded. Both rules are shipped in `ai/tasks/feature/screen-shot-feature.md` and summarized in `product/specs/pull-request-updating.md`; add one sentence to that paragraph. Ground truth: `product/specs/pull-request-updating.md`, `ai/tasks/feature/update-pull-request.md`, `ai/tasks/feature/screen-shot-feature.md`, and `documentation/user-documentation/workflows/updating-a-pull-request.md`.
@@ -84,6 +82,8 @@
 ## declined
 
 ## resolved
+
+* models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md (removed 2026-12-06)
 
 * hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-06)
 
