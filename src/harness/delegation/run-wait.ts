@@ -27,10 +27,11 @@ export function waitForRunResult(
     done = true;
     clearTimeout(timer);
     signal?.removeEventListener('abort', finish);
+    record.settlementWaiters.delete(finish);
     waiter.resolve(projectRunResult(record));
   };
+  record.settlementWaiters.add(finish);
   const timer = setTimeout(finish, waitMs);
   signal?.addEventListener('abort', finish, { once: true });
-  void record.settled.promise.then(finish);
   return waiter.promise;
 }

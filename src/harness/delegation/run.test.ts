@@ -998,6 +998,36 @@ describe('run deadlines and result waits', () => {
     service.cancel(record.runId);
   });
 
+  it('releases an expired and an aborted wait from the settlement waiters', async () => {
+    const { service, record } = launched();
+    const expired = service.result(record.runId, 1000);
+    expect(record.settlementWaiters.size).toBe(1);
+    vi.advanceTimersByTime(1000);
+    await expect(expired).resolves.toMatchObject({ result: { status: 'provisioning' } });
+    expect(record.settlementWaiters.size).toBe(0);
+    expect(record.deadlineTimer).toBeDefined();
+    const controller = new AbortController();
+    const aborted = service.result(record.runId, MAX_RESULT_WAIT_MS, controller.signal);
+    expect(record.settlementWaiters.size).toBe(1);
+    controller.abort();
+    await expect(aborted).resolves.toMatchObject({ result: { status: 'provisioning' } });
+    expect(record.settlementWaiters.size).toBe(0);
+    expect(record.deadlineTimer).toBeDefined();
+    service.cancel(record.runId);
+  });
+
+  it('clears the settlement waiters when settlement resolves a pending wait', async () => {
+    const { service, record } = launched();
+    attachRunChild(record, child, new Date().toISOString());
+    const pending = service.result(record.runId, MAX_RESULT_WAIT_MS);
+    expect(record.settlementWaiters.size).toBe(1);
+    settleRun(record, { status: 'completed', answer: 'done', now: new Date().toISOString(), from: child });
+    expect(record.settlementWaiters.size).toBe(0);
+    await expect(pending).resolves.toMatchObject({
+      result: { status: 'completed', answer: 'done', runLink: `harness://runs/${record.runId}` },
+    });
+  });
+
   it('reads a settled result without any terminal event delivery', async () => {
     const { service, record } = launched();
     attachRunChild(record, child, new Date().toISOString());

@@ -48,7 +48,9 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
     clearTimeout(record.deadlineTimer);
     record.deadlineTimer = undefined;
   }
-  record.settled.resolve();
+  const waiters = [...record.settlementWaiters];
+  record.settlementWaiters.clear();
+  for (const notify of waiters) notify();
   return true;
 }
 

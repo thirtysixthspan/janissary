@@ -1,4 +1,4 @@
-import { deferred, type Deferred } from '../../deferred.js';
+
 
 export const NON_TERMINAL_RUN_STATUSES = [
   'provisioning',
@@ -47,7 +47,7 @@ export type RunRecord = {
   answer?: string;
   terminalStatus?: TerminalRunStatus;
   deadlineAt?: string;
-  readonly settled: Deferred<void>;
+  readonly settlementWaiters: Set<() => void>;
   readonly abortController: AbortController;
   deadlineTimer?: ReturnType<typeof setTimeout>;
   workspaceRequest?: RunWorkspaceRequest;
@@ -70,7 +70,7 @@ export function createRunRecord(init: RunRecordInit): RunRecord {
     caller: { ...init.caller },
     status: 'provisioning',
     updatedAt: init.now,
-    settled: deferred<void>(),
+    settlementWaiters: new Set(),
     abortController: new AbortController(),
     ...(init.callerRunId !== undefined && { callerRunId: init.callerRunId }),
     ...(init.childLabel !== undefined && { childLabel: init.childLabel }),
