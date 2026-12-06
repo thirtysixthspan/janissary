@@ -36,7 +36,7 @@ export function ShellTabMeta({ payload, capabilities }: {
   });
   return (
     <div className="shell-tab-header">
-      <div className="tab-meta">
+      <div className="tab-meta" data-doc-shot="tab-meta">
         {capabilities.remote !== undefined && (
           <span className="tab-cwd" aria-label="Remote" title={`Remote: ${capabilities.remote.address}`}>
             {capabilities.remote.host}
