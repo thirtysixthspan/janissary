@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's oversized-file transcript to the size wording the code emits.
-
-Existing Issue: The Behavior examples transcript quotes "edit: big.txt is 16.0 MB — too large to edit in-app (limit 16 MB)." while editorSizeRefusal formats 16 MiB plus one byte as "16 MB" through humanSize, and the cited test pins only the "limit 16 MB" fragment. Severity: 2/10
-
-Existing Risk: 3/10 - A reader relying on the exact transcript cannot match the emitted error and may write a brittle assertion against "16.0 MB".
-
-Proposal Risk: 1/10 - Correcting one quoted line in the description changes no code and cannot regress behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2324 "correct the oversized-file transcript in the pull request description". In the Behavior examples block for oversized targets, change the quoted refusal to "edit: big.txt is 16 MB — too large to edit in-app (limit 16 MB).", matching editorSizeRefusal in src/openers/editor.ts and humanSize in src/openers/size.ts. Keep the existing anchor to src/mcp/executor.test.ts and do not change the test or the refusal wording. Do not edit any other description claim.
-
-
 * Route remote harness file tools through the remote navigator cache so they open and save the source host's file.
 
 Existing Issue: MCP file calls from a remote harness are executed locally by createFileExecutor, which resolves paths under managers.tab.launchDir because a remote tab deliberately has no workspaceDir, so open reads a same-named local file and saves never take the remote write-back route. Severity: 9/10
