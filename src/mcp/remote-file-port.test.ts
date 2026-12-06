@@ -56,6 +56,7 @@ function fakeManagers(channels: Record<string, FakeChannel>, openPaths = new Map
       editorTabByUrl: () => editorTab,
       openFilePath: (id: string) => openPaths.get(id),
     },
+    editorWatch: { markSaved: vi.fn(), watch: vi.fn() },
     remote: {
       entryOf: (label: string) => channels[label] === undefined ? undefined : {
         closed: false,
@@ -115,6 +116,39 @@ describe('remote MCP file-tool port release', () => {
     const request = build.writeRequest();
     build.reply('mcp-build', request.request, { ok: true });
     await expect(write).resolves.toEqual({ ok: true });
+  });
+
+  it('reuses the original port and listener when the harness label is reattached on a shared channel', async () => {
+    initRemoteFileCache(path.join(process.cwd(), 'temp'));
+    const build = fakeChannel();
+    const managers = fakeManagers({ build });
+    const tool = remoteFileToolPort(managers, 'build');
+    expect(tool).toBeDefined();
+    await waitForOpen(build);
+    const file = materializeRemoteFile(
+      { destination: 'devbox', workspaceRoot: ROOT, workspaceLabel: 'claude' },
+      'notes.txt',
+      Buffer.from('remote'),
+      {
+        filesystem: tool!.port, root: ROOT, relPath: 'notes.txt', label: 'build',
+        authorizedRoot: ROOT, sourceId: 'build',
+      },
+    );
+    managers.tab.openFilePath = (id: string) => id === 'open-1' ? file : undefined;
+
+    releaseRemoteFileToolPortOnClose('build');
+
+    const reattached = remoteFileToolPort(managers, 'build');
+    expect(reattached).toBe(tool);
+    expect(build.listeners.size).toBe(1);
+    expect(build.listeners.has('mcp-build')).toBe(true);
+
+    const save = saveFile(managers, '/open/open-1', 'changed');
+    await vi.waitFor(() => expect(build.sent.some((frame) => frame.type === 'filesystem-request')).toBe(true));
+    const request = build.writeRequest();
+    build.reply('mcp-build', request.request, { ok: true });
+    await expect(save).resolves.toBeUndefined();
+    expect(readFileSync(file, 'utf8')).toBe('changed');
   });
 
   it('ignores a close for a label with no port', () => {

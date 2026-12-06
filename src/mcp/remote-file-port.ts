@@ -28,8 +28,9 @@ export function releaseRemoteFileToolPort(label: string): void {
 }
 
 export function releaseRemoteFileToolPortOnClose(label: string): void {
-  const existing = forgetPort(label);
+  const existing = ports.get(label);
   if (!existing || existing.channel.attached) return;
+  ports.delete(label);
   existing.channel.detachNavigator(existing.session);
   existing.port.dispose();
 }
