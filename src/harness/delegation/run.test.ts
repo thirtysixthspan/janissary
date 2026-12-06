@@ -332,6 +332,15 @@ describe('launch admission', () => {
         .toMatchObject({ refusal: { error: 'invalid_request' } });
     }
   });
+
+  it('refuses a blank request id and admits a normal one', () => {
+    expect(admitLaunch({ harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', requestId: 'req-1' } });
+    for (const requestId of ['', '   \n\t ']) {
+      expect(admitLaunch({ harness: 'claude', command: 'go', requestId }))
+        .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
 });
 
 describe('run service launch and retries', () => {
