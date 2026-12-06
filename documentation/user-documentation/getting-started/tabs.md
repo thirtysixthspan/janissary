@@ -17,8 +17,8 @@ docked tab with `tab move` or dragging its sidebar label can change that positio
 outside its group's run. Dragging a sidebar tab label only reorders docked tabs within that sidebar;
 it doesn't dock, undock, or move the tab to another strip. The sidebar keeps showing the same tab,
 and the active center tab stays as it was.
-The sidebar entry's **×** is its only direct close button. Typing `close` cannot target a docked tab,
-but `close <label>` still works.
+The sidebar entry's **×** closes a docked tab directly. From another tab, `close` cannot target a docked tab,
+but `close <label>` still works. In a docked shell's own command bar, bare `close` and `Cmd+W` close that shell.
 
 Sidebar visibility is derived from its contents. An empty sidebar cannot be shown, and a docked tab
 does not keep the app alive: closing the last non-docked tab still quits. A hidden tab, such as `system`,

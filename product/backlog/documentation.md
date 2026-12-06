@@ -2,10 +2,8 @@
 
 ## ready
 
+
 ## development
-
-
-* shell-tab (3/10) — 77 facts: 68 documented correctly, 9 missing, 0 wrong. `documentation/user-documentation/command-bar/shell.md` never explains what a terminal mount does: reloading, docking, or undocking only attaches, types nothing, hides nothing, and clears only on the shell's setup-complete marker, so a foreground `vim`, `python`, `ssh`, or `sudo` prompt survives, while a re-attached terminal starts with an empty screen (`documentation/user-documentation/advanced-agents/acp-agent.md` only notes that ACP markers vanish). It also omits the local-terminal containment rule and its replies `Cannot start a terminal in <dir>: it is outside the project root <root>.` and `Cannot start a terminal in <dir>: <reason>.` (`src/tab/plugin-terminals.ts`). The text-transcript section does not say the file is created lazily on first output (so a shell that prints nothing leaves no file), nor the two accepted imperfections beyond the documented 1000-row cap: a row above the cursor can be written twice after a screen erase, and auto-wrapped rows between an erase and the next line feed keep only their last row. `--offline` without a workspace is documented nowhere, nor is the launch rule that a window opened without OS focus keeps the command bar focused. The docked-shell rule that bare `close` and `Cmd+W` act on the shell whose command bar has focus is not stated, and `documentation/user-documentation/getting-started/tabs.md`'s "Typing `close` cannot target a docked tab" reads as contradicting it. The "which shells keep one" list omits that a `!`-started PTY from another tab keeps no transcript, and the ACP section does not say background replies already delivered are not rewritten when the terminal reattaches. Fix by extending `documentation/user-documentation/command-bar/shell.md` (and correcting the docked-close sentence in `tabs.md`), using `product/specs/shell-tab.md` as ground truth.
 
 * sql-database (4/10) — 125 facts: 104 documented correctly, 21 missing, 0 wrong. `documentation/user-documentation/tab-types/sql-browser.md` is accurate but incomplete. The most user-facing omissions are that the Search every column chip cannot be parked; hiding a column does not change the query (the column stays selected and filtered) and rereads the grid from the first page; the second figure in a filtered range line is the unfiltered object count re-counted after writes, console statements, and Refresh; and the Insert row form closes only after the server accepts the request while acceptance does not prove the write succeeded. The page also never says that exporting while a statement result is displayed exports the selected table's query rather than the result, that Open in SQL tab opens files in selection order, that the remote-tree refusal reads `Open a local copy to browse a remote SQLite database.`, or that a missing file passed to `edit` reports `No database file at "<path>".`. Smaller omissions include the console's left/right caret keys, grid arrows stopping at page ends, unchanged pages preserving highlight and scroll, a copy run that runs off the page copying only what is visible, and the row header being titled `Highlight row`. Fix by editing `sql-browser.md`, with the open/edit and remote-tree wording also reflected in `documentation/user-documentation/tab-types/opening-files.md` and `documentation/user-documentation/tab-types/file-navigator.md`; `help/sql.md` already covers the command forms. Ground truth: `product/specs/sql-database.md`, `src/plugins/sql/activate.ts`, `src/plugins/sql/open-tab.ts`, `src/database/export.ts`, `src/database/console-read.ts`, `src/remote/channel/sql-requests.ts`, `web/src/plugins/sql/grid-view.ts`, and `web/src/plugins/sql/SqlTab.tsx`.
 
@@ -68,6 +66,8 @@
 ## declined
 
 ## resolved
+
+* shell-tab — documented in documentation/user-documentation/command-bar/shell.md, documentation/user-documentation/getting-started/tabs.md (removed 2026-12-06)
 
 * sessions-tab — documented in documentation/user-documentation/tab-types/sessions.md, help/sessions.md (removed 2026-12-06)
 
