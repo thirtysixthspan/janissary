@@ -1236,6 +1236,10 @@ function delegatedLaunch(options: { label?: string } = {}): {
   Object.assign(managers, { harness });
   const service = new RunService({
     newRunId: () => 'run-1',
+    capabilities: {
+      isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
+      variantsFor: () => [],
+    },
     startRun: (record, retireChild) => { new LocalLaunch(managers, retireChild).start(record, { harness: 'claude', ...options }); },
   });
   expect(service.launch({ label: 'janus', incarnation: 'janus-incarnation' }, { harness: 'claude', command: 'go' }))

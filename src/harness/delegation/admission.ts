@@ -123,7 +123,10 @@ function checkModel(
 ): LaunchRefusal | undefined {
   if (model === undefined) return undefined;
   if (typeof model !== 'string' || model.trim() === '') return invalidLaunch('model must not be blank.');
-  return capabilities === undefined || capabilities.isKnownModel(harness, model)
+  if (capabilities === undefined) {
+    return invalidLaunch(`Cannot validate model "${model}" without harness capabilities.`);
+  }
+  return capabilities.isKnownModel(harness, model)
     ? undefined
     : invalidLaunch(`Unknown model "${model}" for harness "${harness}".`);
 }
@@ -138,7 +141,9 @@ function checkEffort(
   if (typeof effort !== 'string' || effort.trim() === '') return invalidLaunch('effort must not be blank.');
   if (EFFORT_FLAG_HARNESSES.has(harness)) return undefined;
   if (model === undefined) return invalidLaunch('OpenCode effort is a model variant and requires a model.');
-  if (capabilities === undefined) return undefined;
+  if (capabilities === undefined) {
+    return invalidLaunch(`Cannot validate variant "${effort}" without harness capabilities.`);
+  }
   const variants = capabilities.variantsFor(harness, model);
   if (variants === undefined) return invalidLaunch(`The installed ${harness} cannot enumerate variants for "${model}".`);
   return variants.includes(effort)
@@ -160,8 +165,9 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
 }
 
 // A pure check of one launch. It returns the normalized launch or a refusal; it never creates a
-// record, starts a child, or asks for a workspace. With capabilities supplied it also validates the
-// requested model and effort against the chosen harness before anything is published.
+// record, starts a child, or asks for a workspace. A launch that names a model, or an effort that
+// needs the harness's variant list, is refused when capabilities are absent, so validation is
+// never silently skipped.
 export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities): LaunchAdmission {
   const refusal =
     checkHarness(request.harness) ??

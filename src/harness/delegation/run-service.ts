@@ -26,9 +26,10 @@ export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
   startRun?: (record: RunRecord, retireChild: () => void) => void;
-  // The harness capabilities the launch is admitted against. The launch surface supplies them;
-  // without them only the checks that need no catalog or session probe run.
-  capabilities?: LaunchCapabilities;
+  // The harness capabilities the launch is admitted against. A launch that names a model or an
+  // effort that needs the variant list is refused without them, so the launch surface must supply
+  // them rather than defaulting to no validation.
+  capabilities: LaunchCapabilities;
 }>;
 
 // A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
@@ -58,9 +59,9 @@ export class RunService {
   private readonly now: () => string;
   private readonly newRunId: () => string;
   private readonly startRun: ((record: RunRecord, retireChild: () => void) => void) | undefined;
-  private readonly capabilities: LaunchCapabilities | undefined;
+  private readonly capabilities: LaunchCapabilities;
 
-  constructor(options: RunServiceOptions = {}) {
+  constructor(options: RunServiceOptions) {
     this.now = options.now ?? systemClock;
     this.newRunId = options.newRunId ?? randomUUID;
     this.startRun = options.startRun;

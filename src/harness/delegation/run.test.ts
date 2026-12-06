@@ -282,6 +282,7 @@ function launchService(overrides: RunServiceOptions = {}): {
     now: clock(),
     newRunId: idSequence(),
     startRun: (record) => { workspaceRequests.push(record); },
+    capabilities: launchCapabilities(),
     ...overrides,
   });
   return { service, workspaceRequests };
@@ -350,6 +351,26 @@ describe('launch admission', () => {
     for (const requestId of ['', '   \n\t ']) {
       expect(admitLaunch({ harness: 'claude', command: 'go', requestId }))
         .toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+  });
+
+  it('refuses a model when no capabilities are supplied instead of skipping the catalog check', () => {
+    const refused = admitLaunch({ harness: 'claude', command: 'go', model: 'missing' });
+    expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
+    expect(refused).not.toHaveProperty('launch');
+  });
+
+  it('refuses an OpenCode effort when no capabilities are supplied instead of skipping the variant check', () => {
+    const refused = admitLaunch({
+      harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high',
+    });
+    expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
+    expect(refused).not.toHaveProperty('launch');
+  });
+
+  it('admits a Claude or Codex effort without capabilities because it becomes a launch flag', () => {
+    for (const harness of ['claude', 'codex']) {
+      expect(admitLaunch({ harness, command: 'go', effort: 'high' })).toHaveProperty('launch');
     }
   });
 });
@@ -874,7 +895,7 @@ describe('run deadlines and result waits', () => {
   });
 
   function launched(timeoutMs?: number): { service: RunService; record: RunRecord; receivedAt: string } {
-    const service = new RunService({ newRunId: idSequence() });
+    const service = new RunService({ newRunId: idSequence(), capabilities: launchCapabilities() });
     const receivedAt = new Date().toISOString();
     const outcome = service.launch(caller, {
       harness: 'claude',
@@ -1051,7 +1072,7 @@ describe('run deadlines and result waits', () => {
   });
 
   it('returns no outcome for an unknown run id', async () => {
-    const service = new RunService();
+    const service = new RunService({ capabilities: launchCapabilities() });
     await expect(service.result('missing')).resolves.toBeUndefined();
   });
 });
@@ -1109,6 +1130,24 @@ describe('delegated model and effort selection', () => {
     expect(workspaceRequests).toHaveLength(0);
     service.dispose();
   });
+
+  it('refuses a model or OpenCode effort when the service has no capabilities', async () => {
+    const { service, workspaceRequests } = launchService({
+      // @ts-expect-error The launch boundary requires capabilities; a stale caller is still refused.
+      capabilities: undefined,
+    });
+    const invalid: LaunchRequest[] = [
+      { harness: 'claude', command: 'go', model: 'claude-sonnet' },
+      { harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high' },
+    ];
+    for (const request of invalid) {
+      expect(service.launch(caller, request)).toMatchObject({ refusal: { error: 'invalid_request' } });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
 });
 
 function fakeSession(
@@ -1148,6 +1187,7 @@ function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: R
   } as unknown as Managers;
   const service = new RunService({
     newRunId: () => 'run-opencode',
+    capabilities: launchCapabilities(),
     startRun: (record, retireChild) => {
       new LocalLaunch(managers, retireChild).start(record, {
         harness: 'opencode',
