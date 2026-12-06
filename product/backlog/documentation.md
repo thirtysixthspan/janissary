@@ -4,8 +4,6 @@
 
 ## development
 
-* quick-open (5/10) — Of 22 facts, 21 are correct, 0 missing, and 1 wrong: `documentation/user-documentation/command-bar/quick-open.md` says every other file opens as text in the editor, but Quick Open issues `edit` so SQLite files open in the SQL tab per `help/edit.md`, `documentation/user-documentation/tab-types/opening-files.md`, and `src/open/file-manager.test.ts`. Add SQLite alongside the image and PDF exceptions in the Open a file section, with ground truth in `product/specs/quick-open.md`.
-
 * quit-confirmation (3/10) — Of 34 facts, 31 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/command-bar/commands.md` that the three-button save dialog accepts arrows to move selection and Enter to run it while `y` and `n` act regardless of selection, that choosing Don't Save or Cancel during a pending walk save does not advance the walk or move focus even if the write finishes, and that the quit walk never closes a tab. Clarify the closing-only scope of the save sentence in `documentation/user-documentation/tab-types/image-viewer.md`, ground truth in `product/specs/quit-confirmation.md` and `web/src/unsaved-work/`.
 
 * remote-server (7/10) — Of 18 groups, 10 are correct, 6 missing or partial, and 2 wrong: `documentation/user-documentation/advanced-agents/remote-agents.md` wrongly says captures, recordings, and busy detection are worked out locally while connected, whereas gate detection, auto-approve, busy/ready, and captures are computed in `janus remote-serve` per `src/remote/serve-processes-detect.ts` and only recordings are local. `documentation/user-documentation/advanced-agents/mcp-server.md` also wrongly presents remote calls as travelling locally with only `question` accepted, whereas the far side answers `memory` and `web` itself and relays only `question`. Add the Node floor refusal `Remote Node.js is <version>. Update it to 24.10.0 or later.`, pinned saved endpoints, MCP port collision, remote memory SQL timeout and 64 MiB cap, launch sweeps, and run-clone errors to the remote pages, with ground truth in `product/specs/remote-server.md`.
@@ -74,6 +72,7 @@
 
 ## resolved
 
+* quick-open — documented in documentation/user-documentation/command-bar/quick-open.md (removed 2026-12-06)
 * pull-request-updating — documented in documentation/user-documentation/workflows/updating-a-pull-request.md (removed 2026-12-05)
 * pull-request-testing — documented in documentation/user-documentation/workflows/testing-a-pull-request.md, documentation/user-documentation/workflows/pull-request-review.md (removed 2026-12-05)
 * pull-request-review — documented in documentation/user-documentation/workflows/pull-request-review.md, documentation/user-documentation/command-bar/tasks.md (removed 2026-12-05)
