@@ -44,6 +44,11 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   if (settlement.reason === undefined) delete record.reason;
   else record.reason = settlement.reason;
   if (settlement.answer !== undefined) record.answer = settlement.answer;
+  if (record.deadlineTimer !== undefined) {
+    clearTimeout(record.deadlineTimer);
+    record.deadlineTimer = undefined;
+  }
+  record.settled.resolve();
   return true;
 }
 

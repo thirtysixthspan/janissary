@@ -1,3 +1,5 @@
+import { deferred, type Deferred } from '../../deferred.js';
+
 export const NON_TERMINAL_RUN_STATUSES = [
   'provisioning',
   'running',
@@ -44,7 +46,10 @@ export type RunRecord = {
   pendingClarification?: RunClarification;
   answer?: string;
   terminalStatus?: TerminalRunStatus;
+  deadlineAt?: string;
+  readonly settled: Deferred<void>;
   readonly abortController: AbortController;
+  deadlineTimer?: ReturnType<typeof setTimeout>;
   workspaceRequest?: RunWorkspaceRequest;
   stopChild?: () => void | Promise<void>;
 };
@@ -56,6 +61,7 @@ export type RunRecordInit = Readonly<{
   callerRunId?: string;
   childLabel?: string;
   childProcessId?: string;
+  deadlineAt?: string;
 }>;
 
 export function createRunRecord(init: RunRecordInit): RunRecord {
@@ -64,9 +70,11 @@ export function createRunRecord(init: RunRecordInit): RunRecord {
     caller: { ...init.caller },
     status: 'provisioning',
     updatedAt: init.now,
+    settled: deferred<void>(),
     abortController: new AbortController(),
     ...(init.callerRunId !== undefined && { callerRunId: init.callerRunId }),
     ...(init.childLabel !== undefined && { childLabel: init.childLabel }),
     ...(init.childProcessId !== undefined && { childProcessId: init.childProcessId }),
+    ...(init.deadlineAt !== undefined && { deadlineAt: init.deadlineAt }),
   };
 }

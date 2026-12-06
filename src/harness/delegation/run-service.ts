@@ -2,8 +2,11 @@ import { randomUUID } from 'node:crypto';
 import {
   admitLaunch,
   conflictingLaunch,
+  invalidLaunch,
+  MAX_LAUNCH_TIMEOUT_MS,
   type LaunchOutcome,
   type LaunchReceipt,
+  type LaunchRefusal,
   type LaunchRequest,
 } from './admission.js';
 import {
@@ -15,7 +18,8 @@ import {
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
-import type { RunList } from './run-status.js';
+import type { RunList, RunResultView } from './run-status.js';
+import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
 
 export type RunServiceOptions = Readonly<{
   now?: () => string;
@@ -30,6 +34,16 @@ export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
 function systemClock(): string {
   return new Date().toISOString();
 }
+
+// The deadline is an instant computed once from receipt, so a later pause or resume never
+// extends it. Admission already refuses a timeout outside the range.
+function deadlineInstant(receivedAt: string, timeoutMs: number | undefined): string {
+  return new Date(Date.parse(receivedAt) + (timeoutMs ?? MAX_LAUNCH_TIMEOUT_MS)).toISOString();
+}
+
+export type RunResultOutcome =
+  | Readonly<{ result: RunResultView }>
+  | Readonly<{ refusal: LaunchRefusal }>;
 
 // The host-independent run service. It owns one registry of records and one retry index per
 // caller session; later subplans attach provisioning, cancellation, and remote projections here.
@@ -63,12 +77,15 @@ export class RunService {
         return { receipt: existing.receipt };
       }
     }
+    const receivedAt = this.now();
     const record = this.runs.publish({
       runId: this.newRunId(),
       caller,
-      now: this.now(),
+      now: receivedAt,
+      deadlineAt: deadlineInstant(receivedAt, launch.timeoutMs),
       ...(options.callerRunId !== undefined && { callerRunId: options.callerRunId }),
     });
+    this.lifecycle.armDeadline(record);
     const receipt: LaunchReceipt = { runId: record.runId, status: record.status };
     if (launch.requestId !== undefined) {
       this.retries.record(caller, launch.requestId, fingerprint, receipt);
@@ -86,6 +103,23 @@ export class RunService {
 
   list(caller: RunCaller): RunList {
     return this.runs.list(caller);
+  }
+
+  // The result action's service entry point: a bounded wait, then the current result projection.
+  // The wait belongs to the request, so its expiry or abort never cancels the run; an unknown run
+  // returns undefined for the tool layer to refuse. The schema and the refusal factory that expose
+  // this are in subplans 8 and 9.
+  async result(
+    runId: string,
+    waitMs = 0,
+    signal?: AbortSignal,
+  ): Promise<RunResultOutcome | undefined> {
+    const record = this.runs.get(runId);
+    if (record === undefined) return undefined;
+    if (!isResultWaitMs(waitMs)) {
+      return { refusal: invalidLaunch(`waitMs must be a whole number from 0 to ${MAX_RESULT_WAIT_MS}.`) };
+    }
+    return { result: await waitForRunResult(record, waitMs, signal) };
   }
 
   // Install the cancellation token before the workspace request and discard a workspace that

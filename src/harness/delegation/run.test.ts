@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HARNESS_NAMES } from '../index.js';
 import { admitLaunch, MAX_LAUNCH_TIMEOUT_MS, type LaunchRequest } from './admission.js';
 import {
@@ -18,6 +18,7 @@ import {
   transitionRun,
 } from './run-settlement.js';
 import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus } from './run-status.js';
+import { MAX_RESULT_WAIT_MS } from './run-wait.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', processId: 'pty-one' };
@@ -854,6 +855,166 @@ describe('run cancellation lifecycle', () => {
 
   // The caller-prompt direction is not wired yet: the launch path does not thread the caller's
   // prompt controller into the run, so aborting it cannot be asserted against a run record.
+});
+
+describe('run deadlines and result waits', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => {
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  function launched(timeoutMs?: number): { service: RunService; record: RunRecord; receivedAt: string } {
+    const service = new RunService({ newRunId: idSequence() });
+    const receivedAt = new Date().toISOString();
+    const outcome = service.launch(caller, {
+      harness: 'claude',
+      command: 'go',
+      ...(timeoutMs !== undefined && { timeoutMs }),
+    });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    return { service, record: service.get(outcome.receipt.runId)!, receivedAt };
+  }
+
+  it('defaults a run deadline to 24 hours from its receipt time', () => {
+    const { service, record, receivedAt } = launched();
+    expect(record.deadlineAt).toBe(new Date(Date.parse(receivedAt) + MAX_LAUNCH_TIMEOUT_MS).toISOString());
+    expect(record.deadlineTimer).toBeDefined();
+    service.cancel(record.runId);
+  });
+
+  it('settles timed_out at the deadline and stops the child', () => {
+    const { record, receivedAt } = launched(5000);
+    expect(record.deadlineAt).toBe(new Date(Date.parse(receivedAt) + 5000).toISOString());
+    const stopped = vi.fn();
+    record.stopChild = stopped;
+    vi.advanceTimersByTime(4999);
+    expect(record.status).toBe('provisioning');
+    expect(stopped).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(record.status).toBe('timed_out');
+    expect(record.terminalStatus).toBe('timed_out');
+    expect(record.reason).toBe('Deadline reached.');
+    expect(record.abortController.signal.aborted).toBe(true);
+    expect(record.deadlineTimer).toBeUndefined();
+    expect(stopped).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the original deadline through input and usage-limit pauses', () => {
+    const { record } = launched(5000);
+    const deadlineAt = record.deadlineAt;
+    transitionRun(record, { status: 'waiting_for_input', now: new Date().toISOString() });
+    setRunClarification(record, { questionId: 'q-1', question: 'Which?' }, new Date().toISOString());
+    vi.advanceTimersByTime(2000);
+    transitionRun(record, {
+      status: 'waiting_for_usage_limit',
+      reason: 'Usage limit reached.',
+      resumeAt: '2026-01-01T01:00:00.000Z',
+      now: new Date().toISOString(),
+    });
+    expect(record.deadlineAt).toBe(deadlineAt);
+    vi.advanceTimersByTime(3000);
+    expect(record.status).toBe('timed_out');
+    expect(record.resumeAt).toBeUndefined();
+    expect(record.pendingClarification).toBeUndefined();
+  });
+
+  it('returns the current status when a result wait expires and leaves the run live', async () => {
+    const { service, record } = launched();
+    transitionRun(record, { status: 'running', now: new Date().toISOString() });
+    const pending = service.result(record.runId, 1000);
+    expect(vi.getTimerCount()).toBe(2);
+    vi.advanceTimersByTime(1000);
+    const outcome = await pending;
+    if (outcome === undefined || !('result' in outcome)) throw new Error('Expected a result.');
+    expect(outcome.result).toMatchObject({ runId: record.runId, status: 'running' });
+    expect(outcome.result).not.toHaveProperty('runLink');
+    expect(record.terminalStatus).toBeUndefined();
+    expect(record.deadlineTimer).toBeDefined();
+    attachRunChild(record, child, new Date().toISOString());
+    settleRun(record, {
+      status: 'completed',
+      answer: 'later answer',
+      now: new Date().toISOString(),
+      from: child,
+    });
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: { status: 'completed', answer: 'later answer' },
+    });
+  });
+
+  it('resolves a result wait with the terminal status, answer, and link', async () => {
+    const { service, record } = launched();
+    attachRunChild(record, child, new Date().toISOString());
+    const pending = service.result(record.runId, MAX_RESULT_WAIT_MS);
+    expect(vi.getTimerCount()).toBe(2);
+    settleRun(record, { status: 'completed', answer: 'done', now: new Date().toISOString(), from: child });
+    await expect(pending).resolves.toEqual({
+      result: {
+        runId: record.runId,
+        status: 'completed',
+        reason: '',
+        updatedAt: expect.any(String),
+        runLink: `harness://runs/${record.runId}`,
+        answer: 'done',
+      },
+    });
+  });
+
+  it('returns immediately for a zero wait and for an already settled run', async () => {
+    const { service, record } = launched();
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: { status: 'provisioning' },
+    });
+    expect(vi.getTimerCount()).toBe(1);
+    service.cancel(record.runId);
+    await expect(service.result(record.runId, MAX_RESULT_WAIT_MS)).resolves.toMatchObject({
+      result: { status: 'cancelled' },
+    });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('refuses a negative, fractional, or oversized wait without creating a wait timer', async () => {
+    const { service, record } = launched();
+    for (const waitMs of [-1, 1.5, MAX_RESULT_WAIT_MS + 1, NaN]) {
+      await expect(service.result(record.runId, waitMs)).resolves.toMatchObject({
+        refusal: { error: 'invalid_request' },
+      });
+    }
+    expect(vi.getTimerCount()).toBe(1);
+    service.cancel(record.runId);
+  });
+
+  it('aborting a result wait removes its waiter and leaves the run and deadline intact', async () => {
+    const { service, record } = launched();
+    const controller = new AbortController();
+    const pending = service.result(record.runId, MAX_RESULT_WAIT_MS, controller.signal);
+    expect(vi.getTimerCount()).toBe(2);
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ result: { status: 'provisioning' } });
+    expect(vi.getTimerCount()).toBe(1);
+    expect(record.terminalStatus).toBeUndefined();
+    expect(record.deadlineTimer).toBeDefined();
+    service.cancel(record.runId);
+  });
+
+  it('reads a settled result without any terminal event delivery', async () => {
+    const { service, record } = launched();
+    attachRunChild(record, child, new Date().toISOString());
+    settleRun(record, { status: 'completed', answer: 'ready', now: new Date().toISOString(), from: child });
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: {
+        status: 'completed',
+        answer: 'ready',
+        runLink: `harness://runs/${record.runId}`,
+      },
+    });
+  });
+
+  it('returns no outcome for an unknown run id', async () => {
+    const service = new RunService();
+    await expect(service.result('missing')).resolves.toBeUndefined();
+  });
 });
 
 // Never called: both assignments must stay type errors, and @ts-expect-error pins that.

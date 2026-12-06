@@ -471,6 +471,12 @@ Closing the caller's tab, ending the caller's session, or shutting down the serv
 
 Cancellation is idempotent: cancelling an already settled run returns its existing terminal status and leaves its result unchanged. It is driven by the run's own cancellation, so aborting an unrelated prompt in the caller's harness leaves a delegated run live. Cancellation is scoped to the run it names and that run's descendants: every other run keeps its status and stays live, even when it shares a caller with the cancelled one.
 
+### Delegated run deadlines and result waits
+
+Every delegated run has its own deadline. It starts when the launch receipt is issued, defaults to 24 hours, and a launch may ask for a shorter one, up to the same 24 hours. The deadline keeps running while the run provisions, waits for input, or pauses on a usage limit: resuming a paused run never extends it. Reaching the deadline settles the run `timed_out` with a reason and stops the child, including one still provisioning or paused, through the same teardown a cancellation uses. A run that already settled keeps its outcome.
+
+A result call may wait briefly for the run to settle. The wait is optional, defaults to none, and is at most 30 seconds; a negative, fractional, or longer value is refused. The wait belongs to the request, not to the run: when it expires the call returns the run's current status and the run keeps going, and ending the request releases the wait without cancelling the run. A settled run's result, with its answer and run link, is readable whether or not a terminal event was delivered.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and

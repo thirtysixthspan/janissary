@@ -8,6 +8,7 @@ export const CALLER_TAB_CLOSED_REASON = 'Caller tab closed.';
 export const CALLER_SESSION_ENDED_REASON = 'Caller session ended.';
 export const SERVER_SHUTDOWN_REASON = 'Server shutdown.';
 export const PARENT_RUN_ENDED_REASON = 'Caller run ended.';
+export const DEADLINE_REACHED_REASON = 'Deadline reached.';
 
 export type RunLifecycleOptions = Readonly<{
   now: () => string;
@@ -83,6 +84,18 @@ export class RunLifecycle {
     return this.runs.all().map((record) => this.settleCancelled(record, reason));
   }
 
+  // The per-run deadline is a settlement source beside cancellation. One timer per record is
+  // armed at publication from the instant stored on the record, so pauses never extend it, and
+  // settlement clears it. Expiry settles timed_out and tears the run down like a cancellation.
+  armDeadline(record: RunRecord): void {
+    if (record.deadlineAt === undefined || record.terminalStatus !== undefined) return;
+    if (record.deadlineTimer !== undefined) return;
+    const remaining = Date.parse(record.deadlineAt) - Date.parse(this.options.now());
+    const timer = setTimeout(() => { this.expire(record); }, Math.max(0, remaining));
+    timer.unref?.();
+    record.deadlineTimer = timer;
+  }
+
   // The provisioning continuation: the token is already on the record when this is called, so it
   // is installed before the workspace request. A workspace that becomes ready after settlement is
   // released instead of spawning a child.
@@ -116,12 +129,28 @@ export class RunLifecycle {
   private settleCancelled(record: RunRecord, reason: string): RunStatus {
     if (record.terminalStatus !== undefined) return record.status;
     record.abortController.abort();
-    const workspace = record.workspaceRequest;
-    record.workspaceRequest = undefined;
-    if (workspace !== undefined) cancelWorkspace(workspace);
+    this.cancelPendingWorkspace(record);
     settleRun(record, { status: 'cancelled', reason, now: this.options.now() });
     this.stopChild(record);
     return record.status;
+  }
+
+  private expire(record: RunRecord): void {
+    const settled = settleRun(record, {
+      status: 'timed_out',
+      reason: DEADLINE_REACHED_REASON,
+      now: this.options.now(),
+    });
+    if (!settled) return;
+    record.abortController.abort();
+    this.cancelPendingWorkspace(record);
+    this.stopChild(record);
+  }
+
+  private cancelPendingWorkspace(record: RunRecord): void {
+    const workspace = record.workspaceRequest;
+    record.workspaceRequest = undefined;
+    if (workspace !== undefined) cancelWorkspace(workspace);
   }
 
   private cascade(

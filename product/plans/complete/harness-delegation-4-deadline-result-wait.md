@@ -44,10 +44,11 @@ None found beyond the deadline bounds the source states.
 
 ## Implementation steps
 
-1. Extend the run record with `deadlineAt` and a stored timer handle. Arm the timer when the record is published, and clear it in the settlement entry point.
+1. Extend the run record with `deadlineAt`, a stored timer handle, and the settlement promise a result wait observes. Arm the timer when the record is published, and clear it in the settlement entry point, which also releases every settlement waiter. The timer is armed and expired in `src/harness/delegation/run-lifecycle.ts`, because deadline expiry is a settlement source beside cancellation and must stop the child through the same teardown; `src/harness/delegation/run-settlement.ts` is the settlement entry point that clears the timer.
 2. Create `src/harness/delegation/run-wait.ts` with the bounded wait: resolve immediately for a settled record, otherwise register a waiter with its own timer and abort listener, and clean both up on every path. Return the current status projection when the timer wins and the settled projection when the record wins.
 3. Wire the wait into the `result` action's service entry point, with `waitMs` defaulting to zero. The tool schema that exposes it is in subplan `harness-delegation-8-harness-tool.md`.
 4. Extend `src/harness/delegation/run.test.ts` with the deadline and wait cases below, using fake timers.
+5. Update `product/specs/harness.md` beside the delegated run sections with the deadline and bounded result wait behavior. It is the functional spec for this run lifecycle behavior, and no other subplan's plan names it.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
