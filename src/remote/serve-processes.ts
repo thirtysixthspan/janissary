@@ -70,6 +70,7 @@ export class RemoteProcesses {
       throw error;
     }
     const held = this.pending.end(frame.id);
+    if (held === undefined || this.mcp !== endpoint) endpoint.revoke(frame.id);
     if (held === undefined || this.mcp !== endpoint) throw new Error(`Spawn ${frame.id} was cancelled before it started.`);
     const store = mcp.memory;
     this.entries.set(frame.id, { ...this.spawnPty(frame, mcp), frame, ...(store !== undefined && { store }) });

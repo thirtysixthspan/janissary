@@ -745,6 +745,25 @@ describe('RemoteProcesses far-side scoped bearer lifecycle', () => {
     expect(vi.mocked(harnessSpawnEnv).mock.calls.map(([options]) => options.mcp?.scope)).toEqual(['scope-r1', 'scope-r2']);
   });
 
+  it('revokes the scoped bearer of a spawn killed before its bind settles', async () => {
+    type Launch = { url: string; token: string; scope: string };
+    const releases = new Map<string, (launch: Launch) => void>();
+    farSide.launch.mockReset().mockImplementation((id: string) => new Promise<Launch>((resolve) => releases.set(id, resolve)));
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+
+    const cancelled = processes.spawn(frame('r1'));
+    const sibling = processes.spawn(frame('r2'));
+    processes.kill('r1');
+    releases.get('r1')?.({ url: 'http://127.0.0.1:1/mcp', token: 't', scope: 'scope-r1' });
+    await expect(cancelled).rejects.toThrow('Spawn r1 was cancelled before it started.');
+    releases.get('r2')?.({ url: 'http://127.0.0.1:1/mcp', token: 't', scope: 'scope-r2' });
+    await sibling;
+
+    expect(farSide.instances[0]?.revoke).toHaveBeenCalledWith('r1');
+    expect(farSide.instances[0]?.revoke).not.toHaveBeenCalledWith('r2');
+    expect(vi.mocked(spawnPty)).toHaveBeenCalledOnce();
+  });
+
   it('restores the recorded credential when an adopted spawn id is resent', async () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
     await processes.spawn(frame('r1'));
