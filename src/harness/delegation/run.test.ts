@@ -442,8 +442,9 @@ function fakeWorkspace(): {
   handle: WorkspaceRequest;
   state: { cancelled: number; released: number };
   resolve: () => void;
+  reject: (error: unknown) => void;
 } {
-  const { promise: ready, resolve } = Promise.withResolvers<void>();
+  const { promise: ready, resolve, reject } = Promise.withResolvers<void>();
   const state = { cancelled: 0, released: 0 };
   return {
     handle: {
@@ -453,6 +454,7 @@ function fakeWorkspace(): {
     },
     state,
     resolve,
+    reject,
   };
 }
 
@@ -721,6 +723,103 @@ describe('run cancellation lifecycle', () => {
     expect(second.status).toBe('provisioning');
     expect(second.terminalStatus).toBeUndefined();
     expect(second.abortController.signal.aborted).toBe(false);
+  });
+
+  it('settles failed with the error reason when the workspace request throws', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    let spawned = 0;
+    const status = await lifecycle.provision(record, {
+      requestWorkspace: () => { throw new Error('clone refused'); },
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(status).toBe('failed');
+    expect(record.status).toBe('failed');
+    expect(record.terminalStatus).toBe('failed');
+    expect(record.reason).toBe('clone refused');
+    expect(record.workspaceRequest).toBeUndefined();
+    expect(spawned).toBe(0);
+  });
+
+  it('settles failed and clears the workspace request when readiness rejects', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    let spawned = 0;
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: () => { spawned += 1; },
+    });
+    expect(record.workspaceRequest).toBe(workspace.handle);
+    workspace.reject(new Error('clone failed'));
+    await expect(provisioning).resolves.toBe('failed');
+    expect(record.status).toBe('failed');
+    expect(record.terminalStatus).toBe('failed');
+    expect(record.reason).toBe('clone failed');
+    expect(record.workspaceRequest).toBeUndefined();
+    expect(spawned).toBe(0);
+  });
+
+  it('settles failed and stops a registered child when the spawn rejects', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const workspace = fakeWorkspace();
+    const stopped: string[] = [];
+    const provisioning = lifecycle.provision(record, {
+      requestWorkspace: () => workspace.handle,
+      spawnChild: async (run) => {
+        run.stopChild = () => { stopped.push(run.runId); };
+        throw new Error('spawn failed');
+      },
+    });
+    workspace.resolve();
+    await expect(provisioning).resolves.toBe('failed');
+    expect(record.status).toBe('failed');
+    expect(record.terminalStatus).toBe('failed');
+    expect(record.reason).toBe('spawn failed');
+    expect(stopped).toEqual(['run-1']);
+  });
+
+  it('contains a rejecting child stop during cancellation', async () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const record = registry.publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+    const stop = Promise.withResolvers<void>();
+    record.stopChild = () => stop.promise;
+    expect(lifecycle.cancelRun('run-1')).toBe('cancelled');
+    expect(record.stopChild).toBeUndefined();
+    stop.reject(new Error('stop failed'));
+    await Promise.resolve();
+    expect(record.status).toBe('cancelled');
+    expect(record.terminalStatus).toBe('cancelled');
+  });
+
+  it('cancels only the descendants and leaves the parent live', () => {
+    const { registry, lifecycle } = lifecycleFixture();
+    const now = '2026-01-01T00:00:00.000Z';
+    const parent = registry.publish({ runId: 'parent', caller, now });
+    const child = registry.publish({
+      runId: 'child',
+      caller: { label: 'child-tab', incarnation: 'child-one' },
+      callerRunId: 'parent',
+      now,
+    });
+    const grandchild = registry.publish({
+      runId: 'grandchild',
+      caller: { label: 'grandchild-tab', incarnation: 'grandchild-one' },
+      callerRunId: 'child',
+      now,
+    });
+    expect(lifecycle.cancelDescendants('parent')).toEqual(['cancelled', 'cancelled']);
+    expect(child.status).toBe('cancelled');
+    expect(grandchild.status).toBe('cancelled');
+    expect(parent.status).toBe('provisioning');
+    expect(parent.terminalStatus).toBeUndefined();
+    expect(parent.abortController.signal.aborted).toBe(false);
+  });
+
+  it('returns undefined for an unknown run id', () => {
+    const { lifecycle } = lifecycleFixture();
+    expect(lifecycle.cancelRun('missing')).toBeUndefined();
   });
 
   // The caller-prompt direction is not wired yet: the launch path does not thread the caller's
