@@ -37,7 +37,10 @@ export class RunRetryIndex {
   private readonly sessions = new Map<string, Map<string, RetryEntry>>();
 
   lookup(caller: RunCaller, requestId: string): RetryEntry | undefined {
-    return this.sessions.get(caller.incarnation)?.get(requestId);
+    const entry = this.sessions.get(caller.incarnation)?.get(requestId);
+    return entry === undefined
+      ? undefined
+      : { fingerprint: entry.fingerprint, receipt: { ...entry.receipt } };
   }
 
   record(caller: RunCaller, requestId: string, fingerprint: LaunchFingerprint, receipt: LaunchReceipt): void {

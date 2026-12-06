@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Return a copy of a retried receipt so a caller cannot mutate the retry index through it.
-
-Existing Issue: RunRetryIndex.record copies the receipt into the index, but lookup returns the stored entry and RunService.launch hands that same receipt object back on every retry, so mutating a returned receipt silently changes what later retries receive.
-
-Existing Risk: 3/10 - A caller that treats the receipt as its own mutable result corrupts retry responses for the rest of the session, and the damage is invisible until a retry returns the wrong run ID.
-
-Proposal Risk: 1/10 - Copying on lookup removes the aliasing without changing any observable behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "copy retried receipts before returning them". In src/harness/delegation/run-retry.ts make lookup return a fresh entry whose receipt is spread from the stored one (or freeze stored receipts at record time), and add a case to src/harness/delegation/run.test.ts that mutates a returned receipt and asserts the next matching retry still returns the original run ID and status.
-
-
 * Cover the blank request-id refusal with a test and state the timeout's lower bound in the harness spec.
 
 Existing Issue: Admission refuses a blank request ID and a negative timeout, but no test exercises the request-id branch and the new spec section says only that a timeout must be no greater than 24 hours, omitting the non-negative bound the code enforces.

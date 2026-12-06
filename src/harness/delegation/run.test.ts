@@ -382,6 +382,19 @@ describe('run service launch and retries', () => {
     expect(service.list(caller).runs).toHaveLength(1);
   });
 
+  it('returns a copy of a retried receipt so a caller cannot mutate the retry index through it', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-1' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    const retry = service.launch(caller, request);
+    if (!('receipt' in retry)) throw new Error('Expected a receipt.');
+    Object.assign(retry.receipt, { runId: 'run-mutated', status: 'completed' });
+    const again = service.launch(caller, request);
+    if (!('receipt' in again)) throw new Error('Expected a receipt.');
+    expect(again.receipt).toEqual(first.receipt);
+  });
+
   it('refuses a retry whose arguments changed for the same session and request key', () => {
     const { service } = launchService();
     service.launch(caller, { harness: 'claude', command: 'one', requestId: 'req-1' });
