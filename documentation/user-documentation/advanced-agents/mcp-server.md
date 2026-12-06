@@ -67,9 +67,15 @@ Let a harness look something up or read a page with the `web` tool. It takes an 
 {"action":"fetch","url":"https://example.com/","provider":"local"}
 ```
 
-A search takes `query` with optional `results`, `depth`, `maxChars`, and `provider`. A fetch takes `url` with optional `format`, `timeout`, `offset`, `maxChars`, and `provider`. Fields belonging to the other action are refused. A search returns the same Markdown list as a typed `web search`, and a fetch returns the page as a typed `web fetch` does. See the [web command reference](/user-documentation/command-reference/web) for providers and output.
+A search takes `query` with optional `results`, `depth`, `maxChars`, and `provider`. `results` is a whole number from 1 to 20 and defaults to 10. `maxChars` is a whole number from 200 to 100000 and defaults to 10000. `depth` is lowercase `basic` or `advanced` and defaults to `basic`. `provider` defaults to `auto`. The query is sent with each run of whitespace collapsed to one space, and quotes and `site:` or `-site:` operators stay as typed. A missing or blank `query` returns the `web search` usage line.
 
-A fetch through this tool runs with the same providers, output, and failure lines as a typed `web fetch`, and an explicit `provider` runs the same checks in the same order. It differs in two ways a harness needs to know. A non-public destination is refused with `Web fetch: only public HTTP(S) URLs are allowed.` Cancelling the call returns `Web call cancelled.` and disables no provider.
+The schema is strict. An unknown field, a fetch-only field (`url`, `format`, `timeout`, or `offset`) on a search, a value of the wrong JSON type, a value outside the allowed choices, or a number outside its range is refused with an error beginning `Input validation error:` and sends nothing. A fetch takes `url` with optional `format`, `timeout`, `offset`, `maxChars`, and `provider`, and fields belonging to the other action are refused the same way. An unknown `provider` name is refused later with the same line a typed search prints. A search returns the same Markdown list or failure line as a typed `web search`, as tool result text, and a fetch returns the page as a typed `web fetch` does. See the [web command reference](/user-documentation/command-reference/web) for providers and output.
+
+Cancelling a search call returns `Web call cancelled.` and disables no provider, whatever stage the abort lands at, whether before a provider is resolved, between attempts, after a provider has answered, or before the final failure lines would print. An attempt already under way that sees the abort counts as a cancellation, not a provider failure, so it disables no provider and reports nothing, even when the provider has no search or answers with something other than a list. Cancelling a fetch call returns the same line and disables no provider.
+
+On a remote harness, the far side answers a search on its own endpoint with that workspace's merged provider tokens rather than relaying it, so it keeps working through a link outage. A remote harness launched with `--offline` gets no MCP endpoint and therefore no `web` tool.
+
+A fetch through this tool runs with the same providers, output, and failure lines as a typed `web fetch`, and an explicit `provider` runs the same checks in the same order. It differs in one way a harness needs to know. A non-public destination is refused with `Web fetch: only public HTTP(S) URLs are allowed.`
 
 ## When a call is refused
 
