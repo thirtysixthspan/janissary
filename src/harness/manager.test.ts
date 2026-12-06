@@ -1315,7 +1315,9 @@ describe('HarnessManager delegated launch', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     const childTab = tabs.at(-1)!;
-    expect(service.get('run-1')?.childIncarnation).toBe(tabRuntime(childTab).incarnation);
+    const incarnation = tabRuntime(childTab).incarnation;
+    expect(incarnation).toEqual(expect.any(String));
+    expect(service.get('run-1')?.childIncarnation).toBe(incarnation);
 
     managers.harness.closeTab('claude');
     await vi.advanceTimersByTimeAsync(0);
