@@ -59,13 +59,13 @@ Opening the popup replaces whatever you had typed in the owner's command bar wit
 | `↑` / `↓` or click | Select a row and copy it into the command bar |
 | Typing | Edit the selected row |
 | `Backspace` / `Delete` with text | Edit the row normally |
-| `Backspace` / `Delete` on an empty bar | Delete the row and leave the bar empty for repeated deletions |
+| `Backspace` / `Delete` on an empty bar | Delete the selected row |
 | `Enter` / `Return` | Do nothing |
 | `Escape` | Close the popup and clear its owner's bar |
 
 Each keystroke changes the queued row right away. There is no save step, and `Escape` doesn't undo your edits. Empty rows are allowed and run as no-ops. Closing the popup leaves other tabs' drafts and focus alone.
 
-The list updates while the popup is open, for example when the front line starts running. Rows are addressed by position, so after the front line leaves, your selection points at whatever now sits in that position. An edit or delete aimed at a position that no longer exists does nothing. If the queue shrinks past your selection, your selection clamps to the last row still there, or to none when the queue is empty. The command bar keeps the text it already holds, so Janissary does not copy a different row into it. If the tab behind the popup closes and the tab you land on has no queue and command bar, the popup closes.
+The list updates while the popup is open, for example when the front line starts running. Rows are addressed by position, so after the front line leaves, your selection points at whatever now sits in that position. An edit or delete aimed at a position that no longer exists does nothing. If the queue shrinks past your selection, your selection clamps to the last row still there, or to none when the queue is empty. Whenever the queue changes, Janissary replaces the bar's text with the row now under the selection. A line that starts running or a row you delete therefore replaces your draft with the row that takes its place, and the bar clears when no row is left. If the tab behind the popup closes and the tab you land on has no queue and command bar, the popup closes.
 
 Editing a row that a system schedule queued turns it into an ordinary row. That matters for one rule: a scheduled `harness` line is the only kind that can [take the next free numbered label](/user-documentation/advanced-agents/harness#labels) when its name is taken. An edited copy gets the normal refusal instead.
 
