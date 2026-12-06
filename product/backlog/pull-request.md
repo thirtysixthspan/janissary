@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Settle a delegated run failed when its harness process exits, instead of letting the tab-close path label it cancelled.
-
-Existing Issue: When the child's PTY exits, the controller's pty-exit listener closes the tab before the run's own exit listener runs, so the tab-close report latches the run cancelled with `Child tab closed.` rather than failed with `Child harness exited.`. Severity: 6/10
-
-Existing Risk: 5/10 - Every delegated child that exits on its own is recorded as a user cancellation, so a failed child looks intentional and any later retry or result handling that trusts the status treats a crash as a deliberate stop.
-
-Proposal Risk: 2/10 - The outcome would match the spec for both causes, but the fix depends on the ordering between two bus listeners, so a listener added between them could reopen the gap unless the test pins the ordering.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "settle an exited delegated child as failed, not cancelled". In src/harness/delegation/local-launch.ts, RunLaunchOutcome's `closed` report settles `cancelled` immediately, but on a PTY exit the controller's own `pty:exit` listener in src/controller/events.ts closes the tab first, and src/tab/cleanup.ts calls HarnessManager.closeTab during that close, so the latch takes `cancelled` before RunLaunchOutcome's exit listener runs. Make the exit edge win: for example defer the `closed` report from HarnessManager.closeTab in src/harness/manager.ts by one microtask so an exit listener in the same bus emit settles `failed` first, or track the exited PTY on the outcome and have `closed` keep the exit's outcome. Keep the person-close path settling `cancelled` with CHILD_TAB_CLOSED_REASON, and keep a close after settlement a no-op. Extend the delegated-launch tests in src/harness/manager.test.ts so the exit case closes the tab through the same path the controller uses (or wires the controller listener) rather than emitting the PTY exit alone; the existing provisioning-failure, close-during-provisioning, and close-after-start tests must keep passing.
-
-
 * Tear down the real delegated child tab when a launch throws after creating it, instead of closing whichever tab holds the unsuffixed name.
 
 Existing Issue: RunLaunchOutcome.report assigns `this.label` from every event, so the synthetic `provisioning-failed` label (`options.label ?? options.harness`) overwrites the suffixed label the `tab` event reported, and `abandon()` then cancels and closes a tab under the wrong name. Severity: 5/10

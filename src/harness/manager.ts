@@ -48,7 +48,11 @@ export class HarnessManager extends HarnessTabSpawn {
     const background = this.backgroundLaunches.get(label);
     if (background === undefined) return;
     this.backgroundLaunches.delete(label);
-    background.report({ type: 'closed', label });
+    // A PTY exit closes its tab from inside the same bus emit that the run's own exit listener
+    // runs in, and this close reaches here first. Deferring past the whole emit lets the exit
+    // settle failed before this consequence can latch cancelled; the run's latch ignores the
+    // later report.
+    queueMicrotask(() => { background.report({ type: 'closed', label }); });
   }
 
 // The named harness tab's most recent rendered-screen capture, or undefined when the tab is

@@ -113,7 +113,7 @@ function makeManagers(
       deleteBusy: vi.fn((label: string) => { busy.delete(label); }),
       markUnread: vi.fn(),
       clearUnread: vi.fn(),
-      findIndex: () => tabs.length - 1,
+      findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
       // Delegates to the real lookup over the same array rather than re-implementing the scan, so
       // the fake cannot answer differently from the manager it stands in for.
       harnessTab: (label: string) => harnessTab(tabs, label),
@@ -121,7 +121,14 @@ function makeManagers(
       setActiveTab: vi.fn((index: number) => { managers.tab.activeTab = index; }),
       append: () => {},
       activeTab: 0,
-      closeTab: vi.fn((index: number) => { tabs.splice(index, 1); }),
+      // Runs the harness release the real close walk performs before dropping the tab, so a
+      // close through the tab manager settles a delegated run the way the application does.
+      closeTab: vi.fn((index: number) => {
+        const tab = tabs[index];
+        if (!tab) return;
+        managers.harness?.closeTab(tab.label);
+        tabs.splice(index, 1);
+      }),
     },
     pty: {
       spawn: vi.fn(() => 'pty-1'),
@@ -1317,6 +1324,7 @@ describe('HarnessManager delegated launch', () => {
     const { managers, service } = start();
     await vi.advanceTimersByTimeAsync(0);
     managers.harness.closeTab('claude');
+    await vi.advanceTimersByTimeAsync(0);
     expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
   });
 
@@ -1326,7 +1334,28 @@ describe('HarnessManager delegated launch', () => {
     resolveWorkspace();
     await vi.advanceTimersByTimeAsync(0);
     managers.harness.closeTab('claude');
+    await vi.advanceTimersByTimeAsync(0);
     expect(service.get('run-1')).toMatchObject({ status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON });
+  });
+
+  // The controller's pty-exit listener is subscribed before the run's own and closes the tab
+  // synchronously, so the tab-close walk reaches HarnessManager.closeTab during the same emit.
+  // The exit must own the outcome even then.
+  it('settles failed, not cancelled, when the exit closes the tab through the controller path', async () => {
+    const { managers, service, resolveWorkspace } = start();
+    const controller = messageBus.on('pty', 'exit', (event) => {
+      if (event.type !== 'exit' || event.id !== 'pty-1') return;
+      managers.tab.closeTab(managers.tab.findIndex('claude'));
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+
+    messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    controller.unsubscribe();
+
+    expect(service.get('run-1')).toMatchObject({ status: 'failed', reason: CHILD_EXITED_REASON });
   });
 
   it('settles failed on an unexpected child exit, and a later close changes nothing', async () => {
