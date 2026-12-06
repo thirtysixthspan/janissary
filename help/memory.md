@@ -26,8 +26,8 @@ Read and write the memory store that agents in a harness session share, and find
 - Search a store's notes with `memory search`. The options may come before or after the query, and a bare `--` makes the word after it the query even when it starts with two hyphens.
 - Read complete records with `memory export`. With no query it prints every record in ID order; with a query it prints the full matching records in search rank order. A bare `--` makes a query that starts with two hyphens text. Both forms print the same compact JSON the `memory` tool returns.
 - Change or delete a note with `memory update` and `memory remove`.
-- Find the id of a run's store with `memory list`. It prints one line per local store, newest first, as `<created date and time>  <uuid>` in local time. It prints `No memory stores.` when there are none. Files that are not readable stores are left out. An `ask` or `tell` agent may run it only where its role grants it.
-- Read a store's records in the SQL browser with `memory open <memory-id>`. A new tab opens, titled with the store id. This form is for you and is not offered to agents.
+- Find the id of a run's store with `memory list`. It prints one line per local store, newest first, as `<created date and time>  <uuid>` in local time. Stores with the same creation time are ordered by store id, descending. It prints `No memory stores.` when there are none. Files that are not readable stores are left out, and listing leaves no `-wal` or `-shm` file behind. An `ask` or `tell` agent may run it only where its role grants it.
+- Read a store's records in the SQL browser with `memory open <memory-id>`. A new tab opens, titled with the store id. A file that exists but is not a readable store is left to the SQL browser to report. This form is for you and is not offered to agents.
 
 **Search queries**
 

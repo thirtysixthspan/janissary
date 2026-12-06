@@ -11,9 +11,9 @@ Let the agents in one harness tab share notes, so the next agent finds what an e
 
 ## How a run gets its store
 
-A harness launched with the [MCP server](/user-documentation/advanced-agents/mcp-server) and memory on gets one store id for the run, passed to the harness as `JANISSARY_MEMORY`. Pass `--no-memory` to leave it out, and the MCP server stays on. In the **New harness** dialog the **Memory** box needs **MCP server** on, and clearing it adds `--no-memory`. The harness's own subagents inherit its environment, so they reach the same store with no extra wiring.
+A harness launched with the [MCP server](/user-documentation/advanced-agents/mcp-server) and memory on gets one store id for the run, passed to the harness as `JANISSARY_MEMORY`. Pass `--no-memory` to leave it out, and the MCP server stays on. In the **New harness** dialog the **Memory** box needs **MCP server** on, and clearing it adds `--no-memory`. The harness's own subagents inherit its environment, so they reach the same store with no extra wiring. A context reset inside the harness keeps the store, because the environment does not change.
 
-Every fresh launch mints a new id. Nothing carries an earlier run's notes into the next one automatically, and the `memory` tool and command never start or reset a run. The store is one SQLite file named `<store id>.sqlite` in `.janissary/memory/` under the project directory, and a store id is a lowercase UUID. The first call of an action other than `export` on a well-formed id creates the directory and file when they are missing, so a harness that never calls memory leaves no file. `export` is the exception: on a well-formed id with no store file it answers `[]` and creates nothing.
+Every fresh launch mints a new id. Nothing carries an earlier run's notes into the next one automatically, and the `memory` tool and command never start or reset a run. The store is one SQLite file named `<store id>.sqlite` in `.janissary/memory/` under the project directory, and a store id is a lowercase UUID. The first call of an action other than `export` on a well-formed id creates the directory and file when they are missing, so a harness that never calls memory leaves no file. `export` is the exception: on a well-formed id with no store file it answers `[]` and creates nothing. A failure while closing a store is written to standard error as `Memory store <store id> could not be closed: <reason>`, and it never changes what the action answers.
 
 <img class="agent-float left" src="/agents/cavus-south-west.png" alt="" />
 
@@ -34,7 +34,7 @@ Every `memory` tool call carries `memory`, the store id, and an `action`. A dele
 
 `search` answers the best matches first as compact JSON, or `[]` when nothing matches. Each hit has `id`, `title`, `refs`, `updated`, and `snippet`, and never the record's full content. The snippet is a short excerpt of at most 32 tokens, with no highlight marks and `…` where text was cut. With no `limit` a search returns at most 10 hits, and a `limit` from 1 to 50 returns at most that many. Title matches count most, then references, then content, then identifiers. Identifiers are split for the index, so a search for `question args` finds a record that holds `validateQuestionArgs`.
 
-`export` reads whole records in one request. With no query it answers every record in ascending id order. With a query it uses the same query language as `search`, answers every match in search rank order, and applies no limit. An empty store, or a filter with no matches, answers `[]`.
+`export` reads whole records in one request. With no query it answers every record in ascending id order. With a query it uses the same query language as `search`, answers every match in search rank order, and applies no limit. An empty store, or a filter with no matches, answers `[]`. Records that tie on rank come back in ascending id order. A damaged stored row is refused with an error that names the column, such as `A stored record has malformed references.`, and never answers a partial array.
 
 ## Search queries
 
@@ -74,7 +74,7 @@ memory list
 memory open <memory-id>
 ```
 
-`memory list` prints one line per local store, newest first, as `<created date and time>  <uuid>` in local time, with two spaces between them. It prints `No memory stores.` when there are none, including when the memory directory does not exist yet, and it creates no store. `memory open <memory-id>` opens the store's file in the [SQL browser](/user-documentation/tab-types/sql-browser) in a new tab titled with the store id, and prints nothing in the current tab. A well-formed id with no store file prints `No memory store "<id>".` and opens no tab. With the `sql` command disabled, the open is refused with that command's own message instead.
+`memory list` prints one line per local store, newest first, as `<created date and time>  <uuid>` in local time, with two spaces between them. Stores with the same creation time are ordered by store id, descending. It prints `No memory stores.` when there are none, including when the memory directory does not exist yet, and it creates no store. Listing leaves no `-wal` or `-shm` file behind. `memory open <memory-id>` opens the store's file in the [SQL browser](/user-documentation/tab-types/sql-browser) in a new tab titled with the store id, and prints nothing in the current tab. A well-formed id with no store file prints `No memory store "<id>".` and opens no tab. A file that exists but is not a readable store is left to the SQL browser to report. With the `sql` command disabled, the open is refused with that command's own message instead.
 
 <img class="agent-float" src="/agents/orhan-south.png" alt="" />
 
