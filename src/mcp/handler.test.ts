@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { FILE_UNAUTHORIZED } from './file-executor.js';
 import {
   EDIT_DESCRIPTION,
   EDIT_TOOL,
@@ -312,6 +313,18 @@ describe('createHandler', () => {
     await capturedCallback(executor, 4)({ path: 'notes.md' }, context(new AbortController().signal));
 
     expect(executor.mock.calls[0]?.[3]).toBeUndefined();
+  });
+
+  it('turns a shared-bearer file call into the unauthorized tool error on the far-side handler', async () => {
+    const relay = vi.fn<ToolExecutor>(async (_name, _args, _signal, identity) => identity === undefined
+      ? { text: FILE_UNAUTHORIZED, isError: true }
+      : { text: 'Opened notes.md in Janissary.', isError: false });
+
+    const result = await capturedCallback(relay, 3)(
+      { path: 'notes.md' }, context(new AbortController().signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: FILE_UNAUTHORIZED }], isError: true });
   });
 
   it('refuses an invalid edit line in the advertised definition before execution', async () => {

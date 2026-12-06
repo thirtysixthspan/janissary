@@ -2,7 +2,7 @@ import type { RemoteFrame } from '../protocol-frames.js';
 import {
   decodeAcpRun, decodeAcpRunEnd, decodeAcpToolRequest, decodeAcpToolResult, decodeAcpToolStep, decodeAcpTurn,
 } from './decode-acp-run.js';
-import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
+import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
 import { decodeFilesystemFrame } from './decode-filesystem.js';
 import {
   decodeAgentResolve, decodeAgentResolveResult, decodeRunClone, decodeRunCloneResult,
@@ -94,9 +94,14 @@ export function decodeKnownFrame(type: RemoteFrame['type'], record: Record<strin
   case 'acp-turn': { return decodeAcpTurn(record); }
   case 'acp-tool-request': { return decodeAcpToolRequest(record); }
   case 'mcp-call': {
-    const { call, tool, args } = record;
+    const { call, tool, args, sourceId, fileTool } = record;
     if (!nonEmptyString(call) || !nonEmptyString(tool) || !nonEmptyString(args)) return malformed('mcp-call');
-    return { type: 'mcp-call', call, tool, args: Buffer.from(args, 'base64').toString('utf8') };
+    if (!optionalNonEmptyString(sourceId) || (fileTool !== undefined && fileTool !== true)) return malformed(type);
+    return {
+      type: 'mcp-call', call, tool, args: Buffer.from(args, 'base64').toString('utf8'),
+      ...(sourceId !== undefined && { sourceId }),
+      ...(fileTool === true && { fileTool }),
+    };
   }
   case 'mcp-cancel': {
     const { call, received } = record;

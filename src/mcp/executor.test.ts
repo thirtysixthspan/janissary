@@ -7,13 +7,14 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../bus.js';
+import { createFarSideExecutor } from '../remote/serve-mcp-executor.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 import { FILE_CANCELLED, FILE_UNAUTHORIZED } from './file-executor.js';
 import { createLocalExecutor } from './executor.js';
 import { OpenFileManager } from '../open/file-manager.js';
 import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
-import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError } from './tools.js';
+import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError, type ToolExecutor } from './tools.js';
 import { WEB_TOOL } from './web-tool.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
@@ -422,5 +423,19 @@ describe('createLocalExecutor', () => {
 
     expect(result).toEqual({ text: 'Opened notes.txt in Janissary.', isError: false });
     expect(openEditorTab).toHaveBeenCalledOnce();
+  });
+
+  it('dispatches both file tools through the far-side relay with the launch identity', async () => {
+    const relay = vi.fn<ToolExecutor>(async (name) => ({ text: `relayed ${name}`, isError: false }));
+    const farSide = createFarSideExecutor(relay, {});
+    const signal = new AbortController().signal;
+
+    await expect(farSide(OPEN_TOOL, { path: 'notes.md' }, signal, identity))
+      .resolves.toEqual({ text: 'relayed open', isError: false });
+    await expect(farSide(EDIT_TOOL, { path: 'notes.md', line: 2 }, signal, identity))
+      .resolves.toEqual({ text: 'relayed edit', isError: false });
+    expect(relay.mock.calls.map((call) => [call[0], call[3]])).toEqual([
+      [OPEN_TOOL, identity], [EDIT_TOOL, identity],
+    ]);
   });
 });

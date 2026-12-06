@@ -315,7 +315,7 @@ export type ServerFrame =
   // so the pair can be matched. The local side records and displays that step itself, so the far
   // side sends no `acp-tool-step` for it.
   | { type: 'acp-tool-request'; id: string; request: number; command: string }
-  | { type: 'mcp-call'; call: string; tool: string; args: string }
+  | { type: 'mcp-call'; call: string; tool: string; args: string; sourceId?: string; fileTool?: true }
   | { type: 'mcp-cancel'; call: string; received?: true }
   // A step the far side completed on its own: a workspace-tool run (`workspace: true`) or a gate
   // refusal (`workspace: false`). `refused` is present only as `'disabled'`, for a disabled or

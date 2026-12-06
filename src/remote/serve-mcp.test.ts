@@ -6,6 +6,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
 import { initMemoryDirectory } from '../memory/directory.js';
+import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
+import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import { WEB_CANCELLED } from '../mcp/web-executor.js';
@@ -190,6 +192,45 @@ describe('the far-side MCP endpoint', () => {
     await expect(answer).resolves.toEqual({ text: 'yes', isError: false });
     expect(processes.mcpPendingCalls()).toEqual([]);
     expect(cancelFrames()).toEqual([{ type: 'mcp-cancel', call: frame.call, received: true }]);
+  });
+
+  it.each([
+    { tool: OPEN_TOOL, args: { path: 'notes.md' } },
+    { tool: EDIT_TOOL, args: { path: 'notes.md', line: 2 } },
+  ])('relays a $tool call with the matched launch identity', async ({ tool, args }) => {
+    const processes = spawnHarness(true);
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected a relaying executor');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const answered = executor(tool, args, new AbortController().signal, { sourceId: 'r1' });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const frame = relayedCall();
+    expect(frame.tool).toBe(tool);
+    expect(frame.sourceId).toBe('r1');
+    expect(frame.fileTool).toBe(true);
+    const wire = decodeFrame(encodeFrame(frame));
+    if (wire.type !== 'mcp-call') throw new Error('expected an mcp-call');
+    expect(JSON.parse(wire.args)).toEqual(args);
+    expect(processes.mcpPendingCalls()).toEqual([frame.call]);
+
+    processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'Opened notes.md in Janissary.', isError: false });
+    await expect(answered).resolves.toEqual({ text: 'Opened notes.md in Janissary.', isError: false });
+  });
+
+  it.each([
+    ['the shared endpoint bearer', undefined],
+    ['an unregistered launch identity', { sourceId: 'other' }],
+  ])('refuses a file call made with %s without relaying it', async (_label, identity) => {
+    spawnHarness(true);
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected a relaying executor');
+    await vi.advanceTimersByTimeAsync(0);
+
+    await expect(executor(OPEN_TOOL, { path: 'notes.md' }, new AbortController().signal, identity))
+      .rejects.toThrow(FILE_UNAUTHORIZED);
+    expect(relayedCalls()).toEqual([]);
   });
 
   it.each([

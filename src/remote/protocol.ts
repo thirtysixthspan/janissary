@@ -284,7 +284,10 @@
 // frame and process state, which extends this note without moving the constant.
 // Version 50 carries the remote Node-minimum refusal in the handshake and the later memory-store
 // frames; the whole feature moves the protocol exactly once, here.
-export const REMOTE_PROTOCOL_VERSION = 50;
+// Version 51 adds optional launch identity and file-tool kind to `mcp-call`, so a version-50 peer
+// would drop the fields the local side needs to authorize a relayed file tool. The exact-version
+// handshake refuses that pairing before any frame can be misread.
+export const REMOTE_PROTOCOL_VERSION = 51;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.

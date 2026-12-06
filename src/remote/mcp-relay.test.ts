@@ -1,7 +1,9 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
+import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
+import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { deliverNotification } from '../notifications/deliver.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
@@ -41,8 +43,26 @@ function fixture() {
     args: JSON.stringify({ tab, kind: 'ask', question }),
   });
   const answer = (text: string) => questions.answer('asker', questions.pendingFor('asker')!.id, text);
-  return { questions, changes, register, send, relay, call, answer, channel };
+  return { managers, questions, changes, register, send, relay, call, answer, channel };
 }
+
+function fileFixture() {
+  const projectDir = mkdtempSync(path.join(tmpdir(), 'relay-file-'));
+  const { managers, relay, send } = fixture();
+  writeFileSync(path.join(projectDir, 'notes.md'), 'hello');
+  (managers.tab.tabs[0] as Tab).workspaceDir = projectDir;
+  const openResolved = vi.fn(() => ({ label: 'notes.md' }));
+  Object.assign(managers, { openFile: { openResolved } });
+  return { projectDir, relay, send, openResolved };
+}
+
+const fileCall = (
+  call: string, tool: string, args: Record<string, unknown>, sourceId = 'pty-1', fileTool = true,
+) => ({
+  type: 'mcp-call' as const, call, tool, args: JSON.stringify(args),
+  ...(sourceId !== undefined && { sourceId }),
+  ...(fileTool && { fileTool: true as const }),
+});
 
 beforeEach(() => { vi.mocked(deliverNotification).mockClear(); });
 
@@ -410,5 +430,86 @@ describe('createMcpRelay', () => {
     await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
       type: 'mcp-result', call: 'batch-1', text: '{"release":"stable","sections":["Intro"]}', isError: false,
     }));
+  });
+
+  it('relays an open call with the harness resolved from the verified launch identity', async () => {
+    const { projectDir, relay, send, openResolved } = fileFixture();
+    try {
+      relay.handle(fileCall('file-open', OPEN_TOOL, { path: 'notes.md' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'file-open', text: 'Opened notes.md in Janissary.', isError: false,
+      }));
+      expect(openResolved).toHaveBeenCalledWith(
+        'asker', path.join(projectDir, 'notes.md'), expect.any(Object),
+        { editorOnly: true, line: undefined, refuseMissing: true },
+      );
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('relays an edit call with its 1-based line and reattaches a re-sent in-flight call', async () => {
+    const { projectDir, relay, send, openResolved } = fileFixture();
+    try {
+      writeFileSync(path.join(projectDir, 'notes.md'), 'first\nsecond');
+      relay.handle(fileCall('file-edit', EDIT_TOOL, { path: 'notes.md', line: 2 }));
+      relay.handle(fileCall('file-edit', EDIT_TOOL, { path: 'notes.md', line: 2 }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'file-edit', text: 'Opened notes.md in Janissary.', isError: false,
+      }));
+      expect(openResolved).toHaveBeenCalledWith(
+        'asker', path.join(projectDir, 'notes.md'), expect.any(Object),
+        { editorOnly: true, line: 2, refuseMissing: false },
+      );
+      expect(openResolved).toHaveBeenCalledTimes(1);
+
+      send.mockClear();
+      relay.handle(fileCall('file-edit', EDIT_TOOL, { path: 'notes.md', line: 2 }));
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'file-edit', text: 'Opened notes.md in Janissary.', isError: false,
+      });
+      expect(openResolved).toHaveBeenCalledTimes(1);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('reopens a settled file call after its result is acknowledged', async () => {
+    const { projectDir, relay, send, openResolved } = fileFixture();
+    try {
+      relay.handle(fileCall('file-settled', OPEN_TOOL, { path: 'notes.md' }));
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'file-settled', text: 'Opened notes.md in Janissary.', isError: false,
+      }));
+      relay.cancel({ type: 'mcp-cancel', call: 'file-settled', received: true });
+      send.mockClear();
+
+      relay.handle(fileCall('file-settled', OPEN_TOOL, { path: 'notes.md' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(openResolved).toHaveBeenCalledTimes(2);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    ['no verified launch identity', fileCall('file-refused', OPEN_TOOL, { path: 'notes.md' }, undefined, false)],
+    ['an unmatched launch identity', fileCall('file-refused', OPEN_TOOL, { path: 'notes.md' }, 'other')],
+    ['a missing file-tool kind', { ...fileCall('file-refused', OPEN_TOOL, { path: 'notes.md' }), fileTool: undefined }],
+    ['malformed arguments', fileCall('file-refused', OPEN_TOOL, { path: '' })],
+  ])('refuses a relayed file call with %s without opening a tab', (label, frame) => {
+    const { projectDir, relay, send, openResolved } = fileFixture();
+    try {
+      relay.handle(frame);
+
+      const text = label === 'malformed arguments' ? 'path must be a non-empty string.' : FILE_UNAUTHORIZED;
+      expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'mcp-result', call: 'file-refused', text, isError: true });
+      expect(openResolved).not.toHaveBeenCalled();
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
   });
 });

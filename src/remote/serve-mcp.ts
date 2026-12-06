@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
+import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import type { ScopedBearer } from '../mcp/guard.js';
 import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
@@ -15,6 +16,7 @@ import { createFarSideExecutor } from './serve-mcp-executor.js';
 
 const GRACE_MS = 60_000;
 const NOT_CONNECTED = 'Janissary is not connected.';
+const FILE_UNAUTHORIZED = 'Unauthorized';
 
 type ResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
 type CallFrame = Extract<ServerFrame, { type: 'mcp-call' }>;
@@ -164,16 +166,24 @@ export class FarSideMcp {
     return this.disconnectedAt !== undefined && performance.now() - this.disconnectedAt >= GRACE_MS;
   }
 
-  private relay: ToolExecutor = (tool, args, signal) => new Promise<ToolResult>((resolve, reject) => {
+  private relay: ToolExecutor = (tool, args, signal, identity) => new Promise<ToolResult>((resolve, reject) => {
     if (signal.aborted) { reject(new Error('MCP call cancelled.')); return; }
     if (this.graceExpired()) {
       reject(new Error(NOT_CONNECTED));
       return;
     }
+    const fileTool = tool === OPEN_TOOL || tool === EDIT_TOOL ? true : undefined;
+    const scoped = identity === undefined ? undefined : this.scoped.get(identity.sourceId);
+    if (fileTool !== undefined && (scoped === undefined || identity?.sourceId !== scoped.sourceId)) {
+      reject(new Error(FILE_UNAUTHORIZED));
+      return;
+    }
     const call = randomUUID();
     const frame: CallFrame = {
       type: 'mcp-call', call, tool,
-      args: JSON.stringify(questionArguments(args as QuestionArgs)),
+      args: fileTool === undefined ? JSON.stringify(questionArguments(args as QuestionArgs)) : JSON.stringify(args),
+      ...(scoped !== undefined && { sourceId: scoped.sourceId }),
+      ...(fileTool !== undefined && { fileTool }),
     };
     const onAbort = () => {
       this.send({ type: 'mcp-cancel', call });
