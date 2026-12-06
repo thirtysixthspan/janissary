@@ -8,13 +8,13 @@ models left
 models right
 ```
 
-Bare `models` opens the catalog in the center, or returns a docked catalog there. Add `left` or `right` to dock it in a sidebar. See [Tabs](/user-documentation/getting-started/tabs) for how sidebars work.
+Bare `models` opens the catalog in the center, or returns a docked catalog there. The catalog is a singleton, so running `models` again focuses the open tab instead of opening a second one. Add `left` or `right` to dock it in a sidebar. See [Tabs](/user-documentation/getting-started/tabs) for how sidebars work.
 
 <img class="agent-float" src="/agents/ahmed-south-east.png" alt="" />
 
 ## Browse the catalog
 
-Models are grouped by provider under a friendly heading. Claude models appear under **Anthropic** and Codex models under **OpenAI**. OpenCode models are split by the prefix before the `/` in their id: `opencode` appears under **OpenCode Zen**, `opencode-go` under **OpenCode Go**, `google` under **Google**, and `openai` under **OpenAI**. An OpenCode id with no `/` uses **OpenCode Zen**, and any other prefix becomes its own heading. The two **OpenAI** groups stay separate; the Harness column tells them apart. When Refresh finds a new prefix, its group appears after the existing OpenCode groups.
+Models are grouped by provider under a friendly heading and follow catalog order: Claude models appear under **Anthropic**, Codex models under **OpenAI**, and the OpenCode groups follow in the order their prefixes first appear. OpenCode models are split by the prefix before the `/` in their id: `opencode` appears under **OpenCode Zen**, `opencode-go` under **OpenCode Go**, `google` under **Google**, and `openai` under **OpenAI**. An OpenCode id with no `/` uses **OpenCode Zen**, and any other prefix becomes its own heading. The two **OpenAI** groups stay separate; the Harness column tells them apart. When Refresh finds a new prefix, its group appears after the existing OpenCode groups.
 
 The table shows the model id, its display name, the harness that uses it, and its actions. Missing names fall back to the model id. In a docked catalog, each row stacks its id and actions above its name and harness. If no models are visible, the catalog reads `No models` without column headings.
 
@@ -32,15 +32,15 @@ Refresh updates only the providers it reached. For each one, it adds newly repor
 
 Refresh skips models that are not for conversation, such as embeddings, text-to-speech, transcription, live-audio, image, video, and music models. When one of those ids is already in your catalog, the refresh that reaches its provider drops it, so a catalog an earlier refresh filled with such a model heals itself.
 
-The notification starts with `Models refreshed:` when at least one provider was reached, or `Models not refreshed:` when none were. Reached providers come first in the order Claude, Codex, then OpenCode. Each shows its visible model count and nonzero additions or removals in parentheses, as in `codex 12 (+1 −2)`. Skipped or failed providers follow in that same order, then each OpenCode prefix this machine does not report as `<prefix> skipped: not configured in opencode.`
+The notification starts with `Models refreshed:` when at least one provider was reached, or `Models not refreshed:` when none were. Reached providers come first in the order Claude, Codex, then OpenCode. Each shows its visible model count and nonzero additions or removals in parentheses, as in `codex 12 (+1 −2)`. Skipped or failed providers follow in that same order, then each OpenCode prefix this machine does not report, in catalog order, as `<prefix> skipped: not configured in opencode.`
 
-If Claude is skipped because neither an API key nor a `claude-token` file is available, the line says `claude skipped: neither ANTHROPIC_API_KEY nor claude-token is set.` A token the server rejects shows as a Claude failure, not a skip. If a provider's command is missing, the line says `<harness> skipped: <binary> is not installed.` A provider timeout says `<harness> failed: timed out after 30 s.` Any other failure shows the first line of the error. A failed catalog write says `Could not write known-models.json at <path>.` and leaves the saved catalog as it was before the attempted write.
+If Claude is skipped because neither an API key nor a `claude-token` file is available, the line says `claude skipped: neither ANTHROPIC_API_KEY nor claude-token is set.` A token the server rejects shows as a Claude failure, not a skip. If a provider's command is missing, the line says `<harness> skipped: <binary> is not installed.` A provider timeout says `<harness> failed: timed out after 30 s.` Any other failure shows the first line of the error. A failed catalog write says `Could not write known-models.json at <path>.` and leaves the saved file, the in-memory catalog, and the open views as they were before the attempted write.
 
 ## Delete a model
 
-Use the trash button on a visible, enabled row. A `Delete <model id>?` dialog asks you to confirm. Confirming sets `disabled` and `hidden` to `true` on that model; it does not remove the record. Janissary writes the effective catalog to the project's `.janissary/known-models.json`, creating the file when needed. If two records share an id, Delete changes only the first one and leaves the duplicate as it was.
+Use the trash button on a visible, enabled row. A `Delete <model id>?` dialog asks you to confirm; its confirmation button is labeled `Delete`. Confirming sets `disabled` and `hidden` to `true` on that model; it does not remove the record. Janissary writes the effective catalog to the project's `.janissary/known-models.json`, creating the file when needed. If two records share an id, Delete changes only the first one and leaves the duplicate as it was.
 
-A model you delete is no longer offered for that harness. Its saved role entry remains, marked `Not in the model catalog`. To restore it, clear its `disabled` and `hidden` flags in `.janissary/known-models.json` by hand. If a model became unavailable while its confirmation was open, the tab shows a dismissible alert such as `Delete failed: no model "<harness> <id>"` and leaves the file unchanged.
+A model you delete is no longer offered for that harness. Its saved role entry remains, marked `Not in the model catalog`. To restore it, clear its `disabled` and `hidden` flags in `.janissary/known-models.json` by hand. If a model became unavailable while its confirmation was open, the tab shows a dismissible alert such as `Delete failed: no model "<harness> <id>"` and leaves the file unchanged. If the catalog write fails, the notifications feed shows `Could not write known-models.json at <path>.` and the model stays enabled in the tab.
 
 ## Edit a project catalog
 
