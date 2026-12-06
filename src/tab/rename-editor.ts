@@ -6,6 +6,7 @@ import {
   LIVE_SHELL_TRANSCRIPT_REASON,
   NAME_TAKEN_REASON,
 } from '../file-navigator/file-operation-result.js';
+import { checkProtectedPath, createRequestedTargetCheck } from '../file-read/policy.js';
 
 function lstatOrUndefined(filePath: string): { dev: number; ino: number } | undefined {
   try {
@@ -28,10 +29,16 @@ function destinationTaken(source: string, destination: string): boolean {
 
 function refusalReason(
   source: string, destination: string, name: string, isWriting: (filePath: string) => boolean,
+  localRoot?: string,
 ): string | undefined {
   if (invalidName(name)) return INVALID_NAME_REASON;
   if (destinationTaken(source, destination)) return NAME_TAKEN_REASON;
   if (isWriting(source)) return LIVE_SHELL_TRANSCRIPT_REASON;
+  if (localRoot !== undefined) {
+    if (!existsSync(localRoot)) return checkProtectedPath(name);
+    return createRequestedTargetCheck(localRoot)(destination)
+      ?? checkProtectedPath(path.relative(localRoot, destination));
+  }
   return undefined;
 }
 
@@ -57,12 +64,14 @@ export function renameEditorTab(
   const trimmed = title.trim().slice(0, maxLength);
   if (!trimmed || trimmed === editor.name) return undefined;
   const newPath = path.join(path.dirname(editor.path), trimmed);
-  const reason = refusalReason(editor.path, newPath, trimmed, isWriting);
+  const localRoot = editor.localRoot ?? (editor.authorizedRoot === undefined ? undefined : path.dirname(editor.path));
+  const reason = refusalReason(editor.path, newPath, trimmed, isWriting, localRoot);
   if (reason) return `Could not rename ${editor.name} to ${trimmed}. ${reason}.`;
-  if (existsSync(editor.path)) renameSync(editor.path, newPath);
+  const existed = existsSync(editor.path);
+  if (existed) renameSync(editor.path, newPath);
   tab.editor = { ...editor, path: newPath, name: trimmed, url: replaceFile(editor.url, newPath) };
   tab.title = trimmed;
   rewatch(tab.label, newPath);
-  onRenamed?.(editor.path, newPath);
+  if (existed) onRenamed?.(editor.path, newPath);
   return undefined;
 }

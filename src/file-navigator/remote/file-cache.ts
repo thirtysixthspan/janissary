@@ -9,6 +9,8 @@ export type RemoteFileRecord = {
   root: string;
   relPath: string;
   label: string;
+  authorizedRoot?: string;
+  sourceId?: string;
 };
 
 export type RemoteFileCacheOwner = {
@@ -29,15 +31,25 @@ export function initRemoteFileCache(projectDirectory: string): void {
   cacheRoot = path.join(projectDirectory, '.janissary', 'remote-files');
 }
 
+// The one local path a canonical remote file occupies for a workspace identity. A second open of
+// the same file resolves to this path without writing anything, so an existing editor can be found
+// before a transfer would overwrite its cached bytes.
+export function remoteCacheFilePath(
+  owner: RemoteFileCacheOwner, root: string, relPath: string,
+): string | undefined {
+  if (!cacheRoot) return undefined;
+  const remotePath = containedPath(root, relPath);
+  if (!remotePath) return undefined;
+  const identity = createHash('sha256').update(remotePath).digest('hex');
+  return path.join(ownerDirectory(owner), identity, path.basename(remotePath));
+}
+
 export function materializeRemoteFile(
   owner: RemoteFileCacheOwner, relPath: string, content: Uint8Array, record: RemoteFileRecord,
 ): string {
   if (!cacheRoot) throw new Error('Remote file cache is not initialized.');
-  const workspace = ownerDirectory(owner);
-  const remotePath = containedPath(record.root, relPath);
-  if (!remotePath) throw new Error('The path is outside the remote file cache.');
-  const identity = createHash('sha256').update(remotePath).digest('hex');
-  const file = path.join(workspace, identity, path.basename(remotePath));
+  const file = remoteCacheFilePath(owner, record.root, relPath);
+  if (!file) throw new Error('The path is outside the remote file cache.');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, content);
   records.set(path.resolve(file), record);
@@ -51,15 +63,31 @@ export function remoteFileFor(file: string): RemoteFileRecord | undefined {
   return records.get(path.resolve(file));
 }
 
-// Follow a cached remote file to its new local name: the record moves to `newFile` and now names the
-// renamed remote path, so a save of the renamed file still writes back to the remote.
-export function retargetRemoteFileRecord(oldFile: string, newFile: string): void {
+// Move a cached record to the editor's new local name without changing the remote file it writes to:
+// the local rename happens before the source host confirms, and a refusal leaves the remote name as
+// it was.
+export function rekeyRemoteFileRecord(oldFile: string, newFile: string): void {
   const record = records.get(path.resolve(oldFile));
   if (!record) return;
   records.delete(path.resolve(oldFile));
-  records.set(path.resolve(newFile), {
-    ...record, relPath: path.posix.join(path.posix.dirname(record.relPath), path.basename(newFile)),
-  });
+  records.set(path.resolve(newFile), record);
+}
+
+// Advance the remote file a cached record writes to once the source host confirms its rename.
+export function updateRemoteFileRelPath(file: string, relPath: string): void {
+  const record = records.get(path.resolve(file));
+  if (!record) return;
+  records.set(path.resolve(file), { ...record, relPath });
+}
+
+// Follow a cached remote file to its new local and remote names together, for callers that retarget
+// only after the source host has confirmed.
+export function retargetRemoteFileRecord(oldFile: string, newFile: string): void {
+  const record = records.get(path.resolve(oldFile));
+  if (!record) return;
+  const relPath = path.posix.join(path.posix.dirname(record.relPath), path.basename(newFile));
+  rekeyRemoteFileRecord(oldFile, newFile);
+  updateRemoteFileRelPath(newFile, relPath);
 }
 
 // Whether `file` is a cached copy of a remote file, whether or not the navigator it came from is

@@ -3,11 +3,11 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type * as Fs from 'node:fs';
-import { atomicWriteFile, atomicWritePrivateFile } from './atomic-write.js';
+import { atomicWriteFile, atomicWritePrivateFile, createFileExclusively } from './atomic-write.js';
 
 vi.mock('node:fs', async (importOriginal) => {
   const actual = await importOriginal<typeof Fs>();
-  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+  return { ...actual, renameSync: vi.fn(actual.renameSync), writeFileSync: vi.fn(actual.writeFileSync) };
 });
 
 const roots: string[] = [];
@@ -88,5 +88,42 @@ describe('atomicWriteFile', () => {
     expect(renameSync).toHaveBeenCalledOnce();
     expect(readFileSync(target, 'utf8')).toBe('before');
     expect(readdirSync(directory)).toEqual(['target']);
+  });
+});
+
+describe('createFileExclusively', () => {
+  it('creates a missing file once', () => {
+    const target = path.join(root(), 'created.txt');
+
+    expect(createFileExclusively(target, 'first')).toBe(true);
+    expect(readFileSync(target, 'utf8')).toBe('first');
+  });
+
+  it('returns false on an existing file and leaves its bytes untouched', () => {
+    const target = path.join(root(), 'existing.txt');
+    writeFileSync(target, 'external');
+
+    expect(createFileExclusively(target, 'draft')).toBe(false);
+    expect(readFileSync(target, 'utf8')).toBe('external');
+  });
+
+  it('removes a partially written file and rethrows the write error', () => {
+    const directory = root();
+    const target = path.join(directory, 'partial.txt');
+    const failure = Object.assign(new Error('forced body write failure'), { code: 'EIO' });
+    vi.mocked(writeFileSync).mockImplementationOnce(() => {
+      throw failure;
+    });
+
+    let thrown: unknown;
+    try {
+      createFileExclusively(target, 'draft');
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBe(failure);
+    expect(existsSync(target)).toBe(false);
+    expect(readdirSync(directory)).toEqual([]);
   });
 });

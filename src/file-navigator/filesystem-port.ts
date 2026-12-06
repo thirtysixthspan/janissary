@@ -94,8 +94,9 @@ export interface FileSystemPort {
   searchText(root: string, request: SearchRequest): Promise<SearchMatch[]>;
   readFile(root: string, relPath: string): Promise<Uint8Array>;
   // `policy` selects the stricter tool-text write; without it the write keeps editor and binary semantics.
+  // `editor` carries the cached authorization root and source identity of an MCP-opened editor.
   writeFile(
-    root: string, relPath: string, content: Uint8Array, expectedHash?: string, policy?: FileWritePolicy,
+    root: string, relPath: string, content: Uint8Array, expectedHash?: string, policy?: FileWritePolicy, editor?: { authorizedRoot: string; sourceId: string },
   ): MaybePromise<FileOperationResult>;
   // Always applies the tool-text rules; `replaceAll` is required, as on the wire.
   editFile(

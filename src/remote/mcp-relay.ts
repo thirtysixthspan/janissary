@@ -1,24 +1,11 @@
 import type { Managers } from '../managers.js';
 import { createLocalExecutor, MCP_CHANNEL_CLOSED, type RestoredMcpTab } from '../mcp/executor.js';
-import { validateQuestionArgs, type QuestionArgs } from '../mcp/question-tool.js';
-import { QUESTION_TOOL, unknownToolError, type ToolResult } from '../mcp/tools.js';
+import type { ToolResult } from '../mcp/tools.js';
+import { decodeRelayCall } from './mcp-relay-call.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 
 type McpCallFrame = Extract<ServerFrame, { type: 'mcp-call' }>;
 type McpCancelFrame = Extract<ServerFrame, { type: 'mcp-cancel' }>;
-
-function decodeCall(frame: McpCallFrame): QuestionArgs | { error: string } {
-  const malformed = { error: `Malformed MCP arguments: ${frame.args}` };
-  let args: unknown;
-  try {
-    args = JSON.parse(frame.args);
-  } catch {
-    return malformed;
-  }
-  if (typeof args !== 'object' || args === null || Array.isArray(args)) return malformed;
-  if (frame.tool !== QUESTION_TOOL) return { error: unknownToolError(frame.tool) };
-  return validateQuestionArgs(args as Record<string, unknown>);
-}
 
 export function createMcpRelay(managers: Managers, send: (frame: ClientFrame) => void, restoredTab?: RestoredMcpTab) {
   const execute = createLocalExecutor(managers, restoredTab);
@@ -34,9 +21,9 @@ export function createMcpRelay(managers: Managers, send: (frame: ClientFrame) =>
       const result = settled.get(frame.call);
       if (result) { answer(frame.call, result); return; }
       if (pending.has(frame.call)) return;
-      const args = decodeCall(frame);
-      if ('error' in args) {
-        answer(frame.call, { text: args.error, isError: true });
+      const call = decodeRelayCall(managers, frame);
+      if (call.error !== undefined) {
+        answer(frame.call, { text: call.error, isError: true });
         return;
       }
       const controller = new AbortController();
@@ -47,7 +34,7 @@ export function createMcpRelay(managers: Managers, send: (frame: ClientFrame) =>
         settled.set(frame.call, result);
         answer(frame.call, result);
       };
-      void execute(frame.tool, args, controller.signal).then(settle, (error: unknown) => {
+      void execute(frame.tool, call.args, controller.signal, call.identity).then(settle, (error: unknown) => {
         settle({ text: error instanceof Error ? error.message : String(error), isError: true });
       });
     },

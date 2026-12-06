@@ -7,6 +7,7 @@ import type { Managers } from '../managers.js';
 import { TabQueueState } from './queue-state.js';
 import * as tabOpeners from './openers.js';
 import { openEditorTab } from './open-editor-tab.js';
+import type { TabGroup } from './groups.js';
 
 export abstract class TabOpeningState extends TabQueueState {
   abstract tabs: Tab[];
@@ -58,9 +59,17 @@ abstract recordTerminal(ptyId: string, label: string, pluginId: string): void;
     tabOpeners.updatePluginTab(this, pluginId, instanceKey, factory);
   }
 
-  openEditorTab(view: EditorView, onCreated?: (label: string) => void): string {
+  openEditorTab(view: EditorView, onCreated?: (label: string) => void, group?: TabGroup): string {
+    const target = group === undefined ? this : {
+      tabs: this.tabs,
+      activeTab: this.activeTab,
+      openFiles: this.openFiles,
+      setActiveTab: (index: number) => this.setActiveTab(index),
+      applyOpenResult: (result: { tabs: Tab[]; activeTab: number }) => this.applyOpenResult(result),
+      groupOverride: group,
+    };
     return openEditorTab(
-      this, view, (label, path) => this.managers.editorWatch.watch(label, path), onCreated,
+      target, view, (label, path) => this.managers.editorWatch.watch(label, path), onCreated,
     );
   }
 

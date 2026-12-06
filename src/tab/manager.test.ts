@@ -65,6 +65,7 @@ function makeManagers(): Managers {
     command: { closeTab: vi.fn() },
     database: { forgetTab: vi.fn(), closeTab: vi.fn(), closeAll: vi.fn() },
     remote: { closeTab: vi.fn() },
+    mcp: { closeTab: vi.fn() },
   } as unknown as Managers;
 }
 
@@ -224,6 +225,35 @@ describe('TabManager queue', () => {
     tm.openEditorTab({ name: 'a.ts', path: '/test/a.ts', size: '1 KB', url: '/open/1' });
     tm.openEditorTab({ name: 'b.ts', path: '/test/b.ts', size: '1 KB', url: '/open/2' });
     expect(tm.tabs.length).toBe(3); // janus + a.ts + b.ts
+  });
+
+  it('openEditorTab places a new editor in an explicit group instead of the active tab group', () => {
+    const tm = makeTabManager();
+    tm.openEditorTab(
+      { name: 'file.ts', path: '/test/file.ts', size: '1 KB', url: '/open/1' },
+      undefined, { id: 7, name: 'review', color: '#0f0' },
+    );
+
+    const editor = tm.tabs.find((tab) => tab.editor !== undefined);
+    expect(editor?.group).toBe(7);
+    expect(editor?.groupName).toBe('review');
+    expect(editor?.groupColor).toBe('#0f0');
+    expect(tm.cur().group).toBe(7);
+  });
+
+  it('openEditorTab deduplicates across a group override without moving the existing editor', () => {
+    const tm = makeTabManager();
+    const filePath = '/test/file.ts';
+    tm.openEditorTab({ name: 'file.ts', path: filePath, size: '1 KB', url: '/open/1' });
+    const count = tm.tabs.length;
+
+    tm.openEditorTab(
+      { name: 'file.ts', path: filePath, size: '1 KB', url: '/open/2' },
+      undefined, { id: 7, name: 'review', color: '#0f0' },
+    );
+
+    expect(tm.tabs).toHaveLength(count);
+    expect(tm.tabs.find((tab) => tab.editor?.path === filePath)?.group).toBe(1);
   });
 
   it('openPluginTab creates a new tab when the instance key differs', () => {

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
+import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
+import type { ScopedBearer } from '../mcp/guard.js';
 import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
 import type { McpLaunch } from '../mcp/manager.js';
@@ -14,6 +16,7 @@ import { createFarSideExecutor } from './serve-mcp-executor.js';
 
 const GRACE_MS = 60_000;
 const NOT_CONNECTED = 'Janissary is not connected.';
+const FILE_UNAUTHORIZED = 'Unauthorized';
 
 type ResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
 type CallFrame = Extract<ServerFrame, { type: 'mcp-call' }>;
@@ -34,6 +37,7 @@ type Pending = {
  */
 export class FarSideMcp {
   private readonly token = makeToken();
+  private readonly scoped = new Map<string, ScopedBearer>();
   // `listen(0)` defers the bind behind a host lookup, so `address()` is null until the next tick and
   // the endpoint cannot be named in the harness's spawn environment. Draw an ephemeral port instead,
   // from the same harness-reachable pool and reservation set this host's browser guards draw from,
@@ -59,7 +63,7 @@ export class FarSideMcp {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
     this.handler = createHandler(createFarSideExecutor(this.relay, tokens));
-    this.server = createMcpServer(this.handler, this.token);
+    this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;
       this.server.on('error', (error: Error) => {
@@ -75,15 +79,29 @@ export class FarSideMcp {
     this.linkChanged(disconnectedAt);
   }
 
-  async launch(id: string = this.id, memory = false): Promise<McpLaunch> {
+  async launch(id: string = this.id, memory = false, supplied?: string): Promise<McpLaunch> {
     try {
       await this.ready;
     } catch (error: unknown) {
       this.send({ type: 'output', id, data: `${this.failure}\n` });
       throw error;
     }
-    const launch = { url: mcpUrl(this.port), token: this.token };
+    const scope = supplied ?? makeToken();
+    this.scoped.set(id, { token: scope, sourceId: id });
+    const launch = { url: mcpUrl(this.port), token: this.token, scope };
     return memory ? { ...launch, memory: randomUUID() } : launch;
+  }
+
+  restoreScope(id: string, scope?: string): void {
+    if (scope !== undefined) this.scoped.set(id, { token: scope, sourceId: id });
+  }
+
+  revoke(id: string): void {
+    this.scoped.delete(id);
+  }
+
+  revokeAll(): void {
+    this.scoped.clear();
   }
 
   result(frame: ResultFrame): void {
@@ -116,6 +134,7 @@ export class FarSideMcp {
   }
 
   dispose(): void {
+    this.revokeAll();
     this.releaseReservation();
     if (this.server.listening) this.server.close();
     this.stopGrace();
@@ -151,16 +170,24 @@ export class FarSideMcp {
     return this.disconnectedAt !== undefined && performance.now() - this.disconnectedAt >= GRACE_MS;
   }
 
-  private relay: ToolExecutor = (tool, args, signal) => new Promise<ToolResult>((resolve, reject) => {
+  private relay: ToolExecutor = (tool, args, signal, identity) => new Promise<ToolResult>((resolve, reject) => {
     if (signal.aborted) { reject(new Error('MCP call cancelled.')); return; }
     if (this.graceExpired()) {
       reject(new Error(NOT_CONNECTED));
       return;
     }
+    const fileTool = tool === OPEN_TOOL || tool === EDIT_TOOL ? true : undefined;
+    const scoped = identity === undefined ? undefined : this.scoped.get(identity.sourceId);
+    if (fileTool !== undefined && (scoped === undefined || identity?.sourceId !== scoped.sourceId)) {
+      reject(new Error(FILE_UNAUTHORIZED));
+      return;
+    }
     const call = randomUUID();
     const frame: CallFrame = {
       type: 'mcp-call', call, tool,
-      args: JSON.stringify(questionArguments(args as QuestionArgs)),
+      args: fileTool === undefined ? JSON.stringify(questionArguments(args as QuestionArgs)) : JSON.stringify(args),
+      ...(scoped !== undefined && { sourceId: scoped.sourceId }),
+      ...(fileTool !== undefined && { fileTool }),
     };
     const onAbort = () => {
       this.send({ type: 'mcp-cancel', call });

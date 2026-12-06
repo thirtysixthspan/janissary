@@ -81,6 +81,7 @@ export async function startServer(options: ServerOptions): Promise<RunningServer
 
   const serveStatic = staticFileServer({
     webDir: options.webDir, token, openFilePath: (id) => controller.openFilePath(id),
+    openFileIsEditor: (id) => controller.openFileIsEditor(id),
   });
 
   const http = createServer(guardRequest(async (request, res) => {

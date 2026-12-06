@@ -14,7 +14,7 @@ function recordFileNames(dir: string): string[] {
   return readdirSync(path.join(dir, '.janissary'))
     .filter((name) => name.startsWith('remote-sessions') && name.endsWith('.json'));
 }
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { REMOTE_DETACH_TIMEOUT_MS } from '../remote/serve-detach.js';
@@ -95,6 +95,39 @@ describe('remote session store round trip', () => {
     expect(loadRemoteSessions()).toEqual([entry]);
   });
 
+  it('persists a harness process\'s scoped MCP credential', () => {
+    project();
+    const entry = record({
+      activity: Date.now(),
+      processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcp: true, mcpScope: 'scoped-credential' }],
+    });
+
+    saveRemoteSessions([entry]);
+
+    expect(loadRemoteSessions()).toEqual([entry]);
+  });
+
+  it('writes a scoped-credential record owner-only on first save and on rewrite', () => {
+    const dir = project();
+    const entry = record({
+      activity: Date.now(),
+      processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcp: true, mcpScope: 'scoped-credential' }],
+    });
+
+    saveRemoteSessions([entry]);
+
+    const [name] = recordFileNames(dir);
+    const file = path.join(dir, '.janissary', name);
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(loadRemoteSessions()).toEqual([entry]);
+
+    chmodSync(file, 0o644);
+    saveRemoteSessions([entry]);
+
+    expect(statSync(file).mode & 0o777).toBe(0o600);
+    expect(loadRemoteSessions()).toEqual([entry]);
+  });
+
   it('persists a harness process\'s memory flag and accepts a process with none', () => {
     project();
     const withMemory = record({
@@ -161,6 +194,11 @@ describe('remote session store parsing', () => {
 
   it('refuses a record whose process MCP flag is not a boolean', () => {
     const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcp: 'yes' }] as never })]);
+    expect(parseRemoteSessions(text)).toEqual([]);
+  });
+
+  it('refuses a record whose process scoped credential is not a non-empty string', () => {
+    const text = JSON.stringify([record({ processes: [{ id: 'spawn-1', label: 'claude', kind: 'harness', mcpScope: '' }] as never })]);
     expect(parseRemoteSessions(text)).toEqual([]);
   });
 

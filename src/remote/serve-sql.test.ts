@@ -21,6 +21,8 @@ const farSide = vi.hoisted(() => ({ launch: vi.fn() }));
 vi.mock('./serve-mcp.js', () => ({
   FarSideMcp: class {
     launch = farSide.launch;
+    revoke = vi.fn();
+    revokeAll = vi.fn();
     dispose = vi.fn();
     linkChanged = vi.fn();
   },

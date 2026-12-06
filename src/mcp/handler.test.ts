@@ -1,4 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
+import { FILE_UNAUTHORIZED } from './file-executor.js';
+import {
+  EDIT_DESCRIPTION,
+  EDIT_TOOL,
+  OPEN_DESCRIPTION,
+  OPEN_TOOL,
+  editInputSchema,
+  openInputSchema,
+} from './file-tools.js';
 import { createHandler } from './handler.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import { questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
@@ -9,11 +18,14 @@ type ToolCallback = (
   ctx: { mcpReq: { signal: AbortSignal } },
 ) => Promise<{ content: { type: string; text: string }[]; isError: boolean }>;
 
-const { registerToolSpy } = vi.hoisted(() => ({ registerToolSpy: vi.fn() }));
+const { registerToolSpy, factoryState } = vi.hoisted(() => ({
+  registerToolSpy: vi.fn(),
+  factoryState: { authInfo: undefined as { sourceId: string } | undefined },
+}));
 
 vi.mock('@modelcontextprotocol/server', () => ({
-  createMcpHandler: (factory: () => unknown) => {
-    factory();
+  createMcpHandler: (factory: (ctx: unknown) => unknown) => {
+    factory(factoryState);
     return 'handler';
   },
   McpServer: class {
@@ -21,8 +33,9 @@ vi.mock('@modelcontextprotocol/server', () => ({
   },
 }));
 
-function capturedCallback(executor: ToolExecutor, index = 0): ToolCallback {
+function capturedCallback(executor: ToolExecutor, index = 0, authInfo?: { sourceId: string }): ToolCallback {
   vi.clearAllMocks();
+  factoryState.authInfo = authInfo;
   createHandler(executor);
   expect(registerToolSpy).toHaveBeenCalledTimes(TOOLS.length);
   const call = registerToolSpy.mock.calls[index];
@@ -231,7 +244,29 @@ describe('createHandler', () => {
       maxChars: 10_000,
       depth: 'basic',
       provider: 'auto',
-    }, signal);
+    }, signal, undefined);
+  });
+
+  it('passes the scoped launch identity into tool execution', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+
+    await capturedCallback(executor, 0, { sourceId: 'build' })(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'build' });
+  });
+
+  it('passes no identity into tool execution for a shared bearer', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
+
+    await capturedCallback(executor)(
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      context(new AbortController().signal),
+    );
+
+    expect(executor.mock.calls[0]?.[3]).toBeUndefined();
   });
 
   it('maps a web validator refusal to an error result without calling the executor', async () => {
@@ -250,5 +285,59 @@ describe('createHandler', () => {
     } finally {
       validate.mockRestore();
     }
+  });
+
+  it('registers open and edit as the fourth and fifth tools with their advertised schemas', () => {
+    capturedCallback(vi.fn<ToolExecutor>());
+
+    expect(TOOLS[3]).toMatchObject({ name: OPEN_TOOL, description: OPEN_DESCRIPTION, inputSchema: openInputSchema });
+    expect(TOOLS[4]).toMatchObject({ name: EDIT_TOOL, description: EDIT_DESCRIPTION, inputSchema: editInputSchema });
+  });
+
+  it('forwards a literal-path open call with the scoped identity to the executor', async () => {
+    const signal = new AbortController().signal;
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Opened *.md in Janissary.', isError: false }));
+
+    const result = await capturedCallback(executor, 3, { sourceId: 'build' })(
+      { path: '*.md' },
+      context(signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: 'Opened *.md in Janissary.' }], isError: false });
+    expect(executor).toHaveBeenCalledWith('open', { path: '*.md' }, signal, { sourceId: 'build' });
+  });
+
+  it('passes no identity to a file tool called with the shared bearer', async () => {
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Opened notes.md in Janissary.', isError: false }));
+
+    await capturedCallback(executor, 4)({ path: 'notes.md' }, context(new AbortController().signal));
+
+    expect(executor.mock.calls[0]?.[3]).toBeUndefined();
+  });
+
+  it('turns a shared-bearer file call into the unauthorized tool error on the far-side handler', async () => {
+    const relay = vi.fn<ToolExecutor>(async (_name, _args, _signal, identity) => identity === undefined
+      ? { text: FILE_UNAUTHORIZED, isError: true }
+      : { text: 'Opened notes.md in Janissary.', isError: false });
+
+    const result = await capturedCallback(relay, 3)(
+      { path: 'notes.md' }, context(new AbortController().signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: FILE_UNAUTHORIZED }], isError: true });
+  });
+
+  it('refuses an invalid edit line in the advertised definition before execution', async () => {
+    expect(editInputSchema.safeParse({ path: 'notes.md', line: 0 }).success).toBe(false);
+    expect(TOOLS[4]!.validate({ path: 'notes.md', line: 0 })).toHaveProperty('error');
+
+    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const result = await capturedCallback(executor, 4)(
+      { path: 'notes.md', line: 0 },
+      context(new AbortController().signal),
+    );
+
+    expect(result).toEqual({ content: [{ type: 'text', text: 'line must be a positive whole number.' }], isError: true });
+    expect(executor).not.toHaveBeenCalled();
   });
 });

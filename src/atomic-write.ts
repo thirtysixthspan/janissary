@@ -37,3 +37,22 @@ export function atomicWritePrivateFile(file: string, content: string | Uint8Arra
     }
   });
 }
+
+// Publish a file only when it does not exist yet. A failed body write removes the partial file so a
+// collision or write error never leaves a half-created editor target behind.
+export function createFileExclusively(file: string, content: string | Uint8Array): boolean {
+  let descriptor: number | undefined;
+  try {
+    descriptor = openSync(file, 'wx');
+    writeFileSync(descriptor, content);
+    closeSync(descriptor);
+    return true;
+  } catch (error) {
+    if (descriptor !== undefined) {
+      try { closeSync(descriptor); } catch { /* best-effort cleanup */ }
+      try { rmSync(file, { force: true }); } catch { /* best-effort cleanup */ }
+    }
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw error;
+  }
+}

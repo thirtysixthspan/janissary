@@ -60,7 +60,7 @@ export type RemoteFilesystemArgumentsByOperation = {
   };
   'web-search': WebSearchCommand;
   'web-fetch': WebFetchCommand;
-  'write-file': { path: string; content: string; expectedHash?: string; policy?: FileWritePolicy };
+  'write-file': { path: string; content: string; expectedHash?: string; policy?: FileWritePolicy; editor?: { authorizedRoot: string; sourceId: string } };
   'edit-file': { path: string; oldString: string; newString: string; replaceAll: boolean };
   'apply-patch': { patchText: string };
   move: { from: string; to: string; overwrite?: boolean };
@@ -142,9 +142,9 @@ export type ClientFrame =
     // directory, exactly as `harnessEnv`'s doc comment states the general rule.
     browser?: boolean;
     // Whether this harness wants an MCP server. The far side starts its own endpoint for it and
-    // publishes that endpoint's own URL and token in the harness environment; the local side only
-    // carries the decision, never its own MCP connection details.
-    mcp?: boolean;
+    // publishes that endpoint's own URL and token in the harness environment; `mcpScope` is the
+    // harness's own credential, recorded so an adopt can register it again.
+    mcp?: boolean; mcpScope?: string;
     // Whether this harness was launched with agent memory on; absence means off.
     memory?: boolean;
     // Whether this harness process should auto-approve its own permission gates on the far side.
@@ -315,7 +315,7 @@ export type ServerFrame =
   // so the pair can be matched. The local side records and displays that step itself, so the far
   // side sends no `acp-tool-step` for it.
   | { type: 'acp-tool-request'; id: string; request: number; command: string }
-  | { type: 'mcp-call'; call: string; tool: string; args: string }
+  | { type: 'mcp-call'; call: string; tool: string; args: string; sourceId?: string; fileTool?: true }
   | { type: 'mcp-cancel'; call: string; received?: true }
   // A step the far side completed on its own: a workspace-tool run (`workspace: true`) or a gate
   // refusal (`workspace: false`). `refused` is present only as `'disabled'`, for a disabled or
@@ -350,7 +350,7 @@ export type RemoteProcessState = {
   harness?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
-  mcp?: boolean;
+  mcp?: boolean; mcpScope?: string;
   memory?: boolean;
   store?: string;
   agentName?: string;

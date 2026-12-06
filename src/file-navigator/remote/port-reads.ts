@@ -159,13 +159,14 @@ function outsideRoot(root: string, relPath: string): boolean {
 
 export async function remoteWriteFile(
   request: RemoteRequest, paths: RemotePortPaths, root: string, relPath: string,
-  content: Uint8Array, expectedHash?: string, policy?: FileWritePolicy,
+  content: Uint8Array, expectedHash?: string, policy?: FileWritePolicy, editor?: { authorizedRoot: string; sourceId: string },
 ): Promise<FileOperationResult> {
   if (policy !== undefined && outsideRoot(root, relPath)) return failureResult('Outside the workspace');
   return request('write-file', {
     path: await paths.to(root, relPath), content: Buffer.from(content).toString('base64'),
     ...(expectedHash !== undefined && { expectedHash }),
     ...(policy !== undefined && { policy }),
+    ...(editor !== undefined && { editor }),
   });
 }
 

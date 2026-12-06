@@ -1,0 +1,110 @@
+import path from 'node:path';
+import type { Managers } from '../managers.js';
+import type { OpenContext } from '../openers/types.js';
+import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
+import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './file-target.js';
+import type { ToolExecutor, ToolIdentity, ToolResult } from './tools.js';
+import { tabGroupName } from '../tab/groups.js';
+import type { Tab } from '../tab/types.js';
+import { freshFileNavigatorState } from '../file-navigator/state.js';
+import { openNavigatorFile } from '../file-navigator/manager/files.js';
+import { errorText } from '../error-text.js';
+import { REMOTE_UNAVAILABLE } from '../file-read/remote-tab-port.js';
+import { remoteFileToolPort } from './remote-file-port.js';
+
+export const FILE_UNAUTHORIZED = 'Unauthorized';
+export const FILE_CANCELLED = 'File call cancelled.';
+
+type FileAuthorization = { authorizedRoot: string; sourceId: string; localRoot?: string };
+
+function fileContext(
+  managers: Managers,
+  refusal: { text?: string },
+  authorization: FileAuthorization,
+  group: { id: number; name: string; color: string } | undefined,
+): OpenContext {
+  return {
+    note: (text) => { refusal.text = text; },
+    openEditorTab: (view) => group === undefined
+      ? managers.tab.openEditorTab({ ...view, ...authorization })
+      : managers.tab.openEditorTab({ ...view, ...authorization }, undefined, group),
+    registerFile: (absPath) => managers.tab.registerFile(absPath),
+    openExternally: () => false,
+    runPluginOpener: () => Promise.resolve(),
+  };
+}
+
+// A remote tab has no local workspace, so its file tools read and write through the navigator port
+// that owns the source host's workspace. The editor uses the same context as a local MCP call, which
+// is what puts it in the calling harness's group and carries the source root and identity on save.
+async function openRemoteFile(
+  managers: Managers, tab: Tab, identity: ToolIdentity, requested: string, toolName: string,
+  line: number | undefined, signal: AbortSignal,
+): Promise<ToolResult> {
+  if (signal.aborted) return { text: FILE_CANCELLED, isError: true };
+  const tool = remoteFileToolPort(managers, tab.label);
+  if (!tool) return { text: REMOTE_UNAVAILABLE, isError: true };
+  const target = resolveRemoteFileTarget(tool.root, requested);
+  if (!target.ok) return { text: target.reason, isError: true };
+  const refusal: { text?: string } = {};
+  const group = tab.group === undefined ? undefined : {
+    id: tab.group, name: tabGroupName(tab), color: tab.groupColor,
+  };
+  const authorization: FileAuthorization = { authorizedRoot: tool.root, sourceId: identity.sourceId };
+  const context = fileContext(managers, refusal, authorization, group);
+  const state = freshFileNavigatorState(tool.root, tool.port, 'name', tab.remote, tab.label);
+  try {
+    await openNavigatorFile(managers, state, tab.label, target.relative, 'edit', {
+      authorization,
+      line,
+      note: (text) => { refusal.text = text; },
+      open: (file) => {
+        if (signal.aborted) { refusal.text = FILE_CANCELLED; return; }
+        authorization.localRoot = path.dirname(file);
+        const opened = managers.openFile.openResolved(tab.label, file, context, {
+          editorOnly: true, line, refuseMissing: toolName === OPEN_TOOL,
+        });
+        if ((opened === undefined || opened instanceof Promise) && refusal.text === undefined) {
+          refusal.text = 'Could not open the file.';
+        }
+      },
+    });
+    if (refusal.text !== undefined) return { text: refusal.text, isError: true };
+    return { text: `Opened ${path.basename(target.relative)} in Janissary.`, isError: false };
+  } catch (error) {
+    return { text: errorText(error), isError: true };
+  }
+}
+
+export function createFileExecutor(managers: Managers): ToolExecutor {
+  return async (toolName, args, signal, identity) => {
+    if (identity === undefined) return { text: FILE_UNAUTHORIZED, isError: true };
+    if (signal.aborted) return { text: FILE_CANCELLED, isError: true };
+    const requested = typeof args.path === 'string' ? args.path : '';
+    const tab = managers.tab.byLabel(identity.sourceId);
+    if (tab?.remote && !tab.workspaceDir && managers.remote.entryOf(tab.label)) {
+      return await openRemoteFile(
+        managers, tab, identity, requested, toolName,
+        toolName === EDIT_TOOL && typeof args.line === 'number' ? args.line : undefined, signal,
+      );
+    }
+    const root = harnessFileRoot({ workspaceDir: tab?.workspaceDir }, managers.tab.launchDir);
+    const target = resolveFileTarget(root, requested);
+    if (!target.ok) return { text: target.reason, isError: true };
+    const line = toolName === EDIT_TOOL && typeof args.line === 'number' ? args.line : undefined;
+    const group = tab?.group === undefined ? undefined : {
+      id: tab.group, name: tabGroupName(tab), color: tab.groupColor,
+    };
+    const refusal: { text?: string } = {};
+    const context = fileContext(
+      managers, refusal, { authorizedRoot: root, sourceId: identity.sourceId, localRoot: root }, group,
+    );
+    const opened = managers.openFile.openResolved(identity.sourceId, target.path, context, {
+      editorOnly: true, line, refuseMissing: toolName === OPEN_TOOL,
+    });
+    if (opened === undefined || opened instanceof Promise) {
+      return { text: refusal.text ?? 'Could not open the file.', isError: true };
+    }
+    return { text: `Opened ${path.basename(target.path)} in Janissary.`, isError: false };
+  };
+}

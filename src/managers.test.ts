@@ -110,4 +110,8 @@ describe('MANAGER_TAB_RELEASE', () => {
   it('releases terminal runtimes after their PTYs', () => {
     expect(MANAGER_TAB_RELEASE.indexOf('terminalRuntime')).toBeGreaterThan(MANAGER_TAB_RELEASE.indexOf('pty'));
   });
+
+  it('includes mcp so a closing harness tab revokes its scoped bearer', () => {
+    expect(MANAGER_TAB_RELEASE).toContain('mcp');
+  });
 });

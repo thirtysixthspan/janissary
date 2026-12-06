@@ -160,6 +160,20 @@ describe('MCP server instructions', () => {
     expect(MCP_INSTRUCTIONS).toContain('Otherwise, when you have the store ID, search the selected store before exploring the repository.');
   });
 
+  it('pins the open and edit file-tool guidance before the web sentence', () => {
+    const openSentence = 'Use `open` to show a file from your harness in a local editor tab; pass `path` as a literal file path, with wildcard characters kept as part of the name.';
+    const editSentence = 'Use `edit` the same way with a literal `path` and an optional 1-based `line`; the editor saves back to your harness.';
+
+    expect(MCP_INSTRUCTIONS).toContain(openSentence);
+    expect(MCP_INSTRUCTIONS).toContain(editSentence);
+    expect(MCP_INSTRUCTIONS).toContain('`path` as a literal file path');
+    expect(MCP_INSTRUCTIONS).toContain('wildcard characters kept as part of the name');
+    expect(MCP_INSTRUCTIONS).toContain('an optional 1-based `line`');
+    expect(MCP_INSTRUCTIONS).toContain('saves back to your harness');
+    expect(MCP_INSTRUCTIONS.indexOf(openSentence)).toBeLessThan(MCP_INSTRUCTIONS.indexOf(WEB_STARTUP_SENTENCE));
+    expect(MCP_INSTRUCTIONS.indexOf(editSentence)).toBeLessThan(MCP_INSTRUCTIONS.indexOf(WEB_STARTUP_SENTENCE));
+  });
+
   it('introduces the web tool as the last startup sentence', () => {
     expect(MCP_INSTRUCTIONS).toContain(WEB_STARTUP_SENTENCE);
     expect(MCP_INSTRUCTIONS.endsWith(WEB_STARTUP_SENTENCE)).toBe(true);

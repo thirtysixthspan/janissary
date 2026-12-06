@@ -5,6 +5,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { TabManager } from '../../tab/manager.js';
 import type { Managers } from '../../managers.js';
 import type { FileSystemPort } from '../filesystem-port.js';
+import type { RemoteChannel } from '../../remote/channel/index.js';
+import type { NavigatorListener } from '../../remote/channel/types.js';
+import { RemoteFileSystemPort } from './port.js';
+import { ENDED_REASON } from './port-requests.js';
 import {
   clearRemoteFileCache, clearRemoteFileCacheForWorkspace, forgetRemoteFilesOf, initRemoteFileCache,
   isRemoteCacheFile, materializeRemoteFile, remoteFileFor,
@@ -15,6 +19,7 @@ import type { FilesTabState } from '../state.js';
 import { notificationsTab, openNotificationsTab } from '../../notifications/tab.js';
 import { NotificationQueue } from '../../notifications/queue.js';
 import { contentHash, SAVE_CONFLICT_ERROR } from '../../editor/save-conflict.js';
+import { EDITOR_MAX_BYTES } from '../../openers/editor.js';
 
 function setup(writeFile: FileSystemPort['writeFile']) {
   const project = mkdtempSync(path.join(tmpdir(), 'janus-remote-cache-'));
@@ -34,12 +39,15 @@ function setup(writeFile: FileSystemPort['writeFile']) {
   return { managers, file, url };
 }
 
-function openHarness(readFile: FileSystemPort['readFile']) {
+function openHarness(
+  readFile: FileSystemPort['readFile'], statRows: FileSystemPort['statRows'] = () => ({}),
+) {
   const project = mkdtempSync(path.join(tmpdir(), 'janus-remote-open-'));
   initRemoteFileCache(project);
   const managers = {} as Managers;
   managers.notifications = new NotificationQueue();
   managers.tab = new TabManager(managers);
+  managers.editorWatch = { watch: vi.fn(), markSaved: vi.fn() } as unknown as Managers['editorWatch'];
   managers.openFile = { edit: vi.fn(), run: vi.fn() } as unknown as Managers['openFile'];
   managers.remote = {
     workspaceLabelOf: vi.fn(() => 'creator'),
@@ -49,7 +57,7 @@ function openHarness(readFile: FileSystemPort['readFile']) {
   } as unknown as Managers['remote'];
   const state = {
     root: '/remote/ws', remote: { host: 'devbox', address: 'devbox' }, ownerLabel: 'joined',
-    filesystem: { readFile } as FileSystemPort,
+    filesystem: { readFile, statRows } as FileSystemPort,
   } as FilesTabState;
   return { managers, state };
 }
@@ -150,6 +158,21 @@ describe('remote file cache', () => {
     expect(remoteFileFor(file)?.relPath).toBe('src/notes.txt');
   });
 
+  it('keeps an optional editor identity on the record it follows', () => {
+    initRemoteFileCache(mkdtempSync(path.join(tmpdir(), 'janus-remote-cache-')));
+    const filesystem = { writeFile: vi.fn() } as unknown as FileSystemPort;
+    const editor = { authorizedRoot: '/source/workspace', sourceId: 'source-identity' };
+    const owner = { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude' };
+    const file = materializeRemoteFile(owner, 'src/notes.txt', Buffer.from('remote'),
+      { filesystem, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files', ...editor });
+    const plain = materializeRemoteFile(owner, 'src/plain.txt', Buffer.from('plain'),
+      { filesystem, root: '/remote/ws', relPath: 'src/plain.txt', label: 'files' });
+
+    expect(remoteFileFor(file)).toMatchObject(editor);
+    expect(Object.hasOwn(remoteFileFor(plain)!, 'authorizedRoot')).toBe(false);
+    expect(Object.hasOwn(remoteFileFor(plain)!, 'sourceId')).toBe(false);
+  });
+
   it('materializes remote content under the canonical workspace before opening it', async () => {
     const readFile = vi.fn().mockResolvedValue(Buffer.from('from remote'));
     const { managers, state } = openHarness(readFile);
@@ -169,6 +192,75 @@ describe('remote file cache', () => {
     expect(readFile).not.toHaveBeenCalled();
     expect(managers.openFile.run).not.toHaveBeenCalled();
     expect(notificationsTab(managers)?.log.at(-1)?.output).toContain('cannot be opened externally');
+  });
+
+  it('refuses a remote open one byte over the ceiling before transferring the body', async () => {
+    const readFile = vi.fn();
+    const statRows = vi.fn(() => ({
+      'src/notes.txt': { size: EDITOR_MAX_BYTES + 1, modified: 0, mode: 0 },
+    }));
+    const { managers, state } = openHarness(readFile, statRows);
+    openNotificationsTab(managers);
+
+    await openNavigatorFile(managers, state, 'files', 'src/notes.txt', 'edit');
+
+    expect(statRows).toHaveBeenCalledWith('/remote/ws', ['src/notes.txt']);
+    expect(readFile).not.toHaveBeenCalled();
+    expect(managers.openFile.edit).not.toHaveBeenCalled();
+    expect(notificationsTab(managers)?.log.at(-1)?.output).toContain('limit 16 MB');
+  });
+
+  it('focuses an existing editor without transferring or rewriting its cached file', async () => {
+    const readFile = vi.fn().mockResolvedValue(Buffer.from('fresh remote'));
+    const { managers, state } = openHarness(readFile);
+    const owner = { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' };
+    const filesystem = { writeFile: vi.fn() } as FileSystemPort;
+    const record = { filesystem, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files' };
+    const file = materializeRemoteFile(owner, 'src/notes.txt', Buffer.from('cached'), record);
+    const url = managers.tab.registerFile(file);
+    managers.tab.openEditorTab({ name: 'notes.txt', path: file, size: '6 B', url });
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
+    tab.editorDraft = { content: 'unsaved draft', updatedAt: Date.now() };
+    const otherUrl = managers.tab.registerFile('/local/other.txt');
+    managers.tab.openEditorTab({ name: 'other.txt', path: '/local/other.txt', size: '5 B', url: otherUrl });
+    expect(managers.tab.cur().label).not.toBe(tab.label);
+
+    await openNavigatorFile(managers, state, 'files', 'src/notes.txt', 'edit');
+
+    expect(readFile).not.toHaveBeenCalled();
+    expect(managers.openFile.edit).not.toHaveBeenCalled();
+    expect(managers.tab.cur().label).toBe(tab.label);
+    expect(readFileSync(file, 'utf8')).toBe('cached');
+    expect(tab.editorDraft?.content).toBe('unsaved draft');
+    expect(remoteFileFor(file)).toBe(record);
+  });
+
+  it('focuses an old editor after its harness closes without reopening write-back', async () => {
+    const readFile = vi.fn().mockResolvedValue(Buffer.from('new remote'));
+    const { managers, state } = openHarness(readFile);
+    const owner = { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'creator' };
+    const port = { writeFile: vi.fn() } as FileSystemPort;
+    const file = materializeRemoteFile(owner, 'src/notes.txt', Buffer.from('remote'), {
+      filesystem: port, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files',
+    });
+    const url = managers.tab.registerFile(file);
+    managers.tab.openEditorTab({ name: 'notes.txt', path: file, size: '6 B', url });
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
+    tab.editorDraft = { content: 'unsaved draft', updatedAt: Date.now() };
+    forgetRemoteFilesOf(port);
+    expect(remoteFileFor(file)).toBeUndefined();
+    // A second authorized harness in the same workspace has its own live entry.
+    vi.mocked(managers.remote.entryOf).mockReturnValue({
+      address: { destination: 'devbox' }, workspaceDir: '/remote/ws', workspaceLabel: 'creator', closed: false,
+    } as never);
+
+    await openNavigatorFile(managers, state, 'files', 'src/notes.txt', 'edit');
+
+    expect(readFile).not.toHaveBeenCalled();
+    expect(managers.tab.cur().label).toBe(tab.label);
+    expect(tab.editorDraft?.content).toBe('unsaved draft');
+    expect(() => saveFile(managers, url, 'changed')).toThrow('file navigator is closed');
+    expect(readFileSync(file, 'utf8')).toBe('remote');
   });
 
   it('saves the cache and writes the same content back to the remote port', async () => {
@@ -255,6 +347,45 @@ describe('remote file cache', () => {
     expect(writeFile).not.toHaveBeenCalled();
     expect(readFileSync(file, 'utf8')).toBe('remote');
     expect(notificationsTab(managers)?.log.at(-1)?.output).toContain('file navigator is closed');
+  });
+
+  // The port stays in the cache record after its channel ends, so the save is refused with the
+  // connection's own wording rather than the orphaned-record one, and the editor keeps its draft.
+  it('reports the ended connection on a save through a released port and keeps the editor draft', async () => {
+    initRemoteFileCache(mkdtempSync(path.join(tmpdir(), 'janus-remote-ended-')));
+    let listener: NavigatorListener | undefined;
+    const send = vi.fn();
+    const channel = {
+      attachNavigator: (_id: string, value: NavigatorListener) => { listener = value; },
+      detachNavigator: vi.fn(),
+      send,
+    } as unknown as RemoteChannel;
+    const port = new RemoteFileSystemPort(channel, 'files-1', Promise.resolve('/remote/ws'));
+    const file = materializeRemoteFile(
+      { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude' },
+      'src/notes.txt', Buffer.from('remote'),
+      { filesystem: port, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files' },
+    );
+    const managers = {} as Managers;
+    managers.notifications = new NotificationQueue();
+    managers.tab = new TabManager(managers);
+    managers.editorWatch = { watch: vi.fn(), markSaved: vi.fn() } as unknown as Managers['editorWatch'];
+    const url = managers.tab.registerFile(file);
+    managers.tab.openEditorTab({ name: 'notes.txt', path: file, size: '6 B', url });
+    const tab = managers.tab.tabs.find((candidate) => candidate.editor)!;
+    tab.editorDraft = { content: 'unsaved draft', updatedAt: Date.now() };
+    openNotificationsTab(managers);
+
+    const pending = saveFile(managers, url, 'unsaved draft');
+    await vi.waitFor(() => expect(send).toHaveBeenCalled());
+    listener?.onClose?.();
+
+    await expect(pending).rejects.toThrow(ENDED_REASON);
+    expect(tab.editorDraft?.content).toBe('unsaved draft');
+    expect(tab.editor).toBeDefined();
+    expect(readFileSync(file, 'utf8')).toBe('remote');
+    expect(remoteFileFor(file)?.filesystem).toBe(port);
+    expect(notificationsTab(managers)?.log.at(-1)?.output).toContain(ENDED_REASON);
   });
 
   it('counts only paths inside the cache as cached remote files', () => {

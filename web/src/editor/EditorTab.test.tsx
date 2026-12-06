@@ -2,7 +2,7 @@ import React, { createRef, forwardRef, useMemo, useRef } from 'react';
 import { render, screen, waitFor, fireEvent, createEvent, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { EditorView, TabView } from '@shared/protocol';
-import { contentHash } from '@shared/editor/save-conflict';
+import { contentHash, SAVE_CONFLICT_ERROR } from '@shared/editor/save-conflict';
 import { EditorTab } from './EditorTab';
 import { editorDropHandle } from '../shared/drop-registry';
 import type { KeyLike } from './keys';
@@ -426,6 +426,24 @@ describe('EditorTab', () => {
     rerender(<TestEditorTab editor={reopened} tab={makeTab({ editor: reopened })} client={client} active />);
 
     await waitFor(() => expect(currentGutter(container)).toBe('8'));
+  });
+
+  it('leaves a reused editor\'s caret alone when it is reopened without a line', async () => {
+    const { client } = makeClient();
+    stubTenLines();
+    const view = makeView({ line: 5 });
+    const { container, rerender } = render(
+      <TestEditorTab editor={view} tab={makeTab({ editor: view })} client={client} active />,
+    );
+    await waitFor(() => expect(currentGutter(container)).toBe('5'));
+    fireEvent.mouseDown(container.querySelector(':scope .editor-row .editor-content')!, { clientX: 0, clientY: 0, detail: 1 });
+    expect(currentGutter(container)).toBe('1');
+
+    const reopened = { ...view };
+    rerender(<TestEditorTab editor={reopened} tab={makeTab({ editor: reopened })} client={client} active />);
+
+    await waitFor(() => expect(currentGutter(container)).toBe('1'));
+    expect(container.querySelector(':scope .editor-row-current .editor-content')?.textContent).toBe('row 1');
   });
 
   it('renders a caret span in the active editor', async () => {
@@ -1042,6 +1060,25 @@ describe('EditorTab', () => {
     fireEvent.keyDown(textarea(), { key: 's', metaKey: true });
     await waitFor(() => expect(screen.getByText('This file changed on disk. Overwrite it with your changes?')).toBeInTheDocument());
     expect(saveFile).not.toHaveBeenCalled();
+  });
+
+  it('shows the existing prompt when a first save reports a create collision, and Cancel refocuses the dirty buffer', async () => {
+    const { client } = makeClient(SAVE_CONFLICT_ERROR);
+    const view = makeView({ newFile: true, size: 'unknown' });
+    const { container } = render(<TestEditorTab editor={view} tab={makeTab({ editor: view })} client={client} active />);
+    const input = await waitForContainerChild<HTMLInputElement>(container, '.editor-name-input');
+    fireEvent.keyDown(input, { key: 'Escape' });
+    await waitFor(() => expect(document.activeElement).toBe(textarea()));
+    type('my draft');
+    await waitFor(() => expect(hasDirtyDot(container)).toBe(true));
+
+    fireEvent.keyDown(textarea(), { key: 's', metaKey: true });
+
+    await waitFor(() => expect(screen.getByText('This file changed on disk. Overwrite it with your changes?')).toBeInTheDocument());
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel (Esc)' }));
+    expect(screen.queryByText('This file changed on disk. Overwrite it with your changes?')).not.toBeInTheDocument();
+    expect(hasDirtyDot(container)).toBe(true);
+    expect(document.activeElement).toBe(textarea());
   });
 
   it('overwriting from the conflict dialog saves the buffer and closes the dialog', async () => {

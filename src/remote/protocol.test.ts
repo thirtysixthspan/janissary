@@ -132,6 +132,25 @@ describe('mcp call and result codec', () => {
     expect(decodeFrame(encoded)).toEqual(frame);
   });
 
+  it('round-trips a relayed file call carrying its verified launch identity', () => {
+    const frame: RemoteFrame = {
+      type: 'mcp-call', call, tool: 'open', args, sourceId: 'rpty1', fileTool: true,
+    };
+    const encoded = encodeFrame(frame);
+    expect(JSON.parse(encoded)).toMatchObject({ sourceId: 'rpty1', fileTool: true });
+    expect(decodeFrame(encoded)).toEqual(frame);
+  });
+
+  it.each([
+    ['an empty launch identity', { sourceId: '' }],
+    ['a non-string launch identity', { sourceId: 7 }],
+    ['a false file-tool kind', { fileTool: false }],
+    ['a string file-tool kind', { fileTool: 'yes' }],
+  ])('refuses a call carrying %s', (_label, fields) => {
+    expect(decodeFrame(JSON.stringify({ type: 'mcp-call', call, tool: 'open', args, ...fields })))
+      .toEqual({ error: 'Malformed remote frame "mcp-call".' });
+  });
+
   it.each([true, false])('round-trips a result with isError %s and its base64 text intact', (isError) => {
     const frame: RemoteFrame = { type: 'mcp-result', call, text, isError };
     const encoded = encodeFrame(frame);
@@ -949,6 +968,17 @@ describe('frame codec', () => {
     });
   });
 
+  it('round-trips a spawn frame carrying a scoped MCP credential', () => {
+    const encoded = encodeFrame({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true, mcpScope: 'recorded-scope',
+    });
+    expect(decodeFrame(encoded)).toEqual({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true, mcpScope: 'recorded-scope',
+    });
+  });
+
   it('round-trips an explicit mcp: false rather than dropping it', () => {
     const encoded = encodeFrame({
       type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
@@ -1399,8 +1429,15 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 50', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(50);
+  it('is 52', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(52);
+  });
+
+  it('refuses a version 50 handshake', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 50, root: '/srv/proj' })}`;
+    const parsed = parseHandshake(line);
+    expect(parsed).toEqual({ error: expect.stringContaining('version 50') });
+    expect('error' in parsed && parsed.error).toContain(String(REMOTE_PROTOCOL_VERSION));
   });
 
   it('mentions the current version in the source changelog', () => {

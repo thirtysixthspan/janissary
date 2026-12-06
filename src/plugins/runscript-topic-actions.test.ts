@@ -9,6 +9,7 @@ import type { Tab } from '../tab/types.js';
 import { openEditorTab } from '../tab/open-editor-tab.js';
 import type { TabPluginTopicAction } from './api.js';
 import { runscriptTopicAction } from './runscript-topic-actions.js';
+import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 
 const notify = vi.fn();
 vi.mock('../notifications/index.js', () => ({ notify: (...args: unknown[]) => notify(...args) }));
@@ -237,7 +238,7 @@ describe('the runscripts clone action', () => {
 
   it('keeps an oversized duplicate on disk and posts the refusal for the copy', () => {
     const root = projectRoot();
-    const text = 'x'.repeat(2 * 1024 * 1024 + 1);
+    const text = 'x'.repeat(EDITOR_MAX_BYTES + 1);
     writeScripts(root, { deploy: text });
     const { edits, managers } = fixture(root);
 
@@ -246,7 +247,7 @@ describe('the runscripts clone action', () => {
     expect(readFileSync(path.join(scriptsDirectory(root), 'deploy-2.rs'), 'utf8')).toBe(text);
     expect(edits).toEqual([]);
     expect(notify).toHaveBeenCalledWith(
-      managers, 'plugin-note', 'janus', 'edit: deploy-2.rs is 2.0 MB — too large to edit in-app (limit 2.0 MB).',
+      managers, 'plugin-note', 'janus', 'edit: deploy-2.rs is 16 MB — too large to edit in-app (limit 16 MB).',
     );
   });
 });
@@ -374,7 +375,7 @@ describe('the runscripts open action', () => {
 
   it('refuses a runscript over the editor size limit in the feed instead of opening it', () => {
     const root = projectRoot();
-    writeScripts(root, { deploy: 'x'.repeat(2 * 1024 * 1024 + 1) });
+    writeScripts(root, { deploy: 'x'.repeat(EDITOR_MAX_BYTES + 1) });
     const { edits, managers } = fixture(root);
 
     runscriptTopicAction(managers, { topic: 'runscripts', action: 'open', name: 'deploy', origin: 'janus' });
@@ -382,7 +383,7 @@ describe('the runscripts open action', () => {
     expect(edits).toEqual([]);
     expect(notify).toHaveBeenCalledTimes(1);
     expect(notify).toHaveBeenCalledWith(
-      managers, 'plugin-note', 'janus', 'edit: deploy.rs is 2.0 MB — too large to edit in-app (limit 2.0 MB).',
+      managers, 'plugin-note', 'janus', 'edit: deploy.rs is 16 MB — too large to edit in-app (limit 16 MB).',
     );
   });
 });

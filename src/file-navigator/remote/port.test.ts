@@ -89,6 +89,44 @@ describe('RemoteFileSystemPort', () => {
     await editor;
   });
 
+  it('forwards the cached editor identity on the write frame and omits it when absent', async () => {
+    const h = harness();
+    const editor = { authorizedRoot: '/remote/ws', sourceId: 'source-id' };
+    const authorized = h.port.writeFile('/remote/ws', 'notes.txt', Buffer.from('x'), undefined, undefined, editor);
+    await vi.waitFor(() => expect(h.sent.some((frame) => frame.type === 'filesystem-request')).toBe(true));
+    expect(h.sent.findLast((frame) => frame.type === 'filesystem-request')).toMatchObject({
+      operation: 'write-file', args: { path: 'notes.txt', content: Buffer.from('x').toString('base64'), editor },
+    });
+    h.reply({ ok: true });
+    await authorized;
+
+    const plain = h.port.writeFile('/remote/ws', 'notes.txt', Buffer.from('y'));
+    await vi.waitFor(() => expect(h.sent.filter((frame) => frame.type === 'filesystem-request')).toHaveLength(2));
+    const request = h.sent.findLast((frame) => frame.type === 'filesystem-request');
+    expect(request?.type === 'filesystem-request' && Object.hasOwn(request.args, 'editor')).toBe(false);
+    h.reply({ ok: true });
+    await plain;
+  });
+
+  it('settles an in-flight write with the ended reason on close and the closed reason on dispose', async () => {
+    const ended = harness();
+    const onClose = ended.port.writeFile('/remote/ws', 'a.txt', Buffer.from('x'));
+    await vi.waitFor(() => expect(ended.sent.some((frame) => frame.type === 'filesystem-request')).toBe(true));
+    ended.listener()?.onClose?.();
+    await expect(onClose).resolves.toEqual({ ok: false, reason: ENDED_REASON });
+    await expect(ended.port.writeFile('/remote/ws', 'a.txt', Buffer.from('y')))
+      .resolves.toEqual({ ok: false, reason: ENDED_REASON });
+    expect(ended.sent.filter((frame) => frame.type === 'filesystem-request')).toHaveLength(1);
+
+    const disposed = harness();
+    const onDispose = disposed.port.writeFile('/remote/ws', 'a.txt', Buffer.from('x'));
+    await vi.waitFor(() => expect(disposed.sent.some((frame) => frame.type === 'filesystem-request')).toBe(true));
+    disposed.port.dispose();
+    await expect(onDispose).resolves.toEqual({ ok: false, reason: CLOSED_REASON });
+    await expect(disposed.port.writeFile('/remote/ws', 'a.txt', Buffer.from('y')))
+      .resolves.toEqual({ ok: false, reason: CLOSED_REASON });
+  });
+
   it('answers an absolute path under the tool policy locally and sends no frame', async () => {
     const h = harness();
     await expect(h.port.writeFile('/remote/ws', '/remote/ws/a.txt', Buffer.from('x'), undefined, 'tool-text'))

@@ -6,6 +6,7 @@ import { OpenFileManager } from './file-manager.js';
 import type { Managers } from '../managers.js';
 import { TabPluginHost } from '../plugins/host.js';
 import { openerForExtension } from '../openers/index.js';
+import type { OpenContext } from '../openers/types.js';
 import { EDITOR_MAX_BYTES } from '../openers/editor.js';
 
 const osOpen = vi.hoisted(() => ({ didOsOpen: vi.fn<(file: string, application?: string) => boolean>(() => true) }));
@@ -152,6 +153,7 @@ describe('OpenFileManager.edit', () => {
 
     expect(result).toBeUndefined();
     expect(managers.tab.openEditorTab).not.toHaveBeenCalled();
+    expect(managers.tab.registerFile).not.toHaveBeenCalled();
     expect(notes).toHaveLength(1);
   });
 });
@@ -843,5 +845,45 @@ describe('OpenFileManager.edit (synced path)', () => {
         expect(tabs[0].editor?.sync).toBeUndefined();
       }
     });
+  });
+});
+
+describe('OpenFileManager.openResolved', () => {
+  function context() {
+    const notes: string[] = [];
+    const opened: { name: string; path: string; line?: number; newFile?: boolean; url: string }[] = [];
+    const value: OpenContext = {
+      note: (text) => { notes.push(text); },
+      openEditorTab: (view) => { opened.push(view); return 'editor'; },
+      registerFile: (file) => `/open/${file.length}`,
+      openExternally: () => true,
+      runPluginOpener: () => Promise.resolve(),
+    };
+    return { value, notes, opened };
+  }
+
+  const managers = { tab: {}, plugins: { runOpener: vi.fn() } } as unknown as Managers;
+
+  it('refuses a missing literal path before opening anything', () => {
+    const { value, notes, opened } = context();
+
+    const result = new OpenFileManager(managers).openResolved('janus', '/no/such/notes.txt', value, {});
+
+    expect(result).toBeUndefined();
+    expect(notes).toEqual(['open: /no/such/notes.txt: no such file']);
+    expect(opened).toHaveLength(0);
+  });
+
+  it('opens a clean empty editor for a missing edit-only target and forwards its line', () => {
+    const { value, opened } = context();
+
+    const result = new OpenFileManager(managers).openResolved(
+      'janus', '/no/such/notes.txt', value, { editorOnly: true, line: 4 },
+    );
+
+    expect(result).toEqual({ label: 'editor' });
+    expect(opened).toEqual([expect.objectContaining({
+      name: 'notes.txt', path: '/no/such/notes.txt', line: 4, newFile: true,
+    })]);
   });
 });

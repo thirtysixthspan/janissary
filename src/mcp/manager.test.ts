@@ -290,7 +290,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
     }
   });
 
-  it('serves a tools/list call that returns question and memory', async () => {
+  it('serves a tools/list call that returns question, memory, web, open and edit', async () => {
     const managers = fixtureManagers();
     const manager = new McpManager(managers, root);
     await manager.ready;
@@ -311,7 +311,58 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
       const data = body.split('\n').find((line) => line.startsWith('data: '));
       if (!data) throw new Error('expected a JSON-RPC response');
       const payload = JSON.parse(data.slice('data: '.length)) as { result: { tools: { name: string }[] } };
-      expect(payload.result.tools.map((tool) => tool.name)).toEqual(['question', 'memory', 'web']);
+      expect(payload.result.tools.map((tool) => tool.name)).toEqual(['question', 'memory', 'web', 'open', 'edit']);
+    } finally {
+      manager.dispose();
+    }
+  });
+});
+
+describe.skipIf(!canReachLoopback)('McpManager scoped bearer lifecycle', () => {
+  async function toolsStatus(url: string, token: string): Promise<number> {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${token}`,
+        accept: 'application/json, text/event-stream',
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+    });
+    return response.status;
+  }
+
+  it('revokes only the closed harness bearer and leaves other harnesses valid', async () => {
+    const manager = new McpManager(fixtureManagers(), root);
+    await manager.ready;
+    const launch = manager.localLaunch();
+    if (!launch) throw new Error('expected a running server');
+    try {
+      manager.registerScope('build', 'build-scoped');
+      manager.registerScope('review', 'review-scoped');
+      expect(await toolsStatus(launch.url, 'build-scoped')).toBe(200);
+      expect(await toolsStatus(launch.url, 'review-scoped')).toBe(200);
+
+      manager.closeTab('build');
+
+      expect(await toolsStatus(launch.url, 'build-scoped')).toBe(401);
+      expect(await toolsStatus(launch.url, 'review-scoped')).toBe(200);
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('leaves other bearers untouched when a label never had a scope', async () => {
+    const manager = new McpManager(fixtureManagers(), root);
+    await manager.ready;
+    const launch = manager.localLaunch();
+    if (!launch) throw new Error('expected a running server');
+    try {
+      manager.registerScope('review', 'review-scoped');
+      manager.closeTab('unknown');
+
+      expect(await toolsStatus(launch.url, 'review-scoped')).toBe(200);
+      expect(await toolsStatus(launch.url, 'unregistered')).toBe(401);
     } finally {
       manager.dispose();
     }

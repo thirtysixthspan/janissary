@@ -84,6 +84,7 @@ function makeManagers(seed = true): Managers {
     shell: { closeTab: vi.fn() }, schedule: { closeTab: vi.fn() },
     editorWatch: { closeTab: vi.fn() }, fileNavigator: { closeTab: vi.fn() }, acp: { closeTab: vi.fn() },
     browser: { closeTab: vi.fn() }, questions: { closeTab: vi.fn() }, remote: { closeTab: vi.fn() },
+    mcp: { closeTab: vi.fn() },
     database: { closeTab: vi.fn() }, communication: { closeTab: vi.fn() }, command: { closeTab: vi.fn() },
   });
   return managers;

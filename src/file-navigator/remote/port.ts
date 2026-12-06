@@ -38,7 +38,7 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   private requestNumber = 0;
   private requests = new RemotePortRequests();
   private watchers = new RemotePortWatchers();
-  private closed = false;
+  private closeReason: string | undefined;
   private opened: Promise<void>;
   private workspace: Promise<string>;
   private paths: RemotePortPaths;
@@ -55,8 +55,8 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   }
 
   dispose(): void {
-    if (this.closed) return;
-    this.closed = true;
+    if (this.closeReason) return;
+    this.closeReason = CLOSED_REASON;
     void this.closeSession();
     this.channel.detachNavigator(this.session);
     this.requests.failAll(CLOSED_REASON);
@@ -72,7 +72,8 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   }
 
   onClose(): void {
-    this.closed = true;
+    if (this.closeReason) return;
+    this.closeReason = ENDED_REASON;
     this.requests.failAll(ENDED_REASON);
     this.watchers.clear();
   }
@@ -146,9 +147,9 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   }
 
   writeFile(
-    root: string, relPath: string, content: Uint8Array, expectedHash?: string, policy?: FileWritePolicy,
+    root: string, relPath: string, content: Uint8Array, expectedHash?: string, policy?: FileWritePolicy, editor?: { authorizedRoot: string; sourceId: string },
   ): Promise<FileOperationResult> {
-    return remoteWriteFile(this.requester(), this.paths, root, relPath, content, expectedHash, policy);
+    return remoteWriteFile(this.requester(), this.paths, root, relPath, content, expectedHash, policy, editor);
   }
 
   editFile(
@@ -218,9 +219,9 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
     try {
       await this.opened;
     } catch {
-      return unavailableResult(operation, args, CLOSED_REASON);
+      return unavailableResult(operation, args, this.closeReason ?? CLOSED_REASON);
     }
-    if (this.closed) return unavailableResult(operation, args, CLOSED_REASON);
+    if (this.closeReason) return unavailableResult(operation, args, this.closeReason);
     const request = `${this.session}:${++this.requestNumber}`;
     return new Promise<RemoteFilesystemOperationResult<K>>((resolve, reject) => {
       this.requests.add(request, { operation, args, resolve: (value) => {
@@ -232,7 +233,7 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
 
   private async openSession(): Promise<void> {
     await this.workspace;
-    if (this.closed) throw new Error(CLOSED_REASON);
+    if (this.closeReason) throw new Error(this.closeReason);
     this.channel.send({ type: 'filesystem-open', session: this.session });
   }
 

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi } from 'vitest';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { saveFile, LIVE_SHELL_TRANSCRIPT_SAVE_REASON } from './save.js';
 import { TabManager } from '../tab/manager.js';
 import type { Managers } from '../managers.js';
+import type { FileSystemPort } from '../file-navigator/filesystem-port.js';
+import { initRemoteFileCache, materializeRemoteFile, retargetRemoteFileRecord } from '../file-navigator/remote/file-cache.js';
 import { EditorWatchManager } from './watch-manager.js';
 import { contentHash, SAVE_CONFLICT_ERROR } from './save-conflict.js';
 import { tabRuntime } from '../tab/runtime.js';
@@ -465,5 +467,163 @@ describe('saveFile new-file auto-suffix', () => {
     managers.tab.openEditorTab({ name: 'existing.txt', path: file, size: '8 B', url });
     saveFile(managers, url, 'updated');
     expect(readFileSync(file, 'utf8')).toBe('updated');
+  });
+});
+
+describe('saveFile authorized first save', () => {
+  function scratch() {
+    return realpathSync(mkdtempSync(path.join(tmpdir(), 'janus-save-authorized-')));
+  }
+
+  function setupMissing(root: string, requested: string, authorizedRoot = root, sourceId?: string) {
+    const managers = {} as Managers;
+    managers.shellTranscript = notWriting;
+    managers.tab = new TabManager(managers);
+    managers.editorWatch = { watch: () => {}, markSaved: () => {}, refresh: () => {} } as unknown as Managers['editorWatch'];
+    const file = requested;
+    const url = managers.tab.registerFile(file);
+    managers.tab.openEditorTab({
+      name: path.basename(file), path: file, size: 'unknown', url, newFile: true, authorizedRoot,
+      ...(sourceId && { sourceId }),
+    });
+    return { managers, file, url, tab: managers.tab.tabs.find((t) => t.editor)! };
+  }
+
+  it('creates neither the nested folders nor the file until the first explicit save', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/new.txt'));
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(path.join(root, 'nested'))).toBe(false);
+
+    saveFile(managers, url, 'draft', contentHash(''));
+
+    expect(readFileSync(file, 'utf8')).toBe('draft');
+    expect(existsSync(path.join(root, 'nested'))).toBe(true);
+    expect(tab.editor?.newFile).toBe(false);
+  });
+
+  it('creates the nested folders and file on first save when the view carries the launch identity', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/new.txt'), root, 'build');
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(path.join(root, 'nested'))).toBe(false);
+
+    saveFile(managers, url, 'draft', contentHash(''));
+
+    expect(readFileSync(file, 'utf8')).toBe('draft');
+    expect(existsSync(path.join(root, 'nested'))).toBe(true);
+    expect(tab.editor?.newFile).toBe(false);
+    expect(tab.editor?.authorizedRoot).toBe(root);
+    expect(tab.editor?.sourceId).toBe('build');
+  });
+
+  it('raises the create conflict for a rival file without writing it when the view carries the launch identity', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/conflict.txt'), root, 'build');
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'external bytes');
+    tab.editorDraft = { content: 'unsaved draft', updatedAt: Date.now() };
+
+    expect(() => saveFile(managers, url, 'unsaved draft', contentHash(''))).toThrow(SAVE_CONFLICT_ERROR);
+
+    expect(readFileSync(file, 'utf8')).toBe('external bytes');
+    expect(tab.editorDraft?.content).toBe('unsaved draft');
+    expect(tab.editor?.newFile).toBe(true);
+  });
+
+  it('refuses a rival create without touching its bytes or the unsaved draft', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/conflict.txt'));
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'external bytes');
+    tab.editorDraft = { content: 'unsaved draft', updatedAt: Date.now() };
+
+    expect(() => saveFile(managers, url, 'unsaved draft', contentHash(''))).toThrow(SAVE_CONFLICT_ERROR);
+
+    expect(readFileSync(file, 'utf8')).toBe('external bytes');
+    expect(tab.editorDraft?.content).toBe('unsaved draft');
+    expect(tab.editor?.newFile).toBe(true);
+  });
+
+  it('lets the overwrite retry replace the rival file without the create-if-absent check', () => {
+    const root = scratch();
+    const { managers, file, url, tab } = setupMissing(root, path.join(root, 'nested/conflict.txt'));
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, 'external bytes');
+    expect(() => saveFile(managers, url, 'my draft', contentHash(''))).toThrow(SAVE_CONFLICT_ERROR);
+
+    saveFile(managers, url, 'my draft');
+
+    expect(readFileSync(file, 'utf8')).toBe('my draft');
+    expect(tab.editorDraft).toBeUndefined();
+    expect(tab.editor?.newFile).toBe(false);
+  });
+
+  it('refuses a protected target before any folder is created', () => {
+    const root = scratch();
+    const { managers, file, url } = setupMissing(root, path.join(root, '.janissary/roles.json'));
+
+    expect(() => saveFile(managers, url, 'x', contentHash(''))).toThrow('Protected file');
+    expect(existsSync(file)).toBe(false);
+    expect(existsSync(path.join(root, '.janissary'))).toBe(false);
+  });
+
+  it('refuses a target outside the authorized root before any folder is created', () => {
+    const { managers, file, url } = setupMissing(scratch(), path.join(scratch(), 'escape.txt'));
+
+    expect(() => saveFile(managers, url, 'x', contentHash(''))).toThrow('Outside the workspace');
+    expect(existsSync(file)).toBe(false);
+  });
+});
+
+describe('saveFile remote editor write-back', () => {
+  function setupRemote(writeFile: FileSystemPort['writeFile'], editor?: { authorizedRoot: string; sourceId: string }) {
+    initRemoteFileCache(mkdtempSync(path.join(tmpdir(), 'janus-save-remote-')));
+    const filesystem = { writeFile } as FileSystemPort;
+    const file = materializeRemoteFile(
+      { destination: 'devbox', workspaceRoot: '/remote/ws', workspaceLabel: 'claude' },
+      'src/notes.txt', Buffer.from('remote'),
+      { filesystem, root: '/remote/ws', relPath: 'src/notes.txt', label: 'files', ...editor },
+    );
+    const managers = {} as Managers;
+    managers.shellTranscript = notWriting;
+    managers.tab = new TabManager(managers);
+    managers.editorWatch = { watch: () => {}, markSaved: () => {}, refresh: () => {} } as unknown as Managers['editorWatch'];
+    const url = managers.tab.registerFile(file);
+    managers.tab.openEditorTab({ name: 'notes.txt', path: file, size: '6 B', url });
+    return { managers, file, url, tab: managers.tab.tabs.find((t) => t.editor)! };
+  }
+
+  it('writes to the record root and relPath with the cached authorization, finishing only on success', async () => {
+    const writeFile = vi.fn().mockResolvedValue({ ok: true });
+    const editor = { authorizedRoot: '/remote/ws', sourceId: 'source-id' };
+    const { managers, file, url, tab } = setupRemote(writeFile, editor);
+    tab.editorDraft = { content: 'changed', updatedAt: Date.now() };
+
+    await saveFile(managers, url, 'changed');
+
+    expect(writeFile).toHaveBeenCalledWith(
+      '/remote/ws', 'src/notes.txt', Buffer.from('changed'), undefined, undefined, editor,
+    );
+    expect(readFileSync(file, 'utf8')).toBe('changed');
+    expect(tab.editorDraft).toBeUndefined();
+  });
+
+  it('applies the same authorization after the cached path is renamed', async () => {
+    const writeFile = vi.fn().mockResolvedValue({ ok: true });
+    const editor = { authorizedRoot: '/remote/ws', sourceId: 'source-id' };
+    const { managers, file } = setupRemote(writeFile, editor);
+    const renamed = path.join(path.dirname(file), 'renamed.txt');
+    writeFileSync(renamed, 'remote');
+    retargetRemoteFileRecord(file, renamed);
+    managers.tab.retargetEditorTab(file, renamed);
+    const tab = managers.tab.tabs.find((t) => t.editor)!;
+
+    await saveFile(managers, tab.editor!.url, 'changed');
+
+    expect(writeFile).toHaveBeenCalledWith(
+      '/remote/ws', 'src/renamed.txt', Buffer.from('changed'), undefined, undefined, editor,
+    );
+    expect(readFileSync(renamed, 'utf8')).toBe('changed');
   });
 });

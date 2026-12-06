@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, truncateSync, writeFileSync } from 'node:fs';
 import type * as fileSystemPromises from 'node:fs/promises';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -89,6 +89,21 @@ describe('RemoteFileNavigators', () => {
     await request('move', { from: 'src/b.txt', to: '' });
     await request('delete', { path: 'b.txt' });
     expect(statSync(path.join(root, 'src', 'untitled')).isDirectory()).toBe(true);
+  });
+
+  // The source reports the exact byte count the near side compares with the editor ceiling, so an
+  // oversized open can be refused before a `read-file` crosses the channel.
+  it('stats a file one byte over the editor ceiling without reading its body', async () => {
+    const oversized = 16 * 1024 * 1024 + 1;
+    const target = path.join(root, 'oversized.txt');
+    writeFileSync(target, '');
+    truncateSync(target, oversized);
+    vi.mocked(readFile).mockClear();
+
+    expect(await request('stat', { paths: ['oversized.txt'] })).toMatchObject({
+      result: { 'oversized.txt': { size: oversized } },
+    });
+    expect(readFile).not.toHaveBeenCalled();
   });
 
   it('checks a remote file precondition and leaves a stale write untouched', async () => {

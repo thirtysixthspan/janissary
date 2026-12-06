@@ -8,7 +8,7 @@ When the server is running, the block has four lines:
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
-tools: question, memory, web
+tools: question, memory, web, open, edit
 ```
 
 When the server is not running, only two lines appear:
@@ -18,9 +18,9 @@ status: not running
 reason: <reason>
 ```
 
-The `question` tool puts a question to you in a tab, the `memory` tool lets agents in one harness session search and record shared notes, and the `web` tool searches the public web or fetches a public page. The server also sends the harness instructions that explain them.
+The `question` tool puts a question to you in a tab, the `memory` tool lets agents in one harness session search and record shared notes, and the `web` tool searches the public web or fetches a public page. The `open` and `edit` tools show a text file from the calling harness in a local editor tab, with `edit` also accepting a line number; edits save back to that harness. They answer only to that harness's own scoped bearer. The server also sends the harness startup instructions, which name all five tools: ask with `question` using its own tab label, record reusable findings with the files in `refs`, and show a file with `open` or `edit` using a literal `path` and an optional 1-based `line` for `edit`.
 
-The server listens only on `127.0.0.1` at `/mcp`, over plain HTTP with no TLS certificate. Requests need its bearer token, which this command never prints. Requests with a missing or wrong token, a rejected `Origin`, or a POST body that isn't JSON are refused; other paths return `404 Not Found`.
+The server listens only on `127.0.0.1` at `/mcp`, over plain HTTP with no TLS certificate. Requests need a bearer token — the server-wide token for the existing tools or a harness's own scoped token — which this command never prints. Requests with a missing or wrong token, a rejected `Origin`, or a POST body that isn't JSON are refused; other paths return `404 Not Found`.
 
 The port and token are saved in `.janissary/mcp.json` with mode `0600`. A hand-edited `mcpPort` setting overrides the saved port. If the port is taken or the saved file is broken, Janissary keeps running and prints the reason here and in one notification. Delete `.janissary/mcp.json` and restart to replace a broken file. See [MCP server](/user-documentation/advanced-agents/mcp-server) for the tool, harness launch, and remote behavior.
 

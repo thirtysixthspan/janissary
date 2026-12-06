@@ -3,8 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { guard, type NodeHandler } from './guard.js';
 
 type FakeResponse = { status: number; body: string };
+type FakeRequest = IncomingMessage & { auth?: { sourceId: string } };
 
-function request(headers: Record<string, string>, method = 'POST'): IncomingMessage {
+function request(headers: Record<string, string>, method = 'POST'): FakeRequest {
   return { method, headers: { host: '127.0.0.1:1234', ...headers } } as never;
 }
 
@@ -65,5 +66,80 @@ describe('guard', () => {
 
     expect(handler).toHaveBeenCalledOnce();
     expect(fake.status).toBe(0);
+  });
+
+  it('accepts a scoped bearer and stamps its launch identity on the request', async () => {
+    const handler = vi.fn(async () => {});
+    const { fake, res } = response();
+    const req = request({ authorization: 'Bearer scoped-1', 'content-type': 'application/json' });
+    const scoped = new Map([['build', { token: 'scoped-1', sourceId: 'build' }]]);
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+
+    expect(handler).toHaveBeenCalledOnce();
+    expect(fake.status).toBe(0);
+    expect(req.auth).toMatchObject({ sourceId: 'build' });
+  });
+
+  it('leaves a shared-bearer request without a launch identity', async () => {
+    const handler = vi.fn(async () => {});
+    const { res } = response();
+    const req = request(authorized);
+    const scoped = new Map([['build', { token: 'scoped-1', sourceId: 'build' }]]);
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+
+    expect(handler).toHaveBeenCalledOnce();
+    expect(req.auth).toBeUndefined();
+  });
+
+  it('refuses an unknown scoped bearer before dispatch', async () => {
+    const handler = vi.fn(async () => {});
+    const { fake, res } = response();
+    const req = request({ authorization: 'Bearer wrong', 'content-type': 'application/json' });
+    const scoped = new Map([['build', { token: 'scoped-1', sourceId: 'build' }]]);
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+
+    expect(fake.status).toBe(401);
+    expect(fake.body).toBe('Unauthorized');
+    expect(handler).not.toHaveBeenCalled();
+    expect(req.auth).toBeUndefined();
+  });
+
+  it('refuses a revoked scoped bearer before dispatch', async () => {
+    const handler = vi.fn(async () => {});
+    const { res } = response();
+    const req = request({ authorization: 'Bearer scoped-1', 'content-type': 'application/json' });
+    const scoped = new Map([['build', { token: 'scoped-1', sourceId: 'build' }]]);
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+    expect(handler).toHaveBeenCalledOnce();
+
+    scoped.delete('build');
+    const revoked = response();
+    await guard(handler as NodeHandler, 'secret', scoped)(req, revoked.res);
+
+    expect(revoked.fake.status).toBe(401);
+    expect(revoked.fake.body).toBe('Unauthorized');
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it('accepts a remote launch bearer until its spawn is released', async () => {
+    const handler = vi.fn(async () => {});
+    const req = request({ authorization: 'Bearer remote-scope', 'content-type': 'application/json' });
+    const scoped = new Map([['r1', { token: 'remote-scope', sourceId: 'r1' }]]);
+    const { res } = response();
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+    expect(req.auth).toMatchObject({ sourceId: 'r1' });
+
+    scoped.delete('r1');
+    const revoked = response();
+    await guard(handler as NodeHandler, 'secret', scoped)(req, revoked.res);
+
+    expect(revoked.fake.status).toBe(401);
+    expect(revoked.fake.body).toBe('Unauthorized');
+    expect(handler).toHaveBeenCalledOnce();
   });
 });

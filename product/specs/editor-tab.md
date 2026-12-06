@@ -24,7 +24,7 @@ where it was.
 
 Unlike a shell tab, an editor tab has no shell, agent session, browser, transcript, or command
 history, and no persisted agent state. It is a live, in-memory view — like markdown tabs and image
-tabs, it is not saved and is not restored.
+tabs, it is not saved and is not restored. When the target already exists it must be a regular file within the editor's 16 MiB ceiling, quoted in refusals as `limit 16 MB`, and its bytes must decode as strict UTF-8 with no NUL bytes; an empty file and an extensionless file both count as text, while binary content is refused.
 
 The file-content reference used by an editor is valid only while that editor owns the current file.
 Opening an already-open file does not leave an additional reference behind, changing the editor's
@@ -152,6 +152,15 @@ header. The file is not written to disk until the user explicitly saves (Ctrl+S 
 first save, the file is created at the given path and the size display updates to reflect the new
 on-disk size. Subsequent saves overwrite the file as usual.
 
+An editor opened on an authorized target that is missing on its source host creates the target and
+any missing parent folders under that root in one exclusive create on its first save. If another
+process creates the file first, nothing is written: the external file and the unsaved draft both
+stay as they are and the usual overwrite prompt appears. Confirming overwrite applies the draft to
+that file; Cancel or Escape leaves the buffer dirty and focused. A save refused by the workspace's
+containment, secret, or protected-path rules creates no folder. If that first-save write fails for
+any other reason, the partial file is removed so no truncated file is left to be read as a complete
+save, and the write error is reported to the editor.
+
 Because there is nothing on disk to read, a new file's editor opens its empty buffer without
 reading anything at all — it never reports a failure to load the file it is about to create. The
 buffer is editable and focused from the moment the tab opens, and starts clean: the save indicator
@@ -182,6 +191,18 @@ destination already exists; choose another name.`, and this applies to a not-yet
 tab too, since its first save would otherwise write over the existing file. A case-only change of
 the file's own name is not a clash. Either refusal is posted as a file-operation notification, and
 the tab label, the file name, the path, and the file on disk all stay as they were.
+
+The containment check for a rename uses a local boundary, never the authorization root an editor
+carries for saving on a remote host. An editor opened through an MCP file tool carries its own local
+boundary that already exists: a local file uses the harness root or launch directory, and a remote
+file uses the directory holding its cached copy. A remote editor whose authorization root does not
+exist on this machine renames by the same local rules as any other editor, keeps that authorization
+for later saves, and reports the rename to the remote host; it is not refused or failed merely because
+the source-host root is absent locally. Renaming a not-yet-saved nested file updates its pending name
+without an error even though its own parent folder does not exist yet. When no local boundary is
+available, the containment check is skipped but path separators, dot names and names reserved by the
+workspace's protected-path rule stay refused. A target that resolves outside the editor's local folder
+is still refused as outside the workspace.
 
 A new-file tab starts its own rename session the moment it opens: the file's name — `untitled.md`,
 or the next free name on a collision — is highlighted with keyboard focus directly in the metadata
@@ -264,11 +285,18 @@ An editor save that receives no reply within its deadline reports `request timed
 
 Saving a file opened from a remote navigator uses the same guarantee on the remote host: its
 existing bytes and permission bits remain in place if the replacement fails, and the local cache,
-draft, and saved indicator advance only after the remote write succeeds.
+draft, and saved indicator advance only after the remote write succeeds. The editor and its draft
+stay visible when that navigator's harness closes, but every later save through the released port is
+refused with `The remote connection ended.` and leaves the cached copy untouched.
 
 Renaming such an editor's file, including naming a new file just created from a remote navigator,
-renames the file on the remote host too, and later saves write to the renamed remote file. If the
-remote refuses the rename, a notification reports it.
+renames the file on the remote host too. The cached record follows to the editor's new local name as
+soon as the local rename happens, so the renamed editor stays saveable; its remote name advances only
+after the host confirms. A save made while that confirmation is outstanding waits for it and then
+writes to the name the host settled on. A refusal, conflict or failure leaves the remote file and its
+remote name unchanged, so every later save of that editor still writes to the original remote file
+and a notification reports the problem. Renaming a target that is not yet on disk only changes its
+pending name and sends no remote rename.
 
 ### Live draft sync
 

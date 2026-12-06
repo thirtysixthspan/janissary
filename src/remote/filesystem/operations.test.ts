@@ -67,6 +67,7 @@ const PATH_CASES: PathCase[] = [
   ['web-fetch', { url: 'https://example.com/page', format: 'markdown', timeoutSeconds: 30, maxChars: 10_000, offset: 0, provider: 'auto' }, []],
   ['write-file', { path: 'a.txt', content: '', expectedHash: 'baseline' }, ['a.txt']],
   ['write-file', { path: 'a.txt', content: '', policy: 'tool-text' }, ['a.txt']],
+  ['write-file', { path: 'a.txt', content: '', editor: { authorizedRoot: '/source/ws', sourceId: 'source-id' } }, ['a.txt']],
   ['edit-file', { path: 'a.txt', oldString: 'b2xk', newString: '', replaceAll: false }, ['a.txt']],
   ['apply-patch', { patchText: Buffer.from('*** Add File: a.md\n+hi\n*** End Patch').toString('base64') }, []],
   ['move', { from: 'a.txt', to: 'dest' }, ['a.txt', 'dest']],
@@ -184,6 +185,9 @@ const INVALID_CASES: [RemoteFilesystemOperation, Record<string, unknown>][] = [
   ['write-file', { path: 'a.txt', content: '', policy: 'other' }],
   ['write-file', { path: 'a.txt', content: '', policy: 7 }],
   ['write-file', { path: 'a.txt', content: '', policy: null }],
+  ['write-file', { path: 'a.txt', content: '', editor: 7 }],
+  ['write-file', { path: 'a.txt', content: '', editor: { authorizedRoot: '/source/ws' } }],
+  ['write-file', { path: 'a.txt', content: '', editor: { authorizedRoot: '/source/ws', sourceId: 7 } }],
   ['edit-file', { path: 'a.txt', newString: '', replaceAll: false }],
   ['edit-file', { path: 'a.txt', oldString: 'b2xk', newString: '' }],
   ['edit-file', { path: 'a.txt', oldString: 'b2xk', newString: '', replaceAll: 'true' }],
@@ -349,6 +353,17 @@ describe('FILESYSTEM_OPERATIONS', () => {
       .toBe(false);
     expect(operationDescriptor('write-file').decode({ path: 'a.txt', content: '', expectedHash: 'baseline' }))
       .toEqual({ path: 'a.txt', content: '', expectedHash: 'baseline' });
+  });
+
+  it('omits an absent editor identity and decodes a present one to exactly its two keys', () => {
+    const writeFile = operationDescriptor('write-file');
+    const args = { path: 'a.txt', content: '', editor: { authorizedRoot: '/source/ws', sourceId: 'source-id' } };
+
+    expect(Object.hasOwn(writeFile.decode({ path: 'a.txt', content: '' }), 'editor')).toBe(false);
+    expect(writeFile.decode(args)).toEqual(args);
+    expect(writeFile.decode({ ...args, editor: { ...args.editor, extra: 'drop' } })).toEqual(args);
+    expect(() => writeFile.decode({ path: 'a.txt', content: '', editor: { authorizedRoot: '/source/ws' } }))
+      .toThrow('Invalid remote filesystem operation arguments.');
   });
 
   it('accepts read-lines bounds and decodes only the integers it was sent', () => {

@@ -28,6 +28,9 @@ export interface SpawnTabOptions {
   // The `--no-mcp` opt-out from the parser. On an attach that adopts a recorded process
   // (`resumePtyId` set), it is instead the far harness's recorded MCP launch, taken as is.
   mcp?: boolean;
+  // The scoped credential recorded for this harness on a remote launch. On an adopt it is
+  // registered again instead of a new value being minted, so the harness's own value keeps working.
+  mcpScope?: string;
   // The `--no-memory` opt-out from the parser. On an attach that adopts a recorded process
   // (`resumePtyId` set), it is instead the far harness's recorded memory flag, taken as is.
   memory?: boolean;

@@ -65,7 +65,14 @@ The dispatcher resolves the opener and surfaces these errors; the opener owns ev
 An inline view or editor fetches a file through its authenticated registered reference. If that file
 is deleted or becomes unreadable after the tab opens, the reference answers with an HTTP error
 rather than a successful empty document, so the consuming view can report a load failure without
-mistaking missing bytes for real content.
+mistaking missing bytes for real content. Every reference belonging to the plain-text editor is
+checked against the editor's text policy again when it is served, whatever content type it is served
+as — JSON, XML and Markdown included — and whichever route opened that editor, not just the extensions
+the editor declares for `open`. A target that has since become invalid text or outgrown the editor's
+size limit is refused with an HTTP error instead of being streamed as a document, while a target
+that has disappeared answers not found. The size decision is made before the body is read, so an
+oversized reference is refused without stalling the server or the other tabs it serves. The editor's ceiling is 16 MiB, quoted in refusals as `limit 16 MB`; its text rule accepts bytes that decode as strict UTF-8 with no NUL bytes, so an empty file and an extensionless file both qualify while binary content does not. References
+to binary types such as video and images keep their byte-range serving.
 
 A request the server cannot make sense of — a path that is not a valid URL, or a reference with a
 broken percent escape — is answered `400 bad request`, and any other failure while answering one is

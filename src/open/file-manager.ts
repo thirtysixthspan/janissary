@@ -21,6 +21,7 @@ import { currentBranchSync } from '../git/status.js';
 import { refreshSyncedTabs } from '../editor/refresh-synced.js';
 
 export type EditResult = { label: string };
+export type OpenDispatch = EditResult | Promise<void> | undefined;
 
 export class OpenFileManager {
   constructor(private managers: Managers) {}
@@ -75,6 +76,54 @@ export class OpenFileManager {
     this.openTextFile(file, label, this.buildContext(`edit ${file}`, label));
   }
 
+  // The one dispatch for an already-resolved literal path. The command bar reaches it after
+  // parseOpen and expandGlob; the MCP file tools pass a resolved target, so neither route parses a
+  // URL or expands a glob here. Missing-file refusal, opener selection and editor opening all live
+  // here so the two callers cannot disagree about what a path means.
+  openResolved(
+    label: string, file: string, context: OpenContext,
+    options: {
+      external?: boolean; requireOpener?: string; line?: number;
+      editorOnly?: boolean; refuseMissing?: boolean;
+    },
+  ): OpenDispatch {
+    const editorOnly = options.editorOnly === true;
+    if ((options.refuseMissing ?? !editorOnly) && !existsSync(file)) {
+      context.note(`open: ${file}: no such file`);
+      return undefined;
+    }
+    if (!editorOnly) {
+      const dispatched = this.dispatchOpener(label, file, context, options);
+      if (dispatched !== 'editor') return dispatched;
+    }
+    const editorLabel = openInEditor(file, context, options.line);
+    return editorLabel === undefined ? undefined : { label: editorLabel };
+  }
+
+  // 'editor' means the target belongs to the plain-text editor, which the caller opens so the same
+  // entry also serves `edit`. Anything else is a completed presentation or a refusal.
+  private dispatchOpener(
+    label: string, file: string, context: OpenContext,
+    options: { external?: boolean; requireOpener?: string },
+  ): OpenDispatch | 'editor' {
+    const opener = openerForExtension(path.extname(file));
+    if (!opener) {
+      if (options.external === true && options.requireOpener === undefined) {
+        openInDefaultViewer(file, context);
+        return undefined;
+      }
+      notify(this.managers, 'open-unsupported', label, `No opener for "${path.extname(file) || '(none)'}" files.`);
+      return undefined;
+    }
+    if (options.requireOpener !== undefined && opener.name !== options.requireOpener) {
+      context.note(pinnedOpenerRefusal(options.requireOpener, file));
+      return undefined;
+    }
+    if (options.external === true) return opener.external(file, context) ?? undefined;
+    if (opener.name !== 'editor') return opener.inline(file, context) ?? undefined;
+    return 'editor';
+  }
+
   private editResolved(
     command: string, target: string, label: string, line?: number, runId?: string,
     registerTab?: (label: string) => void,
@@ -88,8 +137,8 @@ export class OpenFileManager {
 
   private openTextFile(file: string, label: string, context: OpenContext, line?: number): EditResult | undefined {
     if (this.isSyncPath(file, label)) return this.openSynced(file, context, line);
-    const editorLabel = openInEditor(file, context, line);
-    return editorLabel === undefined ? undefined : { label: editorLabel };
+    const opened = this.openResolved(label, file, context, { editorOnly: true, line });
+    return opened !== undefined && !(opened instanceof Promise) ? opened : undefined;
   }
 
   private async openPluginEdit(pluginId: string, file: string, context: OpenContext): Promise<undefined> {
@@ -130,23 +179,11 @@ export class OpenFileManager {
   ): void | Promise<void> {
     if (!existsSync(file)) { context.note(`open: ${file}: no such file`); return; }
     const opener = openerForExtension(path.extname(file));
-    // The external presentation does not need an opener: every one of them ends at the same OS
-    // handoff, and the operating system already knows which application claims a `.pdf`. A pinned
-    // command is the exception — it is a route into one opener, so a file that opener does not claim
-    // is refused below rather than quietly launched.
-    if (!opener) {
-      if (external && requireOpener === undefined) { openInDefaultViewer(file, context); return; }
-      // The one dispatcher error a file navigator activation can produce, and that tab renders rows
-      // rather than a transcript — so it goes to the notifications feed instead of the tab's log.
-      notify(this.managers, 'open-unsupported', label, `No opener for "${path.extname(file) || '(none)'}" files.`);
-      return;
-    }
-    if (requireOpener !== undefined && opener.name !== requireOpener) {
-      context.note(pinnedOpenerRefusal(requireOpener, file));
-      return;
-    }
-    if (!external && opener.name === 'editor' && this.isSyncPath(file, label)) { this.openSynced(file, context); return; }
-    return external ? opener.external(file, context) : opener.inline(file, context);
+    // A synced editor is the one path the shared dispatch does not own: its placeholder opens before
+    // the workspace exists, so it stays here beside the command-bar resolution.
+    if (!external && opener?.name === 'editor' && this.isSyncPath(file, label)) { this.openSynced(file, context); return; }
+    const opened = this.openResolved(label, file, context, { external, requireOpener });
+    return opened instanceof Promise ? opened : undefined;
   }
 
   // Whether `file` is a candidate for GitHub syncing at all — the sole gate for the entire feature

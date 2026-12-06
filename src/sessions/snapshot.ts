@@ -78,7 +78,7 @@ function processOf(
   managers: Managers,
   state: {
     id: string; mode: 'pty' | 'pipe'; harness?: string; agentName?: string; autoApprove?: boolean;
-    autoResume?: boolean; mcp?: boolean; memory?: boolean; shell?: { nonce: string }; offline?: boolean; cwd?: string;
+    autoResume?: boolean; mcp?: boolean; mcpScope?: string; memory?: boolean; shell?: { nonce: string }; offline?: boolean; cwd?: string;
   },
   launchLabel: string,
 ): RemoteSessionProcess | undefined {
@@ -88,6 +88,7 @@ function processOf(
       ...(state.autoApprove !== undefined && { autoApprove: state.autoApprove }),
       ...(state.autoResume !== undefined && { autoResume: state.autoResume }),
       ...(state.mcp !== undefined && { mcp: state.mcp }),
+      ...(state.mcpScope !== undefined && { mcpScope: state.mcpScope }),
       ...(state.memory !== undefined && { memory: state.memory }),
       ...(state.offline !== undefined && { offline: state.offline }),
     };

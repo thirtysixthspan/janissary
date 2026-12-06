@@ -6,6 +6,7 @@ import { reportBrowserGone } from './browser-gone.js';
 import { reportBrowserStarted } from './browser-started.js';
 import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
 import { notify } from '../notifications/index.js';
+import { makeToken } from '../security.js';
 import { harnessRuntime } from './observers.js';
 import type { SpawnTabOptions } from './spawn-options.js';
 import type { HarnessView } from '../tab/types.js';
@@ -24,20 +25,27 @@ export function memoryOn(mcpEnabled: boolean, memory: boolean | undefined): bool
   return mcpEnabled && memory !== false;
 }
 
-// The MCP and memory decisions, made once per spawn. An attach adopting a recorded process reports
-// how that process was launched; the far side already holds its endpoint and store, so the local
-// server's current state has no say in it and no id is minted. A fresh local launch mints its id
-// here, before any workspace clone can defer the PTY spawn, onto a copy of the manager's own launch
-// value so no later spawn sees it. A fresh remote launch records the same decision for the tab and
-// the spawn frame but mints nothing: the far side owns its store.
+// The MCP, memory and scoped-bearer decisions, made once per spawn. An attach adopting a recorded
+// process reports how that process was launched; the far side already holds its endpoint and store,
+// so the local server's current state has no say in it and no id is minted — the recorded scoped
+// value is carried instead. Every other launch mints its credential here, before any workspace
+// clone can defer the PTY spawn, onto a copy of the manager's own launch value so no later spawn
+// sees it. A remote launch ships that value in its spawn frame; the far side registers it rather
+// than minting a second one.
 function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined): McpDecision {
   if (options.resumePtyId !== undefined) {
-    return { enabled: options.mcp === true, launch, memory: options.memory === true };
+    const adopted = options.mcpScope === undefined || launch === undefined
+      ? launch
+      : { ...launch, scope: options.mcpScope };
+    return { enabled: options.mcp === true, launch: adopted, memory: options.memory === true };
   }
   const enabled = options.mcp !== false && !options.offline && launch !== undefined;
   const memory = memoryOn(enabled, options.memory);
-  const mint = memory && options.remote === undefined && launch !== undefined;
-  return { enabled, memory, launch: mint ? { ...launch, memory: randomUUID() } : launch };
+  if (!enabled || launch === undefined) return { enabled, memory, launch };
+  const scoped: McpLaunch = { ...launch };
+  if (memory && options.remote === undefined) scoped.memory = randomUUID();
+  scoped.scope = makeToken();
+  return { enabled, memory, launch: scoped };
 }
 
 // Creating the harness tab and giving it a PTY: the half of a launch that touches the tab, PTY and
@@ -134,6 +142,7 @@ export class HarnessTabSpawn {
         ? this.managers.pty.registerRemotePty(label, channel, {
           program, command, harness: name, offline, browser, autoApprove, autoResume, mcp: mcp.enabled,
           ...(mcp.memory && { memory: true }),
+          ...(mcp.launch?.scope !== undefined && { mcpScope: mcp.launch.scope }),
         }, options.resumePtyId)
         : this.managers.pty.spawn(label, program, command, cwd, workspaceDir, offline, spawnEnv.env, { harness: true });
        this.managers.terminalRuntime.install(
@@ -146,6 +155,7 @@ export class HarnessTabSpawn {
       spawnEnv.handle?.close();
       throw error;
     }
+    if (mcp.launch?.scope !== undefined) this.managers.mcp?.registerScope(label, mcp.launch.scope);
     if (remote) this.managers.tab.setCwd(label, cwd);
     const notice = remote ? remoteNotice : (workspaceDir ? sandboxNotice() : undefined);
     if (notice) this.managers.tab.append(label, { input: '', output: notice });

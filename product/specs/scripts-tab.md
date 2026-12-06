@@ -53,7 +53,7 @@ The + button creates an empty runscript and opens it in an editor tab. It asks f
 
 ### Clone
 
-Duplicate copies the runscript under the next free name. The copy is `<name>-2`, stored as `<name>-2.rs`. If that is taken, the copy is `<name>-3`, and so on. The copy holds the source file's exact text, comments and blank lines included, and it opens in an editor tab unless the copy is above the editor's two-megabyte limit, in which case the copy is still created on disk, nothing opens, and the notifications feed shows the size refusal (see the oversized row of Failure text). The copy is written with an exclusive create, so a file that appears between choosing the name and writing it is never overwritten. A symlinked or non-regular source is refused.
+Duplicate copies the runscript under the next free name. The copy is `<name>-2`, stored as `<name>-2.rs`. If that is taken, the copy is `<name>-3`, and so on. The copy holds the source file's exact text, comments and blank lines included, and it opens in an editor tab unless the copy is above the editor's sixteen-megabyte limit, in which case the copy is still created on disk, nothing opens, and the notifications feed shows the size refusal (see the oversized row of Failure text). The copy is written with an exclusive create, so a file that appears between choosing the name and writing it is never overwritten. A symlinked or non-regular source is refused.
 
 ### Delete
 
@@ -77,7 +77,7 @@ On success nothing appears. No feed line is written, and the system shell is not
 
 ### Open
 
-Double-click or Enter sends `open`. The runscript opens in an editor tab, as `edit <name>` opens it, unless the file is above the editor's two-megabyte limit, in which case nothing opens and the notifications feed shows the size refusal (see the oversized row of Failure text). An editor tab that already holds the same file is focused instead of a second one being opened. A missing runscript, or one that cannot be read, reports its failure line (see Failure text).
+Double-click or Enter sends `open`. The runscript opens in an editor tab, as `edit <name>` opens it, unless the file is above the editor's sixteen-megabyte limit, in which case nothing opens and the notifications feed shows the size refusal (see the oversized row of Failure text). An editor tab that already holds the same file is focused instead of a second one being opened. A missing runscript, or one that cannot be read, reports its failure line (see Failure text).
 
 ### Failure text
 
@@ -90,7 +90,7 @@ Each failure line goes to the notifications feed, not to the tab. In the table, 
 | `Could not run runscript "<name>".` | Running throws, for a reason other than a missing or unreadable file. | Run |
 | `Could not delete runscript "<name>".` | The file is a symlink or non-regular file, or it cannot be read or removed. Also when `.janissary` or `.janissary/scripts` is a symlink or not a directory, whether or not the file exists. | Delete |
 | `Could not clone runscript "<name>".` | The source is refused, or the copy cannot be created. | Duplicate |
-| `edit: <name>.rs is <size> — too large to edit in-app (limit <size>).` | The runscript file is larger than the editor's two-megabyte limit. For Duplicate, `<name>` is the copy's name. | Open, Duplicate |
+| `edit: <name>.rs is <size> — too large to edit in-app (limit <size>).` | The runscript file is larger than the editor's sixteen-megabyte limit. For Duplicate, `<name>` is the copy's name. | Open, Duplicate |
 | `Could not create runscript "<name>".` | The runscripts directory cannot be used, or the new file cannot be created. The name is `untitled` when the failure comes before the name is picked, and the picked name after. | + (`New script`) |
 | `Could not use the runscripts directory.` | `.janissary` or `.janissary/scripts` is a symlink or not a directory. | `scripts` command |
 
