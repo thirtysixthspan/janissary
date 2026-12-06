@@ -115,6 +115,8 @@ By default `janus` opens the app in a frameless Chrome window with no tabs or ad
 
 If none of those browsers is installed, or the window can't be started, Janissary opens the URL in your default browser instead. It works the same way there, except that some sites that refuse to be embedded may not render in [page tabs](/user-documentation/tab-types/web-pages).
 
+You do not sit on `Connecting…` while the session is up just because the first state arrived before the window was ready to show it. The window keeps the most recent state it received and shows your session as soon as it can display it.
+
 `--no-open` opens nothing and prints the server's URL on its own line instead. The same URL is on the `__JANUS_URL__` line of `.janissary/logs/server/latest.log`, a link to the current run's log. The launcher repoints that link only after the server reports its URL, and the change is atomic, so the name always resolves to a log. Open it in any browser, and stop the server with `janus stop`.
 
 ## Stopping the app
