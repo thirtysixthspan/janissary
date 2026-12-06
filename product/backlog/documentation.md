@@ -4,8 +4,6 @@
 
 ## development
 
-* sidebars (5/10) — Of 41 facts, 34 are correct, 5 missing in explicit form, and 2 wrong rows: `help/commands.md` rows for `monitors left` and `monitors right` claim sidebar docking with no implementation in `src/commands/monitor.ts`, which matches only bare `monitors`, and generic bundled-plugin wording in `documentation/user-documentation/getting-started/tabs.md` and `help/tab.md` omits the hosts exception enforced in `src/tab/dock.ts`. Missing include fixed-width sidebar labels, named dock refusals for harness, editor, and monitor tabs, hidden records counted in visible `tab move`, widths kept on centre collapse, and multi-client last-report-wins. Fix in `documentation/user-documentation/getting-started/tabs.md`, `help/tab.md`, and `help/commands.md`, ground truth in `product/specs/sidebars.md`.
-
 * sleep-and-resume (5/10) — Of 36 facts, 34 are correct, 1 missing, and 1 wrong: `documentation/user-documentation/getting-started/sleep-and-resume.md` says the tab notes dropped detached output generically, whereas `src/remote/manager-reports.ts` skips harness tabs and `src/remote/attach.test.ts` verifies harness logs stay untouched, and the log wording that output was dropped to limit memory use is absent everywhere. Correct the Remote sessions section to state the non-harness restriction and the memory-limit reason, optionally cross-referenced from `documentation/user-documentation/advanced-agents/remote-agents.md`, ground truth in `product/specs/sleep-and-resume.md`.
 
 * sql-database (6/10) — Of 27 groups, 16 are correct, 11 missing mostly in part, and 0 core-wrong with one minor basename wording error: remote memory store tabs are wholly absent, including `Remote SQL request timed out.`, the 64 MiB artifact cap, and `No memory store "<id>".`, and path-backed labels remove exactly one trailing `.sqlite` case-insensitively rather than stating basename. Missing micro-facts span closed-tab restart, failed-read retention, filter tooltips and Cancel, copy Dismiss, row-highlight scrolling, history scope, and dropdown-only-named non-goals. Fix in `documentation/user-documentation/tab-types/sql-browser.md` with entry-point patches to `documentation/user-documentation/tab-types/file-navigator.md`, `documentation/user-documentation/tab-types/opening-files.md`, and `help/sql.md`, ground truth in `product/specs/sql-database.md`.
@@ -46,6 +44,7 @@
 
 ## resolved
 
+* sidebars — documented in documentation/user-documentation/getting-started/tabs.md, help/tab.md (removed 2026-12-06)
 * shell-tab — documented in documentation/user-documentation/command-bar/shell.md, documentation/user-documentation/advanced-agents/acp-agent.md, help/ask.md, help/tell.md, help/subagent.md (removed 2026-12-06)
 * shell — documented in documentation/user-documentation/command-bar/shell.md (removed 2026-12-06)
 * sessions-tab — documented in documentation/user-documentation/tab-types/sessions.md, help/sessions.md (removed 2026-12-06)
