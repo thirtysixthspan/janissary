@@ -7,7 +7,7 @@ open https://slashdot.org
 open page slashdot.org        bare address; https:// is assumed
 ```
 
-The page fills the tab body, and the tab is labeled with its root domain — `slashdot.org`. It's a real, live page — click, scroll, type, follow links, log in; the site behaves as it would in a browser, sessions included. Clicking an `http(s)` link in an agent's rendered output opens a page tab the same way. So does a link in a rendered reply shown in a shell tab's terminal: the click never navigates the app itself, it just runs `open <url>` for you. An ACP transcript snapshot is different. It opens as plain text in the editor tab, so its web links are not clickable.
+The page fills the tab body, and the tab is labeled with its root domain — `slashdot.org`. It's a real, live page — click, scroll, type, follow links, log in; the site behaves as it would in a browser, sessions included. Clicking an `http(s)` link in an agent's rendered output opens a page tab the same way. So does a link in a rendered reply shown in a shell tab's terminal: the click never navigates the app itself, it just runs `open <url>` for you. An ACP transcript snapshot is different. It opens as plain text in the editor tab, so its web links are not clickable. Connection tabs are plain text too: their preamble and activity entries are not rendered as Markdown, so a link in them does not open a page tab.
 
 The new tab lands in the same [group](/user-documentation/getting-started/groups) as the tab you ran the command from, with its own dot color, and takes focus. Nothing is written to the transcript: the tab that opens is the whole confirmation. A [profile](/user-documentation/automation/profiles) can open a page tab by its address on launch, the same way you would.
 
