@@ -14,9 +14,9 @@ It works on the same databases the [`db` command](/user-documentation/command-ba
 
 ## Open a database
 
-`sql database <name>` opens that database's tab, or focuses it if it's already open. Each database gets one tab, named after it, so you can browse two side by side. Opening a tab again keeps its filters, search term, hidden columns, order, page, and exports.
+`sql database <name>` opens that database's tab, or focuses it if it's already open. Each database gets one tab, named after it, so you can browse two side by side. Opening a tab again keeps its filters, search term, hidden columns, order, page, and exports. If you close the tab, opening that database again starts over. Janissary reads the schema afresh, and nothing from the closed tab comes back.
 
-`sql file <path>` opens a SQLite file at that path instead. Use an absolute path, or a relative path that Janissary resolves against the project directory. The value is taken verbatim, so interior spaces survive and a trailing `left` or `right` stays part of the path. A path-backed tab shows a read-only label with the file's basename in place of the database dropdown.
+`sql file <path>` opens a SQLite file at that path instead. Use an absolute path, or a relative path that Janissary resolves against the project directory. The value is taken verbatim, so interior spaces survive and a trailing `left` or `right` stays part of the path. A path-backed tab shows a read-only label in place of the database dropdown. The label, and the tab's title, are the file's basename with exactly one trailing `.sqlite` removed, whatever its case. `shop.db` keeps its `.db`, and `shop.sqlite.sqlite` shows as `shop.sqlite`. Hover the label to see the full resolved path.
 
 For `.sqlite`, `.sqlite3`, and `.db` files, you can also type `open <path>` or choose **Open**, **Edit**, or **Open in SQL tab** from the local file navigator. Opening the same path again focuses its existing SQL tab. [Opening files](/user-documentation/tab-types/opening-files)
 
@@ -36,13 +36,25 @@ Every tab opens in the centre. There's no dock word: keywords are lower case onl
 | `sql file missing.sqlite` | `No database file at "<path>".` |
 | `sql` with no databases at all | `No databases. Create one with: db sqlite create <name>` |
 
+## Open a remote memory store
+
+If a harness on another host has a ready memory store, open it from that harness tab's **Open memory store** button. The browser opens on the live database on the harness host, in a tab titled with the bare store id. No local file is opened, and no local copy is made. Opening the same remote store from the same harness again focuses its existing tab and keeps its view. See [Agent memory](/user-documentation/advanced-agents/agent-memory#remote-harnesses) for the Memory flag states.
+
+Each remote process gets its own tab, even when two processes name the same store. Each tab keeps its own view, and closing one leaves the other untouched. The tab closes when the harness detaches, its channel is lost, its process ends, or you close the harness tab or the SQL tab. Reattach and open the store again, and you get a fresh tab.
+
+If the store's file has disappeared on the harness host, opening it reports `No memory store "<id>".` instead of opening an empty database. No empty file is created, and the harness's Memory icon returns to absent.
+
+Remote reads and writes run on the harness host. A finished remote export appears in the finished-export list like a local one, with its name, row count, size tooltip, and the newest-five bound. A remote console result appears as the ordinary one-line notification with its file link. No partial link or file reference shows while a finished file is still arriving. Its link opens the copy staged on this host, never a path on the far host. A single finished file is capped at 64 MiB. A larger one is refused with `Remote SQL artifact transfer failed.`, its staged bytes are deleted, and only that request fails. The channel stays attached, and other requests keep working.
+
+Each remote request waits fifteen seconds of inactivity for its first reply or its next part. Each part that arrives restarts that wait. If the wait runs out, the request reports `Remote SQL request timed out.` once, with no download link. A timed-out write is never replayed for you. A write whose result was lost stays uncertain until you read the database again. Check it, then submit a fresh request on the same attached channel if you still need it. See [Remote agents](/user-documentation/advanced-agents/remote-agents#open-a-remote-memory-store) for more on remote stores.
+
 ## Pick a table
 
 <img class="agent-float left" src="/agents/hakim-south-east.png" alt="" />
 
 The row across the top has two dropdowns. The database dropdown lists every database in the project, and marks the ones with an open connection with `•`. Choosing another database opens or focuses that database's own tab and leaves this one alone. The table dropdown lists the database's tables, views, indexes, and triggers under those four headings. You can choose a table or a view. Indexes and triggers are listed so you can see them, but you can't choose them.
 
-Below the row, the grid header names what's on screen, or shows `—` when nothing is selected, and says how much of it there is, such as `Rows 1–100 of 4,213 rows`. It reads `Loading…` until the first page arrives, and `No tables.` for an empty database. While a read is still running, the header keeps the last range line and a dot at the console's prompt shows the tab is waiting.
+Below the row, the grid header names what's on screen, or shows `—` when nothing is selected, and says how much of it there is, such as `Rows 1–100 of 4,213 rows`. It reads `Loading…` until the first page arrives, and `No tables.` for an empty database. While a read is still running, the header keeps the last range line and a dot at the console's prompt shows the tab is waiting. If a read fails after a page has loaded, that page stays on screen, `No rows.` included. The failure goes to [Notifications](/user-documentation/tab-types/notifications) instead of replacing the grid. A deleted named database is the exception, below.
 
 The grid fits its columns to the tab automatically. When space is tight, the widest values are cut off with an ellipsis. Hover over a cut-off value to see it in full. If the tab is too narrow for all the column names, the grid scrolls sideways. The grid recalculates the fit when you resize or dock the tab. You can always see the full cell editor.
 
@@ -52,11 +64,11 @@ When you choose a different table or view, the tab keeps what still applies. Fil
 
 ## Filter, sort, and page
 
-Each column header has a filter button. It opens a row where you pick an operator and a value, then press **Apply** or `Return`. The operators are `contains` (the default), `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `isNull`, and `notNull`. `isNull` and `notNull` need no value, so the value field disappears when you pick one. A column holds one filter at a time, so a new one replaces the old. Setting the same filter again removes it.
+Each column header has a filter button. It opens a row where you pick an operator and a value, then press **Apply** or `Return` to set it. Press **Cancel** to close the row without setting anything. The operators are `contains` (the default), `eq`, `ne`, `gt`, `gte`, `lt`, `lte`, `isNull`, and `notNull`. `isNull` and `notNull` need no value, so the value field disappears when you pick one. A column holds one filter at a time, so a new one replaces the old. Setting the same filter again removes it.
 
 `contains` is a substring match, and a `%` or `_` in your value matches itself rather than acting as a wildcard. The comparison operators (`eq`, `ne`, `gt`, `gte`, `lt`, `lte`) compare as a number when your value parses as one, and as text when it doesn't.
 
-Every filter shows as a chip, such as `status = paid`, `total ≥ 10`, or `notes is null`. Double-click a chip to switch it off without losing it. A switched-off chip is greyed out and struck through, and double-clicking it again brings it back. **Clear filters** removes them all.
+Every filter shows as a chip, such as `status = paid`, `total ≥ 10`, or `notes is null`. Double-click a chip to switch it off without losing it. A switched-off chip is greyed out and struck through, and double-clicking it again brings it back. Hover a chip on its own and its tooltip reads `Disable`. Hover a switched-off chip and its tooltip reads `Enable`. **Clear filters** removes them all.
 
 **Search every column** matches one term against every column of the row, so you can find a value without knowing which column holds it. Numbers are searched as text, and a null column simply doesn't match. Press `Return` to apply it. Its chip reads `matches "<term>" anywhere`, and a row has to match both the term and every column filter. Submit an empty term, or press **Clear**, to remove it.
 
@@ -94,9 +106,9 @@ A statement's result is read-only too. Double-clicking a cell does nothing there
 
 <img class="agent-float" src="/agents/tahir-south.png" alt="" />
 
-Click anywhere in a row to highlight it. Shift-click, or move the pointer across rows with `Shift` held, to highlight a run. With the rows focused, `↑` and `↓` move the highlight, `Home` and `End` jump to the first and last row of the page, and `Shift` with any of those extends the run. `Escape` clears the highlight.
+Click anywhere in a row to highlight it. Shift-click, or move the pointer across rows with `Shift` held, to highlight a run. With the rows focused, `↑` and `↓` move the highlight, `Home` and `End` jump to the first and last row of the page, and `Shift` with any of those extends the run. `Escape` clears the highlight. The highlight starts on the first row when a new page arrives. The grid scrolls to keep the highlighted row in sight. It brings the row out from under the column header, rather than leaving it behind the header. When the highlight reaches the first row again, the grid scrolls back to the top of the table.
 
-`Cmd+C` (or `Ctrl+C`) copies the highlighted rows as tab-separated text, one line per row with every column, including hidden ones. It copies only while the rows have the focus. With the console focused, the same keys copy whatever you've selected in the console. There's no header line, and a null copies as `NULL`, so it pastes cleanly into a spreadsheet. If the clipboard isn't available, the text appears in a band above the grid reading `Copy is unavailable here. Select and copy this text: …` so you can copy it yourself.
+`Cmd+C` (or `Ctrl+C`) copies the highlighted rows as tab-separated text, one line per row with every column, including hidden ones. It copies only while the rows have the focus. With the console focused, the same keys copy whatever you've selected in the console. There's no header line, and a null copies as `NULL`, so it pastes cleanly into a spreadsheet. If the clipboard isn't available, the text appears in a band above the grid reading `Copy is unavailable here. Select and copy this text: …` so you can copy it yourself. Press **Dismiss** on that band to close it.
 
 ## Run your own SQL
 
@@ -114,7 +126,7 @@ Your line stays in the console until Janissary accepts the statement. Then it cl
 
 If Janissary rejects the request, a band above the grid reads `SQL request failed: <reason>` with a **Dismiss** button, and the line stays put so you can edit it or send it again. Janissary never retries on its own. The same band reports a rejected edit, insert, delete, or export.
 
-`↑` and `↓` in the console walk back through the last 50 statements you sent from this tab, and a statement that starts with what you've typed appears ghosted after the cursor. Press `→` or `End` at the end of the line to accept it. A recalled statement lands in the line instead of running, so you can read and change it first. Statements the grid ran for itself aren't in that list.
+`↑` and `↓` in the console walk through the last 50 distinct statements you sent from this tab. Sending a statement again moves it to the newest place. Walking forward past the newest statement brings back whatever you were typing. A statement that starts with what you've typed appears ghosted after the cursor. Press `→` or `End` at the end of the line to accept it. A recalled statement lands in the line instead of running, so you can read and change it first. Statements the grid ran for itself aren't in that list. The list lives only in the open window. Reload the app, and it is gone. There is no other list of the tab's statements, and no control that empties this one.
 
 The tab has two panes, the rows and the console, and a key belongs to whichever one has the focus. `↑` in the console recalls a statement and doesn't move the highlighted row. `Tab` moves focus from the console to the rows, and `Tab` again brings it back. Unlike the main command bar, `Tab` here doesn't complete anything. `Shift+Tab` isn't claimed by the tab, so it walks out as it does anywhere else.
 
@@ -140,4 +152,4 @@ If a database file isn't a valid SQLite database, or another program holds it lo
 
 ## What the browser doesn't do
 
-The grid works with one table or view at a time. It has no join builder and no statistics panel. To combine tables or work out a per-column distribution, type a statement in the [console](#run-your-own-sql).
+The grid works with one table or view at a time. It has no join builder and no statistics panel. To combine tables or work out a per-column distribution, type a statement in the [console](#run-your-own-sql). The database dropdown lists only named databases. It cannot open a file by path. Use `sql file <path>` for that, including for a database file whose extension `open` and `edit` do not recognize.

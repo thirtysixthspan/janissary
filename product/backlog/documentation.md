@@ -4,8 +4,6 @@
 
 ## development
 
-* sql-database (6/10) — Of 27 groups, 16 are correct, 11 missing mostly in part, and 0 core-wrong with one minor basename wording error: remote memory store tabs are wholly absent, including `Remote SQL request timed out.`, the 64 MiB artifact cap, and `No memory store "<id>".`, and path-backed labels remove exactly one trailing `.sqlite` case-insensitively rather than stating basename. Missing micro-facts span closed-tab restart, failed-read retention, filter tooltips and Cancel, copy Dismiss, row-highlight scrolling, history scope, and dropdown-only-named non-goals. Fix in `documentation/user-documentation/tab-types/sql-browser.md` with entry-point patches to `documentation/user-documentation/tab-types/file-navigator.md`, `documentation/user-documentation/tab-types/opening-files.md`, and `help/sql.md`, ground truth in `product/specs/sql-database.md`.
-
 * ssh-config-host-patterns (8/10) — Of 21 facts, 1 generic fact is correct, 20 missing, and 0 wrong: add to the import/export section of `help/hosts.md`, which feeds the generated hosts command-reference page, the Host pattern rules that `*` matches any part, `?` matches one character, matching ignores case, leading `!` excludes, literal bracket and backslash names match their own spelling, and an empty name is never literal. Also add bracketed-alias outcomes, the 1024-character and three-wildcard complexity limits, `**` counting as one wildcard, uncapped `?`, refused negated blocks contributing nothing, and continued reading of the rest of the configuration. Ground truth is `product/specs/ssh-config-host-patterns.md`, `src/plugins/hosts/ssh-config/parse.ts`, and `src/plugins/hosts/ssh-config/pattern-limits.ts`; no `*host*.md` page exists under `documentation/user-documentation/`.
 
 * ssh-tab (4/10) — Of 47 facts, 44 are correct, 3 missing, and 0 wrong: add to `documentation/user-documentation/advanced-agents/harness.md` and mirror in `help/ssh.md` the imported-alias launch consequence that only destination, user, and port are kept so a named `IdentityFile` block no longer matches a real-destination launch while `Host *` or real-destination blocks still apply. Also add that `-w` is ssh tunnel-device forwarding with no workspace use, and re-verify before publishing the spec claim that `ssh` remains listed for shell-pipeline detection, since no such list was found in `src/` or `web/src`, ground truth in `product/specs/ssh-tab.md` and `src/ssh-saved-host.ts`.
@@ -42,6 +40,7 @@
 
 ## resolved
 
+* sql-database — documented in documentation/user-documentation/tab-types/sql-browser.md, documentation/user-documentation/tab-types/file-navigator.md, documentation/user-documentation/tab-types/opening-files.md, help/sql.md (removed 2026-12-06)
 * sleep-and-resume — documented in documentation/user-documentation/getting-started/sleep-and-resume.md (removed 2026-12-06)
 * sidebars — documented in documentation/user-documentation/getting-started/tabs.md, help/tab.md (removed 2026-12-06)
 * shell-tab — documented in documentation/user-documentation/command-bar/shell.md, documentation/user-documentation/advanced-agents/acp-agent.md, help/ask.md, help/tell.md, help/subagent.md (removed 2026-12-06)
