@@ -28,3 +28,6 @@ Create, delete, query, or list SQLite databases.
 - A bare `db`, an unknown action, or a subcommand word where the engine belongs, such as `db list`, prints `Usage: db sqlite <create|delete|query|list> [name] [query]`.
 - `create` or `delete` without a name prints `Usage: db sqlite create <name>` or `Usage: db sqlite delete <name>`.
 - `query` without a name and SQL prints `Usage: db sqlite query <name> <sql>`.
+- `db sqlite query` strips one pair of matching outer single or double quotes around the SQL; quotes inside the statement are kept.
+- In result tables, a SQL `NULL` shows as an empty cell, the same as an empty string.
+- Failures on the database file report `Failed to create database "<name>": <message>`, `Failed to delete database "<name>": <message>`, or `Failed to open database "<name>": <message>`.
