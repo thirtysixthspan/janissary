@@ -17,16 +17,6 @@ export const CHILD_TERMINAL_STATUSES = ['completed', 'failed', 'cancelled', 'tim
 
 export type RemoteChildTerminalStatus = (typeof CHILD_TERMINAL_STATUSES)[number];
 
-// The child tab's identity as the near side projects it: the process whose PTY feeds the tab, the
-// stable run id that outlives label changes, and the display fields the tab is created with.
-export type RemoteChildIdentity = Readonly<{
-  processId: string;
-  runId: string;
-  title: string;
-  harness: string;
-  caller: string;
-}>;
-
 export type ChildCreatedFrame = Readonly<{
   type: 'child-created'; id: string; runId: string; title: string; harness: string; caller: string;
 }>;

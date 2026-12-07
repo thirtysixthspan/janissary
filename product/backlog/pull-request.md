@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove or derive the dead RemoteChildIdentity type so it cannot drift from the child-created frame it describes.
-
-Existing Issue: src/remote/frame/decode-child.ts exports RemoteChildIdentity with a processId field while ChildCreatedFrame carries the same identity as id, and no module in the tree imports it. Severity: 2/10
-
-Existing Risk: 3/10 - The next consumer that reaches for the identity type gets a shape that does not match the wire frame, so a projection can compile while reading a field the frame never carries.
-
-Proposal Risk: 1/10 - Deriving the alias from the frame leaves no second shape to drift; the only residual risk is a consumer that wanted a distinct pre-validation identity, which nothing wants today.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "derive the child identity type from the child-created frame". In src/remote/frame/decode-child.ts, declare ChildCreatedFrame first, then replace the hand-written RemoteChildIdentity (processId, runId, title, harness, caller) with export type RemoteChildIdentity = Omit<ChildCreatedFrame, 'type'> if the projection still wants a named identity, or delete it outright when no consumer needs the alias. No importers exist, so no other file changes. Verification: git grep -n RemoteChildIdentity shows only the derived declaration, and the child projection codec cases in src/remote/protocol.test.ts and src/remote/serve-mcp.test.ts keep passing unchanged.
-
-
 * Cover the child-created decoder's untested harness and runId validation branches with negative cases.
 
 Existing Issue: decodeChildCreated in src/remote/frame/decode-child.ts refuses a record whose harness or runId is missing or empty, but the negative cases in src/remote/protocol.test.ts cover only a missing id, an empty title, and a missing caller, so either check can be deleted with the suite still green. Severity: 2/10
