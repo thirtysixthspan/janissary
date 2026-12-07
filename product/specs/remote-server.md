@@ -563,7 +563,7 @@ On the remote side a dropped connection leaves running work intact for up to sev
 
 Detaching and attaching a remote shell preserves its shell and workspace across repeated reconnects. An earlier connection's delayed exit does not close the restored shell, and input or cleanup arriving after a terminal has ended is ignored.
 
-Any additional run clones the far side made beside the main workspace (see [Run clones](#run-clones)) stay owned by that far side through a detach and are drained only at its shutdown, never released when a channel ends.
+Any additional run clones the far side made beside the main workspace (see [Run clones](#run-clones)) stay owned by that far side through a detach and are drained at its shutdown. The exception is a delegated run's leased clone: a lost link or a Detach starts the shared 60-second reconnect window, and when it expires the run is cancelled and its clone released (see [Delegated runs on the far side](#delegated-runs-on-the-far-side)).
 
 Closing the final remote harness tab stops its harness and removes the remote workspace before the session is left behind. Terminal cleanup keeps the connection available for remote teardown, including when the application quits, and gives shutdown frames a short bounded drain before closing SSH. That drain is what delivers those frames, so nothing else takes the connection down while it runs: closing the tabs of a session that is already ending leaves the connection to the teardown that is ending it. If a joined tab still uses the workspace, closing the launching harness leaves that tab connected until its own final release.
 
@@ -1082,8 +1082,11 @@ the server waits for that drain alongside ACP disposal before the guarded remova
 workspace owner holds. Finished run clones stay owned until that point, so none is removed from under
 a live ACP child; if ACP teardown cannot confirm that its processes exited, the run clones and the main
 workspace are all kept, as today. A detached far side does not stop the service, cancel pending clones
-or release ready ones — detaching only parks its session. A far side that outlives a lost channel
-therefore keeps its run clones on disk until it shuts down. The `subagent` command is the command that
+or release ready ones on its own account — detaching only parks its session, and clones not held by a
+delegated run stay on disk until shutdown. The delegated run host beside the service is separate: a lost
+link or a Detach starts its shared 60-second reconnect window, and expiry cancels the outstanding runs,
+cancelling a clone still provisioning and releasing a ready one once its child stops (see
+[Delegated runs on the far side](#delegated-runs-on-the-far-side)). The `subagent` command is the command that
 provisions and releases a run clone for each remote subagent run. An `acp-open` or `agent-resolve` request
 may name that ready clone with a `workspace` selector, selecting it by its label for spawn, confinement
 and task resolution.
