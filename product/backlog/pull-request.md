@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Serialize far-side delegated writes with human input through the write boundary.
-
-Existing Issue: `remotePty` in src/remote/serve-delegation-terminal.ts returns a HarnessPty with only `input`, so `typeIntoHarness` in src/harness/input.ts writes the paste and the delayed Enter with no boundary and keystrokes forwarded by RemoteProcesses.input can land inside that span, while the local PseudoterminalManager holds and replays them through src/harness/write-boundary.ts. Severity: 3/10
-
-Existing Risk: 3/10 - a person typing in the same remote tab can have keys swallowed into the submitted prompt or the prompt's text land in their composer during every automated write.
-
-Proposal Risk: 1/10 - the boundary only adds hold and replay around the existing write path, and an invalidation mistake would at worst drop held keys the way a closed PTY already does.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "hold human input during far-side delegated writes". Give RemoteProcesses in src/remote/serve-processes.ts a WriteBoundary from src/harness/write-boundary.ts whose writer performs the raw PTY write, expose it as `boundary` from `remotePty`, route external `input` frames through `boundary.hold` with the raw write as the fallback, and invalidate the entry in `kill` and `finish` next to `disposeProcessResources`. `typeIntoHarness` then acquires the lease and the hold/replay behavior matches the local manager. Add a serve-processes test that types during an in-flight delegated write and asserts the keystrokes are replayed after Enter, plus one that a finished process invalidates the boundary. The existing write-boundary and pseudoterminal-manager tests cover the boundary itself.
-
-
 * Share the caller-question wait between the local and far-side adapters instead of copying it.
 
 Existing Issue: `askCaller` in src/remote/serve-delegation.ts is a near-verbatim copy of the local `askCaller` in src/harness/delegation/caller-question.ts with only the delivery step swapped, and the copy has already lost the local abort guard, so a fix applied to one no longer reaches the other. Severity: 3/10

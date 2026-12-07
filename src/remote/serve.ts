@@ -124,7 +124,7 @@ export class RemoteServer {
     case 'spawn': { void this.spawn(frame); return; }
     // Retained before it is delivered, so what the peer replays is in the order it saw the two
     // directions — which is what pairs a command with the output it produced.
-    case 'input': { this.peer?.input(frame); this.provisioned?.processes.input(frame.id, frame.data); return; }
+    case 'input': { this.peer?.input(frame); this.provisioned?.processes.humanInput(frame.id, frame.data); return; }
     case 'resize': { this.provisioned?.processes.resize(frame.id, frame.cols, frame.rows); return; }
     case 'kill': { this.provisioned?.processes.kill(frame.id); return; }
     case 'resume-ack': { this.provisioned?.processes.resumeDelivered(frame.id); return; }

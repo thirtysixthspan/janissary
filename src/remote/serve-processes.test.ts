@@ -5,10 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
+import { ENTER_DELAY_MS, typeIntoHarness } from '../harness/input.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';
 import { messageBus } from '../bus.js';
 import { RemoteProcesses } from './serve-processes.js';
+import { remotePty } from './serve-delegation-terminal.js';
 import { RemoteDelegation } from './serve-delegation.js';
 import { RemoteRunClones } from './serve-run-clones.js';
 import type { ServerFrame } from './protocol-frames.js';
@@ -276,6 +278,56 @@ describe('RemoteProcesses session state', () => {
       expect(resize).toHaveBeenCalledWith(100, 40);
       expect(seen).toEqual(['r1']);
     } finally { subscription.unsubscribe(); }
+  });
+});
+
+// A delegated prompt is a paste burst plus a separately delayed Enter; typing that arrives between
+// them must not be spliced into the prompt, exactly as the local PTY manager already guarantees.
+describe('RemoteProcesses serialized writes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(spawnPty).mockReset().mockReturnValue({
+      id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    });
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function spawnProcess(write: (data: string) => void): RemoteProcesses {
+    vi.mocked(spawnPty).mockReturnValue({ id: 'pty1', program: 'claude', write, resize: vi.fn(), kill: vi.fn() });
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn({ type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24 });
+    return processes;
+  }
+
+  it('holds typing during a delegated write and replays it after the submit', () => {
+    const write = vi.fn();
+    const processes = spawnProcess(write);
+
+    typeIntoHarness(remotePty(processes), 'r1', 'claude', 'prompt');
+    processes.humanInput('r1', 'typed');
+    expect(write.mock.calls).toEqual([['prompt']]);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(write.mock.calls).toEqual([['prompt'], ['\r'], ['typed']]);
+  });
+
+  it('drops held typing when the process finishes before the submit', () => {
+    const write = vi.fn();
+    const processes = spawnProcess(write);
+    const onExit = vi.mocked(spawnPty).mock.calls[0]?.[3] as { onExit: (id: string, code: number) => void };
+
+    typeIntoHarness(remotePty(processes), 'r1', 'claude', 'prompt');
+    processes.humanInput('r1', 'typed');
+    onExit.onExit('pty1', 0);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(write.mock.calls).toEqual([['prompt']]);
   });
 });
 

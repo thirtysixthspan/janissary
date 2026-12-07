@@ -871,6 +871,10 @@ written, the turn is released so the next automated write can start, and typing 
 failed write is replayed in order (or discarded if the terminal is gone) instead of being held
 forever. A failure while replaying held typing likewise does not block the next automated write.
 
+The same serialization covers a harness running on another host: its terminal receives the
+automated write over the remote connection, and typing arriving there is held and replayed after
+the submit exactly as it is locally.
+
 ### Selecting and copying terminal text
 
 A harness normally takes the mouse for itself — claude and the other TUI harnesses ask the terminal

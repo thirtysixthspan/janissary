@@ -23,7 +23,7 @@ export function remoteTerminal(processes: RemoteProcesses, id: string): Delivery
 
 // The PTY surface prompt writers reach on this host: the process table's input entry point.
 export function remotePty(processes: RemoteProcesses): HarnessPty {
-  return { input: (id, data) => processes.input(id, data) };
+  return { input: (id, data) => processes.input(id, data), boundary: processes.boundary };
 }
 
 function processRunning(processes: RemoteProcesses, id: string): boolean {

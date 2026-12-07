@@ -22,6 +22,7 @@ import { restoreAdoptedScope } from './serve-adopt.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
 import { processShellCwd } from './serve-processes-cwd.js';
 import { PendingQuestions } from './serve-pending-questions.js';
+import { ProcessWrites } from './serve-processes-writes.js';
 import { busyStatesOf, latestCaptureOf, processStates, resumeDeliveredTo } from './serve-processes-reads.js';
 
 export class RemoteProcesses {
@@ -30,6 +31,9 @@ export class RemoteProcesses {
   private mcp?: FarSideMcp;
   private disconnectedAt?: number;
   private pending = new PendingSpawns();
+  private readonly writes = new ProcessWrites(this.entries, this.pending);
+  // Exposed to the far-side harness PTY so prompt writers can serialize with human typing.
+  readonly boundary = this.writes.boundary;
   private delegation?: ProcessDelegation;
   private unsubscribeStoreReady: () => void;
   // Question calls in flight per process id, read by the delegation's terminal gate.
@@ -103,18 +107,16 @@ export class RemoteProcesses {
     this.send({ type: 'session-state-result', processes: this.states() });
   }
 
-  input(id: string, data: string): void {
-    if (this.pending.input(id, data)) return;
-    this.entries.get(id)?.writer(data);
-  }
+  // Raw write: automated prompt writers, pending spawns, and detection keystrokes.
+  input(id: string, data: string): void { this.writes.write(id, data); }
 
-  resize(id: string, cols: number, rows: number): void {
-    if (this.pending.resize(id, cols, rows)) return;
-    this.entries.get(id)?.resizer?.(cols, rows);
-    messageBus.emit('pty', { type: 'resize', id, cols, rows });
-  }
+  // Client keystrokes: held while an automated write owns the process and replayed after it.
+  humanInput(id: string, data: string): void { this.writes.input(id, data); }
+
+  resize(id: string, cols: number, rows: number): void { this.writes.resize(id, cols, rows); }
 
   kill(id: string): void {
+    this.writes.invalidate(id);
     if (this.pending.cancel(id)) return;
     this.entries.get(id)?.kill();
     releaseSqlStore(id);
@@ -237,6 +239,7 @@ export class RemoteProcesses {
   }
 
   private finish(id: string, exitCode: number): void {
+    this.writes.invalidate(id);
     const entry = this.entries.get(id);
     this.entries.delete(id);
     this.questions.clear(id);
