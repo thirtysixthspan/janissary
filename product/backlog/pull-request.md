@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Block a delegated write while the child tab has an ordinary question pending, not only while the run record shows a caller-routed one.
-
-Existing Issue: The delivery gate calls a run blocked only when the record holds a caller-routed clarification, a resume instant, or one of the two waiting statuses, while a question opened on the child tab through the ordinary panel is registered in the question manager and leaves no mark on the run record, so the gate can decide the harness is ready and type a follow-up into a child that is waiting on an answer. Severity: 4/10
-
-Existing Risk: 5/10 - Whether a follow-up is written during a panel question is left to the busy heuristic guessing the screen right, and when it guesses wrong the follow-up lands in the child's input out of order or is lost when the panel closes, with the caller's acknowledgement saying nothing about it.
-
-Proposal Risk: 1/10 - The gate gains the authoritative question signal, though any future overlay type will need its own check the same way.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "block delegated delivery while the child tab has a pending question". In src/harness/delegation/local-delivery.ts, deliveryTerminal already resolves the child tab by record.childLabel, so return undefined when managers.questions.pendingFor(label) is defined, or carry a needsInput flag on DeliveryTerminal and fold it into deliveryBlocked in src/harness/delegation/delivery.ts; keep it separate from busy because the question state is exactly what the busy classifier does not know. In src/harness/delegation/delivery.test.ts, add a case with a pending question on the fake tab, an empty composer and busy false, asserting no input is written until the question clears, and a case where a queued follow-up stays queued instead of being typed into the panel. The existing busy, composer-text, and caller-routed clarification cases must keep passing.
-
-
 * Keep a written prompt in flight until a capture taken after its submit shows the composer empty again.
 
 Existing Issue: The in-flight guard clears on any capture whose timestamp is at or after the write that shows an empty composer, but the screen reader can produce such a capture in the milliseconds before the harness echoes the written text, when the buffer still holds the pre-write empty composer, so the next queued prompt is taken in the same tick and typed into the same composer. Severity: 4/10

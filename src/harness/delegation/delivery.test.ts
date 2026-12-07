@@ -33,7 +33,7 @@ function runningRecord(prompts: string[] = []): RunRecord {
   return record;
 }
 
-type TerminalState = { ptyId: string; harnessName: string; busy: boolean; capture: ScreenCapture | undefined };
+type TerminalState = { ptyId: string; harnessName: string; busy: boolean; needsInput: boolean; capture: ScreenCapture | undefined };
 
 type Drain = {
   record: RunRecord;
@@ -49,7 +49,7 @@ function drain(prompts: string[]): Drain {
   const record = runningRecord(prompts);
   const input = vi.fn();
   let terminal: TerminalState | undefined = {
-    ptyId: 'pty-1', harnessName: 'claude', busy: false, capture: capture('❯ ', 1000),
+    ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
   };
   const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
   return { record, input, terminal: () => terminal, setTerminal: (value) => { terminal = value; }, delivery };
@@ -175,7 +175,7 @@ describe('delivery loop', () => {
     transitionRun(record, { status: 'running', now: NOW });
     const input = vi.fn();
     const terminal: TerminalState = {
-      ptyId: 'pty-1', harnessName: 'claude', busy: false, capture: capture('❯ ', 1000),
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
     };
     const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
 
@@ -193,6 +193,37 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
     service.dispose();
+  });
+
+  it('writes nothing while an ordinary question is pending on the child tab, then delivers once cleared', async () => {
+    const { input, terminal, delivery } = drain(['task']);
+    terminal()!.needsInput = true;
+    delivery.start();
+    await tick(3);
+    expect(input).not.toHaveBeenCalled();
+
+    terminal()!.needsInput = false;
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+  });
+
+  it('keeps a queued follow-up queued while a question panel is open', async () => {
+    const { record, input, terminal, delivery } = drain(['task']);
+    delivery.start();
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+
+    terminal()!.capture = capture('❯ ', 2000);
+    await tick();
+    enqueuePrompt(record, 'follow-up');
+    terminal()!.needsInput = true;
+    await tick(3);
+    expect(input).not.toHaveBeenCalledWith('pty-1', 'follow-up');
+    expect(record.delivery?.prompts).toEqual(['follow-up']);
+
+    terminal()!.needsInput = false;
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'follow-up');
   });
 
   it('keeps a ready child running after its prompt until a terminal outcome', async () => {
@@ -242,13 +273,16 @@ function localLaunch(): {
   record: RunRecord;
   input: ReturnType<typeof vi.fn>;
   close: () => void;
+  setPending: (value: boolean) => void;
 } {
   const input = vi.fn();
   const tab = { label: 'child', harness: { name: 'claude', status: 'running', ptyId: 'pty-1' } };
   let background: { report: (event: unknown) => void } | undefined;
+  let pending = false;
   const managers = {
     pty: { input, terminalIdFor: () => 'pty-1' },
     tab: { byLabel: () => tab, isBusy: () => false, findIndex: () => 0, closeTab: vi.fn(), cwdOf: () => '/workspace' },
+    questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
       latestScreenText: () => capture('❯ ', 1000),
       openDelegated: (_launch: unknown, _invocation: unknown, report: { report: (event: unknown) => void }) => {
@@ -272,6 +306,7 @@ function localLaunch(): {
     record: service.get('run-1')!,
     input,
     close: () => { background!.report({ type: 'closed', label: 'child' }); },
+    setPending: (value) => { pending = value; },
   };
 }
 
@@ -299,6 +334,29 @@ describe('tab close', () => {
     input.mockClear();
     await tick(3);
     expect(input).not.toHaveBeenCalled();
+    service.dispose();
+  });
+});
+
+describe('question panel', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('blocks the first delegated prompt while a question is pending on the child tab', async () => {
+    const { service, input, setPending } = localLaunch();
+    await vi.advanceTimersByTimeAsync(0);
+    setPending(true);
+    await tick(3);
+    expect(input).not.toHaveBeenCalled();
+
+    setPending(false);
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
     service.dispose();
   });
 });

@@ -5,11 +5,13 @@ import type { DeliveryGateDecision, RunDelivery, RunRecord } from './run-record.
 export const DELIVERY_RETRY_MS = 250;
 
 // One terminal as the gate reads it: the PTY the write goes to, the harness name that decides paste
-// framing, the busy tracker's readiness, and the latest rendered capture for the composer.
+// framing, the busy tracker's readiness, the question panel's wait, and the latest rendered capture
+// for the composer.
 export type DeliveryTerminal = Readonly<{
   ptyId: string;
   harnessName: string;
   busy: boolean;
+  needsInput: boolean;
   capture: ScreenCapture | undefined;
 }>;
 
@@ -29,10 +31,12 @@ export function createDelivery(command: string, context?: string): RunDelivery {
   return { prompts: [firstPrompt(command, context)], inFlight: false };
 }
 
-// A run is blocked while a caller question or a usage-limit resume is pending. The statuses are
-// checked too, so a record that reports blocked stays blocked even before a resume instant exists.
-export function deliveryBlocked(record: RunRecord): boolean {
-  return record.pendingClarification !== undefined
+// A run is blocked while a question is open on the child's tab, or a caller question or a
+// usage-limit resume is pending. The statuses are checked too, so a record that reports blocked
+// stays blocked even before a resume instant exists.
+export function deliveryBlocked(record: RunRecord, terminal: DeliveryTerminal | undefined): boolean {
+  return terminal?.needsInput === true
+    || record.pendingClarification !== undefined
     || record.resumeAt !== undefined
     || record.status === 'waiting_for_input'
     || record.status === 'waiting_for_usage_limit';
@@ -59,7 +63,7 @@ export function deliveryGate(record: RunRecord, terminal: DeliveryTerminal | und
   return {
     live: terminal !== undefined,
     ready: terminal !== undefined && !terminal.busy,
-    blocked: deliveryBlocked(record),
+    blocked: deliveryBlocked(record, terminal),
     composerEmpty: terminal !== undefined && composerEmpty(terminal.capture),
   };
 }

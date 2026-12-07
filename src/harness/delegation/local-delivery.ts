@@ -3,8 +3,9 @@ import { Delivery, type DeliveryTerminal } from './delivery.js';
 import type { RunRecord } from './run-record.js';
 
 // The local terminal as the delivery gate reads it: live only while the recorded child tab is
-// still running the same PTY, ready from the busy tracker, and captured from the tab's own screen
-// reader. A missing tab, a terminated session, or an exited harness all read as not live.
+// still running the same PTY, ready from the busy tracker, waiting on a question from the question
+// manager, and captured from the tab's own screen reader. A missing tab, a terminated session, or
+// an exited harness all read as not live.
 export function deliveryTerminal(record: RunRecord, managers: Managers): DeliveryTerminal | undefined {
   const label = record.childLabel;
   const ptyId = record.childProcessId;
@@ -18,6 +19,7 @@ export function deliveryTerminal(record: RunRecord, managers: Managers): Deliver
     ptyId,
     harnessName: harness.name,
     busy: managers.tab.isBusy(label),
+    needsInput: managers.questions.pendingFor(label) !== undefined,
     capture: managers.harness.latestScreenText(label),
   };
 }
