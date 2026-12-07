@@ -13,6 +13,7 @@ import {
   firstPrompt,
 } from './delivery.js';
 import { EventDelivery } from './events.js';
+import { callerTerminalGone } from './local-delivery.js';
 import { LocalLaunch } from './local-launch.js';
 import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';
@@ -525,14 +526,19 @@ type EventDrain = {
 
 // A real EventDelivery over a fake caller terminal: the composer, busy state, and capture are
 // mutable and the clock advances on demand, so a capture can be placed after the write it proves.
-function eventDrain(): EventDrain {
+function eventDrain(options: { gone?: () => boolean } = {}): EventDrain {
   const record = runningRecord();
   const input = vi.fn();
   let now = 1000;
   const caller: TerminalState = {
     ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
   };
-  const delivery = new EventDelivery(record, { pty: { input }, terminal: () => caller, now: () => now });
+  const delivery = new EventDelivery(record, {
+    pty: { input },
+    terminal: () => caller,
+    now: () => now,
+    ...(options.gone !== undefined && { gone: options.gone }),
+  });
   return { record, input, caller, delivery, advance: (ms) => { now += ms; } };
 }
 
@@ -724,6 +730,20 @@ describe('caller events', () => {
     expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"started"'));
   });
 
+  it('stops the drain and drops queued events when the caller terminal is gone for good', async () => {
+    let gone = false;
+    const { record, delivery } = eventDrain({ gone: () => gone });
+    delivery.start();
+    transitionRun(record, { status: 'waiting_for_input', now: NOW });
+    expect(record.events.entries.length).toBeGreaterThan(0);
+
+    gone = true;
+    await tick();
+    expect(record.events.entries).toEqual([]);
+    expect(record.events.progressIndex).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('starts the caller drain with the local launch and reports the terminal event', async () => {
     const input = vi.fn();
     const callerCapture = capture('❯ ', Date.now() + 60_000, true);
@@ -765,6 +785,35 @@ describe('caller events', () => {
     await tick(3);
     expect(input).not.toHaveBeenCalled();
     service.dispose();
+  });
+});
+
+describe('caller terminal permanence', () => {
+  it('treats only a terminal that can never come back as gone', () => {
+    const managers = callerManagers(vi.fn(), () => capture('❯ ', 1000));
+    const tab = managers.tab.byLabel('caller')!;
+    expect(callerTerminalGone(caller, managers)).toBe(false);
+
+    tab.harness!.status = 'provisioning';
+    expect(callerTerminalGone(caller, managers)).toBe(false);
+
+    delete tab.harness;
+    expect(callerTerminalGone(caller, managers)).toBe(false);
+
+    tab.harness = { name: 'claude', program: 'claude', ptyId: 'caller-pty', status: 'exited' };
+    expect(callerTerminalGone(caller, managers)).toBe(true);
+
+    tab.harness.status = 'running';
+    tab.sessionTerminated = 'Remote session ended.';
+    expect(callerTerminalGone(caller, managers)).toBe(true);
+
+    tab.sessionTerminated = undefined;
+    tab.runtime = { ...tab.runtime!, incarnation: 'caller-two' };
+    expect(callerTerminalGone(caller, managers)).toBe(true);
+
+    tab.runtime = { ...tab.runtime!, incarnation: caller.incarnation };
+    vi.spyOn(managers.tab, 'byLabel').mockReturnValue(undefined);
+    expect(callerTerminalGone(caller, managers)).toBe(true);
   });
 });
 
@@ -920,5 +969,22 @@ describe('caller writes', () => {
     enqueue({ label: caller.label, incarnation: 'caller-two' });
     await tick();
     expect(input).toHaveBeenCalledWith('caller-pty', 'prompt');
+  });
+
+  it('stops the queue and drops its write when the caller terminal is gone for good', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    let gone = false;
+    const terminal = callerTerminalState();
+    writes.for(caller, {
+      pty: { input }, terminal: () => terminal, gone: () => gone,
+    }).enqueue('prompt');
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', 'prompt');
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+
+    gone = true;
+    await tick();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

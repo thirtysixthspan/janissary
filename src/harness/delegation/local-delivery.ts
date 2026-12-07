@@ -47,6 +47,16 @@ export function callerTerminal(caller: RunCaller, managers: Managers): DeliveryT
   };
 }
 
+// Whether the caller terminal is gone for good: its tab closed, its remote session ended, its
+// label handed to a new incarnation, or its harness exited. None of these can accept a write
+// again, while a tab that is merely provisioning, busy, or waiting on a question keeps retrying.
+export function callerTerminalGone(caller: RunCaller, managers: Managers): boolean {
+  const tab = managers.tab.byLabel(caller.label);
+  if (tab === undefined || tab.sessionTerminated !== undefined) return true;
+  if (tabIncarnation(tab) !== caller.incarnation) return true;
+  return tab.harness?.status === 'exited';
+}
+
 // Start the child's drain once its terminal is running, and for OpenCode only after the session
 // selection applied the model and variant. A settled run starts nothing.
 export function startDelivery(record: RunRecord, managers: Managers): Delivery | undefined {
@@ -67,6 +77,7 @@ export function startEventDelivery(record: RunRecord, managers: Managers, writes
   const delivery = new EventDelivery(record, {
     pty: managers.pty,
     terminal: () => callerTerminal(record.caller, managers),
+    gone: () => callerTerminalGone(record.caller, managers),
     ...(writes !== undefined && { writes }),
   });
   delivery.start();

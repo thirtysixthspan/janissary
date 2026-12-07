@@ -29,6 +29,9 @@ export function recordRunEvent(record: RunRecord, event: HarnessRunEvent): RunEv
 export type EventDeliveryDeps = Readonly<{
   pty: HarnessPty;
   terminal: () => DeliveryTerminal | undefined;
+  // Reports a caller terminal that can never accept a write again, so the drain stops instead of
+  // retrying for the life of the tab.
+  gone?: () => boolean;
   now?: () => number;
   // The caller terminal's shared write queue. A direct construction without one keeps a private
   // registry, so its own writes are still serialized.
@@ -58,6 +61,10 @@ export class EventDelivery {
   }
 
   private kick(): void {
+    if (this.deps.gone?.() === true) {
+      this.abandon();
+      return;
+    }
     if (this.timer !== undefined) return;
     this.timer = setTimeout(() => {
       this.timer = undefined;
@@ -71,7 +78,19 @@ export class EventDelivery {
     if (this.ownsWrites) this.writes.dispose();
   }
 
+  // A caller terminal that is gone for good can never read the queued events, so drop them and
+  // stop the loop rather than retrying for the life of the tab.
+  private abandon(): void {
+    this.record.events.entries.length = 0;
+    delete this.record.events.progressIndex;
+    this.stop();
+  }
+
   private tick(): void {
+    if (this.deps.gone?.() === true) {
+      this.abandon();
+      return;
+    }
     const queue = this.record.events;
     const entry = queue.entries.shift();
     if (entry !== undefined) {
@@ -82,6 +101,7 @@ export class EventDelivery {
       this.writes.for(this.record.caller, {
         pty: this.deps.pty,
         terminal: this.deps.terminal,
+        ...(this.deps.gone !== undefined && { gone: this.deps.gone }),
         ...(this.deps.now !== undefined && { now: this.deps.now }),
       }).enqueue(entry.prompt);
     }

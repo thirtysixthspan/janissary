@@ -4,7 +4,7 @@ import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
 import { validateBatchAnswer, type BatchQuestion } from '../../shared/question-batch.js';
 import { refusesQuestionAnswer } from '../../shared/question-choice.js';
 import { tabIncarnation } from '../../tab/runtime.js';
-import { callerTerminal } from './local-delivery.js';
+import { callerTerminal, callerTerminalGone } from './local-delivery.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { releaseRunClarification, setRunClarification, transitionRun } from './run-settlement.js';
@@ -167,6 +167,7 @@ function deliver(managers: Managers, service: RunService, caller: RunCaller, tex
   service.callerWrites.for(caller, {
     pty: managers.pty,
     terminal: () => callerTerminal(caller, managers),
+    gone: () => callerTerminalGone(caller, managers),
   }).enqueue(text);
   return true;
 }

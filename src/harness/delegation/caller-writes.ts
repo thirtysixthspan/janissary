@@ -13,6 +13,8 @@ import type { RunCaller } from './run-record.js';
 export type CallerWriteDeps = Readonly<{
   pty: HarnessPty;
   terminal: () => DeliveryTerminal | undefined;
+  // Reports a caller terminal that can never accept a write again, so the queue stops retrying.
+  gone?: () => boolean;
   now?: () => number;
 }>;
 
@@ -44,6 +46,10 @@ export class CallerWriteQueue {
   }
 
   private tick(): void {
+    if (this.deps.gone?.() === true) {
+      this.stop();
+      return;
+    }
     const terminal = this.deps.terminal();
     if (this.inFlight !== undefined && writeSettled(terminal?.capture, this.writtenAt)) {
       this.inFlight = undefined;
