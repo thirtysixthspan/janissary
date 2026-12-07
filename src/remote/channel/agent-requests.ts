@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AgentSnapshot } from '../../agent/types.js';
-import type { ClientFrame, RemoteRunCloneAction, ServerFrame } from '../protocol-frames.js';
+import type { ClientFrame, ServerFrame } from '../protocol-frames.js';
+import type { RemoteRunCloneAction } from '../run-clone-frames.js';
 import { errorText } from '../../error-text.js';
 import { PendingRequests } from './pending-requests.js';
 

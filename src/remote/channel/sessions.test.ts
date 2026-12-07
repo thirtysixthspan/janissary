@@ -6,9 +6,10 @@ import { SessionRouter, type SessionListener } from './sessions.js';
 // covers the gate-event/busy-transition routing the auto-accept-while-detached plan adds, following
 // the same hold-until-listener contract `output`/`shell-history`/`exit` already have.
 
-function listener(): SessionListener & { onOutput: ReturnType<typeof vi.fn>; onExit: ReturnType<typeof vi.fn>; onGateEvent: ReturnType<typeof vi.fn>; onBusyTransition: ReturnType<typeof vi.fn>; onResumeEvent: ReturnType<typeof vi.fn>; onResumeCancel: ReturnType<typeof vi.fn> } {
+function listener(): SessionListener & { onOutput: ReturnType<typeof vi.fn>; onExit: ReturnType<typeof vi.fn>; onGateEvent: ReturnType<typeof vi.fn>; onBusyTransition: ReturnType<typeof vi.fn>; onResumeEvent: ReturnType<typeof vi.fn>; onResumeCancel: ReturnType<typeof vi.fn>; onChildCreated: ReturnType<typeof vi.fn>; onChildState: ReturnType<typeof vi.fn>; onChildClosed: ReturnType<typeof vi.fn> } {
   return {
     onOutput: vi.fn(), onExit: vi.fn(), onGateEvent: vi.fn(), onBusyTransition: vi.fn(), onResumeEvent: vi.fn(), onResumeCancel: vi.fn(),
+    onChildCreated: vi.fn(), onChildState: vi.fn(), onChildClosed: vi.fn(),
   };
 }
 
@@ -155,6 +156,73 @@ describe('SessionRouter — busy-transition', () => {
     const l = listener();
     router.attach('r1', l);
     expect(l.onBusyTransition).not.toHaveBeenCalled();
+  });
+});
+
+describe('SessionRouter — delegated child frames', () => {
+  const created = { type: 'child-created', id: 'child1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build' } as const;
+  const started = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'started' } as const;
+  const blocked = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'blocked' } as const;
+  const resumed = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'resumed' } as const;
+  const closed = { type: 'child-closed', id: 'child1', runId: 'run-1', status: 'completed' } as const;
+
+  it('delivers a child-created frame to the listener for its process', () => {
+    const router = new SessionRouter({});
+    const l = listener();
+    router.attach('child1', l);
+    router.childCreated(created);
+    expect(l.onChildCreated).toHaveBeenCalledWith(created);
+  });
+
+  it('delivers lifecycle edges in order for one run', () => {
+    const router = new SessionRouter({});
+    const l = listener();
+    const edges: string[] = [];
+    l.onChildState.mockImplementation((frame: { state: string }) => { edges.push(frame.state); });
+    router.attach('child1', l);
+    router.childState(started);
+    router.childState(blocked);
+    router.childState(resumed);
+    expect(edges).toEqual(['started', 'blocked', 'resumed']);
+  });
+
+  it('delivers a child-closed frame with its terminal status exactly once', () => {
+    const router = new SessionRouter({});
+    const l = listener();
+    router.attach('child1', l);
+    router.childClosed(closed);
+    expect(l.onChildClosed).toHaveBeenCalledTimes(1);
+    expect(l.onChildClosed).toHaveBeenCalledWith(closed);
+  });
+
+  it('holds child frames during an attach and delivers them after the tab registers', () => {
+    const router = new SessionRouter({});
+    router.openHold();
+    router.childCreated(created);
+    router.childState(started);
+    router.childClosed(closed);
+    const l = listener();
+    const calls: string[] = [];
+    l.onChildCreated.mockImplementation(() => { calls.push('created'); });
+    l.onChildState.mockImplementation((frame: { state: string }) => { calls.push(frame.state); });
+    l.onChildClosed.mockImplementation(() => { calls.push('closed'); });
+    router.attach('child1', l);
+    expect(calls).toEqual(['created', 'started', 'closed']);
+    expect(l.onChildClosed).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops a child frame for an unknown process outside an attach without a crash', () => {
+    const router = new SessionRouter({});
+    expect(() => {
+      router.childCreated(created);
+      router.childState(started);
+      router.childClosed(closed);
+    }).not.toThrow();
+    const l = listener();
+    router.attach('child1', l);
+    expect(l.onChildCreated).not.toHaveBeenCalled();
+    expect(l.onChildState).not.toHaveBeenCalled();
+    expect(l.onChildClosed).not.toHaveBeenCalled();
   });
 });
 

@@ -42,8 +42,8 @@ None found beyond the source's own wording.
 
 1. Add the child-created, child-state, and child-closed frame types to the server frame union with their payload types.
 2. Add decoders under `src/remote/frame/` and register them in the decode dispatch.
-3. Add router methods that deliver each frame to the listener for its process ID, holding it during an attach window as output is held.
-4. Emit the frames from the far-side run service at launch, on each lifecycle edge, and at settlement.
+3. Add router methods that deliver each frame to the listener for its process ID, holding it during an attach window as output is held. Routing them also reaches `src/remote/channel/dispatch.ts`, the process-id-keyed dispatch into `SessionRouter`, and `src/remote/channel/pending.ts`, whose held-frame union must admit them so a frame that arrives before its tab registers is replayed; `src/remote/base64-fields.ts` gains an empty binary-field entry for each new frame because its declaration is exhaustive over the frame union. `src/remote/protocol-frames.ts` is already at the 200-line limit, so the cohesive run-clone pair moves into `src/remote/run-clone-frames.ts` the way `sql-frames.ts` already holds the SQL family, with `src/remote/channel/requests.ts`, `src/remote/channel/agent-requests.ts`, and `src/remote/channel/index.ts` importing the action type from its new home.
+4. Emit the frames from the far-side run service at launch, on each lifecycle edge, and at settlement. That run service is delivered by `harness-delegation-20-remote-run-host.md`, so this subplan delivers the frame contract and caller-side routing it will emit into, and leaves the far-side wiring to that subplan.
 5. Bump the protocol version once, add its history note, and update `src/remote/protocol.test.ts`, which pins the literal at `src/remote/protocol.test.ts:1433` and requires the history comment to name the current version at `src/remote/protocol.test.ts:1445`.
 6. Extend `src/remote/channel/sessions.test.ts` and `src/remote/serve-mcp.test.ts` with the cases below.
 

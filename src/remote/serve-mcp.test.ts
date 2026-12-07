@@ -1134,3 +1134,36 @@ describe('far-side web calls', () => {
     expect(result).toEqual({ text: note, isError: false });
   });
 });
+
+// What the far side sends when a delegated child appears, changes state, or settles. The frames
+// cross the same wire boundary as every other server frame, so they are written here as the far
+// side would and read back as the near side does.
+describe('delegated child projection frames', () => {
+  const created: ServerFrame = {
+    type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build',
+  };
+  const state: ServerFrame = { type: 'child-state', id: 'r1', runId: 'run-1', state: 'blocked' };
+  const closed: ServerFrame = { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'completed' };
+
+  it('decodes a child-created frame with its identity fields', () => {
+    expect(decodeFrame(encodeFrame(created))).toEqual(created);
+    expect(decodeFrame(encodeFrame(state))).toEqual(state);
+    expect(decodeFrame(encodeFrame(closed))).toEqual(closed);
+  });
+
+  it.each([
+    ['an empty run id', { type: 'child-state', id: 'r1', runId: '', state: 'started' }],
+    ['an unknown lifecycle edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
+    ['a missing process id', { type: 'child-closed', runId: 'run-1', status: 'completed' }],
+    ['an unknown terminal status', { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'running' }],
+  ])('refuses %s', (_name, record) => {
+    expect(decodeFrame(JSON.stringify(record))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
+  });
+
+  it.each([created, state, closed])('carries no progress, question, or answer text: $type', (frame) => {
+    const wire = JSON.parse(encodeFrame(frame)) as Record<string, unknown>;
+    expect(Object.keys(wire)).not.toContain('progress');
+    expect(Object.keys(wire)).not.toContain('question');
+    expect(Object.keys(wire)).not.toContain('answer');
+  });
+});

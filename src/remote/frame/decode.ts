@@ -8,6 +8,7 @@ import {
   decodeAgentResolve, decodeAgentResolveResult, decodeRunClone, decodeRunCloneResult,
 } from './decode-agent.js';
 import { decodeSessionStateResult } from './decode-sessions.js';
+import { decodeChildClosed, decodeChildCreated, decodeChildState } from './decode-child.js';
 import { decodeShellHistory } from './decode-history.js';
 import {
   decodeCloneAnswer, decodeCloneOffer, decodeRootRefused,
@@ -43,6 +44,9 @@ export function decodeKnownFrame(type: RemoteFrame['type'], record: Record<strin
   case 'attach-result': { return decodeAttachResult(record); }
   case 'session-state': { return { type }; }
   case 'session-state-result': { return decodeSessionStateResult(record); }
+  case 'child-created': { return decodeChildCreated(record); }
+  case 'child-state': { return decodeChildState(record); }
+  case 'child-closed': { return decodeChildClosed(record); }
   case 'shutdown': { return { type }; }
   case 'provision': { return decodeProvision(record); }
   case 'clone-answer': { return decodeCloneAnswer(record); }
