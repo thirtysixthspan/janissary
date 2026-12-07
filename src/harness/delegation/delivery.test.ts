@@ -405,10 +405,11 @@ describe('run continuation', () => {
     let settled: (() => void) | undefined;
     let parked = options.parked ?? false;
     let entry = options.entry;
+    let now = PINNED;
     const machine = new RunContinuation({
       record,
       harnessName: options.harness ?? 'claude',
-      now: () => PINNED,
+      now: () => now,
       parked: () => parked,
       pending: () => (entry === undefined ? undefined : { nextRun: entry }),
       schedule: (resumeAt, onSettled) => { scheduled.push(resumeAt); settled = onSettled; },
@@ -420,6 +421,7 @@ describe('run continuation', () => {
       settle: () => settled?.(),
       setParked: (value: boolean) => { parked = value; },
       setEntry: (value: number | undefined) => { entry = value; },
+      setNow: (value: Date) => { now = value; },
     };
   }
 
@@ -438,6 +440,30 @@ describe('run continuation', () => {
     expect(scheduled).toEqual([RESUME_AT]);
     expect(record.continuation).toEqual({ kind: 'scheduled', resumeAt: RESUME_AT_ISO });
     expect(record.status).toBe('waiting_for_usage_limit');
+  });
+
+  it('keeps one fallback for an unchanged Claude notice whose reset is behind the clock', () => {
+    const PAST = 'Claude usage limit reached. Your limit will reset at 11:00 AM.\n❯ ';
+    const { record, machine, scheduled, settle, setNow } = continuation();
+    machine.observe(capture(PAST, 1));
+    expect(scheduled).toEqual([new Date('2026-10-03T12:01:00').getTime()]);
+    settle();
+    setNow(new Date('2026-10-03T12:01:00'));
+    machine.observe(capture(PAST, 2));
+    expect(scheduled).toHaveLength(1);
+    expect(record).toMatchObject({
+      status: 'waiting_for_usage_limit',
+      resumeAt: new Date('2026-10-03T12:02:00').toISOString(),
+    });
+  });
+
+  it('arms a new fallback for a changed Claude notice', () => {
+    const LATER = 'Claude usage limit reached. Your limit will reset at 2:20 PM.\n❯ ';
+    const { machine, scheduled, settle } = continuation();
+    machine.observe(capture(STOP, 1));
+    settle();
+    machine.observe(capture(LATER, 2));
+    expect(scheduled).toHaveLength(2);
   });
 
   it('stays blocked and schedules nothing without a trusted reset or a safe resume action', () => {

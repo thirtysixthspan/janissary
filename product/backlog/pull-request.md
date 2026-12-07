@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep the Claude continuation to one fallback per unchanged limit notice, closing the functionality gap in its re-arm guard.
-
-Existing Issue: RunContinuation.observeClaude stores the clock-derived resume instant in actedAt and recomputes it from the current time on every capture, so once a stated reset is in the past - which is true right after the scheduled entry fires, since it fires a minute after the reset - the same limit screen yields a different instant and arms another resume. Severity: 4/10
-
-Existing Risk: 4/10 - A harness the user has to clear manually gets `resume the task you were working on.` typed and submitted every minute, interrupting the child and spending tokens on a wall that cannot move.
-
-Proposal Risk: 2/10 - Deduplicating on the parsed notice removes the repeat for an identical screen; a notice whose reset wording changes between captures still counts as a new blockage, which is the intended boundary.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "keep one Claude fallback per unchanged limit notice". In src/harness/delegation/continuation.ts, observeClaude derives resumeAt through resumeInstant(reset, now) on every capture and compares it with actedAt, so the guard only holds while the reset is ahead of the clock; src/harness/auto-resume.ts already shows the stable shape, where HarnessAutoResumer keeps lastText and never re-reads an unchanged screen. Track the notice the fallback was armed for - the parsed ResumeReset plus the native flag, compared structurally or by a serialized key, or the reset clause text - and return while it is unchanged, clearing it only when observeClaudeLimit reports no limit or a different notice. Keep the block() call before the guard so the run stays waiting_for_usage_limit with the latest resumeAt, and keep blockNative's actedAt reset. Extend the run continuation block in src/harness/delegation/delivery.test.ts with a capture whose stated reset is already behind the pinned clock, observed twice around a fired entry, asserting the fake schedule recorded one entry; the existing future-reset case must keep passing.
-
-
 * Stop the delegated continuation when the run settles successfully, not only when the launch outcome fails, closes, or exits.
 
 Existing Issue: RunLaunchOutcome.settle stops the continuation, but a successful completion settles through RunService.complete, which never reaches it, so the observer and any pending auto-resume entry outlive the run until a later capture or the tab's close. Severity: 3/10

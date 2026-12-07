@@ -1,4 +1,4 @@
-import { observeClaudeLimit } from '../claude-continuation.js';
+import { observeClaudeLimit, type ClaudeLimitObservation } from '../claude-continuation.js';
 import { resumeInstant } from '../auto-resume.js';
 import type { ScreenCapture } from '../screen.js';
 import { composerEmpty } from './delivery.js';
@@ -18,6 +18,22 @@ export type ContinuationDeps = Readonly<{
   cancel: () => void;
 }>;
 
+// A Claude limit notice's identity for re-arm purposes: the reset it states and whether Claude is
+// holding the session itself. The clock-derived resume instant is deliberately absent, because it
+// moves on every capture once the reset is behind us.
+function noticeKey(observation: ClaudeLimitObservation): string {
+  if (observation.kind === 'none') return 'none';
+  const reset = observation.reset;
+  const stated = reset === undefined
+    ? 'none'
+    : reset.kind === 'in'
+      ? `in:${reset.ms}`
+      : reset.kind === 'at'
+        ? `at:${reset.time.hour}:${reset.time.minute}`
+        : `on:${reset.month}:${reset.day}:${reset.time.hour}:${reset.time.minute}`;
+  return `${observation.native ? 'native' : 'stop'}:${stated}`;
+}
+
 // The per-run usage-limit continuation. Claude's native wait is observed first and owns the
 // resumption while it is active; a recognizable non-native stop is covered by at most one
 // Janissary resume, and only when both the reset and a safe resume action are known. For opencode
@@ -25,7 +41,7 @@ export type ContinuationDeps = Readonly<{
 // Every pause and resume goes through the record's transitions, so the resumed lifecycle event is
 // queued by the same transition that returns the status to running.
 export class RunContinuation {
-  private actedAt: number | undefined;
+  private armedNotice: string | undefined;
   private ownsSchedule = false;
   private superseding = false;
   private active = true;
@@ -63,7 +79,7 @@ export class RunContinuation {
   private observeClaude(capture: ScreenCapture): void {
     const observation = observeClaudeLimit(capture.text);
     if (observation.kind === 'none') {
-      this.actedAt = undefined;
+      this.armedNotice = undefined;
       this.clear();
       return;
     }
@@ -72,13 +88,15 @@ export class RunContinuation {
       this.blockNative(resumeAt);
       return;
     }
-    // A blockage the app already acted on is not re-armed by the same screen redrawn unchanged.
-    if (resumeAt !== undefined && resumeAt === this.actedAt) return;
     this.block(resumeAt);
+    // A blockage the app already acted on is not re-armed by the same screen redrawn unchanged,
+    // even after its entry fired and the clock moved the instant the reset resolves to.
+    const notice = noticeKey(observation);
+    if (notice === this.armedNotice) return;
     // The stop is covered only when the reset is trusted and the child can safely take the resume
     // prompt. Otherwise the run stays blocked and badged until the limit clears on its own.
     if (resumeAt === undefined || !composerEmpty(capture) || this.ownsSchedule) return;
-    this.actedAt = resumeAt;
+    this.armedNotice = notice;
     this.ownsSchedule = true;
     this.deps.record.continuation = { kind: 'scheduled', resumeAt: new Date(resumeAt).toISOString() };
     this.deps.schedule(resumeAt, () => { this.settled(); });
@@ -92,7 +110,7 @@ export class RunContinuation {
       this.deps.cancel();
       this.superseding = false;
       this.ownsSchedule = false;
-      this.actedAt = undefined;
+      this.armedNotice = undefined;
     }
     this.block(resumeAt);
     this.deps.record.continuation = {
