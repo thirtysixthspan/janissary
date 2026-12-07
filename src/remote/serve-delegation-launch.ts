@@ -10,7 +10,7 @@ import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/
 import type { RunService } from '../harness/delegation/run-service.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from '../harness/index.js';
 import type { ServerFrame } from './protocol-frames.js';
-import { callerTerminalDeps, remotePty, remoteTerminal } from './serve-delegation-terminal.js';
+import { callerTerminalDeps, remotePty, remoteTerminal, startRemoteContinuation } from './serve-delegation-terminal.js';
 import type { RemoteProcesses } from './serve-processes.js';
 import type { SpawnFrame } from './serve-processes-types.js';
 import type { RemoteRunClones } from './serve-run-clones.js';
@@ -86,6 +86,15 @@ export class RemoteRunLaunch {
     if (directory === undefined) throw new Error('The run clone is not ready.');
     const processId = record.runId;
     const label = `${launch.harness}-${record.runId}`;
+    // The run host owns this child's usage-limit continuation too: its resume is scheduled and
+    // written here, never on the near-side tab schedule that an ordinary remote tab uses.
+    const continuation = startRemoteContinuation({
+      processes: this.options.processes,
+      record,
+      processId,
+      harnessName: launch.harness,
+      now: () => new Date(this.now()),
+    });
     const frame: SpawnFrame = {
       type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
       command: buildHarnessCommand(launch.harness, launch.model, launch.effort, true),
@@ -104,6 +113,7 @@ export class RemoteRunLaunch {
         label,
         ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
         child: { runId: record.runId, title: label, caller: record.caller.label },
+        resume: continuation.resume,
       });
     } catch (error) {
       await this.releaseLease(processId);
@@ -115,6 +125,7 @@ export class RemoteRunLaunch {
       return;
     }
     transitionRun(record, { status: 'running', now: this.now() });
+    continuation.start();
     this.announce(record, processId, launch.harness, label);
     new Delivery(record, {
       pty: remotePty(this.options.processes),

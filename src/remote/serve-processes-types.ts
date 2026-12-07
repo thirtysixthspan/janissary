@@ -1,4 +1,4 @@
-import type { HarnessDetection } from './serve-processes-detect.js';
+import type { HarnessDetection, ResumeHandlers } from './serve-processes-detect.js';
 import type { ClientFrame } from './protocol-frames.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { ToolExecutor } from '../mcp/tools.js';
@@ -58,11 +58,14 @@ export type ProcessDelegation = FarSideDelegation & Readonly<{
 }>;
 
 // Extra decisions for a process the far side starts itself, as a delegated child: the clone
-// directory it runs in, the harness label it identifies as, and the memory store it uses.
+// directory it runs in, the harness label it identifies as, the memory store it uses, and the
+// run continuation that owns its usage-limit resume on this host.
 export type RemoteSpawnOptions = Readonly<{
   workspaceDir?: string;
   label?: string;
   memoryId?: string;
   // Set when the process is a delegated child, so the Attach inventory can name it.
   child?: RemoteChildProcess;
+  // Redirects the auto-resumer's resume from the client frames to the far-side run continuation.
+  resume?: ResumeHandlers;
 }>;

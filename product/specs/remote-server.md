@@ -657,15 +657,18 @@ not locally from the streamed
 terminal bytes. This is what lets all of them keep working while the tab is detached (see [[harness]]
 and "Detached-session auto-accept, notifications, and captures" below); the local
 side is a consumer of what the remote reports, live while attached and replayed on the next attach
-when it wasn't. The one thing that is **not** done far side is the resume itself: a detected limit is
-reported with the reset the harness stated, and the client turns that into a scheduled entry in its
-own scheduler and acknowledges when the entry fires or is cancelled — because only the client owns
-the clock the reset is stated in and the schedule the entry belongs to. Only firing types the prompt;
-cancellation acknowledges removal without sending input to the harness (see [[harness]] § Auto-resume
-after a usage limit). A limit screen that clears before its reset is reported too, and the client
-withdraws the pending entry just as it would for a local tab. One that clears while the tab is
-detached replays on the next attach after the limit it follows, so the rebuilt tab has no resume
-pending. Asciicast recordings, by contrast, are still computed **locally** from the streamed
+when it wasn't. For an ordinary remote harness tab the resume itself is **not** done far side: a
+detected limit is reported with the reset the harness stated, and the client turns that into a
+scheduled entry in its own scheduler and acknowledges when the entry fires or is cancelled — because
+only the client owns the clock the reset is stated in and the schedule the entry belongs to. Only
+firing types the prompt; cancellation acknowledges removal without sending input to the harness (see
+[[harness]] § Auto-resume after a usage limit). A limit screen that clears before its reset is
+reported too, and the client withdraws the pending entry just as it would for a local tab. One that
+clears while the tab is detached replays on the next attach after the limit it follows, so the
+rebuilt tab has no resume pending. A delegated child is the exception: its run host owns the run, so
+it keeps the continuation beside the child and schedules and writes that child's resume itself, and
+no resume is reported for it to the caller's side (see [[harness]] § Delegated usage-limit
+continuation). Asciicast recordings, by contrast, are still computed **locally** from the streamed
 bytes, exactly as for a local harness — a detached remote harness produces no recording for the gap,
 since there is no local process to write one. Detaching closes the tab's recording file and stops its
 local transcript polling, and the attach that brings the tab back starts a fresh recording file

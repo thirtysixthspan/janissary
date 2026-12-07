@@ -2,16 +2,6 @@
 
 # pull-request
 
-* Run the usage-limit continuation for a remote delegated child on the host that owns its run, so its record is badged and its caller gets blocked and resumed events.
-
-Existing Issue: A remote child that hits a usage limit is reported by the far side as a resume-event and resumed by the near-side tab schedule, so its run record never enters `waiting_for_usage_limit` and no blocked or resumed caller event is ever queued, unlike a local child whose continuation runs from `local-delivery.ts`. Severity: 6/10
-
-Existing Risk: 6/10 - The caller sees a remote child silently stall or resume with no lifecycle event, and the run's status disagrees with the child's real state for the whole pause.
-
-Proposal Risk: 2/10 - Running the same continuation against the far-side terminal makes the status and events match the local path, but two resumers (the tab schedule and the run continuation) could act on one limit unless the run's continuation owns the resume while it is active.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "run the usage-limit continuation for remote children on the far host". The per-run continuation in `src/harness/delegation/continuation.ts` is started only by `src/harness/delegation/local-delivery.ts` for local harness tabs. Wire the far-side delegated child's terminal adapter in `src/remote/serve-delegation-terminal.ts` into the same continuation from `src/remote/serve-delegation-launch.ts`, so a recognized limit marks the run `waiting_for_usage_limit`, queues the blocked event, lets a native wait or the single gated fallback own resumption, and queues the resumed event when it continues. While the run continuation owns an active wait it must own the resume, so the near-side tab schedule does not also resume the same child; leave ordinary tabs' auto-resume unchanged. Extend `src/remote/serve-mcp.test.ts` with a far-side limit screen that pauses the run and a resume that clears it, and keep the local continuation tests passing.
-
 * Expose `requestId` on the harness launch action so the documented retry and conflict behavior is reachable from the tool.
 
 Existing Issue: `src/harness/delegation/run-service.ts` and `src/harness/delegation/run-retry.ts` implement the retry contract and `product/specs/harness.md` documents it, but `harnessInputSchema` in `src/mcp/tools.ts` has no `requestId` field and `readLaunch` in `src/harness/delegation/tool.ts` drops it, so no caller can ever supply one. Severity: 4/10

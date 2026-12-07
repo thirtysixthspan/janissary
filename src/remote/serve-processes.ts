@@ -5,7 +5,7 @@ import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { messageBus } from '../bus.js';
 
 import type { ScreenCapture } from '../harness/screen.js';
-import { buildHarnessDetection } from './serve-processes-detect.js';
+import { buildHarnessDetection, type HarnessDetection } from './serve-processes-detect.js';
 import { normalizeSpawnFrame } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
@@ -17,6 +17,7 @@ import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { Entry, McpResultFrame, ProcessDelegation, ProcessResources, RemoteSpawnOptions, SpawnFrame } from './serve-processes-types.js';
 import { browserHandle, disposeProcessResources } from './serve-processes-dispose.js';
 import { releaseSqlStore } from './serve-sql.js';
+import { clearEntryStore } from './serve-processes-store.js';
 import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
 import { restoreAdoptedScope } from './serve-adopt.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
@@ -100,13 +101,7 @@ export class RemoteProcesses {
 
   storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
 
-  clearStore(id: string): void {
-    const entry = this.entries.get(id);
-    if (entry?.store === undefined) return;
-    delete entry.store;
-    releaseSqlStore(id);
-    this.send({ type: 'session-state-result', processes: this.states() });
-  }
+  clearStore(id: string): void { clearEntryStore(this.entries, id, this.send, () => this.states()); }
 
   // Raw write: automated prompt writers, pending spawns, and detection keystrokes.
   input(id: string, data: string): void { this.writes.write(id, data); }
@@ -137,6 +132,10 @@ export class RemoteProcesses {
   // process's tab schedule, delivered or cancelled, so this side's detector may report a fresh limit.
   // An id with no detection — a plain PTY, an agent process, or one already exited — is ignored.
   resumeDelivered(id: string): void { resumeDeliveredTo(this.entries, id); }
+
+  // The harness detection beside one process, for the far-side run continuation that observes its
+  // captures, parked state, and delivered resume: the spawn's own reader, never a second one.
+  detectionFor(id: string): HarnessDetection | undefined { return this.entries.get(id)?.detection; }
 
   mcpResult(frame: McpResultFrame): void { this.mcp?.result(frame); }
 
@@ -234,7 +233,7 @@ export class RemoteProcesses {
     if (frame.harness !== undefined) {
       resources.detection = buildHarnessDetection(
         frame.id, frame.harness, frame.cols, frame.rows, frame.autoApprove ?? false, frame.autoResume ?? false,
-        (keystroke) => this.input(frame.id, keystroke), this.send,
+        (keystroke) => this.input(frame.id, keystroke), this.send, options.resume,
       );
     }
     return resources;

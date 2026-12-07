@@ -531,6 +531,8 @@ For Claude, which resumes itself by default, the app first observes whether Clau
 
 For OpenCode and Codex the existing detection, scheduling, margin, and opt-out are unchanged, and the run's blocked status simply mirrors the tab's pending resume. When the wait ends, whether the harness resumed itself or the scheduled entry fired or was cancelled, the run returns to `running` and one resumed lifecycle event is queued for the caller.
 
+A delegated child whose run executes on a remote host is continued by that host, not by the caller's side: the same limit handling runs beside the child, so its record is badged and its blocked and resumed events are queued exactly as for a local child. The caller's side never schedules a resume for a delegated child, so one limit always has one resumer. An ordinary remote harness tab that is not a delegated child keeps the existing split, where the far side reports the limit and the caller's side schedules the resume.
+
 Settling the run withdraws any pending continuation: an entry Janissary scheduled is cancelled, the record's continuation state is cleared, and no resumed event is queued by the withdrawal, so no resume fires after the run is over.
 
 ### Delegated run events

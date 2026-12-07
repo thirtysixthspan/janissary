@@ -10,7 +10,21 @@ export type HarnessDetection = {
   snapshot: () => BusyTransition;
   delivered: () => void;
   dispose: () => void;
+  // An additional capture consumer for an observer with a later lifecycle edge than the spawn
+  // (the delegated run's continuation), and whether the limit resumer is parked on a resume.
+  observe: (observer: (capture: ScreenCapture) => void) => () => void;
+  parked: () => boolean;
 };
+
+// Where a delegated child's resume goes when the run host owns the run: the far-side continuation
+// schedules and writes it here instead of reporting it to the client. The resumer still owns
+// OpenCode and Codex detection; only its four callbacks are redirected.
+export type ResumeHandlers = Readonly<{
+  schedule: (resumeAt: number) => string;
+  cancel: () => void;
+  scheduled: (resumeAt: number) => void;
+  settled: () => void;
+}>;
 
 /**
  * The far-side counterpart of `captureWiring()`/`buildAutoApprover()`: gate-detection, approval
@@ -29,10 +43,12 @@ export type HarnessDetection = {
  * the schedule the entry belongs to. The client answers with `resume-ack` when that entry has left
  * its schedule, which is what `delivered()` answers. A limit screen that clears before its reset is
  * sent as `resume-cancel`, so the client withdraws the entry the way a local resumer's `cancel` does.
+ * A delegated child is the exception: its run host owns the run, so supplied `resume` handlers keep
+ * the same detection but schedule, cancel, and settle the resume on this host instead.
  */
 export function buildHarnessDetection(
   id: string, harnessName: string, cols: number, rows: number, autoApprove: boolean, autoResume: boolean,
-  approve: (keystroke: string) => void, send: (frame: ServerFrame) => void,
+  approve: (keystroke: string) => void, send: (frame: ServerFrame) => void, resume?: ResumeHandlers,
 ): HarnessDetection {
   const tracker = Object.hasOwn(BUSY_TABLE, harnessName) ? new BusyTracker() : undefined;
   let approver: HarnessAutoApprover | undefined;
@@ -50,12 +66,14 @@ export function buildHarnessDetection(
   const resumer = autoResume
     ? new HarnessAutoResumer({
       harnessName,
-      schedule: () => RESUME_ENTRY_ID,
-      cancel: () => send({ type: 'resume-cancel', id }),
-      onScheduled: (reset, _resumeAt, capture) => send({
-        type: 'resume-event', id, reset, capturedAt: capture.capturedAt, capture: capture.text,
-      }),
-      onSettled: () => {},
+      schedule: resume?.schedule ?? (() => RESUME_ENTRY_ID),
+      cancel: resume?.cancel ?? (() => send({ type: 'resume-cancel', id })),
+      onScheduled: resume === undefined
+        ? (reset, _resumeAt, capture) => send({
+          type: 'resume-event', id, reset, capturedAt: capture.capturedAt, capture: capture.text,
+        })
+        : (_reset, resumeAt) => { resume.scheduled(resumeAt); },
+      onSettled: resume === undefined ? () => {} : () => { resume.settled(); },
     })
     : undefined;
   // A settled capture skips the approver and the resumer for the same reason `captureWiring()` does.
@@ -77,5 +95,7 @@ export function buildHarnessDetection(
     snapshot: () => tracker?.snapshot() ?? { busy: true, unread: false },
     delivered: () => resumer?.onSettled(),
     dispose: () => reader.dispose(),
+    observe: (observer) => reader.observe(observer),
+    parked: () => resumer?.isParked ?? false,
   };
 }

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
+import { messageBus } from '../bus.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
@@ -1234,9 +1235,9 @@ describe('delegation on the far host', () => {
     return executor;
   }
 
-  async function launched(f: ReturnType<typeof fixture>): Promise<void> {
+  async function launched(f: ReturnType<typeof fixture>, harness = 'claude'): Promise<void> {
     await spawnCaller(f.processes);
-    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', context: 'red' } }, signal(), CALLER);
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness, command: 'fix it', context: 'red' } }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
   }
 
@@ -1691,6 +1692,109 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(terminalPrompts()).toHaveLength(1);
     expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  // The run host owns a delegated child, so it owns the child's usage-limit resume too: the record
+  // is badged, the caller gets blocked and resumed events, and the near-side tab schedule is never
+  // asked to resume this child.
+  function childScreen(id: string, text: string): void {
+    messageBus.emit('pty', { type: 'data', id, data: text });
+  }
+
+  function written(): (text: string) => boolean {
+    const write = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    return (text) => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
+  }
+
+  it('pauses a delegated child on a far-side limit and resumes it from this host', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f);
+    const execute = farSideExecutor();
+    const wrote = written();
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const paused = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(paused.text)).toMatchObject({
+      status: 'waiting_for_usage_limit', resumeAt: '2026-12-07T00:06:00.000Z',
+    });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrote('event blocked')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(wrote('resume the task you were working on.')).toBe(true);
+
+    childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done. Anything else?\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    const resumed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(resumed.text)).toMatchObject({ status: 'running' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(wrote('event resumed')).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('mirrors a delegated Codex limit here instead of reporting it to the client', async () => {
+    const f = fixture();
+    vi.setSystemTime(new Date('2026-12-07T00:00:00.000Z'));
+    await launched(f, 'codex');
+    const execute = farSideExecutor();
+    const wrote = written();
+
+    childScreen('run-1', '■ You’ve hit your usage limit. Upgrade to Pro, or try again in 5 minutes.\r\n> ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const statusReply = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    const paused = JSON.parse(statusReply.text) as { status: string; resumeAt?: string };
+    expect(paused.status).toBe('waiting_for_usage_limit');
+    expect(paused.resumeAt).toBeDefined();
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event' }));
+
+    await vi.advanceTimersByTimeAsync(7 * 60_000);
+    expect(wrote('resume the task you were working on.')).toBe(true);
+
+    childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done.\r\n> ');
+    await vi.advanceTimersByTimeAsync(2500);
+    const resumed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(resumed.text)).toMatchObject({ status: 'running' });
+    f.processes.killAll();
+  });
+
+  it('keeps a delegated child blocked on a Claude native wait with no fallback', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const wrote = written();
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\nWaiting for the limit to reset…\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const paused = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(paused.text)).toMatchObject({
+      status: 'waiting_for_usage_limit', resumeAt: '2026-12-07T00:06:00.000Z',
+    });
+
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(wrote('resume the task you were working on.')).toBe(false);
+    f.processes.killAll();
+  });
+
+  it('still reports an ordinary remote tab\'s limit to the client', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    await f.processes.spawn({
+      type: 'spawn', id: 'r2', program: 'codex', command: 'codex', mode: 'pty',
+      harness: 'codex', cols: 80, rows: 24, autoResume: true,
+    });
+
+    childScreen('r2', '■ You’ve hit your usage limit. Upgrade to Pro, or try again in 5 minutes.\r\n> ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event', id: 'r2' }));
+    expect(written()('resume the task you were working on.')).toBe(false);
     f.processes.killAll();
   });
 });
