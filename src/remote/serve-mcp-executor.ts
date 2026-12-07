@@ -26,7 +26,7 @@ export function createFarSideExecutor(
         ? await callerQuestion(name, args, signal, identity)
         : await relay(name, args, signal, identity);
     } finally {
-      if (asker !== undefined) questions?.clear(asker);
+      if (asker !== undefined) questions?.release(asker);
     }
   };
   return createToolDispatch(question, createWebExecutor(tokens), relay, harness);

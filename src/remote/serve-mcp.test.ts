@@ -1376,6 +1376,40 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('keeps a process blocked while a second relayed question from it is still pending', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launched(f);
+    const execute = farSideExecutor();
+    const write = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    const written = (text: string): boolean => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const first = execute('question', ARGS, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    const second = execute('question', ARGS, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    const [firstFrame, secondFrame] = relayedCalls();
+    if (firstFrame === undefined || secondFrame === undefined) throw new Error('expected two relayed questions');
+
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written('follow-up')).toBe(false);
+
+    f.processes.mcpResult({ type: 'mcp-result', call: firstFrame.call, text: 'yes', isError: false });
+    await expect(first).resolves.toEqual({ text: 'yes', isError: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written('follow-up')).toBe(false);
+
+    f.processes.mcpResult({ type: 'mcp-result', call: secondFrame.call, text: 'no', isError: false });
+    await expect(second).resolves.toEqual({ text: 'no', isError: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written('follow-up')).toBe(true);
+    f.processes.killAll();
+  });
+
   it('releases a caller-targeted question aborted before its listener is registered', async () => {
     const f = fixture();
     await launched(f);
