@@ -383,6 +383,30 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('reconciles the projected child set after a reconnect without duplicates', () => {
+    vi.useFakeTimers();
+    const h = setup();
+    const child1: RemoteProcessState = {
+      id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work',
+    };
+    const child2: RemoteProcessState = {
+      id: 'child2', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-2', title: 'opencode-run-2', caller: 'work',
+    };
+    h.frame({ type: 'session-state-result', processes: [child1, child2] });
+    expect(h.tabs).toHaveLength(3);
+
+    h.transports[0].onExit();
+    vi.advanceTimersByTime(250);
+    h.transports[1].onData(`${encodeHandshake('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')}\n`);
+    h.frame({ type: 'attach-result', accepted: true });
+    h.frame({ type: 'session-state-result', processes: [child2] });
+
+    expect(h.tabs.map((tab) => tab.label)).toEqual([h.tab.label, child2.title]);
+    expect(h.managers.pty.registerRemotePty).toHaveBeenCalledTimes(2);
+    expect(h.managers.tab.setActiveTab).not.toHaveBeenCalled();
+    h.remote.dispose();
+  });
+
   it('closes a previously projected child missing from the inventory', () => {
     const h = setup();
     h.frame({ type: 'session-state-result', processes: [

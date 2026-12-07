@@ -145,6 +145,7 @@ export class RemoteProcesses {
   linkChanged(disconnectedAt: number | undefined): void {
     this.disconnectedAt = disconnectedAt;
     this.mcp?.linkChanged(disconnectedAt);
+    this.delegation?.linkChanged(disconnectedAt);
   }
 
   killAll(): void {

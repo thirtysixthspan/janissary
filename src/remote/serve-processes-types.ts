@@ -50,9 +50,10 @@ export type FarSideDelegation = Readonly<{
 }>;
 
 // The run host's own edges into the process table beside the endpoint wiring: a process that
-// finished, and the whole table going away.
+// finished, a link that came or went, and the whole table going away.
 export type ProcessDelegation = FarSideDelegation & Readonly<{
   processFinished: (id: string) => void;
+  linkChanged: (disconnectedAt: number | undefined) => void;
   dispose: () => void;
 }>;
 

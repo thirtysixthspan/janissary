@@ -47,6 +47,17 @@ None found beyond the source's own wording.
 4. Cancel runs on explicit caller close, process exit, and shutdown, and cascade from a closing parent.
 5. Extend `src/remote/serve-processes.test.ts`, `src/remote/serve-mcp.test.ts`, and `src/remote/attach.test.ts` with the cases below.
 
+Scope additions found while implementing:
+
+- `src/harness/delegation/run-link.ts` (new) owns the remote caller's link window: it records the outage timestamp shared with the far-side MCP endpoint, reports whether a launch is refused, and cancels the outstanding runs when the window expires. It is a module of its own so the host-independent run service stays under the 200-line production limit.
+- `src/harness/delegation/run-service.ts` carries the link state that admission reads and exposes the all-runs cancellation the window's expiry uses.
+- `src/harness/delegation/run-record.ts` receives `recordedChild`, the recorded child-identity helper extracted from the run service so the added link state keeps the service under the 200-line production limit.
+- `src/harness/delegation/admission.ts` is the admission hook: while the link is down it refuses a launch with `invalid_state` and the disconnected reason before any record exists.
+- `src/harness/delegation/caller-writes.ts` holds and resumes the caller terminal's queued writes with the link, so event delivery resumes on reconnect rather than being lost during the window.
+- `src/remote/serve-delegation.ts` owns the link window on the far host, forwards the process table's link changes to it, and disposes it with the run host.
+- `src/remote/serve-processes-types.ts` carries the link-change entry point on the run host contract.
+- `src/remote/serve-processes.ts` forwards its link changes to the run host beside the MCP endpoint.
+
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
 ## Tests

@@ -27,12 +27,27 @@ export class CallerWriteQueue {
   private inFlight: string | undefined;
   private writtenAt: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private paused = false;
 
   constructor(private readonly deps: CallerWriteDeps) {}
 
   enqueue(prompt: string): void {
     this.pending.push(prompt);
-    if (this.timer === undefined) this.tick();
+    if (this.timer === undefined && !this.paused) this.tick();
+  }
+
+  // Hold every write while the remote caller's link is down. Queued prompts and the one in flight
+  // are kept, so reconnecting drains them in order instead of losing them with the window.
+  pause(): void {
+    this.paused = true;
+    clearTimeout(this.timer);
+    this.timer = undefined;
+  }
+
+  resume(): void {
+    if (!this.paused) return;
+    this.paused = false;
+    this.tick();
   }
 
   // Whether a prompt handed over now would start writing without waiting: nothing ahead of it, no
@@ -58,6 +73,7 @@ export class CallerWriteQueue {
   }
 
   private tick(): void {
+    if (this.paused) return;
     if (this.deps.gone?.() === true) {
       this.stop();
       return;
@@ -99,11 +115,13 @@ export class CallerWriteQueue {
 // starts with none.
 export class CallerWrites {
   private readonly queues = new Map<string, CallerWriteQueue>();
+  private paused = false;
 
   for(caller: RunCaller, deps: CallerWriteDeps): CallerWriteQueue {
     const existing = this.queues.get(caller.incarnation);
     if (existing !== undefined) return existing;
     const queue = new CallerWriteQueue(deps);
+    if (this.paused) queue.pause();
     this.queues.set(caller.incarnation, queue);
     return queue;
   }
@@ -111,6 +129,16 @@ export class CallerWrites {
   discard(caller: RunCaller): void {
     this.queues.get(caller.incarnation)?.stop();
     this.queues.delete(caller.incarnation);
+  }
+
+  pause(): void {
+    this.paused = true;
+    for (const queue of this.queues.values()) queue.pause();
+  }
+
+  resume(): void {
+    this.paused = false;
+    for (const queue of this.queues.values()) queue.resume();
   }
 
   dispose(): void {

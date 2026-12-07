@@ -3,6 +3,7 @@ import {
   admitLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
   type LaunchCapabilities,
+  type LaunchLink,
   type LaunchOutcome,
   type LaunchReceipt,
   type LaunchRefusal,
@@ -19,7 +20,8 @@ import {
   type ProvisioningHooks,
 } from './run-lifecycle.js';
 import { refusal, type Refusal } from './refusals.js';
-import type { RunCaller, RunChild, RunRecord, RunStatus } from './run-record.js';
+import { recordedChild } from './run-record.js';
+import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { ownsRun, type OwnedRunAction } from './run-ownership.js';
 import { pauseForUsageLimit as pauseRunForUsageLimit, resumeFromUsageLimit as resumeRunFromUsageLimit } from './run-pause.js';
 import { RunRegistry } from './run-registry.js';
@@ -39,6 +41,8 @@ export type RunServiceOptions = Readonly<{
   // effort that needs the variant list is refused without them, so the launch surface must supply
   // them rather than defaulting to no validation.
   capabilities: LaunchCapabilities;
+  // The remote caller's link, when this service runs on a far host. The local service omits it.
+  link?: LaunchLink;
 }>;
 
 // A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
@@ -46,15 +50,6 @@ export type RunServiceOptions = Readonly<{
 export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
 
 export type RunActionOutcome = Readonly<{ record: RunRecord }> | Readonly<{ refusal: Refusal }>;
-
-function recordedChild(record: RunRecord): RunChild | undefined {
-  if (record.childLabel === undefined || record.childProcessId === undefined) return undefined;
-  return {
-    label: record.childLabel,
-    processId: record.childProcessId,
-    ...(record.childIncarnation !== undefined && { incarnation: record.childIncarnation }),
-  };
-}
 
 function systemClock(): string {
   return new Date().toISOString();
@@ -82,6 +77,7 @@ export class RunService {
     | ((record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void)
     | undefined;
   private readonly capabilities: LaunchCapabilities;
+  private readonly link: LaunchLink | undefined;
   readonly callerWrites: CallerWrites;
 
   constructor(options: RunServiceOptions) {
@@ -89,6 +85,7 @@ export class RunService {
     this.newRunId = options.newRunId ?? randomUUID;
     this.startRun = options.startRun;
     this.capabilities = options.capabilities;
+    this.link = options.link;
     this.callerWrites = options.callerWrites ?? new CallerWrites();
     this.lifecycle = new RunLifecycle(this.runs, { now: this.now });
   }
@@ -97,7 +94,7 @@ export class RunService {
   // the receipt. The child start is queued so no workspace, tab, or PTY call can run before the
   // caller has the receipt.
   launch(caller: RunCaller, request: LaunchRequest, options: RunLaunchOptions = {}): LaunchOutcome {
-    const admission = admitLaunch(request, this.capabilities);
+    const admission = admitLaunch(request, this.capabilities, this.link);
     if ('refusal' in admission) return admission;
     const { launch } = admission;
     const fingerprint = launchFingerprint(launch);
@@ -242,6 +239,10 @@ export class RunService {
 
   cancelDescendants(runId: string, reason?: string): RunStatus[] {
     return this.lifecycle.cancelDescendants(runId, reason);
+  }
+
+  cancelAll(reason?: string): RunStatus[] {
+    return this.lifecycle.cancelAll(reason);
   }
 
   // Ending a caller session cancels every run it owns before dropping the retry entries and

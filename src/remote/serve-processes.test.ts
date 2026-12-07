@@ -977,4 +977,38 @@ describe('RemoteProcesses run-host leases', () => {
     expect(f.workspace.workspaces.remove).not.toHaveBeenCalled();
     f.processes.killAll();
   });
+
+  it('forwards a link change to the run host beside the MCP endpoint', async () => {
+    const f = fixture();
+    const linkChanged = vi.spyOn(f.delegation, 'linkChanged');
+
+    f.processes.linkChanged(1234);
+    expect(linkChanged).toHaveBeenLastCalledWith(1234);
+    f.processes.linkChanged(undefined);
+    expect(linkChanged).toHaveBeenLastCalledWith(undefined);
+    f.processes.killAll();
+  });
+
+  it('cancels a provisioning run and releases its clone when the reconnect window expires', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      await spawnCaller(f.processes);
+      await launch(f.delegation);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.workspace.workspaces.create).toHaveBeenCalled();
+
+      f.processes.linkChanged(performance.now());
+      await vi.advanceTimersByTimeAsync(60_000);
+      f.workspace.settle();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(f.workspace.workspaces.remove).toHaveBeenCalledWith(workspacePath('run-1'));
+      expect(f.clones.lookup('run-1')).toBeUndefined();
+      expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(1);
+      f.processes.killAll();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

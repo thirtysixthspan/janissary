@@ -1,6 +1,6 @@
 import { isMemoryStoreId } from '../../memory/directory.js';
 import { HARNESS_COMMANDS } from '../index.js';
-import { refusal, type Refusal } from './refusals.js';
+import { REMOTE_CALLER_DISCONNECTED_REASON, refusal, type Refusal } from './refusals.js';
 import type { RunStatus } from './run-record.js';
 
 // A launch may ask for at most a day. The deadline's start, default, and pause behavior belong to
@@ -43,6 +43,11 @@ export type LaunchCapabilities = Readonly<{
   isKnownModel: (harness: string, model: string) => boolean;
   variantsFor: (harness: string, model: string) => readonly string[] | undefined;
 }>;
+
+// The remote caller's link state as admission reads it. The local service has no link, so its
+// launches are never refused here; a remote launch during a reconnect window is refused before
+// any record exists.
+export type LaunchLink = Readonly<{ disconnected: boolean }>;
 
 export type LaunchAdmission = Readonly<{ launch: NormalizedLaunch }> | Readonly<{ refusal: LaunchRefusal }>;
 
@@ -148,7 +153,10 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
 // record, starts a child, or asks for a workspace. A launch that names a model, or an effort that
 // needs the harness's variant list, is refused when capabilities are absent, so validation is
 // never silently skipped.
-export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities): LaunchAdmission {
+export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities, link?: LaunchLink): LaunchAdmission {
+  if (link?.disconnected === true) {
+    return { refusal: refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON) };
+  }
   const firstRefusal =
     checkHarness(request.harness) ??
     checkCommand(request.command) ??

@@ -140,6 +140,16 @@ export type RunRecordInit = Readonly<{
   deadlineAt?: string;
 }>;
 
+// The child identity a run has recorded, once its child tab is known.
+export function recordedChild(record: RunRecord): RunChild | undefined {
+  if (record.childLabel === undefined || record.childProcessId === undefined) return undefined;
+  return {
+    label: record.childLabel,
+    processId: record.childProcessId,
+    ...(record.childIncarnation !== undefined && { incarnation: record.childIncarnation }),
+  };
+}
+
 export function createRunRecord(init: RunRecordInit): RunRecord {
   return {
     runId: init.runId,
