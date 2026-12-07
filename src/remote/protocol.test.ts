@@ -456,6 +456,8 @@ describe('child projection codec', () => {
   it.each([
     ['child-created without a process id', { type: 'child-created', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build' }],
     ['child-created with an empty title', { type: 'child-created', id: 'r1', runId: 'run-1', title: '', harness: 'opencode', caller: 'build' }],
+    ['child-created with an empty harness', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: '', caller: 'build' }],
+    ['child-created with an empty run id', { type: 'child-created', id: 'r1', runId: '', title: 't', harness: 'opencode', caller: 'build' }],
     ['child-created without a caller', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode' }],
     ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
     ['child-state with an unknown edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
