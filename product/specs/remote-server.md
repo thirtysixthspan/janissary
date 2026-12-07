@@ -1092,6 +1092,8 @@ and task resolution.
 
 An attached remote harness can delegate with the same `harness` tool as a local one, and a delegated child can itself delegate. The run belongs to the host that runs the caller's terminal: its record, prompt queue, progress, pending questions, and result are kept there, and the caller's tab on the near side is a projection of it. The near side never holds a second authoritative copy.
 
+A delegated launch that names a model is checked against the far host's own model catalog, its project `.janissary/known-models.json` override included. An unknown or disabled model is refused with an invalid request before a run record or a run clone exists, and the near side's catalog is never consulted for it. An OpenCode effort is refused on the far host with an invalid request, because that host does not enumerate the model's variants.
+
 Each delegated child is started in its own leased run clone on the remote host. The lease is released only after the child has stopped, so a clone is never removed under a live child; a lease that never became ready is cancelled when the run is cancelled or the session ends. The child's memory store is the remote project's: the far host mints a fresh store id at launch unless the caller supplied one, and the child's memory calls are answered there rather than relayed.
 
 Ownership follows the process that owns the terminal, never a label alone. The process that launched a run may read it, send to it, answer it, and cancel it; the child process may report progress and complete it. When a process ends, the runs it owns are cancelled with their descendants and discarded, and a child that exits before completing settles its run as failed.

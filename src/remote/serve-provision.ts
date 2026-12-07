@@ -101,7 +101,9 @@ export async function provisionRemoteWorkspace(
   // service is published for a failed or stopped main provisioning.
   const runClones = new RemoteRunClones(workspaces, tokens, label);
   const processes = new RemoteProcesses(emit, result.dir, label, tokens);
-  processes.attachDelegation(new RemoteDelegation({ processes, runClones, send: emit }));
+  processes.attachDelegation(new RemoteDelegation({
+    processes, runClones, send: emit, projectDir: workspaces.projectDir,
+  }));
   context.provisioned({
     dir: result.dir,
     processes,

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the model-validation gap: check a delegated model against the far host's catalog instead of accepting every name.
-
-Existing Issue: `RemoteDelegation` in src/remote/serve-delegation.ts builds its RunService with `capabilities: { isKnownModel: () => true, variantsFor: () => {} }`, so any model name is admitted on the far host while the local executor in src/mcp/executor.ts refuses one the project catalog does not know, and the child then starts with an invalid `--model`. Severity: 3/10
-
-Existing Risk: 3/10 - a typo or a model disabled for that harness launches a child that fails or silently falls back after the caller already holds a receipt.
-
-Proposal Risk: 2/10 - the check is the same catalog lookup the local path uses, though the far host's catalog file could lag the near side's.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "validate delegated models against the far host's model catalog". Read the catalog on the far host with `readCatalog` from src/models/catalog-file.ts, using the far host's project directory (the same `process.cwd()` default ModelCatalogManager uses) so its own override is honored, and supply `isKnownModel(harness, model)` to the RunService in src/remote/serve-delegation.ts. Keep `variantsFor` as `() => {}` exactly as the local executor keeps it, so OpenCode effort is refused the same way on both sides, and say so in a short comment. Add a serve-mcp test that an unknown model is refused with the invalid_request refusal while a catalog model still launches.
-
-
 * Serialize far-side delegated writes with human input through the write boundary.
 
 Existing Issue: `remotePty` in src/remote/serve-delegation-terminal.ts returns a HarnessPty with only `input`, so `typeIntoHarness` in src/harness/input.ts writes the paste and the delayed Enter with no boundary and keystrokes forwarded by RemoteProcesses.input can land inside that span, while the local PseudoterminalManager holds and replays them through src/harness/write-boundary.ts. Severity: 3/10

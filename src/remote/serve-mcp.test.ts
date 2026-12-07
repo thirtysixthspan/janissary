@@ -1,5 +1,5 @@
 import type * as Crypto from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type * as Http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -10,6 +10,7 @@ import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
+import type { ModelCatalog } from '../models/catalog-file.js';
 import { WEB_CANCELLED } from '../mcp/web-executor.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { spawnPty } from '../pty.js';
@@ -1183,7 +1184,7 @@ describe('delegation on the far host', () => {
     roots.length = 0;
   });
 
-  function fixture(): {
+  function fixture(catalog?: ModelCatalog): {
     processes: RemoteProcesses;
     clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
     delegation: RemoteDelegation;
@@ -1192,6 +1193,10 @@ describe('delegation on the far host', () => {
     const tracked = new Set<string>();
     const root = mkdtempSync(path.join(tmpdir(), 'serve-mcp-delegation-'));
     roots.push(root);
+    if (catalog !== undefined) {
+      mkdirSync(path.join(root, '.janissary'), { recursive: true });
+      writeFileSync(path.join(root, '.janissary', 'known-models.json'), JSON.stringify(catalog));
+    }
     const clones = {
       tracked,
       create: vi.fn(async (label: string) => {
@@ -1205,7 +1210,7 @@ describe('delegation on the far host', () => {
     let next = 0;
     const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
     const delegation = new RemoteDelegation({
-      processes, runClones: clones, send,
+      processes, runClones: clones, send, projectDir: root,
       newRunId: () => `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
     });
@@ -1246,6 +1251,33 @@ describe('delegation on the far host', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({
       type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
     }));
+    f.processes.killAll();
+  });
+
+  it('checks a delegated model against this host\'s catalog', async () => {
+    const f = fixture({ claude: [{ id: 'known-model' }, { id: 'disabled-model', disabled: true }] });
+    await spawnCaller(f.processes);
+    const execute = farSideExecutor();
+    const launch = (model: string) => execute(
+      'harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } }, signal(), CALLER,
+    );
+
+    for (const model of ['unknown-model', 'disabled-model']) {
+      const refused = await launch(model);
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toBe('Invalid harness request. Unknown model for harness "claude".');
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).not.toHaveBeenCalled();
+    expect(vi.mocked(spawnPty).mock.calls.some(([program]) => program === 'claude')).toBe(false);
+
+    const admitted = await launch('known-model');
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    expect(childSpawn?.[1]).toContain('--model');
+    expect(childSpawn?.[1]).toContain('known-model');
     f.processes.killAll();
   });
 

@@ -13,6 +13,7 @@ import { createHarnessExecutor } from '../harness/delegation/tool.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../mcp/tools.js';
+import { knownModel, readCatalog } from '../models/catalog-file.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../questions.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
@@ -26,6 +27,9 @@ export type RemoteDelegationOptions = Readonly<{
   processes: RemoteProcesses;
   runClones: RunCloneLeaseOwner;
   send: (frame: ServerFrame) => void;
+  // The far host's project directory, whose `.janissary/known-models.json` override applies here.
+  // Defaults like `ModelCatalogManager` does when no directory is supplied.
+  projectDir?: string;
   now?: () => string;
   newRunId?: () => string;
 }>;
@@ -108,10 +112,16 @@ export class RemoteDelegation implements ProcessDelegation {
 
   constructor(options: RemoteDelegationOptions) {
     this.questions = options.processes.questions;
+    const catalog = readCatalog(options.projectDir ?? process.cwd()).catalog;
     this.service = new RunService({
       ...(options.now !== undefined && { now: options.now }),
       ...(options.newRunId !== undefined && { newRunId: options.newRunId }),
-      capabilities: { isKnownModel: () => true, variantsFor: () => {} },
+      capabilities: {
+        isKnownModel: (harness, model) => knownModel(catalog, harness, model),
+        // An OpenCode effort is a model variant. This stays empty exactly as the local executor
+        // keeps it, so both hosts refuse the effort instead of validating it against half a catalog.
+        variantsFor: () => {},
+      },
       startRun: (record, launch) => { this.launch.start(record, launch); },
     });
     this.launch = new RemoteRunLaunch(this.service, options);

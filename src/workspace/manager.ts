@@ -27,7 +27,7 @@ export class WorkspaceManager {
   private names = new Map<string, string>();
   private pending = new Map<string, PendingWorkspace>();
   private worktrees = new Set<string>();
-  private projectDir: string;
+  readonly projectDir: string;
 
   constructor(
     projectDir?: string,
