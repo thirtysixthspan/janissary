@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Pin the event queue's progress-slot index adjustment with a test, since only in-place replacement is covered today.
-
-Existing Issue: Delivering an entry shifts the event queue and `EventDelivery.write` then decrements or deletes `RunEventQueue.progressIndex`, but no test exercises that path because the progress case never lets an earlier entry go out first. Severity: 2/10
-
-Existing Risk: 2/10 - A later change to the shift bookkeeping could replace the wrong entry or queue a second progress event with nothing failing.
-
-Proposal Risk: 1/10 - The added tests pin the index behavior, though the queue stays hand-maintained state.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "test the progress-slot index adjustment". In `src/harness/delegation/events.ts`, `write` shifts the head entry and then either deletes `progressIndex` when the progress entry itself was delivered or decrements it when an earlier entry was. Add a case to `src/harness/delegation/delivery.test.ts` that queues a started event ahead of a progress entry, delivers the started event, reports another progress update, and asserts exactly one progress entry remains carrying the latest prompt; add a second case that delivers the progress entry itself and asserts a later progress update appends instead of replacing. Keep the existing event tests untouched.
-
-
 * Stop the caller event drain when the caller terminal can never accept a write again instead of retrying for the life of the tab.
 
 Existing Issue: The event drain reschedules a 250 ms timer whenever an event is queued or in flight, and it keeps doing so when `callerTerminal` can only return undefined because the caller's harness exited or its session terminated. Severity: 2/10

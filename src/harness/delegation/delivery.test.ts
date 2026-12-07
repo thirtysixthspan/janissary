@@ -622,6 +622,41 @@ describe('caller events', () => {
     expect(progress[0]!.prompt).not.toContain('first update');
   });
 
+  it('replaces the progress entry after an earlier event is delivered', async () => {
+    const { record, delivery } = eventDrain();
+    delivery.start();
+    setRunProgress(record, 'first update', NOW);
+    expect(record.events.progressIndex).toBe(1);
+
+    await tick();
+    expect(record.events.progressIndex).toBe(0);
+
+    setRunProgress(record, 'second update', NOW);
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    expect(progress[0]!.prompt).toContain('second update');
+    expect(progress[0]!.prompt).not.toContain('first update');
+    expect(record.events.progressIndex).toBe(0);
+  });
+
+  it('appends a progress update after the progress entry itself is delivered', async () => {
+    const { record, delivery } = eventDrain();
+    delivery.start();
+    await tick();
+    setRunProgress(record, 'first update', NOW);
+    expect(record.events.progressIndex).toBe(0);
+
+    await tick();
+    expect(record.events.progressIndex).toBeUndefined();
+
+    transitionRun(record, { status: 'waiting_for_input', now: NOW });
+    setRunProgress(record, 'second update', NOW);
+    const entries = record.events.entries;
+    expect(entries.map((entry) => entry.event)).toEqual(['blocked', 'progress']);
+    expect(entries[1]!.prompt).toContain('second update');
+    expect(record.events.progressIndex).toBe(1);
+  });
+
   it('delivers the terminal event once with the answer and run link', async () => {
     const { record, input, caller, delivery, advance } = eventDrain();
     delivery.start();
