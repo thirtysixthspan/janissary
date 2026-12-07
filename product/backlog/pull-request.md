@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the version-53 spec sentence that says unknown child frames outside an attach are dropped.
-
-Existing Issue: product/specs/remote-server.md still states that a child frame for an unknown process outside an attach is dropped, while SessionRouter.child now forwards it to the caller-side projection and a child-created frame there creates the projected tab. Severity: 2/10
-
-Existing Risk: 2/10 - a future change made to match the sentence would re-drop the live creation the projection depends on, and an implementer reading the spec cannot tell which layer owns an unknown child frame.
-
-Proposal Risk: 1/10 - the paragraph will describe the shipped routing, but the projection's own drop rules for state and terminal frames of an unknown run must be stated or the same ambiguity returns.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "correct the unknown child frame sentence in the version-53 spec". In product/specs/remote-server.md's version-53 paragraph, replace "a frame for an unknown process outside an attach is dropped" with the behavior this commit ships: outside an attach, a child frame with no process listener reaches the caller-side projection, which projects a created frame for a known run and ignores lifecycle or terminal frames for a run it does not hold; during an attach the frames are held and delivered once the projected tab's listener registers, and anything still held for a process no tab claimed is discarded when the attach settles. Keep the nonempty-field and Attach-inventory sentences, and keep the paragraph consistent with the projected-tab paragraph under Delegated runs on the far side.
-
-
 * Test the projected tab's release path so its channel detach cannot regress silently.
 
 Existing Issue: RemoteChildTabs.tabReleased detaches the child's process id from the channel and deletes the run entry when the tab is released, but no test exercises its matching branch because the terminal-frame case deletes the map entry before the close walk runs. Severity: 2/10
