@@ -77,6 +77,11 @@ async function askCaller(
   }
   service.callerWrites.for(record.caller, callerTerminalDeps(processes, record.caller))
     .enqueue(callerQuestionPrompt(record, questionId, request));
+  if (signal.aborted) {
+    endClarification(record, questionId);
+    announceState(send, record, 'resumed');
+    return { text: formatQuestionAnswer(QUESTION_CANCELLED), isError: false };
+  }
   const onAbort = (): void => { endClarification(record, questionId); };
   signal.addEventListener('abort', onAbort, { once: true });
   try {

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Fix the far-side question wait so an abort that lands before its listener is registered still releases the clarification.
-
-Existing Issue: In `askCaller` in src/remote/serve-delegation.ts the prompt is enqueued and the abort listener is registered with no recheck of `signal.aborted`, so an abort in the window after `beginClarification` resolves never calls `endClarification`, the answer promise never settles, and the run stays waiting_for_input; the local counterpart in src/harness/delegation/caller-question.ts guards exactly that window after delivery. Severity: 5/10
-
-Existing Risk: 5/10 - the MCP question call hangs, delivery and any further question stay blocked, and only the run settling or being cancelled releases it.
-
-Proposal Risk: 2/10 - the guard closes this window, but an abort still races the answer resolution in general, so a rare interleaving could remain.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "release a far-side caller question when its request aborts before the listener is registered". In `askCaller` in src/remote/serve-delegation.ts, after the caller write queue enqueues `callerQuestionPrompt` and before `signal.addEventListener('abort', onAbort)`, check `signal.aborted`; when it is set, call `endClarification(record, questionId)`, announce the resumed state, and return the cancelled answer text the same way the unreachable branch does. Mirror the check the local `askCaller` in src/harness/delegation/caller-question.ts already performs after delivery. Add a case to src/remote/serve-mcp.test.ts that aborts the question signal from the `send` callback on the blocked child-state frame, which deterministically hits this window, and asserts the pending clarification is cleared, the run is no longer waiting_for_input, and the call resolves with the cancelled text. The existing caller-question and delivery tests cover the local path and must keep passing.
-
-
 * Close the delivery-gate gap: report a pending far-side question instead of hardcoding `needsInput` to false.
 
 Existing Issue: `remoteTerminal` in src/remote/serve-delegation-terminal.ts returns `needsInput: false` for every process, so while a far-host harness waits for an answer to a relayed question the gate in src/harness/delegation/delivery.ts sees no pending input and can write a queued follow-up into the question UI, whereas the local adapter reports `managers.questions.pendingFor(label)`. Severity: 4/10

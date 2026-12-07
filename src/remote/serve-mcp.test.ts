@@ -1317,4 +1317,36 @@ describe('delegation on the far host', () => {
     await expect(ordinary).resolves.toEqual({ text: 'yes', isError: false });
     f.processes.killAll();
   });
+
+  it('releases a caller-targeted question aborted before its listener is registered', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const writes = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    const controller = new AbortController();
+    vi.mocked(send).mockImplementation((frame: ServerFrame) => {
+      if (frame.type === 'child-state' && frame.state === 'blocked') controller.abort();
+    });
+
+    const pending = execute(
+      'question',
+      { tab: 'claude-run-1', kind: 'ask', question: 'Which port?', audience: 'caller' },
+      controller.signal,
+      CHILD,
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ status: 'running' });
+    await expect(pending).resolves.toEqual({ text: 'Question cancelled.', isError: false });
+
+    const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
+    const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
+    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+    const late = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
+    expect(late.isError).toBe(true);
+    f.processes.killAll();
+  });
 });
