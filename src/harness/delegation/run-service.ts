@@ -10,6 +10,7 @@ import {
   type NormalizedLaunch,
 } from './admission.js';
 import { answerClarification } from './caller-question.js';
+import { createDelivery, enqueuePrompt } from './delivery.js';
 import {
   CALLER_SESSION_ENDED_REASON,
   RunLifecycle,
@@ -18,6 +19,8 @@ import {
 } from './run-lifecycle.js';
 import { refusal, type Refusal } from './refusals.js';
 import type { RunCaller, RunChild, RunRecord, RunStatus } from './run-record.js';
+import { ownsRun, type OwnedRunAction } from './run-ownership.js';
+import { pauseForUsageLimit as pauseRunForUsageLimit, resumeFromUsageLimit as resumeRunFromUsageLimit } from './run-pause.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
 import { settleRun, setRunProgress } from './run-settlement.js';
@@ -37,37 +40,6 @@ export type RunServiceOptions = Readonly<{
 // A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
 // the run record only needs to keep the link.
 export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
-
-// Launch and list are caller-scoped before any record exists. Every action that names a run has
-// exactly one owner, decided here.
-export type RunActionOwner = 'caller' | 'child';
-
-export type OwnedRunAction =
-  | 'status'
-  | 'result'
-  | 'send'
-  | 'answer'
-  | 'cancel'
-  | 'progress'
-  | 'complete';
-
-const OWNER_BY_ACTION: Readonly<Record<OwnedRunAction, RunActionOwner>> = {
-  status: 'caller',
-  result: 'caller',
-  send: 'caller',
-  answer: 'caller',
-  cancel: 'caller',
-  progress: 'child',
-  complete: 'child',
-};
-
-// Possessing a run ID is not authorization. The caller incarnation owns the caller actions and the
-// child tab's incarnation owns progress and completion; a label never decides, so a rename keeps
-// the owner and a reused label does not acquire it.
-export function ownsRun(record: RunRecord, identity: RunCaller, action: OwnedRunAction): boolean {
-  if (OWNER_BY_ACTION[action] === 'caller') return record.caller.incarnation === identity.incarnation;
-  return record.childIncarnation !== undefined && record.childIncarnation === identity.incarnation;
-}
 
 export type RunActionOutcome = Readonly<{ record: RunRecord }> | Readonly<{ refusal: Refusal }>;
 
@@ -138,6 +110,9 @@ export class RunService {
       ...(options.callerRunId !== undefined && { callerRunId: options.callerRunId }),
     });
     this.lifecycle.armDeadline(record);
+    // The first prompt is queued with the record, before the child start is queued, so a follow-up
+    // accepted during provisioning always lands behind it.
+    record.delivery = createDelivery(launch.command, launch.context);
     const receipt: LaunchReceipt = { runId: record.runId, status: record.status };
     if (launch.requestId !== undefined) {
       this.retries.record(caller, launch.requestId, fingerprint, receipt);
@@ -188,6 +163,27 @@ export class RunService {
     return answerClarification(record, questionId, answer, this.now)
       ? { record }
       : { refusal: refusal('invalid_state') };
+  }
+
+  // A follow-up is accepted for the whole live run, even while the child is provisioning, working,
+  // asking, or paused. It queues behind everything already waiting and drains when the terminal can
+  // take it; only a settled run refuses.
+  send(runId: string, identity: RunCaller, message: string): RunActionOutcome {
+    return this.mutate(runId, identity, 'send', (record) => enqueuePrompt(record, message));
+  }
+
+  pauseForUsageLimit(runId: string, resumeAt: string): RunActionOutcome {
+    return this.statusChange(runId, (record) => pauseRunForUsageLimit(record, resumeAt, this.now()));
+  }
+
+  resumeFromUsageLimit(runId: string): RunActionOutcome {
+    return this.statusChange(runId, (record) => resumeRunFromUsageLimit(record, this.now()));
+  }
+
+  private statusChange(runId: string, apply: (record: RunRecord) => boolean): RunActionOutcome {
+    const record = this.runs.get(runId);
+    if (record === undefined) return { refusal: refusal('run_not_found') };
+    return apply(record) ? { record } : { refusal: refusal('invalid_state') };
   }
 
   // The child half of caller routing: the run whose child tab is asking, found by the never-reused

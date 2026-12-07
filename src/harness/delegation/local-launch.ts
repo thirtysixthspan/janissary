@@ -5,6 +5,8 @@ import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
+import type { Delivery } from './delivery.js';
+import { startDelivery } from './local-delivery.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
 import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
@@ -96,6 +98,7 @@ class RunLaunchOutcome {
   private terminal = false;
   private label: string | undefined;
   private exit: Subscription | undefined;
+  private delivery: Delivery | undefined;
 
   constructor(
     private readonly managers: Managers,
@@ -139,7 +142,16 @@ class RunLaunchOutcome {
     this.exit = messageBus.on('pty', 'exit', (event) => {
       if (event.type === 'exit' && event.id === ptyId) this.exited();
     });
-    void this.selectSession(label).catch((error) => { this.failSelection(label, errorText(error)); });
+    // Delivery starts only after the OpenCode session selection has applied the model and variant,
+    // so the first prompt can never reach the child before its requested effort does.
+    void this.selectSession(label)
+      .then(() => { this.startDelivery(); })
+      .catch((error) => { this.failSelection(label, errorText(error)); });
+  }
+
+  private startDelivery(): void {
+    if (this.terminal || this.delivery !== undefined) return;
+    this.delivery = startDelivery(this.record, this.managers);
   }
 
   // The child's scoped bearer resolves to this same tab incarnation at ingress, so the record and

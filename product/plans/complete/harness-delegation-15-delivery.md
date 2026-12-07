@@ -46,11 +46,13 @@ None found beyond the source's own wording.
 
 ## Implementation steps
 
-1. Add the delivery queue and its state to the run record: the ordered prompts, the in-flight flag, and the last gate decision.
-2. Create `src/harness/delegation/delivery.ts` with the gate predicate and the drain loop. It checks the terminal, the record's blocked status, the busy tracker, and the composer capture, then writes one prompt with `typeIntoHarness`.
-3. Wire the first prompt at launch: once the child tab is running, enqueue the task plus context as one prompt. `send` appends a follow-up.
-4. Update the run status on each transition: `running` on spawn, `waiting_for_input` while a caller question is pending, `waiting_for_usage_limit` while a resume is pending, and back to `running` when cleared.
+1. Add the delivery queue and its state to the run record in `src/harness/delegation/run-record.ts`: the ordered prompts, the in-flight flag, the last gate decision, and the host-local loop handle the queue uses to wake and stop.
+2. Create `src/harness/delegation/delivery.ts` with the gate predicate, the empty-composer check, and the drain loop. It checks the terminal, the record's blocked status, the busy tracker, and the composer capture, then writes one prompt with `typeIntoHarness`. Create `src/harness/delegation/local-delivery.ts` beside it for the local terminal adapter: it reads the recorded child tab, the busy tracker, and the screen capture for the gate, and starts the drain. It is split out because `local-launch.ts` is already at the 200-line production limit.
+3. Wire the first prompt at launch: `src/harness/delegation/run-service.ts` seeds the record's queue with the task plus context as one prompt when it publishes the run, so a `send` that arrives during provisioning appends behind it; `src/harness/delegation/local-launch.ts` starts the drain once the child terminal is running and, for OpenCode, after the session selection succeeds. `send` appends through `RunService.send`, and `src/harness/delegation/run-action.ts` routes the action to it instead of the placeholder refusal.
+4. Update the run status on each transition: `running` on spawn, `waiting_for_input` while a caller question is pending in `src/harness/delegation/caller-question.ts`, `waiting_for_usage_limit` while a resume is pending through the pause and resume entry points on `RunService` in `src/harness/delegation/run-service.ts` (the continuation subplan owns detecting the limit), and back to `running` when cleared. The pause and resume transitions live in `src/harness/delegation/run-pause.ts`, and the action-ownership table and lookup move to `src/harness/delegation/run-ownership.ts`, both split out to keep `run-service.ts` under the 200-line production limit. `src/harness/delegation/run-settlement.ts` discards the queue and stops the loop on terminal settlement.
 5. Extend `src/harness/delegation/delivery.test.ts` with the cases below.
+6. Update `src/mcp/handler.test.ts` where earlier subplans pinned `send` as an `invalid_state` placeholder: the same action now returns its queued acknowledgement, so the old expectation would otherwise assert the behavior this subplan replaces.
+7. Update `product/specs/harness.md` with a delegated prompt delivery section, since the build workflow requires every delivered feature to be reflected in the functional specs and the plan names no spec file.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
@@ -63,6 +65,7 @@ Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs
 - Nothing is written while the composer is occupied, the terminal is not live, or the run is blocked.
 - A blocked run whose screen looks idle stays blocked until its question is answered or its resume clears.
 - A ready child that has received its prompt stays `running` until a terminal outcome.
+- A `send` during provisioning is accepted, a `send` during a pause is accepted, and a `send` after settlement is refused.
 - A tab close discards the queue and leaves no pending write.
 
 The preserved schedule test still passes unchanged.

@@ -541,8 +541,8 @@ describe('harness tool', () => {
     const actionService = harnessService();
     const actionExecutor = executorFor(actionService);
     await call(actionExecutor, { action: 'launch', harness: 'claude', command: 'go' });
-    expect(await call(actionExecutor, { action: 'send', runId: 'run-1', message: 'more' }))
-      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
+    expect(expectProjected(await call(actionExecutor, { action: 'send', runId: 'run-1', message: 'more' })))
+      .toEqual({ runId: 'run-1', message: 'more' });
     actionService.dispose();
   });
 
@@ -650,14 +650,12 @@ describe('harness tool', () => {
       .toMatchObject({ runId: 'run-1', status: 'provisioning' });
     expect(expectProjected(await call(executor, { action: 'result', runId: 'run-1', waitMs: 0 })))
       .toMatchObject({ runId: 'run-1', status: 'provisioning' });
-    // send delivery and answer matching belong to later subplans; ownership admits both here.
-    for (const args of [
-      { action: 'send', runId: 'run-1', message: 'more' },
-      { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' },
-    ]) {
-      expect(await call(executor, args))
-        .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
-    }
+    // A follow-up is accepted during provisioning; answer matching still refuses a question that
+    // is not pending.
+    expect(expectProjected(await call(executor, { action: 'send', runId: 'run-1', message: 'more' })))
+      .toEqual({ runId: 'run-1', message: 'more' });
+    expect(await call(executor, { action: 'answer', runId: 'run-1', questionId: 'q-1', answer: 'yes' }))
+      .toEqual({ content: [{ type: 'text', text: REFUSAL_MESSAGES.invalid_state }], isError: true });
     expect(expectProjected(await call(executor, { action: 'cancel', runId: 'run-1' })))
       .toMatchObject({ runId: 'run-1', status: 'cancelled' });
     service.dispose();

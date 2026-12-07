@@ -41,6 +41,10 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   record.terminalStatus = settlement.status;
   record.updatedAt = settlement.now;
   delete record.resumeAt;
+  // A settled run takes no further write: stop the drain and drop the queue with the record.
+  record.deliveryLoop?.stop();
+  record.deliveryLoop = undefined;
+  if (record.delivery !== undefined) record.delivery.prompts.length = 0;
   releaseRunClarification(record);
   if (settlement.reason === undefined) delete record.reason;
   else record.reason = settlement.reason;

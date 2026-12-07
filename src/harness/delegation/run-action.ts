@@ -74,10 +74,10 @@ export async function runActionResult(
       return statusResult(service.owned(request.runId, caller, 'cancel'));
     }
     case 'send': {
-      const code = service.owned(request.runId, caller, 'send') === undefined
-        ? 'run_not_found'
-        : 'invalid_state';
-      return refusalResult(refusal(code));
+      const outcome = service.send(request.runId, caller, request.message);
+      return 'refusal' in outcome
+        ? refusalResult(outcome.refusal)
+        : projection({ ...projectHarnessAcknowledgement(outcome.record, { message: request.message }) });
     }
     case 'answer': {
       const outcome = service.answer(request.runId, caller, request.questionId, request.answer);

@@ -7,7 +7,7 @@ import { tabIncarnation } from '../../tab/runtime.js';
 import { typeIntoHarness } from '../input.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 import type { RunService } from './run-service.js';
-import { releaseRunClarification, setRunClarification } from './run-settlement.js';
+import { releaseRunClarification, setRunClarification, transitionRun } from './run-settlement.js';
 
 export const CALLER_QUESTION_NO_RUN = 'audience caller needs a delegated child tab.';
 export const CALLER_QUESTION_ENDED = 'The delegated run has ended.';
@@ -60,7 +60,15 @@ export async function beginClarification(
     resolve,
   }, now());
   if (!held) return undefined;
+  // A pending caller question is the run's waiting_for_input state: delivery stays blocked even
+  // when the child's screen looks idle.
+  transitionRun(record, { status: 'waiting_for_input', now: now() });
   return questionId;
+}
+
+// Leaving the pending state returns the run to running; a settled run keeps its outcome.
+function resumeAfterClarification(record: RunRecord, now: Clock): void {
+  if (record.status === 'waiting_for_input') transitionRun(record, { status: 'running', now: now() });
 }
 
 // Clear the pending entry and release its waiting call. The answer path passes the validated
@@ -73,6 +81,7 @@ export function endClarification(
 ): void {
   if (record.pendingClarification?.questionId !== questionId) return;
   releaseRunClarification(record, answer, now());
+  resumeAfterClarification(record, now);
 }
 
 function stringList(value: unknown[]): value is string[] {
@@ -116,7 +125,9 @@ export function answerClarification(
     validated = refused ? undefined : answer;
   }
   if (validated === undefined) return false;
-  return releaseRunClarification(record, validated, now());
+  if (!releaseRunClarification(record, validated, now())) return false;
+  resumeAfterClarification(record, now);
+  return true;
 }
 
 // The fields the caller needs to answer with the existing `answer` action. The tab is left out:
