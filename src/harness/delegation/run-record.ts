@@ -68,6 +68,13 @@ export type RunDelivery = {
 // so no timer outlives the record.
 export type RunDeliveryLoop = Readonly<{ kick: () => void; stop: () => void }>;
 
+// The one pending usage-limit continuation: a native wait the harness owns, or the single resume
+// Janissary scheduled. Setting one suppresses the other, so two resumptions can never race. Host-
+// local, like the other runtime handles: the projection carries only status and resumeAt.
+export type RunContinuation =
+  | Readonly<{ kind: 'native'; resumeAt?: string }>
+  | Readonly<{ kind: 'scheduled'; resumeAt: string }>;
+
 // One event queued for the original caller: its kind and the exact prompt rendered when it was
 // appended, so a later transition cannot rewrite what an earlier event reported. A progress entry
 // is the one replaceable slot; every other kind keeps its arrival order.
@@ -111,6 +118,7 @@ export type RunRecord = {
   clarificationWaiters?: Set<() => void>;
   delivery?: RunDelivery;
   deliveryLoop?: RunDeliveryLoop;
+  continuation?: RunContinuation;
   // The events queued for the original caller outlive the child's own prompt queue: settlement
   // stops the child drain but leaves the terminal event to be delivered, and ending the caller
   // session stops this loop and drops the record together.

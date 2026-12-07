@@ -3,9 +3,14 @@ import { transitionRun } from './run-settlement.js';
 
 // The status half of usage-limit continuation. Detecting the limit and scheduling the resume
 // belong to the continuation subplan; these two transitions keep the record honest while a resume
-// is pending, so delivery stays blocked and the status projects the resume instant.
-export function pauseForUsageLimit(record: RunRecord, resumeAt: string, now: string): boolean {
-  return transitionRun(record, { status: 'waiting_for_usage_limit', resumeAt, now });
+// is pending, so delivery stays blocked and the status projects the resume instant. A pause may
+// name no instant: a native wait, or a reset the app does not trust, still blocks the run.
+export function pauseForUsageLimit(record: RunRecord, resumeAt: string | undefined, now: string): boolean {
+  return transitionRun(record, {
+    status: 'waiting_for_usage_limit',
+    now,
+    ...(resumeAt !== undefined && { resumeAt }),
+  });
 }
 
 export function resumeFromUsageLimit(record: RunRecord, now: string): boolean {

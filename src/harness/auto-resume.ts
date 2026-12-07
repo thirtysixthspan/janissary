@@ -66,8 +66,9 @@ const DURATION_TOKEN = /(\d+)\s*(m|h|d|w)/gi;
 // The reset clause as `ResumeReset`, or undefined when it is a form the app will not trust. The
 // clause's first character picks the arm: a letter means a dated reset, a digit a clock time.
 // Commas are dropped first, because the banner separates an ordinal from its year with one
-// (`Jul 8th, 2026 10:59 AM`) and the parsers below read bare tokens.
-function parseResetClause(keyword: string, clause: string): ResumeReset | undefined {
+// (`Jul 8th, 2026 10:59 AM`) and the parsers below read bare tokens. Exported for
+// `claude-continuation.ts`, which reads Claude's own notice with the same forms.
+export function parseResetClause(keyword: string, clause: string): ResumeReset | undefined {
   const tokens = clause.replaceAll(',', ' ').trim().split(/\s+/).filter((token) => token !== '');
   if (keyword.toLowerCase() === 'in') return relativeReset(clause);
   if (/^[a-z]/i.test(tokens[0] ?? '')) {
@@ -163,7 +164,8 @@ const readTryAgainClause = (match: RegExpExecArray) => parseResetClause(match[1]
 // app can act on. opencode carries two: the footer banner older releases paint, and the transcript
 // notice current releases paint. Membership here is also the source of truth for which harnesses
 // accept `--auto-resume` (see supportsHarnessAutoResume) and which ones the launch dialog offers it
-// for. claude is absent because it resumes itself (`autoContinueAtUsageLimit`).
+// for. claude is absent because it resumes itself (`autoContinueAtUsageLimit`); its observation,
+// native wait versus a stop the delegated run may cover, lives in `claude-continuation.ts`.
 const RESUME_TABLE: Record<string, ResumeEntry> = {
   codex: { detectors: [{ pattern: LIMIT_PATTERN, windowRows: LIMIT_WINDOW_ROWS, read: readTryAgainClause }] },
   opencode: {

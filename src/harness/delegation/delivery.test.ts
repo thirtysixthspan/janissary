@@ -12,8 +12,9 @@ import {
   enqueuePrompt,
   firstPrompt,
 } from './delivery.js';
+import { RunContinuation } from './continuation.js';
 import { EventDelivery } from './events.js';
-import { callerTerminalGone } from './local-delivery.js';
+import { callerTerminalGone, startContinuation } from './local-delivery.js';
 import { LocalLaunch } from './local-launch.js';
 import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';
@@ -384,6 +385,138 @@ describe('send', () => {
       .toMatchObject({ refusal: { error: 'invalid_state' } });
     expect(record.delivery?.prompts).toEqual([]);
     service.dispose();
+  });
+});
+
+describe('run continuation', () => {
+  const CLAUDE_LIMIT = 'Claude usage limit reached. Your limit will reset at 1:20 PM.';
+  const NATIVE = `${CLAUDE_LIMIT}\nWaiting for the limit to reset…`;
+  const STOP = `${CLAUDE_LIMIT}\n❯ `;
+  const STOP_OCCUPIED = `${CLAUDE_LIMIT}\n❯ half typed`;
+  const STOP_NO_RESET = 'Claude usage limit reached. Try again later.\n❯ ';
+  const PINNED = new Date('2026-10-03T12:00:00');
+  const RESUME_AT = new Date('2026-10-03T13:21:00').getTime();
+  const RESUME_AT_ISO = new Date(RESUME_AT).toISOString();
+
+  function continuation(options: { harness?: string; parked?: boolean; entry?: number } = {}) {
+    const record = runningRecord();
+    const scheduled: number[] = [];
+    let cancelled = 0;
+    let settled: (() => void) | undefined;
+    let parked = options.parked ?? false;
+    let entry = options.entry;
+    const machine = new RunContinuation({
+      record,
+      harnessName: options.harness ?? 'claude',
+      now: () => PINNED,
+      parked: () => parked,
+      pending: () => (entry === undefined ? undefined : { nextRun: entry }),
+      schedule: (resumeAt, onSettled) => { scheduled.push(resumeAt); settled = onSettled; },
+      cancel: () => { cancelled++; settled?.(); },
+    });
+    return {
+      record, machine, scheduled,
+      cancelled: () => cancelled,
+      settle: () => settled?.(),
+      setParked: (value: boolean) => { parked = value; },
+      setEntry: (value: number | undefined) => { entry = value; },
+    };
+  }
+
+  it('blocks a Claude native wait and schedules no fallback', () => {
+    const { record, machine, scheduled } = continuation();
+    machine.observe(capture(NATIVE, 1));
+    expect(record).toMatchObject({ status: 'waiting_for_usage_limit', resumeAt: RESUME_AT_ISO });
+    expect(record.continuation).toEqual({ kind: 'native', resumeAt: RESUME_AT_ISO });
+    expect(scheduled).toEqual([]);
+  });
+
+  it('schedules exactly one fallback for a stopped Claude limit with a reset and an empty composer', () => {
+    const { record, machine, scheduled } = continuation();
+    machine.observe(capture(STOP, 1));
+    machine.observe(capture(STOP, 2));
+    expect(scheduled).toEqual([RESUME_AT]);
+    expect(record.continuation).toEqual({ kind: 'scheduled', resumeAt: RESUME_AT_ISO });
+    expect(record.status).toBe('waiting_for_usage_limit');
+  });
+
+  it('stays blocked and schedules nothing without a trusted reset or a safe resume action', () => {
+    for (const text of [STOP_NO_RESET, STOP_OCCUPIED]) {
+      const { record, machine, scheduled } = continuation();
+      machine.observe(capture(text, 1));
+      expect(record.status).toBe('waiting_for_usage_limit');
+      expect(scheduled).toEqual([]);
+    }
+  });
+
+  it('withdraws a scheduled fallback when a native wait appears', () => {
+    const { record, machine, cancelled } = continuation();
+    machine.observe(capture(STOP, 1));
+    machine.observe(capture(NATIVE, 2));
+    expect(cancelled()).toBe(1);
+    expect(record.continuation).toEqual({ kind: 'native', resumeAt: RESUME_AT_ISO });
+    expect(record.status).toBe('waiting_for_usage_limit');
+  });
+
+  it('withdraws the fallback and resumes when the limit clears first', () => {
+    const { record, machine, cancelled } = continuation();
+    machine.observe(capture(STOP, 1));
+    machine.observe(capture('All done. Anything else?\n❯ ', 2));
+    expect(cancelled()).toBe(1);
+    expect(record.status).toBe('running');
+    expect(record.events.entries.map((entry) => entry.event)).toEqual(['started', 'blocked', 'resumed']);
+  });
+
+  it('clears the block and queues one resumed event when the fallback settles', () => {
+    const { record, machine, settle } = continuation();
+    machine.observe(capture(STOP, 1));
+    expect(record.events.entries.map((entry) => entry.event)).toEqual(['started', 'blocked']);
+    settle();
+    expect(record.status).toBe('running');
+    expect(record.continuation).toBeUndefined();
+    expect(record.events.entries.map((entry) => entry.event)).toEqual(['started', 'blocked', 'resumed']);
+  });
+
+  it('feeds the run continuation from the child terminal reader', () => {
+    const record = runningRecord();
+    const observers: Array<(capture: ScreenCapture) => void> = [];
+    const add = vi.fn();
+    const managers = {
+      terminalRuntime: {
+        get: () => ({
+          reader: {
+            observe: (observer: (capture: ScreenCapture) => void) => {
+              observers.push(observer);
+              return () => {};
+            },
+          },
+          autoResumer: { isParked: false },
+        }),
+      },
+      tab: { byLabel: () => ({ harness: { name: 'claude' } }) },
+      schedule: { get: () => [], add, cancel: vi.fn() },
+    } as unknown as Managers;
+    const stop = startContinuation(record, managers);
+    expect(stop).toBeDefined();
+    observers[0]!(capture(STOP, 1));
+    expect(record.status).toBe('waiting_for_usage_limit');
+    expect(add).toHaveBeenCalledOnce();
+    stop?.();
+    expect(record.continuation).toBeUndefined();
+  });
+
+  it('mirrors a parked auto-resume for opencode and codex and resumes when its entry leaves', () => {
+    const entry = new Date('2026-10-03T13:00:00').getTime();
+    const entryIso = new Date(entry).toISOString();
+    const { record, machine, setEntry } = continuation({ harness: 'codex', parked: true, entry });
+    machine.observe(capture('anything', 1));
+    expect(record).toMatchObject({ status: 'waiting_for_usage_limit', resumeAt: entryIso });
+    expect(record.continuation).toEqual({ kind: 'scheduled', resumeAt: entryIso });
+
+    setEntry(undefined);
+    machine.observe(capture('anything', 2));
+    expect(record.status).toBe('running');
+    expect(record.events.entries.map((entry) => entry.event)).toEqual(['started', 'blocked', 'resumed']);
   });
 });
 

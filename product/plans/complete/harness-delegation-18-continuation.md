@@ -46,17 +46,18 @@ A delegated child can stop on a subscription or usage limit. Claude may resume i
 
 ## Implementation steps
 
-1. Split the Claude-specific limit observation out of `src/harness/auto-resume.ts` into its own module beside it, leaving the OpenCode and Codex table and the existing resumer behavior intact.
-2. Create `src/harness/delegation/continuation.ts` with the per-run state machine: observe native wait, mark blocked, consider fallback, schedule at most one continuation, and report resume.
-3. Feed the state machine from the child's capture stream and the existing resumer's parked state, and set `waiting_for_usage_limit` while either is pending.
+1. Split the Claude-specific limit observation out of `src/harness/auto-resume.ts` into `src/harness/claude-continuation.ts` beside it: the Claude notice pattern, its native-wait marker, and the observation that says native wait or stop candidate with an optional trusted reset. Export auto-resume's reset-clause reader for it, and leave the OpenCode and Codex table and the existing resumer behavior intact. This new module is needed because the Claude branch is what the source plan asks to observe before any fallback, and auto-resume's table deliberately excludes Claude.
+2. Create `src/harness/delegation/continuation.ts` with the per-run state machine: observe native wait, mark blocked, consider fallback, schedule at most one continuation, and report resume. Add the per-run continuation state to `src/harness/delegation/run-record.ts`, because the design holds either a native wait, one scheduled resume, or nothing on the record. Let `src/harness/delegation/run-pause.ts` pause without a resume instant, because a native wait or an untrusted reset may name none while the run is still `waiting_for_usage_limit`.
+3. Feed the state machine from the child's capture stream and the existing resumer's parked state, and set `waiting_for_usage_limit` while either is pending. Register an additional capture consumer on `src/harness/screen.ts`, because the child's reader is the capture stream and building a second reader would duplicate it. Start and stop the machine from `src/harness/delegation/local-delivery.ts` and `src/harness/delegation/local-launch.ts`, which own the child terminal runtime, the tab schedule, and the run's settlement edge.
 4. On resume, enqueue the resumed event and return the status to `running`.
-5. Extend `src/harness/auto-resume.test.ts` and `src/harness/delegation/delivery.test.ts` with the cases below.
+5. Extend `src/harness/auto-resume.test.ts`, `src/harness/screen.test.ts`, and `src/harness/delegation/delivery.test.ts` with the cases below.
+6. Update `product/specs/harness.md` with the delegated usage-limit continuation behavior, since the build workflow requires every delivered feature to be reflected in the functional specs and the plan names no spec file.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
 ## Tests
 
-`src/harness/auto-resume.test.ts` and `src/harness/delegation/delivery.test.ts`:
+`src/harness/auto-resume.test.ts`, `src/harness/screen.test.ts`, and `src/harness/delegation/delivery.test.ts`:
 
 - A recognized OpenCode or Codex limit schedules one resume at the stated reset plus the margin.
 - An unchanged limit screen schedules nothing further.
@@ -65,6 +66,8 @@ Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs
 - A recognizable non-native Claude stop with a reset and a safe resume action schedules exactly one fallback.
 - The same stop without a safe resume action, or without a trusted reset, schedules nothing and stays blocked.
 - A resume clears the blocked status and enqueues one resumed event.
+- A registered capture observer receives each capture until it unsubscribes.
+- The run continuation is fed from the child terminal reader and stops with its run.
 
 ## Out of scope
 

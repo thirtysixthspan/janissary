@@ -1,6 +1,8 @@
 import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
+import { RESUME_ENTRY_ID, resumeEntry } from '../auto-resume.js';
 import type { CallerWrites } from './caller-writes.js';
+import { RunContinuation } from './continuation.js';
 import { Delivery, type DeliveryTerminal } from './delivery.js';
 import { EventDelivery } from './events.js';
 import type { RunCaller, RunRecord } from './run-record.js';
@@ -81,4 +83,34 @@ export function startEventDelivery(record: RunRecord, managers: Managers, writes
     ...(writes !== undefined && { writes }),
   });
   delivery.start();
+}
+
+// Start the run's usage-limit continuation on the child's terminal runtime: it observes the same
+// capture stream the tab's observers do, mirrors the existing auto-resume entry for opencode and
+// codex, and schedules at most one fallback for a Claude stop. Returns the stop handle the launch
+// outcome calls on settlement; a child with no local reader (a remote one) gets none.
+export function startContinuation(record: RunRecord, managers: Managers): (() => void) | undefined {
+  const label = record.childLabel;
+  const ptyId = record.childProcessId;
+  if (label === undefined || ptyId === undefined) return undefined;
+  const runtime = managers.terminalRuntime?.get(ptyId);
+  const reader = runtime?.reader;
+  const harnessName = managers.tab.byLabel(label)?.harness?.name;
+  if (runtime === undefined || reader === undefined || harnessName === undefined) return undefined;
+  const continuation = new RunContinuation({
+    record,
+    harnessName,
+    now: () => new Date(),
+    parked: () => runtime.autoResumer?.isParked ?? false,
+    pending: () => (managers.schedule.get(label) ?? []).find((entry) => entry.id === RESUME_ENTRY_ID),
+    schedule: (resumeAt, settled) => {
+      managers.schedule.add(label, resumeEntry(resumeAt), { fired: settled, removed: settled });
+    },
+    cancel: () => { managers.schedule.cancel(label, RESUME_ENTRY_ID); },
+  });
+  const unsubscribe = reader.observe((capture) => { continuation.observe(capture); });
+  return () => {
+    unsubscribe();
+    continuation.stop();
+  };
 }

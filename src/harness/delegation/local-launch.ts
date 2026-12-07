@@ -7,7 +7,7 @@ import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { CallerWrites } from './caller-writes.js';
 import type { Delivery } from './delivery.js';
-import { startDelivery, startEventDelivery } from './local-delivery.js';
+import { startContinuation, startDelivery, startEventDelivery } from './local-delivery.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
 import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
@@ -104,6 +104,7 @@ class RunLaunchOutcome {
   private label: string | undefined;
   private exit: Subscription | undefined;
   private delivery: Delivery | undefined;
+  private continuation: (() => void) | undefined;
 
   constructor(
     private readonly managers: Managers,
@@ -144,6 +145,7 @@ class RunLaunchOutcome {
     }
     attachRunChild(this.record, { label, processId: ptyId, ...this.childIncarnation(label) }, this.now());
     transitionRun(this.record, { status: 'running', now: this.now() });
+    this.continuation = startContinuation(this.record, this.managers);
     this.exit = messageBus.on('pty', 'exit', (event) => {
       if (event.type === 'exit' && event.id === ptyId) this.exited();
     });
@@ -218,6 +220,10 @@ class RunLaunchOutcome {
   }
 
   private settle(settlement: Readonly<{ status: 'failed' | 'cancelled'; reason: string }>): boolean {
+    // The continuation stops even when the run already settled through another path, so its
+    // pending entry never outlives the terminal edge that closed this launch.
+    this.continuation?.();
+    this.continuation = undefined;
     if (this.terminal) return false;
     this.terminal = true;
     this.exit?.unsubscribe();

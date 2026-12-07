@@ -521,6 +521,14 @@ The caller can send follow-up instructions for as long as the run is live, inclu
 
 A child that has received its prompt stays `running` until it reports a terminal outcome, even while its screen looks idle. `waiting_for_input` and `waiting_for_usage_limit` are reported while a question or a resume is pending, and the run returns to `running` when either clears.
 
+### Delegated usage-limit continuation
+
+A delegated child that stops on a subscription or usage limit is continued by the run host rather than left parked. While a limit is pending the run reports `waiting_for_usage_limit`, and delivery stays blocked even when the child's screen looks idle. A pause may carry the instant the limit is expected to reset, or none at all when the screen states no reset the app trusts.
+
+For Claude, which resumes itself by default, the app first observes whether Claude is holding the session for the reset. A native wait owns the resumption: the run stays blocked until Claude continues on its own, and Janissary schedules no resume beside it. Only a recognizable non-native stop, with no native wait active, is eligible for one Janissary fallback, and only when both the reset and a safe resume action are known: the reset must parse into a form the app trusts, and the child's composer must be empty so the resume prompt cannot land on text the app cannot see. At most one fallback is scheduled per blockage, as an `auto-resume` entry on the child's own schedule carrying the same resume prompt an ordinary auto-resume uses; an unchanged limit screen never re-arms it, and a native wait withdraws one already scheduled. When either fact is missing the run stays blocked and badged until the limit clears on its own.
+
+For OpenCode and Codex the existing detection, scheduling, margin, and opt-out are unchanged, and the run's blocked status simply mirrors the tab's pending resume. When the wait ends, whether the harness resumed itself or the scheduled entry fired or was cancelled, the run returns to `running` and one resumed lifecycle event is queued for the caller.
+
 ### Delegated run events
 
 The original caller learns what its child is doing without polling. A run reports a started event when the child begins running, a blocked event when it starts waiting for an answer or a usage-limit resume, a resumed event when it runs again, a progress event for each progress report, and one terminal event when it settles. Each event carries the run ID, the event kind, and the status snapshot taken when it happened, and is written into the caller's own terminal as one structured prompt.
