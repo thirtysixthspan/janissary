@@ -40,11 +40,12 @@ None found beyond the source's own wording.
 
 ## Implementation steps
 
-1. Add a write-boundary module under `src/harness/delegation/` (or beside `input.ts` if it is shared by more than delegation) with acquire, release, hold, replay, and invalidate operations, keyed by PTY id and generation.
+1. Add `src/harness/write-boundary.ts`, beside `input.ts` rather than under `src/harness/delegation/`, because the boundary is shared by delegation, the schedule manager, and the `send` command. It carries acquire, release, hold, replay, and invalidate operations, keyed by PTY id and generation.
 2. Wrap `typeIntoHarness` so its paste and Enter run inside the boundary, and hold PTY input from human sources during that span.
-3. Register the PTY close and replacement hooks that invalidate a held buffer.
+3. Register the PTY close and replacement hooks in `src/pseudoterminal-manager.ts`, which owns the boundary instance: it creates the boundary over the PTY write path, exposes a human-input entry that holds keystrokes while an automated write owns that PTY, and invalidates a PTY's held buffer on close, exit, kill, replacement, or shutdown. Update `src/controller/tab-adapter.ts` so client keystrokes use that human-input entry, and update its fixture in `src/controller/tab-adapter.test.ts` for the changed call. These three files are outside the plan's original list but are needed because human input enters the app only through the adapter and the PTY manager owns the PTY lifecycle the boundary is keyed by.
 4. Route the delivery queue and the existing automated writers through the same boundary.
 5. Extend `src/harness/delegation/delivery.test.ts` with the cases below.
+6. Update `product/specs/harness.md` (Input model) with the held-and-replayed behavior, since the build workflow requires every delivered feature to be reflected in the functional specs and the plan names no spec file.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

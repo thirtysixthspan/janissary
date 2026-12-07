@@ -842,6 +842,17 @@ multi-line prompts be composed in the harness without any harness-side terminal 
 applies to every xterm.js terminal in the app (harness tabs, terminal
 cards).
 
+### Serialized prompt writes
+
+Janissary also writes into a harness on its own behalf: a scheduled command, a `send <label>
+<text>` command, and a delegated run's prompts and events each arrive as a paste followed by a
+delayed submit. Only one such automated write reaches a harness at a time; a second waits until
+the first has submitted instead of interleaving with it. While one is in flight, typing into that
+same harness is held rather than spliced into the paste, and is replayed in the order it was typed
+immediately after the submit. If the harness terminal closes or is replaced before the held
+typing replays, that text is discarded instead of being delivered to whatever replaced it. Typing
+that arrives when no automated write is in flight goes straight through unchanged.
+
 ### Selecting and copying terminal text
 
 A harness normally takes the mouse for itself — claude and the other TUI harnesses ask the terminal

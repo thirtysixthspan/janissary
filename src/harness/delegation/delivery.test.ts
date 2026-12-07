@@ -20,7 +20,9 @@ import { createRunRecord, type RunRecord } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
 import { RunService } from './run-service.js';
 import { attachRunChild, setRunProgress, settleRun, transitionRun } from './run-settlement.js';
+import { ENTER_DELAY_MS, typeIntoHarness } from '../input.js';
 import type { ScreenCapture } from '../screen.js';
+import { WriteBoundary } from '../write-boundary.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -1054,5 +1056,85 @@ describe('caller writes', () => {
     gone = true;
     await tick();
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+// A prompt writer over the boundary, as the live PTY manager provides it: the mock is the raw PTY
+// write and the boundary decides who may write and what happens to held human input.
+function boundaryPty(): {
+  pty: { input: ReturnType<typeof vi.fn>; boundary: WriteBoundary };
+  input: ReturnType<typeof vi.fn>;
+  boundary: WriteBoundary;
+} {
+  const input = vi.fn();
+  const boundary = new WriteBoundary((id, data) => { input(id, data); });
+  return { pty: { input, boundary }, input, boundary };
+}
+
+function written(input: ReturnType<typeof vi.fn>): string[] {
+  return input.mock.calls.map((call) => call[1] as string);
+}
+
+describe('input serialization', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('holds human input typed during a paste and replays it in order after the Enter', () => {
+    const { pty, input, boundary } = boundaryPty();
+    typeIntoHarness(pty, 'pty-1', 'claude', 'task');
+    expect(boundary.hold('pty-1', 'hel')).toBe(true);
+    expect(boundary.hold('pty-1', 'lo')).toBe(true);
+    expect(written(input)).toEqual(['task']);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['task', '\r', 'hel', 'lo']);
+  });
+
+  it('does not interleave two automated writes; the second waits for the first', () => {
+    const { pty, input } = boundaryPty();
+    typeIntoHarness(pty, 'pty-1', 'claude', 'first');
+    typeIntoHarness(pty, 'pty-1', 'claude', 'second');
+    expect(written(input)).toEqual(['first']);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['first', '\r', 'second']);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['first', '\r', 'second', '\r']);
+  });
+
+  it('drops the held buffer when the PTY closes during the paste', () => {
+    const { pty, input, boundary } = boundaryPty();
+    typeIntoHarness(pty, 'pty-1', 'claude', 'task');
+    boundary.hold('pty-1', 'typed');
+    boundary.invalidate('pty-1');
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['task']);
+  });
+
+  it('drops the held buffer when the PTY is replaced, and the replay never reaches the replacement', () => {
+    const { pty, input, boundary } = boundaryPty();
+    typeIntoHarness(pty, 'pty-1', 'claude', 'task');
+    boundary.hold('pty-1', 'typed');
+    boundary.invalidate('pty-1');
+    typeIntoHarness(pty, 'pty-1', 'claude', 'replacement');
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['task', 'replacement']);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['task', 'replacement', '\r']);
+  });
+
+  it('writes input straight through after the boundary is released', () => {
+    const { pty, boundary } = boundaryPty();
+    typeIntoHarness(pty, 'pty-1', 'claude', 'task');
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(boundary.hold('pty-1', 'later')).toBe(false);
   });
 });
