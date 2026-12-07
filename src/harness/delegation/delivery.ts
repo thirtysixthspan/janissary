@@ -155,6 +155,9 @@ export class Delivery {
         delivery.inFlight = true;
         typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
           delivery.writtenAt = (this.deps.now ?? Date.now)();
+        }, () => {
+          delivery.inFlight = false;
+          delete delivery.writtenAt;
         });
       }
     }

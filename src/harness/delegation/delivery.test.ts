@@ -173,6 +173,38 @@ describe('delivery loop', () => {
     expect(record.delivery?.writtenAt).toBe(1100);
   });
 
+  it('writes the next prompt after a queued delivery write is dropped by a PTY replacement', async () => {
+    const record = runningRecord(['task', 'second']);
+    const input = vi.fn();
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    let now = 1000;
+    const terminal: TerminalState = {
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    };
+    const delivery = new Delivery(record, { pty: { input, boundary }, terminal: () => terminal, now: () => now });
+    const writes = (): unknown[] => input.mock.calls.map((call) => call[1]);
+    delivery.start();
+
+    // Another automated write takes the boundary just before the next delivery tick.
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS - 10);
+    typeIntoHarness({ input, boundary }, 'pty-1', 'claude', 'holder');
+    await vi.advanceTimersByTimeAsync(10);
+    expect(writes()).toEqual(['holder']);
+    expect(record.delivery?.inFlight).toBe(true);
+
+    // The replacement drops the queued delivery write, so the loop is free to take the next prompt.
+    boundary.invalidate('pty-1');
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(writes()).toEqual(['holder']);
+    expect(record.delivery?.inFlight).toBe(false);
+    expect(record.delivery?.prompts).toEqual(['second']);
+
+    now = 1200;
+    terminal.capture = capture('❯ ', 1200, true);
+    await tick();
+    expect(writes()).toEqual(['holder', 'second', '\r']);
+  });
+
   it('keeps a write in flight when an empty capture taken after the submit is not settled', async () => {
     const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
     delivery.start();
@@ -1066,6 +1098,29 @@ describe('caller writes', () => {
     enqueue({ label: caller.label, incarnation: 'caller-two' });
     await tick();
     expect(input).toHaveBeenCalledWith('caller-pty', 'prompt');
+  });
+
+  it('starts the next prompt after a waiting caller write is dropped by a PTY replacement', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    let now = 1000;
+    const terminal = callerTerminalState();
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const queue = writes.for(caller, { pty: { input, boundary }, terminal: () => terminal, now: () => now });
+
+    typeIntoHarness({ input, boundary }, 'caller-pty', 'claude', 'holder');
+    queue.enqueue('first');
+    queue.enqueue('second');
+    expect(input).toHaveBeenCalledWith('caller-pty', 'holder');
+    expect(input).not.toHaveBeenCalledWith('caller-pty', 'first');
+
+    boundary.invalidate('caller-pty');
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    now += 100;
+    terminal.capture = capture('❯ ', 1100, true);
+    await tick();
+
+    expect(input.mock.calls.map((call) => call[1])).toEqual(['holder', 'second', '\r']);
   });
 
   it('stops the queue and drops its write when the caller terminal is gone for good', async () => {

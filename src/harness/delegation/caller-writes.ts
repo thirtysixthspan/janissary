@@ -78,6 +78,10 @@ export class CallerWriteQueue {
         this.inFlight = prompt;
         typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
           if (this.inFlight === prompt) this.writtenAt = (this.deps.now ?? Date.now)();
+        }, () => {
+          if (this.inFlight !== prompt) return;
+          this.inFlight = undefined;
+          this.writtenAt = undefined;
         });
       }
     }

@@ -18,6 +18,7 @@ export type WriteLease = Readonly<{
 type WaitingRun = {
   generation: number;
   run: () => void;
+  dropped: (() => void) | undefined;
 };
 
 type BoundaryEntry = {
@@ -33,8 +34,9 @@ export class WriteBoundary {
   constructor(private readonly write: BoundaryWrite) {}
 
   // Take the write slot for a PTY. The callback runs now when it is free, or once the current
-  // holder releases, so two automated writes never interleave.
-  acquire(ptyId: string, start: (lease: WriteLease) => void): void {
+  // holder releases, so two automated writes never interleave. A waiting write dropped because its
+  // PTY closed or was replaced reports through `dropped` instead of starting.
+  acquire(ptyId: string, start: (lease: WriteLease) => void, dropped?: () => void): void {
     const entry = this.entryFor(ptyId);
     const run = (): void => {
       const lease = this.leaseFor(entry, ptyId);
@@ -47,7 +49,7 @@ export class WriteBoundary {
       }
     };
     if (entry.holder === undefined) run();
-    else entry.waiting.push({ generation: entry.generation, run });
+    else entry.waiting.push({ generation: entry.generation, run, dropped });
   }
 
   // Hold human input that arrives while an automated write owns the PTY. Returns false when no
@@ -104,6 +106,7 @@ export class WriteBoundary {
       const next = entry.waiting.shift();
       if (next === undefined) return undefined;
       if (next.generation === entry.generation) return next.run;
+      next.dropped?.();
     }
   }
 

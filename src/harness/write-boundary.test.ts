@@ -107,6 +107,29 @@ describe('WriteBoundary', () => {
     expect(ran).toEqual([]);
   });
 
+  it('reports a waiting write dropped by invalidation and starts a live one without a report', () => {
+    const started: string[] = [];
+    const dropped: string[] = [];
+    const boundary = new WriteBoundary(() => {});
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (first) => { lease = first; });
+    boundary.acquire('pty-1', () => { started.push('waiting'); }, () => { dropped.push('waiting'); });
+    boundary.invalidate('pty-1');
+    lease!.release();
+
+    expect(started).toEqual([]);
+    expect(dropped).toEqual(['waiting']);
+
+    boundary.acquire('pty-1', (next) => {
+      started.push('replacement');
+      next.release();
+    }, () => { dropped.push('replacement'); });
+
+    expect(started).toEqual(['replacement']);
+    expect(dropped).toEqual(['waiting']);
+  });
+
   it('releasing the same lease twice neither replays again nor restarts the queue', () => {
     const writes: string[] = [];
     const ran: string[] = [];

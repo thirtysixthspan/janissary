@@ -30,6 +30,7 @@ export function typeIntoHarness(
   name: string,
   text: string,
   onWritten?: () => void,
+  onDropped?: () => void,
 ): void {
   const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
   const boundary = pty.boundary;
@@ -57,5 +58,5 @@ export function typeIntoHarness(
         lease.release();
       }
     }, ENTER_DELAY_MS);
-  });
+  }, onDropped);
 }

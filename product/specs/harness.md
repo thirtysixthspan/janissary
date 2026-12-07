@@ -852,8 +852,9 @@ same harness is held rather than spliced into the paste, and is replayed in the 
 immediately after the submit. If the harness terminal closes or is replaced before the held
 typing replays, that text is discarded instead of being delivered to whatever replaced it, and an
 automated write that was already waiting when the terminal closed or was replaced is discarded the
-same way: only a write started after the replacement reaches the new terminal. Typing
-that arrives when no automated write is in flight goes straight through unchanged.
+same way: only a write started after the replacement reaches the new terminal. A discarded write
+releases its turn so the next prompt can start. Typing that arrives when no automated write is in
+flight goes straight through unchanged.
 
 A failed automated write does not keep the harness locked: when the paste or the submit cannot be
 written, the turn is released so the next automated write can start, and typing held during the
