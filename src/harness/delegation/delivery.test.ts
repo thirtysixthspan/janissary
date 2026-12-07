@@ -11,6 +11,7 @@ import {
   firstPrompt,
 } from './delivery.js';
 import { LocalLaunch } from './local-launch.js';
+import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';
 import { RunService } from './run-service.js';
 import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
@@ -304,15 +305,19 @@ describe('send', () => {
 
 // The delegated child reports its tab and PTY synchronously; a person closing the tab arrives as
 // the harness manager's closed report, exactly as the local launch receives it.
-function localLaunch(): {
+function localLaunch(options: {
+  harness?: string;
+  openCodeSession?: (label: string) => OpenCodeSession | undefined;
+} = {}): {
   service: RunService;
   record: RunRecord;
   input: ReturnType<typeof vi.fn>;
   close: () => void;
   setPending: (value: boolean) => void;
 } {
+  const harness = options.harness ?? 'claude';
   const input = vi.fn();
-  const tab = { label: 'child', harness: { name: 'claude', status: 'running', ptyId: 'pty-1' } };
+  const tab = { label: 'child', harness: { name: harness, status: 'running', ptyId: 'pty-1' } };
   let background: { report: (event: unknown) => void } | undefined;
   let pending = false;
   const managers = {
@@ -333,10 +338,14 @@ function localLaunch(): {
     newRunId: () => 'run-1',
     capabilities: CAPABILITIES,
     startRun: (record, _launch, retireChild) => {
-      new LocalLaunch(managers, retireChild).start(record, { harness: 'claude' });
+      new LocalLaunch(managers, retireChild).start(record, {
+        harness,
+        ...(harness === 'opencode' && { model: 'opencode-go/deepseek-v4-pro', effort: 'high' }),
+        ...(options.openCodeSession !== undefined && { openCodeSession: options.openCodeSession }),
+      });
     },
   });
-  service.launch(caller, { harness: 'claude', command: 'task' });
+  service.launch(caller, { harness, command: 'task' });
   return {
     service,
     record: service.get('run-1')!,
@@ -393,6 +402,71 @@ describe('question panel', () => {
     setPending(false);
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    service.dispose();
+  });
+});
+
+type DeferredSession = {
+  session: OpenCodeSession;
+  allow: (variants?: readonly string[]) => void;
+};
+
+// A session whose first call stays pending until the test allows it, so delivery ordering is
+// observable while the selection is in flight. A resolved variant list that excludes the
+// requested effort is a refusal, the same path the real adapter takes.
+function deferredSession(): DeferredSession {
+  const variants = Promise.withResolvers<readonly string[] | undefined>();
+  return {
+    session: {
+      variantsFor: () => variants.promise,
+      apply: async () => true,
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro', variant: 'high' }),
+    },
+    allow: (supported = ['high']) => { variants.resolve(supported); },
+  };
+}
+
+describe('OpenCode selection ordering', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('writes the first OpenCode prompt only after the session selection resolves', async () => {
+    const deferred = deferredSession();
+    const { service, record, input } = localLaunch({
+      harness: 'opencode', openCodeSession: () => deferred.session,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await tick(3);
+    expect(input).not.toHaveBeenCalled();
+    expect(record.delivery?.prompts).toEqual(['task']);
+
+    deferred.allow();
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(input).toHaveBeenCalledTimes(1);
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    service.dispose();
+  });
+
+  it('writes nothing and settles failed when the OpenCode selection is refused', async () => {
+    const deferred = deferredSession();
+    const { service, record, input } = localLaunch({
+      harness: 'opencode', openCodeSession: () => deferred.session,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    deferred.allow([]);
+    await vi.advanceTimersByTimeAsync(0);
+    await tick(3);
+    expect(input).not.toHaveBeenCalled();
+    expect(record).toMatchObject({
+      status: 'failed',
+      reason: 'Unsupported variant "high" for model "opencode-go/deepseek-v4-pro".',
+    });
     service.dispose();
   });
 });
