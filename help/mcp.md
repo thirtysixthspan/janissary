@@ -8,7 +8,7 @@ When the server is running, the block has four lines:
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
-tools: question, memory, web, open, edit
+tools: question, memory, web, open, edit, harness
 ```
 
 When the server is not running, only two lines appear:
@@ -18,7 +18,7 @@ status: not running
 reason: <reason>
 ```
 
-The `question` tool puts a question to you in a tab, the `memory` tool lets agents in one harness session search and record shared notes, and the `web` tool searches the public web or fetches a public page. The `open` and `edit` tools show a text file from the calling harness in a local editor tab, with `edit` also accepting a line number; edits save back to that harness. They answer only to that harness's own scoped bearer. The server also sends the harness startup instructions, which name all five tools: ask with `question` using its own tab label, record reusable findings with the files in `refs`, and show a file with `open` or `edit` using a literal `path` and an optional 1-based `line` for `edit`.
+The `question` tool puts a question to you in a tab, the `memory` tool lets agents in one harness session search and record shared notes, the `web` tool searches the public web or fetches a public page, and the `harness` tool lets a harness launch and manage a delegated child, report its progress, and hand in its result, while a delegated child can ask its caller a question. The `open` and `edit` tools show a text file from the calling harness in a local editor tab, with `edit` also accepting a line number; edits save back to that harness. They answer only to that harness's own scoped bearer. The server also sends the harness startup instructions, which name all six tools: ask with `question` using its own tab label, record reusable findings with the files in `refs`, show a file with `open` or `edit` using a literal `path` and an optional 1-based `line` for `edit`, and delegate with `harness`.
 
 The server listens only on `127.0.0.1` at `/mcp`, over plain HTTP with no TLS certificate. Requests need a bearer token — the server-wide token for the existing tools or a harness's own scoped token — which this command never prints. Requests with a missing or wrong token, a rejected `Origin`, or a POST body that isn't JSON are refused; other paths return `404 Not Found`.
 
