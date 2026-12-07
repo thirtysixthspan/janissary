@@ -443,13 +443,14 @@ describe('harness tool', () => {
     expect(harnessInputSchema.safeParse({ action: 'stop' }).success).toBe(false);
     expect(Object.keys(harnessInputSchema.shape)).toEqual([
       'action', 'harness', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
-      'runId', 'message', 'questionId', 'answer', 'waitMs',
+      'requestId', 'runId', 'message', 'questionId', 'answer', 'waitMs',
     ]);
     expect(harnessInputSchema.parse({
       action: 'launch', harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high',
-      memoryId: 'memory', timeoutMs: 1000,
+      memoryId: 'memory', timeoutMs: 1000, requestId: 'req-1',
     })).toMatchObject({
-      harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high', memoryId: 'memory', timeoutMs: 1000,
+      harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high', memoryId: 'memory',
+      timeoutMs: 1000, requestId: 'req-1',
     });
     expect(harnessInputSchema.parse({
       action: 'answer', runId: 'r', message: 'm', questionId: 'q', answer: 'a', waitMs: 5,
@@ -490,6 +491,32 @@ describe('harness tool', () => {
       action: 'launch', harness: 'claude', command: 'go',
     }));
     expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    service.dispose();
+  });
+
+  it('passes a request id through so a matching retry returns the original receipt and starts no second run', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    const args = { action: 'launch', harness: 'claude', command: 'go', requestId: 'req-1' };
+    const first = expectProjected(await call(executor, args));
+    expect(expectProjected(await call(executor, { ...args }))).toEqual(first);
+    expect((expectProjected(await call(executor, { action: 'list' })) as { runs: unknown[] }).runs).toHaveLength(1);
+    service.dispose();
+  });
+
+  it('refuses changed launch arguments under the same request id as request_conflict', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go', requestId: 'req-1' });
+    expect(await call(executor, { action: 'launch', harness: 'claude', command: 'other', requestId: 'req-1' }))
+      .toEqual({
+        content: [{
+          type: 'text',
+          text: `${REFUSAL_MESSAGES.request_conflict} The same requestId was used with different launch arguments.`,
+        }],
+        isError: true,
+      });
+    expect((expectProjected(await call(executor, { action: 'list' })) as { runs: unknown[] }).runs).toHaveLength(1);
     service.dispose();
   });
 

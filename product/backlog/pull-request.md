@@ -2,16 +2,6 @@
 
 # pull-request
 
-* Expose `requestId` on the harness launch action so the documented retry and conflict behavior is reachable from the tool.
-
-Existing Issue: `src/harness/delegation/run-service.ts` and `src/harness/delegation/run-retry.ts` implement the retry contract and `product/specs/harness.md` documents it, but `harnessInputSchema` in `src/mcp/tools.ts` has no `requestId` field and `readLaunch` in `src/harness/delegation/tool.ts` drops it, so no caller can ever supply one. Severity: 4/10
-
-Existing Risk: 4/10 - A caller retrying a launch after a lost response always starts a second child instead of getting the original receipt, and the dead contract invites a future caller to assume deduplication that the tool cannot perform.
-
-Proposal Risk: 1/10 - Passing the field through reaches the already-tested service behavior; the only risk is a schema description that disagrees with the validator.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "expose requestId on the harness launch action". Add `requestId` to the launch fields of `harnessInputSchema` in `src/mcp/tools.ts` and read it in `readLaunch` in `src/harness/delegation/tool.ts`, passing it into the `LaunchRequest`. Document it in the `harness` section of `product/specs/mcp-server.md` beside the other launch fields. Add cases to `src/mcp/handler.test.ts`: a matching retry returns the original receipt and creates no second run, and the same request ID with different arguments returns `request_conflict`. Keep every existing launch field and its validation unchanged.
-
 * Record the launching run's own ID as its child's caller link, so closing a parent cascades through direct caller relationships instead of relying on tab closure.
 
 Existing Issue: `RunLaunchOptions.callerRunId` in `src/harness/delegation/run-service.ts` and `RunRegistry.directChildren` exist to model a direct caller link, but no production launch site passes `callerRunId`; only tests do. `RunLifecycle.cancelDescendants` therefore finds no descendants on its own, and requirement 28's cascade is satisfied only incidentally because a settled child's tab and process are closed. Severity: 5/10

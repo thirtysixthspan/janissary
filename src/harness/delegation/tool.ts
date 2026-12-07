@@ -21,7 +21,7 @@ const ACTIONS = HARNESS_ACTIONS.join(', ');
 export const HARNESS_DESCRIPTION = [
   'Launch and manage a delegated harness child.',
   `action is one of ${ACTIONS}.`,
-  'launch starts a child from harness, command, and optional context, model, effort, memoryId, and timeoutMs.',
+  'launch starts a child from harness, command, and optional context, model, effort, memoryId, timeoutMs, and requestId.',
   'list returns the runs you own; every other action addresses one run by runId.',
   'status and result read a run, send and progress take message, answer takes questionId and answer, and complete takes answer.',
   `result accepts waitMs, a whole number from 0 to ${MAX_RESULT_WAIT_MS}, to wait briefly for settlement.`,
@@ -57,7 +57,7 @@ function invalidArgs(reason: string): ArgsRefusal {
 
 function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
   if (!nonblank(args.harness) || !nonblank(args.command)) return invalidArgs(HARNESS_ERROR.launch);
-  const strings = ['context', 'model', 'effort', 'memoryId'] as const;
+  const strings = ['context', 'model', 'effort', 'memoryId', 'requestId'] as const;
   if (strings.some((field) => args[field] !== undefined && typeof args[field] !== 'string')) {
     return invalidArgs(HARNESS_ERROR.launch);
   }
@@ -72,6 +72,7 @@ function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
       ...(args.effort !== undefined && { effort: args.effort as string }),
       ...(args.memoryId !== undefined && { memoryId: args.memoryId as string }),
       ...(args.timeoutMs !== undefined && { timeoutMs: args.timeoutMs }),
+      ...(args.requestId !== undefined && { requestId: args.requestId as string }),
     },
   };
 }

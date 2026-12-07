@@ -79,6 +79,9 @@ export const harnessInputSchema = z.object({
   effort: z.string().optional().describe('For launch, the child effort or OpenCode model variant.'),
   memoryId: z.string().optional().describe('For launch, the memory store id the child shares.'),
   timeoutMs: z.number().optional().describe('For launch, the deadline in milliseconds, at most 24 hours.'),
+  requestId: z.string().optional().describe(
+    'For launch, the caller request id: a retry with the same arguments returns the original receipt, while different arguments under the same id are refused as request_conflict.',
+  ),
   runId: z.string().optional().describe('For every action except launch and list, the run to address.'),
   message: z.string().optional().describe('For send and progress, the text to deliver or record.'),
   questionId: z.string().optional().describe('For answer, the pending question being answered.'),
