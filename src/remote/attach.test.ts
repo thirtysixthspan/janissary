@@ -27,6 +27,10 @@ function setup() {
   const tabs = [tab];
   const events: string[] = [];
   const transports: Array<{ onData: (data: string) => void; onExit: () => void; write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }> = [];
+  // The PTY registry a label's session lives in. Recorded only after the channel listener attaches,
+  // exactly as `PseudoterminalManager.registerRemotePty` sets its map entry after the attach returns,
+  // so a close that happens during the attach is observable as a leftover.
+  const ptys = new Map<string, string>();
   const managers = {
     pty: {
       spawnTransport: vi.fn((_label, _program, _command, _cwd, handlers) => {
@@ -40,10 +44,13 @@ function setup() {
           onOutput: (data: string) => messageBus.emit('pty', { type: 'data', id, data }),
           onExit: () => messageBus.emit('pty', { type: 'exit', id, exitCode: 0 }),
         });
+        ptys.set(id, label);
         return id;
       }),
       spawnDimensions: () => ({ cols: 80, rows: 24 }),
-      closeTab: vi.fn(),
+      closeTab: vi.fn((label: string) => {
+        for (const [id, owner] of ptys) if (owner === label) ptys.delete(id);
+      }),
       reassignTransports: vi.fn(),
     },
     tab: {
@@ -79,7 +86,7 @@ function setup() {
   transports[0].onData(`${encodeHandshake(sessionId)}\n`);
   const frame = (value: ServerFrame) => transports.at(-1)!.onData(`${encodeFrame(value)}\n`);
   frame({ type: 'workspace-ready', dir: '/remote/work' });
-  return { tab, tabs, remote, channel, managers, handlers, transports, frame, events };
+  return { tab, tabs, remote, channel, managers, handlers, transports, frame, events, ptys };
 }
 
 describe('remote attachment', () => {
@@ -405,6 +412,22 @@ describe('delegated child projection', () => {
     expect(h.managers.pty.registerRemotePty).toHaveBeenCalledOnce();
     expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
     expect(h.tabs).toHaveLength(1);
+    h.remote.dispose();
+  });
+
+  it('reaps the PTY a replayed close orphans while the projected tab is being created', () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.transports[0].onExit();
+    vi.advanceTimersByTime(250);
+    h.transports[1].onData(`${encodeHandshake('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')}\n`);
+    h.frame(created);
+    h.frame(closed);
+    h.frame({ type: 'session-state-result', processes: [
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work' },
+    ] });
+    expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
+    expect(h.ptys.size).toBe(0);
     h.remote.dispose();
   });
 });

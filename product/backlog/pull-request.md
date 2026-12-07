@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Reap the PTY a projected child registers when a replayed terminal frame closes its tab during creation.
-
-Existing Issue: RemoteChildTabs.created registers the run in its map and then calls attachRemote, so a held child-closed frame claimed while registerRemotePty attaches the listener closes the tab through the ordinary walk before the PTY is recorded, and registerRemotePty then stores a PTY session for a tab that no longer exists. Severity: 2/10
-
-Existing Risk: 2/10 - the orphaned session keeps its label and channel id, its output and exit are never routed, and it survives until shutdown, but nothing user-visible breaks and the next creation for the run overwrites the map entry.
-
-Proposal Risk: 1/10 - reaping after the creation returns removes the orphan, while the re-entrant close ordering itself stays and could return if held-frame delivery changes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "reap the PTY of a projected tab closed during its creation". In src/remote/child-tabs.ts created(), after this.managers.harness.attachRemote(...) returns, re-check children.has(frame.runId): when a replayed child-closed claimed during the attach removed the run, call this.managers.pty.closeTab(label) to reap the session registerRemotePty recorded after the tab closed, and return before clearBusy. Cover it in src/remote/attach.test.ts by opening the attach hold, holding child-created and child-closed for the same run, letting the session-state answer reconcile create the tab, and asserting the tab is closed once and the PTY registry holds no entry for its label; the existing terminal-frame case must keep passing.
-
-
 * Correct the version-53 spec sentence that says unknown child frames outside an attach are dropped.
 
 Existing Issue: product/specs/remote-server.md still states that a child frame for an unknown process outside an attach is dropped, while SessionRouter.child now forwards it to the caller-side projection and a child-created frame there creates the projected tab. Severity: 2/10

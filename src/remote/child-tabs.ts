@@ -66,6 +66,9 @@ export class RemoteChildTabs {
     children.set(frame.runId, { processId: frame.id, label });
     if (!this.managers.remote.attach(label, caller.label)) { children.delete(frame.runId); return; }
     this.managers.harness.attachRemote(this.options(entry, frame, label, caller));
+    // A replayed close claimed while the PTY registered above can close the tab before the session
+    // is recorded: reap the session it left behind rather than clearing busy on a tab that is gone.
+    if (!children.has(frame.runId)) { this.managers.pty.closeTab(label); return; }
     this.managers.tab.clearBusy(label);
   }
 
