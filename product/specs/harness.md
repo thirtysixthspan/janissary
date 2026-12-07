@@ -529,6 +529,8 @@ For Claude, which resumes itself by default, the app first observes whether Clau
 
 For OpenCode and Codex the existing detection, scheduling, margin, and opt-out are unchanged, and the run's blocked status simply mirrors the tab's pending resume. When the wait ends, whether the harness resumed itself or the scheduled entry fired or was cancelled, the run returns to `running` and one resumed lifecycle event is queued for the caller.
 
+Settling the run withdraws any pending continuation: an entry Janissary scheduled is cancelled, the record's continuation state is cleared, and no resumed event is queued by the withdrawal, so no resume fires after the run is over.
+
 ### Delegated run events
 
 The original caller learns what its child is doing without polling. A run reports a started event when the child begins running, a blocked event when it starts waiting for an answer or a usage-limit resume, a resumed event when it runs again, a progress event for each progress report, and one terminal event when it settles. Each event carries the run ID, the event kind, and the status snapshot taken when it happened, and is written into the caller's own terminal as one structured prompt.

@@ -58,6 +58,10 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   // A settled run takes no further write: stop the drain and drop the queue with the record.
   record.deliveryLoop?.stop();
   record.deliveryLoop = undefined;
+  // Withdraw the usage-limit continuation too: its observer and any scheduled resume entry
+  // must not outlive the run that owns them.
+  record.continuationStop?.();
+  record.continuationStop = undefined;
   if (record.delivery !== undefined) record.delivery.prompts.length = 0;
   releaseRunClarification(record);
   if (settlement.reason === undefined) delete record.reason;

@@ -531,6 +531,47 @@ describe('run continuation', () => {
     expect(record.continuation).toBeUndefined();
   });
 
+  it('withdraws a scheduled continuation when the run settles', () => {
+    const record = runningRecord();
+    const observers: Array<(capture: ScreenCapture) => void> = [];
+    let removed: (() => void) | undefined;
+    const cancel = vi.fn(() => { removed?.(); });
+    const managers = {
+      terminalRuntime: {
+        get: () => ({
+          reader: {
+            observe: (observer: (capture: ScreenCapture) => void) => {
+              observers.push(observer);
+              return () => {};
+            },
+          },
+          autoResumer: { isParked: false },
+        }),
+      },
+      tab: { byLabel: () => ({ harness: { name: 'claude' } }) },
+      schedule: {
+        get: () => [],
+        add: (_label: string, _entry: unknown, options: { removed?: () => void }) => { removed = options.removed; },
+        cancel,
+      },
+    } as unknown as Managers;
+    const stop = startContinuation(record, managers);
+    expect(stop).toBeDefined();
+    observers[0]!(capture(STOP, 1));
+    expect(record.continuation?.kind).toBe('scheduled');
+
+    expect(settleRun(record, {
+      status: 'completed', answer: 'done', now: NOW, from: { label: 'child', processId: 'pty-1' },
+    })).toBe(true);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(record.continuation).toBeUndefined();
+    expect(record.status).toBe('completed');
+    expect(record.events.entries.map((entry) => entry.event)).not.toContain('resumed');
+
+    stop?.();
+    expect(cancel).toHaveBeenCalledOnce();
+  });
+
   it('mirrors a parked auto-resume for opencode and codex and resumes when its entry leaves', () => {
     const entry = new Date('2026-10-03T13:00:00').getTime();
     const entryIso = new Date(entry).toISOString();

@@ -109,8 +109,12 @@ export function startContinuation(record: RunRecord, managers: Managers): (() =>
     cancel: () => { managers.schedule.cancel(label, RESUME_ENTRY_ID); },
   });
   const unsubscribe = reader.observe((capture) => { continuation.observe(capture); });
-  return () => {
+  const stop = () => {
+    if (record.continuationStop !== stop) return;
+    record.continuationStop = undefined;
     unsubscribe();
     continuation.stop();
   };
+  record.continuationStop = stop;
+  return stop;
 }

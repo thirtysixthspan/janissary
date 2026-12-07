@@ -119,6 +119,10 @@ export type RunRecord = {
   delivery?: RunDelivery;
   deliveryLoop?: RunDeliveryLoop;
   continuation?: RunContinuation;
+  // The continuation's host-local stop: it unsubscribes the child capture observer and
+  // withdraws the entry this machine scheduled. Settlement calls it so no resume outlives
+  // the run; it is never projected.
+  continuationStop?: () => void;
   // The events queued for the original caller outlive the child's own prompt queue: settlement
   // stops the child drain but leaves the terminal event to be delivered, and ending the caller
   // session stops this loop and drops the record together.
