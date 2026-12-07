@@ -139,6 +139,24 @@ describe('delivery loop', () => {
     expect(input).toHaveBeenCalledWith('pty-1', 'second');
   });
 
+  it('keeps a write in flight when an empty capture taken after the submit is not settled', async () => {
+    const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
+    delivery.start();
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+
+    advance(50);
+    terminal()!.capture = capture('❯ ', 1050);
+    await tick();
+    expect(record.delivery?.inFlight).toBe(true);
+    expect(record.delivery?.prompts).toEqual(['second']);
+    expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
+
+    terminal()!.capture = capture('❯ ', 1050, true);
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'second');
+  });
+
   it('queues follow-ups sent during provisioning behind the first prompt and delivers them in order', async () => {
     const { record, input, terminal, delivery } = drain(['task']);
     enqueuePrompt(record, 'second');
