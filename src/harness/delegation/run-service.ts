@@ -20,13 +20,12 @@ import {
   type ProvisioningHooks,
 } from './run-lifecycle.js';
 import { refusal, type Refusal } from './refusals.js';
-import { recordedChild } from './run-record.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { ownsRun, type OwnedRunAction } from './run-ownership.js';
 import { pauseForUsageLimit as pauseRunForUsageLimit, resumeFromUsageLimit as resumeRunFromUsageLimit } from './run-pause.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
-import { settleRun, setRunProgress } from './run-settlement.js';
+import { setRunProgress } from './run-settlement.js';
 import type { RunList, RunResultView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
 
@@ -150,12 +149,10 @@ export class RunService {
     return this.mutate(runId, identity, 'progress', (record) => setRunProgress(record, message, this.now()));
   }
 
-  // Only the child incarnation recorded on the run can complete it successfully.
+  // Only the child incarnation recorded on the run can complete it successfully. Settlement
+  // latches the result and ends the child, so no tab or workspace outlives a completed run.
   complete(runId: string, identity: RunCaller, answer: string): RunActionOutcome {
-    return this.mutate(runId, identity, 'complete', (record) => {
-      const from = recordedChild(record);
-      return from !== undefined && settleRun(record, { status: 'completed', answer, now: this.now(), from });
-    });
+    return this.mutate(runId, identity, 'complete', (record) => this.lifecycle.complete(record, answer));
   }
 
   // The caller's answer to a child's pending question: only the run's owner can answer, and the

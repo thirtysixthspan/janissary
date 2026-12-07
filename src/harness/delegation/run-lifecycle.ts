@@ -1,5 +1,5 @@
 import { errorText } from '../../error-text.js';
-import type { RunCaller, RunRecord, RunStatus, RunWorkspaceRequest } from './run-record.js';
+import { recordedChild, type RunCaller, type RunRecord, type RunStatus, type RunWorkspaceRequest } from './run-record.js';
 import type { RunRegistry } from './run-registry.js';
 import { settleRun } from './run-settlement.js';
 
@@ -124,6 +124,17 @@ export class RunLifecycle {
     }
     if (record.terminalStatus !== undefined) this.stopChild(record);
     return record.status;
+  }
+
+  // A successful completion latches the result and then ends the child through the same handle
+  // cancellation uses, so no tab or workspace outlives a completed run while the record stays
+  // readable.
+  complete(record: RunRecord, answer: string): boolean {
+    const from = recordedChild(record);
+    const settled = from !== undefined
+      && settleRun(record, { status: 'completed', answer, now: this.options.now(), from });
+    if (settled) this.stopChild(record);
+    return settled;
   }
 
   private settleCancelled(record: RunRecord, reason: string): RunStatus {

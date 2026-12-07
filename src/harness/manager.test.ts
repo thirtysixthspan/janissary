@@ -1326,6 +1326,24 @@ describe('HarnessManager delegated launch', () => {
     expect(service.get('run-1')).not.toHaveProperty('childIncarnation');
   });
 
+  it('closes the child tab and releases its workspace when the child completes', async () => {
+    const { tabs, service, resolveWorkspace, cancelWorkspace } = start();
+    await vi.advanceTimersByTimeAsync(0);
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    const record = service.get('run-1')!;
+    const identity = { label: record.childLabel!, incarnation: record.childIncarnation! };
+
+    expect(service.complete('run-1', identity, 'done')).toHaveProperty('record');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.some((tab) => tab.label === 'claude')).toBe(false);
+    expect(cancelWorkspace).toHaveBeenCalledWith('claude');
+    await expect(service.result('run-1')).resolves.toMatchObject({
+      result: { status: 'completed', answer: 'done', runLink: 'harness://runs/run-1' },
+    });
+  });
+
   it('records the child tab label while the clone is still provisioning', async () => {
     const { service } = start();
     await vi.advanceTimersByTimeAsync(0);

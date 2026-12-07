@@ -1269,6 +1269,59 @@ describe('run cancellation lifecycle', () => {
   // prompt controller into the run, so aborting it cannot be asserted against a run record.
 });
 
+describe('run completion lifecycle', () => {
+  const childIdentity = { label: child.label, incarnation: 'child-incarnation' };
+
+  function completedRun(): {
+    service: RunService;
+    record: RunRecord;
+    stopped: ReturnType<typeof vi.fn>;
+  } {
+    const { service } = launchService();
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    attachRunChild(record, { ...child, incarnation: childIdentity.incarnation }, '2026-01-01T00:00:01.000Z');
+    transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });
+    const stopped = vi.fn();
+    record.stopChild = stopped;
+    return { service, record, stopped };
+  }
+
+  it('stops the child once after a successful completion and keeps the result readable', async () => {
+    const { service, record, stopped } = completedRun();
+
+    expect(service.complete(record.runId, childIdentity, 'the answer')).toHaveProperty('record');
+    expect(stopped).toHaveBeenCalledTimes(1);
+    expect(record.stopChild).toBeUndefined();
+    expect(record.status).toBe('completed');
+
+    await expect(service.result(record.runId)).resolves.toMatchObject({
+      result: {
+        status: 'completed',
+        answer: 'the answer',
+        runLink: `harness://runs/${record.runId}`,
+      },
+    });
+
+    expect(service.complete(record.runId, childIdentity, 'again'))
+      .toMatchObject({ refusal: { error: 'invalid_state' } });
+    expect(stopped).toHaveBeenCalledTimes(1);
+    service.dispose();
+  });
+
+  it('keeps a completed run when the child stop throws', () => {
+    const { service, record } = completedRun();
+    record.stopChild = () => { throw new Error('stop failed'); };
+
+    expect(service.complete(record.runId, childIdentity, 'kept')).toHaveProperty('record');
+    expect(record.status).toBe('completed');
+    expect(record.answer).toBe('kept');
+    expect(record.stopChild).toBeUndefined();
+    service.dispose();
+  });
+});
+
 describe('run deadlines and result waits', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => {
