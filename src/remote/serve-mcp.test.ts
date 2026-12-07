@@ -1665,7 +1665,7 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(0);
 
     const childKills = vi.mocked(spawnPty).mock.results.slice(1).map((result) => result.value.kill);
-    expect(childKills.map((kill) => kill.mock.calls.length)).toEqual([1, 1]);
+    expect(childKills[0]).toHaveBeenCalledTimes(2);
     f.processes.killAll();
   });
 

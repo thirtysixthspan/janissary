@@ -2,16 +2,6 @@
 
 # pull-request
 
-* Record the launching run's own ID as its child's caller link, so closing a parent cascades through direct caller relationships instead of relying on tab closure.
-
-Existing Issue: `RunLaunchOptions.callerRunId` in `src/harness/delegation/run-service.ts` and `RunRegistry.directChildren` exist to model a direct caller link, but no production launch site passes `callerRunId`; only tests do. `RunLifecycle.cancelDescendants` therefore finds no descendants on its own, and requirement 28's cascade is satisfied only incidentally because a settled child's tab and process are closed. Severity: 5/10
-
-Existing Risk: 5/10 - A run that outlives its parent's tab teardown, or a future path that settles a parent without closing its tab, leaves descendants running with no link to cancel them.
-
-Proposal Risk: 2/10 - Recording the link makes the cascade direct and testable, but the link must be resolved from the caller's live incarnation so a reused label cannot adopt an old run.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "record the caller run id on nested launches". At the launch boundary in `src/harness/delegation/tool.ts` (and the far-side launch in `src/remote/serve-delegation.ts`), resolve the caller incarnation's owned run from `RunService` and pass its run ID as `callerRunId` when launching; an ordinary caller tab with no run passes none. Add a case to `src/harness/delegation/run.test.ts` where a parent run launches a child and `cancelDescendants(parentRunId)` cancels the child through the recorded link without any tab close, and keep the existing nested-launch tests passing.
-
 * Settle a projected remote child as cancelled with `Child tab closed.` when a person closes its tab, instead of recording the resulting PTY exit as a failure.
 
 Existing Issue: Closing a projected child tab runs the ordinary near-side close walk, which kills its remote PTY; the far side then sees a process exit and settles the run `failed` with `Child harness exited.`, while a local child closed by a person settles `cancelled` with `Child tab closed.`. Severity: 5/10

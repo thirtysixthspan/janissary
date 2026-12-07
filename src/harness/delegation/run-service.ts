@@ -189,10 +189,15 @@ export class RunService {
     return apply(record) ? { record } : { refusal: refusal('invalid_state') };
   }
 
-  // The child half of caller routing: the run whose child tab is asking, found by the never-reused
-  // child incarnation so a reused label never receives another child's question.
+  // The run whose child tab is this caller incarnation, found by the never-reused incarnation so a
+  // reused label never resolves another tab's run. A nested launch records it as its direct caller.
+  callerRun(caller: RunCaller): RunRecord | undefined {
+    return this.runs.childRun(caller.incarnation);
+  }
+
+  // The child half of caller routing: the run whose child tab is asking.
   clarificationTarget(asker: RunCaller): RunRecord | undefined {
-    return this.runs.childRun(asker.incarnation);
+    return this.callerRun(asker);
   }
 
   private mutate(

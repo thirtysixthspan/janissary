@@ -45,6 +45,7 @@ import {
 } from './run-settlement.js';
 import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus } from './run-status.js';
 import { MAX_RESULT_WAIT_MS } from './run-wait.js';
+import { createHarnessExecutor } from './tool.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', processId: 'pty-one' };
@@ -372,6 +373,14 @@ function launchService(overrides: RunServiceOptions = {}): {
     ...overrides,
   });
   return { service, workspaceRequests };
+}
+
+function identityCaller(
+  identity?: { sourceId: string; incarnation?: string },
+): { label: string; incarnation: string } | undefined {
+  return identity?.incarnation === undefined
+    ? undefined
+    : { label: identity.sourceId, incarnation: identity.incarnation };
 }
 
 describe('clarification answers', () => {
@@ -1057,6 +1066,74 @@ describe('run cancellation lifecycle', () => {
     for (const runId of [parent.receipt.runId, child.receipt.runId, grandchild.receipt.runId]) {
       expect(service.get(runId)?.status).toBe('cancelled');
     }
+  });
+
+  it('links a nested launch to the caller tab run and cancels it as a descendant without a tab close', async () => {
+    const { service } = launchService();
+    const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent' });
+    if (!('receipt' in parentOutcome)) throw new Error('Expected a receipt.');
+    const parent = service.get(parentOutcome.receipt.runId)!;
+    attachRunChild(
+      parent,
+      { label: 'child-tab', processId: 'pty-child', incarnation: 'child-one' },
+      '2026-01-01T00:00:01.000Z',
+    );
+    const executor = createHarnessExecutor(service, identityCaller);
+
+    const launched = await executor(
+      'harness',
+      { action: 'launch', launch: { harness: 'claude', command: 'child' } },
+      new AbortController().signal,
+      { sourceId: 'child-tab', incarnation: 'child-one' },
+    );
+
+    const childId = (launched.structuredContent as { runId: string }).runId;
+    const childRecord = service.get(childId)!;
+    expect(childRecord.callerRunId).toBe(parent.runId);
+    const stop = vi.fn();
+    childRecord.stopChild = stop;
+    expect(service.cancelDescendants(parent.runId)).toEqual(['cancelled']);
+    expect(childRecord.status).toBe('cancelled');
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(parent.status).toBe('provisioning');
+  });
+
+  it('launches from an ordinary caller tab without a direct caller run', async () => {
+    const { service } = launchService();
+    const executor = createHarnessExecutor(service, identityCaller);
+
+    const launched = await executor(
+      'harness',
+      { action: 'launch', launch: { harness: 'claude', command: 'solo' } },
+      new AbortController().signal,
+      { sourceId: 'plain-tab', incarnation: 'plain-one' },
+    );
+
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    expect(service.get(runId)?.callerRunId).toBeUndefined();
+  });
+
+  it('does not link a launch from a new incarnation that reuses a child tab label', async () => {
+    const { service } = launchService();
+    const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent' });
+    if (!('receipt' in parentOutcome)) throw new Error('Expected a receipt.');
+    const parent = service.get(parentOutcome.receipt.runId)!;
+    attachRunChild(
+      parent,
+      { label: 'child-tab', processId: 'pty-child', incarnation: 'child-one' },
+      '2026-01-01T00:00:01.000Z',
+    );
+    const executor = createHarnessExecutor(service, identityCaller);
+
+    const launched = await executor(
+      'harness',
+      { action: 'launch', launch: { harness: 'claude', command: 'impostor' } },
+      new AbortController().signal,
+      { sourceId: 'child-tab', incarnation: 'child-two' },
+    );
+
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    expect(service.get(runId)?.callerRunId).toBeUndefined();
   });
 
   it('returns the existing terminal status on a repeated cancel and leaves the result unchanged', () => {

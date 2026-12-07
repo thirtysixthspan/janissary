@@ -161,7 +161,8 @@ export function createHarnessExecutor(service: RunService, callerOf: HarnessCall
     if (caller === undefined) return identityRefusal(request.action);
     switch (request.action) {
       case 'launch': {
-        return launchResult(service.launch(caller, request.launch));
+        const parent = service.callerRun(caller);
+        return launchResult(service.launch(caller, request.launch, parent === undefined ? {} : { callerRunId: parent.runId }));
       }
       case 'list': {
         return projection({ ...service.list(caller) });
