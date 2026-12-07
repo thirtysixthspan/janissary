@@ -89,7 +89,7 @@ function batchAnswer(questions: BatchQuestion[], answer: string): Record<string,
     return undefined;
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
-  const answers: Record<string, string | string[]> = {};
+  const answers = Object.create(null) as Record<string, string | string[]>;
   for (const [id, value] of Object.entries(parsed)) {
     if (typeof value === 'string' || (Array.isArray(value) && stringList(value))) answers[id] = value;
     else return undefined;

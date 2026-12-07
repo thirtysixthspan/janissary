@@ -484,6 +484,27 @@ describe('clarification answers', () => {
     expect(answers).toEqual([valid]);
   });
 
+  it('settles a batch whose id is a prototype key', async () => {
+    const now = clock();
+    const { service, record, answers, questionId } = await waiting(now, {
+      tab: 'child',
+      kind: 'batch',
+      questions: [{ id: '__proto__', kind: 'ask', question: 'Value?' }],
+    });
+
+    expect(service.answer(record.runId, caller, questionId, '{"__proto__":"value","extra":"no"}'))
+      .toMatchObject({ refusal: { error: 'invalid_state' } });
+    expect(record.pendingClarification?.questionId).toBe(questionId);
+
+    expect(service.answer(record.runId, caller, questionId, '{"__proto__":"value"}')).toHaveProperty('record');
+    expect(record.pendingClarification).toBeUndefined();
+    expect(answers).toHaveLength(1);
+    const settled = answers[0];
+    if (typeof settled === 'string' || Array.isArray(settled)) throw new Error('Expected a batch answer object.');
+    expect(Object.hasOwn(settled, '__proto__')).toBe(true);
+    expect(settled['__proto__']).toBe('value');
+  });
+
   it('releases the waiting child when the run settles', async () => {
     const now = clock();
     const { record, answers } = await waiting(now);
