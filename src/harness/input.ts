@@ -12,7 +12,7 @@
 const PASTE_FRAME_NAMES = new Set(['codex']);
 const PASTE_START = '\u{1B}[200~';
 const PASTE_END = '\u{1B}[201~';
-const ENTER_DELAY_MS = 50;
+export const ENTER_DELAY_MS = 50;
 
 export type HarnessPty = { input: (id: string, data: string) => void };
 

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep a written prompt in flight until a capture taken after its submit shows the composer empty again.
-
-Existing Issue: The in-flight guard clears on any capture whose timestamp is at or after the write that shows an empty composer, but the screen reader can produce such a capture in the milliseconds before the harness echoes the written text, when the buffer still holds the pre-write empty composer, so the next queued prompt is taken in the same tick and typed into the same composer. Severity: 4/10
-
-Existing Risk: 5/10 - Two prompts written back to back reach the child as one merged instruction followed by two submits, so the child acts on garbled text and the caller has acknowledgements for both.
-
-Proposal Risk: 1/10 - Requiring a settled capture taken after the submit delay closes the stale window, at the cost of waiting for the screen to go quiet between prompts.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "keep a delivery write in flight until a post-submit capture shows an empty composer". In src/harness/delegation/delivery.ts, writeLanded accepts capture.capturedAt >= delivery.writtenAt, but the write is only half done at that instant: typeIntoHarness in src/harness/input.ts sends the text now and Enter after its private ENTER_DELAY_MS. Export that delay from src/harness/input.ts, or have typeIntoHarness return the submit instant, and require the landing capture to be at least that much newer than writtenAt and preferably marked settled, so a capture that predates the harness echo can never clear inFlight. In src/harness/delegation/delivery.test.ts, replace the fixed now() of 1000 with an advancing clock and add a case where an empty capture timestamped inside the pre-echo window leaves inFlight and the queue untouched, plus a case proving the next prompt is not written until a later empty capture arrives.
-
-
 * Pin the OpenCode ordering that keeps the first delegated prompt behind the model and variant selection.
 
 Existing Issue: The first prompt now starts only from the chain that follows selectSession, but no test tells that apart from starting at the started edge: the OpenCode launch case named for applying the model before the first prompt checks only the applied pair and the run status, and its fake terminal would silently swallow a write. Severity: 3/10

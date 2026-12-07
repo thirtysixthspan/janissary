@@ -1,4 +1,4 @@
-import { typeIntoHarness, type HarnessPty } from '../input.js';
+import { ENTER_DELAY_MS, typeIntoHarness, type HarnessPty } from '../input.js';
 import type { ScreenCapture } from '../screen.js';
 import type { DeliveryGateDecision, RunDelivery, RunRecord } from './run-record.js';
 
@@ -135,13 +135,16 @@ export class Delivery {
     if (delivery.inFlight || delivery.prompts.length > 0) this.kick();
   }
 
-  // A write landed when a capture newer than the write shows the composer empty again. An older
-  // capture cannot prove the submitted text left, so it never clears the in-flight write.
+  // A write landed only when a settled capture taken after the submit shows the composer empty
+  // again. The text and the Enter are written separately, so a capture taken before the submit can
+  // still hold the pre-write composer, and an unsettled capture can be a frame from before the echo.
+  // Neither may clear the in-flight write.
   private writeLanded(terminal: DeliveryTerminal | undefined, delivery: RunDelivery): boolean {
     const capture = terminal?.capture;
     return capture !== undefined
       && delivery.writtenAt !== undefined
-      && capture.capturedAt >= delivery.writtenAt
+      && capture.capturedAt >= delivery.writtenAt + ENTER_DELAY_MS
+      && capture.settled === true
       && composerEmpty(capture);
   }
 }

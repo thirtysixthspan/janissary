@@ -21,8 +21,8 @@ const NOW = '2026-01-01T00:00:00.000Z';
 
 const CAPABILITIES: LaunchCapabilities = { isKnownModel: () => true, variantsFor: () => [] };
 
-function capture(text: string, capturedAt: number): ScreenCapture {
-  return { text, capturedAt };
+function capture(text: string, capturedAt: number, settled = false): ScreenCapture {
+  return settled ? { text, capturedAt, settled: true } : { text, capturedAt };
 }
 
 function runningRecord(prompts: string[] = []): RunRecord {
@@ -41,18 +41,28 @@ type Drain = {
   terminal: () => TerminalState | undefined;
   setTerminal: (value: TerminalState | undefined) => void;
   delivery: Delivery;
+  advance: (ms: number) => void;
 };
 
 // A real Delivery over a fake terminal: the gate reads the same mutable state a harness tab would
-// expose, and the shared writer records what would reach the PTY.
+// expose, the clock advances on demand so a capture's timestamp can be placed on either side of a
+// write, and the shared writer records what would reach the PTY.
 function drain(prompts: string[]): Drain {
   const record = runningRecord(prompts);
   const input = vi.fn();
+  let now = 1000;
   let terminal: TerminalState | undefined = {
     ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
   };
-  const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
-  return { record, input, terminal: () => terminal, setTerminal: (value) => { terminal = value; }, delivery };
+  const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => now });
+  return {
+    record,
+    input,
+    terminal: () => terminal,
+    setTerminal: (value) => { terminal = value; },
+    delivery,
+    advance: (ms) => { now += ms; },
+  };
 }
 
 async function tick(times = 1): Promise<void> {
@@ -102,6 +112,32 @@ describe('delivery loop', () => {
     expect(input).toHaveBeenLastCalledWith('pty-1', '\r');
   });
 
+  it('keeps a write in flight when a settled empty capture predates its submit', async () => {
+    const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
+    delivery.start();
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+
+    advance(10);
+    terminal()!.capture = capture('❯ ', 1010, true);
+    await tick();
+    expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
+    expect(record.delivery?.inFlight).toBe(true);
+    expect(record.delivery?.prompts).toEqual(['second']);
+  });
+
+  it('writes the next prompt only after a settled empty capture taken after the submit', async () => {
+    const { input, terminal, delivery, advance } = drain(['task', 'second']);
+    delivery.start();
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+
+    advance(50);
+    terminal()!.capture = capture('❯ ', 1050, true);
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'second');
+  });
+
   it('queues follow-ups sent during provisioning behind the first prompt and delivers them in order', async () => {
     const { record, input, terminal, delivery } = drain(['task']);
     enqueuePrompt(record, 'second');
@@ -115,7 +151,7 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
 
-    terminal()!.capture = capture('❯ ', 2000);
+    terminal()!.capture = capture('❯ ', 2000, true);
     terminal()!.busy = true;
     await tick();
     expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
@@ -124,7 +160,7 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'second');
 
-    terminal()!.capture = capture('❯ ', 3000);
+    terminal()!.capture = capture('❯ ', 3000, true);
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'third');
   });
@@ -213,7 +249,7 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
 
-    terminal()!.capture = capture('❯ ', 2000);
+    terminal()!.capture = capture('❯ ', 2000, true);
     await tick();
     enqueuePrompt(record, 'follow-up');
     terminal()!.needsInput = true;
@@ -232,7 +268,7 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
 
-    terminal()!.capture = capture('❯ ', 2000);
+    terminal()!.capture = capture('❯ ', 2000, true);
     terminal()!.busy = false;
     await tick();
     expect(record.status).toBe('running');
