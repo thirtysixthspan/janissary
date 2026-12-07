@@ -41,4 +41,89 @@ describe('WriteBoundary', () => {
     expect(ran).toEqual(['second']);
     expect(boundary.hold('pty-1', 'later')).toBe(false);
   });
+
+  it('starts a queued acquire only after the current lease releases', () => {
+    const order: string[] = [];
+    const boundary = new WriteBoundary(() => {});
+
+    boundary.acquire('pty-1', (first) => {
+      order.push('first:start');
+      boundary.acquire('pty-1', (second) => {
+        order.push('second');
+        second.release();
+      });
+      order.push('first:end');
+      first.release();
+    });
+
+    expect(order).toEqual(['first:start', 'first:end', 'second']);
+  });
+
+  it('replays held input in arrival order when the lease releases', () => {
+    const writes: string[] = [];
+    const boundary = new WriteBoundary((_id, data) => { writes.push(data); });
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { lease = held; });
+    expect(boundary.hold('pty-1', 'a')).toBe(true);
+    expect(boundary.hold('pty-1', 'b')).toBe(true);
+    expect(boundary.hold('pty-1', 'c')).toBe(true);
+    expect(writes).toEqual([]);
+
+    lease!.release();
+
+    expect(writes).toEqual(['a', 'b', 'c']);
+  });
+
+  it('invalidate drops held input and stales the lease so its submit is suppressed', () => {
+    const writes: string[] = [];
+    const boundary = new WriteBoundary((_id, data) => { writes.push(data); });
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { lease = held; });
+    boundary.hold('pty-1', 'typed');
+    boundary.invalidate('pty-1');
+
+    expect(boundary.owns(lease!)).toBe(false);
+
+    lease!.release();
+
+    expect(writes).toEqual([]);
+    expect(boundary.hold('pty-1', 'later')).toBe(false);
+  });
+
+  it('invalidate drops a write that was already waiting', () => {
+    const ran: string[] = [];
+    const boundary = new WriteBoundary(() => {});
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (first) => {
+      lease = first;
+      boundary.acquire('pty-1', () => { ran.push('stale'); });
+    });
+    boundary.invalidate('pty-1');
+    lease!.release();
+
+    expect(ran).toEqual([]);
+  });
+
+  it('releasing the same lease twice neither replays again nor restarts the queue', () => {
+    const writes: string[] = [];
+    const ran: string[] = [];
+    const boundary = new WriteBoundary((_id, data) => { writes.push(data); });
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (first) => { lease = first; });
+    boundary.hold('pty-1', 'typed');
+    boundary.acquire('pty-1', (next) => {
+      ran.push('second');
+      next.release();
+    });
+
+    lease!.release();
+    lease!.release();
+
+    expect(writes).toEqual(['typed']);
+    expect(ran).toEqual(['second']);
+  });
 });

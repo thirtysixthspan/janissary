@@ -5,6 +5,8 @@ import { makeTab } from './tab/index.js';
 import { messageBus } from './bus.js';
 import type { Managers } from './managers.js';
 import type { Tab } from './tab/types.js';
+import type { WriteLease } from './harness/write-boundary.js';
+import type { RemoteChannel } from './remote/channel/index.js';
 
 // Mock spawnPty so tests never spawn a real process (mirrors controller.test.ts).
 vi.mock('./pty.js');
@@ -18,6 +20,14 @@ function makeManagers(tabs: Tab[]): { managers: Managers } {
     },
   } as unknown as Managers;
   return { managers };
+}
+
+// Take a boundary lease for `id` and type through the manager while it is held.
+function holdTyping(manager: PseudoterminalManager, id: string, data = 'typed'): WriteLease {
+  let lease: WriteLease | undefined;
+  manager.boundary.acquire(id, (acquired) => { lease = acquired; });
+  manager.humanInput(id, data);
+  return lease!;
 }
 
 describe('PseudoterminalManager', () => {
@@ -352,5 +362,72 @@ describe('PseudoterminalManager', () => {
     capturedHandlers!.onExit(id, 0);
 
     expect(tab.log[0].terminal?.status).toBe('running');
+  });
+
+  it('humanInput writes straight through when no automated write holds the PTY', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+
+    manager.humanInput(id, 'hello');
+
+    expect(write).toHaveBeenCalledWith('hello');
+  });
+
+  it('humanInput holds typing while a lease is held and replays it on release', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    let lease: WriteLease | undefined;
+    manager.boundary.acquire(id, (acquired) => { lease = acquired; });
+
+    manager.humanInput(id, 'typed');
+    expect(write).not.toHaveBeenCalled();
+
+    lease!.release();
+    expect(write).toHaveBeenCalledWith('typed');
+  });
+
+  const invalidators: Array<[string, (manager: PseudoterminalManager, id: string) => void]> = [
+    ['kill', (manager, id) => { manager.kill(id); }],
+    ['closeTab', (manager) => { manager.closeTab('main'); }],
+    ['closeAll', (manager) => { manager.closeAll(); }],
+    ['handleExit', (_manager, id) => { capturedHandlers!.onExit(id, 0); }],
+  ];
+
+  it.each(invalidators)('%s invalidates the boundary so held typing is not replayed', (_name, invalidate) => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    const lease = holdTyping(manager, id);
+
+    invalidate(manager, id);
+
+    expect(manager.boundary.owns(lease)).toBe(false);
+
+    lease.release();
+
+    expect(write).not.toHaveBeenCalledWith('typed');
+    expect(manager.boundary.hold(id, 'after')).toBe(false);
+  });
+
+  it('registerRemotePty invalidates a replaced PTY so held typing never reaches the replacement', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    const lease = holdTyping(manager, id);
+    const channel = { attach: vi.fn(), send: vi.fn() };
+
+    manager.registerRemotePty(
+      'main', channel as unknown as RemoteChannel,
+      { program: 'claude', command: 'claude' }, id,
+    );
+
+    expect(manager.boundary.owns(lease)).toBe(false);
+
+    lease.release();
+
+    expect(channel.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'input', data: 'typed' }));
+    expect(manager.boundary.hold(id, 'after')).toBe(false);
   });
 });
