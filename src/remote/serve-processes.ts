@@ -14,8 +14,8 @@ import { spawnPipeProcess } from './serve-pipe-process.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
-import type { BrowserHandle, Entry, McpResultFrame, ProcessResources, SpawnFrame } from './serve-processes-types.js';
-import { disposeProcessResources } from './serve-processes-dispose.js';
+import type { Entry, McpResultFrame, ProcessDelegation, ProcessResources, RemoteSpawnOptions, SpawnFrame } from './serve-processes-types.js';
+import { browserHandle, disposeProcessResources } from './serve-processes-dispose.js';
 import { releaseSqlStore } from './serve-sql.js';
 import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
 import { restoreAdoptedScope } from './serve-adopt.js';
@@ -28,6 +28,7 @@ export class RemoteProcesses {
   private mcp?: FarSideMcp;
   private disconnectedAt?: number;
   private pending = new PendingSpawns();
+  private delegation?: ProcessDelegation;
   private unsubscribeStoreReady: () => void;
 
   constructor(
@@ -39,7 +40,12 @@ export class RemoteProcesses {
     this.unsubscribeStoreReady = reportFarStoreReady(() => this.states(), send);
   }
 
-  spawn(frame: SpawnFrame): Promise<void> | undefined {
+  // The run host is built beside this table (see `serve-provision.ts`) and attached before any
+  // harness spawns, so the far-side MCP endpoint it constructs already carries the delegation
+  // executors. A table with no run host keeps the plain relaying endpoint.
+  attachDelegation(delegation: ProcessDelegation): void { this.delegation = delegation; }
+
+  spawn(frame: SpawnFrame, options: RemoteSpawnOptions = {}): Promise<void> | undefined {
     frame = normalizeSpawnFrame(frame);
     if (this.entries.has(frame.id) || this.pending.has(frame.id)) return restoreAdoptedScope(this.mcp, frame);
     if (frame.mode === 'pipe') {
@@ -51,20 +57,20 @@ export class RemoteProcesses {
       return;
     }
     if (frame.mcp !== true) {
-      this.entries.set(frame.id, { ...this.spawnPty(frame), frame });
+      this.entries.set(frame.id, { ...this.spawnPty(frame, undefined, options), frame });
       return;
     }
-    const endpoint = this.mcp ??= new FarSideMcp(this.send, frame.id, this.disconnectedAt, this.tokens);
+    const endpoint = this.mcp ??= new FarSideMcp(this.send, frame.id, this.disconnectedAt, this.tokens, this.delegation);
     this.pending.begin(frame.id);
-    return this.spawnWithMcp(frame, endpoint);
+    return this.spawnWithMcp(frame, endpoint, options);
   }
 
   // A kill or `killAll` that arrived while the bind was awaited cancels the spawn, which rejects so
   // the caller answers it as that process's exit; a disposed or replaced endpoint does the same.
-  private async spawnWithMcp(frame: SpawnFrame, endpoint: FarSideMcp): Promise<void> {
+  private async spawnWithMcp(frame: SpawnFrame, endpoint: FarSideMcp, options: RemoteSpawnOptions): Promise<void> {
     let mcp: McpLaunch;
     try {
-      mcp = await endpoint.launch(frame.id, frame.memory === true, ...(frame.mcpScope === undefined ? [] : [frame.mcpScope]));
+      mcp = await endpoint.launch(frame.id, frame.memory === true, frame.mcpScope, options.memoryId);
     } catch (error) {
       this.pending.end(frame.id);
       throw error;
@@ -73,7 +79,7 @@ export class RemoteProcesses {
     if (held === undefined || this.mcp !== endpoint) endpoint.revoke(frame.id);
     if (held === undefined || this.mcp !== endpoint) throw new Error(`Spawn ${frame.id} was cancelled before it started.`);
     const store = mcp.memory;
-    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp), frame, ...(store !== undefined && { store }) });
+    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp, options), frame, ...(store !== undefined && { store }) });
     if (store !== undefined) this.send({ type: 'store-ready', id: frame.id, store });
     if (held.size !== undefined) this.resize(frame.id, held.size.cols, held.size.rows);
     for (const data of held.input) this.input(frame.id, data);
@@ -139,6 +145,7 @@ export class RemoteProcesses {
   }
 
   killAll(): void {
+    this.delegation?.dispose();
     this.pending.cancelAll();
     for (const entry of this.entries.values()) {
       entry.kill();
@@ -152,9 +159,11 @@ export class RemoteProcesses {
     this.unsubscribeStoreReady();
   }
 
-  private spawnPty(frame: SpawnFrame, mcp?: McpLaunch): ProcessResources {
+  private spawnPty(frame: SpawnFrame, mcp?: McpLaunch, options: RemoteSpawnOptions = {}): ProcessResources {
     const shell = frame.shell;
-    const cwd = shell === undefined ? this.workspaceDir : processShellCwd(this.workspaceDir, frame.cwd);
+    const workspaceDir = options.workspaceDir ?? this.workspaceDir;
+    const label = options.label ?? this.label;
+    const cwd = shell === undefined ? workspaceDir : processShellCwd(this.workspaceDir, frame.cwd);
     // The remote builds its own copy of the harness environment, browser and MCP endpoint included:
     // both name ports and mints tokens on this host, so neither could have been computed on the other
     // side and shipped over. `spawn` awaits the endpoint bind first, so the URL placed here is one
@@ -164,21 +173,14 @@ export class RemoteProcesses {
     const spawnEnv = frame.harness === undefined
       ? { env: undefined, handle: undefined }
       : harnessSpawnEnv({
-        name: frame.harness, cwd: this.workspaceDir, label: this.label, browser: frame.browser ?? false,
+        name: frame.harness, cwd: workspaceDir, label, browser: frame.browser ?? false,
         mcp,
         // The message travels with the frame: only this host saw the browser's own output, and the
         // tab that needs it is on the other side of the ssh transport.
         onBrowserGone: (message) => this.send({ type: 'browser-exited', id: frame.id, message }),
         onBrowserStarted: () => this.send({ type: 'browser-started', id: frame.id }),
       });
-    let browserHandle = spawnEnv.handle;
-    const browser: BrowserHandle = browserHandle === undefined ? undefined : {
-      close: () => {
-        const handle = browserHandle;
-        browserHandle = undefined;
-        handle?.close();
-      },
-    };
+    const browser = browserHandle(spawnEnv.handle);
     // A throw here leaves before `spawn` records the entry, so neither `kill` nor `finish` will ever
     // reach the browser recorded a line above. Give it back here or nothing will.
     let session;
@@ -211,7 +213,7 @@ export class RemoteProcesses {
         },
         frame.cols,
         frame.rows,
-        { workspaceDir: this.workspaceDir, offline: frame.offline, tokens: this.tokens },
+        { workspaceDir, offline: frame.offline, tokens: this.tokens },
         extraEnv,
         frame.harness === undefined ? launch : { ...launch, harness: true },
       );
@@ -240,6 +242,7 @@ export class RemoteProcesses {
     this.mcp?.revoke(id);
     cancelSqlArtifacts(id);
     if (entry !== undefined) disposeProcessResources(entry);
+    this.delegation?.processFinished(id);
     this.send({ type: 'exit', id, exitCode });
   }
 }

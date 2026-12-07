@@ -1,0 +1,158 @@
+import { supportsHarnessAutoApprove } from '../harness/auto-approve.js';
+import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
+import type { NormalizedLaunch } from '../harness/delegation/admission.js';
+import { Delivery } from '../harness/delegation/delivery.js';
+import { EventDelivery } from '../harness/delegation/events.js';
+import { CHILD_EXITED_REASON } from '../harness/delegation/local-launch.js';
+import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
+import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
+import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/run-settlement.js';
+import type { RunService } from '../harness/delegation/run-service.js';
+import { HARNESS_COMMANDS, buildHarnessCommand } from '../harness/index.js';
+import type { ServerFrame } from './protocol-frames.js';
+import { callerTerminalDeps, remotePty, remoteTerminal } from './serve-delegation-terminal.js';
+import type { RemoteProcesses } from './serve-processes.js';
+import type { SpawnFrame } from './serve-processes-types.js';
+import type { RemoteRunClones } from './serve-run-clones.js';
+
+export type RunCloneLeaseOwner = Pick<RemoteRunClones, 'create' | 'release'>;
+
+export type RemoteRunLaunchOptions = Readonly<{
+  processes: RemoteProcesses;
+  runClones: RunCloneLeaseOwner;
+  send: (frame: ServerFrame) => void;
+  now?: () => string;
+}>;
+
+// The far host's launch orchestration: it leases a run clone, starts the delegated child in it
+// through the same process table the caller's PTY lives in, and ties the child's exit and the
+// clone's release together. The run service, records, and question routing are the host-independent
+// ones; only the terminal and workspace adapters differ from the local launch.
+export class RemoteRunLaunch {
+  private readonly directories = new Map<string, string>();
+  private readonly leases = new Map<string, string>();
+  private readonly released = new Set<string>();
+  private readonly announced = new Set<string>();
+  private disposed = false;
+
+  constructor(private readonly service: RunService, private readonly options: RemoteRunLaunchOptions) {}
+
+  start(record: RunRecord, launch: NormalizedLaunch): void {
+    new EventDelivery(record, {
+      ...callerTerminalDeps(this.options.processes, record.caller),
+      writes: this.service.callerWrites,
+    }).start();
+    if (record.terminalStatus !== undefined) return;
+    void this.service.provision(record, {
+      requestWorkspace: (record) => this.requestWorkspace(record),
+      spawnChild: (record) => this.spawnChild(record, launch),
+    });
+  }
+
+  // One lifecycle edge per child process, for the projected tab on the caller's side. The run's
+  // authoritative state never travels with them.
+  processFinished(id: string): void {
+    if (this.disposed) return;
+    const caller: RunCaller = { label: id, incarnation: id };
+    const childRun = this.service.clarificationTarget(caller);
+    if (childRun !== undefined && childRun.terminalStatus === undefined) {
+      settleRun(childRun, { status: 'failed', reason: CHILD_EXITED_REASON, now: this.now() });
+    }
+    void this.releaseLease(id);
+    this.service.discardCallerSession(caller);
+  }
+
+  dispose(): void { this.disposed = true; }
+
+  // The run's own workspace request over a RemoteRunClones label. Cancelling or releasing an
+  // unfinished reservation drops it without any directory removal; a ready one is released only
+  // after its child stops (see `releaseLease`).
+  private requestWorkspace(record: RunRecord): WorkspaceRequest {
+    const label = record.runId;
+    const ready = (async () => {
+      const result = await this.options.runClones.create(label);
+      if (result.dir === undefined) throw new Error(result.error ?? 'The run clone is unavailable.');
+      this.directories.set(record.runId, result.dir);
+    })();
+    return {
+      ready,
+      cancel: () => { void this.options.runClones.release(label); },
+      release: async () => { await this.options.runClones.release(label); },
+    };
+  }
+
+  private async spawnChild(record: RunRecord, launch: NormalizedLaunch): Promise<void> {
+    const directory = this.directories.get(record.runId);
+    if (directory === undefined) throw new Error('The run clone is not ready.');
+    const processId = record.runId;
+    const label = `${launch.harness}-${record.runId}`;
+    const frame: SpawnFrame = {
+      type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
+      command: buildHarnessCommand(launch.harness, launch.model, launch.effort, true),
+      mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
+      autoApprove: supportsHarnessAutoApprove(launch.harness),
+      autoResume: supportsHarnessAutoResume(launch.harness),
+      mcp: true, memory: true, agentName: label,
+    };
+    if (!attachRunChild(record, { label, processId, incarnation: processId }, this.now())) return;
+    this.leases.set(processId, record.runId);
+    record.stopChild = () => { this.options.processes.kill(processId); };
+    this.watchSettlement(record, processId);
+    try {
+      await this.options.processes.spawn(frame, {
+        workspaceDir: directory,
+        label,
+        ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+      });
+    } catch (error) {
+      await this.releaseLease(processId);
+      throw error;
+    }
+    if (record.terminalStatus !== undefined) {
+      this.options.processes.kill(processId);
+      await this.releaseLease(processId);
+      return;
+    }
+    transitionRun(record, { status: 'running', now: this.now() });
+    this.announce(record, processId, launch.harness, label);
+    new Delivery(record, {
+      pty: remotePty(this.options.processes),
+      terminal: () => {
+        const id = record.childProcessId;
+        return id === undefined ? undefined : remoteTerminal(this.options.processes, id);
+      },
+    }).start();
+  }
+
+  private announce(record: RunRecord, processId: string, harness: string, title: string): void {
+    this.announced.add(processId);
+    this.options.send({
+      type: 'child-created', id: processId, runId: record.runId, title, harness, caller: record.caller.label,
+    });
+    this.options.send({ type: 'child-state', id: processId, runId: record.runId, state: 'started' });
+  }
+
+  private watchSettlement(record: RunRecord, processId: string): void {
+    record.settlementWaiters.add(() => {
+      const status = record.terminalStatus;
+      if (status === undefined || !this.announced.has(processId)) return;
+      this.options.send({ type: 'child-closed', id: processId, runId: record.runId, status });
+    });
+  }
+
+  private async releaseLease(id: string): Promise<void> {
+    const label = this.leases.get(id);
+    if (label === undefined || this.released.has(label)) return;
+    this.released.add(label);
+    this.leases.delete(id);
+    try {
+      await this.options.runClones.release(label);
+    } catch {
+      // The run is already settled; a failed release cannot change its outcome.
+    }
+  }
+
+  private now(): string {
+    return this.options.now?.() ?? new Date().toISOString();
+  }
+}

@@ -1,5 +1,5 @@
 import type * as Crypto from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import type * as Http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -24,6 +24,7 @@ import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { RemoteProcesses } from './serve-processes.js';
+import { RemoteDelegation } from './serve-delegation.js';
 
 // The far side's endpoint is exercised through the executor the real handler factory is handed.
 // Only the HTTP listener and the PTY are faked: guard, token minting, the relay and the pending map
@@ -1165,5 +1166,155 @@ describe('delegated child projection frames', () => {
     expect(Object.keys(wire)).not.toContain('progress');
     expect(Object.keys(wire)).not.toContain('question');
     expect(Object.keys(wire)).not.toContain('answer');
+  });
+});
+
+// The far host runs the same run service as the local server: `harness` is dispatched here, the
+// child launches in a leased clone through the same process table, and status, result, progress,
+// completion and caller-targeted questions never leave this host.
+describe('delegation on the far host', () => {
+  const CALLER = { sourceId: 'r1', incarnation: 'r1' };
+  const CHILD = { sourceId: 'run-1', incarnation: 'run-1' };
+  const signal = (): AbortSignal => new AbortController().signal;
+  const roots: string[] = [];
+
+  afterEach(() => {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+    roots.length = 0;
+  });
+
+  function fixture(): {
+    processes: RemoteProcesses;
+    clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
+    delegation: RemoteDelegation;
+    root: string;
+  } {
+    const tracked = new Set<string>();
+    const root = mkdtempSync(path.join(tmpdir(), 'serve-mcp-delegation-'));
+    roots.push(root);
+    const clones = {
+      tracked,
+      create: vi.fn(async (label: string) => {
+        const dir = path.join(root, label);
+        mkdirSync(dir, { recursive: true });
+        tracked.add(label);
+        return { dir };
+      }),
+      release: vi.fn(async (label: string) => { tracked.delete(label); return {}; }),
+    };
+    let next = 0;
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
+    const delegation = new RemoteDelegation({
+      processes, runClones: clones, send,
+      newRunId: () => `run-${++next}`,
+      now: () => '2026-12-07T00:00:00.000Z',
+    });
+    processes.attachDelegation(delegation);
+    return { processes, clones, delegation, root };
+  }
+
+  async function spawnCaller(processes: RemoteProcesses): Promise<void> {
+    await processes.spawn({
+      type: 'spawn', id: 'r1', program: 'opencode', command: 'opencode', mode: 'pty',
+      harness: 'opencode', cols: 80, rows: 24, mcp: true,
+    });
+  }
+
+  function farSideExecutor(): ToolExecutor {
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected the far-side executor');
+    return executor;
+  }
+
+  async function launched(f: ReturnType<typeof fixture>): Promise<void> {
+    await spawnCaller(f.processes);
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', context: 'red' } }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('launches a child here in a fresh run clone with this host\'s memory id', async () => {
+    const f = fixture();
+    await launched(f);
+
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    expect(childSpawn?.[2]).toBe(path.join(f.root, 'run-1'));
+    const env = childSpawn?.[7] as Record<string, string>;
+    expect(env.JANISSARY_TAB).toBe('claude-run-1');
+    expect(env.JANISSARY_MEMORY).toMatch(UUID);
+    expect(f.processes.storeFor('run-1')).toBe(env.JANISSARY_MEMORY);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
+    }));
+    f.processes.killAll();
+  });
+
+  it('lets a delegated child launch its own child through the same service', async () => {
+    const f = fixture();
+    await launched(f);
+
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'codex', command: 'nested' } }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.create).toHaveBeenCalledWith('run-2');
+    expect(vi.mocked(spawnPty).mock.calls.some(([program]) => program === 'codex')).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('answers status and result from the far-side record', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    await execute('harness', { action: 'complete', runId: 'run-1', answer: 'all done' }, signal(), CHILD);
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({
+      runId: 'run-1', status: 'completed', answer: 'all done', runLink: 'harness://runs/run-1',
+    });
+    f.processes.killAll();
+  });
+
+  it('keeps progress and result state here through a lost link', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    f.processes.linkChanged(performance.now());
+
+    await execute('harness', { action: 'progress', runId: 'run-1', message: 'halfway' }, signal(), CHILD);
+    await execute('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+
+    expect(JSON.parse(result.text)).toMatchObject({ status: 'completed', answer: 'done' });
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('answers a caller-targeted question here and leaves an ordinary question on the relay', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const writes = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+
+    const pending = execute('question', { tab: 'claude-run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+    const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
+    const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
+    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+
+    const answered = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
+    expect(answered.isError).toBe(false);
+    await expect(pending).resolves.toEqual({ text: '3000', isError: false });
+
+    const ordinary = execute('question', ARGS, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = relayedCall();
+    f.processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'yes', isError: false });
+    await expect(ordinary).resolves.toEqual({ text: 'yes', isError: false });
+    f.processes.killAll();
   });
 });

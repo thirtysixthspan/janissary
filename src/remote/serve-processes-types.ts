@@ -1,5 +1,7 @@
 import type { HarnessDetection } from './serve-processes-detect.js';
 import type { ClientFrame } from './protocol-frames.js';
+import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
+import type { ToolExecutor } from '../mcp/tools.js';
 
 // The remote server's process table. Every remote harness tab, every remote tab's persistent
 // shell, every PTY takeover, and every inline terminal card is one entry here — there is no second
@@ -30,3 +32,28 @@ export type Entry = ProcessResources & { frame: SpawnFrame; store?: string };
 export type BrowserHandle = { close: () => void } | undefined;
 
 export type McpResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
+
+// What the far-side MCP endpoint needs from the run host: the `harness` tool, the
+// caller-targeted question handler, the run-resource read, and the never-reused incarnation a
+// process-scoped bearer resolves to on this host.
+export type FarSideDelegation = Readonly<{
+  harness: ToolExecutor;
+  callerQuestion: ToolExecutor;
+  readRun: RunResourceReader;
+  incarnationOf: IncarnationResolver;
+}>;
+
+// The run host's own edges into the process table beside the endpoint wiring: a process that
+// finished, and the whole table going away.
+export type ProcessDelegation = FarSideDelegation & Readonly<{
+  processFinished: (id: string) => void;
+  dispose: () => void;
+}>;
+
+// Extra decisions for a process the far side starts itself, as a delegated child: the clone
+// directory it runs in, the harness label it identifies as, and the memory store it uses.
+export type RemoteSpawnOptions = Readonly<{
+  workspaceDir?: string;
+  label?: string;
+  memoryId?: string;
+}>;

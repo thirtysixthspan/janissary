@@ -17,6 +17,7 @@ import { RemoteFileNavigators } from './serve-file-navigator.js';
 import { githubTokenNotice, workspaceReadyNotice } from './serve-notice.js';
 import type { DetachedPeer } from './serve-detach.js';
 import { RemoteRunClones } from './serve-run-clones.js';
+import { RemoteDelegation } from './serve-delegation.js';
 
 // `RemoteServer.provision`, split out the way `serve-detach-query.ts` was, to keep `serve.ts` under
 // the size limit: everything a `provision` frame sets in motion, from the label check through the
@@ -99,9 +100,11 @@ export async function provisionRemoteWorkspace(
   // Built only after main readiness, from the already-merged tokens and the main label, so no
   // service is published for a failed or stopped main provisioning.
   const runClones = new RemoteRunClones(workspaces, tokens, label);
+  const processes = new RemoteProcesses(emit, result.dir, label, tokens);
+  processes.attachDelegation(new RemoteDelegation({ processes, runClones, send: emit }));
   context.provisioned({
     dir: result.dir,
-    processes: new RemoteProcesses(emit, result.dir, label, tokens),
+    processes,
     files: new RemoteFileNavigators(emit, result.dir, new LocalFileSystemPort(), tokens),
     acp: new RemoteAcp(emit, result.dir, tokens, (selector) => runClones.lookup(selector)),
     runClones,

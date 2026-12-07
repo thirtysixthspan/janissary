@@ -1088,6 +1088,16 @@ provisions and releases a run clone for each remote subagent run. An `acp-open` 
 may name that ready clone with a `workspace` selector, selecting it by its label for spawn, confinement
 and task resolution.
 
+#### Delegated runs on the far side
+
+An attached remote harness can delegate with the same `harness` tool as a local one, and a delegated child can itself delegate. The run belongs to the host that runs the caller's terminal: its record, prompt queue, progress, pending questions, and result are kept there, and the caller's tab on the near side is a projection of it. The near side never holds a second authoritative copy.
+
+Each delegated child is started in its own leased run clone on the remote host. The lease is released only after the child has stopped, so a clone is never removed under a live child; a lease that never became ready is cancelled when the run is cancelled or the session ends. The child's memory store is the remote project's: the far host mints a fresh store id at launch unless the caller supplied one, and the child's memory calls are answered there rather than relayed.
+
+Ownership follows the process that owns the terminal, never a label alone. The process that launched a run may read it, send to it, answer it, and cancel it; the child process may report progress and complete it. When a process ends, the runs it owns are cancelled with their descendants and discarded, and a child that exits before completing settles its run as failed.
+
+A question addressed to the caller is answered on the remote host: its prompt is written into the caller's own terminal and the caller answers it through the `harness` tool, with no question panel. An ordinary question still travels back to the near side and opens the usual panel. Child creation, lifecycle edges, and the terminal status travel over the existing channel so the near side can project the child tab, but progress text, question text, and the final answer never do.
+
 ### Out of scope
 
 - Non-workspaced remote launches — `on <address>` always implies a workspace clone.

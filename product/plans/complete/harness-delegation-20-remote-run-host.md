@@ -53,6 +53,13 @@ None found. This subplan extends new modules and changes no existing remote beha
 4. Keep the memory decision on the far host using its existing launch environment.
 5. Extend `src/remote/serve-mcp.test.ts` and `src/remote/serve-processes.test.ts` with the cases below.
 
+Scope additions found while implementing:
+
+- `src/remote/serve-mcp.ts` is where `FarSideMcp` builds the far-side handler, so it must receive the run host's `harness` and caller-question executors, its incarnation resolver, and its run-resource reader and pass them to `createFarSideExecutor` and `createHandler`.
+- `src/remote/serve-processes-types.ts` holds the process table's types; the run host's wiring contract and the extra spawn options (workspace directory, harness label, memory id) live there so `serve-processes.ts` and the new delegation module share types without a runtime import cycle.
+- `src/remote/serve-delegation-launch.ts` and `src/remote/serve-delegation-terminal.ts` hold the launch/lease orchestration and the terminal adapters. They are split from `src/remote/serve-delegation.ts` to keep every new module under the 200-line limit, since together the wiring, delivery, question routing and teardown exceed one focused file.
+- `src/remote/serve-processes-dispose.ts` takes the close-once browser handle that `serve-processes.ts` used to inline, because the delegation wiring pushed the process table over its 200-line limit and browser lifecycle already belongs with that module's disposal.
+
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
 ## Tests

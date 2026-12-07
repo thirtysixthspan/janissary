@@ -13,6 +13,7 @@ import { makeToken } from '../security.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { createFarSideExecutor } from './serve-mcp-executor.js';
+import type { FarSideDelegation } from './serve-processes-types.js';
 
 const GRACE_MS = 60_000;
 const NOT_CONNECTED = 'Janissary is not connected.';
@@ -59,10 +60,15 @@ export class FarSideMcp {
     private readonly id: string,
     disconnectedAt?: number,
     tokens: ProjectTokens = {},
+    delegation?: FarSideDelegation,
   ) {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
-    this.handler = createHandler(createFarSideExecutor(this.relay, tokens));
+    this.handler = createHandler(
+      createFarSideExecutor(this.relay, tokens, delegation?.harness, delegation?.callerQuestion),
+      delegation?.incarnationOf,
+      delegation?.readRun,
+    );
     this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;
@@ -79,7 +85,7 @@ export class FarSideMcp {
     this.linkChanged(disconnectedAt);
   }
 
-  async launch(id: string = this.id, memory = false, supplied?: string): Promise<McpLaunch> {
+  async launch(id: string = this.id, memory = false, supplied?: string, memoryId?: string): Promise<McpLaunch> {
     try {
       await this.ready;
     } catch (error: unknown) {
@@ -89,7 +95,7 @@ export class FarSideMcp {
     const scope = supplied ?? makeToken();
     this.scoped.set(id, { token: scope, sourceId: id });
     const launch = { url: mcpUrl(this.port), token: this.token, scope };
-    return memory ? { ...launch, memory: randomUUID() } : launch;
+    return memory ? { ...launch, memory: memoryId ?? randomUUID() } : launch;
   }
 
   restoreScope(id: string, scope?: string): void {
