@@ -5,6 +5,7 @@ import { tabIncarnation } from '../../tab/runtime.js';
 import { typeIntoHarness } from '../input.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 import type { RunService } from './run-service.js';
+import { setRunClarification } from './run-settlement.js';
 
 export const CALLER_QUESTION_NO_RUN = 'audience caller needs a delegated child tab.';
 export const CALLER_QUESTION_ENDED = 'The delegated run has ended.';
@@ -16,6 +17,12 @@ export type CallerQuestionOutcome =
 
 let clarificationSeq = 0;
 
+type Clock = () => string;
+
+function systemClock(): string {
+  return new Date().toISOString();
+}
+
 // Hold the child's pending question on its run and return the server-generated question ID. A
 // second caller-routed question waits for the first to settle, matching the panel's per-tab queue.
 export async function beginClarification(
@@ -23,6 +30,7 @@ export async function beginClarification(
   request: QuestionArgs,
   resolve: (answer: QuestionAnswer) => void,
   signal: AbortSignal,
+  now: Clock = systemClock,
 ): Promise<string | undefined> {
   while (record.pendingClarification !== undefined && record.terminalStatus === undefined && !signal.aborted) {
     await new Promise<void>((wake) => {
@@ -41,13 +49,14 @@ export async function beginClarification(
     return undefined;
   }
   const questionId = `question-${++clarificationSeq}`;
-  record.pendingClarification = {
+  const held = setRunClarification(record, {
     questionId,
     question: request.kind === 'batch'
       ? request.questions.map((item) => item.question).join(' / ')
       : request.question,
     arguments: request,
-  };
+  }, now());
+  if (!held) return undefined;
   record.clarificationResolve = resolve;
   return questionId;
 }
@@ -58,9 +67,10 @@ export function endClarification(
   record: RunRecord,
   questionId: string,
   answer: QuestionAnswer = QUESTION_CANCELLED,
+  now: Clock = systemClock,
 ): void {
   if (record.pendingClarification?.questionId !== questionId) return;
-  delete record.pendingClarification;
+  setRunClarification(record, undefined, now());
   const resolve = record.clarificationResolve;
   delete record.clarificationResolve;
   const waiters = record.clarificationWaiters;

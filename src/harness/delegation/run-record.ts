@@ -63,7 +63,8 @@ export type RunRecord = {
   workspaceRequest?: RunWorkspaceRequest;
   stopChild?: () => void | Promise<void>;
   // The waiting child's resolver and the queue of later questions stay host-local like the other
-  // runtime handles; only the clarification's ID, text, and arguments are ever projected.
+  // runtime handles; the clarification's arguments stay here for answer validation, and only its
+  // ID and text are ever projected.
   clarificationResolve?: (answer: QuestionAnswer) => void;
   clarificationWaiters?: Set<() => void>;
 };

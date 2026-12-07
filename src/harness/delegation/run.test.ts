@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
+import { QUESTION_CANCELLED } from '../../questions.js';
 import { HARNESS_NAMES } from '../index.js';
 import {
   admitLaunch,
@@ -9,6 +10,7 @@ import {
   type LaunchRequest,
   type NormalizedLaunch,
 } from './admission.js';
+import { beginClarification, endClarification } from './caller-question.js';
 import { LocalLaunch } from './local-launch.js';
 import {
   REFUSAL_CODES,
@@ -267,9 +269,78 @@ describe('run records and settlement', () => {
     const now = clock();
     const registry = new RunRegistry();
     const record = registry.publish({ runId: 'run-1', caller, now: now() });
-    setRunClarification(record, { questionId: 'q-1', question: 'Which file?' }, now());
-    expect(record.pendingClarification).toEqual({ questionId: 'q-1', question: 'Which file?' });
-    settleRun(record, { status: 'cancelled', reason: 'Caller cancelled.', now: now() });
+    const request = { tab: 'child', kind: 'ask' as const, question: 'Which file?' };
+    const heldAt = now();
+    const pending = { questionId: 'q-1', question: 'Which file?', arguments: request };
+    setRunClarification(record, pending, heldAt);
+    expect(record.pendingClarification).toEqual(pending);
+    expect(record.updatedAt).toBe(heldAt);
+    const settledAt = now();
+    settleRun(record, { status: 'cancelled', reason: 'Caller cancelled.', now: settledAt });
+    expect(record.pendingClarification).toBeUndefined();
+    expect(record.updatedAt).toBe(settledAt);
+    expect(
+      setRunClarification(record, { questionId: 'q-2', question: 'Again?', arguments: request }, now()),
+    ).toBe(false);
+    expect(record.pendingClarification).toBeUndefined();
+  });
+
+  it('holds and clears a caller question through the settlement helper', async () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    const publishedAt = record.updatedAt;
+    const request = { tab: 'child', kind: 'ask' as const, question: 'Which file?' };
+    const answers: string[] = [];
+    const questionId = await beginClarification(
+      record,
+      request,
+      (answer) => { answers.push(answer); },
+      new AbortController().signal,
+      now,
+    );
+    expect(questionId).toBeDefined();
+    expect(record.pendingClarification)
+      .toEqual({ questionId, question: 'Which file?', arguments: request });
+    expect(record.updatedAt).not.toBe(publishedAt);
+    const heldAt = record.updatedAt;
+    endClarification(record, questionId!, 'the answer', now);
+    expect(record.pendingClarification).toBeUndefined();
+    expect(record.updatedAt).not.toBe(heldAt);
+    expect(answers).toEqual(['the answer']);
+  });
+
+  it('queues a second caller question until the first clears', async () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    const signal = new AbortController().signal;
+    const ask = (question: string): Promise<string | undefined> =>
+      beginClarification(record, { tab: 'child', kind: 'ask', question }, () => {}, signal, now);
+    const first = await ask('First?');
+    const second = ask('Second?');
+    expect(record.pendingClarification?.questionId).toBe(first);
+    endClarification(record, first!, QUESTION_CANCELLED, now);
+    const secondId = await second;
+    expect(secondId).toBeDefined();
+    expect(record.pendingClarification?.questionId).toBe(secondId);
+    endClarification(record, secondId!, QUESTION_CANCELLED, now);
+    expect(record.pendingClarification).toBeUndefined();
+  });
+
+  it('refuses to hold a caller question on a settled run', async () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: now() });
+    settleRun(record, { status: 'cancelled', now: now() });
+    const questionId = await beginClarification(
+      record,
+      { tab: 'child', kind: 'ask', question: 'Too late?' },
+      () => {},
+      new AbortController().signal,
+      now,
+    );
+    expect(questionId).toBeUndefined();
     expect(record.pendingClarification).toBeUndefined();
   });
 
@@ -1025,7 +1096,11 @@ describe('run deadlines and result waits', () => {
     const { record } = launched(5000);
     const deadlineAt = record.deadlineAt;
     transitionRun(record, { status: 'waiting_for_input', now: new Date().toISOString() });
-    setRunClarification(record, { questionId: 'q-1', question: 'Which?' }, new Date().toISOString());
+    setRunClarification(
+      record,
+      { questionId: 'q-1', question: 'Which?', arguments: { tab: 'child', kind: 'ask', question: 'Which?' } },
+      new Date().toISOString(),
+    );
     vi.advanceTimersByTime(2000);
     transitionRun(record, {
       status: 'waiting_for_usage_limit',

@@ -778,7 +778,11 @@ describe('harness tool', () => {
     const registry = new RunRegistry();
     const record = registry.publish({ runId: 'run-1', caller, now: NOW });
     setRunProgress(record, 'halfway', NOW);
-    setRunClarification(record, { questionId: 'q-1', question: 'Which file?' }, NOW);
+    setRunClarification(
+      record,
+      { questionId: 'q-1', question: 'Which file?', arguments: { tab: 'child', kind: 'ask', question: 'Which file?' } },
+      NOW,
+    );
     expect(projectRunEvent(record, 'progress')).toMatchObject({
       runId: 'run-1',
       event: 'progress',
