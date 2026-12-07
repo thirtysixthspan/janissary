@@ -23,11 +23,13 @@ export type RunCaller = Readonly<{ label: string; incarnation: string }>;
 export type RunChild = Readonly<{ label: string; processId: string; incarnation?: string }>;
 
 // The child's one pending caller-routed question. The arguments are the validated question call,
-// kept so the caller's answer can be checked against the same kind and batch rules the panel uses.
+// kept so the caller's answer can be checked against the same kind and batch rules the panel uses,
+// and the resolver releases the child's waiting call exactly once.
 export type RunClarification = Readonly<{
   questionId: string;
   question: string;
   arguments: QuestionArgs;
+  resolve: (answer: QuestionAnswer) => void;
 }>;
 
 // The in-flight workspace request for a run: cancelling aborts the clone, releasing hands back a
@@ -62,10 +64,9 @@ export type RunRecord = {
   deadlineTimer?: ReturnType<typeof setTimeout>;
   workspaceRequest?: RunWorkspaceRequest;
   stopChild?: () => void | Promise<void>;
-  // The waiting child's resolver and the queue of later questions stay host-local like the other
-  // runtime handles; the clarification's arguments stay here for answer validation, and only its
-  // ID and text are ever projected.
-  clarificationResolve?: (answer: QuestionAnswer) => void;
+  // The queue of later questions stays host-local like the other runtime handles; the
+  // clarification's arguments stay here for answer validation, and only its ID and text are ever
+  // projected.
   clarificationWaiters?: Set<() => void>;
 };
 

@@ -1,3 +1,4 @@
+import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
 import type {
   RunChild,
   RunClarification,
@@ -40,7 +41,7 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   record.terminalStatus = settlement.status;
   record.updatedAt = settlement.now;
   delete record.resumeAt;
-  delete record.pendingClarification;
+  releaseRunClarification(record);
   if (settlement.reason === undefined) delete record.reason;
   else record.reason = settlement.reason;
   if (settlement.answer !== undefined) record.answer = settlement.answer;
@@ -81,6 +82,27 @@ export function setRunClarification(
   if (clarification === undefined) delete record.pendingClarification;
   else record.pendingClarification = { ...clarification };
   record.updatedAt = now;
+  return true;
+}
+
+// Clear the held question and release its waiting call exactly once. The answer path passes the
+// validated answer; an abort, a failed delivery, a child exit, or terminal settlement leaves the
+// cancellation. A settled run keeps its settlement timestamp.
+export function releaseRunClarification(
+  record: RunRecord,
+  answer: QuestionAnswer = QUESTION_CANCELLED,
+  now?: string,
+): boolean {
+  const pending = record.pendingClarification;
+  if (pending === undefined) return false;
+  delete record.pendingClarification;
+  if (now !== undefined && record.terminalStatus === undefined) record.updatedAt = now;
+  const waiters = record.clarificationWaiters;
+  record.clarificationWaiters = undefined;
+  if (waiters !== undefined) {
+    for (const wake of waiters) wake();
+  }
+  pending.resolve(answer);
   return true;
 }
 

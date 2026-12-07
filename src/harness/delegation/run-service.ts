@@ -9,6 +9,7 @@ import {
   type LaunchRequest,
   type NormalizedLaunch,
 } from './admission.js';
+import { answerClarification } from './caller-question.js';
 import {
   CALLER_SESSION_ENDED_REASON,
   RunLifecycle,
@@ -177,6 +178,16 @@ export class RunService {
       const from = recordedChild(record);
       return from !== undefined && settleRun(record, { status: 'completed', answer, now: this.now(), from });
     });
+  }
+
+  // The caller's answer to a child's pending question: only the run's owner can answer, and the
+  // matching question must still be pending with a value the panel's validators accept.
+  answer(runId: string, identity: RunCaller, questionId: string, answer: string): RunActionOutcome {
+    const record = this.owned(runId, identity, 'answer');
+    if (record === undefined) return { refusal: refusal('run_not_found') };
+    return answerClarification(record, questionId, answer, this.now)
+      ? { record }
+      : { refusal: refusal('invalid_state') };
   }
 
   // The child half of caller routing: the run whose child tab is asking, found by the never-reused

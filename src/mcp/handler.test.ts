@@ -780,7 +780,12 @@ describe('harness tool', () => {
     setRunProgress(record, 'halfway', NOW);
     setRunClarification(
       record,
-      { questionId: 'q-1', question: 'Which file?', arguments: { tab: 'child', kind: 'ask', question: 'Which file?' } },
+      {
+        questionId: 'q-1',
+        question: 'Which file?',
+        arguments: { tab: 'child', kind: 'ask', question: 'Which file?' },
+        resolve: () => {},
+      },
       NOW,
     );
     expect(projectRunEvent(record, 'progress')).toMatchObject({

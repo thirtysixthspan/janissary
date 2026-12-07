@@ -46,11 +46,13 @@ None found beyond the source's own wording.
 
 ## Implementation steps
 
-1. Extend the pending-clarification entry added in subplan `harness-delegation-13-caller-question-routing.md` with the resolver for the child's waiting call.
-2. Implement the `answer` action: look up the run by ID with ownership, find the pending question by ID, validate the answer, clear the entry, and resolve the waiting call with the formatted answer.
-3. Return `invalid_state` when no matching pending question exists, when it was already settled, or when the answer does not pass validation. Keep `run_not_found` for an unknown or inaccessible run.
-4. Clear the pending entry from the request's abort listener, from child exit, and from terminal settlement.
-5. Extend `src/mcp/executor.test.ts` and `src/harness/delegation/run.test.ts` with the cases below.
+1. Extend the pending-clarification entry in `src/harness/delegation/run-record.ts` with the resolver for the child's waiting call, and release it through one helper in `src/harness/delegation/run-settlement.ts` so abort, delivery failure, child exit, and terminal settlement all clear it the same way.
+2. Implement answer validation and settlement in `src/harness/delegation/caller-question.ts`: find the pending question by ID, validate a single answer with the panel's per-kind rules and a batch answer with `validateBatchAnswer`, clear the entry, and resolve the waiting call with the formatted answer. A batch answer arrives as the JSON text of the id-keyed object, which is the same text the child receives.
+3. Expose the action from `src/harness/delegation/run-service.ts` through the owned run lookup and dispatch it from `src/harness/delegation/run-action.ts`. Return `invalid_state` when no matching pending question exists, when it was already settled, or when the answer does not pass validation. Keep `run_not_found` for an unknown or inaccessible run.
+4. Extend `src/mcp/executor.test.ts` and `src/harness/delegation/run.test.ts` with the cases below, and keep the clarification projection fixture in `src/mcp/handler.test.ts` type-correct for the extended entry.
+5. Update `product/specs/harness.md` and `product/specs/agent-questions.md` with the caller answer behavior.
+
+`src/harness/delegation/run-action.ts`, `src/harness/delegation/run-settlement.ts`, and the two spec files are added to this subplan's scope because the `answer` action dispatch, the shared clarification release on settlement, and the documented behavior have no other owner; the remaining files are the ones subplans 13 and 14 already share.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

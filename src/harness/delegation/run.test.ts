@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
-import { QUESTION_CANCELLED } from '../../questions.js';
+import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
+import type { QuestionArgs } from '../../mcp/question-tool.js';
 import { HARNESS_NAMES } from '../index.js';
 import {
   admitLaunch,
@@ -271,7 +272,7 @@ describe('run records and settlement', () => {
     const record = registry.publish({ runId: 'run-1', caller, now: now() });
     const request = { tab: 'child', kind: 'ask' as const, question: 'Which file?' };
     const heldAt = now();
-    const pending = { questionId: 'q-1', question: 'Which file?', arguments: request };
+    const pending = { questionId: 'q-1', question: 'Which file?', arguments: request, resolve: () => {} };
     setRunClarification(record, pending, heldAt);
     expect(record.pendingClarification).toEqual(pending);
     expect(record.updatedAt).toBe(heldAt);
@@ -280,7 +281,7 @@ describe('run records and settlement', () => {
     expect(record.pendingClarification).toBeUndefined();
     expect(record.updatedAt).toBe(settledAt);
     expect(
-      setRunClarification(record, { questionId: 'q-2', question: 'Again?', arguments: request }, now()),
+      setRunClarification(record, { questionId: 'q-2', question: 'Again?', arguments: request, resolve: () => {} }, now()),
     ).toBe(false);
     expect(record.pendingClarification).toBeUndefined();
   });
@@ -301,7 +302,7 @@ describe('run records and settlement', () => {
     );
     expect(questionId).toBeDefined();
     expect(record.pendingClarification)
-      .toEqual({ questionId, question: 'Which file?', arguments: request });
+      .toMatchObject({ questionId, question: 'Which file?', arguments: request });
     expect(record.updatedAt).not.toBe(publishedAt);
     const heldAt = record.updatedAt;
     endClarification(record, questionId!, 'the answer', now);
@@ -372,6 +373,127 @@ function launchService(overrides: RunServiceOptions = {}): {
   });
   return { service, workspaceRequests };
 }
+
+describe('clarification answers', () => {
+  async function waiting(
+    now: () => string,
+    request?: QuestionArgs,
+  ): Promise<{ service: RunService; record: RunRecord; answers: QuestionAnswer[]; questionId: string }> {
+    const { service } = launchService({ now });
+    const outcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    const answers: QuestionAnswer[] = [];
+    const questionId = await beginClarification(
+      record,
+      request ?? { tab: 'child', kind: 'ask', question: 'Which port?' },
+      (answer) => { answers.push(answer); },
+      new AbortController().signal,
+      now,
+    );
+    if (questionId === undefined) throw new Error('Expected a pending question.');
+    return { service, record, answers, questionId };
+  }
+
+  it('settles the matching pending question with the caller answer', async () => {
+    const now = clock();
+    const { service, record, answers, questionId } = await waiting(now);
+
+    expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
+
+    expect(answers).toEqual(['3000']);
+    expect(record.pendingClarification).toBeUndefined();
+  });
+
+  it('refuses an answer for the wrong question id and leaves the question pending', async () => {
+    const now = clock();
+    const { service, record, answers, questionId } = await waiting(now);
+
+    expect(service.answer(record.runId, caller, 'question-999', '3000'))
+      .toMatchObject({ refusal: { error: 'invalid_state' } });
+    expect(record.pendingClarification?.questionId).toBe(questionId);
+    expect(answers).toEqual([]);
+
+    endClarification(record, questionId, QUESTION_CANCELLED, now);
+    expect(answers).toEqual([QUESTION_CANCELLED]);
+  });
+
+  it('refuses a second answer for the same question', async () => {
+    const now = clock();
+    const { service, record, answers, questionId } = await waiting(now);
+
+    expect(service.answer(record.runId, caller, questionId, '3000')).toHaveProperty('record');
+    expect(service.answer(record.runId, caller, questionId, '4000'))
+      .toMatchObject({ refusal: { error: 'invalid_state' } });
+
+    expect(answers).toEqual(['3000']);
+  });
+
+  it('refuses an invalid answer for the question kind and keeps it pending', async () => {
+    const now = clock();
+    const { service, record, answers, questionId } = await waiting(now, {
+      tab: 'child',
+      kind: 'approve',
+      question: 'Deploy?',
+      options: ['Staging'],
+    });
+
+    expect(service.answer(record.runId, caller, questionId, 'Production'))
+      .toMatchObject({ refusal: { error: 'invalid_state' } });
+    expect(record.pendingClarification?.questionId).toBe(questionId);
+
+    expect(service.answer(record.runId, caller, questionId, 'Staging')).toHaveProperty('record');
+    expect(answers).toEqual(['Staging']);
+  });
+
+  it('refuses an answer from a caller that does not own the run', async () => {
+    const now = clock();
+    const { service, record, questionId } = await waiting(now);
+
+    expect(service.answer(record.runId, { label: caller.label, incarnation: 'other' }, questionId, '3000'))
+      .toEqual({ refusal: refusal('run_not_found') });
+    expect(record.pendingClarification?.questionId).toBe(questionId);
+
+    endClarification(record, questionId, QUESTION_CANCELLED, now);
+  });
+
+  it('settles a batch only with a complete, valid id-keyed answer', async () => {
+    const now = clock();
+    const { service, record, answers, questionId } = await waiting(now, {
+      tab: 'child',
+      kind: 'batch',
+      questions: [
+        { id: 'release', kind: 'approve', question: 'Release?', options: ['Stable'] },
+        { id: 'notes', kind: 'ask', question: 'Notes?' },
+      ],
+    });
+    const invalid = [
+      'not json',
+      JSON.stringify({ release: 'Stable' }),
+      JSON.stringify({ release: 'Stable', notes: 'ship it', extra: 'no' }),
+      JSON.stringify({ release: 'Nightly', notes: 'ship it' }),
+    ];
+    for (const answer of invalid) {
+      expect(service.answer(record.runId, caller, questionId, answer))
+        .toMatchObject({ refusal: { error: 'invalid_state' } });
+    }
+    expect(record.pendingClarification?.questionId).toBe(questionId);
+
+    const valid = { release: 'Stable', notes: 'ship it' };
+    expect(service.answer(record.runId, caller, questionId, JSON.stringify(valid))).toHaveProperty('record');
+    expect(answers).toEqual([valid]);
+  });
+
+  it('releases the waiting child when the run settles', async () => {
+    const now = clock();
+    const { record, answers } = await waiting(now);
+
+    settleRun(record, { status: 'cancelled', reason: 'Caller cancelled.', now: now() });
+
+    expect(answers).toEqual([QUESTION_CANCELLED]);
+    expect(record.pendingClarification).toBeUndefined();
+  });
+});
 
 describe('launch admission', () => {
   it('admits a command with no context and omits every absent optional field', () => {
@@ -1098,7 +1220,12 @@ describe('run deadlines and result waits', () => {
     transitionRun(record, { status: 'waiting_for_input', now: new Date().toISOString() });
     setRunClarification(
       record,
-      { questionId: 'q-1', question: 'Which?', arguments: { tab: 'child', kind: 'ask', question: 'Which?' } },
+      {
+        questionId: 'q-1',
+        question: 'Which?',
+        arguments: { tab: 'child', kind: 'ask', question: 'Which?' },
+        resolve: () => {},
+      },
       new Date().toISOString(),
     );
     vi.advanceTimersByTime(2000);

@@ -1,11 +1,13 @@
 import type { Managers } from '../../managers.js';
 import type { QuestionArgs } from '../../mcp/question-tool.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
+import { validateBatchAnswer, type BatchQuestion } from '../../shared/question-batch.js';
+import { refusesQuestionAnswer } from '../../shared/question-choice.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import { typeIntoHarness } from '../input.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 import type { RunService } from './run-service.js';
-import { setRunClarification } from './run-settlement.js';
+import { releaseRunClarification, setRunClarification } from './run-settlement.js';
 
 export const CALLER_QUESTION_NO_RUN = 'audience caller needs a delegated child tab.';
 export const CALLER_QUESTION_ENDED = 'The delegated run has ended.';
@@ -55,9 +57,9 @@ export async function beginClarification(
       ? request.questions.map((item) => item.question).join(' / ')
       : request.question,
     arguments: request,
+    resolve,
   }, now());
   if (!held) return undefined;
-  record.clarificationResolve = resolve;
   return questionId;
 }
 
@@ -70,15 +72,51 @@ export function endClarification(
   now: Clock = systemClock,
 ): void {
   if (record.pendingClarification?.questionId !== questionId) return;
-  setRunClarification(record, undefined, now());
-  const resolve = record.clarificationResolve;
-  delete record.clarificationResolve;
-  const waiters = record.clarificationWaiters;
-  record.clarificationWaiters = undefined;
-  if (waiters !== undefined) {
-    for (const wake of waiters) wake();
+  releaseRunClarification(record, answer, now());
+}
+
+function stringList(value: unknown[]): value is string[] {
+  return value.every((item) => typeof item === 'string');
+}
+
+// A batch answer is the JSON text of the id-keyed object the panel submits, so the same
+// validateBatchAnswer check applies before anything settles.
+function batchAnswer(questions: BatchQuestion[], answer: string): Record<string, string | string[]> | undefined {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(answer);
+  } catch {
+    return undefined;
   }
-  resolve?.(answer);
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
+  const answers: Record<string, string | string[]> = {};
+  for (const [id, value] of Object.entries(parsed)) {
+    if (typeof value === 'string' || (Array.isArray(value) && stringList(value))) answers[id] = value;
+    else return undefined;
+  }
+  return validateBatchAnswer(questions, answers) ? answers : undefined;
+}
+
+// The caller's answer to the one pending question: the ID must match, and the value must pass the
+// same per-kind or batch check the panel applies before anything settles.
+export function answerClarification(
+  record: RunRecord,
+  questionId: string,
+  answer: string,
+  now: Clock = systemClock,
+): boolean {
+  const pending = record.pendingClarification;
+  if (pending === undefined || pending.questionId !== questionId) return false;
+  const request = pending.arguments;
+  let validated: QuestionAnswer | undefined;
+  if (request.kind === 'batch') {
+    validated = batchAnswer(request.questions, answer);
+  } else {
+    const refused = refusesQuestionAnswer(request.kind, request.options, request.choices ?? [], request.max, answer);
+    validated = refused ? undefined : answer;
+  }
+  if (validated === undefined) return false;
+  return releaseRunClarification(record, validated, now());
 }
 
 // The fields the caller needs to answer with the existing `answer` action. The tab is left out:
