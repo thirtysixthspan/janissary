@@ -53,6 +53,7 @@ export type FarSideDelegation = Readonly<{
 // finished, a link that came or went, and the whole table going away.
 export type ProcessDelegation = FarSideDelegation & Readonly<{
   processFinished: (id: string) => void;
+  processClosed: (id: string) => void;
   linkChanged: (disconnectedAt: number | undefined) => void;
   dispose: () => void;
 }>;

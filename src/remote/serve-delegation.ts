@@ -111,6 +111,8 @@ export class RemoteDelegation implements ProcessDelegation {
 
   processFinished(id: string): void { this.launch.processFinished(id); }
 
+  processClosed(id: string): void { this.launch.processClosed(id); }
+
   // The process table's link state, which a lost transport and a Detach both report the same way.
   linkChanged(disconnectedAt: number | undefined): void { this.link.changed(disconnectedAt); }
 

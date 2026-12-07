@@ -2,16 +2,6 @@
 
 # pull-request
 
-* Settle a projected remote child as cancelled with `Child tab closed.` when a person closes its tab, instead of recording the resulting PTY exit as a failure.
-
-Existing Issue: Closing a projected child tab runs the ordinary near-side close walk, which kills its remote PTY; the far side then sees a process exit and settles the run `failed` with `Child harness exited.`, while a local child closed by a person settles `cancelled` with `Child tab closed.`. Severity: 5/10
-
-Existing Risk: 5/10 - A deliberate close is reported to the caller as a crash, so a caller that retries on failure restarts work the user meant to stop, and the result contract lies about what happened.
-
-Proposal Risk: 2/10 - An explicit close intent settles the run correctly before the exit arrives, but it must not mask a genuine exit that races it, so the far side keeps the first terminal outcome.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "settle a person-closed projected child as cancelled". When the near side closes a projected child tab, send an explicit close intent for its run (extend the existing child frame family in `src/remote/frame/decode-child.ts` and its handlers in `src/remote/channel/sessions.ts` rather than adding a second channel). On the far host, settle that run `cancelled` with the existing `Child tab closed.` reason before the PTY exit is processed, and keep an unexpected exit settling `failed` and an already-settled run unchanged. Cover it in `src/remote/serve-mcp.test.ts` or `src/remote/attach.test.ts`: a person close reports cancelled, an exit without a close reports failed, and a close after settlement changes nothing.
-
 * Close the child tab and release its workspace when a run completes successfully.
 
 Existing Issue: `RunService.complete` settles the record with its answer and run link but never stops the child; only the failure and cancellation paths close the tab. The source plan's implementation step 4 and its Verification expect the child tab and workspace to close after a completed run, leaving the retained record readable.

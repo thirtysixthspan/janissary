@@ -1695,6 +1695,53 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  // The near side closes a projected child tab through the ordinary close walk, which kills the
+  // child's remote PTY. That kill is the close intent: the run must settle cancelled like a local
+  // tab close, and the exit it causes must not overwrite it.
+  it('settles a projected child cancelled when the near side closes its tab', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+
+    f.processes.kill('run-1');
+    child.onExit('run-1', 0);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const closed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(closed.text)).toMatchObject({ runId: 'run-1', status: 'cancelled', reason: 'Child tab closed.' });
+    expect(send).toHaveBeenCalledWith({ type: 'child-closed', id: 'run-1', runId: 'run-1', status: 'cancelled' });
+    expect(f.clones.release).toHaveBeenCalledWith('run-1');
+    f.processes.killAll();
+  });
+
+  it('settles a projected child failed when its harness exits on its own', async () => {
+    const f = fixture();
+    await launched(f);
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+
+    child.onExit('run-1', 1);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'failed', reason: 'Child harness exited.' });
+    f.processes.killAll();
+  });
+
+  it('leaves a completed run unchanged when its tab closes afterwards', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+
+    await execute('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    f.processes.kill('run-1');
+    child.onExit('run-1', 0);
+
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({ runId: 'run-1', status: 'completed', answer: 'done' });
+    f.processes.killAll();
+  });
+
   // The run host owns a delegated child, so it owns the child's usage-limit resume too: the record
   // is badged, the caller gets blocked and resumed events, and the near-side tab schedule is never
   // asked to resume this child.

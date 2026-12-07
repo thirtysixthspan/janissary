@@ -3,7 +3,7 @@ import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
 import { Delivery } from '../harness/delegation/delivery.js';
 import { EventDelivery } from '../harness/delegation/events.js';
-import { CHILD_EXITED_REASON } from '../harness/delegation/local-launch.js';
+import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/local-launch.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/run-settlement.js';
@@ -54,12 +54,26 @@ export class RemoteRunLaunch {
   processFinished(id: string): void {
     if (this.disposed) return;
     const caller: RunCaller = { label: id, incarnation: id };
-    const childRun = this.service.clarificationTarget(caller);
+    const childRun = this.childRunFor(caller);
     if (childRun !== undefined && childRun.terminalStatus === undefined) {
       settleRun(childRun, { status: 'failed', reason: CHILD_EXITED_REASON, now: this.now() });
     }
     void this.releaseLease(id);
     this.service.discardCallerSession(caller);
+  }
+
+  // The near side closed the tab that drove this child: a deliberate end, settled with the same
+  // reason a local tab close uses, so the PTY exit it causes finds a terminal record rather than
+  // being recorded as an unexpected harness exit.
+  processClosed(id: string): void {
+    if (this.disposed) return;
+    const childRun = this.childRunFor({ label: id, incarnation: id });
+    if (childRun === undefined || childRun.terminalStatus !== undefined) return;
+    settleRun(childRun, { status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON, now: this.now() });
+  }
+
+  private childRunFor(caller: RunCaller): RunRecord | undefined {
+    return this.service.clarificationTarget(caller);
   }
 
   dispose(): void { this.disposed = true; }

@@ -113,6 +113,7 @@ export class RemoteProcesses {
 
   kill(id: string): void {
     this.writes.invalidate(id);
+    this.delegation?.processClosed(id);
     if (this.pending.cancel(id)) return;
     this.entries.get(id)?.kill();
     releaseSqlStore(id);
