@@ -153,8 +153,9 @@ export class Delivery {
       const prompt = delivery.prompts.shift();
       if (prompt !== undefined) {
         delivery.inFlight = true;
-        delivery.writtenAt = (this.deps.now ?? Date.now)();
-        typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt);
+        typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
+          delivery.writtenAt = (this.deps.now ?? Date.now)();
+        });
       }
     }
     if (delivery.inFlight || delivery.prompts.length > 0) this.kick();

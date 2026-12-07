@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Prevent the delivery gate from treating a queued prompt as already written.
-
-Existing Issue: `typeIntoHarness` can now defer its paste behind the per-PTY write boundary, but `Delivery.tick` in `src/harness/delegation/delivery.ts` and `CallerWriteQueue.tick` in `src/harness/delegation/caller-writes.ts` stamp `writtenAt` before the call and then accept a settled empty-composer capture after that timestamp as proof the write landed. Severity: 4/10
-
-Existing Risk: 3/10 - when a burst of automated writes is queued ahead of a prompt, the settle check can clear the in-flight flag before the paste happened and take the next prompt while the previous one is still pending, slipping past the composer and readiness gate the delivery loop depends on.
-
-Proposal Risk: 1/10 - the bookkeeping follows the real write once the callback exists, and contention only delays prompts; the submit delay stays part of the settle window.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "align delivery bookkeeping with the serialized write". Give `typeIntoHarness` in `src/harness/input.ts` an optional `onWritten` callback and invoke it immediately after the paste is written in both the boundary and no-boundary paths, so a caller learns the paste's actual time. In `src/harness/delegation/delivery.ts` and `src/harness/delegation/caller-writes.ts`, set `writtenAt` from that callback instead of before the call, leaving `inFlight` set until it fires; if the boundary can drop a queued write, the callback must report the failure so the queue clears or retries instead of waiting forever. Keep `deliveryGate`, `eventGate`, and `writeSettled` unchanged. `src/harness/delegation/delivery.test.ts` covers the gate and settle behavior and must keep passing; add one case where a second automated write holds the boundary and assert the deferred prompt is not marked landed before it is written.
-
-
 * Drop automated writes that were queued before a PTY invalidation instead of delivering them to the next owner of the id.
 
 Existing Issue: `WriteBoundary.invalidate` in `src/harness/write-boundary.ts` discards held human input and makes the running lease stale so its submit is suppressed, but writers already waiting in `BoundaryEntry.waiting` run afterwards under the new generation and write both their paste and their submit to whatever now owns the PTY id. Severity: 4/10

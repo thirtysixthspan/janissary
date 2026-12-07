@@ -76,8 +76,9 @@ export class CallerWriteQueue {
       const prompt = this.pending.shift();
       if (prompt !== undefined) {
         this.inFlight = prompt;
-        this.writtenAt = (this.deps.now ?? Date.now)();
-        typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt);
+        typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
+          if (this.inFlight === prompt) this.writtenAt = (this.deps.now ?? Date.now)();
+        });
       }
     }
     if (this.timer === undefined && (this.inFlight !== undefined || this.pending.length > 0)) {

@@ -24,16 +24,24 @@ export type HarnessPty = {
   boundary?: WriteBoundary;
 };
 
-export function typeIntoHarness(pty: HarnessPty, ptyId: string, name: string, text: string): void {
+export function typeIntoHarness(
+  pty: HarnessPty,
+  ptyId: string,
+  name: string,
+  text: string,
+  onWritten?: () => void,
+): void {
   const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
   const boundary = pty.boundary;
   if (boundary === undefined) {
     pty.input(ptyId, payload);
+    onWritten?.();
     setTimeout(() => pty.input(ptyId, '\r'), ENTER_DELAY_MS);
     return;
   }
   boundary.acquire(ptyId, (lease) => {
     pty.input(ptyId, payload);
+    onWritten?.();
     setTimeout(() => {
       // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
       if (boundary.owns(lease)) pty.input(ptyId, '\r');

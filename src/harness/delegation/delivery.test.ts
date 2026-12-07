@@ -146,6 +146,33 @@ describe('delivery loop', () => {
     expect(input).toHaveBeenCalledWith('pty-1', 'second');
   });
 
+  it('does not mark a queued prompt landed before the boundary writes it', async () => {
+    const record = runningRecord(['task']);
+    const input = vi.fn();
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    let now = 1000;
+    const terminal: TerminalState = {
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    };
+    const delivery = new Delivery(record, { pty: { input, boundary }, terminal: () => terminal, now: () => now });
+    delivery.start();
+
+    // Another automated write takes the boundary just before the next delivery tick.
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS - 10);
+    typeIntoHarness({ input, boundary }, 'pty-1', 'claude', 'holder');
+
+    now = 1100;
+    terminal.capture = capture('❯ ', 1100, true);
+    await vi.advanceTimersByTimeAsync(10);
+
+    expect(input).toHaveBeenCalledWith('pty-1', 'holder');
+    expect(record.delivery?.inFlight).toBe(true);
+    expect(record.delivery?.writtenAt).toBeUndefined();
+
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(record.delivery?.writtenAt).toBe(1100);
+  });
+
   it('keeps a write in flight when an empty capture taken after the submit is not settled', async () => {
     const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
     delivery.start();
