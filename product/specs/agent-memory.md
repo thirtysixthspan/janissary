@@ -10,9 +10,11 @@ Agent memory is a store that the agents in one harness session share, and a sear
 
 One harness tab is one orchestration run. A harness launched with MCP config gets one store id in `JANISSARY_MEMORY`, and `--no-memory` opts out (see [[harness]]). The harness's native subagents inherit the parent's environment, so they reach the same store without any wiring. A context reset inside the harness keeps the store, because the environment does not change.
 
+A delegated harness child is a harness launch of its own, and its store is decided at launch. A caller that supplies `memoryId` hands its own store to the child, so caller and child share one store; without one, the child gets a fresh lowercase UUID minted on the host that launches it, exactly as any other launch would. The id reaches the child only through the MCP launch environment, beside the three MCP variables, and the tab keeps it server-side. A child launched on a remote host gets the remote project's store: that host mints the id unless the caller supplied one, and the child's `memory` calls are answered there rather than relayed (see [Remote](#remote) and [[remote-server]]).
+
 In a trusted project using the standard Codex configuration, commands run by Codex can read `JANISSARY_MEMORY` when the harness has memory enabled. Running `janus init` with the updated release refreshes the standard configuration for an existing project.
 
-Every fresh launch mints a new id, so a new launch never reuses an earlier one. A store is not carried into a later run automatically: its file stays on disk until the retention sweep removes it (see [Retention](#retention)), and nothing hands its contents to the next launch. The `memory` tool and command never start or reset a run. A run begins when a harness tab launches.
+Every fresh launch without a supplied store id mints a new one, so such a launch never reuses an earlier id. A store is not carried into a later run automatically: its file stays on disk until the retention sweep removes it (see [Retention](#retention)), and nothing hands its contents to the next launch. The `memory` tool and command never start or reset a run. A run begins when a harness tab launches.
 
 ## Store
 
