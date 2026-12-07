@@ -10,7 +10,7 @@
 
 1. `RemoteChildIdentity` no longer exists in `src/remote/frame/decode-child.ts`, so the only child identity shape in the tree is `ChildCreatedFrame`.
 2. `ChildCreatedFrame` keeps its current fields (`type`, `id`, `runId`, `title`, `harness`, `caller`) and remains the member `RemoteChildFrame` unions and `protocol-frames.ts` composes into `ServerFrame`.
-3. No other file changes: `git grep -n RemoteChildIdentity` finds no occurrence, and the child projection codec tests in `src/remote/protocol.test.ts` and `src/remote/serve-mcp.test.ts` pass unchanged.
+3. No other file changes: `git grep -n RemoteChildIdentity -- src` finds no occurrence, and the child projection codec tests in `src/remote/protocol.test.ts` and `src/remote/serve-mcp.test.ts` pass unchanged.
 
 ## Design decisions
 
@@ -49,4 +49,4 @@ No new tests. This is a type-only removal with no application behavior change: t
 
 ## Verification
 
-`$janissary/scripts/run.mjs check-diff` passes, then `git grep -n RemoteChildIdentity` prints nothing, and the child projection codec cases in `src/remote/protocol.test.ts` and `src/remote/serve-mcp.test.ts` still pass unchanged.
+`$janissary/scripts/run.mjs check-diff` passes, then `git grep -n RemoteChildIdentity -- src` prints nothing, and the child projection codec cases in `src/remote/protocol.test.ts` and `src/remote/serve-mcp.test.ts` still pass unchanged.
