@@ -646,12 +646,14 @@ describe('caller events', () => {
   });
 
   it('appends a progress update after the progress entry itself is delivered', async () => {
-    const { record, delivery } = eventDrain();
+    const { record, caller, delivery, advance } = eventDrain();
     delivery.start();
     await tick();
     setRunProgress(record, 'first update', NOW);
     expect(record.events.progressIndex).toBe(0);
 
+    advance(100);
+    caller.capture = capture('❯ ', 1100, true);
     await tick();
     expect(record.events.progressIndex).toBeUndefined();
 
@@ -661,6 +663,32 @@ describe('caller events', () => {
     expect(entries.map((entry) => entry.event)).toEqual(['blocked', 'progress']);
     expect(entries[1]!.prompt).toContain('second update');
     expect(record.events.progressIndex).toBe(1);
+  });
+
+  it('keeps one progress entry while the caller terminal is blocked', async () => {
+    const { record, input, caller, delivery, advance } = eventDrain();
+    delivery.start();
+    await tick();
+    advance(100);
+    caller.capture = capture('❯ ', 1100, true);
+    await tick();
+
+    caller.busy = true;
+    setRunProgress(record, 'first update', NOW);
+    await tick();
+    setRunProgress(record, 'second update', NOW);
+
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    expect(progress[0]!.prompt).toContain('second update');
+    expect(progress[0]!.prompt).not.toContain('first update');
+
+    caller.busy = false;
+    caller.capture = capture('❯ ', 2000, true);
+    await tick();
+    const written = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"progress"'));
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('second update');
   });
 
   it('delivers the terminal event once with the answer and run link', async () => {
@@ -881,6 +909,46 @@ describe('caller writes', () => {
     await tick();
     expect(writtenPrompts(input)).toHaveLength(2);
     expect(writtenPrompts(input)[1]).toContain('"runId":"run-b"');
+  });
+
+  it("keeps a progress entry replaceable behind a second run's write in flight", async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    let now = 1000;
+    const terminal = callerTerminalState();
+    const record = callerRun('run-progress');
+    const delivery = new EventDelivery(record, {
+      pty: { input }, terminal: () => terminal, now: () => now, writes,
+    });
+    delivery.start();
+    await tick();
+    now += 100;
+    terminal.capture = capture('❯ ', 1100, true);
+    await tick();
+    expect(record.events.entries).toEqual([]);
+
+    const busy = new EventDelivery(callerRun('run-busy'), {
+      pty: { input }, terminal: () => terminal, now: () => now, writes,
+    });
+    busy.start();
+    await tick();
+    expect(writtenPrompts(input)).toHaveLength(2);
+
+    terminal.capture = capture('❯ ', 1100);
+    setRunProgress(record, 'first update', NOW);
+    await tick();
+    setRunProgress(record, 'second update', NOW);
+
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    expect(progress[0]!.prompt).toContain('second update');
+    expect(progress[0]!.prompt).not.toContain('first update');
+
+    terminal.capture = capture('❯ ', 2000, true);
+    await tick(3);
+    const written = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"progress"'));
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('second update');
   });
 
   it('never shares a write between a caller question and an event', async () => {

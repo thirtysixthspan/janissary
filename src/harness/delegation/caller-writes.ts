@@ -35,6 +35,18 @@ export class CallerWriteQueue {
     if (this.timer === undefined) this.tick();
   }
 
+  // Whether a prompt handed over now would start writing without waiting: nothing ahead of it, no
+  // write in flight, and the caller terminal gate open. The event drain keeps a replaceable
+  // progress entry in its own queue until this passes, so a busy caller cannot turn one progress
+  // slot into several prompts.
+  canAccept(): boolean {
+    const terminal = this.deps.terminal();
+    return this.inFlight === undefined
+      && this.pending.length === 0
+      && terminal !== undefined
+      && canDeliver(eventGate(terminal));
+  }
+
   // Drop every queued and in-flight write and stop retrying. The caller session is ending, so no
   // later prompt may reach a terminal that no longer belongs to it.
   stop(): void {

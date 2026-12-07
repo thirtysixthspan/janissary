@@ -39,8 +39,9 @@ export type EventDeliveryDeps = Readonly<{
 }>;
 
 // One per-run drain into the original caller's terminal. It hands the head event to the caller
-// terminal's shared write queue, which serializes it with every other run's events and with
-// caller-routed questions, and retires the replaceable progress slot as the entry leaves.
+// terminal's shared write queue only once that queue can start it, which serializes it with every
+// other run's events and with caller-routed questions, and it retires the replaceable progress
+// slot only as the entry leaves.
 export class EventDelivery {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private readonly writes: CallerWrites;
@@ -92,18 +93,21 @@ export class EventDelivery {
       return;
     }
     const queue = this.record.events;
-    const entry = queue.entries.shift();
-    if (entry !== undefined) {
-      if (queue.progressIndex !== undefined) {
-        if (queue.progressIndex === 0) delete queue.progressIndex;
-        else queue.progressIndex -= 1;
+    const writes = this.writes.for(this.record.caller, {
+      pty: this.deps.pty,
+      terminal: this.deps.terminal,
+      ...(this.deps.gone !== undefined && { gone: this.deps.gone }),
+      ...(this.deps.now !== undefined && { now: this.deps.now }),
+    });
+    if (writes.canAccept()) {
+      const entry = queue.entries.shift();
+      if (entry !== undefined) {
+        if (queue.progressIndex !== undefined) {
+          if (queue.progressIndex === 0) delete queue.progressIndex;
+          else queue.progressIndex -= 1;
+        }
+        writes.enqueue(entry.prompt);
       }
-      this.writes.for(this.record.caller, {
-        pty: this.deps.pty,
-        terminal: this.deps.terminal,
-        ...(this.deps.gone !== undefined && { gone: this.deps.gone }),
-        ...(this.deps.now !== undefined && { now: this.deps.now }),
-      }).enqueue(entry.prompt);
     }
     if (queue.entries.length > 0) this.kick();
   }
