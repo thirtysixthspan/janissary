@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Dispose the local run service on app shutdown so locally owned runs are cancelled like remote ones.
-
-Existing Issue: `RunService.dispose()` cancels every run and is called on the remote host from `src/remote/serve-processes.ts`, but the local service is held in a `WeakMap` in `src/mcp/executor.ts` and is never disposed; local shutdown relies on PTY and workspace teardown alone. Severity: 3/10
-
-Existing Risk: 3/10 - A run still provisioning or paused at shutdown is not settled or cancelled through its record, so its waiters and pending resume are dropped without the lifecycle the design specifies.
-
-Proposal Risk: 1/10 - Registering the service with the existing shutdown path adds one disposal and cannot change live behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "dispose the local run service at shutdown". Give the local `RunService` composition in `src/mcp/executor.ts` an explicit owner with a `dispose` registered on the application's existing shutdown/disposal path (the same path that stops local harnesses), so shutdown cancels every outstanding local run and drops its records after caller writes are stopped. Add a test that a provisioning run is cancelled when that disposal runs, and keep the remote disposal behavior unchanged.

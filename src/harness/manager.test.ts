@@ -24,6 +24,7 @@ import { writeRolesFile } from '../plugins/roles/roles-file.js';
 import type { Role, RoleEntry } from '../plugins/roles/shared.js';
 import { RunService } from './delegation/run-service.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON, LocalLaunch } from './delegation/local-launch.js';
+import { delegationServiceFor, localDelegationService } from './delegation/local-service.js';
 
 vi.mock('./capture/file.js', () => ({
   writeCaptureFile: vi.fn(() => '/project/.janissary/captures/claude-now.txt'),
@@ -1390,6 +1391,37 @@ describe('HarnessManager delegated launch', () => {
     expect(cancelWorkspace).toHaveBeenCalledTimes(1);
     expect(managers.pty.spawn).not.toHaveBeenCalled();
     expect(tabs.some((tab) => tab.label === 'claude')).toBe(false);
+  });
+
+  it('cancels a provisioning run and its pending clone when the harness manager is disposed', async () => {
+    const { managers } = makeManagers();
+    const creator = managers.tab.tabs[0] as unknown as { group?: number; groupName?: string };
+    creator.group = 3;
+    creator.groupName = 'Review';
+    (managers as unknown as { mcp: unknown }).mcp = {
+      localLaunch: () => ({ url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' }),
+      registerScope: vi.fn(),
+    };
+    const cancelWorkspace = vi.fn();
+    (managers.workspace as unknown as { create: unknown; cancel: unknown }).create = vi.fn(() => ({
+      dir: '/workspace/claude', ready: new Promise<void>(() => {}), cancel: cancelWorkspace,
+    }));
+    (managers.workspace as unknown as { cancel: unknown }).cancel = cancelWorkspace;
+    const harness = new HarnessManager(managers);
+    Object.assign(managers, { harness });
+    const service = localDelegationService(managers);
+    const outcome = service.launch({ label: 'janus', incarnation: 'janus-incarnation' }, { harness: 'claude', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('launch refused');
+    const record = service.get(outcome.receipt.runId)!;
+    await vi.advanceTimersByTimeAsync(0);
+    expect(record.status).toBe('provisioning');
+
+    harness.dispose();
+
+    expect(record.status).toBe('cancelled');
+    expect(record.reason).toBe('Server shutdown.');
+    expect(cancelWorkspace).toHaveBeenCalledWith('claude');
+    expect(delegationServiceFor(managers)).toBeUndefined();
   });
 
   it('settles cancelled with Child tab closed. when the child tab closes during provisioning', async () => {

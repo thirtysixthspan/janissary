@@ -19,6 +19,7 @@ import type { Tab } from '../tab/types.js';
 import { messageBus } from '../bus.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
+import { disposeLocalDelegation } from './delegation/local-service.js';
 import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import { readRolesFile } from '../plugins/roles/roles-file.js';
@@ -39,6 +40,7 @@ export class HarnessManager extends HarnessTabSpawn {
   private readonly backgroundLaunches = new Map<string, BackgroundLaunch>();
 
   dispose(): void {
+    disposeLocalDelegation(this.managers);
     disposeHarnessIdleEscalations(this.managers);
     this.backgroundLaunches.clear();
   }
