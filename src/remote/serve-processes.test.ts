@@ -932,6 +932,26 @@ describe('RemoteProcesses run-host leases', () => {
     f.processes.killAll();
   });
 
+  it('releases the lease and fails the run when the delegated child cannot spawn', async () => {
+    const f = fixture();
+    const release = vi.spyOn(f.clones, 'release');
+    await spawnCaller(f.processes);
+    vi.mocked(spawnPty).mockImplementationOnce(() => { throw new Error('spawn failed'); });
+    await launch(f.delegation);
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    f.workspace.settle();
+
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+    expect(release).toHaveBeenCalledWith('run-1');
+
+    expect(f.clones.lookup('run-1')).toBeUndefined();
+    await vi.waitFor(async () => {
+      const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+      expect(status.structuredContent).toMatchObject({ runId: 'run-1', status: 'failed' });
+    });
+    f.processes.killAll();
+  });
+
   it('cancels an unfinished reservation on teardown and leaves no clone tracked', async () => {
     const f = fixture();
     await spawnCaller(f.processes);
