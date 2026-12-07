@@ -55,6 +55,8 @@ export class RunRegistry {
     let removed = 0;
     for (const [runId, record] of this.runs) {
       if (record.caller.label !== caller.label || record.caller.incarnation !== caller.incarnation) continue;
+      record.eventLoop?.stop();
+      record.eventLoop = undefined;
       this.runs.delete(runId);
       removed += 1;
     }
@@ -77,6 +79,10 @@ export class RunRegistry {
   // behind.
   dispose(): RunRecord[] {
     const records = this.all();
+    for (const record of records) {
+      record.eventLoop?.stop();
+      record.eventLoop = undefined;
+    }
     this.runs.clear();
     return records;
   }

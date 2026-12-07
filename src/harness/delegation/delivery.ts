@@ -72,6 +72,18 @@ export function canDeliver(gate: DeliveryGateDecision): boolean {
   return gate.live && gate.ready && !gate.blocked && gate.composerEmpty;
 }
 
+// A write landed only when a settled capture taken after the submit shows the composer empty
+// again. The text and the Enter are written separately, so a capture taken before the submit can
+// still hold the pre-write composer, and an unsettled capture can be a frame from before the echo.
+// Neither may clear an in-flight write.
+export function writeSettled(capture: ScreenCapture | undefined, writtenAt: number | undefined): boolean {
+  return capture !== undefined
+    && writtenAt !== undefined
+    && capture.capturedAt >= writtenAt + ENTER_DELAY_MS
+    && capture.settled === true
+    && composerEmpty(capture);
+}
+
 // Append a follow-up behind everything already queued and wake the drain. Only a settled run
 // refuses: a follow-up is accepted during provisioning, active work, a question, or a pause.
 export function enqueuePrompt(record: RunRecord, prompt: string): boolean {
@@ -135,16 +147,7 @@ export class Delivery {
     if (delivery.inFlight || delivery.prompts.length > 0) this.kick();
   }
 
-  // A write landed only when a settled capture taken after the submit shows the composer empty
-  // again. The text and the Enter are written separately, so a capture taken before the submit can
-  // still hold the pre-write composer, and an unsettled capture can be a frame from before the echo.
-  // Neither may clear the in-flight write.
   private writeLanded(terminal: DeliveryTerminal | undefined, delivery: RunDelivery): boolean {
-    const capture = terminal?.capture;
-    return capture !== undefined
-      && delivery.writtenAt !== undefined
-      && capture.capturedAt >= delivery.writtenAt + ENTER_DELAY_MS
-      && capture.settled === true
-      && composerEmpty(capture);
+    return writeSettled(terminal?.capture, delivery.writtenAt);
   }
 }

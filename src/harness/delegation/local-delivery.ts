@@ -1,6 +1,8 @@
 import type { Managers } from '../../managers.js';
+import { tabIncarnation } from '../../tab/runtime.js';
 import { Delivery, type DeliveryTerminal } from './delivery.js';
-import type { RunRecord } from './run-record.js';
+import { EventDelivery } from './events.js';
+import type { RunCaller, RunRecord } from './run-record.js';
 
 // The local terminal as the delivery gate reads it: live only while the recorded child tab is
 // still running the same PTY, ready from the busy tracker, waiting on a question from the question
@@ -24,6 +26,26 @@ export function deliveryTerminal(record: RunRecord, managers: Managers): Deliver
   };
 }
 
+// The original caller's terminal as the event gate reads it. The recorded caller incarnation must
+// still own the tab, so a reused label never receives events meant for an ended session, and the
+// terminal must belong to that tab for a write to reach it.
+export function callerTerminal(caller: RunCaller, managers: Managers): DeliveryTerminal | undefined {
+  const tab = managers.tab.byLabel(caller.label);
+  if (tab === undefined || tab.sessionTerminated !== undefined) return undefined;
+  if (tabIncarnation(tab) !== caller.incarnation) return undefined;
+  const harness = tab.harness;
+  if (harness === undefined || harness.status !== 'running') return undefined;
+  const ptyId = managers.pty.terminalIdFor(tab.label);
+  if (ptyId === undefined || !managers.pty.isRunningFor(ptyId, [tab.label])) return undefined;
+  return {
+    ptyId,
+    harnessName: harness.name,
+    busy: managers.tab.isBusy(tab.label),
+    needsInput: managers.questions.pendingFor(tab.label) !== undefined,
+    capture: managers.harness.latestScreenText(tab.label),
+  };
+}
+
 // Start the child's drain once its terminal is running, and for OpenCode only after the session
 // selection applied the model and variant. A settled run starts nothing.
 export function startDelivery(record: RunRecord, managers: Managers): Delivery | undefined {
@@ -34,4 +56,14 @@ export function startDelivery(record: RunRecord, managers: Managers): Delivery |
   });
   delivery.start();
   return delivery;
+}
+
+// Start the caller's event drain. It is independent of the child tab, so it starts with the launch
+// and keeps delivering the terminal event after the child has closed.
+export function startEventDelivery(record: RunRecord, managers: Managers): void {
+  const delivery = new EventDelivery(record, {
+    pty: managers.pty,
+    terminal: () => callerTerminal(record.caller, managers),
+  });
+  delivery.start();
 }

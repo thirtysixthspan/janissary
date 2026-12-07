@@ -10,11 +10,13 @@ import {
   enqueuePrompt,
   firstPrompt,
 } from './delivery.js';
+import { EventDelivery } from './events.js';
 import { LocalLaunch } from './local-launch.js';
 import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';
+import { RunRegistry } from './run-registry.js';
 import { RunService } from './run-service.js';
-import { attachRunChild, settleRun, transitionRun } from './run-settlement.js';
+import { attachRunChild, setRunProgress, settleRun, transitionRun } from './run-settlement.js';
 import type { ScreenCapture } from '../screen.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
@@ -507,6 +509,224 @@ describe('OpenCode selection ordering', () => {
       status: 'failed',
       reason: 'Unsupported variant "high" for model "opencode-go/deepseek-v4-pro".',
     });
+    service.dispose();
+  });
+});
+
+type EventDrain = {
+  record: RunRecord;
+  input: ReturnType<typeof vi.fn>;
+  caller: TerminalState;
+  delivery: EventDelivery;
+  advance: (ms: number) => void;
+};
+
+// A real EventDelivery over a fake caller terminal: the composer, busy state, and capture are
+// mutable and the clock advances on demand, so a capture can be placed after the write it proves.
+function eventDrain(): EventDrain {
+  const record = runningRecord();
+  const input = vi.fn();
+  let now = 1000;
+  const caller: TerminalState = {
+    ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+  };
+  const delivery = new EventDelivery(record, { pty: { input }, terminal: () => caller, now: () => now });
+  return { record, input, caller, delivery, advance: (ms) => { now += ms; } };
+}
+
+// Only the prompt writes, without the delayed Enter each one also sends.
+function writtenPrompts(input: ReturnType<typeof vi.fn>): string[] {
+  return input.mock.calls.map((call) => call[1] as string).filter((data) => data !== '\r');
+}
+
+// A caller tab whose incarnation matches the launched caller, plus the child tab the local launch
+// opens, so the local event adapter resolves a live terminal for the caller.
+function callerManagers(
+  input: ReturnType<typeof vi.fn>,
+  captureOf: () => ScreenCapture | undefined,
+): Managers {
+  const callerTab = {
+    label: 'caller',
+    runtime: { incarnation: caller.incarnation },
+    harness: { name: 'claude', status: 'running' },
+  };
+  const childTab = { label: 'child', harness: { name: 'claude', status: 'running' } };
+  return {
+    pty: {
+      input,
+      terminalIdFor: (label: string) => (label === 'caller' ? 'caller-pty' : 'pty-1'),
+      isRunningFor: () => true,
+    },
+    tab: {
+      byLabel: (label: string) => (label === 'caller' ? callerTab : childTab),
+      isBusy: () => false,
+      findIndex: () => 0,
+      closeTab: vi.fn(),
+      cwdOf: () => '/workspace',
+    },
+    questions: { pendingFor: () => {} },
+    harness: {
+      latestScreenText: captureOf,
+      openDelegated: (_launch: unknown, _invocation: unknown, report: { report: (event: unknown) => void }) => {
+        report.report({ type: 'tab', label: 'child' });
+        report.report({ type: 'started', label: 'child', ptyId: 'pty-1' });
+      },
+    },
+    workspace: { cancel: vi.fn() },
+  } as unknown as Managers;
+}
+
+describe('caller events', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('delivers started, blocked, resumed, and terminal events in that order', async () => {
+    const { record, input, caller, delivery, advance } = eventDrain();
+    delivery.start();
+
+    await tick();
+    advance(100);
+    caller.capture = capture('❯ ', 1100, true);
+    transitionRun(record, { status: 'waiting_for_input', now: NOW });
+    await tick();
+    advance(100);
+    caller.capture = capture('❯ ', 1200, true);
+    transitionRun(record, { status: 'running', now: NOW });
+    await tick();
+    advance(100);
+    caller.capture = capture('❯ ', 1300, true);
+    settleRun(record, { status: 'cancelled', now: NOW });
+    await tick();
+
+    expect(writtenPrompts(input).map((prompt) => /"event":"(\w+)"/.exec(prompt)?.[1]))
+      .toEqual(['started', 'blocked', 'resumed', 'terminal']);
+  });
+
+  it('leaves only the later of two undelivered progress updates in the queue', () => {
+    const { record, caller, delivery } = eventDrain();
+    caller.busy = true;
+    delivery.start();
+    setRunProgress(record, 'first update', NOW);
+    setRunProgress(record, 'second update', NOW);
+
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    expect(progress[0]!.prompt).toContain('second update');
+    expect(progress[0]!.prompt).not.toContain('first update');
+  });
+
+  it('delivers the terminal event once with the answer and run link', async () => {
+    const { record, input, caller, delivery, advance } = eventDrain();
+    delivery.start();
+    settleRun(record, {
+      status: 'completed',
+      answer: 'the final answer',
+      now: NOW,
+      from: { label: 'child', processId: 'pty-1' },
+    });
+    expect(settleRun(record, { status: 'failed', now: NOW })).toBe(false);
+
+    await tick();
+    advance(100);
+    caller.capture = capture('❯ ', 1100, true);
+    await tick();
+
+    const terminals = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"terminal"'));
+    expect(terminals).toHaveLength(1);
+    expect(terminals[0]).toContain('"answer":"the final answer"');
+    expect(terminals[0]).toContain('"runLink":"harness://runs/run-1"');
+  });
+
+  it('names the run in a terminal event delivered after the child tab closed', async () => {
+    const registry = new RunRegistry();
+    const record = registry.publish({ runId: 'run-1', caller, now: NOW });
+    attachRunChild(record, { label: 'child', processId: 'pty-1' }, NOW);
+    transitionRun(record, { status: 'running', now: NOW });
+    settleRun(record, {
+      status: 'completed',
+      answer: 'done',
+      now: NOW,
+      from: { label: 'child', processId: 'pty-1' },
+    });
+    registry.closeChildTab('run-1');
+
+    const input = vi.fn();
+    let now = 1000;
+    const callerTerminal: TerminalState = {
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    };
+    const delivery = new EventDelivery(record, {
+      pty: { input }, terminal: () => callerTerminal, now: () => now,
+    });
+    delivery.start();
+    await tick();
+    now = 1100;
+    callerTerminal.capture = capture('❯ ', 1100, true);
+    await tick();
+
+    const terminal = writtenPrompts(input).find((prompt) => prompt.includes('"event":"terminal"'));
+    expect(terminal).toContain('"runId":"run-1"');
+    expect(terminal).toContain('"answer":"done"');
+    expect(terminal).toContain('harness://runs/run-1');
+  });
+
+  it('holds every event while the caller composer is occupied', async () => {
+    const { input, caller, delivery } = eventDrain();
+    caller.capture = capture('❯ half typed', 1000);
+    delivery.start();
+    await tick(3);
+    expect(input).not.toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"started"'));
+
+    caller.capture = capture('❯ ', 2000, true);
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"started"'));
+  });
+
+  it('starts the caller drain with the local launch and reports the terminal event', async () => {
+    const input = vi.fn();
+    const callerCapture = capture('❯ ', Date.now() + 60_000, true);
+    const managers = callerManagers(input, () => callerCapture);
+    const service = new RunService({
+      newRunId: () => 'run-1',
+      capabilities: CAPABILITIES,
+      startRun: (record, _launch, retireChild) => {
+        new LocalLaunch(managers, retireChild).start(record, { harness: 'claude' });
+      },
+    });
+    service.launch(caller, { harness: 'claude', command: 'task' });
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"started"'));
+
+    service.cancel('run-1');
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"terminal"'));
+    service.dispose();
+  });
+
+  it('drops queued events when the caller session is discarded', async () => {
+    const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES });
+    service.launch(caller, { harness: 'claude', command: 'task' });
+    const record = service.get('run-1')!;
+    attachRunChild(record, { label: 'child', processId: 'pty-1' }, NOW);
+    transitionRun(record, { status: 'running', now: NOW });
+    const input = vi.fn();
+    const callerTerminal: TerminalState = {
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    };
+    const delivery = new EventDelivery(record, { pty: { input }, terminal: () => callerTerminal });
+    delivery.start();
+    expect(record.events.entries.length).toBeGreaterThan(0);
+
+    service.discardCallerSession(caller);
+    expect(record.eventLoop).toBeUndefined();
+    await tick(3);
+    expect(input).not.toHaveBeenCalled();
     service.dispose();
   });
 });

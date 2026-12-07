@@ -42,11 +42,12 @@ None found beyond the source's own wording.
 
 ## Implementation steps
 
-1. Add the event queue to the run record with the event kind and snapshot, plus the progress slot that is replaced rather than appended.
-2. Append events from the status transitions and from settlement, in that order.
-3. Drain the caller's queue through the delivery gate, writing one structured event prompt per event.
-4. Record the final answer and run link before requesting the child tab close.
+1. Add the event queue and its loop handle to the run record in `src/harness/delegation/run-record.ts`: one ordered list of entries carrying the event kind and its rendered snapshot, one replaceable progress slot, the in-flight entry, and the last gate decision. Move the event-kind union there from `src/harness/delegation/tool.ts`, which keeps the event view and its projection.
+2. Append events from the status transitions, progress updates, and settlement in `src/harness/delegation/run-settlement.ts`, in that order, so a blocked event is recorded by the transition that caused it and the terminal event only after the answer and run link are on the record, before any child teardown.
+3. Create `src/harness/delegation/events.ts` with the structured event prompt, the progress replacement, and the caller drain loop: it reuses the delivery gate's live, ready, unblocked, empty-composer check against the caller's terminal and writes one event prompt at a time with `typeIntoHarness`, waiting for a settled post-write capture before the next.
+4. Extend `src/harness/delegation/local-delivery.ts` with the caller terminal adapter and the start of the event drain, and call it from `src/harness/delegation/local-launch.ts` before the child launch so even a launch that fails before its tab exists still reports its terminal event. Stop the drain when a caller session is discarded or the server disposes in `src/harness/delegation/run-registry.ts`.
 5. Extend `src/harness/delegation/delivery.test.ts` with the cases below.
+6. Update `product/specs/harness.md` with a delegated run events section, since the build workflow requires every delivered feature to be reflected in the functional specs and the plan names no spec file.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 

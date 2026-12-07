@@ -1,5 +1,7 @@
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
+import { recordRunEvent } from './events.js';
 import type {
+  HarnessRunEvent,
   RunChild,
   RunClarification,
   RunRecord,
@@ -23,6 +25,18 @@ export type RunTransition = Readonly<{
   reason?: string;
   resumeAt?: string;
 }>;
+
+// The event a status change reports: the first entry into running starts the stream, leaving a
+// waiting status resumes it, and entering one blocks it. A repeated status reports nothing.
+function transitionEvent(previous: RunStatus, next: RunStatus): HarnessRunEvent | undefined {
+  if (next === 'running') {
+    if (previous === 'provisioning') return 'started';
+    if (previous === 'waiting_for_input' || previous === 'waiting_for_usage_limit') return 'resumed';
+    return undefined;
+  }
+  if ((next === 'waiting_for_input' || next === 'waiting_for_usage_limit') && previous !== next) return 'blocked';
+  return undefined;
+}
 
 function isRecordedChild(record: RunRecord, from: RunChild | undefined): boolean {
   return from !== undefined
@@ -49,6 +63,9 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
   if (settlement.reason === undefined) delete record.reason;
   else record.reason = settlement.reason;
   if (settlement.answer !== undefined) record.answer = settlement.answer;
+  // The terminal event is recorded last, with the answer and run link already on the record, and
+  // before any teardown the settlement triggers closes the child.
+  recordRunEvent(record, 'terminal');
   if (record.deadlineTimer !== undefined) {
     clearTimeout(record.deadlineTimer);
     record.deadlineTimer = undefined;
@@ -61,12 +78,15 @@ export function settleRun(record: RunRecord, settlement: RunSettlement): boolean
 
 export function transitionRun(record: RunRecord, transition: RunTransition): boolean {
   if (record.terminalStatus !== undefined) return false;
+  const previous = record.status;
   record.status = transition.status;
   record.updatedAt = transition.now;
   if (transition.reason === undefined) delete record.reason;
   else record.reason = transition.reason;
   if (transition.resumeAt === undefined) delete record.resumeAt;
   else record.resumeAt = transition.resumeAt;
+  const event = transitionEvent(previous, transition.status);
+  if (event !== undefined) recordRunEvent(record, event);
   return true;
 }
 
@@ -74,6 +94,7 @@ export function setRunProgress(record: RunRecord, progress: string, now: string)
   if (record.terminalStatus !== undefined) return false;
   record.progress = progress;
   record.updatedAt = now;
+  recordRunEvent(record, 'progress');
   return true;
 }
 

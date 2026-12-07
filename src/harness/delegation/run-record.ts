@@ -16,6 +16,10 @@ export type RunStatus = (typeof RUN_STATUSES)[number];
 
 export type TerminalRunStatus = (typeof TERMINAL_RUN_STATUSES)[number];
 
+// The lifecycle event kinds the run reports to its original caller. A transition projects one of
+// these with the status snapshot it leaves behind.
+export type HarnessRunEvent = 'started' | 'blocked' | 'resumed' | 'progress' | 'clarification' | 'terminal';
+
 export type RunCaller = Readonly<{ label: string; incarnation: string }>;
 
 // The child tab's identity. Its label is display data, its incarnation is the never-reused
@@ -64,6 +68,21 @@ export type RunDelivery = {
 // so no timer outlives the record.
 export type RunDeliveryLoop = Readonly<{ kick: () => void; stop: () => void }>;
 
+// One event queued for the original caller: its kind and the exact prompt rendered when it was
+// appended, so a later transition cannot rewrite what an earlier event reported. A progress entry
+// is the one replaceable slot; every other kind keeps its arrival order.
+export type RunEventEntry = Readonly<{ event: HarnessRunEvent; prompt: string }>;
+
+// The caller's event queue: the ordered entries, the index of the single undelivered progress
+// entry, the write in flight, and the last gate decision. Plain data, discarded with the record.
+export type RunEventQueue = {
+  entries: RunEventEntry[];
+  progressIndex?: number;
+  inFlight?: RunEventEntry;
+  writtenAt?: number;
+  gate?: DeliveryGateDecision;
+};
+
 // One owner-local record per child run. The status fields stay JSON-compatible so the projection
 // can cross the remote channel; the runtime handles at the end stay on the host that owns the run
 // and are never projected.
@@ -94,6 +113,11 @@ export type RunRecord = {
   clarificationWaiters?: Set<() => void>;
   delivery?: RunDelivery;
   deliveryLoop?: RunDeliveryLoop;
+  // The events queued for the original caller outlive the child's own prompt queue: settlement
+  // stops the child drain but leaves the terminal event to be delivered, and ending the caller
+  // session stops this loop and drops the record together.
+  events: RunEventQueue;
+  eventLoop?: RunDeliveryLoop;
 };
 
 export type RunRecordInit = Readonly<{
@@ -114,6 +138,7 @@ export function createRunRecord(init: RunRecordInit): RunRecord {
     updatedAt: init.now,
     settlementWaiters: new Set(),
     abortController: new AbortController(),
+    events: { entries: [] },
     ...(init.callerRunId !== undefined && { callerRunId: init.callerRunId }),
     ...(init.childLabel !== undefined && { childLabel: init.childLabel }),
     ...(init.childProcessId !== undefined && { childProcessId: init.childProcessId }),

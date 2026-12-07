@@ -521,6 +521,14 @@ The caller can send follow-up instructions for as long as the run is live, inclu
 
 A child that has received its prompt stays `running` until it reports a terminal outcome, even while its screen looks idle. `waiting_for_input` and `waiting_for_usage_limit` are reported while a question or a resume is pending, and the run returns to `running` when either clears.
 
+### Delegated run events
+
+The original caller learns what its child is doing without polling. A run reports a started event when the child begins running, a blocked event when it starts waiting for an answer or a usage-limit resume, a resumed event when it runs again, a progress event for each progress report, and one terminal event when it settles. Each event carries the run ID, the event kind, and the status snapshot taken when it happened, and is written into the caller's own terminal as one structured prompt.
+
+Events are delivered one at a time, in order, and only when the caller's terminal can accept another prompt: the caller's tab must still be the session that launched the run, its harness must be live and ready, no question panel may be waiting on it, and its composer must be empty. A progress report replaces the previous undelivered progress event, so a burst of progress leaves only the latest, while started, blocked, resumed, and terminal events keep their order. A write is complete only once a settled capture taken after its submit shows the composer empty again.
+
+The terminal event is the last event and is delivered exactly once, carrying the run's final answer and run link when available. The answer and link are recorded before the child is closed, so a terminal event delivered after the child tab has gone still names the run and its result. Ending or replacing the caller's session discards the queued events with the run record; they are never delivered into a later tab that reuses the caller's label.
+
 ### Launch prompt (`with <prompt>`)
 
 A trailing `with <prompt>` clause gives the new harness an initial prompt that is typed and

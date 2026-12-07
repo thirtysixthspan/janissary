@@ -2,7 +2,7 @@ import type { ToolExecutor, ToolIdentity, ToolResult } from '../../mcp/tools.js'
 import type { LaunchOutcome, LaunchReceipt, LaunchRequest } from './admission.js';
 import { refusal, refusalText } from './refusals.js';
 import { runActionResult } from './run-action.js';
-import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
+import type { HarnessRunEvent, RunCaller, RunRecord, RunStatus } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { isTerminalRunStatus, projectRunStatus, runLink, type RunStatusView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS } from './run-wait.js';
@@ -111,8 +111,6 @@ export function validateHarnessArgs(args: Args): HarnessRequest | ArgsRefusal {
 }
 
 export type HarnessReceipt = Readonly<{ runId: string; status: RunStatus }>;
-
-export type HarnessRunEvent = 'started' | 'blocked' | 'resumed' | 'progress' | 'clarification' | 'terminal';
 
 export type HarnessEventView = RunStatusView & Readonly<{
   event: HarnessRunEvent;

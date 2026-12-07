@@ -6,7 +6,7 @@ import { tabIncarnation } from '../../tab/runtime.js';
 import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
 import type { Delivery } from './delivery.js';
-import { startDelivery } from './local-delivery.js';
+import { startDelivery, startEventDelivery } from './local-delivery.js';
 import type { RunRecord } from './run-record.js';
 import { attachRunChild, attachRunChildLabel, settleRun, transitionRun } from './run-settlement.js';
 import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSession } from './opencode-session.js';
@@ -62,6 +62,9 @@ export class LocalLaunch {
   ) {}
 
   start(record: RunRecord, options: LocalLaunchOptions): void {
+    // Events go to the caller's own terminal, so their drain starts before the child exists and a
+    // launch that fails early still reports its terminal event.
+    startEventDelivery(record, this.managers);
     if (record.terminalStatus !== undefined) return;
     const outcome = new RunLaunchOutcome(this.managers, record, this.retireChild, options);
     try {
