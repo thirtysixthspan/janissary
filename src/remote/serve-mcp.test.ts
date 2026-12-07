@@ -32,6 +32,7 @@ import { RemoteDelegation } from './serve-delegation.js';
 // are the ones production uses, with a fake `send` standing in for the session's framed transport.
 const mcpMock = vi.hoisted(() => ({
   executor: undefined as ToolExecutor | undefined,
+  readRun: undefined as ((runId: string, identity?: { sourceId: string; incarnation?: string }) => { text: string; isError: boolean }) | undefined,
   fetch: undefined as ((request: Request, options?: { authInfo?: { sourceId?: string } }) => Promise<Response>) | undefined,
   close: vi.fn(async () => {}),
 }));
@@ -61,8 +62,9 @@ vi.mock('node:crypto', async (importOriginal) => {
   };
 });
 vi.mock('../mcp/handler.js', () => ({
-  createHandler: (executor: ToolExecutor) => {
+  createHandler: (executor: ToolExecutor, _incarnationOf?: unknown, readRun?: typeof mcpMock.readRun) => {
     mcpMock.executor = executor;
+    mcpMock.readRun = readRun;
     return { fetch: mcpMock.fetch, close: mcpMock.close };
   },
 }));
@@ -159,6 +161,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   send = vi.fn();
   mcpMock.executor = undefined;
+  mcpMock.readRun = undefined;
   mcpMock.fetch = vi.fn(async () => new Response('ok', { status: 200 }));
   httpMock.createServer.mockClear();
   httpMock.server.listen.mockClear();
@@ -1341,10 +1344,12 @@ describe('delegation on the far host', () => {
     const answered = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
     expect(answered.isError).toBe(false);
     await expect(pending).resolves.toEqual({ text: '3000', isError: false });
+    expect(relayedCalls()).toEqual([]);
 
     const ordinary = execute('question', ARGS, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
     const frame = relayedCall();
+    expect(relayedCalls()).toHaveLength(1);
     f.processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'yes', isError: false });
     await expect(ordinary).resolves.toEqual({ text: 'yes', isError: false });
     f.processes.killAll();
@@ -1439,6 +1444,121 @@ describe('delegation on the far host', () => {
     if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
     const late = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
     expect(late.isError).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('answers every run-addressed action from the far-side record without relaying', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    const listed = await execute('harness', { action: 'list' }, signal(), CALLER);
+    expect(JSON.parse(listed.text)).toMatchObject({ runs: [{ runId: 'run-1', status: 'running' }] });
+
+    const sent = await execute('harness', { action: 'send', runId: 'run-1', message: 'keep going' }, signal(), CALLER);
+    expect(JSON.parse(sent.text)).toMatchObject({ runId: 'run-1', message: 'keep going' });
+
+    const waited = await execute('harness', { action: 'result', runId: 'run-1', waitMs: 0 }, signal(), CALLER);
+    expect(JSON.parse(waited.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    const cancelled = await execute('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(cancelled.text)).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('serves a remote run resource from the far-side record while the near side holds none', async () => {
+    const f = fixture();
+    await launched(f);
+    const readRun = mcpMock.readRun;
+    if (readRun === undefined) throw new Error('expected the run resource reader');
+
+    const snapshot = readRun('run-1', CALLER);
+    expect(snapshot.isError).toBe(false);
+    expect(JSON.parse(snapshot.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    const foreign = readRun('run-1', { sourceId: 'r2', incarnation: 'r2' });
+    expect(foreign).toEqual({ text: 'Harness run not found.', isError: true });
+    expect(readRun('run-1')).toEqual({ text: 'Harness run not found.', isError: true });
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('keeps the run resource readable after the child tab closes', async () => {
+    const f = fixture();
+    await launched(f);
+    const readRun = mcpMock.readRun;
+    if (readRun === undefined) throw new Error('expected the run resource reader');
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    const snapshot = readRun('run-1', CALLER);
+
+    expect(JSON.parse(snapshot.text)).toMatchObject({
+      runId: 'run-1', status: 'completed', answer: 'done', runLink: 'harness://runs/run-1',
+    });
+    f.processes.killAll();
+  });
+
+  it.each([
+    ['status', { action: 'status', runId: 'run-1' }],
+    ['result', { action: 'result', runId: 'run-1' }],
+    ['send', { action: 'send', runId: 'run-1', message: 'hello' }],
+    ['answer', { action: 'answer', runId: 'run-1', questionId: 'question-1', answer: 'yes' }],
+    ['cancel', { action: 'cancel', runId: 'run-1' }],
+  ])('refuses %s for a remote run from a foreign caller identity', async (_label, request) => {
+    const f = fixture();
+    await launched(f);
+
+    const refused = await farSideExecutor()('harness', request, signal(), { sourceId: 'r2', incarnation: 'r2' });
+
+    expect(refused).toEqual({ text: 'Harness run not found.', isError: true });
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('refuses a run-addressed action with no identity and a child action from the caller', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    expect(await execute('harness', { action: 'status', runId: 'run-1' }, signal()))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    expect(await execute('harness', { action: 'status', runId: 'run-1' }, signal(), { sourceId: 'r1' }))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    expect(await execute('harness', { action: 'progress', runId: 'run-1', message: 'halfway' }, signal(), CALLER))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    expect(await execute('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CALLER))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    f.processes.killAll();
+  });
+
+  it('delivers one terminal event and one child close for a completed remote run', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f);
+    const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const terminalPrompts = (): string[] => callerWrite.mock.calls
+      .map(([text]) => text as string)
+      .filter((text) => text.includes('event terminal'));
+    expect(terminalPrompts()).toHaveLength(1);
+    expect(terminalPrompts()[0]).toContain('"answer":"done"');
+    const closes = send.mock.calls.map(([frame]) => frame).filter((frame) => frame.type === 'child-closed');
+    expect(closes).toEqual([{ type: 'child-closed', id: 'run-1', runId: 'run-1', status: 'completed' }]);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'completed' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(terminalPrompts()).toHaveLength(1);
+    expect(relayedCalls()).toEqual([]);
     f.processes.killAll();
   });
 });

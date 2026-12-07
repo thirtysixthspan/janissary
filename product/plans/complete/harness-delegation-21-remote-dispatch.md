@@ -50,6 +50,11 @@ None found. This subplan adds routing to new modules and changes no existing too
 4. Apply the ownership predicate on the far side to every forwarded action.
 5. Extend `src/remote/serve-mcp.test.ts` with the cases below.
 
+Scope additions found while implementing:
+
+- `src/remote/serve-delegation.ts` is where the far-side endpoint resolves a scoped bearer into a run caller, so the requirement that a label alone confers no delegation access is enforced there: the caller resolver requires the authenticated incarnation and refuses an identity that carries only a label.
+- `product/specs/remote-server.md` is updated because the build task requires every delivered behavior in the functional specs, and its delegated-runs section is the one that already owns far-side run ownership.
+
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
 ## Tests

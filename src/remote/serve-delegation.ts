@@ -27,10 +27,11 @@ export type RemoteDelegationOptions = Readonly<{
 }>;
 
 // The identity a remote harness's scoped bearer resolves to. On this host the process id is the
-// stable, never-reused identity: one bearer per spawned process, revoked with it.
+// stable, never-reused identity: one bearer per spawned process, revoked with it. A label alone is
+// display data, so an identity without its incarnation resolves no caller at all.
 export function remoteCaller(identity?: ToolIdentity): RunCaller | undefined {
-  if (identity?.sourceId === undefined) return undefined;
-  return { label: identity.sourceId, incarnation: identity.incarnation ?? identity.sourceId };
+  if (identity?.sourceId === undefined || identity.incarnation === undefined) return undefined;
+  return { label: identity.sourceId, incarnation: identity.incarnation };
 }
 
 // One lifecycle edge for the projected child tab on the caller's side. The run's authoritative
