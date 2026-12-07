@@ -1,6 +1,7 @@
 import type { RemoteHandshake } from '../protocol.js';
 import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
 import type { SqlServerFrames } from '../sql-frames.js';
+import type { RemoteChildFrame } from '../frame/decode-child.js';
 
 // The pure type declarations `RemoteChannel` is built against, split out so the class file itself
 // holds only the state machine — the same reason `SessionListener` and `AcpSessionListener` already
@@ -83,4 +84,6 @@ export type RemoteChannelHandlers = {
   // The held-frame buffer overflowed and dropped its oldest frames. Reported through the same line
   // a truncated replay already has, since it is the same fact one layer further in.
   onTruncatedReplay?: () => void;
+  // A child frame no process listener claimed: the caller-side projection that owns child tabs.
+  onChildFrame?: (frame: RemoteChildFrame) => void;
 };

@@ -10,7 +10,7 @@ import { isShellMarkerNonce } from '../../value-guards.js';
 
 function decodeProcessState(value: unknown): RemoteProcessState | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
-  const { id, program, mode, harness, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd } = value as Record<string, unknown>;
+  const { id, program, mode, harness, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller } = value as Record<string, unknown>;
   const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
     ? shell as Record<string, unknown> : undefined;
   const shellNonce = shellRecord?.nonce;
@@ -24,7 +24,8 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     || !optionalNonEmptyString(store)
     || !(shell === undefined || isShellMarkerNonce(shellNonce))
     || !(offline === undefined || typeof offline === 'boolean') || !(cwd === undefined || nonEmptyString(cwd))
-    || !optionalNonEmptyString(agentName)) return;
+    || !optionalNonEmptyString(agentName)
+    || !optionalNonEmptyString(runId) || !optionalNonEmptyString(title) || !optionalNonEmptyString(caller)) return;
   return {
     id, program, mode,
     ...(harness !== undefined && { harness }),
@@ -38,6 +39,9 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     ...(shell !== undefined && { shell: { nonce: shellNonce as string } }),
     ...(offline !== undefined && { offline }),
     ...(cwd !== undefined && { cwd }),
+    ...(runId !== undefined && { runId }),
+    ...(title !== undefined && { title }),
+    ...(caller !== undefined && { caller }),
   };
 }
 

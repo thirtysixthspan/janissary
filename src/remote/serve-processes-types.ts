@@ -25,7 +25,10 @@ export type ProcessResources = {
   browser?: BrowserHandle;
 };
 export type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
-export type Entry = ProcessResources & { frame: SpawnFrame; store?: string };
+// A delegated child's identity beside its spawn frame: the run it belongs to, the title its
+// caller-side tab is projected under, and the caller label whose group receives it.
+export type RemoteChildProcess = { runId: string; title: string; caller: string };
+export type Entry = ProcessResources & { frame: SpawnFrame; store?: string; child?: RemoteChildProcess };
 
 // The e2e browser a `-b` spawn started on this host, if any. Closing it stops the guard, kills the
 // confined Chromium, and removes the browser's scratch workspace — so a harness that exits on its
@@ -59,4 +62,6 @@ export type RemoteSpawnOptions = Readonly<{
   workspaceDir?: string;
   label?: string;
   memoryId?: string;
+  // Set when the process is a delegated child, so the Attach inventory can name it.
+  child?: RemoteChildProcess;
 }>;

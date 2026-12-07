@@ -103,6 +103,7 @@ export class RemoteRunLaunch {
         workspaceDir: directory,
         label,
         ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+        child: { runId: record.runId, title: label, caller: record.caller.label },
       });
     } catch (error) {
       await this.releaseLease(processId);

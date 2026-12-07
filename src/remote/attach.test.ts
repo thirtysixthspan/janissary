@@ -8,10 +8,13 @@ import { notify } from '../notifications/index.js';
 import { clearRemoteFileCacheForWorkspace } from '../file-navigator/remote/file-cache.js';
 import { addBusy, clearBusy, deleteBusy } from '../tab/runtime-operations.js';
 import type { Managers } from '../managers.js';
-import type { ServerFrame } from './protocol-frames.js';
+import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
+import type { Tab } from '../tab/types.js';
+import { HarnessManager } from '../harness/manager.js';
 
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
 vi.mock('../file-navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
+vi.mock('../harness/observers.js', () => ({ harnessRuntime: vi.fn(() => ({ dispose: vi.fn() })) }));
 
 const sessionId = '12345678-1234-1234-1234-123456789abc';
 
@@ -21,25 +24,62 @@ function setup() {
   tab.remote = { address: 'devbox', host: 'devbox' };
   tab.view = 'harness';
   tab.harness = { name: 'claude', program: 'claude', ptyId: 'r1', status: 'running' };
+  const tabs = [tab];
+  const events: string[] = [];
   const transports: Array<{ onData: (data: string) => void; onExit: () => void; write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }> = [];
   const managers = {
-    pty: { spawnTransport: vi.fn((_label, _program, _command, _cwd, handlers) => {
-      const transport = { ...handlers, write: vi.fn(), kill: vi.fn() };
-      transports.push(transport);
-      return { id: `ssh${transports.length}`, ...transport };
-    }) },
-    tab: {
-      tabs: [tab], byLabel: (label: string) => label === tab.label ? tab : undefined,
-      clearBusy: vi.fn(), closeTab: vi.fn(),
+    pty: {
+      spawnTransport: vi.fn((_label, _program, _command, _cwd, handlers) => {
+        const transport = { ...handlers, write: vi.fn(), kill: vi.fn() };
+        transports.push(transport);
+        return { id: `ssh${transports.length}`, ...transport };
+      }),
+      registerRemotePty: vi.fn((label: string, channel: { attach: (id: string, listener: unknown) => void }, _options: unknown, recordedId?: string) => {
+        const id = recordedId ?? `rpty-${label}`;
+        channel.attach(id, {
+          onOutput: (data: string) => messageBus.emit('pty', { type: 'data', id, data }),
+          onExit: () => messageBus.emit('pty', { type: 'exit', id, exitCode: 0 }),
+        });
+        return id;
+      }),
+      spawnDimensions: () => ({ cols: 80, rows: 24 }),
+      closeTab: vi.fn(),
+      reassignTransports: vi.fn(),
     },
+    tab: {
+      tabs,
+      byLabel: (label: string) => tabs.find((candidate) => candidate.label === label),
+      cur: () => tabs[0],
+      cwdOf: () => '/remote/work',
+      launchDir: '/local',
+      setCwd: vi.fn(),
+      append: vi.fn(),
+      addBusy: vi.fn(() => { events.push('busy'); }),
+      deleteBusy: vi.fn(),
+      clearBusy: vi.fn(() => { events.push('ready'); }),
+      insertTabInGroup: (next: Tab) => { tabs.push(next); },
+      findIndex: (label: string) => tabs.findIndex((candidate) => candidate.label === label),
+      harnessTab: (label: string) => tabs.find((candidate) => candidate.label === label && candidate.harness !== undefined),
+      setActiveTab: vi.fn(),
+      closeTab: vi.fn((index: number) => {
+        const closing = tabs[index];
+        if (closing === undefined) return;
+        tabs.splice(index, 1);
+        managers.pty.closeTab(closing.label);
+        remote.release(closing.label);
+      }),
+    },
+    terminalRuntime: { install: vi.fn() },
   } as unknown as Managers;
+  (managers as unknown as { harness: HarnessManager }).harness = new HarnessManager(managers);
   const remote = new RemoteManager(managers);
+  (managers as unknown as { remote: RemoteManager }).remote = remote;
   const handlers = { onReady: vi.fn(), onFailed: vi.fn(), onClosed: vi.fn() };
   const channel = remote.create(tab.label, { destination: 'devbox', host: 'devbox', address: 'devbox' }, '/local', handlers);
   transports[0].onData(`${encodeHandshake(sessionId)}\n`);
   const frame = (value: ServerFrame) => transports.at(-1)!.onData(`${encodeFrame(value)}\n`);
   frame({ type: 'workspace-ready', dir: '/remote/work' });
-  return { tab, remote, channel, managers, handlers, transports, frame };
+  return { tab, tabs, remote, channel, managers, handlers, transports, frame, events };
 }
 
 describe('remote attachment', () => {
@@ -248,6 +288,93 @@ describe('remote attachment', () => {
     expect(connect.mock.calls.length).toBeGreaterThan(1);
     retry.stop(); const count = connect.mock.calls.length;
     vi.advanceTimersByTime(60_000); expect(connect).toHaveBeenCalledTimes(count);
+  });
+});
+
+describe('delegated child projection', () => {
+  const created = { type: 'child-created', id: 'child1', runId: 'run-1', title: 'opencode-run-1', harness: 'opencode', caller: 'work' } as const;
+  const started = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'started' } as const;
+  const blocked = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'blocked' } as const;
+  const resumed = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'resumed' } as const;
+  const closed = { type: 'child-closed', id: 'child1', runId: 'run-1', status: 'completed' } as const;
+
+  it('adds one tab in the caller group without selecting it', () => {
+    const h = setup();
+    h.frame(created);
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.group).toBe(h.tab.group);
+    expect(h.tabs).toHaveLength(2);
+    expect(h.managers.tab.setActiveTab).not.toHaveBeenCalled();
+    h.remote.dispose();
+  });
+
+  it('streams the child output over the existing PTY', () => {
+    const h = setup();
+    h.frame(created);
+    const received: Array<{ id: string; data: string }> = [];
+    const subscription = messageBus.on('pty', 'data', (event) => {
+      if (event.type === 'data') received.push({ id: event.id, data: event.data });
+    });
+    h.frame({ type: 'output', id: 'child1', data: 'child output' });
+    subscription.unsubscribe();
+    expect(received).toContainEqual({ id: 'child1', data: 'child output' });
+    h.remote.dispose();
+  });
+
+  it('applies lifecycle edges to the projected tab in order', () => {
+    const h = setup();
+    h.frame(created);
+    h.events.length = 0;
+    h.frame(started);
+    h.frame(blocked);
+    h.frame(resumed);
+    expect(h.events).toEqual(['ready', 'busy', 'ready']);
+    h.remote.dispose();
+  });
+
+  it('closes the tab and releases it once on the terminal frame', () => {
+    const h = setup();
+    h.frame(created);
+    h.frame(closed);
+    h.frame(closed);
+    expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
+    expect(h.managers.pty.closeTab).toHaveBeenCalledExactlyOnceWith(created.title);
+    expect(h.tabs).toHaveLength(1);
+    h.remote.dispose();
+  });
+
+  it('restores two children from the Attach inventory and creates no duplicates on a second attach', () => {
+    const h = setup();
+    const processes: RemoteProcessState[] = [
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work' },
+      { id: 'child2', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-2', title: 'opencode-run-2', caller: 'work' },
+    ];
+    h.frame({ type: 'session-state-result', processes });
+    expect(h.tabs).toHaveLength(3);
+    h.frame({ type: 'session-state-result', processes });
+    expect(h.tabs).toHaveLength(3);
+    expect(h.managers.tab.setActiveTab).not.toHaveBeenCalled();
+    h.remote.dispose();
+  });
+
+  it('closes a previously projected child missing from the inventory', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work' },
+    ] });
+    h.frame({ type: 'session-state-result', processes: [] });
+    expect(h.managers.tab.closeTab).toHaveBeenCalledOnce();
+    expect(h.tabs).toHaveLength(1);
+    h.remote.dispose();
+  });
+
+  it('updates rather than duplicates a replayed created frame', () => {
+    const h = setup();
+    h.frame(created);
+    h.frame(created);
+    expect(h.tabs).toHaveLength(2);
+    expect(h.managers.pty.registerRemotePty).toHaveBeenCalledOnce();
+    h.remote.dispose();
   });
 });
 

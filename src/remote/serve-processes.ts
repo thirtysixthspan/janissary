@@ -86,8 +86,9 @@ export class RemoteProcesses {
     const held = this.pending.end(frame.id);
     if (held === undefined || this.mcp !== endpoint) endpoint.revoke(frame.id);
     if (held === undefined || this.mcp !== endpoint) throw new Error(`Spawn ${frame.id} was cancelled before it started.`);
+    const { child } = options;
     const store = mcp.memory;
-    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp, options), frame, ...(store !== undefined && { store }) });
+    this.entries.set(frame.id, { ...this.spawnPty(frame, mcp, options), frame, ...(store !== undefined && { store }), ...(child !== undefined && { child }) });
     if (store !== undefined) this.send({ type: 'store-ready', id: frame.id, store });
     if (held.size !== undefined) this.resize(frame.id, held.size.cols, held.size.rows);
     for (const data of held.input) this.input(frame.id, data);

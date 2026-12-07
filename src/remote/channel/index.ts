@@ -33,6 +33,7 @@ export class RemoteChannel {
     this.router = new SessionRouter({
       onSessionExit: handlers.onSessionExit,
       onTruncatedReplay: handlers.onTruncatedReplay,
+      onChildFrame: handlers.onChildFrame,
     }, restoringMcpPtyId);
   }
 

@@ -355,6 +355,10 @@ export type RemoteProcessState = {
   shell?: { nonce: string };
   offline?: boolean;
   cwd?: string;
+  // A delegated child's identity, present only for a process a run owns: the run it belongs to,
+  // the title its caller-side tab is projected under, and the caller label whose group receives it.
+  // The process id above is the child's transport key and `harness` names the projected harness.
+  runId?: string; title?: string; caller?: string;
 };
 
 export type RemoteFrame = ClientFrame | ServerFrame;

@@ -1,4 +1,5 @@
 import type { RemoteAddress } from '../remote/address.js';
+import type { RemoteChannel } from '../remote/channel/index.js';
 import type { RemoteResume } from '../remote/resume.js';
 import type { RemoteNameRetry } from '../launch-name/fail-remote.js';
 
@@ -58,6 +59,10 @@ export interface SpawnTabOptions {
   // other, but it never takes the active tab or keyboard focus, and it reports its identities and
   // terminal edges to the run that owns it instead.
   background?: BackgroundLaunch;
+  // Set for the caller-side projection of a delegated child already running on the peer: the tab
+  // adopts that process id as its PTY through this existing channel, so no second SSH connection
+  // is opened and no workspace is provisioned again.
+  projection?: { channel: RemoteChannel; processId: string };
 }
 
 // The identity and terminal edges a delegated launch reports to the run that owns it. A successful

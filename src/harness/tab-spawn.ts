@@ -17,6 +17,7 @@ import { wireProvisioning } from '../workspace/provision-wire.js';
 import { failHarnessSpawn, startRemoteTab } from './remote-launch.js';
 import type { Managers } from '../managers.js';
 import type { McpLaunch } from '../mcp/manager.js';
+import type { RemoteAddress } from '../remote/address.js';
 
 type McpDecision = { enabled: boolean; launch: McpLaunch | undefined; memory: boolean };
 
@@ -33,7 +34,7 @@ export function memoryOn(mcpEnabled: boolean, memory: boolean | undefined): bool
 // sees it. A remote launch ships that value in its spawn frame; the far side registers it rather
 // than minting a second one.
 function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined): McpDecision {
-  if (options.resumePtyId !== undefined) {
+  if (options.resumePtyId !== undefined || options.projection !== undefined) {
     const adopted = options.mcpScope === undefined || launch === undefined
       ? launch
       : { ...launch, scope: options.mcpScope };
@@ -93,7 +94,7 @@ export class HarnessTabSpawn {
     this.activate(label, options.background);
 
     if (remote) {
-      startRemoteTab(this.managers, options, remote, (remoteCwd, notice) => this.finishSpawn({ ...options, cwd: remoteCwd }, mcp, notice));
+      this.startRemote(options, mcp, remote);
       return;
     }
     const ready = options.ready;
@@ -113,6 +114,16 @@ export class HarnessTabSpawn {
     );
   }
 
+  // A remote launch either provisions its workspace on the peer, or adopts a process the peer
+  // already runs for a projected delegated child, over the caller's existing channel.
+  private startRemote(options: SpawnTabOptions, mcp: McpDecision, remote: RemoteAddress): void {
+    if (options.projection !== undefined) {
+      this.finishSpawn({ ...options, resumePtyId: options.projection.processId }, mcp);
+      return;
+    }
+    startRemoteTab(this.managers, options, remote, (remoteCwd, notice) => this.finishSpawn({ ...options, cwd: remoteCwd }, mcp, notice));
+  }
+
   // Spawn the PTY and wire up its screen reader/recorder — the part of tab creation that actually
   // depends on `cwd` existing on disk, so it can't run until a `-w` launch's clone has finished.
   // For a remote tab the PTY is a session on the other host and `remoteNotice` is that host's own
@@ -125,7 +136,7 @@ export class HarnessTabSpawn {
     const { name, label, cwd, workspaceDir, offline, autoApprove, autoResume, browser, model, effort, remote } = options;
     const program = HARNESS_COMMANDS[name];
     const command = buildHarnessCommand(name, model, effort, mcp.enabled);
-    const channel = remote ? this.managers.remote.get(label) : undefined;
+    const channel = options.projection?.channel ?? (remote ? this.managers.remote.get(label) : undefined);
     // A remote tab starts nothing locally: the remote builds its own guard, child, and workspace on
     // the far side from the `browser` flag on the spawn frame.
     const spawnEnv = channel
@@ -158,7 +169,7 @@ export class HarnessTabSpawn {
       spawnEnv.handle?.close();
       throw error;
     }
-    if (mcp.launch?.scope !== undefined) this.managers.mcp?.registerScope(label, mcp.launch.scope);
+    this.registerScope(options, label, mcp);
     if (remote) this.managers.tab.setCwd(label, cwd);
     const notice = remote ? remoteNotice : (workspaceDir ? sandboxNotice() : undefined);
     if (notice) this.managers.tab.append(label, { input: '', output: notice });
@@ -169,6 +180,12 @@ export class HarnessTabSpawn {
     if (warning) notify(this.managers, 'auto-approve-no-workspace', label, warning);
     messageBus.emit('state', { type: 'dirty' });
     this.reportStarted(options, label, spawnedId);
+  }
+
+  // A projected child's MCP endpoint is the far host's, so its near-side tab registers no scope.
+  private registerScope(options: SpawnTabOptions, label: string, mcp: McpDecision): void {
+    if (options.projection !== undefined || mcp.launch?.scope === undefined) return;
+    this.managers.mcp?.registerScope(label, mcp.launch.scope);
   }
 
   // Point the live tab at the PTY it just got. Inside `finishSpawn`'s ownership block, so a tab is

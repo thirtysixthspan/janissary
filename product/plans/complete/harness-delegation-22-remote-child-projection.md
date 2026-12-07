@@ -51,6 +51,17 @@ None found. Existing Attach behavior for ordinary harnesses is unchanged.
 
 Each numbered step ends with a green checkpoint: run `$janissary/scripts/run.mjs check-diff` and leave the tree green before the next step.
 
+Scope additions found while implementing:
+
+- `src/remote/child-tabs.ts` is the caller-side projection owner: the run-id-to-tab map, creation through the existing attach shape, lifecycle updates, closure through the ordinary tab walk, and inventory reconciliation. It is a module of its own because `src/remote/attach.ts` is already the entry/resource owner and the projection must stay under the 200-line production limit.
+- `src/remote/entry-factory.ts` composes the channel's frame handlers, so it forwards unclaimed child frames and each `session-state-result` inventory to the projection instead of dropping or ignoring them.
+- `src/remote/channel/sessions.ts`, `src/remote/channel/types.ts`, and `src/remote/channel/index.ts` carry an `onChildFrame` fallback: a child frame no process listener claimed reaches the projection, while the existing hold-and-replay behavior during an attach is unchanged.
+- `src/remote/manager.ts` constructs the projection beside `RemoteMemoryTabs` and drops a projected tab's bookkeeping when its label is released.
+- `src/harness/spawn-options.ts` and `src/harness/tab-spawn.ts` carry a projection launch: the tab adopts the far-side process id as its PTY on the caller's existing channel, so `attachRemote` opens it without a second SSH connection, without provisioning, and without registering a near-side MCP scope.
+- `src/remote/protocol-frames.ts`, `src/remote/serve-processes-types.ts`, `src/remote/serve-processes.ts`, `src/remote/serve-processes-reads.ts`, and `src/remote/serve-delegation-launch.ts` add the child's run ID, title, harness name, and caller label to the far-side process state, which is the Attach inventory the near side reconciles.
+- `src/remote/frame/decode-sessions.ts` validates and keeps those inventory fields on the near side; without it the decoder would drop them and an attach could not rebuild projected children.
+- `product/specs/remote-server.md` documents the projected tab behavior beside the child frames it already describes.
+
 ## Tests
 
 `src/remote/attach.test.ts`:

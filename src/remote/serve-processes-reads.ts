@@ -8,7 +8,10 @@ import { spawnFrameState } from './process-state.js';
 // beside the table rather than inside it so serve-processes.ts stays under the file-size limit.
 
 export function processStates(entries: Map<string, Entry>): RemoteProcessState[] {
-  return [...entries.values()].map(({ frame, store }) => spawnFrameState(frame, store));
+  return [...entries.values()].map(({ frame, store, child }) => ({
+    ...spawnFrameState(frame, store),
+    ...(child !== undefined && { runId: child.runId, title: child.title, caller: child.caller }),
+  }));
 }
 
 export function latestCaptureOf(entries: Map<string, Entry>, id: string): ScreenCapture | undefined {

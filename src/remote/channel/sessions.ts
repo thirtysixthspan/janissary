@@ -51,9 +51,17 @@ type ChildFrame = ChildCreatedFrame | ChildStateFrame | ChildClosedFrame;
 export type SessionRouterHandlers = {
   onSessionExit?: (id: string, label: string | undefined, harness: boolean) => void;
   onTruncatedReplay?: () => void;
+  // A child frame no process listener claimed: the caller-side projection that owns child tabs.
+  onChildFrame?: (frame: ChildFrame) => void;
 };
 
 type HeldFrame = Exclude<PendingFrame, { type: 'exit' }>;
+
+const CHILD_FRAME_TYPES = new Set<string>(['child-created', 'child-state', 'child-closed']);
+
+function isChildFrame(frame: HeldFrame): frame is ChildFrame {
+  return CHILD_FRAME_TYPES.has(frame.type);
+}
 
 // Deliver one held frame to the listener that just registered, in arrival order. The exit frame is
 // the one that ends a listener's life, so `attach` handles it and this covers the rest.
@@ -97,6 +105,7 @@ export class SessionRouter {
         listener.onExit(frame.exitCode);
         continue;
       }
+      if (isChildFrame(frame)) { this.child(frame); continue; }
       deliverHeldFrame(listener, frame);
     }
     if (this.pending.overflowed()) this.handlers.onTruncatedReplay?.();
@@ -186,16 +195,25 @@ export class SessionRouter {
   // The delegated-child projection family, held and delivered exactly as output is: a replayed
   // creation, edge, or closure can arrive before the attach that rebuilds the child's tab has
   // registered its listener, and dropping it would leave the projection missing a child forever.
-  childCreated(frame: ChildCreatedFrame): void { this.routeChild(frame)?.onChildCreated?.(frame); }
+  childCreated(frame: ChildCreatedFrame): void { this.child(frame); }
 
-  childState(frame: ChildStateFrame): void { this.routeChild(frame)?.onChildState?.(frame); }
+  childState(frame: ChildStateFrame): void { this.child(frame); }
 
-  childClosed(frame: ChildClosedFrame): void { this.routeChild(frame)?.onChildClosed?.(frame); }
+  childClosed(frame: ChildClosedFrame): void { this.child(frame); }
 
-  private routeChild(frame: ChildFrame): SessionListener | undefined {
+  // A child frame goes to the process listener that declared the handler it needs, and otherwise
+  // to the caller-side projection, which owns the projected tab.
+  private child(frame: ChildFrame): void {
     const listener = this.sessions.get(frame.id);
-    if (listener === undefined && this.holding) this.pending.hold(frame);
-    return listener;
+    if (listener === undefined) {
+      if (this.holding) this.pending.hold(frame);
+      else this.handlers.onChildFrame?.(frame);
+      return;
+    }
+    if (frame.type === 'child-created' && listener.onChildCreated !== undefined) { listener.onChildCreated(frame); return; }
+    if (frame.type === 'child-state' && listener.onChildState !== undefined) { listener.onChildState(frame); return; }
+    if (frame.type === 'child-closed' && listener.onChildClosed !== undefined) { listener.onChildClosed(frame); return; }
+    this.handlers.onChildFrame?.(frame);
   }
 
   exit(frame: ExitFrame): void {
