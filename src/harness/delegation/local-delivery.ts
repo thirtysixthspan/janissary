@@ -14,7 +14,7 @@ export function deliveryTerminal(record: RunRecord, managers: Managers): Deliver
   if (tab === undefined || tab.sessionTerminated !== undefined) return undefined;
   const harness = tab.harness;
   if (harness === undefined || harness.status !== 'running') return undefined;
-  if (managers.pty.terminalIdFor(label) === undefined) return undefined;
+  if (!managers.pty.isRunningFor(ptyId, [label])) return undefined;
   return {
     ptyId,
     harnessName: harness.name,

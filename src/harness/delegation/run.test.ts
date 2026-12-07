@@ -1506,7 +1506,7 @@ function flush(): Promise<void> {
 function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: RunService; closeTab: ReturnType<typeof vi.fn> } {
   const closeTab = vi.fn();
   const managers = {
-    pty: { terminalIdFor: () => 'pty-opencode' },
+    pty: { isRunningFor: () => true },
     tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab, byLabel: vi.fn() },
     workspace: { cancel: vi.fn() },
     harness: {

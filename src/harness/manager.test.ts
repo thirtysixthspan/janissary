@@ -138,6 +138,7 @@ function makeManagers(
       // Stands in for the rule `ownsTerminal` already applies: a plugin tab's own PTY is found by
       // label, which is the only way a shell tab's recorder can be reached.
       terminalIdFor: vi.fn(() => 'pty-1'),
+      isRunningFor: vi.fn(() => true),
     },
     workspace: { create: () => ({ dir: '/workspace/claude' }), preflight: vi.fn() },
     openFile: { edit },

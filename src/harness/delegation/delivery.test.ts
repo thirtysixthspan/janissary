@@ -308,6 +308,7 @@ describe('send', () => {
 function localLaunch(options: {
   harness?: string;
   openCodeSession?: (label: string) => OpenCodeSession | undefined;
+  isRunningFor?: (ptyId: string, labels: readonly string[]) => boolean;
 } = {}): {
   service: RunService;
   record: RunRecord;
@@ -321,7 +322,7 @@ function localLaunch(options: {
   let background: { report: (event: unknown) => void } | undefined;
   let pending = false;
   const managers = {
-    pty: { input, terminalIdFor: () => 'pty-1' },
+    pty: { input, terminalIdFor: () => 'pty-1', isRunningFor: options.isRunningFor ?? (() => true) },
     tab: { byLabel: () => tab, isBusy: () => false, findIndex: () => 0, closeTab: vi.fn(), cwdOf: () => '/workspace' },
     questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
@@ -402,6 +403,27 @@ describe('question panel', () => {
     setPending(false);
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    service.dispose();
+  });
+});
+
+describe('recorded child terminal', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('keeps the queue and writes nothing when the recorded child terminal is no longer the tab terminal', async () => {
+    const isRunningFor = vi.fn(() => false);
+    const { service, record, input } = localLaunch({ isRunningFor });
+    await vi.advanceTimersByTimeAsync(0);
+    await tick(3);
+    expect(isRunningFor).toHaveBeenCalledWith('pty-1', ['child']);
+    expect(input).not.toHaveBeenCalled();
+    expect(record.delivery?.prompts).toEqual(['task']);
     service.dispose();
   });
 });
