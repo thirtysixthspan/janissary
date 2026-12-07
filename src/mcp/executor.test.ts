@@ -656,6 +656,37 @@ describe('createLocalExecutor', () => {
         vi.useRealTimers();
       }
     });
+
+    it('reports no delegated child when the asking incarnation owns no run', async () => {
+      const { managers } = callerTabs();
+      const { service } = serviceWithRuns();
+
+      const outcome = await askCaller(
+        managers,
+        service,
+        { label: 'unknown', incarnation: 'unknown-inc' },
+        { tab: 'unknown', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+
+      expect(outcome).toEqual({ error: 'audience caller needs a delegated child tab.' });
+    });
+
+    it('reports the run ended when the question arrives after settlement', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      settleRun(root, { status: 'cancelled', reason: 'Caller cancelled.', now: new Date().toISOString() });
+
+      const outcome = await askCaller(
+        managers,
+        service,
+        { label: 'child-a', incarnation: 'a-inc' },
+        { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+
+      expect(outcome).toEqual({ error: 'The delegated run has ended.' });
+    });
   });
 
   const identity = { sourceId: 'build' };

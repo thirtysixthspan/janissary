@@ -172,21 +172,25 @@ function deliver(managers: Managers, service: RunService, caller: RunCaller, tex
   return true;
 }
 
-// Route one child's question to its immediate caller and wait for the answer. The child's own tab
-// is not involved, so no panel opens; the pending entry lives on the run and its resolver is
-// released by an answer, an abort, or the run ending.
-export async function askCaller(
-  managers: Managers,
+export type CallerDeliver = (record: RunRecord, prompt: string) => boolean;
+
+// The wait shared by the local and far-side adapters: find the asking child's run, hold its
+// question, deliver the prompt through the adapter, and resolve with the answer, the cancellation,
+// or the reason it could not be asked. An abort that lands while the prompt is being delivered
+// still clears the pending question before the wait resolves.
+export async function waitForCallerAnswer(
   service: RunService,
-  asker: RunCaller,
+  asker: RunCaller | undefined,
   request: QuestionArgs,
   signal: AbortSignal,
+  deliverPrompt: CallerDeliver,
 ): Promise<CallerQuestionOutcome> {
-  const record = service.clarificationTarget(asker);
+  const record = asker === undefined ? undefined : service.clarificationTarget(asker);
   if (record === undefined) return { error: CALLER_QUESTION_NO_RUN };
   if (signal.aborted) return { answer: QUESTION_CANCELLED };
   let settle: (answer: QuestionAnswer) => void = () => {};
-  // Promise.withResolvers is not in the configured TypeScript library target.
+  // The web project typechecks this shared module with an ES2023 library, which predates
+  // Promise.withResolvers.
   // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
   const answer = new Promise<QuestionAnswer>((resolve) => { settle = resolve; });
   const questionId = await beginClarification(record, request, settle, signal);
@@ -194,7 +198,7 @@ export async function askCaller(
     if (signal.aborted) return { answer: QUESTION_CANCELLED };
     return { error: record.terminalStatus === undefined ? CALLER_QUESTION_UNREACHABLE : CALLER_QUESTION_ENDED };
   }
-  if (!deliver(managers, service, record.caller, callerQuestionPrompt(record, questionId, request))) {
+  if (!deliverPrompt(record, callerQuestionPrompt(record, questionId, request))) {
     endClarification(record, questionId);
     return { error: CALLER_QUESTION_UNREACHABLE };
   }
@@ -209,4 +213,18 @@ export async function askCaller(
   } finally {
     signal.removeEventListener('abort', onAbort);
   }
+}
+
+// Route one child's question to its immediate caller and wait for the answer. The child's own tab
+// is not involved, so no panel opens; the pending entry lives on the run and its resolver is
+// released by an answer, an abort, or the run ending.
+export async function askCaller(
+  managers: Managers,
+  service: RunService,
+  asker: RunCaller,
+  request: QuestionArgs,
+  signal: AbortSignal,
+): Promise<CallerQuestionOutcome> {
+  return waitForCallerAnswer(service, asker, request, signal,
+    (record, prompt) => deliver(managers, service, record.caller, prompt));
 }

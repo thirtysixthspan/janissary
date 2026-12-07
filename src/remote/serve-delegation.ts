@@ -1,11 +1,4 @@
-import {
-  CALLER_QUESTION_ENDED,
-  CALLER_QUESTION_NO_RUN,
-  CALLER_QUESTION_UNREACHABLE,
-  beginClarification,
-  callerQuestionPrompt,
-  endClarification,
-} from '../harness/delegation/caller-question.js';
+import { waitForCallerAnswer } from '../harness/delegation/caller-question.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
 import { RunService } from '../harness/delegation/run-service.js';
@@ -14,7 +7,6 @@ import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../mcp/tools.js';
 import { knownModel, readCatalog } from '../models/catalog-file.js';
-import { QUESTION_CANCELLED, type QuestionAnswer } from '../questions.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
 import { callerTerminalDeps, remoteTerminal } from './serve-delegation-terminal.js';
@@ -60,41 +52,17 @@ async function askCaller(
   request: QuestionArgs,
   signal: AbortSignal,
 ): Promise<ToolResult> {
-  if (asker === undefined) return { text: CALLER_QUESTION_NO_RUN, isError: true };
-  const record = service.clarificationTarget(asker);
-  if (record === undefined) return { text: CALLER_QUESTION_NO_RUN, isError: true };
-  if (signal.aborted) return { text: formatQuestionAnswer(QUESTION_CANCELLED), isError: false };
-  let settle: (answer: QuestionAnswer) => void = () => {};
-  // Promise.withResolvers is not in the configured TypeScript library target.
-  // eslint-disable-next-line unicorn/prefer-promise-with-resolvers
-  const answer = new Promise<QuestionAnswer>((resolve) => { settle = resolve; });
-  const questionId = await beginClarification(record, request, settle, signal);
-  if (questionId === undefined) {
-    if (signal.aborted) return { text: formatQuestionAnswer(QUESTION_CANCELLED), isError: false };
-    const text = record.terminalStatus === undefined ? CALLER_QUESTION_UNREACHABLE : CALLER_QUESTION_ENDED;
-    return { text, isError: true };
-  }
-  announceState(send, record, 'blocked');
-  if (remoteTerminal(processes, record.caller.label) === undefined) {
-    endClarification(record, questionId);
-    announceState(send, record, 'resumed');
-    return { text: CALLER_QUESTION_UNREACHABLE, isError: true };
-  }
-  service.callerWrites.for(record.caller, callerTerminalDeps(processes, record.caller))
-    .enqueue(callerQuestionPrompt(record, questionId, request));
-  if (signal.aborted) {
-    endClarification(record, questionId);
-    announceState(send, record, 'resumed');
-    return { text: formatQuestionAnswer(QUESTION_CANCELLED), isError: false };
-  }
-  const onAbort = (): void => { endClarification(record, questionId); };
-  signal.addEventListener('abort', onAbort, { once: true });
-  try {
-    return { text: formatQuestionAnswer(await answer), isError: false };
-  } finally {
-    signal.removeEventListener('abort', onAbort);
-    announceState(send, record, 'resumed');
-  }
+  let held: RunRecord | undefined;
+  const outcome = await waitForCallerAnswer(service, asker, request, signal, (record, prompt) => {
+    announceState(send, record, 'blocked');
+    held = record;
+    if (remoteTerminal(processes, record.caller.label) === undefined) return false;
+    service.callerWrites.for(record.caller, callerTerminalDeps(processes, record.caller)).enqueue(prompt);
+    return true;
+  });
+  if (held !== undefined) announceState(send, held, 'resumed');
+  if ('error' in outcome) return { text: outcome.error, isError: true };
+  return { text: formatQuestionAnswer(outcome.answer), isError: false };
 }
 
 // The run service on the far host, beside the process table and the run-clone lease owner. It is
