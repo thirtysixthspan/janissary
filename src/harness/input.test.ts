@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { typeIntoHarness } from './input.js';
+import { WriteBoundary } from './write-boundary.js';
 
 describe('typeIntoHarness', () => {
   beforeEach(() => {
@@ -33,5 +34,30 @@ describe('typeIntoHarness', () => {
       vi.advanceTimersByTime(50);
       expect(input).toHaveBeenCalledWith('p1', '\r');
     }
+  });
+
+  // A PTY write can fail (the session is gone, the pipe is closed). The boundary must be freed
+  // either way: a held lease blocks every later automated prompt and holds human typing forever.
+  it('releases the boundary when the paste write throws', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'task') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+
+    expect(() => typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task')).toThrow('paste failed');
+
+    expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('releases the boundary when the delayed submit throws', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === '\r') throw new Error('submit failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task');
+    expect(() => { vi.advanceTimersByTime(50); }).toThrow('submit failed');
+
+    expect(boundary.hold('p1', 'later')).toBe(false);
   });
 });

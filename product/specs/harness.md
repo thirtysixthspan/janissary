@@ -855,6 +855,11 @@ automated write that was already waiting when the terminal closed or was replace
 same way: only a write started after the replacement reaches the new terminal. Typing
 that arrives when no automated write is in flight goes straight through unchanged.
 
+A failed automated write does not keep the harness locked: when the paste or the submit cannot be
+written, the turn is released so the next automated write can start, and typing held during the
+failed write is replayed in order (or discarded if the terminal is gone) instead of being held
+forever. A failure while replaying held typing likewise does not block the next automated write.
+
 ### Selecting and copying terminal text
 
 A harness normally takes the mouse for itself — claude and the other TUI harnesses ask the terminal

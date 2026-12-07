@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Release the write lease when a write callback throws so one failure cannot wedge a PTY's prompt path.
-
-Existing Issue: `WriteBoundary.acquire` in `src/harness/write-boundary.ts` runs the writer callback and the delayed submit in `src/harness/input.ts` without a `try/finally`, so a throw from `pty.input` leaves the lease held forever and nothing releases it afterwards. Severity: 3/10
-
-Existing Risk: 3/10 - one throwing write permanently blocks every later automated prompt on that PTY and causes all human typing on it to be held and never replayed, until the process restarts.
-
-Proposal Risk: 1/10 - the lease is always released; the original exception still propagates and that one prompt is still lost.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "always release the write lease on failure". In `src/harness/input.ts`, wrap the paste write and the delayed submit in `try/finally` so `lease.release()` runs even when `pty.input` throws. In `src/harness/write-boundary.ts`, make `acquire` release the lease and rethrow when the start callback throws, and make `release` tolerate a replay write that throws so the waiting queue still advances. Add a `src/harness/write-boundary.test.ts` case with a throwing write that proves a later acquire still runs and held input is not stranded.
-
-
 * Add colocated tests for the new write boundary and its PTY-manager wiring.
 
 Existing Issue: `src/harness/write-boundary.ts` ships with no test file of its own; its only coverage is indirect through `src/harness/delegation/delivery.test.ts`, and the new `humanInput` entry point and invalidation call sites in `src/pseudoterminal-manager.ts` have no tests at all. Severity: 2/10

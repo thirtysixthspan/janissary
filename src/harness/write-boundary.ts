@@ -39,7 +39,12 @@ export class WriteBoundary {
     const run = (): void => {
       const lease = this.leaseFor(entry, ptyId);
       entry.holder = lease;
-      start(lease);
+      try {
+        start(lease);
+      } catch (error) {
+        this.releaseAfterFailedStart(lease);
+        throw error;
+      }
     };
     if (entry.holder === undefined) run();
     else entry.waiting.push({ generation: entry.generation, run });
@@ -74,11 +79,24 @@ export class WriteBoundary {
     const entry = this.entries.get(lease.ptyId);
     if (entry === undefined || entry.holder !== lease) return;
     entry.holder = undefined;
-    if (entry.generation === lease.generation) this.replay(entry, lease.ptyId);
-    else entry.held.length = 0;
-    const next = this.nextWaiting(entry);
-    if (next !== undefined) next();
-    else if (entry.held.length === 0) this.entries.delete(lease.ptyId);
+    try {
+      if (entry.generation === lease.generation) this.replay(entry, lease.ptyId);
+      else entry.held.length = 0;
+    } finally {
+      const next = this.nextWaiting(entry);
+      if (next !== undefined) next();
+      else if (entry.held.length === 0) this.entries.delete(lease.ptyId);
+    }
+  }
+
+  // Release a lease whose start callback threw. The queue and held input must not be stranded by
+  // that failure, but a replay failure while releasing is secondary to the one already propagating.
+  private releaseAfterFailedStart(lease: WriteLease): void {
+    try {
+      this.release(lease);
+    } catch {
+      // The start failure is the error the caller sees; this one has already advanced the queue.
+    }
   }
 
   private nextWaiting(entry: BoundaryEntry): (() => void) | undefined {

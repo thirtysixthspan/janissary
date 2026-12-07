@@ -40,12 +40,22 @@ export function typeIntoHarness(
     return;
   }
   boundary.acquire(ptyId, (lease) => {
-    pty.input(ptyId, payload);
-    onWritten?.();
-    setTimeout(() => {
-      // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
-      if (boundary.owns(lease)) pty.input(ptyId, '\r');
+    try {
+      pty.input(ptyId, payload);
+      onWritten?.();
+    } catch (error) {
+      // A failed paste must not leave the lease held, and must not submit whatever the
+      // composer already holds.
       lease.release();
+      throw error;
+    }
+    setTimeout(() => {
+      try {
+        // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
+        if (boundary.owns(lease)) pty.input(ptyId, '\r');
+      } finally {
+        lease.release();
+      }
     }, ENTER_DELAY_MS);
   });
 }
