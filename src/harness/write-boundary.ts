@@ -15,11 +15,16 @@ export type WriteLease = Readonly<{
   release: () => void;
 }>;
 
+type WaitingRun = {
+  generation: number;
+  run: () => void;
+};
+
 type BoundaryEntry = {
   generation: number;
   holder: WriteLease | undefined;
   held: string[];
-  waiting: Array<() => void>;
+  waiting: WaitingRun[];
 };
 
 export class WriteBoundary {
@@ -37,7 +42,7 @@ export class WriteBoundary {
       start(lease);
     };
     if (entry.holder === undefined) run();
-    else entry.waiting.push(run);
+    else entry.waiting.push({ generation: entry.generation, run });
   }
 
   // Hold human input that arrives while an automated write owns the PTY. Returns false when no
@@ -71,9 +76,17 @@ export class WriteBoundary {
     entry.holder = undefined;
     if (entry.generation === lease.generation) this.replay(entry, lease.ptyId);
     else entry.held.length = 0;
-    const next = entry.waiting.shift();
+    const next = this.nextWaiting(entry);
     if (next !== undefined) next();
     else if (entry.held.length === 0) this.entries.delete(lease.ptyId);
+  }
+
+  private nextWaiting(entry: BoundaryEntry): (() => void) | undefined {
+    for (;;) {
+      const next = entry.waiting.shift();
+      if (next === undefined) return undefined;
+      if (next.generation === entry.generation) return next.run;
+    }
   }
 
   // Write the held keystrokes in arrival order. Synchronous, so nothing arrives between them.

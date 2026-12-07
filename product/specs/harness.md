@@ -850,7 +850,9 @@ delayed submit. Only one such automated write reaches a harness at a time; a sec
 the first has submitted instead of interleaving with it. While one is in flight, typing into that
 same harness is held rather than spliced into the paste, and is replayed in the order it was typed
 immediately after the submit. If the harness terminal closes or is replaced before the held
-typing replays, that text is discarded instead of being delivered to whatever replaced it. Typing
+typing replays, that text is discarded instead of being delivered to whatever replaced it, and an
+automated write that was already waiting when the terminal closed or was replaced is discarded the
+same way: only a write started after the replacement reaches the new terminal. Typing
 that arrives when no automated write is in flight goes straight through unchanged.
 
 ### Selecting and copying terminal text

@@ -1158,6 +1158,20 @@ describe('input serialization', () => {
     expect(written(input)).toEqual(['task', 'replacement', '\r']);
   });
 
+  it('drops the waiting write when the PTY is replaced while another write waits', () => {
+    const { pty, input, boundary } = boundaryPty();
+    typeIntoHarness(pty, 'pty-1', 'claude', 'first');
+    typeIntoHarness(pty, 'pty-1', 'claude', 'stale');
+    boundary.invalidate('pty-1');
+    typeIntoHarness(pty, 'pty-1', 'claude', 'replacement');
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['first', 'replacement']);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['first', 'replacement', '\r']);
+  });
+
   it('writes input straight through after the boundary is released', () => {
     const { pty, boundary } = boundaryPty();
     typeIntoHarness(pty, 'pty-1', 'claude', 'task');

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Drop automated writes that were queued before a PTY invalidation instead of delivering them to the next owner of the id.
-
-Existing Issue: `WriteBoundary.invalidate` in `src/harness/write-boundary.ts` discards held human input and makes the running lease stale so its submit is suppressed, but writers already waiting in `BoundaryEntry.waiting` run afterwards under the new generation and write both their paste and their submit to whatever now owns the PTY id. Severity: 4/10
-
-Existing Risk: 4/10 - a replacement or reattach that reuses an id can receive a prompt meant for the previous session, and a write queued behind a terminal that has gone away is silently treated as delivered with no error to its caller.
-
-Proposal Risk: 2/10 - queued prompts are dropped on invalidation, so their callers must treat that as a failed write and retry; the boundary itself stays simple and the replacement is never written to.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "cancel queued writes when a PTY is invalidated". In `src/harness/write-boundary.ts`, remember the generation each waiting run was queued under and have `invalidate` mark those runs stale; when `release` advances the queue, skip a stale run instead of starting it with the new generation, so neither its paste nor its submit reaches the replacement session. Keep `release` replaying held human input before the next live writer only when the lease's generation still matches, and keep `release` idempotent. `src/harness/delegation/delivery.test.ts` already covers close and replacement; extend it with a case where a second write is waiting when the PTY is replaced and assert only the post-invalidation write reaches the new session.
-
-
 * Release the write lease when a write callback throws so one failure cannot wedge a PTY's prompt path.
 
 Existing Issue: `WriteBoundary.acquire` in `src/harness/write-boundary.ts` runs the writer callback and the delayed submit in `src/harness/input.ts` without a `try/finally`, so a throw from `pty.input` leaves the lease held forever and nothing releases it afterwards. Severity: 3/10
