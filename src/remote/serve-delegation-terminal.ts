@@ -16,7 +16,7 @@ export function remoteTerminal(processes: RemoteProcesses, id: string): Delivery
     ptyId: id,
     harnessName: spawned.harness,
     busy,
-    needsInput: false,
+    needsInput: processes.questions.has(id),
     capture: processes.latestCapture(id),
   };
 }

@@ -17,6 +17,7 @@ import { QUESTION_CANCELLED, type QuestionAnswer } from '../questions.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
 import { callerTerminalDeps, remoteTerminal } from './serve-delegation-terminal.js';
+import type { PendingQuestions } from './serve-pending-questions.js';
 import type { ServerFrame } from './protocol-frames.js';
 import type { ProcessDelegation } from './serve-processes-types.js';
 import type { RemoteProcesses } from './serve-processes.js';
@@ -101,10 +102,12 @@ export class RemoteDelegation implements ProcessDelegation {
   readonly callerQuestion: ToolExecutor;
   readonly readRun: RunResourceReader;
   readonly incarnationOf: IncarnationResolver = (id) => id;
+  readonly questions: PendingQuestions;
   private readonly service: RunService;
   private readonly launch: RemoteRunLaunch;
 
   constructor(options: RemoteDelegationOptions) {
+    this.questions = options.processes.questions;
     this.service = new RunService({
       ...(options.now !== undefined && { now: options.now }),
       ...(options.newRunId !== undefined && { newRunId: options.newRunId }),

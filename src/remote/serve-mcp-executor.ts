@@ -2,6 +2,7 @@ import { createToolDispatch } from '../mcp/dispatch.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import { createWebExecutor } from '../mcp/web-executor.js';
 import type { ProjectTokens } from '../project/tokens.js';
+import type { PendingQuestions } from './serve-pending-questions.js';
 
 // The far side answers `memory` and `web` on its own host and relays `question` and the two file
 // tools over the session link, so those calls keep working while the link is down only when they
@@ -13,10 +14,20 @@ export function createFarSideExecutor(
   tokens: ProjectTokens,
   harness?: ToolExecutor,
   callerQuestion?: ToolExecutor,
+  questions?: PendingQuestions,
 ): ToolExecutor {
-  const question: ToolExecutor = (name, args, signal, identity) =>
-    callerQuestion !== undefined && args.audience === 'caller'
-      ? callerQuestion(name, args, signal, identity)
-      : relay(name, args, signal, identity);
+  // Both question paths run here, so one mark around the branch covers the relay and the
+  // caller-targeted answer: the asking process reports needing input until its call settles.
+  const question: ToolExecutor = async (name, args, signal, identity) => {
+    const asker = identity?.sourceId;
+    if (asker !== undefined) questions?.mark(asker);
+    try {
+      return callerQuestion !== undefined && args.audience === 'caller'
+        ? await callerQuestion(name, args, signal, identity)
+        : await relay(name, args, signal, identity);
+    } finally {
+      if (asker !== undefined) questions?.clear(asker);
+    }
+  };
   return createToolDispatch(question, createWebExecutor(tokens), relay, harness);
 }

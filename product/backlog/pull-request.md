@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the delivery-gate gap: report a pending far-side question instead of hardcoding `needsInput` to false.
-
-Existing Issue: `remoteTerminal` in src/remote/serve-delegation-terminal.ts returns `needsInput: false` for every process, so while a far-host harness waits for an answer to a relayed question the gate in src/harness/delegation/delivery.ts sees no pending input and can write a queued follow-up into the question UI, whereas the local adapter reports `managers.questions.pendingFor(label)`. Severity: 4/10
-
-Existing Risk: 4/10 - a follow-up prompt or caller event typed over a question panel can be taken as the answer or corrupt the composer, which is confusing but recoverable.
-
-Proposal Risk: 2/10 - a pending flag that is never cleared would delay delivery until the question settles, so the clear path needs its own test.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "block delegated delivery while a far-side harness has a question in flight". Thread a pending-question flag from the far-side question path to the process table: in src/remote/serve-mcp-executor.ts the question executor already wraps both the caller-targeted handler and the relay, so it can mark the asking process (`identity.sourceId`) pending for the duration of the call and clear it in a finally; give src/remote/serve-processes.ts a small registry with mark/clear/read that is cleared for a process id in `finish`, and expose it through the delegation wiring so `remoteTerminal` in src/remote/serve-delegation-terminal.ts returns it as `needsInput`. The gate in src/harness/delegation/delivery.ts already treats `needsInput` as blocking, so it needs no change. Add a serve-mcp test that launches a child, starts an ordinary relayed question, queues a follow-up through the harness `send` action, and asserts the follow-up is not written while the question is pending and drains after `mcpResult`. The existing delivery tests cover the gate itself.
-
-
 * Close the model-validation gap: check a delegated model against the far host's catalog instead of accepting every name.
 
 Existing Issue: `RemoteDelegation` in src/remote/serve-delegation.ts builds its RunService with `capabilities: { isKnownModel: () => true, variantsFor: () => {} }`, so any model name is admitted on the far host while the local executor in src/mcp/executor.ts refuses one the project catalog does not know, and the child then starts with an invalid `--model`. Severity: 3/10

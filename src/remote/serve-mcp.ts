@@ -65,7 +65,7 @@ export class FarSideMcp {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
     this.handler = createHandler(
-      createFarSideExecutor(this.relay, tokens, delegation?.harness, delegation?.callerQuestion),
+      createFarSideExecutor(this.relay, tokens, delegation?.harness, delegation?.callerQuestion, delegation?.questions),
       delegation?.incarnationOf,
       delegation?.readRun,
     );

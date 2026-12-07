@@ -6,7 +6,7 @@ import { messageBus } from '../bus.js';
 
 import type { ScreenCapture } from '../harness/screen.js';
 import { buildHarnessDetection } from './serve-processes-detect.js';
-import { normalizeSpawnFrame, spawnFrameState } from './process-state.js';
+import { normalizeSpawnFrame } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
 import { withoutMcpEnvironment } from '../mcp/environment.js';
@@ -21,6 +21,8 @@ import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
 import { restoreAdoptedScope } from './serve-adopt.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
 import { processShellCwd } from './serve-processes-cwd.js';
+import { PendingQuestions } from './serve-pending-questions.js';
+import { busyStatesOf, latestCaptureOf, processStates, resumeDeliveredTo } from './serve-processes-reads.js';
 
 export class RemoteProcesses {
   private entries = new Map<string, Entry>();
@@ -30,6 +32,8 @@ export class RemoteProcesses {
   private pending = new PendingSpawns();
   private delegation?: ProcessDelegation;
   private unsubscribeStoreReady: () => void;
+  // Question calls in flight per process id, read by the delegation's terminal gate.
+  readonly questions = new PendingQuestions();
 
   constructor(
     private send: (frame: ServerFrame) => void,
@@ -87,9 +91,7 @@ export class RemoteProcesses {
 
   // One entry per process still running, in spawn order. An exited process has already been removed
   // by `finish`, so an empty list means the workspace is holding nothing.
-  states(): RemoteProcessState[] {
-    return [...this.entries.values()].map(({ frame, store }) => spawnFrameState(frame, store));
-  }
+  states(): RemoteProcessState[] { return processStates(this.entries); }
 
   storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
 
@@ -122,18 +124,16 @@ export class RemoteProcesses {
   // none yet (no bytes settled) or `id` names a process with no detection at all (not a harness, or
   // already exited). Backs `capture-request` (decision 15/16 of the auto-accept-while-detached plan):
   // a fresh on-demand snapshot, live or from a parked peer, without a full attach.
-  latestCapture(id: string): ScreenCapture | undefined { return this.entries.get(id)?.detection?.latestCapture(); }
+  latestCapture(id: string): ScreenCapture | undefined { return latestCaptureOf(this.entries, id); }
 
   // Every harness process's current busy/ready state, for `DetachedPeer.accept()` to send as a
   // one-shot `busy-transition` on attach (decision 20 of the auto-accept-while-detached plan).
-  busyStates(): Array<{ id: string; busy: boolean; unread: boolean }> {
-    return [...this.entries].flatMap(([id, entry]) => entry.detection === undefined ? [] : [{ id, ...entry.detection.snapshot() }]);
-  }
+  busyStates(): Array<{ id: string; busy: boolean; unread: boolean }> { return busyStatesOf(this.entries); }
 
   // The client's answer to a `resume-event` it has already acted on: the scheduled resume left that
   // process's tab schedule, delivered or cancelled, so this side's detector may report a fresh limit.
   // An id with no detection — a plain PTY, an agent process, or one already exited — is ignored.
-  resumeDelivered(id: string): void { this.entries.get(id)?.detection?.delivered(); }
+  resumeDelivered(id: string): void { resumeDeliveredTo(this.entries, id); }
 
   mcpResult(frame: McpResultFrame): void { this.mcp?.result(frame); }
 
@@ -239,6 +239,7 @@ export class RemoteProcesses {
   private finish(id: string, exitCode: number): void {
     const entry = this.entries.get(id);
     this.entries.delete(id);
+    this.questions.clear(id);
     this.mcp?.revoke(id);
     cancelSqlArtifacts(id);
     if (entry !== undefined) disposeProcessResources(entry);

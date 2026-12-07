@@ -2,6 +2,7 @@ import type { HarnessDetection } from './serve-processes-detect.js';
 import type { ClientFrame } from './protocol-frames.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { ToolExecutor } from '../mcp/tools.js';
+import type { PendingQuestions } from './serve-pending-questions.js';
 
 // The remote server's process table. Every remote harness tab, every remote tab's persistent
 // shell, every PTY takeover, and every inline terminal card is one entry here — there is no second
@@ -34,13 +35,15 @@ export type BrowserHandle = { close: () => void } | undefined;
 export type McpResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
 
 // What the far-side MCP endpoint needs from the run host: the `harness` tool, the
-// caller-targeted question handler, the run-resource read, and the never-reused incarnation a
-// process-scoped bearer resolves to on this host.
+// caller-targeted question handler, the run-resource read, the never-reused incarnation a
+// process-scoped bearer resolves to on this host, and the process table's in-flight question
+// marks so a waiting harness reports as needing input.
 export type FarSideDelegation = Readonly<{
   harness: ToolExecutor;
   callerQuestion: ToolExecutor;
   readRun: RunResourceReader;
   incarnationOf: IncarnationResolver;
+  questions: PendingQuestions;
 }>;
 
 // The run host's own edges into the process table beside the endpoint wiring: a process that
