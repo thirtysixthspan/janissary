@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Serialize every write into a caller's terminal so concurrent runs and caller-routed questions cannot merge into one prompt.
-
-Existing Issue: Each delegated run owns an independent event drain with its own in-flight entry, and caller-routed question prompts are typed into the same terminal outside any shared gate, so two writers can append to one composer before the harness echoes either. Severity: 5/10
-
-Existing Risk: 5/10 - A caller holding two live runs, or a child asking a question while an event is being written, can have two prompts submitted as one, with the event marked delivered and the question no longer separable.
-
-Proposal Risk: 2/10 - A shared writer removes the machine-to-machine merge, but a person typing during the paste-and-submit window can still interleave until the input-serialization work lands.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "serialize writes into one caller terminal". `startEventDelivery` in `src/harness/delegation/local-delivery.ts` builds one `EventDelivery` per run, and each loop keeps its own `inFlight` and `writtenAt` on `record.events` in `src/harness/delegation/run-record.ts`; the gate reads `managers.harness.latestScreenText(label)`, whose capture in `src/harness/screen.ts` is throttled by `CAPTURE_DELAY_MS` and re-read only after output stops, so a second loop still sees the pre-write empty composer for about a second after the first `typeIntoHarness` write in `src/harness/input.ts`, and `deliver` in `src/harness/delegation/caller-question.ts` writes its question prompt with no gate at all inside the same 50 ms Enter window. Introduce one write queue per caller terminal, keyed by caller incarnation and owned beside the run service, move the in-flight entry, written timestamp, and settled-capture confirmation onto it, and have both `EventDelivery` and caller-question delivery enqueue through it while the existing live, ready, blocked, and empty-composer gate decides when it may write. Add cases to `src/harness/delegation/delivery.test.ts` with two runs of one caller and one fake terminal proving two distinct paste-and-Enter writes, and that a caller question never shares a write with an event; the existing event and prompt-delivery tests must keep passing.
-
-
 * Pin the event queue's progress-slot index adjustment with a test, since only in-place replacement is covered today.
 
 Existing Issue: Delivering an entry shifts the event queue and `EventDelivery.write` then decrements or deletes `RunEventQueue.progressIndex`, but no test exercises that path because the progress case never lets an earlier entry go out first. Severity: 2/10

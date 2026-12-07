@@ -10,6 +10,7 @@ import {
   type NormalizedLaunch,
 } from './admission.js';
 import { answerClarification } from './caller-question.js';
+import { CallerWrites } from './caller-writes.js';
 import { createDelivery, enqueuePrompt } from './delivery.js';
 import {
   CALLER_SESSION_ENDED_REASON,
@@ -31,6 +32,9 @@ export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
   startRun?: (record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void;
+  // The per-caller-terminal write queues. One registry per service keeps every run of a caller and
+  // its caller-routed questions behind the same terminal, and the service owns their lifetime.
+  callerWrites?: CallerWrites;
   // The harness capabilities the launch is admitted against. A launch that names a model or an
   // effort that needs the variant list is refused without them, so the launch surface must supply
   // them rather than defaulting to no validation.
@@ -78,12 +82,14 @@ export class RunService {
     | ((record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void)
     | undefined;
   private readonly capabilities: LaunchCapabilities;
+  readonly callerWrites: CallerWrites;
 
   constructor(options: RunServiceOptions) {
     this.now = options.now ?? systemClock;
     this.newRunId = options.newRunId ?? randomUUID;
     this.startRun = options.startRun;
     this.capabilities = options.capabilities;
+    this.callerWrites = options.callerWrites ?? new CallerWrites();
     this.lifecycle = new RunLifecycle(this.runs, { now: this.now });
   }
 
@@ -244,11 +250,13 @@ export class RunService {
     this.lifecycle.cancelCaller(caller, CALLER_SESSION_ENDED_REASON);
     this.retries.discardCallerSession(caller);
     this.runs.discardCallerSession(caller);
+    this.callerWrites.discard(caller);
   }
 
   // Server shutdown: cancel every outstanding run through the same path, then drop the records.
   dispose(): void {
     this.lifecycle.cancelAll(SERVER_SHUTDOWN_REASON);
     this.runs.dispose();
+    this.callerWrites.dispose();
   }
 }

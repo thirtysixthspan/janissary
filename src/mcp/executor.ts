@@ -1,5 +1,6 @@
 import { messageBus } from '../bus.js';
 import { askCaller } from '../harness/delegation/caller-question.js';
+import { CallerWrites } from '../harness/delegation/caller-writes.js';
 import { LocalLaunch } from '../harness/delegation/local-launch.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
 import type { RunCaller } from '../harness/delegation/run-record.js';
@@ -29,13 +30,15 @@ const delegationServices = new WeakMap<Managers, RunService>();
 function delegationService(managers: Managers): RunService {
   const existing = delegationServices.get(managers);
   if (existing !== undefined) return existing;
+  const callerWrites = new CallerWrites();
   const service = new RunService({
+    callerWrites,
     capabilities: {
       isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
       variantsFor: () => {},
     },
     startRun: (record, launch, retireChild) => {
-      new LocalLaunch(managers, retireChild).start(record, launch);
+      new LocalLaunch(managers, retireChild, callerWrites).start(record, launch);
     },
   });
   delegationServices.set(managers, service);

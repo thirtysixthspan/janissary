@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../../managers.js';
+import { QUESTION_CANCELLED } from '../../questions.js';
 import type { LaunchCapabilities } from './admission.js';
-import { answerClarification, beginClarification } from './caller-question.js';
+import { answerClarification, askCaller, beginClarification } from './caller-question.js';
+import { CallerWrites } from './caller-writes.js';
 import {
   composerEmpty,
   createDelivery,
@@ -728,5 +730,160 @@ describe('caller events', () => {
     await tick(3);
     expect(input).not.toHaveBeenCalled();
     service.dispose();
+  });
+});
+
+describe('caller writes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function flush(): Promise<void> {
+    for (let index = 0; index < 5; index += 1) await Promise.resolve();
+  }
+
+  function callerRun(runId: string): RunRecord {
+    const record = createRunRecord({ runId, caller, now: NOW });
+    attachRunChild(record, { label: 'child', processId: 'pty-1' }, NOW);
+    transitionRun(record, { status: 'running', now: NOW });
+    return record;
+  }
+
+  function callerTerminalState(): TerminalState {
+    return {
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    };
+  }
+
+  function startedService(writes: CallerWrites): { service: RunService; record: RunRecord } {
+    const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES, callerWrites: writes });
+    service.launch(caller, { harness: 'claude', command: 'task' });
+    const record = service.get('run-1')!;
+    attachRunChild(record, { label: 'child', processId: 'pty-1', incarnation: 'child-one' }, NOW);
+    transitionRun(record, { status: 'running', now: NOW });
+    return { service, record };
+  }
+
+  it('writes two runs of one caller as two distinct paste-and-Enter writes', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    let now = 1000;
+    const terminal = callerTerminalState();
+    const first = new EventDelivery(callerRun('run-a'), {
+      pty: { input }, terminal: () => terminal, now: () => now, writes,
+    });
+    const second = new EventDelivery(callerRun('run-b'), {
+      pty: { input }, terminal: () => terminal, now: () => now, writes,
+    });
+    first.start();
+    second.start();
+    await tick();
+
+    // One paste only: the second run sees the same pre-write empty composer but must wait.
+    expect(writtenPrompts(input)).toHaveLength(1);
+    expect(writtenPrompts(input)[0]).toContain('"runId":"run-a"');
+    await vi.advanceTimersByTimeAsync(50);
+    expect(input.mock.calls.map((call) => call[1])).toEqual([
+      expect.stringContaining('"runId":"run-a"'),
+      '\r',
+    ]);
+
+    now += 100;
+    terminal.capture = capture('❯ ', 1100, true);
+    await tick();
+    expect(writtenPrompts(input)).toHaveLength(2);
+    expect(writtenPrompts(input)[1]).toContain('"runId":"run-b"');
+  });
+
+  it('never shares a write between a caller question and an event', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    let now = 1000;
+    const terminal = callerTerminalState();
+    const { service, record } = startedService(writes);
+    const events = new EventDelivery(record, {
+      pty: { input }, terminal: () => terminal, now: () => now, writes,
+    });
+    events.start();
+    await tick();
+    expect(writtenPrompts(input)).toHaveLength(1);
+
+    const managers = callerManagers(input, () => terminal.capture);
+    const controller = new AbortController();
+    const asked = askCaller(
+      managers,
+      service,
+      { label: 'child', incarnation: 'child-one' },
+      { tab: 'child', kind: 'ask', question: 'Which port?' },
+      controller.signal,
+    );
+    await flush();
+    // The question waits behind the event write even though the composer still looks empty.
+    expect(writtenPrompts(input)).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(50);
+    now += 100;
+    terminal.capture = capture('❯ ', 1100, true);
+    await tick();
+    const texts = input.mock.calls.map((call) => call[1] as string);
+    expect(texts.indexOf('\r')).toBeLessThan(texts.findIndex((text) => text.includes('Delegated question')));
+    expect(writtenPrompts(input).some((prompt) => prompt.includes('Delegated question'))).toBe(true);
+
+    const questionId = record.pendingClarification!.questionId;
+    expect(service.answer('run-1', caller, questionId, '3000')).toHaveProperty('record');
+    await expect(asked).resolves.toEqual({ answer: '3000' });
+    service.dispose();
+  });
+
+  it('holds a caller question while the caller composer is occupied', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const terminal = callerTerminalState();
+    terminal.capture = capture('❯ half typed', 1000);
+    const { service } = startedService(writes);
+    const managers = callerManagers(input, () => terminal.capture);
+    const controller = new AbortController();
+    const asked = askCaller(
+      managers,
+      service,
+      { label: 'child', incarnation: 'child-one' },
+      { tab: 'child', kind: 'ask', question: 'Which port?' },
+      controller.signal,
+    );
+    await flush();
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS * 2);
+    expect(input).not.toHaveBeenCalled();
+
+    terminal.capture = capture('❯ ', 3000, true);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
+    expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('Delegated question'));
+
+    controller.abort();
+    await expect(asked).resolves.toEqual({ answer: QUESTION_CANCELLED });
+    service.dispose();
+  });
+
+  it('discards a queue with its caller incarnation and starts fresh for a reused label', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const terminal = callerTerminalState();
+    terminal.capture = capture('❯ half typed', 1000);
+    const enqueue = (who: { label: string; incarnation: string }): void => {
+      writes.for(who, { pty: { input }, terminal: () => terminal }).enqueue('prompt');
+    };
+
+    enqueue(caller);
+    writes.discard(caller);
+    terminal.capture = capture('❯ ', 2000, true);
+    await tick(2);
+    expect(input).not.toHaveBeenCalled();
+
+    enqueue({ label: caller.label, incarnation: 'caller-two' });
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', 'prompt');
   });
 });

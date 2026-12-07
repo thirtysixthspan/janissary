@@ -73,14 +73,12 @@ export type RunDeliveryLoop = Readonly<{ kick: () => void; stop: () => void }>;
 // is the one replaceable slot; every other kind keeps its arrival order.
 export type RunEventEntry = Readonly<{ event: HarnessRunEvent; prompt: string }>;
 
-// The caller's event queue: the ordered entries, the index of the single undelivered progress
-// entry, the write in flight, and the last gate decision. Plain data, discarded with the record.
+// The caller's event queue: the ordered entries and the index of the single undelivered progress
+// entry. Plain data, discarded with the record; the caller terminal's shared write queue owns the
+// write in flight and the last gate decision.
 export type RunEventQueue = {
   entries: RunEventEntry[];
   progressIndex?: number;
-  inFlight?: RunEventEntry;
-  writtenAt?: number;
-  gate?: DeliveryGateDecision;
 };
 
 // One owner-local record per child run. The status fields stay JSON-compatible so the projection

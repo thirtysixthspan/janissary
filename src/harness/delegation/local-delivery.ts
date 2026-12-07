@@ -1,5 +1,6 @@
 import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
+import type { CallerWrites } from './caller-writes.js';
 import { Delivery, type DeliveryTerminal } from './delivery.js';
 import { EventDelivery } from './events.js';
 import type { RunCaller, RunRecord } from './run-record.js';
@@ -59,11 +60,14 @@ export function startDelivery(record: RunRecord, managers: Managers): Delivery |
 }
 
 // Start the caller's event drain. It is independent of the child tab, so it starts with the launch
-// and keeps delivering the terminal event after the child has closed.
-export function startEventDelivery(record: RunRecord, managers: Managers): void {
+// and keeps delivering the terminal event after the child has closed. The caller terminal's shared
+// write queue is supplied by the run service, so every run of this caller and its routed questions
+// serialize behind one writer.
+export function startEventDelivery(record: RunRecord, managers: Managers, writes?: CallerWrites): void {
   const delivery = new EventDelivery(record, {
     pty: managers.pty,
     terminal: () => callerTerminal(record.caller, managers),
+    ...(writes !== undefined && { writes }),
   });
   delivery.start();
 }

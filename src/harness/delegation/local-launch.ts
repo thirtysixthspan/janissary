@@ -5,6 +5,7 @@ import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import type { HarnessLaunch } from '../command-parse.js';
 import type { HarnessLaunchOutcome } from '../spawn-options.js';
+import type { CallerWrites } from './caller-writes.js';
 import type { Delivery } from './delivery.js';
 import { startDelivery, startEventDelivery } from './local-delivery.js';
 import type { RunRecord } from './run-record.js';
@@ -59,12 +60,13 @@ export class LocalLaunch {
   constructor(
     private readonly managers: Managers,
     private readonly retireChild: () => void,
+    private readonly callerWrites?: CallerWrites,
   ) {}
 
   start(record: RunRecord, options: LocalLaunchOptions): void {
     // Events go to the caller's own terminal, so their drain starts before the child exists and a
     // launch that fails early still reports its terminal event.
-    startEventDelivery(record, this.managers);
+    startEventDelivery(record, this.managers, this.callerWrites);
     if (record.terminalStatus !== undefined) return;
     const outcome = new RunLaunchOutcome(this.managers, record, this.retireChild, options);
     try {

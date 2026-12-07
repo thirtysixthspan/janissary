@@ -1,17 +1,7 @@
-import { typeIntoHarness, type HarnessPty } from '../input.js';
-import {
-  canDeliver,
-  composerEmpty,
-  DELIVERY_RETRY_MS,
-  writeSettled,
-  type DeliveryTerminal,
-} from './delivery.js';
-import type {
-  DeliveryGateDecision,
-  HarnessRunEvent,
-  RunEventEntry,
-  RunRecord,
-} from './run-record.js';
+import type { HarnessPty } from '../input.js';
+import { CallerWrites } from './caller-writes.js';
+import { DELIVERY_RETRY_MS, type DeliveryTerminal } from './delivery.js';
+import type { HarnessRunEvent, RunEventEntry, RunRecord } from './run-record.js';
 import { projectRunEvent, type HarnessEventView } from './tool.js';
 
 // One structured prompt per event: a header naming the run and the event, then the same status
@@ -36,34 +26,30 @@ export function recordRunEvent(record: RunRecord, event: HarnessRunEvent): RunEv
   return entry;
 }
 
-// The caller's terminal is the event target, so the gate reads the same four facts as the child's
-// prompt gate: it is live, the harness is ready, no question panel is waiting, and the composer is
-// empty. A caller-routed question is not a panel, so it never blocks its own event stream.
-export function eventGate(terminal: DeliveryTerminal | undefined): DeliveryGateDecision {
-  return {
-    live: terminal !== undefined,
-    ready: terminal !== undefined && !terminal.busy,
-    blocked: terminal?.needsInput === true,
-    composerEmpty: terminal !== undefined && composerEmpty(terminal.capture),
-  };
-}
-
 export type EventDeliveryDeps = Readonly<{
   pty: HarnessPty;
   terminal: () => DeliveryTerminal | undefined;
   now?: () => number;
+  // The caller terminal's shared write queue. A direct construction without one keeps a private
+  // registry, so its own writes are still serialized.
+  writes?: CallerWrites;
 }>;
 
-// One per-run drain into the original caller's terminal. It takes one event only when the gate
-// opens, writes it through the shared input path, and waits for a settled post-write capture
-// before the next, so events never overtake each other and a busy caller is never interrupted.
+// One per-run drain into the original caller's terminal. It hands the head event to the caller
+// terminal's shared write queue, which serializes it with every other run's events and with
+// caller-routed questions, and retires the replaceable progress slot as the entry leaves.
 export class EventDelivery {
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private readonly writes: CallerWrites;
+  private readonly ownsWrites: boolean;
 
   constructor(
     private readonly record: RunRecord,
     private readonly deps: EventDeliveryDeps,
-  ) {}
+  ) {
+    this.writes = deps.writes ?? new CallerWrites();
+    this.ownsWrites = deps.writes === undefined;
+  }
 
   start(): void {
     if (this.record.eventLoop !== undefined) return;
@@ -82,42 +68,23 @@ export class EventDelivery {
   private stop(): void {
     if (this.timer !== undefined) clearTimeout(this.timer);
     this.timer = undefined;
+    if (this.ownsWrites) this.writes.dispose();
   }
 
   private tick(): void {
     const queue = this.record.events;
-    const terminal = this.deps.terminal();
-    queue.gate = eventGate(terminal);
-    if (queue.inFlight !== undefined && writeSettled(terminal?.capture, queue.writtenAt)) {
-      queue.inFlight = undefined;
-      delete queue.writtenAt;
-      // A delivered terminal event is the end of the stream; nothing may follow it.
-      if (this.record.terminalStatus !== undefined && queue.entries.length === 0) {
-        this.stop();
-        return;
-      }
-    }
-    if (
-      queue.inFlight === undefined
-      && queue.entries.length > 0
-      && terminal !== undefined
-      && canDeliver(queue.gate)
-    ) {
-      this.write(terminal);
-    }
-    if (queue.inFlight !== undefined || queue.entries.length > 0) this.kick();
-  }
-
-  private write(terminal: DeliveryTerminal): void {
-    const queue = this.record.events;
     const entry = queue.entries.shift();
-    if (entry === undefined) return;
-    if (queue.progressIndex !== undefined) {
-      if (queue.progressIndex === 0) delete queue.progressIndex;
-      else queue.progressIndex -= 1;
+    if (entry !== undefined) {
+      if (queue.progressIndex !== undefined) {
+        if (queue.progressIndex === 0) delete queue.progressIndex;
+        else queue.progressIndex -= 1;
+      }
+      this.writes.for(this.record.caller, {
+        pty: this.deps.pty,
+        terminal: this.deps.terminal,
+        ...(this.deps.now !== undefined && { now: this.deps.now }),
+      }).enqueue(entry.prompt);
     }
-    queue.inFlight = entry;
-    queue.writtenAt = (this.deps.now ?? Date.now)();
-    typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, entry.prompt);
+    if (queue.entries.length > 0) this.kick();
   }
 }

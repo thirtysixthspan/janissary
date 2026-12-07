@@ -4,7 +4,7 @@ import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
 import { validateBatchAnswer, type BatchQuestion } from '../../shared/question-batch.js';
 import { refusesQuestionAnswer } from '../../shared/question-choice.js';
 import { tabIncarnation } from '../../tab/runtime.js';
-import { typeIntoHarness } from '../input.js';
+import { callerTerminal } from './local-delivery.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 import type { RunService } from './run-service.js';
 import { releaseRunClarification, setRunClarification, transitionRun } from './run-settlement.js';
@@ -155,14 +155,19 @@ export function callerQuestionPrompt(record: RunRecord, questionId: string, requ
   ].join('\n');
 }
 
-// Deliver into the caller's own terminal. The recorded incarnation must still own the tab, so a
-// reused label never receives a question meant for an ended session.
-function deliver(managers: Managers, caller: RunCaller, text: string): boolean {
+// Deliver into the caller's own terminal through the caller terminal's shared write queue, so the
+// question never shares a paste-and-submit with an event from any run of that caller. The recorded
+// incarnation must still own the tab, so a reused label never receives a question meant for an
+// ended session.
+function deliver(managers: Managers, service: RunService, caller: RunCaller, text: string): boolean {
   const tab = managers.tab.byLabel(caller.label);
   if (tab === undefined || tabIncarnation(tab) !== caller.incarnation) return false;
   const ptyId = managers.pty.terminalIdFor(tab.label);
   if (ptyId === undefined) return false;
-  typeIntoHarness(managers.pty, ptyId, tab.harness?.name ?? '', text);
+  service.callerWrites.for(caller, {
+    pty: managers.pty,
+    terminal: () => callerTerminal(caller, managers),
+  }).enqueue(text);
   return true;
 }
 
@@ -188,7 +193,7 @@ export async function askCaller(
     if (signal.aborted) return { answer: QUESTION_CANCELLED };
     return { error: record.terminalStatus === undefined ? CALLER_QUESTION_UNREACHABLE : CALLER_QUESTION_ENDED };
   }
-  if (!deliver(managers, record.caller, callerQuestionPrompt(record, questionId, request))) {
+  if (!deliver(managers, service, record.caller, callerQuestionPrompt(record, questionId, request))) {
     endClarification(record, questionId);
     return { error: CALLER_QUESTION_UNREACHABLE };
   }

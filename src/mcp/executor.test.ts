@@ -378,9 +378,10 @@ describe('createLocalExecutor', () => {
       const terminals: Record<string, string | undefined> = { root: 'pty-root', 'child-a': 'pty-a' };
       const questions = new Questions();
       const managers = {
-        tab: { tabs, byLabel: (label: string) => tabs.find((tab) => tab.label === label) },
-        pty: { input, terminalIdFor: (label: string) => terminals[label] },
+        tab: { tabs, byLabel: (label: string) => tabs.find((tab) => tab.label === label), isBusy: () => false },
+        pty: { input, terminalIdFor: (label: string) => terminals[label], isRunningFor: () => true },
         questions,
+        harness: { latestScreenText: () => ({ text: '❯ ', capturedAt: Date.now(), settled: true }) },
       } as unknown as Managers;
       return { managers, input, questions };
     }

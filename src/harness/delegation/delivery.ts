@@ -68,6 +68,19 @@ export function deliveryGate(record: RunRecord, terminal: DeliveryTerminal | und
   };
 }
 
+// The caller terminal's gate: the same live, ready, and composer check as the child's, but the
+// only pending input that blocks it is a question panel on the caller's own tab. A caller-routed
+// question is written into that terminal rather than registered as a panel, so it never blocks
+// itself, and one caller terminal's gate governs every run that writes into it.
+export function eventGate(terminal: DeliveryTerminal | undefined): DeliveryGateDecision {
+  return {
+    live: terminal !== undefined,
+    ready: terminal !== undefined && !terminal.busy,
+    blocked: terminal?.needsInput === true,
+    composerEmpty: terminal !== undefined && composerEmpty(terminal.capture),
+  };
+}
+
 export function canDeliver(gate: DeliveryGateDecision): boolean {
   return gate.live && gate.ready && !gate.blocked && gate.composerEmpty;
 }
