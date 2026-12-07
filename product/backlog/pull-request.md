@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Test the projected tab's release path so its channel detach cannot regress silently.
-
-Existing Issue: RemoteChildTabs.tabReleased detaches the child's process id from the channel and deletes the run entry when the tab is released, but no test exercises its matching branch because the terminal-frame case deletes the map entry before the close walk runs. Severity: 2/10
-
-Existing Risk: 2/10 - a change to the release ordering could leave the listener attached or the map entry pointing at a closed tab, and no test would fail.
-
-Proposal Risk: 1/10 - the release path becomes pinned, though the test observes the detach only through its effects because the router's listener table is private.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "test the projected tab release path". In src/remote/attach.test.ts, project a child, close its tab directly through managers.tab.closeTab instead of sending child-closed, and assert the effects of RemoteChildTabs.tabReleased in src/remote/child-tabs.ts: a later child-closed for the same run calls no second closeTab, and output for the child process id reaches no PTY data listener after the detach. Keep the existing terminal-frame close case passing.

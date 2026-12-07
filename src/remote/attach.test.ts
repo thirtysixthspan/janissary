@@ -351,6 +351,24 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('detaches a projected child when its tab is closed directly', () => {
+    const h = setup();
+    h.frame(created);
+    const received: Array<{ id: string; data: string }> = [];
+    const subscription = messageBus.on('pty', 'data', (event) => {
+      if (event.type === 'data') received.push({ id: event.id, data: event.data });
+    });
+    h.frame({ type: 'output', id: 'child1', data: 'before release' });
+    void h.managers.tab.closeTab(1);
+    h.frame({ type: 'output', id: 'child1', data: 'after release' });
+    h.frame(closed);
+    subscription.unsubscribe();
+    expect(received).toEqual([{ id: 'child1', data: 'before release' }]);
+    expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
+    expect(h.tabs).toHaveLength(1);
+    h.remote.dispose();
+  });
+
   it('restores two children from the Attach inventory and creates no duplicates on a second attach', () => {
     const h = setup();
     const processes: RemoteProcessState[] = [
