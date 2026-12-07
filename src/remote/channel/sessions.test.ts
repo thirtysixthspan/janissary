@@ -211,6 +211,31 @@ describe('SessionRouter — delegated child frames', () => {
     expect(l.onChildClosed).toHaveBeenCalledTimes(1);
   });
 
+  it('hands held child frames to the projection when the hold is discarded, in arrival order', () => {
+    const onChildFrame = vi.fn();
+    const router = new SessionRouter({ onChildFrame });
+    router.openHold();
+    router.childCreated(created);
+    router.output({ type: 'output', id: 'child1', data: 'dropped' });
+    router.childClosed(closed);
+    router.discardUnclaimed();
+    expect(onChildFrame.mock.calls.map(([frame]) => frame.type)).toEqual(['child-created', 'child-closed']);
+    expect(onChildFrame).toHaveBeenNthCalledWith(1, created);
+    expect(onChildFrame).toHaveBeenNthCalledWith(2, closed);
+  });
+
+  it('sends no claimed child frame to the projection at settlement', () => {
+    const onChildFrame = vi.fn();
+    const router = new SessionRouter({ onChildFrame });
+    router.openHold();
+    router.childCreated(created);
+    const l = listener();
+    router.attach('child1', l);
+    router.discardUnclaimed();
+    expect(l.onChildCreated).toHaveBeenCalledWith(created);
+    expect(onChildFrame).not.toHaveBeenCalled();
+  });
+
   it('drops a child frame for an unknown process outside an attach without a crash', () => {
     const router = new SessionRouter({});
     expect(() => {

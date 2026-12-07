@@ -292,6 +292,7 @@ describe('remote attachment', () => {
 });
 
 describe('delegated child projection', () => {
+  afterEach(() => { vi.useRealTimers(); });
   const created = { type: 'child-created', id: 'child1', runId: 'run-1', title: 'opencode-run-1', harness: 'opencode', caller: 'work' } as const;
   const started = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'started' } as const;
   const blocked = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'blocked' } as const;
@@ -374,6 +375,36 @@ describe('delegated child projection', () => {
     h.frame(created);
     expect(h.tabs).toHaveLength(2);
     expect(h.managers.pty.registerRemotePty).toHaveBeenCalledOnce();
+    h.remote.dispose();
+  });
+
+  it('projects a held child frame the inventory never named when the attach settles', () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.transports[0].onExit();
+    vi.advanceTimersByTime(250);
+    h.transports[1].onData(`${encodeHandshake('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')}\n`);
+    h.frame({ type: 'session-state-result', processes: [] });
+    h.frame(created);
+    h.frame({ type: 'attach-result', accepted: true });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.group).toBe(h.tab.group);
+    expect(h.tabs).toHaveLength(2);
+    h.remote.dispose();
+  });
+
+  it('nets a held created and closed pair into one tab created and closed', () => {
+    vi.useFakeTimers();
+    const h = setup();
+    h.transports[0].onExit();
+    vi.advanceTimersByTime(250);
+    h.transports[1].onData(`${encodeHandshake('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')}\n`);
+    h.frame(created);
+    h.frame(closed);
+    h.frame({ type: 'attach-result', accepted: true });
+    expect(h.managers.pty.registerRemotePty).toHaveBeenCalledOnce();
+    expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
+    expect(h.tabs).toHaveLength(1);
     h.remote.dispose();
   });
 });

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Project held child frames onto the caller side when an attach settles instead of discarding them.
-
-Existing Issue: SessionRouter.discardUnclaimed clears every frame still held for a process no tab claimed, so a child-created that arrives after the Attach inventory snapshot but before the attach settles is dropped and the running child never gets a projected tab. Severity: 4/10
-
-Existing Risk: 4/10 - the child runs invisibly, its output and terminal frames are dropped too, and the user sees neither the tab nor its completion until a later attach rebuilds from the inventory.
-
-Proposal Risk: 1/10 - forwarding the held child frames preserves arrival order and the projection's run-id map already dedupes a created/closed pair, though the window still depends on discardUnclaimed being the only place unclaimed frames leave.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "project child frames still held when an attach settles". In src/remote/channel/sessions.ts, discardUnclaimed currently calls this.pending.clear() and closes the hold; add a PendingFrames method in src/remote/channel/pending.ts that removes and returns the unclaimed child frames in arrival order while keeping the byte total correct, and in discardUnclaimed hand each returned frame to this.handlers.onChildFrame before clearing the rest and setting holding false. The projection in src/remote/child-tabs.ts already keys by run id, so a created/state/closed sequence for a dead child nets out and a live one ends with a tab. Extend src/remote/attach.test.ts: with the attach hold open, deliver child-created for a run absent from the session-state inventory, settle the attach, and assert the tab exists in the caller's group; add a case where child-created is followed by child-closed and assert exactly one tab is created and closed. Keep the existing inventory reconciliation and terminal-frame cases passing.
-
-
 * Reap the PTY a projected child registers when a replayed terminal frame closes its tab during creation.
 
 Existing Issue: RemoteChildTabs.created registers the run in its map and then calls attachRemote, so a held child-closed frame claimed while registerRemotePty attaches the listener closes the tab through the ordinary walk before the PTY is recorded, and registerRemotePty then stores a PTY session for a tab that no longer exists. Severity: 2/10

@@ -1,4 +1,4 @@
-import { PendingFrames, type PendingFrame } from './pending.js';
+import { PendingFrames, isChildFrame, type PendingFrame } from './pending.js';
 import { spawnFrameState } from '../process-state.js';
 import type { ClientFrame, RemoteProcessState, ServerFrame, ShellHistoryRun } from '../protocol-frames.js';
 import type { ResumeReset } from '../../harness/auto-resume.js';
@@ -57,12 +57,6 @@ export type SessionRouterHandlers = {
 
 type HeldFrame = Exclude<PendingFrame, { type: 'exit' }>;
 
-const CHILD_FRAME_TYPES = new Set<string>(['child-created', 'child-state', 'child-closed']);
-
-function isChildFrame(frame: HeldFrame): frame is ChildFrame {
-  return CHILD_FRAME_TYPES.has(frame.type);
-}
-
 // Deliver one held frame to the listener that just registered, in arrival order. The exit frame is
 // the one that ends a listener's life, so `attach` handles it and this covers the rest.
 function deliverHeldFrame(listener: SessionListener, frame: HeldFrame): void {
@@ -117,6 +111,10 @@ export class SessionRouter {
   // attach has created the tabs the far side's answer named, the channel is ordinary again and a
   // later frame with no listener is dropped, not held.
   discardUnclaimed(): void {
+    // A child frame is addressed to a run, not to one process's tab: a held one no tab claimed
+    // still has the caller-side projection to go to, so it is forwarded while the hold is open
+    // and only the rest is discarded with the window.
+    for (const frame of this.pending.claimChildren()) this.handlers.onChildFrame?.(frame);
     this.pending.clear();
     this.holding = false;
     this.restoringMcpPtyId = undefined;
