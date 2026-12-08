@@ -14,7 +14,7 @@ import type { RemoteProcessState } from './protocol-frames.js';
 // run that is already projected updates that tab, and the Attach inventory is the authoritative
 // set, so reconciliation adds what is missing, updates what matches, and closes what is absent.
 
-type ProjectedChild = { processId: string; label: string };
+export type ProjectedChild = { processId: string; label: string; directory?: string };
 
 export class RemoteChildTabs {
   private readonly projected = new WeakMap<RemoteEntry, Map<string, ProjectedChild>>();
@@ -38,7 +38,7 @@ export class RemoteChildTabs {
         title: process.title ?? process.agentName ?? process.id,
         harness: process.harness,
         caller: process.caller ?? entry.launchLabel ?? '',
-      });
+      }, process.cwd);
     }
     for (const [runId, child] of children) if (!live.has(runId)) this.close(entry, runId, child);
   }
@@ -56,16 +56,32 @@ export class RemoteChildTabs {
     }
   }
 
-  private created(entry: RemoteEntry, frame: ChildCreatedFrame): void {
+  // The projection's record for one tab label: the child it stands for and the run clone the
+  // Attach inventory has named, when one was ever read. Undefined for the caller's own tab.
+  childOf(entry: RemoteEntry, label: string): ProjectedChild | undefined {
+    const children = this.projected.get(entry);
+    if (children === undefined) return undefined;
+    for (const child of children.values()) if (child.label === label) return child;
+    return undefined;
+  }
+
+  private created(entry: RemoteEntry, frame: ChildCreatedFrame, directory?: string): void {
     const children = this.children(entry);
     const existing = children.get(frame.runId);
-    if (existing !== undefined) { this.refresh(existing.label, frame); return; }
+    if (existing !== undefined) {
+      if (directory !== undefined) {
+        existing.directory = directory;
+        this.managers.tab.setCwd(existing.label, directory);
+      }
+      this.refresh(existing.label, frame);
+      return;
+    }
     const caller = this.callerTab(entry, frame.caller);
     if (caller === undefined) return;
     const label = uniqueLabel(this.managers.tab.tabs, frame.title);
-    children.set(frame.runId, { processId: frame.id, label });
+    children.set(frame.runId, { processId: frame.id, label, ...(directory !== undefined && { directory }) });
     if (!this.managers.remote.attach(label, caller.label)) { children.delete(frame.runId); return; }
-    this.managers.harness.attachRemote(this.options(entry, frame, label, caller));
+    this.managers.harness.attachRemote(this.options(entry, frame, label, caller, directory));
     // A replayed close claimed while the PTY registered above can close the tab before the session
     // is recorded: reap the session it left behind rather than clearing busy on a tab that is gone.
     if (!children.has(frame.runId)) { this.managers.pty.closeTab(label); return; }
@@ -109,9 +125,12 @@ export class RemoteChildTabs {
     return this.managers.tab.byLabel(entry.launchLabel);
   }
 
-  private options(entry: RemoteEntry, frame: ChildCreatedFrame, label: string, caller: Tab): SpawnTabOptions {
+  private options(
+    entry: RemoteEntry, frame: ChildCreatedFrame, label: string, caller: Tab, directory?: string,
+  ): SpawnTabOptions {
     return {
-      name: frame.harness, label, cwd: this.managers.tab.cwdOf(caller.label) ?? this.managers.tab.launchDir,
+      name: frame.harness, label,
+      cwd: directory ?? this.managers.tab.cwdOf(caller.label) ?? this.managers.tab.launchDir,
       workspaceDir: undefined, offline: false,
       group: caller.group, groupColor: caller.groupColor,
       dotColor: distinctColor(this.managers.tab.tabs.map((tab) => tab.dotColor)),

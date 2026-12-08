@@ -14,6 +14,17 @@ import { remoteFileToolPort } from './remote-file-port.js';
 
 export const FILE_UNAUTHORIZED = 'Unauthorized';
 export const FILE_CANCELLED = 'File call cancelled.';
+export const CHILD_WORKSPACE_UNAVAILABLE =
+  "The delegated child runs in its own run clone, outside the remote file navigator's workspace.";
+
+// The far-side navigator serves one root, the entry's own workspace, so a session rooted at a
+// projected child's run clone can only work when that clone lies inside it.
+export function navigatorServesRoot(workspaceDir: string | undefined, root: string): boolean {
+  if (workspaceDir === undefined) return false;
+  const base = path.posix.resolve(workspaceDir);
+  const target = path.posix.resolve(root);
+  return target === base || target.startsWith(`${base}/`);
+}
 
 type FileAuthorization = { authorizedRoot: string; sourceId: string; localRoot?: string };
 
@@ -42,6 +53,15 @@ async function openRemoteFile(
   line: number | undefined, signal: AbortSignal,
 ): Promise<ToolResult> {
   if (signal.aborted) return { text: FILE_CANCELLED, isError: true };
+  // A projected child's tab stands for a process in its own run clone. Until that directory is
+  // recorded, and unless the far-side navigator can serve a session rooted there, refuse rather
+  // than resolving the call against the caller's workspace the shared entry actually serves.
+  const child = managers.remote.projectedChildOf(tab.label);
+  if (child !== undefined
+    && (child.directory === undefined
+      || !navigatorServesRoot(managers.remote.workspaceOf(tab.label), child.directory))) {
+    return { text: CHILD_WORKSPACE_UNAVAILABLE, isError: true };
+  }
   const tool = remoteFileToolPort(managers, tab.label);
   if (!tool) return { text: REMOTE_UNAVAILABLE, isError: true };
   const target = resolveRemoteFileTarget(tool.root, requested);

@@ -1258,6 +1258,17 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('describes the delegated child\'s run clone as its process cwd', async () => {
+    const f = fixture();
+    await launched(f);
+
+    const states = f.processes.states();
+    const child = states.find((process) => process.id === 'run-1');
+    expect(child?.cwd).toBe(path.join(f.root, 'run-1'));
+    expect(child?.cwd).not.toBe('/remote/workspace');
+    f.processes.killAll();
+  });
+
   it('checks a delegated model against this host\'s catalog', async () => {
     const f = fixture({ claude: [{ id: 'known-model' }, { id: 'disabled-model', disabled: true }] });
     await spawnCaller(f.processes);

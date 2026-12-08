@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
-import { createFileExecutor, FILE_CANCELLED, FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
+import { createFileExecutor, FILE_CANCELLED, FILE_UNAUTHORIZED, CHILD_WORKSPACE_UNAVAILABLE } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 import { initMemoryDirectory } from '../memory/directory.js';
@@ -97,6 +97,8 @@ function remoteFileFixture(size?: number) {
       address: { destination: 'devbox' }, workspaceDir: '/remote/ws', workspaceLabel: 'claude',
       closed: false,
     })),
+    workspaceOf: vi.fn(() => '/remote/ws'),
+    projectedChildOf: vi.fn(),
   } as unknown as Managers['remote'];
   let remoteContent = 'remote bytes';
   const readFile = vi.fn(async () => Buffer.from(remoteContent));
@@ -702,6 +704,24 @@ describe('createMcpRelay', () => {
         type: 'mcp-result', call: 'remote-unavailable', text: 'Remote connection unavailable.', isError: true,
       });
       expect(managers.tab.tabs.some((tab) => tab.editor?.name === 'notes.md')).toBe(false);
+    } finally {
+      rmSync(projectDir, { recursive: true, force: true });
+    }
+  });
+
+  it('refuses a projected child\'s file call when the navigator serves only the caller workspace', async () => {
+    const { managers, relay, send, readFile, projectDir } = remoteFileFixture();
+    try {
+      vi.mocked(managers.remote.projectedChildOf).mockReturnValue({
+        processId: 'child1', label: 'asker', directory: '/remote/run-1',
+      });
+      relay.handle(fileCall('child-open', OPEN_TOOL, { path: 'notes.md' }));
+
+      await vi.waitFor(() => expect(send).toHaveBeenCalledOnce());
+      expect(send).toHaveBeenCalledExactlyOnceWith({
+        type: 'mcp-result', call: 'child-open', text: CHILD_WORKSPACE_UNAVAILABLE, isError: true,
+      });
+      expect(readFile).not.toHaveBeenCalled();
     } finally {
       rmSync(projectDir, { recursive: true, force: true });
     }

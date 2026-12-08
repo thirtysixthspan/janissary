@@ -67,6 +67,7 @@ function fakeManagers(channels: Record<string, FakeChannel>, openPaths = new Map
       get: (label: string) => channels[label]?.channel,
       readyOf: (label: string) => channels[label] === undefined ? undefined : Promise.resolve(ROOT),
       workspaceOf: () => ROOT,
+      projectedChildOf: vi.fn(),
     },
   } as unknown as Managers;
 }

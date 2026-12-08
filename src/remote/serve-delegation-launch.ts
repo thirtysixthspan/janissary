@@ -115,7 +115,7 @@ export class RemoteRunLaunch {
       mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
       autoApprove: supportsHarnessAutoApprove(launch.harness),
       autoResume: supportsHarnessAutoResume(launch.harness),
-      mcp: true, memory: true, agentName: label,
+      mcp: true, memory: true, agentName: label, cwd: directory,
     };
     if (!attachRunChild(record, { label, processId, incarnation: processId }, this.now())) return;
     this.leases.set(processId, record.runId);

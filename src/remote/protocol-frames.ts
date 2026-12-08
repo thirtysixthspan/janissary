@@ -148,7 +148,8 @@ export type ClientFrame =
     autoResume?: boolean;
     // An interactive zsh for a shell tab. The nonce authenticates its status markers.
     shell?: { nonce: string };
-    // Requested working directory for a shell spawn, confined by the remote workspace.
+    // Requested working directory for a shell spawn, confined by the remote workspace. A delegated
+    // child's spawn names its run clone here too, so the Attach inventory describes where it runs.
     cwd?: string;
     // The shell and argv supplied by a plugin terminal, when it names a launch explicitly.
     launch?: { shell?: string; args?: string[] };

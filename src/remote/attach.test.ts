@@ -11,6 +11,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { Tab } from '../tab/types.js';
 import { HarnessManager } from '../harness/manager.js';
+import { releaseRemoteFileToolPort, remoteFileToolPort } from '../mcp/remote-file-port.js';
 
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
 vi.mock('../file-navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
@@ -380,6 +381,36 @@ describe('delegated child projection', () => {
     h.frame({ type: 'session-state-result', processes });
     expect(h.tabs).toHaveLength(3);
     expect(h.managers.tab.setActiveTab).not.toHaveBeenCalled();
+    h.remote.dispose();
+  });
+
+  it('projects a child from the Attach inventory with its own run directory', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      {
+        id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode',
+        runId: 'run-1', title: 'opencode-run-1', caller: 'work', cwd: '/remote/run-1',
+      },
+    ] });
+
+    expect(h.remote.projectedChildOf('opencode-run-1')).toMatchObject({
+      processId: 'child1', directory: '/remote/run-1',
+    });
+    expect(h.managers.tab.setCwd).toHaveBeenCalledWith('opencode-run-1', '/remote/run-1');
+    const tool = remoteFileToolPort(h.managers, 'opencode-run-1');
+    expect(tool?.root).toBe('/remote/run-1');
+    expect(tool?.root).not.toBe('/remote/work');
+    releaseRemoteFileToolPort('opencode-run-1');
+    h.remote.dispose();
+  });
+
+  it('never roots a projected child\'s file port at the caller workspace before its run directory is known', () => {
+    const h = setup();
+    h.frame(created);
+
+    expect(h.remote.projectedChildOf(created.title)).toMatchObject({ processId: 'child1' });
+    expect(h.remote.projectedChildOf(created.title)?.directory).toBeUndefined();
+    expect(remoteFileToolPort(h.managers, created.title)).toBeUndefined();
     h.remote.dispose();
   });
 
