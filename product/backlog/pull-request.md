@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Give each spawned PTY its own mock in the far-host delegation tests, so the tests check which terminal a write or kill reached instead of counting calls on one shared mock.
-
-Existing Issue: The far-host delegation tests return one shared `{ write, kill }` object from every `spawnPty` call, so the usage-limit resume, Codex limit mirror, blocked follow-up, and grandchild-cancel tests cannot tell the caller's terminal from the child's, and the grandchild test passes on a call count of a kill shared by every process. Severity: 3/10
-
-Existing Risk: 3/10 - A regression that types a resume or follow-up prompt into the caller's terminal, or kills the wrong process on a cascade, would still pass these tests and ship to remote users.
-
-Proposal Risk: 1/10 - Test-only change; the risk left is that a per-spawn mock ordering assumption drifts if the spawn order changes, which would fail loudly rather than pass silently.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "give each spawned PTY its own write and kill mocks in the far-host delegation tests". In `src/remote/serve-mcp.test.ts`, the file-level `beforeEach` uses `vi.mocked(spawnPty).mockReset().mockReturnValue({ id: 'pty1', …, write: vi.fn(), kill: vi.fn() })`, so every process shares one `write` and one `kill`. Inside the "delegation on the far host" describe block, switch to a `mockImplementation` that returns a fresh `{ id, program, write: vi.fn(), resize: vi.fn(), kill: vi.fn() }` per call (the block's existing `separatePtys` helper shows the shape), and rewrite the `written()` helper to take which spawn result to read. Then make "pauses a delegated child on a far-side limit and resumes it from this host", "mirrors a delegated Codex limit…", and "blocks a queued follow-up while a relayed question is pending…" assert the prompt on the child's `write` and its absence on the caller's, and make "cancels a caller's run and its grandchild when the caller process closes" assert that the run-2 child's own `kill` was called and that `status` for `run-2`, read as `CHILD`, is `cancelled`, instead of `expect(childKills[0]).toHaveBeenCalledTimes(2)`. Keep the OpenCode cases that already use `separatePtys` unchanged. No production code changes; every other test in the file must keep passing.
-
-
 * Correct the pull request description so it names the remote protocol bump and the other user-visible changes it omits, anchors the additional test cases, and drops the stale commit reference.
 
 Existing Issue: The description never mentions that the remote protocol moves from version 52 to 53, which makes a far host on the old version refuse the handshake, that memory readiness now follows a store across every tab sharing it, or that typecheck now also compiles the delegation type tests; it lists a bare `a03ce857` (the run-5 risk-bar backlog commit, 28 commits behind HEAD) as if it were a test case; its Additional test cases G1 to G5 name no code or test that proves them; and How to verify step 5 says cancelling the first run cancels "both descendants" when that run has one descendant. Severity: 3/10

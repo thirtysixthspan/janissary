@@ -1183,6 +1183,23 @@ describe('delegation on the far host', () => {
   const CHILD = { sourceId: 'run-1', incarnation: 'run-1' };
   const signal = (): AbortSignal => new AbortController().signal;
   const roots: string[] = [];
+  const CALLER_PTY = 0;
+  const CHILD_PTY = 1;
+  const GRANDCHILD_PTY = 2;
+
+  // Every spawn gets its own terminal mock, so a test can tell which process a write or kill reached.
+  beforeEach(() => {
+    let spawned = 0;
+    vi.mocked(spawnPty).mockImplementation(() => ({
+      id: `pty${++spawned}`, program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    }));
+  });
+
+  function ptyAt(index: number): { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> } {
+    const pty = vi.mocked(spawnPty).mock.results[index]?.value as { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> } | undefined;
+    if (pty === undefined) throw new Error(`expected spawn ${index}`);
+    return pty;
+  }
 
   afterEach(() => {
     for (const root of roots) rmSync(root, { recursive: true, force: true });
@@ -1389,8 +1406,8 @@ describe('delegation on the far host', () => {
     vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
     await launched(f);
     const execute = farSideExecutor();
-    const write = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
-    const written = (text: string): boolean => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
+    const toChild = written(CHILD_PTY);
+    const toCaller = written(CALLER_PTY);
 
     // Let the child's first prompt land before a question takes over its terminal.
     await vi.advanceTimersByTimeAsync(1000);
@@ -1400,12 +1417,13 @@ describe('delegation on the far host', () => {
     const frame = relayedCall();
     await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(written('follow-up')).toBe(false);
+    expect(toChild('follow-up')).toBe(false);
 
     f.processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'yes', isError: false });
     await expect(pending).resolves.toEqual({ text: 'yes', isError: false });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(written('follow-up')).toBe(true);
+    expect(toChild('follow-up')).toBe(true);
+    expect(toCaller('follow-up')).toBe(false);
     f.processes.killAll();
   });
 
@@ -1415,8 +1433,7 @@ describe('delegation on the far host', () => {
     vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
     await launched(f);
     const execute = farSideExecutor();
-    const write = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
-    const written = (text: string): boolean => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
+    const toChild = written(CHILD_PTY);
 
     await vi.advanceTimersByTimeAsync(1000);
 
@@ -1429,17 +1446,17 @@ describe('delegation on the far host', () => {
 
     await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(1000);
-    expect(written('follow-up')).toBe(false);
+    expect(toChild('follow-up')).toBe(false);
 
     f.processes.mcpResult({ type: 'mcp-result', call: firstFrame.call, text: 'yes', isError: false });
     await expect(first).resolves.toEqual({ text: 'yes', isError: false });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(written('follow-up')).toBe(false);
+    expect(toChild('follow-up')).toBe(false);
 
     f.processes.mcpResult({ type: 'mcp-result', call: secondFrame.call, text: 'no', isError: false });
     await expect(second).resolves.toEqual({ text: 'no', isError: false });
     await vi.advanceTimersByTimeAsync(1000);
-    expect(written('follow-up')).toBe(true);
+    expect(toChild('follow-up')).toBe(true);
     f.processes.killAll();
   });
 
@@ -1691,8 +1708,10 @@ describe('delegation on the far host', () => {
     callerExit.onExit('r1', 0);
     await vi.advanceTimersByTimeAsync(0);
 
-    const childKills = vi.mocked(spawnPty).mock.results.slice(1).map((result) => result.value.kill);
-    expect(childKills[0]).toHaveBeenCalledTimes(2);
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalled();
+    expect(ptyAt(GRANDCHILD_PTY).kill).toHaveBeenCalled();
+    const grandchild = await farSideExecutor()('harness', { action: 'status', runId: 'run-2' }, signal(), CHILD);
+    expect(JSON.parse(grandchild.text)).toMatchObject({ runId: 'run-2', status: 'cancelled' });
     f.processes.killAll();
   });
 
@@ -1807,8 +1826,8 @@ describe('delegation on the far host', () => {
     messageBus.emit('pty', { type: 'data', id, data: text });
   }
 
-  function written(): (text: string) => boolean {
-    const write = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+  function written(index: number): (text: string) => boolean {
+    const { write } = ptyAt(index);
     return (text) => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
   }
 
@@ -1818,7 +1837,8 @@ describe('delegation on the far host', () => {
     vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
     await launched(f);
     const execute = farSideExecutor();
-    const wrote = written();
+    const toCaller = written(CALLER_PTY);
+    const toChild = written(CHILD_PTY);
 
     childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
     await vi.advanceTimersByTimeAsync(2500);
@@ -1828,17 +1848,18 @@ describe('delegation on the far host', () => {
       status: 'waiting_for_usage_limit', resumeAt: '2026-12-07T00:06:00.000Z',
     });
     await vi.advanceTimersByTimeAsync(300);
-    expect(wrote('event blocked')).toBe(true);
+    expect(toCaller('event blocked')).toBe(true);
 
     await vi.advanceTimersByTimeAsync(6 * 60_000);
-    expect(wrote('resume the task you were working on.')).toBe(true);
+    expect(toChild('resume the task you were working on.')).toBe(true);
+    expect(toCaller('resume the task you were working on.')).toBe(false);
 
     childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done. Anything else?\r\n❯ ');
     await vi.advanceTimersByTimeAsync(2500);
     const resumed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
     expect(JSON.parse(resumed.text)).toMatchObject({ status: 'running' });
     await vi.advanceTimersByTimeAsync(300);
-    expect(wrote('event resumed')).toBe(true);
+    expect(toCaller('event resumed')).toBe(true);
     f.processes.killAll();
   });
 
@@ -1847,7 +1868,8 @@ describe('delegation on the far host', () => {
     vi.setSystemTime(new Date('2026-12-07T00:00:00.000Z'));
     await launched(f, 'codex');
     const execute = farSideExecutor();
-    const wrote = written();
+    const toCaller = written(CALLER_PTY);
+    const toChild = written(CHILD_PTY);
 
     childScreen('run-1', '■ You’ve hit your usage limit. Upgrade to Pro, or try again in 5 minutes.\r\n> ');
     await vi.advanceTimersByTimeAsync(2500);
@@ -1859,7 +1881,8 @@ describe('delegation on the far host', () => {
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event' }));
 
     await vi.advanceTimersByTimeAsync(7 * 60_000);
-    expect(wrote('resume the task you were working on.')).toBe(true);
+    expect(toChild('resume the task you were working on.')).toBe(true);
+    expect(toCaller('resume the task you were working on.')).toBe(false);
 
     childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done.\r\n> ');
     await vi.advanceTimersByTimeAsync(2500);
@@ -1872,7 +1895,7 @@ describe('delegation on the far host', () => {
     const f = fixture();
     await launched(f);
     const execute = farSideExecutor();
-    const wrote = written();
+    const toChild = written(CHILD_PTY);
 
     childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\nWaiting for the limit to reset…\r\n❯ ');
     await vi.advanceTimersByTimeAsync(2500);
@@ -1883,7 +1906,7 @@ describe('delegation on the far host', () => {
     });
 
     await vi.advanceTimersByTimeAsync(2 * 60_000);
-    expect(wrote('resume the task you were working on.')).toBe(false);
+    expect(toChild('resume the task you were working on.')).toBe(false);
     f.processes.killAll();
   });
 
@@ -1899,7 +1922,8 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(2500);
 
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event', id: 'r2' }));
-    expect(written()('resume the task you were working on.')).toBe(false);
+    const ordinaryTabPty = 1;
+    expect(written(ordinaryTabPty)('resume the task you were working on.')).toBe(false);
     f.processes.killAll();
   });
 
