@@ -35,7 +35,7 @@ import {
   type RunRecord,
 } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
-import { RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
+import { CALLER_SESSION_ENDED_REASON, RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
 import { RunService, type RunServiceOptions } from './run-service.js';
 import {
   attachRunChild,
@@ -1000,7 +1000,7 @@ describe('run cancellation lifecycle', () => {
       requestWorkspace: () => workspace.handle,
       spawnChild: () => { spawned += 1; },
     });
-    expect(lifecycle.cancelCaller(caller)).toEqual(['cancelled', 'cancelled']);
+    expect(lifecycle.cancelCaller(caller, CALLER_SESSION_ENDED_REASON)).toEqual(['cancelled', 'cancelled']);
     expect(runningRecord.status).toBe('cancelled');
     expect(workspace.state.cancelled).toBe(1);
     expect(otherRecord.status).toBe('provisioning');
@@ -1115,10 +1115,10 @@ describe('run cancellation lifecycle', () => {
     expect(childRecord.callerRunId).toBe(parent.runId);
     const stop = vi.fn();
     childRecord.stopChild = stop;
-    expect(service.cancelDescendants(parent.runId)).toEqual(['cancelled']);
+    expect(service.cancel(parent.runId)).toBe('cancelled');
     expect(childRecord.status).toBe('cancelled');
     expect(stop).toHaveBeenCalledTimes(1);
-    expect(parent.status).toBe('provisioning');
+    expect(parent.status).toBe('cancelled');
   });
 
   it('launches from an ordinary caller tab without a direct caller run', async () => {

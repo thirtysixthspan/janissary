@@ -4,7 +4,6 @@ import type { RunRegistry } from './run-registry.js';
 import { settleRun } from './run-settlement.js';
 
 export const RUN_CANCELLED_REASON = 'Caller cancelled.';
-export const CALLER_TAB_CLOSED_REASON = 'Caller tab closed.';
 export const CALLER_SESSION_ENDED_REASON = 'Caller session ended.';
 export const SERVER_SHUTDOWN_REASON = 'Server shutdown.';
 export const PARENT_RUN_ENDED_REASON = 'Caller run ended.';
@@ -63,7 +62,7 @@ export class RunLifecycle {
 
   // The caller tab close path: cancel every run owned by this caller incarnation, then their
   // descendants. Records stay readable because retention follows the caller session.
-  cancelCaller(caller: RunCaller, reason: string = CALLER_TAB_CLOSED_REASON): RunStatus[] {
+  cancelCaller(caller: RunCaller, reason: string): RunStatus[] {
     const visited = new Set<string>();
     return this.runs.ownedRecords(caller).map((record) => {
       const status = this.settleCancelled(record, reason);

@@ -18,6 +18,7 @@ import { callerTerminalGone, startContinuation } from './local-delivery.js';
 import { LocalLaunch } from './local-launch.js';
 import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';
+import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
 import { RunRegistry } from './run-registry.js';
 import { RunService } from './run-service.js';
 import { attachRunChild, setRunProgress, settleRun, transitionRun } from './run-settlement.js';
@@ -392,7 +393,7 @@ describe('delivery loop', () => {
     };
     const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
 
-    expect(service.pauseForUsageLimit('run-1', '2026-01-01T01:00:00.000Z')).toHaveProperty('record');
+    expect(pauseForUsageLimit(record, '2026-01-01T01:00:00.000Z', NOW)).toBe(true);
     expect(record).toMatchObject({
       status: 'waiting_for_usage_limit', resumeAt: '2026-01-01T01:00:00.000Z',
     });
@@ -400,7 +401,7 @@ describe('delivery loop', () => {
     await tick(2);
     expect(input).not.toHaveBeenCalled();
 
-    expect(service.resumeFromUsageLimit('run-1')).toHaveProperty('record');
+    expect(resumeFromUsageLimit(record, NOW)).toBe(true);
     expect(record.status).toBe('running');
     expect(record.resumeAt).toBeUndefined();
     await tick();
@@ -468,10 +469,10 @@ describe('send', () => {
     expect(service.send('run-1', caller, 'during provisioning')).toHaveProperty('record');
     expect(record.delivery?.prompts).toEqual(['task', 'during provisioning']);
 
-    expect(service.pauseForUsageLimit('run-1', '2026-01-01T01:00:00.000Z')).toHaveProperty('record');
+    expect(pauseForUsageLimit(record, '2026-01-01T01:00:00.000Z', NOW)).toBe(true);
     expect(service.send('run-1', caller, 'during pause')).toHaveProperty('record');
     expect(record.delivery?.prompts).toEqual(['task', 'during provisioning', 'during pause']);
-    expect(service.resumeFromUsageLimit('run-1')).toHaveProperty('record');
+    expect(resumeFromUsageLimit(record, NOW)).toBe(true);
 
     service.cancel('run-1');
     expect(service.send('run-1', caller, 'after settlement'))

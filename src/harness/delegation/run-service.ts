@@ -22,7 +22,6 @@ import {
 import { refusal, type Refusal } from './refusals.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { ownsRun, type OwnedRunAction } from './run-ownership.js';
-import { pauseForUsageLimit as pauseRunForUsageLimit, resumeFromUsageLimit as resumeRunFromUsageLimit } from './run-pause.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
 import { setRunProgress } from './run-settlement.js';
@@ -172,20 +171,6 @@ export class RunService {
     return this.mutate(runId, identity, 'send', (record) => enqueuePrompt(record, message));
   }
 
-  pauseForUsageLimit(runId: string, resumeAt: string): RunActionOutcome {
-    return this.statusChange(runId, (record) => pauseRunForUsageLimit(record, resumeAt, this.now()));
-  }
-
-  resumeFromUsageLimit(runId: string): RunActionOutcome {
-    return this.statusChange(runId, (record) => resumeRunFromUsageLimit(record, this.now()));
-  }
-
-  private statusChange(runId: string, apply: (record: RunRecord) => boolean): RunActionOutcome {
-    const record = this.runs.get(runId);
-    if (record === undefined) return { refusal: refusal('run_not_found') };
-    return apply(record) ? { record } : { refusal: refusal('invalid_state') };
-  }
-
   // The run whose child tab is this caller incarnation, found by the never-reused incarnation so a
   // reused label never resolves another tab's run. A nested launch records it as its direct caller.
   callerRun(caller: RunCaller): RunRecord | undefined {
@@ -233,14 +218,6 @@ export class RunService {
 
   cancel(runId: string, reason?: string): RunStatus | undefined {
     return this.lifecycle.cancelRun(runId, reason);
-  }
-
-  cancelCaller(caller: RunCaller, reason?: string): RunStatus[] {
-    return this.lifecycle.cancelCaller(caller, reason);
-  }
-
-  cancelDescendants(runId: string, reason?: string): RunStatus[] {
-    return this.lifecycle.cancelDescendants(runId, reason);
   }
 
   cancelAll(reason?: string): RunStatus[] {

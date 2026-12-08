@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Remove the `RunService` wrappers and reasons that only tests reach.
-
-Existing Issue: `RunService.pauseForUsageLimit`, `resumeFromUsageLimit`, `cancelCaller`, and `cancelDescendants` have no production caller, `CALLER_TAB_CLOSED_REASON` and `PARENT_RUN_ENDED_REASON` defaults are reached only through them, and the wrapper's `pauseForUsageLimit` requires `resumeAt` while the production `run-pause.ts` allows it to be omitted. Severity: 2/10
-
-Existing Risk: 2/10 - Tests exercise a surface production never uses, so a change to the real pause path in `continuation.ts` can diverge from what the tests pin.
-
-Proposal Risk: 1/10 - Tests target the production entry points; any wrapper still needed later must be added with a caller.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "remove test-only RunService wrappers". In `src/harness/delegation/run-service.ts`, delete `pauseForUsageLimit`, `resumeFromUsageLimit`, `cancelCaller`, and `cancelDescendants` (keep any that `git grep` shows a production caller for), and point the `src/harness/delegation/run.test.ts` cases at `pauseForUsageLimit`/`resumeFromUsageLimit` in `src/harness/delegation/run-pause.ts` and `RunLifecycle` in `src/harness/delegation/run-lifecycle.ts` directly. Remove `CALLER_TAB_CLOSED_REASON` if nothing uses it after the change; keep `PARENT_RUN_ENDED_REASON` for the cascade. Every behavior those tests pin must keep passing against the production entry points.
-
-
 * Resolve a projected child's caller from the far-side process id the frame actually carries, scoped to its own session.
 
 Existing Issue: The far host sends `caller` as the caller's far-side process id (`record.caller.label` is `identity.sourceId`), while `RemoteChildTabs.callerTab` looks it up as a near-side tab label without checking the tab belongs to that remote entry, the projection tests in `attach.test.ts` use the tab label `work` that production never sends, and the remote spec says the frame carries the caller's label. Severity: 3/10
