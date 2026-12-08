@@ -4,6 +4,9 @@
 
 * Optional events parameter for the MCP harness launch action: a boolean, default true to preserve today's behavior, that controls whether the run emits asynchronous event prompts (started, blocked, resumed, progress, terminal) into the caller's terminal. When set to false, the launch skips startEventDelivery and event recording for that run, so callers that only need the final answer — and already block on result with waitMs — no longer receive late, out-of-order event messages after they have the result. Status polling, list, send/cancel, and settlement still work exactly as before, and the final answer remains available through result; because the runLink currently rides on the terminal event view, it should also be included in the result projection when events are disabled so nothing is lost. Validation belongs in readLaunch and admission (LaunchRequest/NormalizedLaunch), and the flag must be threaded into both the local and remote launch paths so behavior is identical regardless of where the child runs. The change is backward compatible: existing callers omit the parameter and keep the event stream, while new callers opt out per run rather than losing events globally.
 
+* show tabs spawned by a harness in a new tab strip nested under the tab's metadata row.
+
+
 
 ## development
 
