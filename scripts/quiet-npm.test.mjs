@@ -24,8 +24,8 @@ const ORIGINALS = {
   'test:diff:server': 'vitest run --project server --changed',
   'test:diff:web': 'vitest run --project client --changed',
   'test:diff': 'vitest run --changed --project server --project client',
-  typecheck: 'tsc --noEmit -p tsconfig.json && tsc --noEmit -p web/tsconfig.json',
-  'typecheck:diff': 'tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/server.tsbuildinfo -p tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/web.tsbuildinfo -p web/tsconfig.json',
+  typecheck: 'tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.type-tests.json && tsc --noEmit -p web/tsconfig.json',
+  'typecheck:diff': 'tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/server.tsbuildinfo -p tsconfig.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/type-tests.tsbuildinfo -p tsconfig.type-tests.json && tsc --noEmit --incremental --tsBuildInfoFile node_modules/.cache/tsc/web.tsbuildinfo -p web/tsconfig.json',
 };
 
 let project;
