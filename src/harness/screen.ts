@@ -35,6 +35,7 @@ export class HarnessScreenReader {
   private mouseEncodingMode: MouseEncodingMode | undefined;
   private cursorVisible = true;
   private disposed = false;
+  private readonly observers = new Set<(capture: ScreenCapture) => void>();
 
   constructor(private id: string, cols: number, rows: number, private onCapture?: (capture: ScreenCapture) => void) {
     // allowProposedApi: the headless build gates the `buffer` read API behind it.
@@ -62,6 +63,14 @@ export class HarnessScreenReader {
 
   // The most recent capture, or undefined if the PTY has never been quiet 1s after output.
   latestCapture(): ScreenCapture | undefined { return this.capture; }
+
+  // Register an additional capture consumer after the wiring callback, for an observer that starts
+  // with a later lifecycle edge than the tab's own. Returns an unsubscribe that is safe to call
+  // after the reader is disposed.
+  observe(observer: (capture: ScreenCapture) => void): () => void {
+    this.observers.add(observer);
+    return () => { this.observers.delete(observer); };
+  }
 
   // The terminal's whole current state as one self-contained sequence, for a terminal attaching
   // to this PTY. The empty write's callback runs after every byte already received has been
@@ -94,6 +103,7 @@ export class HarnessScreenReader {
     if (this.pending !== undefined) clearTimeout(this.pending);
     this.pending = undefined;
     this.cancelSettle();
+    this.observers.clear();
     this.subscription.unsubscribe();
     this.term.dispose();
   }
@@ -130,5 +140,6 @@ export class HarnessScreenReader {
     while (lines.length > 0 && lines.at(-1) === '') lines.pop();
     this.capture = { text: lines.join('\n'), capturedAt: Date.now(), title: this.title, ...(settled && { settled: true as const }) };
     this.onCapture?.(this.capture);
+    for (const observer of this.observers) observer(this.capture);
   }
 }

@@ -1,26 +1,67 @@
 import {
   createMcpHandler,
   McpServer,
+  ResourceTemplate,
   type AuthInfo,
   type CallToolResult,
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
+import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
-import { TOOLS, type ToolExecutor, type ToolIdentity } from './tools.js';
+import { TOOLS, type ToolExecutor, type ToolIdentity, type ToolResult } from './tools.js';
 
-function toolResult(text: string, isError: boolean): CallToolResult {
-  return { content: [{ type: 'text', text }], isError };
+function toolResult(text: string, isError: boolean, structuredContent?: Record<string, unknown>): CallToolResult {
+  return {
+    content: [{ type: 'text', text }],
+    isError,
+    ...(structuredContent !== undefined && { structuredContent }),
+  };
 }
 
-function identityOf(authInfo: AuthInfo | undefined): ToolIdentity | undefined {
+export type IncarnationResolver = (label: string) => string | undefined;
+
+function identityOf(authInfo: AuthInfo | undefined, incarnationOf?: IncarnationResolver): ToolIdentity | undefined {
   if (authInfo === undefined) return undefined;
   const sourceId = (authInfo as AuthInfo & { sourceId?: string }).sourceId;
-  return typeof sourceId === 'string' ? { sourceId } : undefined;
+  if (typeof sourceId !== 'string') return undefined;
+  const incarnation = incarnationOf?.(sourceId);
+  return { sourceId, ...(incarnation !== undefined && { incarnation }) };
 }
 
-export function createHandler(executor: ToolExecutor): McpHttpHandler {
+export type RunResourceReader = (runId: string, identity?: ToolIdentity) => ToolResult;
+
+// The run resource is read-only and shares the tool surface's ownership: the reader returns the
+// same projection the result action does, or the same run_not_found refusal.
+function registerRunResource(server: McpServer, readRun: RunResourceReader, identity: ToolIdentity | undefined): void {
+  server.registerResource(
+    'run',
+    new ResourceTemplate(RUN_RESOURCE_TEMPLATE, { list: undefined }),
+    {
+      title: 'Delegated harness run',
+      description: 'The snapshot of one delegated harness run: the same JSON the harness result action returns.',
+      mimeType: 'application/json',
+    },
+    (uri, variables) => {
+      const runId = typeof variables.runId === 'string' ? variables.runId : '';
+      const result = readRun(runId, identity);
+      return {
+        contents: [{
+          uri: uri.href,
+          text: result.text,
+          mimeType: result.isError ? 'text/plain' : 'application/json',
+        }],
+      };
+    },
+  );
+}
+
+export function createHandler(
+  executor: ToolExecutor,
+  incarnationOf?: IncarnationResolver,
+  readRun?: RunResourceReader,
+): McpHttpHandler {
   return createMcpHandler((ctx) => {
-    const identity = identityOf(ctx.authInfo);
+    const identity = identityOf(ctx.authInfo, incarnationOf);
     const server = new McpServer({ name: 'janissary', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
     for (const definition of TOOLS) {
       server.registerTool(
@@ -30,10 +71,11 @@ export function createHandler(executor: ToolExecutor): McpHttpHandler {
           const validated = definition.validate(args as Record<string, unknown>);
           if (validated.error !== undefined) return toolResult(validated.error, true);
           const result = await executor(definition.name, validated, callCtx.mcpReq.signal, identity);
-          return toolResult(result.text, result.isError);
+          return toolResult(result.text, result.isError, result.structuredContent);
         },
       );
     }
+    if (readRun !== undefined) registerRunResource(server, readRun, identity);
     return server;
   });
 }

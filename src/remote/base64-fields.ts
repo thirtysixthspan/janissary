@@ -41,6 +41,9 @@ export const BINARY_FIELDS: Record<RemoteFrame['type'], readonly BinaryField[]> 
   // Server frames.
   'attach-result': [],
   'session-state-result': [],
+  'child-created': [],
+  'child-state': [],
+  'child-closed': [],
   'clone-offer': [],
   'root-refused': [],
   'workspace-ready': [],

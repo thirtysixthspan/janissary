@@ -14,10 +14,17 @@ import {
 } from './file-tools.js';
 import { validateQuestionArgs } from './question-tool.js';
 import { WEB_DESCRIPTION, WEB_TOOL, validateWebArgs, webInputSchema } from './web-tool.js';
+import {
+  HARNESS_ACTIONS,
+  HARNESS_DESCRIPTION,
+  HARNESS_TOOL,
+  validateHarnessArgs,
+} from '../harness/delegation/tool.js';
+import { MAX_RESULT_WAIT_MS } from '../harness/delegation/run-wait.js';
 
-export type ToolResult = { text: string; isError: boolean };
+export type ToolResult = { text: string; isError: boolean; structuredContent?: Record<string, unknown> };
 
-export type ToolIdentity = { sourceId: string };
+export type ToolIdentity = { sourceId: string; incarnation?: string };
 
 export type ToolExecutor = (
   name: string,
@@ -58,6 +65,30 @@ export const questionInputSchema = z.object({
   max: z.number().int().min(1).optional().describe(
     'For pick only, the whole number of labels that may be checked at most.',
   ),
+  audience: lenient(z.enum(['caller'])).optional().describe(
+    'Omit for the human panel. Use "caller" from a delegated child to ask the harness that launched this tab instead.',
+  ),
+});
+
+export const harnessInputSchema = z.object({
+  action: lenient(z.enum(HARNESS_ACTIONS)).describe(`Required. One of ${HARNESS_ACTIONS.join(', ')}.`),
+  harness: lenient(z.string()).optional().describe('For launch, the child harness: claude, opencode, or codex.'),
+  context: lenient(z.string()).optional().describe('For launch, optional context submitted with the task.'),
+  command: lenient(z.string()).optional().describe('For launch, the task for the child. Required and nonblank.'),
+  model: lenient(z.string()).optional().describe('For launch, the child model.'),
+  effort: lenient(z.string()).optional().describe(
+    'For launch, the child effort: a reasoning level for Claude and Codex, or an OpenCode model variant only when the launching surface can validate it.',
+  ),
+  memoryId: lenient(z.string()).optional().describe('For launch, the memory store id the child shares.'),
+  timeoutMs: lenient(z.number()).optional().describe('For launch, the deadline in milliseconds, at most 24 hours.'),
+  requestId: lenient(z.string()).optional().describe(
+    'For launch, the caller request id: a retry with the same arguments returns the original receipt, while different arguments under the same id are refused as request_conflict.',
+  ),
+  runId: lenient(z.string()).optional().describe('For every action except launch and list, the run to address.'),
+  message: lenient(z.string()).optional().describe('For send and progress, the text to deliver or record.'),
+  questionId: lenient(z.string()).optional().describe('For answer, the pending question being answered.'),
+  answer: lenient(z.string()).optional().describe('For answer and complete, the answer text.'),
+  waitMs: lenient(z.number()).optional().describe(`For result, how long to wait, 0 to ${MAX_RESULT_WAIT_MS} milliseconds.`),
 });
 
 export type ToolDefinition = {
@@ -90,6 +121,7 @@ export const TOOLS: readonly ToolDefinition[] = [
       'For pick, options uses the same objects, defaultOptions lists labels to preselect, max is a whole number capping how many can be checked, and the answer is compact JSON such as ["Intro","Conclusion"] or typed plain text.',
       'For choose and pick, a "Type your own answer" option is added automatically; do not add your own "Other" or "Type your own answer" option.',
       'Omit directions to select "Type your own answer" from the question text.',
+      'Omit audience for the human panel; a delegated child passes audience "caller" to ask the harness that launched it.',
       'Cancel in the panel returns Question cancelled.',
       'For a batch, pass questions, a list of {id, kind, question, options?, defaultOption?, defaultOptions?, max?} items, instead of kind and question; the answer is compact JSON object text keyed by id.',
     ].join('\n'),
@@ -119,5 +151,11 @@ export const TOOLS: readonly ToolDefinition[] = [
     description: EDIT_DESCRIPTION,
     inputSchema: editInputSchema,
     validate: validateEditArgs,
+  },
+  {
+    name: HARNESS_TOOL,
+    description: HARNESS_DESCRIPTION,
+    inputSchema: harnessInputSchema,
+    validate: validateHarnessArgs,
   },
 ];

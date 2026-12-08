@@ -430,6 +430,45 @@ describe('run-clone codec', () => {
   });
 });
 
+describe('child projection codec', () => {
+  const created: RemoteFrame = {
+    type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build',
+  };
+
+  it('round-trips every lifecycle edge and terminal status', () => {
+    for (const state of ['started', 'blocked', 'resumed'] as const) {
+      const frame: RemoteFrame = { type: 'child-state', id: 'r1', runId: 'run-1', state };
+      expect(roundTrip(frame)).toEqual(frame);
+    }
+    for (const status of ['completed', 'failed', 'cancelled', 'timed_out'] as const) {
+      const frame: RemoteFrame = { type: 'child-closed', id: 'r1', runId: 'run-1', status };
+      expect(roundTrip(frame)).toEqual(frame);
+    }
+  });
+
+  it('carries only the projection fields, never progress, question, or answer text', () => {
+    const keys = (frame: RemoteFrame) => Object.keys(JSON.parse(encodeFrame(frame)) as Record<string, unknown>).toSorted((a, b) => a.localeCompare(b));
+    expect(keys(created)).toEqual(['caller', 'harness', 'id', 'runId', 'title', 'type']);
+    expect(keys({ type: 'child-state', id: 'r1', runId: 'run-1', state: 'blocked' })).toEqual(['id', 'runId', 'state', 'type']);
+    expect(keys({ type: 'child-closed', id: 'r1', runId: 'run-1', status: 'failed' })).toEqual(['id', 'runId', 'status', 'type']);
+  });
+
+  it.each([
+    ['child-created without a process id', { type: 'child-created', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build' }],
+    ['child-created with an empty title', { type: 'child-created', id: 'r1', runId: 'run-1', title: '', harness: 'opencode', caller: 'build' }],
+    ['child-created with an empty harness', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: '', caller: 'build' }],
+    ['child-created with an empty run id', { type: 'child-created', id: 'r1', runId: '', title: 't', harness: 'opencode', caller: 'build' }],
+    ['child-created without a caller', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode' }],
+    ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
+    ['child-state with an unknown edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
+    ['child-state carrying a terminal status', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'completed' }],
+    ['child-closed with an unknown status', { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'running' }],
+    ['child-closed without a process id', { type: 'child-closed', runId: 'run-1', status: 'completed' }],
+  ])('refuses %s', (_name, record) => {
+    expect(decodeFrame(JSON.stringify(record))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
+  });
+});
+
 describe('frame codec', () => {
   it('ties filesystem request arguments to their operation', () => {
     const request: ClientFrame = {
@@ -640,6 +679,9 @@ describe('frame codec', () => {
       { type: 'run-clone-result', id: 'r1', dir: '/srv/proj/.janissary/workspace/subagent-run1' },
       { type: 'run-clone-result', id: 'r2' },
       { type: 'run-clone-result', id: 'r3', error: 'No remote workspace has been provisioned.' },
+      { type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build' },
+      { type: 'child-state', id: 'r1', runId: 'run-1', state: 'blocked' },
+      { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'timed_out' },
     ];
     for (const frame of frames) expect(roundTrip(frame)).toEqual(frame);
   });
@@ -1249,6 +1291,9 @@ const FULLY_POPULATED_FRAMES: { [K in RemoteFrame['type']]: Extract<RemoteFrame,
   'filesystem-close': { type: 'filesystem-close', session: 'files1' },
   'agent-resolve': { type: 'agent-resolve', id: 'run1', task: 'fix.md', skills: ['review'], workspace: 'agent-run1' },
   'run-clone': { type: 'run-clone', id: 'run1', action: 'create', label: 'subagent-run1' },
+  'child-created': { type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build' },
+  'child-state': { type: 'child-state', id: 'r1', runId: 'run-1', state: 'resumed' },
+  'child-closed': { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'completed' },
   'filesystem-request': {
     type: 'filesystem-request', session: 'files1', request: 'q1', operation: 'write-file',
     args: { path: 'notes.txt', content: 'aMOpbGxvCndvcmxk' },
@@ -1429,8 +1474,8 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 52', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(52);
+  it('is 53', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(53);
   });
 
   it('refuses a version 50 handshake', () => {
@@ -1465,7 +1510,7 @@ describe('admitted frame types', () => {
       'acp-activity', 'acp-chunk', 'acp-closed', 'acp-error', 'acp-ready', 'acp-run-end', 'acp-session-started',
       'acp-tool-request', 'acp-tool-step', 'acp-turn',
       'agent-resolve-result', 'attach-result', 'browser-exited', 'browser-started',
-      'busy-transition', 'capture-reply', 'clone-offer', 'exit', 'filesystem-event', 'filesystem-reply', 'gate-event', 'mcp-call', 'mcp-cancel', 'name-in-use',
+      'busy-transition', 'capture-reply', 'child-closed', 'child-created', 'child-state', 'clone-offer', 'exit', 'filesystem-event', 'filesystem-reply', 'gate-event', 'mcp-call', 'mcp-cancel', 'name-in-use',
       'output', 'resume-cancel', 'resume-event', 'root-refused', 'run-clone-result', 'session-state-result', 'shell-history',
       'sql-artifact-chunk', 'sql-reply', 'store-ready', 'transcript',
       'workspace-failed', 'workspace-ready',

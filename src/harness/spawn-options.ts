@@ -1,4 +1,5 @@
 import type { RemoteAddress } from '../remote/address.js';
+import type { RemoteChannel } from '../remote/channel/index.js';
 import type { RemoteResume } from '../remote/resume.js';
 import type { RemoteNameRetry } from '../launch-name/fail-remote.js';
 
@@ -34,6 +35,9 @@ export interface SpawnTabOptions {
   // The `--no-memory` opt-out from the parser. On an attach that adopts a recorded process
   // (`resumePtyId` set), it is instead the far harness's recorded memory flag, taken as is.
   memory?: boolean;
+  // Set for a delegated child whose caller supplied a memory store id: the MCP launch carries
+  // exactly this id instead of minting one. Absent for an ordinary launch.
+  memoryId?: string;
   model?: string;
   effort?: string;
   // Set only for a workspace clone still in flight: the PTY spawn waits on it.
@@ -51,4 +55,27 @@ export interface SpawnTabOptions {
   // tried so far, and how to relaunch under the next one, so a host's label refusal is reported to
   // the right tab or, for a default name, retried. Never set for an attach.
   nameRetry?: RemoteNameRetry;
+  // Set for a delegated child: the tab still opens in its caller's group and provisions like any
+  // other, but it never takes the active tab or keyboard focus, and it reports its identities and
+  // terminal edges to the run that owns it instead.
+  background?: BackgroundLaunch;
+  // Set for the caller-side projection of a delegated child already running on the peer: the tab
+  // adopts that process id as its PTY through this existing channel, so no second SSH connection
+  // is opened and no workspace is provisioned again.
+  projection?: { channel: RemoteChannel; processId: string };
 }
+
+// The identity and terminal edges a delegated launch reports to the run that owns it. A successful
+// launch reports `tab` then `started`; a failed one reports `tab` then `provisioning-failed`. A
+// launch the harness refuses before creating a tab reports `refused` alone. A person closing the tab
+// reports `closed`, and a PTY exit with no close reports `exited`. The run latches the first
+// terminal edge, so a close after settlement changes nothing.
+export type HarnessLaunchOutcome =
+  | Readonly<{ type: 'tab'; label: string }>
+  | Readonly<{ type: 'started'; label: string; ptyId: string }>
+  | Readonly<{ type: 'provisioning-failed'; label: string; message: string; error: unknown }>
+  | Readonly<{ type: 'refused'; message: string }>
+  | Readonly<{ type: 'closed'; label: string }>
+  | Readonly<{ type: 'exited'; label: string }>;
+
+export type BackgroundLaunch = Readonly<{ report: (outcome: HarnessLaunchOutcome) => void }>;

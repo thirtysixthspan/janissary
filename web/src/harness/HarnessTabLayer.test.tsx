@@ -7,11 +7,14 @@ import type { HarnessTabHandle } from '../shared/tab/handles';
 import type { JanusClient } from '../shared/ws/ws';
 import { HarnessTabLayer } from './HarnessTabLayer';
 
+const harnessProps = vi.hoisted(() => ({ active: [] as (boolean | undefined)[], focused: 0 }));
+
 vi.mock('./HarnessTab', () => {
   const { forwardRef, useImperativeHandle, createElement } = React;
   return {
-    HarnessTab: forwardRef((_props, ref) => {
-      useImperativeHandle(ref, () => ({ focus: () => {} }), []);
+    HarnessTab: forwardRef((props: { active?: boolean }, ref) => {
+      harnessProps.active.push(props.active);
+      useImperativeHandle(ref, () => ({ focus: () => { harnessProps.focused += 1; } }), []);
       return createElement('div', { 'data-testid': 'harness' });
     }),
   };
@@ -34,11 +37,13 @@ function makeAgentTab(label: string): TabView {
   } as unknown as TabView;
 }
 
-function layer(t: HarnessTabView, current: TabView, client: JanusClient = {} as JanusClient) {
-  const harnessHandles = { current: new Map<string, HarnessTabHandle>() };
+function layer(
+  t: HarnessTabView, current: TabView, client: JanusClient = {} as JanusClient,
+  { visible = true, harnessHandles = { current: new Map<string, HarnessTabHandle>() } } = {},
+) {
   return (
     <HarnessTabLayer
-      t={t} current={current} client={client} harnessHandles={harnessHandles} visible index={0}
+      t={t} current={current} client={client} harnessHandles={harnessHandles} visible={visible} index={0}
     />
   );
 }
@@ -87,5 +92,31 @@ describe('HarnessTabLayer status windows', () => {
       method: 'openConnectionRecord', params: { tab: 'ssh1', recordId: 'record-1' },
     });
     expect(document.querySelector('.panel-row-transcript')).toBeNull();
+  });
+});
+
+describe('HarnessTabLayer background child', () => {
+  it('keeps a background child hidden, inert, and unfocused until a normal tab switch focuses its terminal', () => {
+    harnessProps.active.length = 0;
+    harnessProps.focused = 0;
+    const caller = makeHarnessTab('caller');
+    const child = makeHarnessTab('child');
+    const harnessHandles = { current: new Map<string, HarnessTabHandle>() };
+
+    const { rerender } = render(layer(child, caller, undefined, { visible: false, harnessHandles }));
+    const wrapper = document.querySelector<HTMLElement>('[data-tab-label="child"]')!;
+    expect(wrapper).toHaveAttribute('inert');
+    expect(wrapper).not.toBeVisible();
+    expect(harnessProps.active.at(-1)).toBe(false);
+    expect(harnessProps.focused).toBe(0);
+
+    rerender(layer(child, child, undefined, { visible: true, harnessHandles }));
+    expect(wrapper).not.toHaveAttribute('inert');
+    expect(wrapper).toBeVisible();
+    expect(harnessProps.active.at(-1)).toBe(true);
+    expect(harnessProps.focused).toBe(0);
+
+    harnessHandles.current.get('pty-child')?.focus();
+    expect(harnessProps.focused).toBe(1);
   });
 });

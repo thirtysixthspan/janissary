@@ -33,7 +33,7 @@ function makeManagers(labels: string[] = ['agent']) {
     },
     notifications: new NotificationQueue(),
     shell: { promoteRunning: vi.fn() },
-    pty: { input: vi.fn(), resizeOne: vi.fn(), kill: vi.fn(), resize: vi.fn(), isRunningFor: vi.fn((id, labels) => id === 'pty1' && labels.includes('owner')) },
+    pty: { input: vi.fn(), humanInput: vi.fn(), resizeOne: vi.fn(), kill: vi.fn(), resize: vi.fn(), isRunningFor: vi.fn((id, labels) => id === 'pty1' && labels.includes('owner')) },
   } as unknown as Managers;
   // The fixture's own no-op would shadow the recorder, so the two are merged with the recorder last.
   Object.assign((managers.tab as Record<string, unknown>), { setActiveTab });
@@ -53,7 +53,7 @@ describe('tab adapter focus', () => {
     const adapter = createTabControllerAdapter(managers);
     adapter.ptyInput('pty2', 'intrusion', 'owner');
     adapter.ptyResize('pty2', 120, 40, 'owner');
-    expect(managers.pty.input).not.toHaveBeenCalled();
+    expect(managers.pty.humanInput).not.toHaveBeenCalled();
     expect(managers.pty.resizeOne).not.toHaveBeenCalled();
   });
 
@@ -62,7 +62,7 @@ describe('tab adapter focus', () => {
     const adapter = createTabControllerAdapter(managers);
     adapter.ptyInput('pty1', 'owned input', 'owner');
     adapter.ptyResize('pty1', 100, 32, 'owner');
-    expect(managers.pty.input).toHaveBeenCalledWith('pty1', 'owned input');
+    expect(managers.pty.humanInput).toHaveBeenCalledWith('pty1', 'owned input');
     expect(managers.pty.resizeOne).toHaveBeenCalledWith('pty1', 100, 32);
   });
 

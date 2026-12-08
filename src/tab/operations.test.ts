@@ -286,6 +286,22 @@ describe('insertTab', () => {
     insertTab(port, report);
     expect(port.tabs.at(-1)?.pane).toBeUndefined();
   });
+
+  // A tab joining an earlier group lands mid-strip and pushes every later tab one index right, so the
+  // active index has to follow the tab it named or the view slides onto its left neighbour.
+  it('keeps the active tab when a tab joins an earlier group', () => {
+    const port = makePort([{ ...tab('a'), group: 1 }, { ...tab('b'), group: 2 }], 1);
+    insertTab(port, { ...tab('a2'), group: 1 });
+    expect(port.tabs.map((t) => t.label)).toEqual(['a', 'a2', 'b']);
+    expect(port.tabs[port.activeTab]?.label).toBe('b');
+  });
+
+  it('keeps the active tab when a tab joins the active tab\'s own group', () => {
+    const port = makePort([{ ...tab('a'), group: 1 }, { ...tab('b'), group: 2 }], 1);
+    insertTab(port, { ...tab('b2'), group: 2 });
+    expect(port.tabs.map((t) => t.label)).toEqual(['a', 'b', 'b2']);
+    expect(port.tabs[port.activeTab]?.label).toBe('b');
+  });
 });
 
 // Each of these three operations re-selects a tab and wires its own call into the dwell, so the badge

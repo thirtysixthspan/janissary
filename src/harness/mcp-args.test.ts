@@ -81,10 +81,10 @@ describe('mcpArgs — opencode', () => {
 
 describe('buildHarnessCommand — mcp', () => {
   it.each(['claude', 'codex', 'opencode'])('appends the fragment for %s when requested', (name) => {
-    expect(buildHarnessCommand(name, undefined, undefined, true)).toContain(mcpArgs(name));
+    expect(buildHarnessCommand(name, undefined, undefined, { mcp: true })).toContain(mcpArgs(name));
   });
 
   it.each(['claude', 'codex', 'opencode'])('leaves the launch unchanged when not requested (%s)', (name) => {
-    expect(buildHarnessCommand(name, undefined, undefined, false)).toBe(buildHarnessCommand(name));
+    expect(buildHarnessCommand(name, undefined, undefined, { mcp: false })).toBe(buildHarnessCommand(name));
   });
 });

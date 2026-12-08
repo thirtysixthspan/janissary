@@ -14,6 +14,14 @@ import { FILE_CANCELLED, FILE_UNAUTHORIZED } from './file-executor.js';
 import { createLocalExecutor } from './executor.js';
 import { OpenFileManager } from '../open/file-manager.js';
 import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
+import { HARNESS_TOOL } from '../harness/delegation/tool.js';
+import { askCaller, endClarification } from '../harness/delegation/caller-question.js';
+import { CHILD_EXITED_REASON } from '../harness/delegation/local-launch.js';
+import { disposeLocalDelegation, localDelegationService } from '../harness/delegation/local-service.js';
+import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
+import { RunService } from '../harness/delegation/run-service.js';
+import { attachRunChild, settleRun } from '../harness/delegation/run-settlement.js';
+import { QUESTION_ERROR } from './question-tool.js';
 import { MEMORY_TOOL, QUESTION_TOOL, TOOLS, unknownToolError, type ToolExecutor } from './tools.js';
 import { WEB_TOOL } from './web-tool.js';
 
@@ -64,6 +72,7 @@ const VALID_ARGS: Record<string, Record<string, unknown>> = {
   [WEB_TOOL]: { action: 'search', query: 'IANA example domains' },
   [OPEN_TOOL]: { path: 'notes.txt' },
   [EDIT_TOOL]: { path: 'notes.txt', line: 2 },
+  [HARNESS_TOOL]: { action: 'list' },
 };
 
 describe('createLocalExecutor', () => {
@@ -316,6 +325,451 @@ describe('createLocalExecutor', () => {
     expect(questions.answer('build', questions.pendingFor('build')!.id, null)).toBe(true);
 
     await expect(result).resolves.toEqual({ text: QUESTION_CANCELLED, isError: false });
+  });
+
+  it('keeps a delegated child on the human panel when audience is omitted', async () => {
+    const { execute, questions } = fixture();
+
+    const result = execute(
+      QUESTION_TOOL,
+      { tab: 'build', kind: 'ask', question: 'Which port?' },
+      new AbortController().signal,
+      { sourceId: 'build', incarnation: 'child-incarnation' },
+    );
+    const pending = questions.pendingFor('build');
+    expect(pending?.question).toBe('Which port?');
+    expect(questions.answer('build', pending!.id, '3000')).toBe(true);
+    await expect(result).resolves.toEqual({ text: '3000', isError: false });
+  });
+
+  it('refuses a caller-routed question without a delegated identity', async () => {
+    const { execute } = fixture();
+
+    const result = await execute(
+      QUESTION_TOOL,
+      { tab: 'build', kind: 'ask', question: 'Which port?', audience: 'caller' },
+      new AbortController().signal,
+    );
+
+    expect(result).toEqual({ text: QUESTION_ERROR.noCaller, isError: true });
+  });
+
+  it.each([{}, { audience: 'caller' }])('refuses a malformed batch with or without audience', (extra) => {
+    const question = TOOLS.find((tool) => tool.name === QUESTION_TOOL);
+
+    expect(question?.validate({ tab: 'build', questions: [{ id: '', kind: 'ask', question: '?' }], ...extra }))
+      .toEqual({ error: QUESTION_ERROR.invalidBatch });
+  });
+
+  it('refuses an audience other than caller', () => {
+    const question = TOOLS.find((tool) => tool.name === QUESTION_TOOL);
+
+    expect(question?.validate({ tab: 'build', kind: 'ask', question: '?', audience: 'root' }))
+      .toEqual({ error: QUESTION_ERROR.invalidAudience });
+  });
+
+  describe('caller-routed questions', () => {
+    function callerTabs() {
+      const runtime = (incarnation: string) => ({ incarnation, busy: false, context: [], queue: [] });
+      const tabs = [
+        { label: 'root', harness: { name: 'claude', ptyId: 'pty-root', status: 'running' }, runtime: runtime('root-inc') },
+        { label: 'child-a', harness: { name: 'codex', ptyId: 'pty-a', status: 'running' }, runtime: runtime('a-inc') },
+      ] as unknown as Tab[];
+      const input = vi.fn();
+      const terminals: Record<string, string | undefined> = { root: 'pty-root', 'child-a': 'pty-a' };
+      const questions = new Questions();
+      const managers = {
+        tab: { tabs, byLabel: (label: string) => tabs.find((tab) => tab.label === label), isBusy: () => false },
+        pty: { input, terminalIdFor: (label: string) => terminals[label], isRunningFor: () => true },
+        questions,
+        harness: { latestScreenText: () => ({ text: '❯ ', capturedAt: Date.now(), settled: true }) },
+      } as unknown as Managers;
+      return { managers, input, questions };
+    }
+
+    function serviceWithRuns() {
+      const service = new RunService({ capabilities: { isKnownModel: () => true, variantsFor: () => {} } });
+      const launch = (caller: RunCaller): RunRecord => {
+        const outcome = service.launch(caller, { harness: 'claude', command: 'work' });
+        if (!('receipt' in outcome)) throw new Error('launch refused');
+        return service.get(outcome.receipt.runId)!;
+      };
+      const now = new Date().toISOString();
+      const root = launch({ label: 'root', incarnation: 'root-inc' });
+      attachRunChild(root, { label: 'child-a', processId: 'pty-a', incarnation: 'a-inc' }, now);
+      const nested = launch({ label: 'child-a', incarnation: 'a-inc' });
+      attachRunChild(nested, { label: 'child-b', processId: 'pty-b', incarnation: 'b-inc' }, now);
+      return { service, root, nested };
+    }
+
+    async function flush(): Promise<void> {
+      for (let index = 0; index < 5; index += 1) await Promise.resolve();
+    }
+
+    it('delivers a structured prompt to the immediate caller and opens no panel', async () => {
+      const { managers, input, questions } = callerTabs();
+      const { service } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          controller.signal,
+        );
+        await flush();
+
+        const prompt = input.mock.calls[0]?.[1] as string;
+        expect(input).toHaveBeenCalledWith('pty-root', expect.stringMatching(/Delegated question question-\d+ from child-a/));
+        expect(prompt).toContain('Which port?');
+        expect(prompt).toContain('"kind":"ask"');
+        expect(questions.pendingFor('child-a')).toBeUndefined();
+
+        vi.advanceTimersByTime(50);
+        expect(input).toHaveBeenCalledWith('pty-root', '\r');
+        controller.abort();
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reaches a nested child its own direct caller instead of the root', async () => {
+      const { managers, input } = callerTabs();
+      const { service } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-b', incarnation: 'b-inc' },
+          { tab: 'child-b', kind: 'approve', question: 'Deploy?', options: ['Staging', 'Production'] },
+          controller.signal,
+        );
+        await flush();
+
+        expect(input).toHaveBeenCalledWith('pty-a', expect.stringContaining('from child-b'));
+        expect(input).not.toHaveBeenCalledWith('pty-root', expect.anything());
+        controller.abort();
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('returns the answer to the waiting child and clears the pending entry', async () => {
+      const { managers, input } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          new AbortController().signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+
+        endClarification(root, questionId, '3000');
+
+        await expect(pending).resolves.toEqual({ answer: '3000' });
+        expect(root.pendingClarification).toBeUndefined();
+        expect(input.mock.calls[0]?.[0]).toBe('pty-root');
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refuses to deliver when the recorded caller tab is gone', async () => {
+      const { managers } = callerTabs();
+      const { service } = serviceWithRuns();
+      managers.tab.tabs.shift();
+
+      const outcome = await askCaller(
+        managers,
+        service,
+        { label: 'child-a', incarnation: 'a-inc' },
+        { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+
+      expect(outcome).toEqual({ error: 'The delegated caller is not reachable.' });
+    });
+
+    it('settles the matching answer and returns it to the waiting child', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          new AbortController().signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+
+        expect(service.answer(root.runId, { label: 'root', incarnation: 'root-inc' }, questionId, '3000'))
+          .toHaveProperty('record');
+
+        await expect(pending).resolves.toEqual({ answer: '3000' });
+        expect(root.pendingClarification).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refuses an answer for the wrong question id and keeps the question pending', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          controller.signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+
+        expect(service.answer(root.runId, { label: 'root', incarnation: 'root-inc' }, 'question-999', '3000'))
+          .toMatchObject({ refusal: { error: 'invalid_state' } });
+        expect(root.pendingClarification?.questionId).toBe(questionId);
+
+        controller.abort();
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refuses a second answer for the same question', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          new AbortController().signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+        const owner = { label: 'root', incarnation: 'root-inc' };
+
+        expect(service.answer(root.runId, owner, questionId, '3000')).toHaveProperty('record');
+        expect(service.answer(root.runId, owner, questionId, '4000'))
+          .toMatchObject({ refusal: { error: 'invalid_state' } });
+
+        await expect(pending).resolves.toEqual({ answer: '3000' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('refuses an invalid answer for the question kind and keeps it pending', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'approve', question: 'Deploy?', options: ['Staging'] },
+          new AbortController().signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+        const owner = { label: 'root', incarnation: 'root-inc' };
+
+        expect(service.answer(root.runId, owner, questionId, 'Production'))
+          .toMatchObject({ refusal: { error: 'invalid_state' } });
+        expect(root.pendingClarification?.questionId).toBe(questionId);
+
+        expect(service.answer(root.runId, owner, questionId, 'Staging')).toHaveProperty('record');
+        await expect(pending).resolves.toEqual({ answer: 'Staging' });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('clears the pending entry when the waiting call aborts and refuses a later answer', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const controller = new AbortController();
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          controller.signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+
+        controller.abort();
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+        expect(root.pendingClarification).toBeUndefined();
+        expect(service.answer(root.runId, { label: 'root', incarnation: 'root-inc' }, questionId, 'late'))
+          .toMatchObject({ refusal: { error: 'invalid_state' } });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('releases the pending entry when the child exits', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      vi.useFakeTimers();
+      try {
+        const pending = askCaller(
+          managers,
+          service,
+          { label: 'child-a', incarnation: 'a-inc' },
+          { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+          new AbortController().signal,
+        );
+        await flush();
+        const questionId = root.pendingClarification!.questionId;
+
+        settleRun(root, { status: 'failed', reason: CHILD_EXITED_REASON, now: new Date().toISOString() });
+
+        await expect(pending).resolves.toEqual({ answer: QUESTION_CANCELLED });
+        expect(root.pendingClarification).toBeUndefined();
+        expect(service.answer(root.runId, { label: 'root', incarnation: 'root-inc' }, questionId, 'late'))
+          .toMatchObject({ refusal: { error: 'invalid_state' } });
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('reports no delegated child when the asking incarnation owns no run', async () => {
+      const { managers } = callerTabs();
+      const { service } = serviceWithRuns();
+
+      const outcome = await askCaller(
+        managers,
+        service,
+        { label: 'unknown', incarnation: 'unknown-inc' },
+        { tab: 'unknown', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+
+      expect(outcome).toEqual({ error: 'audience caller needs a delegated child tab.' });
+    });
+
+    it('reports the run ended when the question arrives after settlement', async () => {
+      const { managers } = callerTabs();
+      const { service, root } = serviceWithRuns();
+      settleRun(root, { status: 'cancelled', reason: 'Caller cancelled.', now: new Date().toISOString() });
+
+      const outcome = await askCaller(
+        managers,
+        service,
+        { label: 'child-a', incarnation: 'a-inc' },
+        { tab: 'child-a', kind: 'ask', question: 'Which port?' },
+        new AbortController().signal,
+      );
+
+      expect(outcome).toEqual({ error: 'The delegated run has ended.' });
+    });
+
+    describe('through the local executor', () => {
+      const childIdentity = { sourceId: 'child-a', incarnation: 'a-inc' };
+      const callerQuestion = { tab: 'nowhere', kind: 'ask', question: 'Which port?', audience: 'caller' };
+
+      function executorWithRun() {
+        const { managers, input, questions } = callerTabs();
+        Object.assign(managers.tab, { cwdOf: () => projectDir });
+        Object.assign(managers.harness, { openDelegated: vi.fn() });
+        const service = localDelegationService(managers);
+        const outcome = service.launch({ label: 'root', incarnation: 'root-inc' }, { harness: 'claude', command: 'work' });
+        if (!('receipt' in outcome)) throw new Error('launch refused');
+        const record = service.get(outcome.receipt.runId)!;
+        attachRunChild(record, { label: 'child-a', processId: 'pty-a', incarnation: 'a-inc' }, new Date().toISOString());
+        return { managers, input, questions, record, execute: createLocalExecutor(managers) };
+      }
+
+      function typedQuestions(input: ReturnType<typeof vi.fn>): string[] {
+        return input.mock.calls
+          .map((call) => call[1] as string)
+          .filter((text) => text.startsWith('Delegated question'));
+      }
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('routes by identity past an unknown tab and returns the formatted answer', async () => {
+        const { managers, input, questions, record, execute } = executorWithRun();
+        const emit = vi.spyOn(messageBus, 'emit');
+        try {
+          const result = execute(QUESTION_TOOL, callerQuestion, new AbortController().signal, childIdentity);
+          await vi.advanceTimersByTimeAsync(1000);
+
+          const questionId = record.pendingClarification?.questionId;
+          expect(questionId).toBeDefined();
+          expect(typedQuestions(input)).toEqual([expect.stringContaining('Which port?')]);
+          expect(input).toHaveBeenCalledWith('pty-root', expect.stringContaining(`Delegated question ${questionId}`));
+          expect(questions.pendingFor('nowhere')).toBeUndefined();
+          expect(questions.pendingFor('child-a')).toBeUndefined();
+          expect(questions.pendingFor('root')).toBeUndefined();
+          expect(managers.tab.byLabel('child-a')?.harness?.mcpUsed).toBe(true);
+          expect(managers.tab.byLabel('root')?.harness?.mcpUsed).toBeUndefined();
+          expect(emit).toHaveBeenCalledWith('state', { type: 'dirty' });
+
+          const answered = await execute(
+            HARNESS_TOOL,
+            { action: 'answer', runId: record.runId, questionId, answer: '3000' },
+            new AbortController().signal,
+            { sourceId: 'root', incarnation: 'root-inc' },
+          );
+
+          expect(answered.isError).toBe(false);
+          await expect(result).resolves.toEqual({ text: '3000', isError: false });
+          expect(record.pendingClarification).toBeUndefined();
+        } finally {
+          emit.mockRestore();
+          disposeLocalDelegation(managers);
+        }
+      });
+
+      it('returns the ended-run error when the run settles before the question', async () => {
+        const { managers, input, questions, record, execute } = executorWithRun();
+        try {
+          settleRun(record, { status: 'cancelled', reason: 'Caller cancelled.', now: new Date().toISOString() });
+
+          const result = await execute(QUESTION_TOOL, callerQuestion, new AbortController().signal, childIdentity);
+          await vi.advanceTimersByTimeAsync(1000);
+
+          expect(result).toEqual({ text: 'The delegated run has ended.', isError: true });
+          expect(typedQuestions(input)).toEqual([]);
+          expect(questions.pendingFor('child-a')).toBeUndefined();
+          expect(record.pendingClarification).toBeUndefined();
+        } finally {
+          disposeLocalDelegation(managers);
+        }
+      });
+    });
   });
 
   const identity = { sourceId: 'build' };

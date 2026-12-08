@@ -1,4 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
 function mockPtyProc() {
   const dataListeners = new Set<(data: string) => void>();
@@ -43,6 +47,7 @@ const reapProcessGroup = vi.hoisted(() => vi.fn());
 vi.mock('./pty-reap.js', () => ({ reapProcessGroup }));
 
 import { spawnPty } from './pty.js';
+import { sandboxSpawn } from './sandbox/index.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -94,6 +99,42 @@ describe('spawnPty', () => {
     } finally {
       process.env.SHELL = previous;
     }
+  });
+
+  it('passes the canonical workspace path to Codex as one scoped trust argument', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'codex-pty-'));
+    const clone = path.join(root, 'repo.v1 "reviewer\'s clone"');
+    const link = path.join(root, 'workspace link');
+    mkdirSync(clone);
+    symlinkSync(clone, link);
+    try {
+      const command = String.raw`codex() { printf '%s\n' "$@"; }; codex --model gpt-5`;
+      spawnPty('codex', command, link, { onData: vi.fn(), onExit: vi.fn() },
+        80, 24, { workspaceDir: link }, undefined, { shell: '/bin/sh', harness: true });
+
+      const args = vi.mocked(sandboxSpawn).mock.calls[0]?.[2];
+      const processed = args?.at(-1);
+      if (processed === undefined) throw new Error('expected a shell command');
+      const output = execFileSync('/bin/sh', ['-c', processed], { encoding: 'utf8' }).trimEnd();
+      expect(output.split('\n')).toEqual([
+        '--model', 'gpt-5', '-c',
+        `projects={${JSON.stringify(realpathSync(clone))}={trust_level="trusted"}}`,
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it.each([
+    { program: 'codex', workspaceDir: undefined, harness: true as const },
+    { program: 'claude', workspaceDir: '/workspace', harness: true as const },
+    { program: 'codex', workspaceDir: '/workspace', harness: undefined },
+  ])('keeps the original command for $program with workspace $workspaceDir and harness $harness', ({
+    program, workspaceDir, harness,
+  }) => {
+    spawnPty(program, program, '/project', { onData: vi.fn(), onExit: vi.fn() },
+      80, 24, { workspaceDir }, undefined, { shell: '/bin/sh', harness });
+    expect(vi.mocked(sandboxSpawn).mock.calls[0]?.[2].at(-1)).toBe(program);
   });
 
   // `args: []` is not the same as omitting it: the first runs the shell as the user configured it,

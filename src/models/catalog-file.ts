@@ -49,6 +49,12 @@ export function decodeModelCatalog(value: unknown): ModelCatalog | undefined {
   return decoded;
 }
 
+// A model a harness knows: present in its own catalog and not disabled. The catalog is the one a
+// host read from its project directory, so the answer is that host's, never another host's.
+export function knownModel(catalog: ModelCatalog, harness: string, id: string): boolean {
+  return (catalog[harness] ?? []).some((record) => record.disabled !== true && record.id === id);
+}
+
 const bundledCatalog = decodeModelCatalog(catalog);
 if (bundledCatalog === undefined) throw new Error('Bundled known-models.json is invalid.');
 

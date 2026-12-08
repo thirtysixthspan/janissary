@@ -41,7 +41,11 @@ export function remoteFileToolPort(managers: Managers, label: string): RemoteFil
   if (!tab?.remote || tab.workspaceDir || !entry || entry.closed) return undefined;
   const channel = managers.remote.get(label);
   const ready = managers.remote.readyOf(label);
-  const root = entry.workspaceDir ?? managers.remote.workspaceOf(label);
+  const child = managers.remote.projectedChildOf(label);
+  // A projected child runs in its own run clone, never in the caller's workspace the entry serves.
+  const root = child === undefined
+    ? entry.workspaceDir ?? managers.remote.workspaceOf(label)
+    : child.directory;
   const owner = remoteCacheOwner(entry);
   if (!channel || !ready || !root || !owner) return undefined;
   const existing = ports.get(label);

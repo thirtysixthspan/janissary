@@ -11,5 +11,7 @@ export const MCP_INSTRUCTIONS = [
   "A memory's references may have changed since it was written, so check them before relying on it and correct it with action `update`.",
   'Use `open` to show a file from your harness in a local editor tab; pass `path` as a literal file path, with wildcard characters kept as part of the name.',
   'Use `edit` the same way with a literal `path` and an optional 1-based `line`; the editor saves back to your harness.',
+  'Use `harness` to delegate work: `launch` starts a child, `list` and `status` show runs, `result` reads one, `send` follows up, `answer` replies to its question, and `cancel` stops it; a child reports with `progress` and hands in its result with `complete`.',
+  'A delegated child asks its caller with `question` and `audience` `caller`; the caller answers with the `harness` action `answer`, naming the pending `questionId`.',
   WEB_STARTUP_SENTENCE,
 ].join(' ');

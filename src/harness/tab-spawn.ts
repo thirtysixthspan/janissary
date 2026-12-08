@@ -8,7 +8,7 @@ import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { harnessRuntime } from './observers.js';
-import type { SpawnTabOptions } from './spawn-options.js';
+import type { BackgroundLaunch, SpawnTabOptions } from './spawn-options.js';
 import type { HarnessView } from '../tab/types.js';
 import { messageBus } from '../bus.js';
 import { getConfig } from '../config.js';
@@ -17,6 +17,7 @@ import { wireProvisioning } from '../workspace/provision-wire.js';
 import { failHarnessSpawn, startRemoteTab } from './remote-launch.js';
 import type { Managers } from '../managers.js';
 import type { McpLaunch } from '../mcp/manager.js';
+import type { RemoteAddress } from '../remote/address.js';
 
 type McpDecision = { enabled: boolean; launch: McpLaunch | undefined; memory: boolean };
 
@@ -33,7 +34,7 @@ export function memoryOn(mcpEnabled: boolean, memory: boolean | undefined): bool
 // sees it. A remote launch ships that value in its spawn frame; the far side registers it rather
 // than minting a second one.
 function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined): McpDecision {
-  if (options.resumePtyId !== undefined) {
+  if (options.resumePtyId !== undefined || options.projection !== undefined) {
     const adopted = options.mcpScope === undefined || launch === undefined
       ? launch
       : { ...launch, scope: options.mcpScope };
@@ -43,7 +44,7 @@ function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined)
   const memory = memoryOn(enabled, options.memory);
   if (!enabled || launch === undefined) return { enabled, memory, launch };
   const scoped: McpLaunch = { ...launch };
-  if (memory && options.remote === undefined) scoped.memory = randomUUID();
+  if (memory && options.remote === undefined) scoped.memory = options.memoryId ?? randomUUID();
   scoped.scope = makeToken();
   return { enabled, memory, launch: scoped };
 }
@@ -80,8 +81,9 @@ export class HarnessTabSpawn {
     tab.mcp = mcp.enabled;
     if (mcp.memory) tab.memory = true;
     if (mcp.memory && !remote && options.resumePtyId === undefined && mcp.launch?.memory !== undefined) {
-      tab.memoryStoreId = mcp.launch.memory;
-      tab.memoryReady = false;
+      const store = mcp.launch.memory;
+      tab.memoryStoreId = store;
+      tab.memoryReady = this.managers.tab.tabs.some((existing) => existing.memoryStoreId === store && existing.memoryReady === true);
     }
     // Deliberately left with no `workspaceDir`: a remote tab's clone lives on the other host, and
     // `src/tab/cleanup.ts` reads that field to schedule a recursive delete of the *local* path.
@@ -89,10 +91,10 @@ export class HarnessTabSpawn {
     this.managers.tab.insertTabInGroup(tab);
     this.managers.tab.setCwd(label, cwd);
     this.managers.tab.addBusy(label);
-    this.managers.tab.setActiveTab(this.managers.tab.findIndex(tab.label));
+    this.activate(label, options.background);
 
     if (remote) {
-      startRemoteTab(this.managers, options, remote, (remoteCwd, notice) => this.finishSpawn({ ...options, cwd: remoteCwd }, mcp, notice));
+      this.startRemote(options, mcp, remote);
       return;
     }
     const ready = options.ready;
@@ -108,8 +110,18 @@ export class HarnessTabSpawn {
       ready,
       (l) => this.managers.tab.tabs.some((t) => t.label === l),
       () => this.finishSpawn(options, mcp),
-      (message, error) => { failHarnessSpawn(this.managers, options, message, error); },
+      (message, error) => { this.failSpawn(options, label, message, error); },
     );
+  }
+
+  // A remote launch either provisions its workspace on the peer, or adopts a process the peer
+  // already runs for a projected delegated child, over the caller's existing channel.
+  private startRemote(options: SpawnTabOptions, mcp: McpDecision, remote: RemoteAddress): void {
+    if (options.projection !== undefined) {
+      this.finishSpawn({ ...options, resumePtyId: options.projection.processId }, mcp);
+      return;
+    }
+    startRemoteTab(this.managers, options, remote, (remoteCwd, notice) => this.finishSpawn({ ...options, cwd: remoteCwd }, mcp, notice));
   }
 
   // Spawn the PTY and wire up its screen reader/recorder — the part of tab creation that actually
@@ -123,8 +135,10 @@ export class HarnessTabSpawn {
   ): void {
     const { name, label, cwd, workspaceDir, offline, autoApprove, autoResume, browser, model, effort, remote } = options;
     const program = HARNESS_COMMANDS[name];
-    const command = buildHarnessCommand(name, model, effort, mcp.enabled);
-    const channel = remote ? this.managers.remote.get(label) : undefined;
+    const command = buildHarnessCommand(name, model, effort, {
+      mcp: mcp.enabled, delegated: options.background !== undefined,
+    });
+    const channel = options.projection?.channel ?? (remote ? this.managers.remote.get(label) : undefined);
     // A remote tab starts nothing locally: the remote builds its own guard, child, and workspace on
     // the far side from the `browser` flag on the spawn frame.
     const spawnEnv = channel
@@ -137,6 +151,7 @@ export class HarnessTabSpawn {
       });
     // Until the runtime owns the handle, nothing else will ever close it: a throw from the PTY
     // spawn or the runtime construction would otherwise strand a fully started browser.
+    let spawnedId: string | undefined;
     try {
       const id = channel
         ? this.managers.pty.registerRemotePty(label, channel, {
@@ -151,11 +166,12 @@ export class HarnessTabSpawn {
          harnessRuntime({ managers: this.managers, name, label, id, cwd, autoApprove, autoResume, channel, browser: spawnEnv.handle }),
        );
       this.markRunning(label, id);
+      spawnedId = id;
     } catch (error) {
       spawnEnv.handle?.close();
       throw error;
     }
-    if (mcp.launch?.scope !== undefined) this.managers.mcp?.registerScope(label, mcp.launch.scope);
+    this.registerScope(options, label, mcp);
     if (remote) this.managers.tab.setCwd(label, cwd);
     const notice = remote ? remoteNotice : (workspaceDir ? sandboxNotice() : undefined);
     if (notice) this.managers.tab.append(label, { input: '', output: notice });
@@ -165,6 +181,13 @@ export class HarnessTabSpawn {
     const warning = remote || workspaceDir ? undefined : autoApproveWithoutWorkspaceWarning(autoApprove);
     if (warning) notify(this.managers, 'auto-approve-no-workspace', label, warning);
     messageBus.emit('state', { type: 'dirty' });
+    this.reportStarted(options, label, spawnedId);
+  }
+
+  // A projected child's MCP endpoint is the far host's, so its near-side tab registers no scope.
+  private registerScope(options: SpawnTabOptions, label: string, mcp: McpDecision): void {
+    if (options.projection !== undefined || mcp.launch?.scope === undefined) return;
+    this.managers.mcp?.registerScope(label, mcp.launch.scope);
   }
 
   // Point the live tab at the PTY it just got. Inside `finishSpawn`'s ownership block, so a tab is
@@ -174,5 +197,24 @@ export class HarnessTabSpawn {
     if (!liveTab) return;
     liveTab.harness.ptyId = id;
     liveTab.harness.status = 'running';
+  }
+
+  // An ordinary launch focuses the tab it just made; a delegated child leaves the caller's active
+  // tab and keyboard focus alone and reports its label to the run instead.
+  private activate(label: string, background: BackgroundLaunch | undefined): void {
+    if (background === undefined) this.managers.tab.setActiveTab(this.managers.tab.findIndex(label));
+    else background.report({ type: 'tab', label });
+  }
+
+  // A provisioning failure is the run's to settle before the ordinary failure treatment runs, so a
+  // delegated child's run reasons from the original error rather than the tab's later removal.
+  private failSpawn(options: SpawnTabOptions, label: string, message: string, error: unknown): void {
+    options.background?.report({ type: 'provisioning-failed', label, message, error });
+    failHarnessSpawn(this.managers, options, message, error);
+  }
+
+  private reportStarted(options: SpawnTabOptions, label: string, ptyId: string | undefined): void {
+    if (ptyId === undefined) return;
+    options.background?.report({ type: 'started', label, ptyId });
   }
 }

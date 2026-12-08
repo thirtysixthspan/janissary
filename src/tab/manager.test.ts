@@ -830,6 +830,21 @@ describe('TabManager open and activation', () => {
   });
 });
 
+describe('TabManager insertTabInGroup', () => {
+  // A background launch inserts into the caller's group without activating the new tab, so a user
+  // viewing a later group must stay on the tab they were looking at.
+  it('keeps the active tab when a tab joins an earlier group', () => {
+    const tm = makeTabManager();
+    tm.tabs.push(makeTab('later', '#bbb', 2, [], [], undefined, 2));
+    tm.setActiveTab(1);
+
+    tm.insertTabInGroup(makeTab('child', '#ccc', 0, [], [], undefined, tm.tabs[0].group));
+
+    expect(tm.tabs.map((tab) => tab.label)).toEqual(['janus', 'child', 'later']);
+    expect(tm.cur().label).toBe('later');
+  });
+});
+
 describe('TabManager split panes', () => {
   it('creates a split, swaps focused selections across panes, and clears unread', () => {
     vi.useFakeTimers();

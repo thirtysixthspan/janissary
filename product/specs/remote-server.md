@@ -363,6 +363,8 @@ Protocol version 50 adds an optional refusal to the handshake so a remote host r
 
 Protocol version 51 carries launch identity and the file-tool kind on `mcp-call`, so a version-50 peer would drop the fields the local side needs to authorize a relayed file tool. Protocol version 52 carries the harness's scoped MCP credential on the spawn frame and process state, so an attach can register again the value the harness still holds; a version-51 peer would drop the field and leave that harness's file tools refused after an adopt. Both mismatches are refused at the handshake, as with every other field one end fills in and the other must honor.
 
+Protocol version 53 adds the delegated-child projection frames. `child-created` carries the child's far-side process id, its stable run id, its title, its harness name, and its caller's far-side process id; `child-state` carries the run id and one lifecycle edge (`started`, `blocked`, or `resumed`); and `child-closed` carries the run id and the terminal status (`completed`, `failed`, `cancelled`, or `timed_out`). Every child frame is addressed by the process id, so the caller's session router delivers it to that child terminal's listener when the listener handles that frame and otherwise to the caller-side projection, holding it during an attach exactly as it holds output. Outside an attach, the projection opens or refreshes the run's projected tab for a creation frame and ignores a lifecycle edge or terminal status for a run it does not hold; during an attach a held frame is delivered once the child's listener registers. Every string field on a child frame is nonempty, so a frame carrying a missing or empty process id, run id, title, harness, or caller is malformed. The frames carry nothing else: progress text, question text, and the run's answer stay on the execution host with the authoritative run record. The Attach inventory names each live delegated child by the same process and run ids, together with its title, harness name, and caller's far-side process id, so an attaching near side can project the children it never saw created. A delegated child's inventory entry also carries its run clone as the working directory, so the projected tab and the file tools it serves are rooted where the child actually runs, not at the caller's workspace. A held child frame for a process no tab claimed is handed to that projection when the attach settles, so a child created after the inventory was read is still projected. A version-52 peer would refuse all three as unknown after the handshake, so the exact-version handshake refuses that pairing first.
+
 The local channel admits `mcp-call` only while a locally recorded online harness in that session has MCP enabled. On Attach, the saved launch record supports replay before the harness tab finishes rebuilding. An attached channel without an eligible harness replies with `MCP is not enabled for this remote session.` using the call's correlation id. An `mcp-cancel` still reaches a call accepted earlier, even after the last eligible harness exits or is stopped.
 
 Version 47 is one version for the whole feature set, not one bump per frame; version 48 has since taken the next bump, so 47 is no longer unreleased. The run-clone request and its answer, and the optional workspace selectors on `acp-open` and `agent-resolve`, belong to this same version and do not move the constant: a peer that speaks 47 already refuses any older one at the handshake, and bumping again would split peers that support the same frames. The comment above the protocol version records these frames and fields as extensions of 47 and the five new file operations as version 48.
@@ -418,7 +420,7 @@ newlines, which JSON escaping keeps from being read as the end of a frame. A ses
 must carry an array of process entries, each with a nonempty spawn id and program and a declared
 mode, and an auto-approve setting that is either absent or a boolean — a valid setting is kept, not
 dropped on the way in. `autoResume` follows the same rule, and so does `mcp`, the MCP decision a
-harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side mints the memory store id at spawn only when the frame carries both `mcp` and `memory`, and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
+harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side settles the memory store id at spawn only when the frame carries both `mcp` and `memory`: it uses the caller-supplied id for a delegated child that was given one and mints the id otherwise (see Delegated runs on the far side), and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
 with a 32-character lowercase hexadecimal nonce, an optional offline flag, and an optional working
 directory; the decoder preserves these fields and refuses malformed shell metadata. One malformed
 entry makes the whole reply malformed rather than shortening the list, because a
@@ -561,7 +563,7 @@ On the remote side a dropped connection leaves running work intact for up to sev
 
 Detaching and attaching a remote shell preserves its shell and workspace across repeated reconnects. An earlier connection's delayed exit does not close the restored shell, and input or cleanup arriving after a terminal has ended is ignored.
 
-Any additional run clones the far side made beside the main workspace (see [Run clones](#run-clones)) stay owned by that far side through a detach and are drained only at its shutdown, never released when a channel ends.
+Any additional run clones the far side made beside the main workspace (see [Run clones](#run-clones)) stay owned by that far side through a detach and are drained at its shutdown. The exception is a delegated run's leased clone: a lost link or a Detach starts the shared 60-second reconnect window, and when it expires the run is cancelled and its clone released (see [Delegated runs on the far side](#delegated-runs-on-the-far-side)).
 
 Closing the final remote harness tab stops its harness and removes the remote workspace before the session is left behind. Terminal cleanup keeps the connection available for remote teardown, including when the application quits, and gives shutdown frames a short bounded drain before closing SSH. That drain is what delivers those frames, so nothing else takes the connection down while it runs: closing the tabs of a session that is already ending leaves the connection to the teardown that is ending it. If a joined tab still uses the workspace, closing the launching harness leaves that tab connected until its own final release.
 
@@ -655,15 +657,18 @@ not locally from the streamed
 terminal bytes. This is what lets all of them keep working while the tab is detached (see [[harness]]
 and "Detached-session auto-accept, notifications, and captures" below); the local
 side is a consumer of what the remote reports, live while attached and replayed on the next attach
-when it wasn't. The one thing that is **not** done far side is the resume itself: a detected limit is
-reported with the reset the harness stated, and the client turns that into a scheduled entry in its
-own scheduler and acknowledges when the entry fires or is cancelled — because only the client owns
-the clock the reset is stated in and the schedule the entry belongs to. Only firing types the prompt;
-cancellation acknowledges removal without sending input to the harness (see [[harness]] § Auto-resume
-after a usage limit). A limit screen that clears before its reset is reported too, and the client
-withdraws the pending entry just as it would for a local tab. One that clears while the tab is
-detached replays on the next attach after the limit it follows, so the rebuilt tab has no resume
-pending. Asciicast recordings, by contrast, are still computed **locally** from the streamed
+when it wasn't. For an ordinary remote harness tab the resume itself is **not** done far side: a
+detected limit is reported with the reset the harness stated, and the client turns that into a
+scheduled entry in its own scheduler and acknowledges when the entry fires or is cancelled — because
+only the client owns the clock the reset is stated in and the schedule the entry belongs to. Only
+firing types the prompt; cancellation acknowledges removal without sending input to the harness (see
+[[harness]] § Auto-resume after a usage limit). A limit screen that clears before its reset is
+reported too, and the client withdraws the pending entry just as it would for a local tab. One that
+clears while the tab is detached replays on the next attach after the limit it follows, so the
+rebuilt tab has no resume pending. A delegated child is the exception: its run host owns the run, so
+it keeps the continuation beside the child and schedules and writes that child's resume itself, and
+no resume is reported for it to the caller's side (see [[harness]] § Delegated usage-limit
+continuation). Asciicast recordings, by contrast, are still computed **locally** from the streamed
 bytes, exactly as for a local harness — a detached remote harness produces no recording for the gap,
 since there is no local process to write one. Detaching closes the tab's recording file and stops its
 local transcript polling, and the attach that brings the tab back starts a fresh recording file
@@ -992,10 +997,10 @@ during the wait are not lost. Once the harness starts, it gets the latest size a
 the order it was typed.
 
 The endpoint advertises the same tools as the local server. Each
-question call is passed back to the local Janissary over the session's existing connection, where the question is put to the human, and
-the answer travels back to the harness that asked for it. A question is never answered on
+question call without `audience` is passed back to the local Janissary over the session's existing connection, where the question is put to the human, and
+the answer travels back to the harness that asked for it. Such a question is never answered on
 the remote host, so the remote harness sees the same question panel and the same cancellation or
-error text as any other harness. A `memory` call is the opposite: the remote host answers it from the
+error text as any other harness. A delegated child's question with `audience` `caller` is the exception: it is answered on the host that owns the run, by the caller harness rather than through a panel (see [Delegated runs on the far side](#delegated-runs-on-the-far-side)). A `memory` call is the opposite: the remote host answers it from the
 memory store in the remote project's `.janissary/memory/` and sends nothing over the session, so it
 works while the link is down. A harness launched without MCP gets no endpoint and no MCP
 variables in its environment, and a harness launched with MCP but without memory gets no memory store id.
@@ -1019,7 +1024,7 @@ attach.
 
 #### Remote memory SQL
 
-A harness launched with agent memory has its own SQLite store on the remote host. That host mints the store's identity at launch, resolves it only from its own launch record, and announces readiness with a `store-ready` frame carrying the process and store ids. A client never supplies a path or a store id: a SQL request names the session and the owned process, and carries a correlation id the answer echoes. All nine database operations travel in the same `sql-request` frame family, so browsing, editing, console statements, and exports keep the same shapes and request order they have locally.
+A harness launched with agent memory has its own SQLite store on the remote host. At launch that host uses the caller-supplied store id for a delegated child that was given one and otherwise mints the store's identity itself; it resolves it only from its own launch record, and announces readiness with a `store-ready` frame carrying the process and store ids. A client never supplies a path or a store id: a SQL request names the session and the owned process, and carries a correlation id the answer echoes. All nine database operations travel in the same `sql-request` frame family, so browsing, editing, console statements, and exports keep the same shapes and request order they have locally.
 
 The far host refuses a request naming a process it does not own, one that has exited, or one launched without memory before it opens any store. When it accepts one, it runs the operation against that one store with a SQLite authorizer installed before the first statement: attachment, extension loading, temporary databases, and statements that would write a second file are refused, so a console statement cannot reach outside the harness-owned store. Schema reads, grid pages, row-keyed edits, bounded console reads, writes, and exports complete synchronously on that host in the SQL browser's existing sequential order; a long statement can delay later work, but a request never returns a half-finished result. A late answer to a settled request is discarded, and every request settles exactly once, including when the channel closes or loses its transport. The far host closes a harness's store handle when that harness exits or is killed, and closes every still-open store before the server shuts down. A later harness reusing the same process id opens its own store rather than inheriting the earlier one, and no handle is closed while a request is still answering; a request arriving once shutdown has begun gets the same refusal as one naming an exited process.
 
@@ -1080,11 +1085,32 @@ the server waits for that drain alongside ACP disposal before the guarded remova
 workspace owner holds. Finished run clones stay owned until that point, so none is removed from under
 a live ACP child; if ACP teardown cannot confirm that its processes exited, the run clones and the main
 workspace are all kept, as today. A detached far side does not stop the service, cancel pending clones
-or release ready ones — detaching only parks its session. A far side that outlives a lost channel
-therefore keeps its run clones on disk until it shuts down. The `subagent` command is the command that
+or release ready ones on its own account — detaching only parks its session, and clones not held by a
+delegated run stay on disk until shutdown. The delegated run host beside the service is separate: a lost
+link or a Detach starts its shared 60-second reconnect window, and expiry cancels the outstanding runs,
+cancelling a clone still provisioning and releasing a ready one once its child stops (see
+[Delegated runs on the far side](#delegated-runs-on-the-far-side)). The `subagent` command is the command that
 provisions and releases a run clone for each remote subagent run. An `acp-open` or `agent-resolve` request
 may name that ready clone with a `workspace` selector, selecting it by its label for spawn, confinement
 and task resolution.
+
+#### Delegated runs on the far side
+
+An attached remote harness can delegate with the same `harness` tool as a local one, and a delegated child can itself delegate. The run belongs to the host that runs the caller's terminal: its record, prompt queue, progress, pending questions, and result are kept there, and the caller's tab on the near side is a projection of it. The near side never holds a second authoritative copy.
+
+A delegated launch that names a model is checked against the far host's own model catalog, its project `.janissary/known-models.json` override included. An unknown or disabled model is refused with an invalid request before a run record or a run clone exists, and the near side's catalog is never consulted for it. An OpenCode effort is refused on the far host with an invalid request, because that host does not enumerate the model's variants. When an OpenCode child is launched with a model, the far host applies and measures it through the child's private session before the first prompt, exactly as the local launch does, and settles the run failed and stops the child when the session is unavailable or reports a different model.
+
+Each delegated child is started in its own leased run clone on the remote host. The lease is released only after the child has stopped, so a clone is never removed under a live child; a lease that never became ready is cancelled when the run is cancelled or the session ends. A child that cannot be started at all settles its run failed and releases its lease immediately, leaving no clone behind. The child's memory store is the remote project's: the far host mints a fresh store id at launch unless the caller supplied one, and the child's memory calls are answered there rather than relayed.
+
+Ownership follows the process that owns the terminal, never a label alone. The process that launched a run may read it, send to it, answer it, and cancel it; the child process may report progress and complete it. When a process ends, the runs it owns are cancelled with their descendants and discarded, and a child that exits before completing settles its run as failed.
+
+A lost link or a Detach starts the same 60-second window the far-side MCP endpoint uses, so one outage has one deadline. The runs keep executing on the host while the link is down, and the caller terminal's queued events and question prompts are held rather than written; reconnecting inside the window resumes them. When the window expires, every outstanding run is cancelled through the ordinary cancellation path, descendants included, which stops each child and releases its run clone. A launch attempted while the link is down is refused before any run record or clone exists, with the `invalid_state` refusal and the reason `Remote caller is disconnected.`, while existing runs stay readable, answerable, and cancellable on the host. Ending the session or shutting down the server cancels every run it owns, disposes the link window and run service, and discards the records, and a run clone is released once its child has stopped.
+
+Every `harness` action and every read of a run's `harness://runs/<runId>` link is answered by the MCP endpoint on the host that owns the run, and the near side never answers one from a second record: a run created on the remote host is read, sent to, answered, cancelled, progressed, and completed there, and its link stays readable there after the child tab closes. Each endpoint applies the same per-action ownership to every call it answers, so a call with no resolved caller identity, a foreign incarnation, or an unknown run ID gets the same `run_not_found` refusal, and neither a run ID, a label, nor the shared server token confers delegation access. A projected child tab on the near side is a view of that run, not a record that can settle it, so a terminal event and the child's close are reported once from the owning host.
+
+A question addressed to the caller is answered on the remote host: its prompt is written into the caller's own terminal and the caller answers it through the `harness` tool, with no question panel. An ordinary question still travels back to the near side and opens the usual panel. While a harness process waits on a question call, the far host reports it as needing input, so a queued follow-up is not typed into the open question and the caller's own events wait while that caller is asking; overlapping question calls keep the process blocked until the last one settles, and delivery resumes then. Child creation, lifecycle edges, and the terminal status travel over the existing channel so the near side can project the child tab, but progress text, question text, and the final answer never do. A caller-targeted question released by an abort resolves the waiting call as cancelled and returns the run to running, even when the abort arrives while its prompt is being delivered; a later answer for it is refused.
+
+Each projected child appears as a harness tab in its caller's group without taking the active tab or keyboard focus. The caller is the tab on the same remote session that owns the named process. A process id this side does not hold for that session, including one owned by another session's tab, places the child in the session's launch tab's group instead. Its terminal is the child's own process on the caller's existing channel, so output, input, resizing, and exit behave as they do for any remote harness tab. A replayed creation for the same run updates that tab instead of opening a second one. A creation or inventory entry for a new run whose process id this side already holds for any terminal, including the caller's own, opens no tab and leaves the tab that holds that process untouched. Attaching reconciles the projected set against the live Attach inventory: children missing from the tabs are opened, matching ones are kept, and ones no longer running are closed. The far host stops naming a run in the inventory the moment that run settles, even while its child's process is still exiting, and the near side never reopens a run whose projected tab it already closed, so an attach that lands between a run's settlement and its process exit cannot bring back a closed child tab or adopt a process that is going away. The terminal status closes the tab through the ordinary tab close path, and the run's link stays readable on the owning host after it closes. A child tab closed while it is still being created leaves no terminal behind: the process registered for it is reaped with the tab instead of surviving until shutdown. Closing a projected child tab ends its terminal stream, so output that arrives for that child afterwards is not delivered to the closed tab. The far host treats that close as the deliberate end of the run's child process: the run settles `cancelled` with the reason `Child tab closed.` rather than recording the PTY exit the close causes as `failed` with `Child harness exited.`, while a child that exits on its own still settles `failed`, and the first terminal outcome stays.
 
 ### Out of scope
 

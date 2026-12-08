@@ -25,10 +25,13 @@ export function wireControllerEvents(
   });
   messageBus.on('agent', 'run-updated', ({ type: _type, ...update }) => sinks.sendAgentRun?.(update));
   messageBus.on('memory', 'store-ready', ({ memory }) => {
-    const tab = managers.tab.tabs.find((candidate) => candidate.memoryStoreId === memory);
-    if (!tab) return;
-    tab.memoryReady = true;
-    messageBus.emit('state', { type: 'dirty' });
+    let changed = false;
+    for (const tab of managers.tab.tabs) {
+      if (tab.memoryStoreId !== memory) continue;
+      tab.memoryReady = true;
+      changed = true;
+    }
+    if (changed) messageBus.emit('state', { type: 'dirty' });
   });
   messageBus.on('fileNavigator', 'collect', (event) => sinks.sendCollectTreeState?.({ id: event.id }));
   messageBus.on('notifications', ['toast', 'clear', 'reveal', 'native-notification'], (event) => {

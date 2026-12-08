@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { typeIntoHarness } from './input.js';
+import { ENTER_DELAY_MS, typeIntoHarness } from './input.js';
+import { WriteBoundary } from './write-boundary.js';
 
 describe('typeIntoHarness', () => {
   beforeEach(() => {
@@ -33,5 +34,100 @@ describe('typeIntoHarness', () => {
       vi.advanceTimersByTime(50);
       expect(input).toHaveBeenCalledWith('p1', '\r');
     }
+  });
+
+  // A PTY write can fail (the session is gone, the pipe is closed). The boundary must be freed
+  // either way: a held lease blocks every later automated prompt and holds human typing forever.
+  it('releases the boundary when the paste write throws', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'task') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+
+    expect(() => typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task')).toThrow('paste failed');
+
+    expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('signals completion after Enter and releases the boundary before notifying the caller', () => {
+    const { input } = fakePty();
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const finished = vi.fn(() => {
+      expect(input).toHaveBeenLastCalledWith('p1', '\r');
+      expect(boundary.hold('p1', 'later')).toBe(false);
+    });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
+    expect(finished).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(finished).toHaveBeenCalledOnce();
+  });
+
+  it('signals completion after a failed delayed submit and releases the boundary', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === '\r') throw new Error('submit failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const finished = vi.fn();
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
+    expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
+    expect(finished).toHaveBeenCalledOnce();
+
+    expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('contains a failed delayed submit without a boundary', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === '\r') throw new Error('submit failed');
+    });
+    const finished = vi.fn();
+
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', finished);
+    expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
+    expect(finished).toHaveBeenCalledOnce();
+  });
+
+  it('signals completion after a failed paste of a waiting write', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'second') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const finished = vi.fn();
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first');
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', finished);
+    expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
+    expect(finished).toHaveBeenCalledOnce();
+  });
+
+  // `send` and scheduled commands pass no completion callback. A waiting write starts inside the previous
+  // write's Enter timer, so its failure must be contained there rather than thrown from a timer.
+  it('contains a failed paste of a waiting write without a completion callback', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'second') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first');
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second');
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
+
+    expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('contains a held-input replay that throws inside the Enter timer', () => {
+    const input = vi.fn();
+    const boundary = new WriteBoundary((_id, data) => {
+      if (data === 'typed') throw new Error('replay failed');
+    });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task');
+    expect(boundary.hold('p1', 'typed')).toBe(true);
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
+
+    expect(input).toHaveBeenCalledWith('p1', '\r');
+    expect(boundary.hold('p1', 'later')).toBe(false);
   });
 });

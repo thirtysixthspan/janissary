@@ -290,7 +290,15 @@
 // Version 52 carries the harness's own scoped MCP credential on the spawn frame and process state,
 // so a reattach can register the value the harness still holds. A version-51 peer would drop the
 // field and leave that harness's file tools refused after an adopt, so the handshake refuses it.
-export const REMOTE_PROTOCOL_VERSION = 52;
+// Version 53 adds the delegated-child projection frames: `child-created` carries the child's
+// far-side process id, stable run id, title, harness name, and the caller's far-side process id;
+// `child-state` carries the run id and one lifecycle edge; `child-closed` carries the run id and
+// the terminal status.
+// They are addressed by the process id so the caller routes them beside the child's output, and
+// they carry nothing else — progress, questions, and the run's answer stay on the execution host.
+// A version-52 peer would refuse all three as unknown after the handshake had passed, so the
+// exact-version handshake refuses that pairing first.
+export const REMOTE_PROTOCOL_VERSION = 53;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.

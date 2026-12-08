@@ -1,4 +1,4 @@
-import { PendingFrames } from './pending.js';
+import { PendingFrames, isChildFrame, type PendingFrame } from './pending.js';
 import { spawnFrameState } from '../process-state.js';
 import type { ClientFrame, RemoteProcessState, ServerFrame, ShellHistoryRun } from '../protocol-frames.js';
 import type { ResumeReset } from '../../harness/auto-resume.js';
@@ -27,6 +27,12 @@ export type SessionListener = {
   // The limit a resume-event reported has cleared before its reset, so the scheduled resume is
   // withdrawn. Taken by the same remote harness `PtySession` as `onResumeEvent`.
   onResumeCancel?: () => void;
+  // A delegated child's tab projection: the identity that creates or updates the tab, one
+  // lifecycle edge at a time, and the terminal status that closes it. All three are addressed by
+  // the child's far-side process id, so they arrive through the same routing as its output.
+  onChildCreated?: (frame: ChildCreatedFrame) => void;
+  onChildState?: (frame: ChildStateFrame) => void;
+  onChildClosed?: (frame: ChildClosedFrame) => void;
 };
 
 type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
@@ -37,11 +43,33 @@ type BusyTransitionFrame = Extract<ServerFrame, { type: 'busy-transition' }>;
 type ResumeEventFrame = Extract<ServerFrame, { type: 'resume-event' }>;
 type ResumeCancelFrame = Extract<ServerFrame, { type: 'resume-cancel' }>;
 type ExitFrame = Extract<ServerFrame, { type: 'exit' }>;
+type ChildCreatedFrame = Extract<ServerFrame, { type: 'child-created' }>;
+type ChildStateFrame = Extract<ServerFrame, { type: 'child-state' }>;
+type ChildClosedFrame = Extract<ServerFrame, { type: 'child-closed' }>;
+type ChildFrame = ChildCreatedFrame | ChildStateFrame | ChildClosedFrame;
 
 export type SessionRouterHandlers = {
   onSessionExit?: (id: string, label: string | undefined, harness: boolean) => void;
   onTruncatedReplay?: () => void;
+  // A child frame no process listener claimed: the caller-side projection that owns child tabs.
+  onChildFrame?: (frame: ChildFrame) => void;
 };
+
+type HeldFrame = Exclude<PendingFrame, { type: 'exit' }>;
+
+// Deliver one held frame to the listener that just registered, in arrival order. The exit frame is
+// the one that ends a listener's life, so `attach` handles it and this covers the rest.
+function deliverHeldFrame(listener: SessionListener, frame: HeldFrame): void {
+  if (frame.type === 'output') { listener.onOutput(frame.data); return; }
+  if (frame.type === 'shell-history') { listener.onHistory?.(frame.runs); return; }
+  if (frame.type === 'gate-event') { listener.onGateEvent?.(frame.message, frame.capturedAt, true, frame.capture); return; }
+  if (frame.type === 'busy-transition') { listener.onBusyTransition?.(frame.busy, frame.unread); return; }
+  if (frame.type === 'resume-event') { listener.onResumeEvent?.(frame.reset, frame.capturedAt, true, frame.capture); return; }
+  if (frame.type === 'resume-cancel') { listener.onResumeCancel?.(); return; }
+  if (frame.type === 'child-created') { listener.onChildCreated?.(frame); return; }
+  if (frame.type === 'child-state') { listener.onChildState?.(frame); return; }
+  listener.onChildClosed?.(frame);
+}
 
 export class SessionRouter {
   private sessions = new Map<string, SessionListener>();
@@ -66,14 +94,13 @@ export class SessionRouter {
   attach(id: string, listener: SessionListener): void {
     this.sessions.set(id, listener);
     for (const frame of this.pending.claim(id)) {
-      if (frame.type === 'output') { listener.onOutput(frame.data); continue; }
-      if (frame.type === 'shell-history') { listener.onHistory?.(frame.runs); continue; }
-      if (frame.type === 'gate-event') { listener.onGateEvent?.(frame.message, frame.capturedAt, true, frame.capture); continue; }
-      if (frame.type === 'busy-transition') { listener.onBusyTransition?.(frame.busy, frame.unread); continue; }
-      if (frame.type === 'resume-event') { listener.onResumeEvent?.(frame.reset, frame.capturedAt, true, frame.capture); continue; }
-      if (frame.type === 'resume-cancel') { listener.onResumeCancel?.(); continue; }
-      this.sessions.delete(id);
-      listener.onExit(frame.exitCode);
+      if (frame.type === 'exit') {
+        this.sessions.delete(id);
+        listener.onExit(frame.exitCode);
+        continue;
+      }
+      if (isChildFrame(frame)) { this.child(frame); continue; }
+      deliverHeldFrame(listener, frame);
     }
     if (this.pending.overflowed()) this.handlers.onTruncatedReplay?.();
   }
@@ -84,6 +111,10 @@ export class SessionRouter {
   // attach has created the tabs the far side's answer named, the channel is ordinary again and a
   // later frame with no listener is dropped, not held.
   discardUnclaimed(): void {
+    // A child frame is addressed to a run, not to one process's tab: a held one no tab claimed
+    // still has the caller-side projection to go to, so it is forwarded while the hold is open
+    // and only the rest is discarded with the window.
+    for (const frame of this.pending.claimChildren()) this.handlers.onChildFrame?.(frame);
     this.pending.clear();
     this.holding = false;
     this.restoringMcpPtyId = undefined;
@@ -157,6 +188,30 @@ export class SessionRouter {
     const listener = this.sessions.get(frame.id);
     if (listener) listener.onResumeCancel?.();
     else if (this.holding) this.pending.hold(frame);
+  }
+
+  // The delegated-child projection family, held and delivered exactly as output is: a replayed
+  // creation, edge, or closure can arrive before the attach that rebuilds the child's tab has
+  // registered its listener, and dropping it would leave the projection missing a child forever.
+  childCreated(frame: ChildCreatedFrame): void { this.child(frame); }
+
+  childState(frame: ChildStateFrame): void { this.child(frame); }
+
+  childClosed(frame: ChildClosedFrame): void { this.child(frame); }
+
+  // A child frame goes to the process listener that declared the handler it needs, and otherwise
+  // to the caller-side projection, which owns the projected tab.
+  private child(frame: ChildFrame): void {
+    const listener = this.sessions.get(frame.id);
+    if (listener === undefined) {
+      if (this.holding) this.pending.hold(frame);
+      else this.handlers.onChildFrame?.(frame);
+      return;
+    }
+    if (frame.type === 'child-created' && listener.onChildCreated !== undefined) { listener.onChildCreated(frame); return; }
+    if (frame.type === 'child-state' && listener.onChildState !== undefined) { listener.onChildState(frame); return; }
+    if (frame.type === 'child-closed' && listener.onChildClosed !== undefined) { listener.onChildClosed(frame); return; }
+    this.handlers.onChildFrame?.(frame);
   }
 
   exit(frame: ExitFrame): void {

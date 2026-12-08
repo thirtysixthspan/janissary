@@ -29,7 +29,10 @@ export function openMemoryFor(managers: Managers, label: string): void {
   }
   const target = memoryOpenTarget(tab.memoryStoreId);
   if ('error' in target) {
-    tab.memoryReady = false;
+    const store = tab.memoryStoreId;
+    for (const candidate of managers.tab.tabs) {
+      if (candidate.memoryStoreId === store) candidate.memoryReady = false;
+    }
     messageBus.emit('state', { type: 'dirty' });
     notify(managers, 'manual', label, target.error);
     return;

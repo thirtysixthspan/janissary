@@ -1,10 +1,18 @@
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
+import type { WorkspaceManager } from '../workspace/manager.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
+import { ENTER_DELAY_MS, typeIntoHarness } from '../harness/input.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';
 import { messageBus } from '../bus.js';
 import { RemoteProcesses } from './serve-processes.js';
+import { remotePty } from './serve-delegation-terminal.js';
+import { RemoteDelegation } from './serve-delegation.js';
+import { RemoteRunClones } from './serve-run-clones.js';
 import type { ServerFrame } from './protocol-frames.js';
 
 vi.mock('../pty.js');
@@ -270,6 +278,56 @@ describe('RemoteProcesses session state', () => {
       expect(resize).toHaveBeenCalledWith(100, 40);
       expect(seen).toEqual(['r1']);
     } finally { subscription.unsubscribe(); }
+  });
+});
+
+// A delegated prompt is a paste burst plus a separately delayed Enter; typing that arrives between
+// them must not be spliced into the prompt, exactly as the local PTY manager already guarantees.
+describe('RemoteProcesses serialized writes', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.mocked(spawnPty).mockReset().mockReturnValue({
+      id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    });
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function spawnProcess(write: (data: string) => void): RemoteProcesses {
+    vi.mocked(spawnPty).mockReturnValue({ id: 'pty1', program: 'claude', write, resize: vi.fn(), kill: vi.fn() });
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn({ type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24 });
+    return processes;
+  }
+
+  it('holds typing during a delegated write and replays it after the submit', () => {
+    const write = vi.fn();
+    const processes = spawnProcess(write);
+
+    typeIntoHarness(remotePty(processes), 'r1', 'claude', 'prompt');
+    processes.humanInput('r1', 'typed');
+    expect(write.mock.calls).toEqual([['prompt']]);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(write.mock.calls).toEqual([['prompt'], ['\r'], ['typed']]);
+  });
+
+  it('drops held typing when the process finishes before the submit', () => {
+    const write = vi.fn();
+    const processes = spawnProcess(write);
+    const onExit = vi.mocked(spawnPty).mock.calls[0]?.[3] as { onExit: (id: string, code: number) => void };
+
+    typeIntoHarness(remotePty(processes), 'r1', 'claude', 'prompt');
+    processes.humanInput('r1', 'typed');
+    onExit.onExit('pty1', 0);
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+
+    expect(write.mock.calls).toEqual([['prompt']]);
   });
 });
 
@@ -588,7 +646,7 @@ describe('RemoteProcesses memory decision', () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
     await processes.spawn(harnessFrame({ mcp: true, memory: true }));
 
-    expect(farSide.launch).toHaveBeenCalledWith('r1', true);
+    expect(farSide.launch).toHaveBeenCalledWith('r1', true, undefined, undefined);
     expect(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp).toMatchObject({ memory: STORE });
   });
 
@@ -633,7 +691,7 @@ describe('RemoteProcesses memory decision', () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
     await processes.spawn(harnessFrame({ mcp: true }));
 
-    expect(farSide.launch).toHaveBeenCalledWith('r1', false);
+    expect(farSide.launch).toHaveBeenCalledWith('r1', false, undefined, undefined);
     expect(Object.hasOwn(vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0].mcp ?? {}, 'memory')).toBe(false);
   });
 
@@ -784,5 +842,173 @@ describe('RemoteProcesses far-side scoped bearer lifecycle', () => {
 
     expect(farSide.instances[0]?.revokeAll).toHaveBeenCalledOnce();
     expect(farSide.instances[0]?.dispose).toHaveBeenCalledOnce();
+  });
+});
+
+// The run host on the far side leases each delegated child's workspace from RemoteRunClones and
+// stops the child before giving the lease back. The stub workspace below tracks a directory from
+// creation until removal, the same documented create/tracks/cancel/remove contract
+// serve-run-clones.test.ts stubs.
+describe('RemoteProcesses run-host leases', () => {
+  const CALLER = { sourceId: 'r1', incarnation: 'r1' };
+  const signal = (): AbortSignal => new AbortController().signal;
+  let root: string;
+  let handlers: Array<{ onExit: (id: string, code: number) => void }>;
+
+  function workspaceFixture() {
+    const tracked = new Set<string>();
+    const removed: string[] = [];
+    const deferred = Promise.withResolvers<void>();
+    const workspaces = {
+      create: vi.fn((label: string) => {
+        const dir = workspacePath(label);
+        tracked.add(dir);
+        return { dir, ready: deferred.promise, cancel: vi.fn() };
+      }),
+      tracks: vi.fn((dir: string) => tracked.has(dir)),
+      remove: vi.fn((dir: string) => { if (tracked.delete(dir)) removed.push(dir); }),
+      cancel: vi.fn(),
+    } as unknown as WorkspaceManager;
+    return { workspaces, tracked, removed, ready: deferred.promise, settle: () => deferred.resolve() };
+  }
+
+  function fixture() {
+    const workspace = workspaceFixture();
+    const clones = new RemoteRunClones(workspace.workspaces, {}, 'main');
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'main');
+    let next = 0;
+    const delegation = new RemoteDelegation({
+      processes, runClones: clones, send: vi.fn(),
+      newRunId: () => `run-${++next}`,
+      now: () => '2026-12-07T00:00:00.000Z',
+    });
+    processes.attachDelegation(delegation);
+    return { processes, clones, delegation, workspace };
+  }
+
+  function launch(delegation: RemoteDelegation): ReturnType<RemoteDelegation['harness']> {
+    return delegation.harness(
+      'harness', { action: 'launch', launch: { harness: 'claude', command: 'go' } }, signal(), CALLER,
+    );
+  }
+
+  async function spawnCaller(processes: RemoteProcesses): Promise<void> {
+    await processes.spawn({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', cols: 80, rows: 24, mcp: true,
+    });
+  }
+
+  beforeEach(() => {
+    root = mkdtempSync(path.join(tmpdir(), 'serve-processes-run-'));
+    initWorkspaceDir(root, path.join(root, '.claude.json'));
+    handlers = [];
+    vi.mocked(spawnPty).mockReset().mockImplementation((...args: unknown[]) => {
+      handlers.push(args[3] as { onExit: (id: string, code: number) => void });
+      return { id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
+    });
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
+    farSide.launch.mockReset().mockResolvedValue({ url: 'http://127.0.0.1:1/mcp', token: 't', scope: 's' });
+  });
+
+  afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+
+  it('releases a ready lease exactly once after its child stops', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    await launch(f.delegation);
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    f.workspace.settle();
+    await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
+    const child = handlers.at(-1);
+    if (child === undefined) throw new Error('expected the child PTY handlers');
+
+    child.onExit('run-1', 0);
+    await vi.waitFor(() => expect(f.workspace.workspaces.remove).toHaveBeenCalledWith(workspacePath('run-1')));
+    child.onExit('run-1', 0);
+
+    expect(f.workspace.workspaces.remove).toHaveBeenCalledTimes(1);
+    expect(f.clones.lookup('run-1')).toBeUndefined();
+    f.processes.killAll();
+  });
+
+  it('releases the lease and fails the run when the delegated child cannot spawn', async () => {
+    const f = fixture();
+    const release = vi.spyOn(f.clones, 'release');
+    await spawnCaller(f.processes);
+    vi.mocked(spawnPty).mockImplementationOnce(() => { throw new Error('spawn failed'); });
+    await launch(f.delegation);
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    f.workspace.settle();
+
+    await vi.waitFor(() => expect(release).toHaveBeenCalledTimes(1));
+    expect(release).toHaveBeenCalledWith('run-1');
+
+    expect(f.clones.lookup('run-1')).toBeUndefined();
+    await vi.waitFor(async () => {
+      const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+      expect(status.structuredContent).toMatchObject({ runId: 'run-1', status: 'failed' });
+    });
+    f.processes.killAll();
+  });
+
+  it('cancels an unfinished reservation on teardown and leaves no clone tracked', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    await launch(f.delegation);
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+
+    f.processes.killAll();
+    f.workspace.settle();
+    await vi.waitFor(() => expect(f.workspace.workspaces.remove).toHaveBeenCalledWith(workspacePath('run-1')));
+
+    expect(f.clones.lookup('run-1')).toBeUndefined();
+  });
+
+  it('releases nothing for a cancelled run whose clone never started', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    const started = launch(f.delegation);
+    const cancelled = f.delegation.harness('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    await Promise.all([started, cancelled]);
+    await Promise.resolve();
+
+    expect(f.workspace.workspaces.create).not.toHaveBeenCalled();
+    expect(f.workspace.workspaces.remove).not.toHaveBeenCalled();
+    f.processes.killAll();
+  });
+
+  it('forwards a link change to the run host beside the MCP endpoint', async () => {
+    const f = fixture();
+    const linkChanged = vi.spyOn(f.delegation, 'linkChanged');
+
+    f.processes.linkChanged(1234);
+    expect(linkChanged).toHaveBeenLastCalledWith(1234);
+    f.processes.linkChanged(undefined);
+    expect(linkChanged).toHaveBeenLastCalledWith(undefined);
+    f.processes.killAll();
+  });
+
+  it('cancels a provisioning run and releases its clone when the reconnect window expires', async () => {
+    vi.useFakeTimers();
+    try {
+      const f = fixture();
+      await spawnCaller(f.processes);
+      await launch(f.delegation);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.workspace.workspaces.create).toHaveBeenCalled();
+
+      f.processes.linkChanged(performance.now());
+      await vi.advanceTimersByTimeAsync(60_000);
+      f.workspace.settle();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(f.workspace.workspaces.remove).toHaveBeenCalledWith(workspacePath('run-1'));
+      expect(f.clones.lookup('run-1')).toBeUndefined();
+      expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(1);
+      f.processes.killAll();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

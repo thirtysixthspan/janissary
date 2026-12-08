@@ -1,5 +1,6 @@
 import { HANDSHAKE_SENTINEL, decodeFrame, encodeFrame, heldBackLength, parseHandshake } from '../protocol.js';
-import type { ClientFrame, RemoteProcessState, RemoteRunCloneAction } from '../protocol-frames.js';
+import type { ClientFrame, RemoteProcessState } from '../protocol-frames.js';
+import type { RemoteRunCloneAction } from '../run-clone-frames.js';
 import { SessionRouter, type SessionListener } from './sessions.js';
 import { drainFrames } from '../frame/lines.js';
 import { dispatchAcp, type AcpSessionListener } from './acp.js';
@@ -32,6 +33,7 @@ export class RemoteChannel {
     this.router = new SessionRouter({
       onSessionExit: handlers.onSessionExit,
       onTruncatedReplay: handlers.onTruncatedReplay,
+      onChildFrame: handlers.onChildFrame,
     }, restoringMcpPtyId);
   }
 

@@ -14,7 +14,13 @@ export const QUESTION_ERROR = {
   invalidChoice: 'Invalid choice question.',
   invalidPick: 'Invalid pick question.',
   invalidBatch: 'Invalid question batch.',
+  invalidAudience: 'audience must be "caller" when present.',
+  noCaller: 'audience caller needs a delegated child session.',
 } as const;
+
+export type QuestionAudience = 'caller';
+
+type AudienceArgs = { audience?: QuestionAudience };
 
 type SingleQuestionArgs = {
   tab: string;
@@ -27,7 +33,7 @@ type SingleQuestionArgs = {
   max?: number;
 };
 
-export type QuestionArgs = SingleQuestionArgs | BatchQuestionRequest;
+export type QuestionArgs = (SingleQuestionArgs | BatchQuestionRequest) & AudienceArgs;
 
 const OPTIONAL_QUESTION_FIELDS = ['options', 'choices', 'defaultOption', 'defaultOptions', 'max'] as const;
 
@@ -56,11 +62,12 @@ function batchArguments(item: BatchQuestion): Record<string, unknown> {
 }
 
 export function questionArguments(args: QuestionArgs): Record<string, unknown> {
+  const audience = args.audience === undefined ? {} : { audience: args.audience };
   if (args.kind === 'batch') {
-    return { tab: args.tab, questions: args.questions.map((item) => batchArguments(item)) };
+    return { tab: args.tab, questions: args.questions.map((item) => batchArguments(item)), ...audience };
   }
   const { tab, kind, question } = args;
-  return { tab, kind, question, ...optionalQuestionFields(args) };
+  return { tab, kind, question, ...optionalQuestionFields(args), ...audience };
 }
 
 function isStringList(value: unknown[]): value is string[] {
@@ -176,6 +183,9 @@ function readSingle(args: Record<string, unknown>): QuestionArgs | { error: stri
 }
 
 export function validateQuestionArgs(args: Record<string, unknown>): QuestionArgs | { error: string } {
-  if (args.questions !== undefined) return readBatch(args);
-  return readSingle(args);
+  const audience = args.audience;
+  if (audience !== undefined && audience !== 'caller') return { error: QUESTION_ERROR.invalidAudience };
+  const parsed = args.questions === undefined ? readSingle(args) : readBatch(args);
+  if ('error' in parsed) return parsed;
+  return audience === undefined ? parsed : { ...parsed, audience };
 }

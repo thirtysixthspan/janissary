@@ -13,20 +13,13 @@ import type { WebSearchCommand } from '../web/search/command.js';
 import type { WebFetchCommand } from '../web/fetch/command.js';
 import type { AnyRemoteFilesystemOperationResult } from './filesystem/operations.js';
 import type { SqlClientFrames, SqlServerFrames } from './sql-frames.js';
+import type { RemoteChildFrame } from './frame/decode-child.js';
+import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-frames.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
 // encoded, split and decoded. Every symbol here is re-exported from `protocol.ts`, so the protocol
 // is still imported from one module.
-
-export type RemoteRunCloneAction = 'create' | 'release';
-
-// Three mutually exclusive answers: a directory for a create, nothing for a release, or an error.
-// Spelling the alternatives in the type keeps a directory-plus-error reply unrepresentable.
-export type RemoteRunCloneResult =
-  | { dir: string; error?: never }
-  | { error: string; dir?: never }
-  | { dir?: never; error?: never };
 
 export type RemoteFilesystemOperation =
   | 'read-directory' | 'stat' | 'watch' | 'unwatch' | 'git' | 'git-pull' | 'git-commit' | 'search'
@@ -155,7 +148,8 @@ export type ClientFrame =
     autoResume?: boolean;
     // An interactive zsh for a shell tab. The nonce authenticates its status markers.
     shell?: { nonce: string };
-    // Requested working directory for a shell spawn, confined by the remote workspace.
+    // Requested working directory for a shell spawn, confined by the remote workspace. A delegated
+    // child's spawn names its run clone here too, so the Attach inventory describes where it runs.
     cwd?: string;
     // The shell and argv supplied by a plugin terminal, when it names a launch explicitly.
     launch?: { shell?: string; args?: string[] };
@@ -206,6 +200,11 @@ export type ClientFrame =
 // blocks the remote's own `createTranscriptSource` yields.
 export type ServerFrame =
   | SqlServerFrames
+  // A delegated child's tab projection (see `./frame/decode-child.ts`), carried to the caller's
+  // side over the same channel as its terminal: the identity a tab is created from, one lifecycle
+  // edge at a time, and the terminal status that releases it. Every one is addressed by the
+  // child's far-side process id, and progress, questions, and the run's answer never travel.
+  | RemoteChildFrame
   // The answer to `attach`. A refusal is terminal rather than retryable — it says that session is
   // gone, not that this attempt failed — which is the distinction `src/remote/attach.ts` turns
   // into an ended tab instead of another round of backoff. `truncated` says the peer's replay buffer
@@ -357,6 +356,11 @@ export type RemoteProcessState = {
   shell?: { nonce: string };
   offline?: boolean;
   cwd?: string;
+  // A delegated child's identity, present only for a process a run owns: the run it belongs to,
+  // the title its caller-side tab is projected under, and the caller's process id on this host,
+  // whose owning tab's group receives it.
+  // The process id above is the child's transport key and `harness` names the projected harness.
+  runId?: string; title?: string; caller?: string;
 };
 
 export type RemoteFrame = ClientFrame | ServerFrame;
@@ -382,4 +386,5 @@ export const SERVER_FRAME_TYPES: Record<ServerFrame['type'], true> = {
   'acp-ready': true, 'acp-session-started': true, 'acp-chunk': true, 'acp-turn': true, 'acp-tool-request': true, 'acp-tool-step': true,
   'acp-run-end': true,
   'acp-activity': true, 'acp-closed': true, 'acp-error': true, 'mcp-call': true, 'mcp-cancel': true, 'store-ready': true, 'sql-reply': true, 'sql-artifact-chunk': true,
+  'child-created': true, 'child-state': true, 'child-closed': true,
 };

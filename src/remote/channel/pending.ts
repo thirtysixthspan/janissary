@@ -14,7 +14,15 @@ import { PENDING_BUFFER_BUDGET_BYTES } from '../serve-detach.js';
 // replays a megabyte into a janissary whose tabs never arrive must not grow this without limit. The
 // oldest frames go first, which is what the truncation line the local side already has reports.
 
-type PendingFrame = Extract<ServerFrame, { type: 'output' | 'exit' | 'shell-history' | 'gate-event' | 'busy-transition' | 'resume-event' | 'resume-cancel' }>;
+export type PendingFrame = Extract<ServerFrame, { type: 'output' | 'exit' | 'shell-history' | 'gate-event' | 'busy-transition' | 'resume-event' | 'resume-cancel' | 'child-created' | 'child-state' | 'child-closed' }>;
+
+export type PendingChildFrame = Extract<PendingFrame, { type: 'child-created' | 'child-state' | 'child-closed' }>;
+
+const CHILD_FRAME_TYPES: ReadonlySet<PendingFrame['type']> = new Set(['child-created', 'child-state', 'child-closed']);
+
+export function isChildFrame(frame: PendingFrame): frame is PendingChildFrame {
+  return CHILD_FRAME_TYPES.has(frame.type);
+}
 
 // The encoded length is kept beside each frame so a claim subtracts only what left, instead of
 // re-encoding every survivor to recompute the total.
@@ -46,6 +54,24 @@ export class PendingFrames {
     this.frames = this.frames.filter((held) => held.frame.id !== id);
     this.bytes -= claimed.reduce((total, held) => total + held.bytes, 0);
     return claimed.map((held) => held.frame);
+  }
+
+  // Every delegated-child frame still held, in arrival order, removed from the buffer. A child
+  // frame is addressed to a run rather than to one process's tab, so an attach that settles
+  // without claiming it still has the caller-side projection to hand it to; its bytes leave too,
+  // so the budget keeps describing only what is still held.
+  claimChildren(): PendingChildFrame[] {
+    const kept: HeldFrame[] = [];
+    const claimed: PendingChildFrame[] = [];
+    let bytes = this.bytes;
+    for (const held of this.frames) {
+      if (!isChildFrame(held.frame)) { kept.push(held); continue; }
+      claimed.push(held.frame);
+      bytes -= held.bytes;
+    }
+    this.frames = kept;
+    this.bytes = bytes;
+    return claimed;
   }
 
   // Whether anything was dropped since this was last asked, clearing the flag so one overflow is

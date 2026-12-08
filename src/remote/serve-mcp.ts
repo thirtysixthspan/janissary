@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
+import { REMOTE_RECONNECT_WINDOW_MS } from '../harness/delegation/run-link.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import type { ScopedBearer } from '../mcp/guard.js';
 import { createHandler } from '../mcp/handler.js';
@@ -13,8 +14,8 @@ import { makeToken } from '../security.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { createFarSideExecutor } from './serve-mcp-executor.js';
+import type { FarSideDelegation } from './serve-processes-types.js';
 
-const GRACE_MS = 60_000;
 const NOT_CONNECTED = 'Janissary is not connected.';
 const FILE_UNAUTHORIZED = 'Unauthorized';
 
@@ -59,10 +60,15 @@ export class FarSideMcp {
     private readonly id: string,
     disconnectedAt?: number,
     tokens: ProjectTokens = {},
+    delegation?: FarSideDelegation,
   ) {
     this.reservation = reserveReachablePort();
     this.port = this.reservation.port;
-    this.handler = createHandler(createFarSideExecutor(this.relay, tokens));
+    this.handler = createHandler(
+      createFarSideExecutor(this.relay, tokens, delegation?.harness, delegation?.callerQuestion, delegation?.questions),
+      delegation?.incarnationOf,
+      delegation?.readRun,
+    );
     this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;
@@ -79,7 +85,7 @@ export class FarSideMcp {
     this.linkChanged(disconnectedAt);
   }
 
-  async launch(id: string = this.id, memory = false, supplied?: string): Promise<McpLaunch> {
+  async launch(id: string = this.id, memory = false, supplied?: string, memoryId?: string): Promise<McpLaunch> {
     try {
       await this.ready;
     } catch (error: unknown) {
@@ -89,7 +95,7 @@ export class FarSideMcp {
     const scope = supplied ?? makeToken();
     this.scoped.set(id, { token: scope, sourceId: id });
     const launch = { url: mcpUrl(this.port), token: this.token, scope };
-    return memory ? { ...launch, memory: randomUUID() } : launch;
+    return memory ? { ...launch, memory: memoryId ?? randomUUID() } : launch;
   }
 
   restoreScope(id: string, scope?: string): void {
@@ -124,12 +130,12 @@ export class FarSideMcp {
     this.disconnectedAt = disconnectedAt;
     this.stopGrace();
     const now = performance.now();
-    if (previousDrop !== undefined && now - previousDrop >= GRACE_MS) this.expirePending();
+    if (previousDrop !== undefined && now - previousDrop >= REMOTE_RECONNECT_WINDOW_MS) this.expirePending();
     if (disconnectedAt === undefined) {
       for (const entry of this.pending.values()) this.send(entry.frame);
       return;
     }
-    const remaining = GRACE_MS - (now - disconnectedAt);
+    const remaining = REMOTE_RECONNECT_WINDOW_MS - (now - disconnectedAt);
     if (remaining > 0) this.grace = setTimeout(() => this.expirePending(), remaining);
   }
 
@@ -167,7 +173,7 @@ export class FarSideMcp {
   }
 
   private graceExpired(): boolean {
-    return this.disconnectedAt !== undefined && performance.now() - this.disconnectedAt >= GRACE_MS;
+    return this.disconnectedAt !== undefined && performance.now() - this.disconnectedAt >= REMOTE_RECONNECT_WINDOW_MS;
   }
 
   private relay: ToolExecutor = (tool, args, signal, identity) => new Promise<ToolResult>((resolve, reject) => {

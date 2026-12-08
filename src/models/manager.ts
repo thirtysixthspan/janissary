@@ -1,7 +1,7 @@
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
-import { readCatalog, writeCatalog, type ModelCatalog } from './catalog-file.js';
+import { knownModel, readCatalog, writeCatalog, type ModelCatalog } from './catalog-file.js';
 import { groupModelCatalog, summarizeModelRefresh, type ModelGroup } from './groups.js';
 import { copyModelCatalog, modelCatalogsEqual } from './manager-catalog.js';
 import { mergeModelCatalog, type ModelHarness, type ModelRefreshOutcomes } from './merge.js';
@@ -51,7 +51,7 @@ export class ModelCatalogManager {
   }
 
   isKnownModel(harness: string, id: string): boolean {
-    return this.modelsFor(harness).includes(id);
+    return knownModel(this.catalog, harness, id);
   }
 
   view(): { groups: ModelGroup[]; refreshing: boolean } {

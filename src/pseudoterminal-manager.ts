@@ -5,6 +5,7 @@ import { getProjectTokens } from './project/tokens.js';
 import { createRemotePtySession, type RemotePtyOptions } from './remote/pty-session.js';
 import type { RemoteChannel } from './remote/channel/index.js';
 import type { Managers } from './managers.js';
+import { WriteBoundary } from './harness/write-boundary.js';
 
 // Owns the live PTY sessions (keyed by their id) backing harness and plugin terminals, plus the dimensions new PTYs are spawned at. The controller
 // owns the tabs these PTYs belong to; this module owns the sessions and their I/O, handing
@@ -16,6 +17,11 @@ export class PseudoterminalManager {
   private cols = 80;
   private rows = 24;
   private remoteCounter = 0;
+
+  // Serializes automated prompt writes on one PTY and holds human typing out of their
+  // paste-and-Enter span. Owned here because this manager owns the PTY ids and their lifecycle:
+  // a close, exit, kill, or replacement invalidates the boundary entry for that id.
+  readonly boundary = new WriteBoundary((id, data) => { this.input(id, data); });
 
   constructor(private managers: Managers) {}
 
@@ -107,6 +113,9 @@ export class PseudoterminalManager {
     recordedId?: string,
   ): string {
     const id = recordedId ?? `rpty${++this.remoteCounter}`;
+    // A recorded id can replace a session that already owned the id; the old held input must not
+    // replay into the replacement.
+    this.boundary.invalidate(id);
     const session = createRemotePtySession(
       channel,
       this.managers,
@@ -124,6 +133,12 @@ export class PseudoterminalManager {
     else entry?.session.write(data);
   }
 
+  // Client keystrokes: held while an automated prompt write owns this PTY, so they replay after
+  // its submit instead of landing inside the paste. Any other PTY writes straight through.
+  humanInput(id: string, data: string): void {
+    if (!this.boundary.hold(id, data)) this.input(id, data);
+  }
+
   // Resize a single PTY (a client viewport change) and mirror the new size onto the bus so
   // server-side observers (the harness screen reader) track the real PTY's dimensions.
   resizeOne(id: string, cols: number, rows: number): void {
@@ -134,13 +149,23 @@ export class PseudoterminalManager {
   }
 
   // Kill a single PTY; its exit then flows through `handleExit`.
-  kill(id: string): void { this.ptys.get(id)?.session.kill(); }
+  kill(id: string): void {
+    this.boundary.invalidate(id);
+    this.ptys.get(id)?.session.kill();
+  }
 
   // Set the dimensions new PTYs spawn at (the client's terminal size).
   resize(cols: number, rows: number): void { this.cols = cols; this.rows = rows; }
 
   // The dimensions new PTYs spawn at, for observers that mirror a PTY's screen.
   spawnDimensions(): { cols: number; rows: number } { return { cols: this.cols, rows: this.rows }; }
+
+  // The tab that owns a registered process, for a far host that names a caller by its process id.
+  // A transport is never a process, so it owns nothing here.
+  ownerOf(id: string): string | undefined {
+    const entry = this.ptys.get(id);
+    return entry === undefined || entry.transport === true ? undefined : entry.tabLabel;
+  }
 
   terminalIdFor(label: string): string | undefined {
     for (const [id, entry] of this.ptys) {
@@ -185,6 +210,7 @@ export class PseudoterminalManager {
   closeTab(label: string): void {
     for (const [id, entry] of this.ptys) {
       if (entry.tabLabel !== label || entry.transport === true) continue;
+      this.boundary.invalidate(id);
       entry.session.kill();
       this.ptys.delete(id);
     }
@@ -194,6 +220,7 @@ export class PseudoterminalManager {
   closeAll(): void {
     for (const [id, entry] of this.ptys) {
       if (this.isRemoteTransport(id, entry)) continue;
+      this.boundary.invalidate(id);
       entry.session.kill();
       this.ptys.delete(id);
     }
@@ -210,6 +237,7 @@ export class PseudoterminalManager {
   // Drop the exited PTY from the registry, update inline
   // terminal card entries, then let the controller handle harness updates and client notification.
   private handleExit(id: string, exitCode: number): void {
+    this.boundary.invalidate(id);
     const hadEntry = this.ptys.delete(id);
 
 

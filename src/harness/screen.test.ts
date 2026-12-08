@@ -131,6 +131,19 @@ describe('HarnessScreenReader', () => {
     observed.dispose();
   });
 
+  it('feeds registered observers each capture until they unsubscribe', async () => {
+    const observer = vi.fn();
+    const unsubscribe = reader.observe(observer);
+    emitData('pty-1', 'watched');
+    await advancePastCapture();
+    expect(observer).toHaveBeenCalledTimes(1);
+    expect(observer.mock.calls[0][0]).toMatchObject({ text: 'watched' });
+    unsubscribe();
+    emitData('pty-1', ' again');
+    await advancePastCapture();
+    expect(observer).toHaveBeenCalledTimes(1);
+  });
+
   it('invokes the onCapture callback with each fresh capture', async () => {
     const onCapture = vi.fn();
     const observed = new HarnessScreenReader('pty-cb', 80, 24, onCapture);

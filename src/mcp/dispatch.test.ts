@@ -30,14 +30,15 @@ describe('createToolDispatch', () => {
     expect(question).not.toHaveBeenCalled();
   });
 
-  it('routes question to the supplied handler with the name, args, and signal', async () => {
+  it('routes question to the supplied handler with the name, args, signal, and identity', async () => {
     const answer = { text: 'ok', isError: false };
     const question = vi.fn<ToolExecutor>(async () => answer);
     const args = { tab: 'build', kind: 'ask', question: 'Which port?' };
+    const identity = { sourceId: 'build', incarnation: 'build-incarnation' };
 
-    const result = await createToolDispatch(question)(QUESTION_TOOL, args, signal);
+    const result = await createToolDispatch(question)(QUESTION_TOOL, args, signal, identity);
 
     expect(result).toBe(answer);
-    expect(question).toHaveBeenCalledWith(QUESTION_TOOL, args, signal);
+    expect(question).toHaveBeenCalledWith(QUESTION_TOOL, args, signal, identity);
   });
 });

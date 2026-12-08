@@ -1,8 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import type { Tab, TabRuntime } from './types.js';
 
 export function tabRuntime(tab: Tab): TabRuntime {
   tab.runtime ??= { busy: false, context: [], queue: [] };
   return tab.runtime;
+}
+
+export function tabIncarnation(tab: Tab): string {
+  const runtime = tabRuntime(tab);
+  runtime.incarnation ??= randomUUID();
+  return runtime.incarnation;
 }
 
 export function runtimeFor(tabs: Tab[], label: string): TabRuntime | undefined {

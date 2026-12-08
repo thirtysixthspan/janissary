@@ -1,15 +1,18 @@
 import type * as Crypto from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import type * as Http from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
+import { messageBus } from '../bus.js';
+import type { OpenCodeApiResult, OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
+import type { ModelCatalog } from '../models/catalog-file.js';
 import { WEB_CANCELLED } from '../mcp/web-executor.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { spawnPty } from '../pty.js';
@@ -24,12 +27,14 @@ import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { RemoteProcesses } from './serve-processes.js';
+import { RemoteDelegation } from './serve-delegation.js';
 
 // The far side's endpoint is exercised through the executor the real handler factory is handed.
 // Only the HTTP listener and the PTY are faked: guard, token minting, the relay and the pending map
 // are the ones production uses, with a fake `send` standing in for the session's framed transport.
 const mcpMock = vi.hoisted(() => ({
   executor: undefined as ToolExecutor | undefined,
+  readRun: undefined as ((runId: string, identity?: { sourceId: string; incarnation?: string }) => { text: string; isError: boolean }) | undefined,
   fetch: undefined as ((request: Request, options?: { authInfo?: { sourceId?: string } }) => Promise<Response>) | undefined,
   close: vi.fn(async () => {}),
 }));
@@ -59,8 +64,9 @@ vi.mock('node:crypto', async (importOriginal) => {
   };
 });
 vi.mock('../mcp/handler.js', () => ({
-  createHandler: (executor: ToolExecutor) => {
+  createHandler: (executor: ToolExecutor, _incarnationOf?: unknown, readRun?: typeof mcpMock.readRun) => {
     mcpMock.executor = executor;
+    mcpMock.readRun = readRun;
     return { fetch: mcpMock.fetch, close: mcpMock.close };
   },
 }));
@@ -157,6 +163,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   send = vi.fn();
   mcpMock.executor = undefined;
+  mcpMock.readRun = undefined;
   mcpMock.fetch = vi.fn(async () => new Response('ok', { status: 200 }));
   httpMock.createServer.mockClear();
   httpMock.server.listen.mockClear();
@@ -1132,5 +1139,957 @@ describe('far-side web calls', () => {
     const result = await executorFor(TOKENS)('web', FETCH, new AbortController().signal);
 
     expect(result).toEqual({ text: note, isError: false });
+  });
+});
+
+// What the far side sends when a delegated child appears, changes state, or settles. The frames
+// cross the same wire boundary as every other server frame, so they are written here as the far
+// side would and read back as the near side does.
+describe('delegated child projection frames', () => {
+  const created: ServerFrame = {
+    type: 'child-created', id: 'r1', runId: 'run-1', title: 'Delegated child', harness: 'opencode', caller: 'build',
+  };
+  const state: ServerFrame = { type: 'child-state', id: 'r1', runId: 'run-1', state: 'blocked' };
+  const closed: ServerFrame = { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'completed' };
+
+  it('decodes a child-created frame with its identity fields', () => {
+    expect(decodeFrame(encodeFrame(created))).toEqual(created);
+    expect(decodeFrame(encodeFrame(state))).toEqual(state);
+    expect(decodeFrame(encodeFrame(closed))).toEqual(closed);
+  });
+
+  it.each([
+    ['an empty run id', { type: 'child-state', id: 'r1', runId: '', state: 'started' }],
+    ['an unknown lifecycle edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
+    ['a missing process id', { type: 'child-closed', runId: 'run-1', status: 'completed' }],
+    ['an unknown terminal status', { type: 'child-closed', id: 'r1', runId: 'run-1', status: 'running' }],
+  ])('refuses %s', (_name, record) => {
+    expect(decodeFrame(JSON.stringify(record))).toEqual({ error: expect.stringContaining('Malformed remote frame') });
+  });
+
+  it.each([created, state, closed])('carries no progress, question, or answer text: $type', (frame) => {
+    const wire = JSON.parse(encodeFrame(frame)) as Record<string, unknown>;
+    expect(Object.keys(wire)).not.toContain('progress');
+    expect(Object.keys(wire)).not.toContain('question');
+    expect(Object.keys(wire)).not.toContain('answer');
+  });
+});
+
+// The far host runs the same run service as the local server: `harness` is dispatched here, the
+// child launches in a leased clone through the same process table, and status, result, progress,
+// completion and caller-targeted questions never leave this host.
+describe('delegation on the far host', () => {
+  const CALLER = { sourceId: 'r1', incarnation: 'r1' };
+  const CHILD = { sourceId: 'run-1', incarnation: 'run-1' };
+  const signal = (): AbortSignal => new AbortController().signal;
+  const roots: string[] = [];
+  const CALLER_PTY = 0;
+  const CHILD_PTY = 1;
+  const GRANDCHILD_PTY = 2;
+
+  // Every spawn gets its own terminal mock, so a test can tell which process a write or kill reached.
+  beforeEach(() => {
+    let spawned = 0;
+    vi.mocked(spawnPty).mockImplementation(() => ({
+      id: `pty${++spawned}`, program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    }));
+  });
+
+  function ptyAt(index: number): { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> } {
+    const pty = vi.mocked(spawnPty).mock.results[index]?.value as { write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> } | undefined;
+    if (pty === undefined) throw new Error(`expected spawn ${index}`);
+    return pty;
+  }
+
+  afterEach(() => {
+    for (const root of roots) rmSync(root, { recursive: true, force: true });
+    roots.length = 0;
+  });
+
+  function fixture(catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner, runId?: string): {
+    processes: RemoteProcesses;
+    clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
+    delegation: RemoteDelegation;
+    root: string;
+  } {
+    const tracked = new Set<string>();
+    const root = mkdtempSync(path.join(tmpdir(), 'serve-mcp-delegation-'));
+    roots.push(root);
+    if (catalog !== undefined) {
+      mkdirSync(path.join(root, '.janissary'), { recursive: true });
+      writeFileSync(path.join(root, '.janissary', 'known-models.json'), JSON.stringify(catalog));
+    }
+    const clones = {
+      tracked,
+      create: vi.fn(async (label: string) => {
+        const dir = path.join(root, label);
+        mkdirSync(dir, { recursive: true });
+        tracked.add(label);
+        return { dir };
+      }),
+      release: vi.fn(async (label: string) => { tracked.delete(label); return {}; }),
+    };
+    let next = 0;
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
+    const delegation = new RemoteDelegation({
+      processes, runClones: clones, send, projectDir: root,
+      newRunId: () => runId ?? `run-${++next}`,
+      now: () => '2026-12-07T00:00:00.000Z',
+      ...(openCodeApi !== undefined && { openCodeApi }),
+    });
+    processes.attachDelegation(delegation);
+    return { processes, clones, delegation, root };
+  }
+
+  async function spawnCaller(processes: RemoteProcesses): Promise<void> {
+    await processes.spawn({
+      type: 'spawn', id: 'r1', program: 'opencode', command: 'opencode', mode: 'pty',
+      harness: 'opencode', cols: 80, rows: 24, mcp: true,
+    });
+  }
+
+  function farSideExecutor(): ToolExecutor {
+    const executor = mcpMock.executor;
+    if (executor === undefined) throw new Error('expected the far-side executor');
+    return executor;
+  }
+
+  async function launched(f: ReturnType<typeof fixture>, harness = 'claude'): Promise<void> {
+    await spawnCaller(f.processes);
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness, command: 'fix it', context: 'red' } }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('launches a child here in a fresh run clone with this host\'s memory id', async () => {
+    const runId = '3f104f01-327c-4a5b-82dd-0123456789ab';
+    const label = 'claude-0123456789ab';
+    const f = fixture(undefined, undefined, runId);
+    await launched(f);
+
+    expect(f.clones.create).toHaveBeenCalledWith(runId);
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    expect(childSpawn?.[1]).not.toContain('check_for_update_on_startup');
+    expect(childSpawn?.[2]).toBe(path.join(f.root, runId));
+    const env = childSpawn?.[7] as Record<string, string>;
+    expect(env.JANISSARY_TAB).toBe(label);
+    expect(env.JANISSARY_MEMORY).toMatch(UUID);
+    expect(f.processes.storeFor(runId)).toBe(env.JANISSARY_MEMORY);
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: runId, runId, title: label, caller: 'r1',
+    }));
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: runId, runId, title: label, harness: 'claude', caller: 'r1',
+    }));
+    f.processes.killAll();
+  });
+
+  it('skips the Codex startup update check for a child it launches here', async () => {
+    const f = fixture();
+    await launched(f, 'codex');
+
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'codex');
+    expect(childSpawn?.[1]).toContain('-c check_for_update_on_startup=false');
+    f.processes.killAll();
+  });
+
+  it('uses the caller-supplied memory id for a child it launches here', async () => {
+    const f = fixture();
+    const memoryId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+    await spawnCaller(f.processes);
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', memoryId } }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    const env = childSpawn?.[7] as Record<string, string>;
+    expect(env.JANISSARY_MEMORY).toBe(memoryId);
+    expect(f.processes.storeFor('run-1')).toBe(memoryId);
+    f.processes.killAll();
+  });
+
+  it('describes the delegated child\'s run clone as its process cwd', async () => {
+    const f = fixture();
+    await launched(f);
+
+    const states = f.processes.states();
+    const child = states.find((process) => process.id === 'run-1');
+    expect(child?.cwd).toBe(path.join(f.root, 'run-1'));
+    expect(child?.cwd).not.toBe('/remote/workspace');
+    f.processes.killAll();
+  });
+
+  it('checks a delegated model against this host\'s catalog', async () => {
+    const f = fixture({ claude: [{ id: 'known-model' }, { id: 'disabled-model', disabled: true }] });
+    await spawnCaller(f.processes);
+    const execute = farSideExecutor();
+    const launch = (model: string) => execute(
+      'harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } }, signal(), CALLER,
+    );
+
+    for (const model of ['unknown-model', 'disabled-model']) {
+      const refused = await launch(model);
+      expect(refused.isError).toBe(true);
+      expect(refused.text).toBe('Invalid harness request. Unknown model for harness "claude".');
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).not.toHaveBeenCalled();
+    expect(vi.mocked(spawnPty).mock.calls.some(([program]) => program === 'claude')).toBe(false);
+
+    const admitted = await launch('known-model');
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    expect(childSpawn?.[1]).toContain('--model');
+    expect(childSpawn?.[1]).toContain('known-model');
+    f.processes.killAll();
+  });
+
+  it('lets a delegated child launch its own child through the same service', async () => {
+    const f = fixture();
+    await launched(f);
+
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'codex', command: 'nested' } }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.create).toHaveBeenCalledWith('run-2');
+    expect(vi.mocked(spawnPty).mock.calls.some(([program]) => program === 'codex')).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('answers status and result from the far-side record', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    await execute('harness', { action: 'complete', runId: 'run-1', answer: 'all done' }, signal(), CHILD);
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({
+      runId: 'run-1', status: 'completed', answer: 'all done', runLink: 'harness://runs/run-1',
+    });
+    f.processes.killAll();
+  });
+
+  it('keeps progress and result state here through a lost link', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    f.processes.linkChanged(performance.now());
+
+    await execute('harness', { action: 'progress', runId: 'run-1', message: 'halfway' }, signal(), CHILD);
+    await execute('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+
+    expect(JSON.parse(result.text)).toMatchObject({ status: 'completed', answer: 'done' });
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('answers a caller-targeted question here and leaves an ordinary question on the relay', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const writes = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+
+    const pending = execute('question', { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+    const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
+    const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
+    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+
+    const answered = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
+    expect(answered.isError).toBe(false);
+    await expect(pending).resolves.toEqual({ text: '3000', isError: false });
+    expect(relayedCalls()).toEqual([]);
+
+    const ordinary = execute('question', ARGS, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = relayedCall();
+    expect(relayedCalls()).toHaveLength(1);
+    f.processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'yes', isError: false });
+    await expect(ordinary).resolves.toEqual({ text: 'yes', isError: false });
+    f.processes.killAll();
+  });
+
+  it('submits the initial task and follow-up despite unchanged input text on the far host', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockReturnValue({
+      text: '❯ pre-existing text', capturedAt: Date.now(), settled: true,
+    });
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launched(f);
+
+    const response = await farSideExecutor()(
+      'harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER,
+    );
+    expect(response.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ptyAt(CHILD_PTY).write.mock.calls.map(([text]) => text)).toEqual([
+      expect.stringContaining('fix it'), '\r', 'follow-up', '\r',
+    ]);
+    f.processes.killAll();
+  });
+
+  it('blocks a queued follow-up while a relayed question is pending, then drains it', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launched(f);
+    const execute = farSideExecutor();
+    const toChild = written(CHILD_PTY);
+    const toCaller = written(CALLER_PTY);
+
+    // Let the child's first prompt land before a question takes over its terminal.
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const pending = execute('question', ARGS, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = relayedCall();
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(toChild('follow-up')).toBe(false);
+
+    f.processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'yes', isError: false });
+    await expect(pending).resolves.toEqual({ text: 'yes', isError: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(toChild('follow-up')).toBe(true);
+    expect(toCaller('follow-up')).toBe(false);
+    f.processes.killAll();
+  });
+
+  it('keeps a process blocked while a second relayed question from it is still pending', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launched(f);
+    const execute = farSideExecutor();
+    const toChild = written(CHILD_PTY);
+
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const first = execute('question', ARGS, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    const second = execute('question', ARGS, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    const [firstFrame, secondFrame] = relayedCalls();
+    if (firstFrame === undefined || secondFrame === undefined) throw new Error('expected two relayed questions');
+
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(toChild('follow-up')).toBe(false);
+
+    f.processes.mcpResult({ type: 'mcp-result', call: firstFrame.call, text: 'yes', isError: false });
+    await expect(first).resolves.toEqual({ text: 'yes', isError: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(toChild('follow-up')).toBe(false);
+
+    f.processes.mcpResult({ type: 'mcp-result', call: secondFrame.call, text: 'no', isError: false });
+    await expect(second).resolves.toEqual({ text: 'no', isError: false });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(toChild('follow-up')).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('releases a caller-targeted question aborted before its listener is registered', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const writes = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    const controller = new AbortController();
+    vi.mocked(send).mockImplementation((frame: ServerFrame) => {
+      if (frame.type === 'child-state' && frame.state === 'blocked') controller.abort();
+    });
+
+    const pending = execute(
+      'question',
+      { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' },
+      controller.signal,
+      CHILD,
+    );
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ status: 'running' });
+    await expect(pending).resolves.toEqual({ text: 'Question cancelled.', isError: false });
+
+    const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
+    const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
+    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+    const late = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
+    expect(late.isError).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('answers every run-addressed action from the far-side record without relaying', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    const listed = await execute('harness', { action: 'list' }, signal(), CALLER);
+    expect(JSON.parse(listed.text)).toMatchObject({ runs: [{ runId: 'run-1', status: 'running' }] });
+
+    const sent = await execute('harness', { action: 'send', runId: 'run-1', message: 'keep going' }, signal(), CALLER);
+    expect(JSON.parse(sent.text)).toMatchObject({ runId: 'run-1', message: 'keep going' });
+
+    const waited = await execute('harness', { action: 'result', runId: 'run-1', waitMs: 0 }, signal(), CALLER);
+    expect(JSON.parse(waited.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    const cancelled = await execute('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(cancelled.text)).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('serves a remote run resource from the far-side record while the near side holds none', async () => {
+    const f = fixture();
+    await launched(f);
+    const readRun = mcpMock.readRun;
+    if (readRun === undefined) throw new Error('expected the run resource reader');
+
+    const snapshot = readRun('run-1', CALLER);
+    expect(snapshot.isError).toBe(false);
+    expect(JSON.parse(snapshot.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+
+    const foreign = readRun('run-1', { sourceId: 'r2', incarnation: 'r2' });
+    expect(foreign).toEqual({ text: 'Harness run not found.', isError: true });
+    expect(readRun('run-1')).toEqual({ text: 'Harness run not found.', isError: true });
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('keeps the run resource readable after the child tab closes', async () => {
+    const f = fixture();
+    await launched(f);
+    const readRun = mcpMock.readRun;
+    if (readRun === undefined) throw new Error('expected the run resource reader');
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    const snapshot = readRun('run-1', CALLER);
+
+    expect(JSON.parse(snapshot.text)).toMatchObject({
+      runId: 'run-1', status: 'completed', answer: 'done', runLink: 'harness://runs/run-1',
+    });
+    f.processes.killAll();
+  });
+
+  it.each([
+    ['status', { action: 'status', runId: 'run-1' }],
+    ['result', { action: 'result', runId: 'run-1' }],
+    ['send', { action: 'send', runId: 'run-1', message: 'hello' }],
+    ['answer', { action: 'answer', runId: 'run-1', questionId: 'question-1', answer: 'yes' }],
+    ['cancel', { action: 'cancel', runId: 'run-1' }],
+  ])('refuses %s for a remote run from a foreign caller identity', async (_label, request) => {
+    const f = fixture();
+    await launched(f);
+
+    const refused = await farSideExecutor()('harness', request, signal(), { sourceId: 'r2', incarnation: 'r2' });
+
+    expect(refused).toEqual({ text: 'Harness run not found.', isError: true });
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('refuses a run-addressed action with no identity and a child action from the caller', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    expect(await execute('harness', { action: 'status', runId: 'run-1' }, signal()))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    expect(await execute('harness', { action: 'status', runId: 'run-1' }, signal(), { sourceId: 'r1' }))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    expect(await execute('harness', { action: 'progress', runId: 'run-1', message: 'halfway' }, signal(), CALLER))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    expect(await execute('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CALLER))
+      .toEqual({ text: 'Harness run not found.', isError: true });
+    f.processes.killAll();
+  });
+
+  it('refuses a launch while the link is down and admits it once the link returns', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    const execute = farSideExecutor();
+    f.processes.linkChanged(performance.now());
+
+    const refused = await execute('harness', { action: 'launch', launch: { harness: 'claude', command: 'go' } }, signal(), CALLER);
+    expect(refused).toEqual({
+      text: 'Harness action is unavailable in the current state. Remote caller is disconnected.',
+      isError: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).not.toHaveBeenCalled();
+
+    f.processes.linkChanged(undefined);
+    const admitted = await execute('harness', { action: 'launch', launch: { harness: 'claude', command: 'go' } }, signal(), CALLER);
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    f.processes.killAll();
+  });
+
+  it('keeps a run through a link loss and a reconnect inside the window', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+
+    f.processes.linkChanged(performance.now());
+    await vi.advanceTimersByTimeAsync(30_000);
+    f.processes.linkChanged(undefined);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'running' });
+    expect(f.clones.tracked.has('run-1')).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('cancels the outstanding run and releases its workspace when the window expires', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const child = vi.mocked(spawnPty).mock.results[1]?.value;
+
+    f.processes.linkChanged(performance.now());
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+    expect(child?.kill).toHaveBeenCalled();
+
+    const onExit = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+    onExit.onExit('run-1', 0);
+    expect(f.clones.release).toHaveBeenCalledWith('run-1');
+    f.processes.killAll();
+  });
+
+  it('cancels at once when an outage is reported already past its window', async () => {
+    const f = fixture();
+    await launched(f);
+
+    f.processes.linkChanged(performance.now() - 60_000);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+    f.processes.killAll();
+  });
+
+  it('holds caller events through the outage and delivers them after a reconnect', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f);
+    const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    const terminalPrompts = (): string[] => callerWrite.mock.calls
+      .map(([text]) => text as string)
+      .filter((text) => text.includes('event terminal'));
+
+    f.processes.linkChanged(performance.now());
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(terminalPrompts()).toHaveLength(0);
+
+    f.processes.linkChanged(undefined);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(terminalPrompts()).toHaveLength(1);
+    f.processes.killAll();
+  });
+
+  it('reads, answers, and cancels an existing run while the link is down', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f);
+    const execute = farSideExecutor();
+    const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+
+    const pending = execute('question', { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+    const prompt = callerWrite.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
+    const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
+    if (questionId === undefined) throw new Error('expected the question prompt in the caller terminal');
+
+    f.processes.linkChanged(performance.now());
+    const status = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'waiting_for_input' });
+
+    const answered = await execute('harness', { action: 'answer', runId: 'run-1', questionId, answer: '3000' }, signal(), CALLER);
+    expect(answered.isError).toBe(false);
+    await expect(pending).resolves.toEqual({ text: '3000', isError: false });
+
+    const cancelled = await execute('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(cancelled.text)).toMatchObject({ runId: 'run-1', status: 'cancelled' });
+    f.processes.killAll();
+  });
+
+  it('cancels a caller\'s run and its grandchild when the caller process closes', async () => {
+    const f = fixture();
+    await launched(f);
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'codex', command: 'nested' } }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledWith('run-2');
+
+    const callerExit = vi.mocked(spawnPty).mock.calls[0]?.[3] as { onExit: (id: string, code: number) => void };
+    callerExit.onExit('r1', 0);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalled();
+    expect(ptyAt(GRANDCHILD_PTY).kill).toHaveBeenCalled();
+    const grandchild = await farSideExecutor()('harness', { action: 'status', runId: 'run-2' }, signal(), CHILD);
+    expect(JSON.parse(grandchild.text)).toMatchObject({ runId: 'run-2', status: 'cancelled' });
+    f.processes.killAll();
+  });
+
+  it('delivers one terminal event and one child close for a completed remote run', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f);
+    const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const terminalPrompts = (): string[] => callerWrite.mock.calls
+      .map(([text]) => text as string)
+      .filter((text) => text.includes('event terminal'));
+    expect(terminalPrompts()).toHaveLength(1);
+    expect(terminalPrompts()[0]).toContain('"answer":"done"');
+    const closes = send.mock.calls.map(([frame]) => frame).filter((frame) => frame.type === 'child-closed');
+    expect(closes).toEqual([{ type: 'child-closed', id: 'run-1', runId: 'run-1', status: 'completed' }]);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'completed' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(terminalPrompts()).toHaveLength(1);
+    expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  // A settled run's child lingers in the process table until its PTY exits. The inventory must stop
+  // naming the run at settlement, or an attach in that window would re-project a closed child.
+  it('withdraws a settled run\'s child from the inventory before its process exits', async () => {
+    const f = fixture();
+    await launched(f);
+    expect(f.processes.states().find((process) => process.id === 'run-1')).toMatchObject({ runId: 'run-1' });
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const child = f.processes.states().find((process) => process.id === 'run-1');
+    expect(child).toMatchObject({ id: 'run-1', harness: 'claude', cwd: path.join(f.root, 'run-1') });
+    expect(child).not.toHaveProperty('runId');
+    expect(child).not.toHaveProperty('title');
+    expect(child).not.toHaveProperty('caller');
+    f.processes.killAll();
+  });
+
+  it('withdraws a child cancelled by its tab close before its process exits', async () => {
+    const f = fixture();
+    await launched(f);
+
+    f.processes.kill('run-1');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const child = f.processes.states().find((process) => process.id === 'run-1');
+    expect(child).toBeDefined();
+    expect(child).not.toHaveProperty('runId');
+    f.processes.killAll();
+  });
+
+  // The near side closes a projected child tab through the ordinary close walk, which kills the
+  // child's remote PTY. That kill is the close intent: the run must settle cancelled like a local
+  // tab close, and the exit it causes must not overwrite it.
+  it('settles a projected child cancelled when the near side closes its tab', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+
+    f.processes.kill('run-1');
+    child.onExit('run-1', 0);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const closed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(closed.text)).toMatchObject({ runId: 'run-1', status: 'cancelled', reason: 'Child tab closed.' });
+    expect(send).toHaveBeenCalledWith({ type: 'child-closed', id: 'run-1', runId: 'run-1', status: 'cancelled' });
+    expect(f.clones.release).toHaveBeenCalledWith('run-1');
+    f.processes.killAll();
+  });
+
+  it('settles a projected child failed when its harness exits on its own', async () => {
+    const f = fixture();
+    await launched(f);
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+
+    child.onExit('run-1', 1);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'failed', reason: 'Child harness exited.' });
+    f.processes.killAll();
+  });
+
+  it('leaves a completed run unchanged when its tab closes afterwards', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+
+    await execute('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    f.processes.kill('run-1');
+    child.onExit('run-1', 0);
+
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({ runId: 'run-1', status: 'completed', answer: 'done' });
+    f.processes.killAll();
+  });
+
+  // The run host owns a delegated child, so it owns the child's usage-limit resume too: the record
+  // is badged, the caller gets blocked and resumed events, and the near-side tab schedule is never
+  // asked to resume this child.
+  function childScreen(id: string, text: string): void {
+    messageBus.emit('pty', { type: 'data', id, data: text });
+  }
+
+  function written(index: number): (text: string) => boolean {
+    const { write } = ptyAt(index);
+    return (text) => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
+  }
+
+  it('fails and closes a remote Codex child that needs to sign in', async () => {
+    const f = fixture();
+    await launched(f, 'codex');
+    const execute = farSideExecutor();
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
+
+    childScreen('run-1', 'Welcome to Codex\r\n> 1. Sign in with ChatGPT\r\nPress enter to continue');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({
+      status: 'failed', reason: 'Codex requires sign-in on the host running this harness.',
+    });
+    expect(ptyAt(CHILD_PTY).write).not.toHaveBeenCalled();
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith({ type: 'child-closed', id: 'run-1', runId: 'run-1', status: 'failed' });
+
+    vi.mocked(spawnPty).mock.calls[CHILD_PTY]?.[3].onExit('run-1', 0);
+    expect(f.clones.release).toHaveBeenCalledExactlyOnceWith('run-1');
+    const afterExit = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(afterExit.text).toBe(result.text);
+    f.processes.killAll();
+  });
+
+  it('pauses a delegated child on a far-side limit and resumes it from this host', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f);
+    const execute = farSideExecutor();
+    const toCaller = written(CALLER_PTY);
+    const toChild = written(CHILD_PTY);
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const paused = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(paused.text)).toMatchObject({
+      status: 'waiting_for_usage_limit', resumeAt: '2026-12-07T00:06:00.000Z',
+    });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(toCaller('event blocked')).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(toChild('resume the task you were working on.')).toBe(true);
+    expect(toCaller('resume the task you were working on.')).toBe(false);
+
+    childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done. Anything else?\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    const resumed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(resumed.text)).toMatchObject({ status: 'running' });
+    await vi.advanceTimersByTimeAsync(300);
+    expect(toCaller('event resumed')).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('mirrors a delegated Codex limit here instead of reporting it to the client', async () => {
+    const f = fixture();
+    vi.setSystemTime(new Date('2026-12-07T00:00:00.000Z'));
+    await launched(f, 'codex');
+    const execute = farSideExecutor();
+    const toCaller = written(CALLER_PTY);
+    const toChild = written(CHILD_PTY);
+
+    childScreen('run-1', '■ You’ve hit your usage limit. Upgrade to Pro, or try again in 5 minutes.\r\n> ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const statusReply = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    const paused = JSON.parse(statusReply.text) as { status: string; resumeAt?: string };
+    expect(paused.status).toBe('waiting_for_usage_limit');
+    expect(paused.resumeAt).toBeDefined();
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event' }));
+
+    await vi.advanceTimersByTimeAsync(7 * 60_000);
+    expect(toChild('resume the task you were working on.')).toBe(true);
+    expect(toCaller('resume the task you were working on.')).toBe(false);
+
+    childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done.\r\n> ');
+    await vi.advanceTimersByTimeAsync(2500);
+    const resumed = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(resumed.text)).toMatchObject({ status: 'running' });
+    f.processes.killAll();
+  });
+
+  it('keeps a delegated child blocked on a Claude native wait with no fallback', async () => {
+    const f = fixture();
+    await launched(f);
+    const execute = farSideExecutor();
+    const toChild = written(CHILD_PTY);
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\nWaiting for the limit to reset…\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const paused = await execute('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(paused.text)).toMatchObject({
+      status: 'waiting_for_usage_limit', resumeAt: '2026-12-07T00:06:00.000Z',
+    });
+
+    await vi.advanceTimersByTimeAsync(2 * 60_000);
+    expect(toChild('resume the task you were working on.')).toBe(false);
+    f.processes.killAll();
+  });
+
+  it('still reports an ordinary remote tab\'s limit to the client', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    await f.processes.spawn({
+      type: 'spawn', id: 'r2', program: 'codex', command: 'codex', mode: 'pty',
+      harness: 'codex', cols: 80, rows: 24, autoResume: true,
+    });
+
+    childScreen('r2', '■ You’ve hit your usage limit. Upgrade to Pro, or try again in 5 minutes.\r\n> ');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event', id: 'r2' }));
+    const ordinaryTabPty = 1;
+    expect(written(ordinaryTabPty)('resume the task you were working on.')).toBe(false);
+    f.processes.killAll();
+  });
+
+  // The far host selects an OpenCode child's model through the same private session the local
+  // launch uses, so these tests inject the API runner and keep the caller's PTY apart from the
+  // child's.
+  const OPEN_CODE_MODEL = 'opencode-go/deepseek-v4-pro';
+  const SESSION_CREATED = Date.parse('2026-12-07T00:00:00.000Z') + 1;
+
+  function separatePtys(): { childWrite: ReturnType<typeof vi.fn>; childKill: ReturnType<typeof vi.fn> } {
+    const caller = { id: 'pty-caller', program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
+    const child = { id: 'pty-child', program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
+    vi.mocked(spawnPty).mockReturnValueOnce(caller).mockReturnValueOnce(child);
+    return { childWrite: child.write, childKill: child.kill };
+  }
+
+  function sessionList(cwd: string): OpenCodeApiResult {
+    return { ok: true, data: { data: [{ id: 'ses-1', location: { directory: cwd }, time: { created: SESSION_CREATED } }] } };
+  }
+
+  function modelList(): OpenCodeApiResult {
+    return { ok: true, data: { data: [{ id: 'deepseek-v4-pro', providerID: 'opencode-go', variants: [{ id: 'high' }] }] } };
+  }
+
+  function measuredModel(id: string): OpenCodeApiResult {
+    return { ok: true, data: { data: { model: { id, providerID: 'opencode-go' } } } };
+  }
+
+  async function launchOpenCode(f: ReturnType<typeof fixture>): Promise<void> {
+    await spawnCaller(f.processes);
+    await farSideExecutor()('harness', {
+      action: 'launch', launch: { harness: 'opencode', command: 'fix it', model: OPEN_CODE_MODEL },
+    }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('applies and measures the OpenCode child model before its first prompt', async () => {
+    const calls: string[] = [];
+    const measured = Promise.withResolvers<OpenCodeApiResult>();
+    const f = fixture(undefined, async (args, cwd) => {
+      calls.push(args[0] ?? '');
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'model.list': { return modelList(); }
+        case 'session.switchModel': { return { ok: true }; }
+        case 'session.get': { return measured.promise; }
+        default: { return { ok: true }; }
+      }
+    });
+    const { childWrite } = separatePtys();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'run-1', busy: false, unread: false }]);
+
+    await launchOpenCode(f);
+
+    expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(childWrite).not.toHaveBeenCalled();
+
+    measured.resolve(measuredModel('deepseek-v4-pro'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(childWrite.mock.calls.some(([text]) => typeof text === 'string' && text.includes('fix it'))).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('settles an OpenCode child failed when the measured model disagrees', async () => {
+    const f = fixture(undefined, async (args, cwd) => {
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'model.list': { return modelList(); }
+        case 'session.switchModel': { return { ok: true }; }
+        case 'session.get': { return measuredModel('glm-5.2'); }
+        default: { return { ok: true }; }
+      }
+    });
+    const { childWrite, childKill } = separatePtys();
+
+    await launchOpenCode(f);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({
+      runId: 'run-1', status: 'failed', reason: 'OpenCode did not apply the requested model and effort.',
+    });
+    expect(childKill).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(childWrite).not.toHaveBeenCalled();
+    f.processes.killAll();
+  });
+
+  it('changes nothing when an OpenCode selection rejects after the run was cancelled', async () => {
+    const variants = Promise.withResolvers<OpenCodeApiResult>();
+    const f = fixture(undefined, async (args, cwd) => {
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'model.list': { return variants.promise; }
+        default: { return { ok: true }; }
+      }
+    });
+    const { childKill } = separatePtys();
+
+    await launchOpenCode(f);
+    await farSideExecutor()('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    variants.reject(new Error('late failure'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(childKill).toHaveBeenCalledTimes(1);
+    f.processes.killAll();
   });
 });

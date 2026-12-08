@@ -9,14 +9,48 @@
 // window stretching further the longer the command is. Harnesses without that behavior, and
 // anything else that can live behind the harness view (an ssh tab runs programs that never asked
 // for paste framing), are written plain.
+import type { WriteBoundary, WriteLease } from './write-boundary.js';
+
 const PASTE_FRAME_NAMES = new Set(['codex']);
 const PASTE_START = '\u{1B}[200~';
 const PASTE_END = '\u{1B}[201~';
-const ENTER_DELAY_MS = 50;
+export const ENTER_DELAY_MS = 50;
 
-export type HarnessPty = { input: (id: string, data: string) => void };
+// The PTY as prompt writers reach it. `boundary` is present on the live PTY manager: it serializes
+// automated writers on one PTY and holds human typing out of the paste-and-Enter span. A writer
+// without one (a test double, a plugin terminal) just writes.
+export type HarnessPty = {
+  input: (id: string, data: string) => void;
+  boundary?: WriteBoundary;
+};
 
-export function typeIntoHarness(pty: HarnessPty, ptyId: string, name: string, text: string): void {
-  pty.input(ptyId, PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text);
-  setTimeout(() => pty.input(ptyId, '\r'), ENTER_DELAY_MS);
+export function typeIntoHarness(
+  pty: HarnessPty,
+  ptyId: string,
+  name: string,
+  text: string,
+  onFinished?: () => void,
+): void {
+  const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
+  const boundary = pty.boundary;
+  const write = (lease?: WriteLease): void => {
+    pty.input(ptyId, payload);
+    setTimeout(() => {
+      try {
+        // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
+        if (lease === undefined || boundary?.owns(lease)) pty.input(ptyId, '\r');
+      } catch {
+        // A failed delayed submit has no synchronous caller to receive the error.
+      } finally {
+        try {
+          lease?.release();
+        } catch {
+          // A held-input replay failure must not escape the timer.
+        }
+        onFinished?.();
+      }
+    }, ENTER_DELAY_MS);
+  };
+  if (boundary === undefined) write();
+  else boundary.acquire(ptyId, write, onFinished);
 }

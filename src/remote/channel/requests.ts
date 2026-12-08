@@ -1,5 +1,6 @@
 import type { AgentSnapshot } from '../../agent/types.js';
-import type { ClientFrame, RemoteFrame, RemoteRunCloneAction } from '../protocol-frames.js';
+import type { ClientFrame, RemoteFrame } from '../protocol-frames.js';
+import type { RemoteRunCloneAction } from '../run-clone-frames.js';
 import type { RemoteSqlArtifactChunkFrame, RemoteSqlOperation } from '../sql-frames.js';
 import { RemoteAgentRequests } from './agent-requests.js';
 import type { CaptureRequestTracker, CaptureResult } from './capture.js';

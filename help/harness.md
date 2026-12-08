@@ -18,6 +18,8 @@ Launch `claude`, `opencode`, or `codex` with optional settings. Workspace, brows
 - Launch on another host, choose a group or model, or change workspace, network, browser, and approval settings.
 - Capture a harness tab's current screen or open its session transcript.
 
+Codex trusts a workspace created for its harness session, so startup skips the directory trust question. The trust applies to that launch. With `--no-workspace`, Codex follows its usual trust rules for the existing checkout.
+
 **Examples**
 
 - `harness` opens the New harness dialog.

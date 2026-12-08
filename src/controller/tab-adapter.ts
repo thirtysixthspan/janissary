@@ -53,7 +53,7 @@ export function createTabControllerAdapter(managers: Managers): TabControllerAda
     editQueuedCommand: (index, text, tab) => managers.tab.editQueued(tab ?? managers.tab.cur().label, index, text),
     deleteQueuedCommand: (index, tab) => managers.tab.deleteQueued(tab ?? managers.tab.cur().label, index),
     revealNotifications: () => escalateToFeed(managers),
-    ptyInput: (id, data, tab) => { if (!tab || managers.pty.isRunningFor(id, [tab])) managers.pty.input(id, data); },
+    ptyInput: (id, data, tab) => { if (!tab || managers.pty.isRunningFor(id, [tab])) managers.pty.humanInput(id, data); },
     ptyResize: (id, cols, rows, tab) => { if (!tab || managers.pty.isRunningFor(id, [tab])) managers.pty.resizeOne(id, cols, rows); },
     // Only a mirrored PTY has a screen to hand back; a shell or inline terminal produces nothing
     // and simply keeps the output it already received.

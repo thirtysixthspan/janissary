@@ -96,6 +96,7 @@ export default defineConfig({
       exclude: [
         ...coverageConfigDefaults.exclude,
         '**/*.test.{ts,tsx}',
+        '**/*.test-d.ts',
         '**/*.spec.{ts,tsx}',
         'web/src/main.tsx',
       ],

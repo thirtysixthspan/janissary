@@ -43,7 +43,12 @@ const LAUNCH_ARGS: Record<string, string> = {
 // effort level translated to that harness's own flag (see effortArg).
 // `buildHarnessCommand('codex', 'gpt-5', 'high')` →
 // `codex $(…probe…) --model 'gpt-5' -c 'model_reasoning_effort=high'` (see LAUNCH_ARGS).
-export function buildHarnessCommand(name: string, model?: string, effort?: string, mcp = false): string {
+export function buildHarnessCommand(
+  name: string,
+  model?: string,
+  effort?: string,
+  { mcp = false, delegated = false }: { mcp?: boolean; delegated?: boolean } = {},
+): string {
   const program = HARNESS_COMMANDS[name];
   const parts = [program];
   const launchArgs = LAUNCH_ARGS[name];
@@ -51,6 +56,7 @@ export function buildHarnessCommand(name: string, model?: string, effort?: strin
   if (model) parts.push(`--model ${shellQuote(model)}`);
   const effortFlag = effort ? effortArg(name, effort) : undefined;
   if (effortFlag) parts.push(effortFlag);
+  if (name === 'codex' && delegated) parts.push('-c check_for_update_on_startup=false');
   if (mcp) {
     const fragment = mcpArgs(name);
     if (name === 'opencode') parts.unshift(fragment);

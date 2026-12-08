@@ -11,6 +11,7 @@ import {
   RESUME_ENTRY_ID,
 } from './auto-resume.js';
 import type { ScreenCapture } from './screen.js';
+import { observeClaudeLimit } from './claude-continuation.js';
 
 const BANNER = `■ You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/codex/settings/usage to purchase more credits or try again at 1:20 PM.`;
 const ACCOUNT_BANNER = 'You’ve hit your usage limit. Upgrade to Pro (https://chatgpt.com/explore/pro), visit https://chatgpt.com/settings/usage to purchase more credits or try again at 12:33 PM.';
@@ -246,6 +247,77 @@ describe('resumeInstant', () => {
   it('takes a January reset read in late December as next year', () => {
     const instant = resumeInstant({ kind: 'on', month: 0, day: 2, time: { hour: 9, minute: 0 } }, new Date('2026-12-31T20:00:00'));
     expect(instant).toBe(new Date('2027-01-02T09:01:00').getTime());
+  });
+});
+
+const CLAUDE_LIMIT = 'Claude usage limit reached. Your limit will reset at 1:20 PM.';
+
+describe('observeClaudeLimit', () => {
+  it('reports a native wait with its parsed reset', () => {
+    expect(observeClaudeLimit(`${CLAUDE_LIMIT}\nWaiting for the limit to reset…`)).toEqual({
+      kind: 'limit', native: true, reset: { kind: 'at', time: { hour: 13, minute: 20 } },
+    });
+  });
+
+  it('reports a stop candidate once the prompt is back', () => {
+    expect(observeClaudeLimit(`${CLAUDE_LIMIT}\n❯ `)).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 13, minute: 20 } },
+    });
+  });
+
+  it('reads a duration reset', () => {
+    expect(observeClaudeLimit('Claude usage limit reached. Your limit will reset in 2 hours 30 minutes.\n❯ ')).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'in', ms: 2 * 3_600_000 + 30 * 60_000 },
+    });
+  });
+
+  it('keeps a limit whose reset it cannot trust', () => {
+    expect(observeClaudeLimit('Claude usage limit reached. Try again later.\n❯ ')).toEqual({ kind: 'limit', native: false });
+  });
+
+  it('ignores a notice the harness has scrolled past', () => {
+    const scrolled = [CLAUDE_LIMIT, ...Array.from({ length: 12 }, () => 'working on the next step')].join('\n');
+    expect(observeClaudeLimit(scrolled)).toEqual({ kind: 'none' });
+  });
+
+  it('reports no limit for ordinary output', () => {
+    expect(observeClaudeLimit('All done. Anything else?\n❯ ')).toEqual({ kind: 'none' });
+  });
+
+  it('reads the hit-your-limit notice form', () => {
+    expect(observeClaudeLimit("You've hit your limit · resets 3pm.\n❯ ")).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 15, minute: 0 } },
+    });
+  });
+
+  it('reads a hit-your-limit notice with no trailing full stop', () => {
+    expect(observeClaudeLimit("You've hit your limit · resets 3pm\n❯ ")).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 15, minute: 0 } },
+    });
+  });
+
+  it('drops a time-zone suffix from the reset clause', () => {
+    expect(observeClaudeLimit("You've hit your limit · resets 3pm (America/New_York)\n❯ ")).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 15, minute: 0 } },
+    });
+  });
+
+  it('ends the reset clause at its own row above a status row', () => {
+    expect(observeClaudeLimit('5-hour limit reached ∙ resets 2am\nesc to interrupt\n❯ ')).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 2, minute: 0 } },
+    });
+  });
+
+  it('ignores a diff row that resets a rate limiter', () => {
+    expect(observeClaudeLimit('  42 +    rateLimiter.reset();\n❯ ')).toEqual({ kind: 'none' });
+  });
+
+  it('ignores prose that says a limit resets', () => {
+    expect(observeClaudeLimit('The token bucket limit resets in 5 minutes.\n❯ ')).toEqual({ kind: 'none' });
+  });
+
+  it('ignores the approaching-limit warning', () => {
+    expect(observeClaudeLimit('Approaching usage limit · resets at 9pm\n❯ ')).toEqual({ kind: 'none' });
   });
 });
 

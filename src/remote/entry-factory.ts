@@ -111,6 +111,7 @@ export function createRemoteEntry({
           });
         }
       },
+      onChildFrame: (frame) => managers.remote.childFrame(entry, frame),
       onFrame: (frame) => {
         switch (frame.type) {
         case 'attach-result': {
@@ -147,6 +148,7 @@ export function createRemoteEntry({
         }
         case 'session-state-result': {
           answerSessionState(entry, frame.processes);
+          managers.remote.reconcileChildren(entry, frame.processes);
           restoreReadiness(managers, entry, frame.processes);
           break;
         }

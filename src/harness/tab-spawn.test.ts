@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn as spawnNativePty } from 'node-pty';
@@ -12,9 +12,10 @@ import { TerminalRuntimeManager } from '../terminal-runtime/manager.js';
 import { parseRemoteAddress } from '../remote/address.js';
 import { PseudoterminalManager } from '../pseudoterminal-manager.js';
 import { RemoteProcesses } from '../remote/serve-processes.js';
-import type { SpawnTabOptions } from './spawn-options.js';
+import type { HarnessLaunchOutcome, SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';
+import { mcpArgs } from './mcp-args.js';
 import { buildTabView } from '../tab/view.js';
 import type { BuildTabViewContext } from '../tab/view.js';
 
@@ -282,6 +283,25 @@ describe('MCP variables in the effective harness PTY environment', () => {
       });
     } finally {
       processes.killAll();
+    }
+  });
+
+  it('trusts the remote delegated Codex child workspace on the execution host', async () => {
+    const workspaceDir = mkdtempSync(path.join(tmpdir(), 'codex-run-'));
+    const processes = new RemoteProcesses(vi.fn(), '/remote/caller-workspace', 'remote-caller');
+    try {
+      await processes.spawn({
+        type: 'spawn', id: 'child', program: 'codex', command: 'codex --model gpt-5', mode: 'pty',
+        harness: 'codex', cols: 80, rows: 24, mcp: true,
+      }, { workspaceDir, child: { runId: 'child', title: 'codex child', caller: 'caller' } });
+      const args = vi.mocked(spawnNativePty).mock.lastCall?.[1];
+      expect(args).toContain(
+        `codex --model gpt-5 -c 'projects={${JSON.stringify(realpathSync(workspaceDir))}={trust_level="trusted"}}'`,
+      );
+      expect(vi.mocked(spawnNativePty).mock.lastCall?.[2]?.cwd).toBe(workspaceDir);
+    } finally {
+      processes.killAll();
+      rmSync(workspaceDir, { recursive: true, force: true });
     }
   });
 });
@@ -641,5 +661,148 @@ describe('memoryOn', () => {
     [false, true, false],
   ])('with mcp %s and memory %s is %s', (mcp, memory, expected) => {
     expect(memoryOn(mcp, memory)).toBe(expected);
+  });
+});
+
+describe('HarnessTabSpawn background launch', () => {
+  const SUPPLIED_MEMORY_ID = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+  const RUN_ID = '3f104f01-327c-4a5b-82dd-0123456789ab';
+  const viewContext: BuildTabViewContext = {
+    busy: false, cwd: '/project', acp: undefined, connections: [], schedule: [], commandQueue: [],
+    shorten: (value) => value,
+  };
+
+  function backgroundManagers(): { managers: Managers; tabs: Tab[] } {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    return { managers, tabs };
+  }
+
+  function openBackground(
+    managers: Managers,
+    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort'> & { name?: string } = {},
+  ): void {
+    const error = new HarnessManager(managers).openDelegated(
+      {
+        name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
+        browser: true, mcp: true, memory: true,
+        ...options,
+      },
+      {
+        runId: RUN_ID, invocationId: RUN_ID,
+        caller: { label: 'janus', cwd: '/project', context: [] },
+        signal: new AbortController().signal,
+      },
+      { report: () => {} },
+    );
+    expect(error).toBeUndefined();
+  }
+
+  it('skips the Codex update check and preserves the delegated launch arguments', () => {
+    const { managers } = backgroundManagers();
+    openBackground(managers, { name: 'codex', model: 'gpt-5', effort: 'high' });
+
+    const command = spawnArgs(managers)[2];
+    expect(command).toContain('-c check_for_update_on_startup=false');
+    expect(command).toContain("--model 'gpt-5'");
+    expect(command).toContain("-c 'model_reasoning_effort=high'");
+    expect(command).toContain(mcpArgs('codex'));
+  });
+
+  it('keeps the Codex update setting for an interactive launch with MCP enabled', () => {
+    const { managers } = backgroundManagers();
+    expect(new HarnessManager(managers).run('harness codex --no-workspace --no-browser')).toBeUndefined();
+
+    const command = spawnArgs(managers)[2];
+    expect(command).toContain(mcpArgs('codex'));
+    expect(command).not.toContain('check_for_update_on_startup');
+  });
+
+  it('reports the tab and PTY without focusing it, keeping every delegated flag on', () => {
+    const { managers, tabs } = makeManagers();
+    withMcp(managers, MCP);
+    const reports: HarnessLaunchOutcome[] = [];
+    const error = new HarnessManager(managers).openDelegated(
+      {
+        name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
+        browser: true, mcp: true, memory: true,
+      },
+      {
+        runId: RUN_ID, invocationId: RUN_ID,
+        caller: { label: 'janus', cwd: '/project', context: [] },
+        signal: new AbortController().signal,
+      },
+      { report: (outcome) => { reports.push(outcome); } },
+    );
+
+    expect(error).toBeUndefined();
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+    expect(reports).toEqual([
+      { type: 'tab', label: 'claude-0123456789ab' },
+      { type: 'started', label: 'claude-0123456789ab', ptyId: 'pty-1' },
+    ]);
+    expect(tabs.at(-1)).toMatchObject({
+      browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
+    });
+    expect((spawnArgs(managers)[6] as Record<string, string>).JANISSARY_TAB).toBe(tabs.at(-1)?.label);
+  });
+
+  it('passes a delegated launch the supplied memory id and keeps it on the tab, off the view', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { memoryId: SUPPLIED_MEMORY_ID });
+
+    expect(mocks.spawnEnvCalls.at(-1)?.mcp?.memory).toBe(SUPPLIED_MEMORY_ID);
+    expect((spawnArgs(managers)[6] as Record<string, string>).JANISSARY_MEMORY).toBe(SUPPLIED_MEMORY_ID);
+    const tab = tabs.at(-1)!;
+    expect(tab).toMatchObject({ memory: true, memoryStoreId: SUPPLIED_MEMORY_ID, memoryReady: false });
+    const view = buildTabView(tab, viewContext);
+    expect(view).not.toHaveProperty('memoryStoreId');
+    expect(view).not.toHaveProperty('memoryReady');
+  });
+
+  it('starts a delegated child ready when it shares an already-ready store id', () => {
+    const { managers, tabs } = backgroundManagers();
+    tabs[0].memoryStoreId = SUPPLIED_MEMORY_ID;
+    tabs[0].memoryReady = true;
+
+    openBackground(managers, { memoryId: SUPPLIED_MEMORY_ID });
+
+    expect(tabs.at(-1)).toMatchObject({ memoryStoreId: SUPPLIED_MEMORY_ID, memoryReady: true });
+  });
+
+  it('starts a delegated child not ready when its store id matches no ready tab', () => {
+    const { managers, tabs } = backgroundManagers();
+    tabs[0].memoryStoreId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a48';
+    tabs[0].memoryReady = true;
+
+    openBackground(managers, { memoryId: SUPPLIED_MEMORY_ID });
+
+    expect(tabs.at(-1)).toMatchObject({ memoryStoreId: SUPPLIED_MEMORY_ID, memoryReady: false });
+  });
+
+  it('mints a distinct fresh memory id for each delegated launch that supplies none', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers);
+    openBackground(managers);
+
+    const ids = mocks.spawnEnvCalls.map((call) => call.mcp?.memory);
+    expect(ids).toHaveLength(2);
+    for (const id of ids) expect(isMemoryStoreId(id ?? '')).toBe(true);
+    expect(ids[0]).not.toBe(ids[1]);
+    expect(tabs.slice(1).map((tab) => tab.memoryStoreId)).toEqual(ids);
+  });
+
+  it('carries the three MCP variables together with the delegated memory id', () => {
+    const { managers } = backgroundManagers();
+    openBackground(managers);
+
+    const passed = mocks.spawnEnvCalls.at(-1)?.mcp;
+    expect(passed?.memory).toBeDefined();
+    expect(spawnArgs(managers)[6]).toMatchObject({
+      JANISSARY_TAB: 'claude-0123456789ab',
+      JANISSARY_MCP_URL: MCP.url,
+      JANISSARY_MCP_TOKEN: passed?.scope,
+      JANISSARY_MEMORY: passed?.memory,
+    });
   });
 });
