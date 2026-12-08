@@ -71,24 +71,24 @@ export const questionInputSchema = z.object({
 });
 
 export const harnessInputSchema = z.object({
-  action: z.enum(HARNESS_ACTIONS).describe(`Required. One of ${HARNESS_ACTIONS.join(', ')}.`),
-  harness: z.string().optional().describe('For launch, the child harness: claude, opencode, or codex.'),
-  context: z.string().optional().describe('For launch, optional context submitted with the task.'),
-  command: z.string().optional().describe('For launch, the task for the child. Required and nonblank.'),
-  model: z.string().optional().describe('For launch, the child model.'),
-  effort: z.string().optional().describe(
+  action: lenient(z.enum(HARNESS_ACTIONS)).describe(`Required. One of ${HARNESS_ACTIONS.join(', ')}.`),
+  harness: lenient(z.string()).optional().describe('For launch, the child harness: claude, opencode, or codex.'),
+  context: lenient(z.string()).optional().describe('For launch, optional context submitted with the task.'),
+  command: lenient(z.string()).optional().describe('For launch, the task for the child. Required and nonblank.'),
+  model: lenient(z.string()).optional().describe('For launch, the child model.'),
+  effort: lenient(z.string()).optional().describe(
     'For launch, the child effort: a reasoning level for Claude and Codex, or an OpenCode model variant only when the launching surface can validate it.',
   ),
-  memoryId: z.string().optional().describe('For launch, the memory store id the child shares.'),
-  timeoutMs: z.number().optional().describe('For launch, the deadline in milliseconds, at most 24 hours.'),
-  requestId: z.string().optional().describe(
+  memoryId: lenient(z.string()).optional().describe('For launch, the memory store id the child shares.'),
+  timeoutMs: lenient(z.number()).optional().describe('For launch, the deadline in milliseconds, at most 24 hours.'),
+  requestId: lenient(z.string()).optional().describe(
     'For launch, the caller request id: a retry with the same arguments returns the original receipt, while different arguments under the same id are refused as request_conflict.',
   ),
-  runId: z.string().optional().describe('For every action except launch and list, the run to address.'),
-  message: z.string().optional().describe('For send and progress, the text to deliver or record.'),
-  questionId: z.string().optional().describe('For answer, the pending question being answered.'),
-  answer: z.string().optional().describe('For answer and complete, the answer text.'),
-  waitMs: z.number().optional().describe(`For result, how long to wait, 0 to ${MAX_RESULT_WAIT_MS} milliseconds.`),
+  runId: lenient(z.string()).optional().describe('For every action except launch and list, the run to address.'),
+  message: lenient(z.string()).optional().describe('For send and progress, the text to deliver or record.'),
+  questionId: lenient(z.string()).optional().describe('For answer, the pending question being answered.'),
+  answer: lenient(z.string()).optional().describe('For answer and complete, the answer text.'),
+  waitMs: lenient(z.number()).optional().describe(`For result, how long to wait, 0 to ${MAX_RESULT_WAIT_MS} milliseconds.`),
 });
 
 export type ToolDefinition = {

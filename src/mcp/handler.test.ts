@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 import { RunRegistry } from '../harness/delegation/run-registry.js';
 import {
   attachRunChild,
@@ -440,7 +441,14 @@ describe('harness tool', () => {
     for (const action of HARNESS_ACTIONS) {
       expect(harnessInputSchema.safeParse({ action }).success).toBe(true);
     }
-    expect(harnessInputSchema.safeParse({ action: 'stop' }).success).toBe(false);
+    const advertised = z.toJSONSchema(harnessInputSchema) as {
+      required?: string[];
+      properties: Record<string, { anyOf?: { enum?: string[] }[] }>;
+    };
+    expect(advertised.properties.action?.anyOf?.[0]?.enum).toEqual([...HARNESS_ACTIONS]);
+    expect(advertised.required).toEqual(['action']);
+    expect(harnessInputSchema.safeParse({ action: 'stop' }).success).toBe(true);
+    expect(harnessInputSchema.safeParse({}).success).toBe(false);
     expect(Object.keys(harnessInputSchema.shape)).toEqual([
       'action', 'harness', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
       'requestId', 'runId', 'message', 'questionId', 'answer', 'waitMs',

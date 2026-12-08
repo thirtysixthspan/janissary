@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Answer a malformed `harness` call with `invalid_request`, as the spec and requirement 34 promise, or qualify the spec.
-
-Existing Issue: `harnessInputSchema` declares `action` as a strict `z.enum` and the other fields as strict `z.string()`/`z.number()`, so an unknown action or a mistyped field is refused by the MCP SDK with `Input validation error: …` and never reaches `validateHarnessArgs`, leaving `HARNESS_ERROR.action` and the type checks in `readLaunch` unreachable. Severity: 3/10
-
-Existing Risk: 3/10 - A harness that keys on the stable `Invalid harness request.` message misreads these refusals, and the spec's "A malformed call is an `invalid_request`" is false for the most common malformed calls.
-
-Proposal Risk: 1/10 - Either the tool or the spec changes to match the other; the remaining risk is the SDK changing how it reports schema mismatches.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "route malformed harness calls to invalid_request". In `src/mcp/tools.ts` `harnessInputSchema`, wrap `action` and the typed optional fields in the existing `lenient(...)` helper the `question` schema already uses for `kind` and `audience`, so the advertised schema stays typed but validation is left to `validateHarnessArgs` in `src/harness/delegation/tool.ts`; then change "refuses an unknown harness action through the advertised schema" in `src/mcp/manager-http.test.ts` to expect `Invalid harness request.` with the action reason, and add a mistyped `timeoutMs` case. If keeping SDK validation is preferred instead, qualify the "Delegated run refusals" section of `product/specs/harness.md` and the harness tool section of `product/specs/mcp-server.md` to say schema type mismatches get the MCP layer's own error, as the `question` and `memory` sections already do. `src/mcp/handler.test.ts` "advertises exactly the nine actions and the documented fields" must keep passing.
-
-
 * Check `waitMs` only for `result`, as the spec says `list` and the other actions read no such field.
 
 Existing Issue: `validateHarnessArgs` validates `args.waitMs` before branching on the action, so `list` or `status` with an out-of-range `waitMs` is refused `invalid_request` although the spec says `list` reads no field and only `result` reads `waitMs`. Severity: 2/10

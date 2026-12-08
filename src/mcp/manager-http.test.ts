@@ -499,13 +499,35 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     expect(wait).toMatchObject(expectedError(25, `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.waitMs}`));
   });
 
-  it('refuses an unknown harness action through the advertised schema', async () => {
+  it('refuses an unknown harness action as invalid_request through the advertised schema', async () => {
     const scope = makeToken();
     manager.registerScope(TAB, scope);
 
     const reply = await sendToolCall(
       { ...launch, token: scope }, 26, 'harness', { action: 'stop' }, new AbortController().signal,
     );
+    expect(reply).toMatchObject(expectedError(26, `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.action}`));
+  });
+
+  it.each([
+    ['a launch with a string timeoutMs', { action: 'launch', harness: 'claude', command: 'go', timeoutMs: '1000' }, HARNESS_ERROR.launch],
+    ['a launch with a numeric model', { action: 'launch', harness: 'claude', command: 'go', model: 5 }, HARNESS_ERROR.launch],
+    ['a status with a numeric runId', { action: 'status', runId: 7 }, HARNESS_ERROR.runId],
+    ['a send with a numeric message', { action: 'send', runId: 'run-1', message: 3 }, HARNESS_ERROR.message],
+    ['a result with a string waitMs', { action: 'result', runId: 'run-1', waitMs: '5' }, HARNESS_ERROR.waitMs],
+  ])('refuses %s as invalid_request through the advertised schema', async (_label, args, reason) => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const reply = await sendToolCall({ ...launch, token: scope }, 27, 'harness', args, new AbortController().signal);
+    expect(reply).toMatchObject(expectedError(27, `${REFUSAL_MESSAGES.invalid_request} ${reason}`));
+  });
+
+  it('leaves a harness call with no action to the MCP layer input validation', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const reply = await sendToolCall({ ...launch, token: scope }, 28, 'harness', {}, new AbortController().signal);
     const text = (reply as { result: { content: { text: string }[] } }).result.content[0]?.text ?? '';
     expect(reply).toMatchObject({ result: { isError: true } });
     expect(text).toMatch(/^Input validation error: Invalid arguments for tool harness:/);
