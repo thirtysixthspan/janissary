@@ -738,8 +738,8 @@ describe('HarnessTabSpawn background launch', () => {
     expect(error).toBeUndefined();
     expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
     expect(reports).toEqual([
-      { type: 'tab', label: 'claude 0123456789ab' },
-      { type: 'started', label: 'claude 0123456789ab', ptyId: 'pty-1' },
+      { type: 'tab', label: 'claude-0123456789ab' },
+      { type: 'started', label: 'claude-0123456789ab', ptyId: 'pty-1' },
     ]);
     expect(tabs.at(-1)).toMatchObject({
       browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
@@ -799,7 +799,7 @@ describe('HarnessTabSpawn background launch', () => {
     const passed = mocks.spawnEnvCalls.at(-1)?.mcp;
     expect(passed?.memory).toBeDefined();
     expect(spawnArgs(managers)[6]).toMatchObject({
-      JANISSARY_TAB: 'claude 0123456789ab',
+      JANISSARY_TAB: 'claude-0123456789ab',
       JANISSARY_MCP_URL: MCP.url,
       JANISSARY_MCP_TOKEN: passed?.scope,
       JANISSARY_MEMORY: passed?.memory,

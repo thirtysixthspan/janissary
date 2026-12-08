@@ -1262,7 +1262,7 @@ describe('delegation on the far host', () => {
 
   it('launches a child here in a fresh run clone with this host\'s memory id', async () => {
     const runId = '3f104f01-327c-4a5b-82dd-0123456789ab';
-    const label = 'claude 0123456789ab';
+    const label = 'claude-0123456789ab';
     const f = fixture(undefined, undefined, runId);
     await launched(f);
 

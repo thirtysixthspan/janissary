@@ -322,7 +322,7 @@ describe('delegated child projection', () => {
 
   it('uses the advertised label from inventory with a numeric suffix when taken', () => {
     const h = setup();
-    const title = 'opencode 0123456789ab';
+    const title = 'opencode-0123456789ab';
     const runId = '3f104f01-327c-4a5b-82dd-0123456789ab';
     const existing = makeTab(title, 'blue', 2, [], [], undefined, 2, 'blue');
     h.tabs.push(existing);

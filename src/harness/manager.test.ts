@@ -1211,7 +1211,7 @@ describe('HarnessManager workspace provisioning', () => {
 });
 
 const DELEGATED_RUN_ID = '3f104f01-327c-4a5b-82dd-0123456789ab';
-const DELEGATED_CHILD_LABEL = 'claude 0123456789ab';
+const DELEGATED_CHILD_LABEL = 'claude-0123456789ab';
 const SUFFIXED_CHILD_LABEL = `${DELEGATED_CHILD_LABEL}-2`;
 
 // A delegated child: the run is published first, then the local launch opens an ordinary
@@ -1465,7 +1465,7 @@ describe('HarnessManager delegated launch', () => {
 
     expect(record.status).toBe('cancelled');
     expect(record.reason).toBe('Server shutdown.');
-    expect(cancelWorkspace).toHaveBeenCalledWith(`claude ${outcome.receipt.runId.slice(-12)}`);
+    expect(cancelWorkspace).toHaveBeenCalledWith(`claude-${outcome.receipt.runId.slice(-12)}`);
     expect(delegationServiceFor(managers)).toBeUndefined();
   });
 
