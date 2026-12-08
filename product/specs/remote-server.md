@@ -997,10 +997,10 @@ during the wait are not lost. Once the harness starts, it gets the latest size a
 the order it was typed.
 
 The endpoint advertises the same tools as the local server. Each
-question call is passed back to the local Janissary over the session's existing connection, where the question is put to the human, and
-the answer travels back to the harness that asked for it. A question is never answered on
+question call without `audience` is passed back to the local Janissary over the session's existing connection, where the question is put to the human, and
+the answer travels back to the harness that asked for it. Such a question is never answered on
 the remote host, so the remote harness sees the same question panel and the same cancellation or
-error text as any other harness. A `memory` call is the opposite: the remote host answers it from the
+error text as any other harness. A delegated child's question with `audience` `caller` is the exception: it is answered on the host that owns the run, by the caller harness rather than through a panel (see [Delegated runs on the far side](#delegated-runs-on-the-far-side)). A `memory` call is the opposite: the remote host answers it from the
 memory store in the remote project's `.janissary/memory/` and sends nothing over the session, so it
 works while the link is down. A harness launched without MCP gets no endpoint and no MCP
 variables in its environment, and a harness launched with MCP but without memory gets no memory store id.
@@ -1024,7 +1024,7 @@ attach.
 
 #### Remote memory SQL
 
-A harness launched with agent memory has its own SQLite store on the remote host. That host mints the store's identity at launch, resolves it only from its own launch record, and announces readiness with a `store-ready` frame carrying the process and store ids. A client never supplies a path or a store id: a SQL request names the session and the owned process, and carries a correlation id the answer echoes. All nine database operations travel in the same `sql-request` frame family, so browsing, editing, console statements, and exports keep the same shapes and request order they have locally.
+A harness launched with agent memory has its own SQLite store on the remote host. At launch that host uses the caller-supplied store id for a delegated child that was given one and otherwise mints the store's identity itself; it resolves it only from its own launch record, and announces readiness with a `store-ready` frame carrying the process and store ids. A client never supplies a path or a store id: a SQL request names the session and the owned process, and carries a correlation id the answer echoes. All nine database operations travel in the same `sql-request` frame family, so browsing, editing, console statements, and exports keep the same shapes and request order they have locally.
 
 The far host refuses a request naming a process it does not own, one that has exited, or one launched without memory before it opens any store. When it accepts one, it runs the operation against that one store with a SQLite authorizer installed before the first statement: attachment, extension loading, temporary databases, and statements that would write a second file are refused, so a console statement cannot reach outside the harness-owned store. Schema reads, grid pages, row-keyed edits, bounded console reads, writes, and exports complete synchronously on that host in the SQL browser's existing sequential order; a long statement can delay later work, but a request never returns a half-finished result. A late answer to a settled request is discarded, and every request settles exactly once, including when the channel closes or loses its transport. The far host closes a harness's store handle when that harness exits or is killed, and closes every still-open store before the server shuts down. A later harness reusing the same process id opens its own store rather than inheriting the earlier one, and no handle is closed while a request is still answering; a request arriving once shutdown has begun gets the same refusal as one naming an exited process.
 
