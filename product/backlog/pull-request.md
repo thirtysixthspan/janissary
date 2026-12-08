@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep the user's active tab where it is when a delegated child tab is inserted into the caller's group, so the plan's background-launch promise holds when the user is viewing a later group.
-
-Existing Issue: A background delegated launch inserts the child tab after the last tab of the caller's group without re-resolving the numeric active-tab index, so when the user is viewing a tab that sits after the caller's group, the index now points one tab earlier, often at the new child itself, and the visible tab changes. Severity: 7/10
-
-Existing Risk: 6/10 - A supervisor harness launching children while the user works in a later group moves the user's view on every launch, which breaks the plan's "Keep the active tab and keyboard focus where they are" and the description's How-to-verify step 1.
-
-Proposal Risk: 2/10 - Re-resolving the active index by label after the insert leaves ordinary launches unchanged, because they activate the new tab right afterwards, so the remaining risk is another inserter that relied on the shifted index, which the tab manager tests would expose.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "background delegated child insert shifts the numeric active tab index". `HarnessTabSpawn.spawnTab` in `src/harness/tab-spawn.ts` calls `TabManager.insertTabInGroup` and, for a background launch, `activate` skips `setActiveTab`; `insertTab` in `src/tab/operations.ts` only rebuilds `port.tabs` through `insertTabInGroup` in `src/tab/utils.ts`, which splices the tab in mid-list whenever a later group exists, while `TabManager.activeTab` in `src/tab/manager.ts` is a plain index that the state event sends to the client. Change `insertTab` to remember the label at `port.tabs[port.activeTab]` before the insert and set `port.activeTab` to that label's new index afterwards, matching how close and pane moves already re-resolve the active index. This covers every caller, including the near-side projected child in `src/remote/child-tabs.ts`. Add a test in `src/tab/manager.test.ts` with a real `TabManager`, groups A with the caller and B with another tab that is active, inserting a group-A tab and asserting the active label is unchanged, and add a matching case to the delegated launch block in `src/harness/manager.test.ts`, whose fake `insertTabInGroup` appends to the end and so cannot show the bug. The background tests in `src/harness/tab-spawn.test.ts` and `src/harness/manager.test.ts` and the existing `src/tab/manager.test.ts` and `src/tab/hidden-lifecycle.integration.test.ts` cases must keep passing.
-
-
 * Anchor the Claude usage-limit detector to Claude's stop notice, so ordinary output that mentions a limit and a reset no longer pauses a delegated run or types a resume prompt into it.
 
 Existing Issue: The new Claude limit pattern matches the bare substring `limit`, with no word boundary and an optional "reached" or "hit", followed within 200 characters by `reset`, `resets`, or `try again` anywhere in the last 12 non-blank rows, so text such as `rateLimiter.reset()` or "the limit resets in 5 minutes" reads as a usage-limit stop. Severity: 5/10

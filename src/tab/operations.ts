@@ -117,7 +117,9 @@ export function renameTab(port: TabOperationsPort, index: number, title: string)
 
 export function insertTab(port: TabOperationsPort, tab: Tab): void {
   if (isCenterActionTab(tab)) tab.pane = focusedPane(port.tabs, port.activeTab) === 'right' ? 'right' : undefined;
+  const activeLabel = port.tabs[port.activeTab]?.label;
   port.tabs = insertTabInGroup(port.tabs, tab);
+  if (activeLabel !== undefined) port.activeTab = port.findIndex(activeLabel);
 }
 
 // A plugin tab's busy dot and page snapshot are host-owned. The capability asking for a change has

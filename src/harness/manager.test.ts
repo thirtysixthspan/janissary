@@ -17,6 +17,7 @@ import type { Managers } from '../managers.js';
 import { BUNDLED_MODEL_CATALOG, type ModelCatalog } from '../models/catalog-file.js';
 import type { Tab } from '../tab/types.js';
 import { tabRuntime } from '../tab/runtime.js';
+import { insertTab, type TabOperationsPort } from '../tab/operations.js';
 import type { RemoteSessionView } from '../protocol.js';
 import { byLabel, harnessTab } from '../tab/lookup.js';
 import { DEFAULT_ROLES } from '../plugins/roles/default-roles.js';
@@ -1212,8 +1213,9 @@ describe('HarnessManager workspace provisioning', () => {
 // A delegated child: the run is published first, then the local launch opens an ordinary
 // background harness tab for it. The workspace clone is held pending so each case can choose when
 // it resolves, rejects, or is cancelled. `options` reaches the local launch, so a case can name an
-// explicit label the launch-name check then refuses.
-function delegatedLaunch(options: { label?: string } = {}): {
+// explicit label the launch-name check then refuses. `prepare` runs before the launch, so a case can
+// stage other tabs and the user's active one.
+function delegatedLaunch(options: { label?: string } = {}, prepare?: (managers: Managers, tabs: Tab[]) => void): {
   managers: Managers;
   tabs: Tab[];
   service: RunService;
@@ -1235,6 +1237,7 @@ function delegatedLaunch(options: { label?: string } = {}): {
     dir: '/workspace/claude', ready: promise, cancel: cancelWorkspace,
   }));
   (managers.workspace as unknown as { cancel: unknown }).cancel = cancelWorkspace;
+  prepare?.(managers, tabs);
   const harness = new HarnessManager(managers);
   Object.assign(managers, { harness });
   const service = new RunService({
@@ -1270,8 +1273,8 @@ describe('HarnessManager delegated launch', () => {
     vi.clearAllMocks();
   });
 
-  function start(options: { label?: string } = {}): ReturnType<typeof delegatedLaunch> {
-    const launched = delegatedLaunch(options);
+  function start(options: { label?: string } = {}, prepare?: (managers: Managers, tabs: Tab[]) => void): ReturnType<typeof delegatedLaunch> {
+    const launched = delegatedLaunch(options, prepare);
     services.push(launched.service);
     return launched;
   }
@@ -1290,6 +1293,32 @@ describe('HarnessManager delegated launch', () => {
     resolveWorkspace();
     await vi.advanceTimersByTimeAsync(0);
     expect(managers.pty.spawn).toHaveBeenCalledTimes(1);
+  });
+
+  // The fake strip appends, which cannot show an insert landing mid-strip, so this case routes the
+  // insert through the real `insertTab` over the same array: with the user on a tab in a later group,
+  // the child splices in before it and the user's tab must stay the active one.
+  it('keeps the user on a tab in a later group when the child joins the caller group', async () => {
+    const { managers, tabs } = start({}, (staged, strip) => {
+      strip.push({ label: 'later', group: 4 } as unknown as Tab);
+      const tabManager = staged.tab as unknown as { activeTab: number; insertTabInGroup: (tab: Tab) => void };
+      tabManager.activeTab = 1;
+      tabManager.insertTabInGroup = (tab) => {
+        const port = {
+          tabs: [...strip],
+          activeTab: tabManager.activeTab,
+          findIndex: (label: string) => port.tabs.findIndex((entry) => entry.label === label),
+        } as unknown as TabOperationsPort;
+        insertTab(port, tab);
+        strip.splice(0, strip.length, ...port.tabs);
+        tabManager.activeTab = port.activeTab;
+      };
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.map((tab) => tab.label)).toEqual(['janus', 'claude', 'later']);
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+    expect(tabs[(managers.tab as unknown as { activeTab: number }).activeTab]?.label).toBe('later');
   });
 
   it('launches the child with browser, MCP, memory, Auto-approve, and Auto-resume on', async () => {
