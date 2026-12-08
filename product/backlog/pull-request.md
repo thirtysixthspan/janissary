@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's claim that the web UI changes the projected tab's focus behavior, since no web production code changes.
-
-Existing Issue: The description's "What" section says "The web UI change is limited to the projected tab's focus behavior", while the only `web/` files in the diff are `HarnessTabLayer.test.tsx` and an unrelated `act()` fix in `ShellTab.test.tsx`. Severity: 2/10
-
-Existing Risk: 2/10 - A reviewer looks for a client change to judge and either assumes one was missed or approves behavior that actually rests on existing, unchanged client code.
-
-Proposal Risk: 1/10 - The description and diff agree; the only residual risk is a later client change landing without the description being updated again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "correct the description's web UI change claim". Replace that sentence in the PR body with one stating that no web production code changes and that a background child relies on the existing non-current tab handling in `web/src/harness/HarnessTabLayer.tsx`, pinned by the background-child case in `web/src/harness/HarnessTabLayer.test.tsx`. Verify with `git diff --name-only origin/master...HEAD -- web/` that only test files are listed.
-
-
 * Correct the pull request description's fractional-wait anchor and its quoted retry-conflict text.
 
 Existing Issue: How-to-verify step 8 credits the fractional `waitMs` refusal to `waitForRunResult` in `run-wait.ts`, while `validateHarnessArgs` in `tool.ts` refuses it before any lookup, and Behavior example 2 and How-to-verify step 6 quote the conflict as the bare default message although the reply appends the reason `The same requestId was used with different launch arguments.` Severity: 2/10
