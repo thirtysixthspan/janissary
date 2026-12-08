@@ -22,14 +22,22 @@ export type DeliveryDeps = Readonly<{
   now?: () => number;
 }>;
 
-// The first prompt carries the task and then its context, in that order, exactly once. A blank or
-// omitted context contributes nothing.
-export function firstPrompt(command: string, context?: string): string {
-  return context === undefined || context.trim() === '' ? command : `${command}\n\n${context}`;
+// The child is never told its run ID any other way, and progress and complete both address the run
+// by that ID, so the first prompt names it.
+export function runNote(runId: string): string {
+  return `Janissary delegated run ID: ${runId}. Report progress with the janissary harness tool's `
+    + `progress action and hand in your final answer with its complete action, passing runId "${runId}".`;
 }
 
-export function createDelivery(command: string, context?: string): RunDelivery {
-  return { prompts: [firstPrompt(command, context)], inFlight: false };
+// The first prompt carries the task, then its context, then the run note, in that order, exactly
+// once. A blank or omitted context contributes nothing.
+export function firstPrompt(runId: string, command: string, context?: string): string {
+  const task = context === undefined || context.trim() === '' ? command : `${command}\n\n${context}`;
+  return `${task}\n\n${runNote(runId)}`;
+}
+
+export function createDelivery(runId: string, command: string, context?: string): RunDelivery {
+  return { prompts: [firstPrompt(runId, command, context)], inFlight: false };
 }
 
 // A run is blocked while a question is open on the child's tab, or a caller question or a

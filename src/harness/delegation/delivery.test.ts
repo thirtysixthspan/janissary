@@ -11,6 +11,7 @@ import {
   Delivery,
   enqueuePrompt,
   firstPrompt,
+  runNote,
 } from './delivery.js';
 import { RunContinuation } from './continuation.js';
 import { EventDelivery } from './events.js';
@@ -30,6 +31,10 @@ const caller = { label: 'caller', incarnation: 'caller-one' };
 const NOW = '2026-01-01T00:00:00.000Z';
 
 const CAPABILITIES: LaunchCapabilities = { isKnownModel: () => true, variantsFor: () => [] };
+
+const RUN_NOTE = 'Janissary delegated run ID: run-1. Report progress with the janissary harness tool\'s '
+  + 'progress action and hand in your final answer with its complete action, passing runId "run-1".';
+const LAUNCHED_TASK = `task\n\n${RUN_NOTE}`;
 
 // An OpenCode 2.x screen with an empty composer: the transcript's own user-message box, then the
 // composer's bare input row, its agent and model row, the rule, and the status row.
@@ -110,11 +115,31 @@ async function tick(times = 1): Promise<void> {
 }
 
 describe('first prompt', () => {
-  it('carries the task and then its context, in that order, once', () => {
-    expect(firstPrompt('fix the tests', 'The suite is red.')).toBe('fix the tests\n\nThe suite is red.');
-    expect(firstPrompt('fix the tests', ' '.repeat(3))).toBe('fix the tests');
-    expect(firstPrompt('fix the tests')).toBe('fix the tests');
-    expect(createDelivery('task', 'context').prompts).toEqual(['task\n\ncontext']);
+  it('carries the task, then its context, then the run note, in that order, once', () => {
+    expect(firstPrompt('run-1', 'fix the tests', 'The suite is red.'))
+      .toBe(`fix the tests\n\nThe suite is red.\n\n${RUN_NOTE}`);
+    expect(createDelivery('run-1', 'task', 'context').prompts).toEqual([`task\n\ncontext\n\n${RUN_NOTE}`]);
+  });
+
+  it('follows the task directly with the run note when the context is blank or omitted', () => {
+    expect(firstPrompt('run-1', 'fix the tests', ' '.repeat(3))).toBe(`fix the tests\n\n${RUN_NOTE}`);
+    expect(firstPrompt('run-1', 'fix the tests')).toBe(`fix the tests\n\n${RUN_NOTE}`);
+  });
+
+  it('names the run ID and the progress and complete actions in the run note', () => {
+    const note = runNote('run-7');
+    expect(note).toContain('run ID: run-7.');
+    expect(note).toContain('progress action');
+    expect(note).toContain('complete action, passing runId "run-7"');
+  });
+
+  it('names the receipt run ID in the launched first prompt and queues follow-ups verbatim', () => {
+    const service = new RunService({ newRunId: () => 'run-9', capabilities: CAPABILITIES });
+    const outcome = service.launch(caller, { harness: 'claude', command: 'task', context: 'why' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    expect(service.send(outcome.receipt.runId, caller, 'more')).toHaveProperty('record');
+    expect(service.get('run-9')?.delivery?.prompts).toEqual([`task\n\nwhy\n\n${runNote('run-9')}`, 'more']);
+    service.dispose();
   });
 });
 
@@ -405,7 +430,7 @@ describe('delivery loop', () => {
     expect(record.status).toBe('running');
     expect(record.resumeAt).toBeUndefined();
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
     service.dispose();
   });
 
@@ -467,11 +492,11 @@ describe('send', () => {
     const record = service.get('run-1')!;
 
     expect(service.send('run-1', caller, 'during provisioning')).toHaveProperty('record');
-    expect(record.delivery?.prompts).toEqual(['task', 'during provisioning']);
+    expect(record.delivery?.prompts).toEqual([LAUNCHED_TASK, 'during provisioning']);
 
     expect(pauseForUsageLimit(record, '2026-01-01T01:00:00.000Z', NOW)).toBe(true);
     expect(service.send('run-1', caller, 'during pause')).toHaveProperty('record');
-    expect(record.delivery?.prompts).toEqual(['task', 'during provisioning', 'during pause']);
+    expect(record.delivery?.prompts).toEqual([LAUNCHED_TASK, 'during provisioning', 'during pause']);
     expect(resumeFromUsageLimit(record, NOW)).toBe(true);
 
     service.cancel('run-1');
@@ -767,7 +792,7 @@ describe('tab close', () => {
     enqueuePrompt(record, 'follow-up');
     await tick();
     await vi.advanceTimersByTimeAsync(50);
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
 
     close();
     expect(record).toMatchObject({ status: 'cancelled', reason: 'Child tab closed.' });
@@ -798,7 +823,7 @@ describe('question panel', () => {
 
     setPending(false);
     await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
     service.dispose();
   });
 });
@@ -819,7 +844,7 @@ describe('recorded child terminal', () => {
     await tick(3);
     expect(isRunningFor).toHaveBeenCalledWith('pty-1', ['child']);
     expect(input).not.toHaveBeenCalled();
-    expect(record.delivery?.prompts).toEqual(['task']);
+    expect(record.delivery?.prompts).toEqual([LAUNCHED_TASK]);
     service.dispose();
   });
 });
@@ -861,13 +886,13 @@ describe('OpenCode selection ordering', () => {
     await vi.advanceTimersByTimeAsync(0);
     await tick(3);
     expect(input).not.toHaveBeenCalled();
-    expect(record.delivery?.prompts).toEqual(['task']);
+    expect(record.delivery?.prompts).toEqual([LAUNCHED_TASK]);
 
     deferred.allow();
     await vi.advanceTimersByTimeAsync(0);
     await tick();
     expect(input).toHaveBeenCalledTimes(1);
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
     service.dispose();
   });
 

@@ -3,9 +3,6 @@
 # pull-request
 
 
-* The child harness needs the ID to settle the run.
-complete requires runId ("every action except launch and list addresses one run by runId"), and requirement 14 says only the child can complete successfully. But nothing in the launch payload or observed environment gave the child that ID. the product should inject it into the child's startup environment/prompt so complete is usable without a follow-up.
-
 * assure workspace directories are configured as trusted for codex harness launches so questions do not block the harness from running.
 
 * using the mcp harness tool correctly opens the harness in a new tab, but none of the harnesses receive the command not any messages sent to the harness. setup a test instance that uses opencode with a free model to launch an opencode harness with the same free model with a task and recieves a receipt.

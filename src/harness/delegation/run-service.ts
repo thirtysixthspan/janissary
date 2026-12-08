@@ -113,7 +113,7 @@ export class RunService {
     this.lifecycle.armDeadline(record);
     // The first prompt is queued with the record, before the child start is queued, so a follow-up
     // accepted during provisioning always lands behind it.
-    record.delivery = createDelivery(launch.command, launch.context);
+    record.delivery = createDelivery(record.runId, launch.command, launch.context);
     const receipt: LaunchReceipt = { runId: record.runId, status: record.status };
     if (launch.requestId !== undefined) {
       this.retries.record(caller, launch.requestId, fingerprint, receipt);
