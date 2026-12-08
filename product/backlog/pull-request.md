@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the `mcp` help page's description of the `harness` tool and its token.
-
-Existing Issue: `help/mcp.md` says the `harness` tool lets "a delegated child … ask its caller a question" though that is done with `question` and `audience: "caller"`, says the server-wide token is for "the existing tools" though every `harness` action is refused without a harness's scoped bearer, and does not mention the `harness://runs/<runId>` resource. Severity: 2/10
-
-Existing Risk: 2/10 - A user reading in-app help tries the wrong tool for clarifications or the shared token for delegation and gets refusals the page does not explain.
-
-Proposal Risk: 1/10 - The help matches the tools until the next tool change.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "correct help/mcp.md's harness tool sentence". In `help/mcp.md`, reword the tool sentence so `harness` launches and manages delegated children and a child asks its caller with `question` and `audience` `caller`, add that `harness` answers only a harness's scoped bearer, and add one sentence naming the `harness://runs/<runId>` resource. Check the wording against `src/harness/delegation/tool.ts`, `src/mcp/tools.ts`, and the harness tool section of `product/specs/mcp-server.md`; `src/commands/mcp.test.ts` must keep passing.
-
-
 * Make the readonly-identity and terminal-transition type checks in the delegation tests actually compile.
 
 Existing Issue: `run.test.ts` pins readonly `runId` and `caller` and the refused terminal `transitionRun` with `@ts-expect-error`, but `tsconfig.json` excludes `src/**/*.test.*` and the server Vitest project runs no typecheck, so those directives are never checked (the file even contains an uncompiled type error in `launchService`'s default argument). Severity: 3/10
