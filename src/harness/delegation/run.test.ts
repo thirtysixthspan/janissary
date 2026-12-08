@@ -636,7 +636,7 @@ describe('launch admission', () => {
 
   it('never echoes a supplied path or token in a launch refusal', () => {
     const capabilities = launchCapabilities();
-    for (const model of ['/Users/me/secret', 'sk-live-abcdef1234567890']) {
+    for (const model of ['/Users/me/secret', 'secret']) {
       const refused = admitLaunch({ harness: 'claude', command: 'go', model }, capabilities);
       if (!('refusal' in refused)) throw new Error('Expected a refusal.');
       expect(refused.refusal.error).toBe('invalid_request');

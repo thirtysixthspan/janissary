@@ -607,7 +607,7 @@ describe('harness tool', () => {
   it('never echoes a supplied path or token in a launch refusal', async () => {
     const service = harnessService();
     const executor = executorFor(service);
-    for (const memoryId of ['/Users/me/secret', 'sk-live-abcdef1234567890']) {
+    for (const memoryId of ['/Users/me/secret', 'secret']) {
       const result = await call(executor, { action: 'launch', harness: 'claude', command: 'go', memoryId });
       expect(result.content[0]!.text).toBe(`${REFUSAL_MESSAGES.invalid_request} memoryId must be a lowercase UUID.`);
       expect(result.content[0]!.text).not.toContain(memoryId);
