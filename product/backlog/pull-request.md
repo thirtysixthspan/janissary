@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Scope the harness spec's memory-id sentences to launches that do not supply a store id, matching the delegated-child rule the same spec and agent-memory.md document.
-
-Existing Issue: `product/specs/harness.md` § Memory store id still says a harness gets "a new random lowercase UUID", that "Every fresh launch gets a new id", and that the far host "mints the id for its harness", while § Delegated child launch in the same file says a child uses the caller's supplied `memoryId`, and `product/specs/agent-memory.md` now says a launch without a supplied store id mints one. Severity: 2/10
-
-Existing Risk: 3/10 - A reader implementing or testing the memory decision from the first paragraph alone would pin the wrong rule and treat a correctly supplied id as a bug or mint a second store.
-
-Proposal Risk: 1/10 - Wording only; the two sections must be read together afterwards so the supplied-id exception stays consistent between them.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "scope the harness memory-id spec to launches without a supplied id". In `product/specs/harness.md` § Memory store id, qualify the opening claim with "unless the caller supplies one", change "Every fresh launch gets a new id" to "Every fresh launch without a supplied store id mints a new one", and change the far-host sentence to say the far host uses the supplied id or mints one, only when the request carries both MCP and memory. Leave § Delegated child launch's supplied-id sentence as the cross-reference. Verify by reading both sections and `product/specs/agent-memory.md` § Scope of a run; no test change is needed.
-
-
 * Replace the internal "subplan" references left in delegation comments with the module or behavior that now carries the work.
 
 Existing Issue: Seven comments in shipped delegation code explain behavior by pointing at numbered subplans of the build plan, which no reader of this repository can resolve now that the build is over, so they describe a process that no longer exists instead of the code. Severity: 2/10
