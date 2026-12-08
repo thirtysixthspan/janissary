@@ -420,7 +420,7 @@ newlines, which JSON escaping keeps from being read as the end of a frame. A ses
 must carry an array of process entries, each with a nonempty spawn id and program and a declared
 mode, and an auto-approve setting that is either absent or a boolean — a valid setting is kept, not
 dropped on the way in. `autoResume` follows the same rule, and so does `mcp`, the MCP decision a
-harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side mints the memory store id at spawn only when the frame carries both `mcp` and `memory`, and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
+harness process was launched with, which an attach uses to show the rebuilt tab's MCP flag. `memory` follows the same rule as the memory decision a harness process was launched with. The far side settles the memory store id at spawn only when the frame carries both `mcp` and `memory`: it uses the caller-supplied id for a delegated child that was given one and mints the id otherwise (see Delegated runs on the far side), and it answers memory calls on its own host (see [[agent-memory]]). A shell process carries a `shell` object
 with a 32-character lowercase hexadecimal nonce, an optional offline flag, and an optional working
 directory; the decoder preserves these fields and refuses malformed shell metadata. One malformed
 entry makes the whole reply malformed rather than shortening the list, because a

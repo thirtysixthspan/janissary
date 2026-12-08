@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Qualify the remaining spec sentences that say the far host always mints the memory id and never mints a bearer.
-
-Existing Issue: `product/specs/remote-server.md` says the far side mints the memory store id at spawn when the frame carries MCP and memory, `product/specs/agent-memory.md` says the remote host mints the store id when it starts the harness, and `product/specs/mcp-server.md` says the per-harness bearer is minted with the launch and the far side never mints a second one, but a far-side delegated child uses a supplied memory id and gets a bearer `FarSideMcp.launch` mints itself. Severity: 2/10
-
-Existing Risk: 2/10 - A later change made from these absolute sentences could reintroduce minting over a supplied store or refuse the far host's own bearer for its children.
-
-Proposal Risk: 1/10 - The specs agree with the delegated-runs section; only wording changes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "qualify far-side memory and bearer minting sentences". In the spawn-frame paragraph of `product/specs/remote-server.md`, the remote-host paragraph of `product/specs/agent-memory.md`, and the far-side endpoint paragraph of `product/specs/mcp-server.md`, qualify each sentence for a delegated child: the far host uses the caller-supplied memory id when given and mints one otherwise, and it mints the scoped bearer itself for a child it launches, linking to the remote spec's delegated-runs-on-the-far-side section. Verify against `src/remote/serve-mcp.ts` (`memoryId ?? randomUUID()` and `supplied ?? makeToken()`) and `src/remote/serve-delegation-launch.ts`. Spec-only; no tests change.
-
-
 * Refuse a projected child frame whose process id is already registered to another tab.
 
 Existing Issue: `RemoteChildTabs.created` passes the far-supplied `frame.id` as the projected tab's recorded PTY id, and `registerRemotePty` attaches and stores it with no check that the id is already live, so a `child-created` frame or inventory entry naming the caller's own process id replaces the caller tab's listener and PTY entry. Severity: 3/10

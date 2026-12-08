@@ -122,7 +122,7 @@ A person can run all eight forms in any tab. An ACP agent, which means an `ask` 
 
 ## Remote
 
-A harness launched on a remote host keeps its memory store on that host, in the remote project's `.janissary/memory/`, never on the local machine. The remote host mints the store id when it starts the harness, and only when the spawn request carries both MCP and memory. A request with memory and without MCP starts no endpoint and mints no id, and the harness gets no `JANISSARY_MEMORY`.
+A harness launched on a remote host keeps its memory store on that host, in the remote project's `.janissary/memory/`, never on the local machine. The remote host settles the store id when it starts the harness, and only when the spawn request carries both MCP and memory. It uses the caller-supplied id for a delegated child that was given one and mints the id otherwise (see the delegated runs on the far side in [[remote-server]]). A request with memory and without MCP starts no endpoint and mints no id, and the harness gets no `JANISSARY_MEMORY`.
 
 The remote host answers the harness's `memory` calls itself and never relays them to the local Janissary. They work the same way while the link between the two hosts is down. A `question` call is unchanged: it still travels to the local Janissary and waits there for the human. See [[remote-server]].
 
