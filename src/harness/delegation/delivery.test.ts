@@ -568,6 +568,14 @@ describe('run continuation', () => {
     }
   });
 
+  it('keeps the run running for output that mentions a limit and a reset', () => {
+    const { record, machine, scheduled } = continuation();
+    machine.observe(capture('The token bucket limit resets in 5 minutes.\n❯ ', 1));
+    expect(record.status).toBe('running');
+    expect(record.continuation).toBeUndefined();
+    expect(scheduled).toEqual([]);
+  });
+
   it('withdraws a scheduled fallback when a native wait appears', () => {
     const { record, machine, cancelled } = continuation();
     machine.observe(capture(STOP, 1));

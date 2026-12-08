@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Anchor the Claude usage-limit detector to Claude's stop notice, so ordinary output that mentions a limit and a reset no longer pauses a delegated run or types a resume prompt into it.
-
-Existing Issue: The new Claude limit pattern matches the bare substring `limit`, with no word boundary and an optional "reached" or "hit", followed within 200 characters by `reset`, `resets`, or `try again` anywhere in the last 12 non-blank rows, so text such as `rateLimiter.reset()` or "the limit resets in 5 minutes" reads as a usage-limit stop. Severity: 5/10
-
-Existing Risk: 5/10 - A Claude child working on rate-limit or quota code reports `waiting_for_usage_limit`, holds queued follow-ups, sends false blocked and resumed events to its caller, and when the clause parses and the composer is empty, gets `resume the task you were working on.` typed into it at the parsed time.
-
-Proposal Risk: 2/10 - Requiring Claude's notice wording can miss an unlisted notice variant, and then Claude's own native resume still applies, as it does for ordinary Claude tabs.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "anchor CLAUDE_LIMIT_PATTERN to Claude's usage-limit stop notice". `CLAUDE_LIMIT_PATTERN` in `src/harness/claude-continuation.ts` is new in this pull request and is far looser than the other harnesses' detectors in `src/harness/auto-resume.ts`, which anchor on "hit your usage limit" or "usage limit reached". `RunContinuation` in `src/harness/delegation/continuation.ts` treats any non-native match as a stop, pauses the run through `pauseForUsageLimit`, and schedules the resume entry through the local adapter in `src/harness/delegation/local-delivery.ts`. Change the pattern to require a word-bounded notice phrase such as `\blimit (?:reached|hit)\b` or `\bhit your (?:usage )?limit\b` before the existing bounded lazy gap and reset clause, and reject a notice preceded by "approaching", which is a warning shown while Claude keeps working. Keep the gap bounded so `security/detect-unsafe-regex` stays clean. The `observeClaudeLimit` cases in `src/harness/auto-resume.test.ts` and the run continuation suite in `src/harness/delegation/delivery.test.ts` must keep passing; add `observeClaudeLimit` cases expecting no observation for a `rateLimiter.reset()` diff row, for "The token bucket limit resets in 5 minutes." above an empty `❯ ` composer, and for an "Approaching usage limit · resets at 9pm" line, plus a `RunContinuation` case showing such a screen leaves the run `running` with nothing scheduled.
-
-
 * Bring the harness tool section of the MCP server spec in line with the tool's actual acknowledgements and schema text, so the spec the plan promised to update describes what the tool returns.
 
 Existing Issue: The MCP server spec says a `progress` acknowledgement carries nothing beyond the run ID while the tool echoes `message`, says the `tools/list` entry describes each action in one line while `cancel` has no line, and says every other action reads `runId` while `list` reads none. Severity: 3/10

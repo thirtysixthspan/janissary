@@ -283,6 +283,24 @@ describe('observeClaudeLimit', () => {
   it('reports no limit for ordinary output', () => {
     expect(observeClaudeLimit('All done. Anything else?\n❯ ')).toEqual({ kind: 'none' });
   });
+
+  it('reads the hit-your-limit notice form', () => {
+    expect(observeClaudeLimit("You've hit your limit · resets 3pm.\n❯ ")).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 15, minute: 0 } },
+    });
+  });
+
+  it('ignores a diff row that resets a rate limiter', () => {
+    expect(observeClaudeLimit('  42 +    rateLimiter.reset();\n❯ ')).toEqual({ kind: 'none' });
+  });
+
+  it('ignores prose that says a limit resets', () => {
+    expect(observeClaudeLimit('The token bucket limit resets in 5 minutes.\n❯ ')).toEqual({ kind: 'none' });
+  });
+
+  it('ignores the approaching-limit warning', () => {
+    expect(observeClaudeLimit('Approaching usage limit · resets at 9pm\n❯ ')).toEqual({ kind: 'none' });
+  });
 });
 
 // opencode's usage-limit notice as the user's screen shows it: the notice box with its Extra Usage
