@@ -51,6 +51,7 @@ function setup() {
       }),
       spawnDimensions: () => ({ cols: 80, rows: 24 }),
       ownerOf: (id: string) => ptys.get(id),
+      isRunning: (id: string) => ptys.has(id),
       closeTab: vi.fn((label: string) => {
         for (const [id, owner] of ptys) if (owner === label) ptys.delete(id);
       }),
@@ -476,6 +477,31 @@ describe('delegated child projection', () => {
     h.frame({ type: 'session-state-result', processes: [] });
     expect(h.managers.tab.closeTab).toHaveBeenCalledOnce();
     expect(h.tabs).toHaveLength(1);
+    h.remote.dispose();
+  });
+
+  it('refuses a created frame that reuses the caller\'s process id and leaves the caller untouched', () => {
+    const h = setup();
+    const callerOutput = vi.fn();
+    h.channel.attach('r1', { onOutput: callerOutput, onExit: vi.fn() });
+    h.frame({ ...created, id: 'r1' });
+    expect(h.tabs).toHaveLength(1);
+    expect(h.managers.pty.registerRemotePty).not.toHaveBeenCalled();
+    expect(h.ptys.get('r1')).toBe(h.tab.label);
+    expect(h.remote.projectedChildOf(created.title)).toBeUndefined();
+    h.frame({ type: 'output', id: 'r1', data: 'caller output' });
+    expect(callerOutput).toHaveBeenCalledWith('caller output');
+    h.remote.dispose();
+  });
+
+  it('refuses an inventory child whose process id is already registered', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      { id: 'r1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'r1' },
+    ] });
+    expect(h.tabs).toHaveLength(1);
+    expect(h.managers.pty.registerRemotePty).not.toHaveBeenCalled();
+    expect(h.ptys.get('r1')).toBe(h.tab.label);
     h.remote.dispose();
   });
 

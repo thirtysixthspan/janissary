@@ -76,6 +76,7 @@ export class RemoteChildTabs {
       this.refresh(existing.label, frame);
       return;
     }
+    if (this.managers.pty.isRunning(frame.id)) return;
     const caller = this.callerTab(entry, frame.caller);
     if (caller === undefined) return;
     const label = uniqueLabel(this.managers.tab.tabs, frame.title);
