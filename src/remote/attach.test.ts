@@ -30,8 +30,9 @@ function setup() {
   const transports: Array<{ onData: (data: string) => void; onExit: () => void; write: ReturnType<typeof vi.fn>; kill: ReturnType<typeof vi.fn> }> = [];
   // The PTY registry a label's session lives in. Recorded only after the channel listener attaches,
   // exactly as `PseudoterminalManager.registerRemotePty` sets its map entry after the attach returns,
-  // so a close that happens during the attach is observable as a leftover.
-  const ptys = new Map<string, string>();
+  // so a close that happens during the attach is observable as a leftover. The caller tab's own
+  // process is registered from the start, under the id the far host names it by.
+  const ptys = new Map<string, string>([['r1', tab.label]]);
   const managers = {
     pty: {
       spawnTransport: vi.fn((_label, _program, _command, _cwd, handlers) => {
@@ -49,6 +50,7 @@ function setup() {
         return id;
       }),
       spawnDimensions: () => ({ cols: 80, rows: 24 }),
+      ownerOf: (id: string) => ptys.get(id),
       closeTab: vi.fn((label: string) => {
         for (const [id, owner] of ptys) if (owner === label) ptys.delete(id);
       }),
@@ -301,7 +303,7 @@ describe('remote attachment', () => {
 
 describe('delegated child projection', () => {
   afterEach(() => { vi.useRealTimers(); });
-  const created = { type: 'child-created', id: 'child1', runId: 'run-1', title: 'opencode-run-1', harness: 'opencode', caller: 'work' } as const;
+  const created = { type: 'child-created', id: 'child1', runId: 'run-1', title: 'opencode-run-1', harness: 'opencode', caller: 'r1' } as const;
   const started = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'started' } as const;
   const blocked = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'blocked' } as const;
   const resumed = { type: 'child-state', id: 'child1', runId: 'run-1', state: 'resumed' } as const;
@@ -314,6 +316,34 @@ describe('delegated child projection', () => {
     expect(child?.group).toBe(h.tab.group);
     expect(h.tabs).toHaveLength(2);
     expect(h.managers.tab.setActiveTab).not.toHaveBeenCalled();
+    h.remote.dispose();
+  });
+
+  it('resolves the caller by the process id a tab holding the same session owns', () => {
+    const h = setup();
+    const joined = makeTab('notes', 'blue', 2, [], [], undefined, 2, 'blue');
+    h.tabs.push(joined);
+    expect(h.remote.attach(joined.label, h.tab.label)).toBe(true);
+    h.ptys.set('r2', joined.label);
+    h.frame({ ...created, caller: 'r2' });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.group).toBe(joined.group);
+    expect(child?.group).not.toBe(h.tab.group);
+    h.remote.dispose();
+  });
+
+  it.each([
+    { caller: 'r9', named: 'the process id of a tab outside this session' },
+    { caller: 'other', named: 'another tab\'s label' },
+  ])('projects into the launch tab when the caller is $named', ({ caller }) => {
+    const h = setup();
+    const other = makeTab('other', 'green', 2, [], [], undefined, 3, 'green');
+    h.tabs.push(other);
+    h.ptys.set('r9', other.label);
+    h.frame({ ...created, caller });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.group).toBe(h.tab.group);
+    expect(h.remote.entryOf(created.title)).toBe(h.remote.entryOf(h.tab.label));
     h.remote.dispose();
   });
 
@@ -373,8 +403,8 @@ describe('delegated child projection', () => {
   it('restores two children from the Attach inventory and creates no duplicates on a second attach', () => {
     const h = setup();
     const processes: RemoteProcessState[] = [
-      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work' },
-      { id: 'child2', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-2', title: 'opencode-run-2', caller: 'work' },
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'r1' },
+      { id: 'child2', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-2', title: 'opencode-run-2', caller: 'r1' },
     ];
     h.frame({ type: 'session-state-result', processes });
     expect(h.tabs).toHaveLength(3);
@@ -389,7 +419,7 @@ describe('delegated child projection', () => {
     h.frame({ type: 'session-state-result', processes: [
       {
         id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode',
-        runId: 'run-1', title: 'opencode-run-1', caller: 'work', cwd: '/remote/run-1',
+        runId: 'run-1', title: 'opencode-run-1', caller: 'r1', cwd: '/remote/run-1',
       },
     ] });
 
@@ -418,10 +448,10 @@ describe('delegated child projection', () => {
     vi.useFakeTimers();
     const h = setup();
     const child1: RemoteProcessState = {
-      id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work',
+      id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'r1',
     };
     const child2: RemoteProcessState = {
-      id: 'child2', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-2', title: 'opencode-run-2', caller: 'work',
+      id: 'child2', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-2', title: 'opencode-run-2', caller: 'r1',
     };
     h.frame({ type: 'session-state-result', processes: [child1, child2] });
     expect(h.tabs).toHaveLength(3);
@@ -441,7 +471,7 @@ describe('delegated child projection', () => {
   it('closes a previously projected child missing from the inventory', () => {
     const h = setup();
     h.frame({ type: 'session-state-result', processes: [
-      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work' },
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'r1' },
     ] });
     h.frame({ type: 'session-state-result', processes: [] });
     expect(h.managers.tab.closeTab).toHaveBeenCalledOnce();
@@ -497,10 +527,10 @@ describe('delegated child projection', () => {
     h.frame(created);
     h.frame(closed);
     h.frame({ type: 'session-state-result', processes: [
-      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'work' },
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'r1' },
     ] });
     expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
-    expect(h.ptys.size).toBe(0);
+    expect([...h.ptys.keys()]).toEqual(['r1']);
     h.remote.dispose();
   });
 });

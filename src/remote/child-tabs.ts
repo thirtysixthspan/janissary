@@ -119,10 +119,12 @@ export class RemoteChildTabs {
     if (index !== -1) void this.managers.tab.closeTab(index);
   }
 
+  // The far host names the caller by its process id there, which is the PTY id this side registered
+  // it under. Only a tab holding this same entry can be the caller; anything else is the launch tab.
   private callerTab(entry: RemoteEntry, caller: string): Tab | undefined {
-    const direct = this.managers.tab.byLabel(caller);
-    if (direct !== undefined || entry.launchLabel === undefined) return direct;
-    return this.managers.tab.byLabel(entry.launchLabel);
+    const owner = this.managers.pty.ownerOf(caller);
+    if (owner !== undefined && this.managers.remote.entryOf(owner) === entry) return this.managers.tab.byLabel(owner);
+    return entry.launchLabel === undefined ? undefined : this.managers.tab.byLabel(entry.launchLabel);
   }
 
   private options(

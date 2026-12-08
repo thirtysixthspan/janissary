@@ -224,6 +224,33 @@ describe('PseudoterminalManager', () => {
     expect(manager.isRunningFor(id, ['shell'])).toBe(false);
   });
 
+  it('ownerOf names the tab that owns a spawned or remote-registered process', () => {
+    const { managers } = makeManagers([makeTab('main', 'red'), makeTab('remote', 'blue')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    const channel = { attach: vi.fn(), send: vi.fn() };
+    const remoteId = manager.registerRemotePty(
+      'remote', channel as unknown as RemoteChannel, { program: 'claude', command: 'claude' }, 'rpty7',
+    );
+
+    expect(manager.ownerOf(id)).toBe('main');
+    expect(manager.ownerOf(remoteId)).toBe('remote');
+    expect(manager.ownerOf('ghost')).toBeUndefined();
+  });
+
+  it('ownerOf answers nothing for a transport or for a session closeTab has reaped', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const transport = manager.spawnTransport('main', 'ssh', 'ssh host', '/repo', { onData: vi.fn(), onExit: vi.fn() });
+    expect(manager.ownerOf(transport.id)).toBeUndefined();
+
+    vi.mocked(spawnPty).mockImplementationOnce((program) => ({ id: 'pty2', program, write, resize, kill }));
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    expect(manager.ownerOf(id)).toBe('main');
+    manager.closeTab('main');
+    expect(manager.ownerOf(id)).toBeUndefined();
+  });
+
   it('closeTab kills and forgets only the PTYs owned by that tab', () => {
     const { managers } = makeManagers([makeTab('main', 'red'), makeTab('other', 'blue')]);
     const manager = new PseudoterminalManager(managers);

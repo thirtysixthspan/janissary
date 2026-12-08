@@ -160,6 +160,13 @@ export class PseudoterminalManager {
   // The dimensions new PTYs spawn at, for observers that mirror a PTY's screen.
   spawnDimensions(): { cols: number; rows: number } { return { cols: this.cols, rows: this.rows }; }
 
+  // The tab that owns a registered process, for a far host that names a caller by its process id.
+  // A transport is never a process, so it owns nothing here.
+  ownerOf(id: string): string | undefined {
+    const entry = this.ptys.get(id);
+    return entry === undefined || entry.transport === true ? undefined : entry.tabLabel;
+  }
+
   terminalIdFor(label: string): string | undefined {
     for (const [id, entry] of this.ptys) {
       if (entry.tabLabel === label && !entry.transport) return id;

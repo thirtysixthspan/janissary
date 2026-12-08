@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Resolve a projected child's caller from the far-side process id the frame actually carries, scoped to its own session.
-
-Existing Issue: The far host sends `caller` as the caller's far-side process id (`record.caller.label` is `identity.sourceId`), while `RemoteChildTabs.callerTab` looks it up as a near-side tab label without checking the tab belongs to that remote entry, the projection tests in `attach.test.ts` use the tab label `work` that production never sends, and the remote spec says the frame carries the caller's label. Severity: 3/10
-
-Existing Risk: 3/10 - The direct lookup is dead in production and only the `launchLabel` fallback works, so a nested child or a far host sending a name that matches another session's tab can attach the child to the wrong remote entry, mixing two sessions' state.
-
-Proposal Risk: 1/10 - The lookup is scoped and tested with production-shaped ids; a far host can still pick which of its own processes is named, which only affects grouping inside its own session.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "resolve projected child callers by process id within their session". In `src/remote/child-tabs.ts` `callerTab`, map the frame's `caller` process id to its owning tab through the near-side PTY registry for that entry, accept the tab only when `managers.remote` reports it belongs to the same entry, and otherwise fall back to `entry.launchLabel`. Change the `caller` values in the projection cases of `src/remote/attach.test.ts` to production-shaped process ids, and add a case where `caller` names another session's tab and the child lands in the launch tab's group. Update the child frame sentence in `product/specs/remote-server.md` to say the frame carries the caller's far-side process id. Existing projection, replay, and held-frame tests must keep passing.
-
-
 * Test that a caller-supplied `memoryId` reaches a far-side delegated child.
 
 Existing Issue: No remote test passes a `memoryId` to a far-side launch; the only far-side memory test asserts a freshly minted UUID, although the remote and MCP specs now promise the far host uses a supplied id. Severity: 3/10
