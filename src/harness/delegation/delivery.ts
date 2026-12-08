@@ -1,5 +1,6 @@
 import { ENTER_DELAY_MS, typeIntoHarness, type HarnessPty } from '../input.js';
 import type { ScreenCapture } from '../screen.js';
+import { openCodeComposerEmpty } from './opencode-composer.js';
 import type { DeliveryGateDecision, RunDelivery, RunRecord } from './run-record.js';
 
 export const DELIVERY_RETRY_MS = 250;
@@ -42,16 +43,18 @@ export function deliveryBlocked(record: RunRecord, terminal: DeliveryTerminal | 
     || record.status === 'waiting_for_usage_limit';
 }
 
-// The input marker each supported harness paints on its composer line: claude's `❯`, and codex's
-// or opencode's `>` inside their box border. Reading the last such line reads the live composer
-// rather than any earlier quoted output.
+// The input marker a harness paints on its composer line: claude's `❯`, codex's `›` or `>` inside
+// its box border, and the `>` of opencode releases older than its `┃`-bordered box. Reading the
+// last such line reads the live composer rather than any earlier quoted output.
 const INPUT_MARKER = /^[\s│▌|]*[>❯›](.*)$/;
 
 // Whether the latest capture shows an empty composer. No capture, or no composer line at all,
 // counts as not empty: a delegated write must never land on top of text it cannot see.
-export function composerEmpty(capture: ScreenCapture | undefined): boolean {
+export function composerEmpty(capture: ScreenCapture | undefined, harnessName: string): boolean {
   if (capture === undefined) return false;
   const lines = capture.text.split('\n');
+  const box = harnessName === 'opencode' ? openCodeComposerEmpty(lines) : undefined;
+  if (box !== undefined) return box;
   for (let index = lines.length - 1; index >= 0; index--) {
     const match = INPUT_MARKER.exec(lines[index] ?? '');
     if (match !== null) return (match[1] ?? '').replace(/[\s│|]+$/, '').trim() === '';
@@ -64,7 +67,7 @@ export function deliveryGate(record: RunRecord, terminal: DeliveryTerminal | und
     live: terminal !== undefined,
     ready: terminal !== undefined && !terminal.busy,
     blocked: deliveryBlocked(record, terminal),
-    composerEmpty: terminal !== undefined && composerEmpty(terminal.capture),
+    composerEmpty: terminal !== undefined && composerEmpty(terminal.capture, terminal.harnessName),
   };
 }
 
@@ -77,7 +80,7 @@ export function eventGate(terminal: DeliveryTerminal | undefined): DeliveryGateD
     live: terminal !== undefined,
     ready: terminal !== undefined && !terminal.busy,
     blocked: terminal?.needsInput === true,
-    composerEmpty: terminal !== undefined && composerEmpty(terminal.capture),
+    composerEmpty: terminal !== undefined && composerEmpty(terminal.capture, terminal.harnessName),
   };
 }
 
@@ -89,12 +92,12 @@ export function canDeliver(gate: DeliveryGateDecision): boolean {
 // again. The text and the Enter are written separately, so a capture taken before the submit can
 // still hold the pre-write composer, and an unsettled capture can be a frame from before the echo.
 // Neither may clear an in-flight write.
-export function writeSettled(capture: ScreenCapture | undefined, writtenAt: number | undefined): boolean {
-  return capture !== undefined
+export function writeSettled(terminal: DeliveryTerminal | undefined, writtenAt: number | undefined): boolean {
+  return terminal?.capture !== undefined
     && writtenAt !== undefined
-    && capture.capturedAt >= writtenAt + ENTER_DELAY_MS
-    && capture.settled === true
-    && composerEmpty(capture);
+    && terminal.capture.capturedAt >= writtenAt + ENTER_DELAY_MS
+    && terminal.capture.settled === true
+    && composerEmpty(terminal.capture, terminal.harnessName);
 }
 
 // Append a follow-up behind everything already queued and wake the drain. Only a settled run
@@ -170,6 +173,6 @@ export class Delivery {
   }
 
   private writeLanded(terminal: DeliveryTerminal | undefined, delivery: RunDelivery): boolean {
-    return writeSettled(terminal?.capture, delivery.writtenAt);
+    return writeSettled(terminal, delivery.writtenAt);
   }
 }

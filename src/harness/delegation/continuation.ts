@@ -95,7 +95,7 @@ export class RunContinuation {
     if (notice === this.armedNotice) return;
     // The stop is covered only when the reset is trusted and the child can safely take the resume
     // prompt. Otherwise the run stays blocked and badged until the limit clears on its own.
-    if (resumeAt === undefined || !composerEmpty(capture) || this.ownsSchedule) return;
+    if (resumeAt === undefined || !composerEmpty(capture, this.deps.harnessName) || this.ownsSchedule) return;
     this.armedNotice = notice;
     this.ownsSchedule = true;
     this.deps.record.continuation = { kind: 'scheduled', resumeAt: new Date(resumeAt).toISOString() };

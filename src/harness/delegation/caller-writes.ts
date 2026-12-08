@@ -80,7 +80,7 @@ export class CallerWriteQueue {
       return;
     }
     const terminal = this.deps.terminal();
-    if (this.inFlight !== undefined && writeSettled(terminal?.capture, this.writtenAt)) {
+    if (this.inFlight !== undefined && writeSettled(terminal, this.writtenAt)) {
       this.inFlight = undefined;
       this.writtenAt = undefined;
     }

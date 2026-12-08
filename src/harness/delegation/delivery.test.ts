@@ -30,6 +30,36 @@ const NOW = '2026-01-01T00:00:00.000Z';
 
 const CAPABILITIES: LaunchCapabilities = { isKnownModel: () => true, variantsFor: () => [] };
 
+// An OpenCode 2.x screen with an empty composer: the transcript's own user-message box, then the
+// composer's bare input row, its agent and model row, the rule, and the status row.
+const OPENCODE_BOX = [
+  '   ┃  Use a subagent / task tool to research the printing press.',
+  '   ┃',
+  '',
+  "      I've launched a subagent to research the history of the printing press.",
+  '',
+  '   ┃',
+  '   ┃  Build · Hy4 flash Free OpenCode Go · high',
+  '   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '   …/workspace/opencode-2:master  12.0K (1%)  ctrl+p commands',
+].join('\n');
+
+// An OpenCode usage-limit notice box at a deeper indent above a three-row empty composer.
+const OPENCODE_NOTICE_BOX = [
+  '    ┃',
+  '    ┃ OpenCode Go 5 hour usage limit reached',
+  '    ┃',
+  '',
+  '     Build · Gemini 4 Argon · 11m 52s',
+  '',
+  '  ┃',
+  '  ┃',
+  '  ┃',
+  '  ┃  Build · Gemini 4 Argon OpenCode Go · high',
+  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '  …/janis…/.janissary/workspace/opencode-2:master  349.8K (33%)',
+].join('\n');
+
 function capture(text: string, capturedAt: number, settled = false): ScreenCapture {
   return settled ? { text, capturedAt, settled: true } : { text, capturedAt };
 }
@@ -89,16 +119,39 @@ describe('first prompt', () => {
 
 describe('composer emptiness', () => {
   it('reads the last composer line of each harness shape', () => {
-    expect(composerEmpty(capture('output\n❯ ', 1))).toBe(true);
-    expect(composerEmpty(capture('output\n❯ half typed', 1))).toBe(false);
-    expect(composerEmpty(capture('╭─╮\n│ >      │\n╰─╯\n  ⏎ send', 1))).toBe(true);
-    expect(composerEmpty(capture('│ > hello │', 1))).toBe(false);
-    expect(composerEmpty(capture('▌ > ', 1))).toBe(true);
+    expect(composerEmpty(capture('output\n❯ ', 1), 'claude')).toBe(true);
+    expect(composerEmpty(capture('output\n❯ half typed', 1), 'claude')).toBe(false);
+    expect(composerEmpty(capture('╭─╮\n│ >      │\n╰─╯\n  ⏎ send', 1), 'codex')).toBe(true);
+    expect(composerEmpty(capture('│ > hello │', 1), 'codex')).toBe(false);
+    expect(composerEmpty(capture('▌ > ', 1), 'codex')).toBe(true);
   });
 
   it('is never empty without a capture or a composer line', () => {
-    expect(composerEmpty(undefined)).toBe(false);
-    expect(composerEmpty(capture('plain output only', 1))).toBe(false);
+    expect(composerEmpty(undefined, 'claude')).toBe(false);
+    expect(composerEmpty(capture('plain output only', 1), 'claude')).toBe(false);
+    expect(composerEmpty(capture('plain output only', 1), 'opencode')).toBe(false);
+  });
+
+  it('reads an empty OpenCode bordered composer as empty', () => {
+    expect(composerEmpty(capture(OPENCODE_BOX, 1), 'opencode')).toBe(true);
+    expect(composerEmpty(capture(OPENCODE_NOTICE_BOX, 1), 'opencode')).toBe(true);
+  });
+
+  it('reads an OpenCode composer holding text as not empty', () => {
+    const typed = OPENCODE_BOX.replace('   ┃\n   ┃  Build', '   ┃  hello\n   ┃  Build');
+    expect(composerEmpty(capture(typed, 1), 'opencode')).toBe(false);
+  });
+
+  it('reads an OpenCode rule without its agent row or input rows as not empty', () => {
+    const noAgentRow = ['   ┃', '', '   ╹▀▀▀▀▀▀▀▀'].join('\n');
+    const noInputRows = ['', '   ┃  Build · Hy4 flash Free OpenCode Go · high', '   ╹▀▀▀▀▀▀▀▀'].join('\n');
+    expect(composerEmpty(capture(noAgentRow, 1), 'opencode')).toBe(false);
+    expect(composerEmpty(capture(noInputRows, 1), 'opencode')).toBe(false);
+  });
+
+  it('falls back to the marker for an older OpenCode frame and keeps other harnesses on the marker', () => {
+    expect(composerEmpty(capture(' > \n\n tab agents  ctrl+p commands', 1), 'opencode')).toBe(true);
+    expect(composerEmpty(capture(OPENCODE_BOX, 1), 'claude')).toBe(false);
   });
 });
 
@@ -119,6 +172,17 @@ describe('delivery loop', () => {
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
     await vi.advanceTimersByTimeAsync(50);
     expect(input).toHaveBeenLastCalledWith('pty-1', '\r');
+  });
+
+  it('writes the first prompt into an OpenCode terminal showing its empty bordered composer', async () => {
+    const { record, input, setTerminal, delivery } = drain(['task']);
+    setTerminal({
+      ptyId: 'pty-1', harnessName: 'opencode', busy: false, needsInput: false, capture: capture(OPENCODE_BOX, 1000),
+    });
+    delivery.start();
+    await tick();
+    expect(record.delivery?.gate?.composerEmpty).toBe(true);
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
   });
 
   it('keeps a write in flight when a settled empty capture predates its submit', async () => {
@@ -639,7 +703,7 @@ function localLaunch(options: {
     tab: { byLabel: () => tab, isBusy: () => false, findIndex: () => 0, closeTab: vi.fn(), cwdOf: () => '/workspace' },
     questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
-      latestScreenText: () => capture('❯ ', 1000),
+      latestScreenText: () => capture(harness === 'opencode' ? OPENCODE_BOX : '❯ ', 1000),
       openDelegated: (_launch: unknown, _invocation: unknown, report: { report: (event: unknown) => void }) => {
         background = report;
         report.report({ type: 'tab', label: 'child' });
