@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle Claude limit notices whose reset clause ends without a full stop, so a real non-native stop can schedule its one fallback.
-
-Existing Issue: The Claude limit observer joins the trailing rows with spaces and captures the reset clause up to the next full stop or semicolon anywhere in the window, so a notice such as "You've hit your limit · resets 3pm" above the `❯ ` composer yields the clause `3pm ❯`, which the time parser refuses, and no fallback is ever scheduled. Severity: 5/10
-
-Existing Risk: 6/10 - A delegated Claude child that stops on a real limit sits in `waiting_for_usage_limit` with delivery blocked until the limit clears on its own or the 24-hour deadline settles it, because the fallback the plan promises only fires for notices that happen to end in a period, which is how every test fixture is written.
-
-Proposal Risk: 2/10 - The clause stops at its own row, so a notice wording the parser still cannot read (an unfamiliar date form) keeps the run blocked without a fallback, as the spec already allows.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "stop the Claude reset clause at its own row so real notices parse". In `src/harness/claude-continuation.ts` `observeClaudeLimit`, join the trailing rows with `;` (already a clause terminator in `CLAUDE_LIMIT_PATTERN`) instead of a space, so the bounded gap still spans rows but the captured clause ends at the notice's row; also exclude `(` from the clause character class so a trailing time-zone suffix such as `(America/New_York)` is dropped before `parseResetClause` in `src/harness/auto-resume.ts` reads it. Add `observeClaudeLimit` cases in `src/harness/auto-resume.test.ts` for "You've hit your limit · resets 3pm" with no trailing period above `❯ `, the same with a `(America/New_York)` suffix, and "5-hour limit reached ∙ resets 2am" followed by a non-period status row, each expecting a parsed `at` reset; add a `run continuation` case in `src/harness/delegation/delivery.test.ts` showing one of these screens schedules exactly one fallback. The existing `observeClaudeLimit` cases (native wait, duration reset, untrusted reset, scrolled-past notice, the rate-limiter and approaching-limit exclusions) must keep passing unchanged.
-
-
 * Contain a waiting automated write whose paste throws, and a held-input replay that throws, so neither escapes the previous write's Enter timer.
 
 Existing Issue: When a writer passes no `onDropped`, `typeIntoHarness` releases the lease and rethrows a paste failure, and `WriteBoundary.acquire` rethrows it too; for a queued write that start runs inside the previous write's `lease.release()` in the Enter timer's `finally`, so the error escapes a `setTimeout` callback, and a throwing replay of held human input escapes the same way. Severity: 4/10

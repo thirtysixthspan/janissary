@@ -535,6 +535,16 @@ describe('run continuation', () => {
     expect(record.status).toBe('waiting_for_usage_limit');
   });
 
+  it('schedules exactly one fallback for a Claude notice whose reset has no trailing full stop', () => {
+    const NO_PERIOD = "You've hit your limit · resets 3pm\n❯ ";
+    const resumeAt = new Date('2026-10-03T15:01:00').getTime();
+    const { record, machine, scheduled } = continuation();
+    machine.observe(capture(NO_PERIOD, 1));
+    machine.observe(capture(NO_PERIOD, 2));
+    expect(scheduled).toEqual([resumeAt]);
+    expect(record.continuation).toEqual({ kind: 'scheduled', resumeAt: new Date(resumeAt).toISOString() });
+  });
+
   it('keeps one fallback for an unchanged Claude notice whose reset is behind the clock', () => {
     const PAST = 'Claude usage limit reached. Your limit will reset at 11:00 AM.\n❯ ';
     const { record, machine, scheduled, settle, setNow } = continuation();

@@ -13,8 +13,10 @@ const CLAUDE_WINDOW_ROWS = 12;
 // the same reader the other harnesses use, so a clock time, a date, and a duration resolve alike.
 // Anchored on the notice's own "limit reached" or "hit your limit" wording, so output that merely
 // mentions a limit and a reset, or the "Approaching usage limit" warning Claude shows while it keeps
-// working, never reads as a stop.
-const CLAUDE_LIMIT_PATTERN = /\b(?:limit (?:reached|hit)|hit your (?:usage )?limit)\b[^]{0,200}?(?:try again|resets?|reset)\s*(at|in)?\s*([^.;]+)/i;
+// working, never reads as a stop. The clause ends at a full stop, at the end of its own row (rows are
+// joined with `;`), or before a parenthesised suffix such as a time zone, so a notice with no
+// trailing period still parses.
+const CLAUDE_LIMIT_PATTERN = /\b(?:limit (?:reached|hit)|hit your (?:usage )?limit)\b[^]{0,200}?(?:try again|resets?|reset)\s*(at|in)?\s*([^.;(]+)/i;
 
 // The wording Claude paints while it holds the session for the reset itself. A native wait owns
 // the resumption, so nothing Janissary schedules may run beside it.
@@ -32,7 +34,7 @@ export function observeClaudeLimit(text: string): ClaudeLimitObservation {
     .split('\n')
     .filter((row) => row.trim() !== '')
     .slice(-CLAUDE_WINDOW_ROWS)
-    .join(' ')
+    .join(';')
     .replaceAll(/\s+/g, ' ');
   const match = CLAUDE_LIMIT_PATTERN.exec(tail);
   if (match === null) return { kind: 'none' };

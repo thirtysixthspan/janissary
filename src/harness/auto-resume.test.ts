@@ -290,6 +290,24 @@ describe('observeClaudeLimit', () => {
     });
   });
 
+  it('reads a hit-your-limit notice with no trailing full stop', () => {
+    expect(observeClaudeLimit("You've hit your limit · resets 3pm\n❯ ")).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 15, minute: 0 } },
+    });
+  });
+
+  it('drops a time-zone suffix from the reset clause', () => {
+    expect(observeClaudeLimit("You've hit your limit · resets 3pm (America/New_York)\n❯ ")).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 15, minute: 0 } },
+    });
+  });
+
+  it('ends the reset clause at its own row above a status row', () => {
+    expect(observeClaudeLimit('5-hour limit reached ∙ resets 2am\nesc to interrupt\n❯ ')).toEqual({
+      kind: 'limit', native: false, reset: { kind: 'at', time: { hour: 2, minute: 0 } },
+    });
+  });
+
   it('ignores a diff row that resets a rate limiter', () => {
     expect(observeClaudeLimit('  42 +    rateLimiter.reset();\n❯ ')).toEqual({ kind: 'none' });
   });
