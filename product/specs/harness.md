@@ -874,6 +874,9 @@ A failed automated write does not keep the harness locked: when the paste or the
 written, the turn is released so the next automated write can start, and typing held during the
 failed write is replayed in order (or discarded if the terminal is gone) instead of being held
 forever. A failure while replaying held typing likewise does not block the next automated write.
+A waiting write whose paste fails as it starts, including a `send` or scheduled command that has no
+one to report the loss to, is dropped and the next write proceeds; neither that failure nor a
+failed replay of held typing after a submit can stop the app.
 
 The same serialization covers a harness running on another host: its terminal receives the
 automated write over the remote connection, and typing arriving there is held and replayed after

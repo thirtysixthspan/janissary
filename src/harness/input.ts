@@ -72,7 +72,11 @@ export function typeIntoHarness(
       } catch {
         onDropped?.();
       } finally {
-        lease.release();
+        try {
+          lease.release();
+        } catch {
+          // This write's outcome is already settled; a held-input replay failure must not escape the timer.
+        }
       }
     }, ENTER_DELAY_MS);
   }, onDropped);

@@ -35,7 +35,8 @@ export class WriteBoundary {
 
   // Take the write slot for a PTY. The callback runs now when it is free, or once the current
   // holder releases, so two automated writes never interleave. A waiting write dropped because its
-  // PTY closed or was replaced reports through `dropped` instead of starting.
+  // PTY closed or was replaced reports through `dropped` instead of starting, and so does a waiting
+  // write whose start throws, since it runs on the releasing holder's stack rather than its own.
   acquire(ptyId: string, start: (lease: WriteLease) => void, dropped?: () => void): void {
     const entry = this.entryFor(ptyId);
     const run = (): void => {
@@ -86,7 +87,7 @@ export class WriteBoundary {
       else entry.held.length = 0;
     } finally {
       const next = this.nextWaiting(entry);
-      if (next !== undefined) next();
+      if (next !== undefined) this.startWaiting(next);
       else if (entry.held.length === 0) this.entries.delete(lease.ptyId);
     }
   }
@@ -101,11 +102,20 @@ export class WriteBoundary {
     }
   }
 
-  private nextWaiting(entry: BoundaryEntry): (() => void) | undefined {
+  private nextWaiting(entry: BoundaryEntry): WaitingRun | undefined {
     for (;;) {
       const next = entry.waiting.shift();
       if (next === undefined) return undefined;
-      if (next.generation === entry.generation) return next.run;
+      if (next.generation === entry.generation) return next;
+      next.dropped?.();
+    }
+  }
+
+  // Start a waiting write. Its failure has no caller to reach, so it is reported as a drop.
+  private startWaiting(next: WaitingRun): void {
+    try {
+      next.run();
+    } catch {
       next.dropped?.();
     }
   }

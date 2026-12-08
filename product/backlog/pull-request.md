@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Contain a waiting automated write whose paste throws, and a held-input replay that throws, so neither escapes the previous write's Enter timer.
-
-Existing Issue: When a writer passes no `onDropped`, `typeIntoHarness` releases the lease and rethrows a paste failure, and `WriteBoundary.acquire` rethrows it too; for a queued write that start runs inside the previous write's `lease.release()` in the Enter timer's `finally`, so the error escapes a `setTimeout` callback, and a throwing replay of held human input escapes the same way. Severity: 4/10
-
-Existing Risk: 5/10 - `send`, scheduled commands, and the far-side terminal adapter all write without `onDropped`, so one throwing PTY write queued behind a delegated write becomes an uncaught exception in a timer, which can take down the server process instead of dropping one prompt as the plan's "Contain a failed automated write" decision promises.
-
-Proposal Risk: 2/10 - A failed queued write is now dropped silently for writers that have no `onDropped` channel, so a lost scheduled command is only visible through its missing effect.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "keep a queued write or replay failure from escaping the Enter timer". In `src/harness/write-boundary.ts`, make the deferred start path (the `run` taken from `nextWaiting` inside `release`) report a thrown start through that entry's `dropped` callback and swallow it rather than rethrowing, since a queued start never runs on its caller's stack; keep the immediate path's rethrow so a synchronous caller still sees its own failure. In `src/harness/input.ts` `typeIntoHarness`, wrap the timer's `lease.release()` in a try/catch that reports through `onDropped?.()` and otherwise swallows, so a replay failure cannot escape the timer. Add cases to `src/harness/input.test.ts`: two writes typed with no `onDropped` where the second's paste throws, asserting `vi.advanceTimersByTime(ENTER_DELAY_MS)` does not throw and the boundary is free afterwards; and the same for a held-input replay that throws inside the timer. Existing cases in `src/harness/write-boundary.test.ts` (including "advances the waiting queue when a replay write throws") and `src/harness/input.test.ts` cover the release ordering that must not move; update the replay case only if it pins `release()` itself throwing from the deferred path.
-
-
 * Write human typing that reaches a replaced PTY straight through instead of holding it behind the stale lease that will discard it.
 
 Existing Issue: `WriteBoundary.invalidate` bumps the generation but leaves the stale lease as `holder`, so `hold()` keeps capturing keystrokes sent to the replacement PTY under the same id, and the stale lease's release then clears them as belonging to the old generation. Severity: 2/10

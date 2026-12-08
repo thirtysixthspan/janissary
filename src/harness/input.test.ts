@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { typeIntoHarness } from './input.js';
+import { ENTER_DELAY_MS, typeIntoHarness } from './input.js';
 import { WriteBoundary } from './write-boundary.js';
 
 describe('typeIntoHarness', () => {
@@ -85,5 +85,34 @@ describe('typeIntoHarness', () => {
     typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', undefined, dropped);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
     expect(dropped).toHaveBeenCalledOnce();
+  });
+
+  // `send` and scheduled commands pass no onDropped. A waiting write starts inside the previous
+  // write's Enter timer, so its failure must be contained there rather than thrown from a timer.
+  it('contains a failed paste of a waiting write that has no onDropped', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'second') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first');
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second');
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
+
+    expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('contains a held-input replay that throws inside the Enter timer', () => {
+    const input = vi.fn();
+    const boundary = new WriteBoundary((_id, data) => {
+      if (data === 'typed') throw new Error('replay failed');
+    });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task');
+    expect(boundary.hold('p1', 'typed')).toBe(true);
+    expect(() => { vi.advanceTimersByTime(ENTER_DELAY_MS); }).not.toThrow();
+
+    expect(input).toHaveBeenCalledWith('p1', '\r');
+    expect(boundary.hold('p1', 'later')).toBe(false);
   });
 });

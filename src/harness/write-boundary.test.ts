@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { WriteBoundary, type WriteLease } from './write-boundary.js';
 
 describe('WriteBoundary', () => {
@@ -39,6 +39,19 @@ describe('WriteBoundary', () => {
 
     expect(() => lease!.release()).toThrow('replay failed');
     expect(ran).toEqual(['second']);
+    expect(boundary.hold('pty-1', 'later')).toBe(false);
+  });
+
+  it('reports a queued start that throws through its dropped callback instead of throwing from release', () => {
+    const boundary = new WriteBoundary(() => {});
+    const dropped = vi.fn();
+    let lease: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { lease = held; });
+    boundary.acquire('pty-1', () => { throw new Error('paste failed'); }, dropped);
+
+    expect(() => lease!.release()).not.toThrow();
+    expect(dropped).toHaveBeenCalledOnce();
     expect(boundary.hold('pty-1', 'later')).toBe(false);
   });
 
