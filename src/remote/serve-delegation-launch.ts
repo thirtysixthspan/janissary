@@ -117,7 +117,7 @@ export class RemoteRunLaunch {
     });
     const frame: SpawnFrame = {
       type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
-      command: buildHarnessCommand(launch.harness, launch.model, launch.effort, true),
+      command: buildHarnessCommand(launch.harness, launch.model, launch.effort, { mcp: true, delegated: true }),
       mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
       autoApprove: supportsHarnessAutoApprove(launch.harness),
       autoResume: supportsHarnessAutoResume(launch.harness),

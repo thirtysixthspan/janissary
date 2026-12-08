@@ -1268,6 +1268,7 @@ describe('delegation on the far host', () => {
 
     expect(f.clones.create).toHaveBeenCalledWith(runId);
     const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    expect(childSpawn?.[1]).not.toContain('check_for_update_on_startup');
     expect(childSpawn?.[2]).toBe(path.join(f.root, runId));
     const env = childSpawn?.[7] as Record<string, string>;
     expect(env.JANISSARY_TAB).toBe(label);
@@ -1279,6 +1280,15 @@ describe('delegation on the far host', () => {
     expect(send).toHaveBeenCalledWith(expect.objectContaining({
       type: 'child-created', id: runId, runId, title: label, harness: 'claude', caller: 'r1',
     }));
+    f.processes.killAll();
+  });
+
+  it('skips the Codex startup update check for a child it launches here', async () => {
+    const f = fixture();
+    await launched(f, 'codex');
+
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'codex');
+    expect(childSpawn?.[1]).toContain('-c check_for_update_on_startup=false');
     f.processes.killAll();
   });
 

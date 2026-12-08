@@ -7,8 +7,6 @@
 Known causes from the Claude Code docs and issue tracker:
 A socket path over the ~104-byte Unix limit - plausible here, since this environment's TMPDIR is already 70 chars and run workspaces are 94.
 
-* when codex launches via mcp, if a version update is offered, the launch should skip it. Alternatively if possible, prevent the update request via command line or configuration.
-
 
 
 

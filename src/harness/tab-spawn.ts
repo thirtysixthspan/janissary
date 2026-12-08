@@ -135,7 +135,9 @@ export class HarnessTabSpawn {
   ): void {
     const { name, label, cwd, workspaceDir, offline, autoApprove, autoResume, browser, model, effort, remote } = options;
     const program = HARNESS_COMMANDS[name];
-    const command = buildHarnessCommand(name, model, effort, mcp.enabled);
+    const command = buildHarnessCommand(name, model, effort, {
+      mcp: mcp.enabled, delegated: options.background !== undefined,
+    });
     const channel = options.projection?.channel ?? (remote ? this.managers.remote.get(label) : undefined);
     // A remote tab starts nothing locally: the remote builds its own guard, child, and workspace on
     // the far side from the `browser` flag on the spawn frame.

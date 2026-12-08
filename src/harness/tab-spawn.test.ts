@@ -15,6 +15,7 @@ import { RemoteProcesses } from '../remote/serve-processes.js';
 import type { HarnessLaunchOutcome, SpawnTabOptions } from './spawn-options.js';
 import { isMemoryStoreId } from '../memory/directory.js';
 import { memoryOn } from './tab-spawn.js';
+import { mcpArgs } from './mcp-args.js';
 import { buildTabView } from '../tab/view.js';
 import type { BuildTabViewContext } from '../tab/view.js';
 
@@ -677,12 +678,15 @@ describe('HarnessTabSpawn background launch', () => {
     return { managers, tabs };
   }
 
-  function openBackground(managers: Managers, options: { memoryId?: string } = {}): void {
+  function openBackground(
+    managers: Managers,
+    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort'> & { name?: string } = {},
+  ): void {
     const error = new HarnessManager(managers).openDelegated(
       {
         name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
         browser: true, mcp: true, memory: true,
-        ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
+        ...options,
       },
       {
         runId: RUN_ID, invocationId: RUN_ID,
@@ -693,6 +697,26 @@ describe('HarnessTabSpawn background launch', () => {
     );
     expect(error).toBeUndefined();
   }
+
+  it('skips the Codex update check and preserves the delegated launch arguments', () => {
+    const { managers } = backgroundManagers();
+    openBackground(managers, { name: 'codex', model: 'gpt-5', effort: 'high' });
+
+    const command = spawnArgs(managers)[2];
+    expect(command).toContain('-c check_for_update_on_startup=false');
+    expect(command).toContain("--model 'gpt-5'");
+    expect(command).toContain("-c 'model_reasoning_effort=high'");
+    expect(command).toContain(mcpArgs('codex'));
+  });
+
+  it('keeps the Codex update setting for an interactive launch with MCP enabled', () => {
+    const { managers } = backgroundManagers();
+    expect(new HarnessManager(managers).run('harness codex --no-workspace --no-browser')).toBeUndefined();
+
+    const command = spawnArgs(managers)[2];
+    expect(command).toContain(mcpArgs('codex'));
+    expect(command).not.toContain('check_for_update_on_startup');
+  });
 
   it('reports the tab and PTY without focusing it, keeping every delegated flag on', () => {
     const { managers, tabs } = makeManagers();
