@@ -1212,6 +1212,40 @@ describe('caller writes', () => {
     expect(written[0]).toContain('second update');
   });
 
+  it('keeps one progress entry while the caller write queue is paused', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    let now = 1000;
+    const terminal = callerTerminalState();
+    const record = callerRun('run-progress');
+    const delivery = new EventDelivery(record, {
+      pty: { input }, terminal: () => terminal, now: () => now, writes,
+    });
+    delivery.start();
+    await tick();
+    now += 100;
+    terminal.capture = capture('❯ ', 1100, true);
+    await tick();
+    expect(record.events.entries).toEqual([]);
+
+    writes.pause();
+    setRunProgress(record, 'first update', NOW);
+    setRunProgress(record, 'second update', NOW);
+    await tick();
+
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    expect(progress[0]!.prompt).toContain('second update');
+    expect(progress[0]!.prompt).not.toContain('first update');
+    expect(writtenPrompts(input).filter((prompt) => prompt.includes('"event":"progress"'))).toHaveLength(0);
+
+    writes.resume();
+    await tick(3);
+    const written = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"progress"'));
+    expect(written).toHaveLength(1);
+    expect(written[0]).toContain('second update');
+  });
+
   it('never shares a write between a caller question and an event', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();

@@ -51,12 +51,13 @@ export class CallerWriteQueue {
   }
 
   // Whether a prompt handed over now would start writing without waiting: nothing ahead of it, no
-  // write in flight, and the caller terminal gate open. The event drain keeps a replaceable
-  // progress entry in its own queue until this passes, so a busy caller cannot turn one progress
-  // slot into several prompts.
+  // write in flight, no paused link, and the caller terminal gate open. The event drain keeps a
+  // replaceable progress entry in its own queue until this passes, so a busy or paused caller
+  // cannot turn one progress slot into several prompts.
   canAccept(): boolean {
     const terminal = this.deps.terminal();
-    return this.inFlight === undefined
+    return !this.paused
+      && this.inFlight === undefined
       && this.pending.length === 0
       && terminal !== undefined
       && canDeliver(eventGate(terminal));
