@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's run projection of the latest progress and pending clarification, or amend the plan.
-
-Existing Issue: The plan's UI design item 6 says "The run projection exposes the latest progress and pending clarification when present", but `projectRunStatus` and `projectRunResult` emit only `runId`, `status`, `reason`, `updatedAt`, `resumeAt`, `answer`, and `runLink`; only events carry `progress`, `questionId`, and `question`. Severity: 3/10
-
-Existing Risk: 3/10 - A caller polling `status` on a `waiting_for_input` run cannot learn the `questionId` it needs to `answer`, so it depends entirely on an event written into its terminal arriving and being read.
-
-Proposal Risk: 2/10 - The projection gains optional fields, so a caller that compared the exact shape sees new keys, which the spec must announce.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "expose progress and pending clarification in the run projection". In `src/harness/delegation/run-status.ts`, extend `RunStatusView` and `projectRunStatus` with optional `progress`, `questionId`, and `question` taken from `record.progress` and `record.pendingClarification`, omitted when absent, and have `projectRunEvent` in `src/harness/delegation/tool.ts` rely on that instead of adding them itself. Update requirement-32 wording in the status shape section of `product/specs/mcp-server.md` and `product/specs/harness.md`, and add `src/harness/delegation/run.test.ts` and `src/mcp/handler.test.ts` assertions that `status` shows the pending `questionId` and the latest progress. If the narrower shape is intended, instead amend UI design item 6 in `product/plans/complete/harness-delegation.md` to say only events carry them.
-
-
 * Remove the `RunService` wrappers and reasons that only tests reach.
 
 Existing Issue: `RunService.pauseForUsageLimit`, `resumeFromUsageLimit`, `cancelCaller`, and `cancelDescendants` have no production caller, `CALLER_TAB_CLOSED_REASON` and `PARENT_RUN_ENDED_REASON` defaults are reached only through them, and the wrapper's `pauseForUsageLimit` requires `resumeAt` while the production `run-pause.ts` allows it to be omitted. Severity: 2/10

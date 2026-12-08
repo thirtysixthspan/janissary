@@ -115,9 +115,6 @@ export type HarnessReceipt = Readonly<{ runId: string; status: RunStatus }>;
 
 export type HarnessEventView = RunStatusView & Readonly<{
   event: HarnessRunEvent;
-  progress?: string;
-  questionId?: string;
-  question?: string;
   answer?: string;
   runLink?: string;
 }>;
@@ -131,11 +128,6 @@ export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): Harn
   return {
     ...projectRunStatus(record),
     event,
-    ...(record.progress !== undefined && { progress: record.progress }),
-    ...(record.pendingClarification !== undefined && {
-      questionId: record.pendingClarification.questionId,
-      question: record.pendingClarification.question,
-    }),
     ...(terminal && record.answer !== undefined && { answer: record.answer }),
     ...(terminal && { runLink: runLink(record.runId) }),
   };

@@ -751,6 +751,32 @@ describe('harness tool', () => {
     service.dispose();
   });
 
+  it('shows the caller the latest progress and pending questionId through status', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    launchedChild(service);
+    const child = executorAs(service, { label: 'child', incarnation: 'child-one' });
+    await call(child, { action: 'progress', runId: 'run-1', message: 'halfway' });
+    setRunClarification(
+      service.get('run-1')!,
+      {
+        questionId: 'q-1',
+        question: 'Which file?',
+        arguments: { tab: 'child', kind: 'ask', question: 'Which file?' },
+        resolve: () => {},
+      },
+      NOW,
+    );
+    expect(expectProjected(await call(executor, { action: 'status', runId: 'run-1' }))).toMatchObject({
+      runId: 'run-1',
+      progress: 'halfway',
+      questionId: 'q-1',
+      question: 'Which file?',
+    });
+    service.dispose();
+  });
+
   it('refuses the caller reporting progress with run_not_found', async () => {
     const service = harnessService();
     const executor = executorFor(service);

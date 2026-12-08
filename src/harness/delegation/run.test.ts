@@ -207,6 +207,28 @@ describe('run records and settlement', () => {
     expect(record.progress).toBe('writing tests');
   });
 
+  it('projects the latest progress and the pending clarification on every read until it clears', () => {
+    const now = clock();
+    const registry = new RunRegistry();
+    const record = running(registry, now);
+    expect(projectRunStatus(record)).not.toHaveProperty('progress');
+    expect(projectRunStatus(record)).not.toHaveProperty('questionId');
+    expect(projectRunStatus(record)).not.toHaveProperty('question');
+    setRunProgress(record, 'reading files', now());
+    setRunProgress(record, 'writing tests', now());
+    const request = { tab: 'child', kind: 'ask' as const, question: 'Which file?' };
+    setRunClarification(record, { questionId: 'q-1', question: 'Which file?', arguments: request, resolve: () => {} }, now());
+    const pending = { progress: 'writing tests', questionId: 'q-1', question: 'Which file?' };
+    expect(projectRunStatus(record)).toMatchObject(pending);
+    expect(projectRunResult(record)).toMatchObject(pending);
+    expect(registry.list(caller).runs[0]).toMatchObject(pending);
+    setRunClarification(record, undefined, now());
+    const cleared = projectRunStatus(record);
+    expect(cleared).toMatchObject({ progress: 'writing tests' });
+    expect(cleared).not.toHaveProperty('questionId');
+    expect(cleared).not.toHaveProperty('question');
+  });
+
   it('returns empty and multiline answers exactly as submitted', () => {
     const now = clock();
     const registry = new RunRegistry();

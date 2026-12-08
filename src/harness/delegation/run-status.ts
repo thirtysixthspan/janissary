@@ -6,6 +6,9 @@ export type RunStatusView = Readonly<{
   reason: string;
   updatedAt: string;
   resumeAt?: string;
+  progress?: string;
+  questionId?: string;
+  question?: string;
 }>;
 
 export type RunResultView = RunStatusView & Readonly<{ answer?: string; runLink?: string }>;
@@ -23,14 +26,19 @@ export function runLink(runId: string): string {
 export const RUN_RESOURCE_TEMPLATE = runLink('{runId}');
 
 // The one status projection every surface uses. Unknown fields are omitted, never sent as
-// undefined or null, and reason is always present so the shape never varies by key.
+// undefined or null, and reason is always present so the shape never varies by key. The latest
+// progress and the pending clarification ride along when present, so a polling caller can learn
+// the questionId it must answer without relying on an event.
 export function projectRunStatus(record: RunRecord): RunStatusView {
+  const pending = record.pendingClarification;
   return {
     runId: record.runId,
     status: record.status,
     reason: record.reason ?? '',
     updatedAt: record.updatedAt,
     ...(record.resumeAt !== undefined && { resumeAt: record.resumeAt }),
+    ...(record.progress !== undefined && { progress: record.progress }),
+    ...(pending !== undefined && { questionId: pending.questionId, question: pending.question }),
   };
 }
 
