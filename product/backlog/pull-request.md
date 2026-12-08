@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Cover the local caller-routed question through the executor, and resolve it before the panel-tab lookup it does not use.
-
-Existing Issue: `createLocalExecutor` reaches the `audience: 'caller'` branch only after `resolveQuestionTab` and the `mcpUsed` flip, and no test drives a successful caller-routed question or its error outcome through the executor with a resolved identity, so the local formatting path is untested and an unknown `tab` returns `No tab named …` locally but not on the far side. Severity: 3/10
-
-Existing Risk: 3/10 - The local half of the clarification flow could regress in its formatting or error mapping with every test green, and the two hosts already disagree on an unknown tab.
-
-Proposal Risk: 1/10 - Both hosts route the same way and the local success and error paths are pinned.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "test the local caller-routed question through the executor". In `src/mcp/executor.ts`, move the `request.audience === 'caller'` branch ahead of `resolveQuestionTab` so it matches the far side in `src/remote/serve-mcp-executor.ts`, or document the ordering in `product/specs/agent-questions.md` if the panel-tab check is intended. Add `src/mcp/executor.test.ts` cases that run `execute` for the question tool with `audience: 'caller'` and an identity `{ sourceId, incarnation }` against a local delegation service holding a run for that child, answer it through the `answer` action, and expect the formatted answer text; and one where the run settles first, expecting the error result. Existing "returns Question cancelled. when the user cancels in the panel" must keep passing.
-
-
 * Correct the `mcp` help page's description of the `harness` tool and its token.
 
 Existing Issue: `help/mcp.md` says the `harness` tool lets "a delegated child … ask its caller a question" though that is done with `question` and `audience: "caller"`, says the server-wide token is for "the existing tools" though every `harness` action is refused without a harness's scoped bearer, and does not mention the `harness://runs/<runId>` resource. Severity: 2/10

@@ -17,6 +17,7 @@ import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
 import { HARNESS_TOOL } from '../harness/delegation/tool.js';
 import { askCaller, endClarification } from '../harness/delegation/caller-question.js';
 import { CHILD_EXITED_REASON } from '../harness/delegation/local-launch.js';
+import { disposeLocalDelegation, localDelegationService } from '../harness/delegation/local-service.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { RunService } from '../harness/delegation/run-service.js';
 import { attachRunChild, settleRun } from '../harness/delegation/run-settlement.js';
@@ -686,6 +687,88 @@ describe('createLocalExecutor', () => {
       );
 
       expect(outcome).toEqual({ error: 'The delegated run has ended.' });
+    });
+
+    describe('through the local executor', () => {
+      const childIdentity = { sourceId: 'child-a', incarnation: 'a-inc' };
+      const callerQuestion = { tab: 'nowhere', kind: 'ask', question: 'Which port?', audience: 'caller' };
+
+      function executorWithRun() {
+        const { managers, input, questions } = callerTabs();
+        Object.assign(managers.tab, { cwdOf: () => projectDir });
+        Object.assign(managers.harness, { openDelegated: vi.fn() });
+        const service = localDelegationService(managers);
+        const outcome = service.launch({ label: 'root', incarnation: 'root-inc' }, { harness: 'claude', command: 'work' });
+        if (!('receipt' in outcome)) throw new Error('launch refused');
+        const record = service.get(outcome.receipt.runId)!;
+        attachRunChild(record, { label: 'child-a', processId: 'pty-a', incarnation: 'a-inc' }, new Date().toISOString());
+        return { managers, input, questions, record, execute: createLocalExecutor(managers) };
+      }
+
+      function typedQuestions(input: ReturnType<typeof vi.fn>): string[] {
+        return input.mock.calls
+          .map((call) => call[1] as string)
+          .filter((text) => text.startsWith('Delegated question'));
+      }
+
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      it('routes by identity past an unknown tab and returns the formatted answer', async () => {
+        const { managers, input, questions, record, execute } = executorWithRun();
+        const emit = vi.spyOn(messageBus, 'emit');
+        try {
+          const result = execute(QUESTION_TOOL, callerQuestion, new AbortController().signal, childIdentity);
+          await vi.advanceTimersByTimeAsync(1000);
+
+          const questionId = record.pendingClarification?.questionId;
+          expect(questionId).toBeDefined();
+          expect(typedQuestions(input)).toEqual([expect.stringContaining('Which port?')]);
+          expect(input).toHaveBeenCalledWith('pty-root', expect.stringContaining(`Delegated question ${questionId}`));
+          expect(questions.pendingFor('nowhere')).toBeUndefined();
+          expect(questions.pendingFor('child-a')).toBeUndefined();
+          expect(questions.pendingFor('root')).toBeUndefined();
+          expect(managers.tab.byLabel('child-a')?.harness?.mcpUsed).toBe(true);
+          expect(managers.tab.byLabel('root')?.harness?.mcpUsed).toBeUndefined();
+          expect(emit).toHaveBeenCalledWith('state', { type: 'dirty' });
+
+          const answered = await execute(
+            HARNESS_TOOL,
+            { action: 'answer', runId: record.runId, questionId, answer: '3000' },
+            new AbortController().signal,
+            { sourceId: 'root', incarnation: 'root-inc' },
+          );
+
+          expect(answered.isError).toBe(false);
+          await expect(result).resolves.toEqual({ text: '3000', isError: false });
+          expect(record.pendingClarification).toBeUndefined();
+        } finally {
+          emit.mockRestore();
+          disposeLocalDelegation(managers);
+        }
+      });
+
+      it('returns the ended-run error when the run settles before the question', async () => {
+        const { managers, input, questions, record, execute } = executorWithRun();
+        try {
+          settleRun(record, { status: 'cancelled', reason: 'Caller cancelled.', now: new Date().toISOString() });
+
+          const result = await execute(QUESTION_TOOL, callerQuestion, new AbortController().signal, childIdentity);
+          await vi.advanceTimersByTimeAsync(1000);
+
+          expect(result).toEqual({ text: 'The delegated run has ended.', isError: true });
+          expect(typedQuestions(input)).toEqual([]);
+          expect(questions.pendingFor('child-a')).toBeUndefined();
+          expect(record.pendingClarification).toBeUndefined();
+        } finally {
+          disposeLocalDelegation(managers);
+        }
+      });
     });
   });
 

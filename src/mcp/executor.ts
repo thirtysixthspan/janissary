@@ -10,6 +10,7 @@ import { getProjectTokens } from '../project/tokens.js';
 import { createFileExecutor } from './file-executor.js';
 import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
+import { tabIncarnation } from '../tab/runtime.js';
 import type { HarnessView, Tab } from '../tab/types.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { createToolDispatch } from './dispatch.js';
@@ -42,6 +43,19 @@ function resolveQuestionTab(tabs: Tab[], name: string, restoredTab?: RestoredMcp
   return restoredTab.harness !== undefined && tab?.harness === restoredTab.harness ? tab : undefined;
 }
 
+// A caller-targeted question is routed by the asker's identity, never by `tab`, matching the far
+// side. The asker's own tab is the harness asking, so it is the one whose MCP flag turns on, and
+// only while its recorded incarnation still owns the label.
+function askingTab(managers: Managers, asker: RunCaller): Tab | undefined {
+  const tab = managers.tab.byLabel(asker.label);
+  return tab !== undefined && tabIncarnation(tab) === asker.incarnation ? tab : undefined;
+}
+
+function markMcpUsed(tab: Tab | undefined): void {
+  if (tab?.harness) tab.harness.mcpUsed = true;
+  messageBus.emit('state', { type: 'dirty' });
+}
+
 // The run resource answers from the same per-Managers RunService and the same caller identity the
 // harness tool uses, so a resource read can never reach a run the tool would refuse.
 export function createRunResourceReader(managers: Managers): RunResourceReader {
@@ -54,18 +68,18 @@ export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMc
   const harness = createHarnessExecutor(localDelegationService(managers), caller);
   return createToolDispatch(async (_name, args, signal, identity) => {
     const request = args as QuestionArgs;
-    const tab = resolveQuestionTab(managers.tab.tabs, request.tab, restoredTab);
-    if (!tab) return { text: QUESTION_ERROR.noTab(request.tab), isError: true };
-    const label = tab.label;
-    if (tab.harness) tab.harness.mcpUsed = true;
-    messageBus.emit('state', { type: 'dirty' });
     if (request.audience === 'caller') {
       const asker = callerFor(identity);
       if (asker === undefined) return { text: QUESTION_ERROR.noCaller, isError: true };
+      markMcpUsed(askingTab(managers, asker));
       const outcome = await askCaller(managers, localDelegationService(managers), asker, request, signal);
       if ('error' in outcome) return { text: outcome.error, isError: true };
       return { text: formatQuestionAnswer(outcome.answer), isError: false };
     }
+    const tab = resolveQuestionTab(managers.tab.tabs, request.tab, restoredTab);
+    if (!tab) return { text: QUESTION_ERROR.noTab(request.tab), isError: true };
+    const label = tab.label;
+    markMcpUsed(tab);
     const answer = await managers.questions.register(
       { ...request, tab: label },
       signal,
