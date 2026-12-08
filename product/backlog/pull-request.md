@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Write human typing that reaches a replaced PTY straight through instead of holding it behind the stale lease that will discard it.
-
-Existing Issue: `WriteBoundary.invalidate` bumps the generation but leaves the stale lease as `holder`, so `hold()` keeps capturing keystrokes sent to the replacement PTY under the same id, and the stale lease's release then clears them as belonging to the old generation. Severity: 2/10
-
-Existing Risk: 3/10 - After a remote PTY is re-registered under its recorded id while a delegated write is mid-flight, up to one Enter delay of the user's typing into the new terminal is silently lost, which contradicts requirement 42's replay to the same live PTY.
-
-Proposal Risk: 1/10 - Typing during the stale window goes straight to the new PTY; if the replacement were itself mid-paste it would not be, but a new automated write takes a fresh lease that `hold()` still honors.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "stop holding input for a replaced PTY behind a stale lease". In `src/harness/write-boundary.ts` `hold`, return false when `entry.holder.generation !== entry.generation`, so input for the current generation is written through by the caller while only the stale lease is outstanding; leave `release` clearing the stale span's held input as it does today. Add a case to `src/pseudoterminal-manager.test.ts` next to the existing `registerRemotePty` replacement tests: acquire a lease, replace the session under the same id, send human input before `lease.release()`, and assert it reaches `channel.send` immediately. Existing `src/harness/write-boundary.test.ts` cases for invalidation and held-input discard must keep passing.
-
-
 * Make the background-child layer test assert keyboard focus, as its name and the plan's Tests item 7 promise.
 
 Existing Issue: "leaves the current tab and keyboard focus alone until a normal tab switch focuses its terminal" in `HarnessTabLayer.test.tsx` mocks `HarnessTab` with a no-op `focus`, renders it visible, and asserts only the `active` prop, so nothing checks that a background child's terminal never takes focus on mount. Severity: 2/10

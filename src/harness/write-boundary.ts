@@ -54,10 +54,11 @@ export class WriteBoundary {
   }
 
   // Hold human input that arrives while an automated write owns the PTY. Returns false when no
-  // write is running, so the caller writes it straight through.
+  // write is running, or when the only one running is a stale lease for a PTY that has since closed
+  // or been replaced, so the caller writes it straight through to whatever now owns the id.
   hold(ptyId: string, data: string): boolean {
     const entry = this.entries.get(ptyId);
-    if (entry?.holder === undefined) return false;
+    if (entry?.holder === undefined || entry.holder.generation !== entry.generation) return false;
     entry.held.push(data);
     return true;
   }

@@ -430,4 +430,28 @@ describe('PseudoterminalManager', () => {
     expect(channel.send).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'input', data: 'typed' }));
     expect(manager.boundary.hold(id, 'after')).toBe(false);
   });
+
+  it('writes typing for a replaced PTY straight through while the stale lease is still outstanding', () => {
+    const { managers } = makeManagers([makeTab('main', 'red')]);
+    const manager = new PseudoterminalManager(managers);
+    const id = manager.spawn('main', 'vim', 'vim file.txt', '/repo');
+    let lease: WriteLease | undefined;
+    manager.boundary.acquire(id, (acquired) => { lease = acquired; });
+    const channel = { attach: vi.fn(), send: vi.fn<(frame: { type: string }) => void>() };
+    manager.registerRemotePty(
+      'main', channel as unknown as RemoteChannel,
+      { program: 'claude', command: 'claude' }, id,
+    );
+
+    manager.humanInput(id, 'fresh');
+
+    const inputs = (): Array<{ type: string }> => channel.send.mock.calls
+      .map(([frame]) => frame)
+      .filter((frame) => frame.type === 'input');
+    expect(inputs()).toEqual([{ type: 'input', id, data: 'fresh' }]);
+
+    lease!.release();
+
+    expect(inputs()).toEqual([{ type: 'input', id, data: 'fresh' }]);
+  });
 });

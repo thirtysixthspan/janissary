@@ -868,7 +868,9 @@ typing replays, that text is discarded instead of being delivered to whatever re
 automated write that was already waiting when the terminal closed or was replaced is discarded the
 same way: only a write started after the replacement reaches the new terminal. A discarded write
 releases its turn so the next prompt can start. Typing that arrives when no automated write is in
-flight goes straight through unchanged.
+flight goes straight through unchanged, and so does typing into a replacement terminal while the
+replaced terminal's write is still finishing: it reaches the new terminal at once rather than being
+held and then discarded with the old terminal's held typing.
 
 A failed automated write does not keep the harness locked: when the paste or the submit cannot be
 written, the turn is released so the next automated write can start, and typing held during the

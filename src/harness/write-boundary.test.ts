@@ -105,6 +105,28 @@ describe('WriteBoundary', () => {
     expect(boundary.hold('pty-1', 'later')).toBe(false);
   });
 
+  it('stops holding input once only a stale lease is outstanding and holds again for a fresh write', () => {
+    const writes: string[] = [];
+    const boundary = new WriteBoundary((_id, data) => { writes.push(data); });
+    let stale: WriteLease | undefined;
+    let fresh: WriteLease | undefined;
+
+    boundary.acquire('pty-1', (held) => { stale = held; });
+    boundary.invalidate('pty-1');
+
+    expect(boundary.hold('pty-1', 'typed')).toBe(false);
+
+    boundary.acquire('pty-1', (held) => { fresh = held; });
+    stale!.release();
+
+    expect(boundary.owns(fresh!)).toBe(true);
+    expect(boundary.hold('pty-1', 'during')).toBe(true);
+
+    fresh!.release();
+
+    expect(writes).toEqual(['during']);
+  });
+
   it('invalidate drops a write that was already waiting', () => {
     const ran: string[] = [];
     const boundary = new WriteBoundary(() => {});
