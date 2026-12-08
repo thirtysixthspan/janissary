@@ -58,11 +58,17 @@ export function callerTerminalGone(caller: RunCaller, managers: Managers): boole
 
 // Start the child's drain once its terminal is running, and for OpenCode only after the session
 // selection applied the model and variant. A settled run starts nothing.
-export function startDelivery(record: RunRecord, managers: Managers): Delivery | undefined {
+export function startDelivery(
+  record: RunRecord, managers: Managers, failStartup: (reason: string) => void,
+): Delivery | undefined {
   if (record.terminalStatus !== undefined) return undefined;
   const delivery = new Delivery(record, {
     pty: managers.pty,
     terminal: () => deliveryTerminal(record, managers),
+    startup: {
+      screen: (ptyId) => managers.terminalRuntime?.get(ptyId)?.reader?.latestCapture()?.text,
+      fail: failStartup,
+    },
   });
   delivery.start();
   return delivery;

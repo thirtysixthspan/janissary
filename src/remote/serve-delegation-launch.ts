@@ -3,7 +3,6 @@ import { supportsHarnessAutoApprove } from '../harness/auto-approve.js';
 import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
 import { delegatedHarnessLabel } from '../harness/delegation/child-label.js';
-import { Delivery } from '../harness/delegation/delivery.js';
 import { EventDelivery } from '../harness/delegation/events.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/local-launch.js';
 import { runOpenCodeApi, type OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
@@ -14,7 +13,7 @@ import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/
 import type { RunService } from '../harness/delegation/run-service.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from '../harness/index.js';
 import type { ServerFrame } from './protocol-frames.js';
-import { callerTerminalDeps, remotePty, remoteTerminal, startRemoteContinuation } from './serve-delegation-terminal.js';
+import { callerTerminalDeps, startRemoteContinuation, startRemoteDelivery } from './serve-delegation-terminal.js';
 import type { RemoteProcesses } from './serve-processes.js';
 import type { SpawnFrame } from './serve-processes-types.js';
 import type { RemoteRunClones } from './serve-run-clones.js';
@@ -155,19 +154,10 @@ export class RemoteRunLaunch {
   // requested model, so the first prompt can never reach the child before its model does.
   private startDeliveryAfterSelection(record: RunRecord, processId: string, launch: NormalizedLaunch): void {
     void this.selectSession(record, launch)
-      .then(() => { this.deliver(record); })
-      .catch((error: unknown) => { this.failSelection(record, processId, errorText(error)); });
-  }
-
-  private deliver(record: RunRecord): void {
-    if (record.terminalStatus !== undefined) return;
-    new Delivery(record, {
-      pty: remotePty(this.options.processes),
-      terminal: () => {
-        const id = record.childProcessId;
-        return id === undefined ? undefined : remoteTerminal(this.options.processes, id);
-      },
-    }).start();
+      .then(() => {
+        startRemoteDelivery(record, this.options.processes, processId, (reason) => { this.failStartup(record, processId, reason); });
+      })
+      .catch((error: unknown) => { this.failStartup(record, processId, errorText(error)); });
   }
 
   // The far host's facts for session discovery: the child's process is live exactly while the
@@ -194,16 +184,16 @@ export class RemoteRunLaunch {
     });
     if (record.terminalStatus !== undefined) return;
     if (session === undefined) {
-      this.failSelection(record, processId, 'The OpenCode session for the child is unavailable.');
+      this.failStartup(record, processId, 'The OpenCode session for the child is unavailable.');
       return;
     }
     const outcome = await selectOpenCodeSession(session, model, launch.effort);
     if (record.terminalStatus !== undefined) return;
-    if ('refusal' in outcome) this.failSelection(record, processId, outcome.refusal.reason ?? outcome.refusal.message);
+    if ('refusal' in outcome) this.failStartup(record, processId, outcome.refusal.reason ?? outcome.refusal.message);
   }
 
   // The same latch as the local launch: settle first, and stop the child only when this report won.
-  private failSelection(record: RunRecord, processId: string, reason: string): void {
+  private failStartup(record: RunRecord, processId: string, reason: string): void {
     if (!settleRun(record, { status: 'failed', reason, now: this.now() })) return;
     this.options.processes.kill(processId);
   }

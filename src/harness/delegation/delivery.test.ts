@@ -593,6 +593,8 @@ describe('run continuation', () => {
 // the harness manager's closed report, exactly as the local launch receives it.
 function localLaunch(options: {
   harness?: string;
+  busy?: boolean;
+  screen?: () => ScreenCapture | undefined;
   openCodeSession?: (label: string) => OpenCodeSession | undefined;
   isRunningFor?: (ptyId: string, labels: readonly string[]) => boolean;
 } = {}): {
@@ -600,16 +602,21 @@ function localLaunch(options: {
   record: RunRecord;
   input: ReturnType<typeof vi.fn>;
   close: () => void;
+  closeTab: ReturnType<typeof vi.fn>;
   setPending: (value: boolean) => void;
 } {
   const harness = options.harness ?? 'claude';
   const input = vi.fn();
+  const closeTab = vi.fn();
   const tab = { label: 'child', harness: { name: harness, status: 'running', ptyId: 'pty-1' } };
   let background: { report: (event: unknown) => void } | undefined;
   let pending = false;
   const managers = {
     pty: { input, terminalIdFor: () => 'pty-1', isRunningFor: options.isRunningFor ?? (() => true) },
-    tab: { byLabel: () => tab, isBusy: () => false, findIndex: () => 0, closeTab: vi.fn(), cwdOf: () => '/workspace' },
+    tab: { byLabel: () => tab, isBusy: () => options.busy ?? false, findIndex: () => 0, closeTab, cwdOf: () => '/workspace' },
+    terminalRuntime: {
+      get: () => ({ reader: { latestCapture: () => options.screen?.(), observe: () => () => {} } }),
+    },
     questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
       latestScreenText: () => capture('❯ pre-existing text', 1000),
@@ -637,6 +644,7 @@ function localLaunch(options: {
     service,
     record: service.get('run-1')!,
     input,
+    closeTab,
     close: () => { background!.report({ type: 'closed', label: 'child' }); },
     setPending: (value) => { pending = value; },
   };
@@ -649,6 +657,42 @@ describe('tab close', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  const signIn = 'Welcome to Codex\n> 1. Sign in with ChatGPT\nPress enter to continue';
+  const reason = 'Codex requires sign-in on the host running this harness.';
+
+  it('fails and closes a local Codex child at the sign-in menu before sending any prompts', async () => {
+    const { service, record, input, closeTab, close } = localLaunch({
+      harness: 'codex', busy: true, screen: () => capture(signIn, 1000),
+    });
+    enqueuePrompt(record, 'follow-up');
+    await vi.advanceTimersByTimeAsync(0);
+    await tick(3);
+
+    expect(record).toMatchObject({ status: 'failed', reason });
+    expect(closeTab).toHaveBeenCalledExactlyOnceWith(0);
+    expect(record.delivery?.prompts).toEqual([]);
+    expect(input).not.toHaveBeenCalled();
+    close();
+    expect(record).toMatchObject({ status: 'failed', reason });
+    service.dispose();
+  });
+
+  it('continues delivering to a Codex child after the first prompt has started', async () => {
+    let screen = capture('OpenAI Codex\n› ', 1000);
+    const { service, record, input, closeTab } = localLaunch({ harness: 'codex', screen: () => screen });
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', expect.stringContaining(LAUNCHED_TASK));
+
+    screen = capture(signIn, 2000);
+    enqueuePrompt(record, 'follow-up');
+    await tick(2);
+    expect(input).toHaveBeenCalledWith('pty-1', expect.stringContaining('follow-up'));
+    expect(record.status).toBe('running');
+    expect(closeTab).not.toHaveBeenCalled();
+    service.dispose();
   });
 
   it('discards the queue and leaves no pending write', async () => {

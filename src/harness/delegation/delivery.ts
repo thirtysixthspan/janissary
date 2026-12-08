@@ -1,4 +1,5 @@
 import { typeIntoHarness, type HarnessPty } from '../input.js';
+import { CODEX_SIGN_IN_REQUIRED, isCodexSignInScreen } from './codex-login.js';
 import type { RunDelivery, RunRecord } from './run-record.js';
 
 export const DELIVERY_RETRY_MS = 250;
@@ -13,6 +14,10 @@ export type DeliveryTerminal = Readonly<{
 export type DeliveryDeps = Readonly<{
   pty: HarnessPty;
   terminal: () => DeliveryTerminal | undefined;
+  startup?: Readonly<{
+    screen: (ptyId: string) => string | undefined;
+    fail: (reason: string) => void;
+  }>;
 }>;
 
 // The child is never told its run ID any other way, and progress and complete both address the run
@@ -59,6 +64,7 @@ export function enqueuePrompt(record: RunRecord, prompt: string): boolean {
 // One per-terminal drain loop. The next prompt waits for the current paste and Enter to finish.
 export class Delivery {
   private timer: ReturnType<typeof setTimeout> | undefined;
+  private firstPromptPending = true;
 
   constructor(
     private readonly record: RunRecord,
@@ -84,6 +90,14 @@ export class Delivery {
     this.timer = undefined;
   }
 
+  private failIfSignInRequired(terminal: DeliveryTerminal | undefined): boolean {
+    const startup = this.deps.startup;
+    if (!this.firstPromptPending || terminal?.harnessName !== 'codex' || startup === undefined) return false;
+    if (!isCodexSignInScreen(startup.screen(terminal.ptyId))) return false;
+    startup.fail(CODEX_SIGN_IN_REQUIRED);
+    return true;
+  }
+
   private tick(): void {
     const delivery = this.record.delivery;
     if (this.record.terminalStatus !== undefined || delivery === undefined || delivery.prompts.length === 0) {
@@ -91,9 +105,11 @@ export class Delivery {
       return;
     }
     const terminal = this.deps.terminal();
+    if (this.failIfSignInRequired(terminal)) return;
     if (!delivery.inFlight && canDeliver(terminal) && !deliveryBlocked(this.record)) {
       const prompt = delivery.prompts.shift();
       if (prompt !== undefined) {
+        this.firstPromptPending = false;
         delivery.inFlight = true;
         try {
           typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {

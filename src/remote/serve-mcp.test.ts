@@ -1855,6 +1855,30 @@ describe('delegation on the far host', () => {
     return (text) => write.mock.calls.some(([data]) => typeof data === 'string' && data.includes(text));
   }
 
+  it('fails and closes a remote Codex child that needs to sign in', async () => {
+    const f = fixture();
+    await launched(f, 'codex');
+    const execute = farSideExecutor();
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
+
+    childScreen('run-1', 'Welcome to Codex\r\n> 1. Sign in with ChatGPT\r\nPress enter to continue');
+    await vi.advanceTimersByTimeAsync(2500);
+
+    const result = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({
+      status: 'failed', reason: 'Codex requires sign-in on the host running this harness.',
+    });
+    expect(ptyAt(CHILD_PTY).write).not.toHaveBeenCalled();
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith({ type: 'child-closed', id: 'run-1', runId: 'run-1', status: 'failed' });
+
+    vi.mocked(spawnPty).mock.calls[CHILD_PTY]?.[3].onExit('run-1', 0);
+    expect(f.clones.release).toHaveBeenCalledExactlyOnceWith('run-1');
+    const afterExit = await execute('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(afterExit.text).toBe(result.text);
+    f.processes.killAll();
+  });
+
   it('pauses a delegated child on a far-side limit and resumes it from this host', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));

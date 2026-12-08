@@ -152,13 +152,13 @@ class RunLaunchOutcome {
     // Delivery starts only after the OpenCode session selection has applied the model and variant,
     // so the first prompt can never reach the child before its requested effort does.
     void this.selectSession(label)
-      .then(() => { this.startDelivery(); })
-      .catch((error) => { this.failSelection(label, errorText(error)); });
+      .then(() => { this.startDelivery(label); })
+      .catch((error) => { this.failStartup(label, errorText(error)); });
   }
 
-  private startDelivery(): void {
+  private startDelivery(label: string): void {
     if (this.terminal || this.delivery !== undefined) return;
-    this.delivery = startDelivery(this.record, this.managers);
+    this.delivery = startDelivery(this.record, this.managers, (reason) => { this.failStartup(label, reason); });
   }
 
   // The child's scoped bearer resolves to this same tab incarnation at ingress, so the record and
@@ -189,15 +189,15 @@ class RunLaunchOutcome {
       : provider(label);
     if (this.terminal || this.record.terminalStatus !== undefined) return;
     if (session === undefined) {
-      this.failSelection(label, 'The OpenCode session for the child is unavailable.');
+      this.failStartup(label, 'The OpenCode session for the child is unavailable.');
       return;
     }
     const outcome = await selectOpenCodeSession(session, model, this.options.effort);
     if (this.terminal || this.record.terminalStatus !== undefined) return;
-    if ('refusal' in outcome) this.failSelection(label, outcome.refusal.reason ?? outcome.refusal.message);
+    if ('refusal' in outcome) this.failStartup(label, outcome.refusal.reason ?? outcome.refusal.message);
   }
 
-  private failSelection(label: string, reason: string): void {
+  private failStartup(label: string, reason: string): void {
     if (!this.settle({ status: 'failed', reason })) return;
     this.closeTab(label);
   }

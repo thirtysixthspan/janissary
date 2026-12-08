@@ -1,7 +1,7 @@
 import { RESUME_ENTRY_ID, RESUME_PROMPT } from '../harness/auto-resume.js';
 import type { CallerWriteDeps } from '../harness/delegation/caller-writes.js';
 import { RunContinuation } from '../harness/delegation/continuation.js';
-import type { DeliveryTerminal } from '../harness/delegation/delivery.js';
+import { Delivery, type DeliveryTerminal } from '../harness/delegation/delivery.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { typeIntoHarness, type HarnessPty } from '../harness/input.js';
 import type { ResumeHandlers } from './serve-processes-detect.js';
@@ -26,6 +26,19 @@ export function remoteTerminal(processes: RemoteProcesses, id: string): Delivery
 // The PTY surface prompt writers reach on this host: the process table's input entry point.
 export function remotePty(processes: RemoteProcesses): HarnessPty {
   return { input: (id, data) => processes.input(id, data), boundary: processes.boundary };
+}
+
+export function startRemoteDelivery(
+  record: RunRecord, processes: RemoteProcesses, processId: string, failStartup: (reason: string) => void,
+): void {
+  new Delivery(record, {
+    pty: remotePty(processes),
+    terminal: () => remoteTerminal(processes, processId),
+    startup: {
+      screen: (id) => processes.latestCapture(id)?.text,
+      fail: failStartup,
+    },
+  }).start();
 }
 
 function processRunning(processes: RemoteProcesses, id: string): boolean {
