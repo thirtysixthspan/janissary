@@ -3,8 +3,8 @@ import { HARNESS_COMMANDS } from '../index.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON, refusal, type Refusal } from './refusals.js';
 import type { RunStatus } from './run-record.js';
 
-// A launch may ask for at most a day. The deadline's start, default, and pause behavior belong to
-// the deadline subplan; admission only rejects a value outside this range.
+// A launch may ask for at most a day. The deadline's start, default, and pause behavior live in
+// run-service.ts and run-lifecycle.ts; admission only rejects a value outside this range.
 export const MAX_LAUNCH_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 export type LaunchRefusal = Refusal;

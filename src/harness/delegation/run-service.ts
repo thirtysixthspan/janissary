@@ -44,8 +44,8 @@ export type RunServiceOptions = Readonly<{
   link?: LaunchLink;
 }>;
 
-// A nested launch names the run that owns its caller tab. The caller-identity subplans resolve it;
-// the run record only needs to keep the link.
+// A nested launch names the run that owns its caller tab. callerRun resolves it; the run record
+// only needs to keep the link.
 export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
 
 export type RunActionOutcome = Readonly<{ record: RunRecord }> | Readonly<{ refusal: Refusal }>;
@@ -65,7 +65,7 @@ export type RunResultOutcome =
   | Readonly<{ refusal: LaunchRefusal }>;
 
 // The host-independent run service. It owns one registry of records and one retry index per
-// caller session; later subplans attach provisioning, cancellation, and remote projections here.
+// caller session; provisioning, cancellation, and remote projections are hosted here.
 export class RunService {
   private readonly runs = new RunRegistry();
   private readonly retries = new RunRetryIndex();
@@ -210,8 +210,8 @@ export class RunService {
 
   // The result action's service entry point: a bounded wait, then the current result projection.
   // The wait belongs to the request, so its expiry or abort never cancels the run; an unknown run
-  // returns undefined for the tool layer to refuse. The schema and the refusal factory that expose
-  // this are in subplans 8 and 9.
+  // returns undefined for the tool layer to refuse. The schema is in src/mcp/tools.ts; tool.ts
+  // validates the arguments and builds refusals with refusals.ts.
   async result(
     runId: string,
     waitMs = 0,

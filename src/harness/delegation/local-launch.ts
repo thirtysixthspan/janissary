@@ -16,8 +16,8 @@ import { runOpenCodeApi } from './opencode-api.js';
 export const CHILD_TAB_CLOSED_REASON = 'Child tab closed.';
 export const CHILD_EXITED_REASON = 'Child harness exited.';
 
-// What the local launch needs from the admitted request. Later subplans extend it with the first
-// prompt.
+// What the local launch needs from the admitted request. The first prompt is delivered by
+// local-delivery.ts.
 export type LocalLaunchOptions = Readonly<{
   harness: string;
   label?: string;

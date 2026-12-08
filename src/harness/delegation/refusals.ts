@@ -22,7 +22,8 @@ export const REFUSAL_MESSAGES: Readonly<Record<RefusalCode, string>> = {
   invalid_state: 'Harness action is unavailable in the current state.',
 };
 
-// Requirement 40's exact text. The remote admission hook that refuses with it is subplan 23.
+// Requirement 40's exact text. The remote admission hook that refuses with it is admitLaunch,
+// through its LaunchLink.
 export const REMOTE_CALLER_DISCONNECTED_REASON = 'Remote caller is disconnected.';
 
 function isSingleLine(value: string): boolean {
