@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's fractional-wait anchor and its quoted retry-conflict text.
-
-Existing Issue: How-to-verify step 8 credits the fractional `waitMs` refusal to `waitForRunResult` in `run-wait.ts`, while `validateHarnessArgs` in `tool.ts` refuses it before any lookup, and Behavior example 2 and How-to-verify step 6 quote the conflict as the bare default message although the reply appends the reason `The same requestId was used with different launch arguments.` Severity: 2/10
-
-Existing Risk: 2/10 - A tester comparing exact text sees a mismatch and files a false bug, and a reader tracing the refusal to `run-wait.ts` looks in the wrong module.
-
-Proposal Risk: 1/10 - The anchors and quotes match the code until either message or module moves again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "fix the description's waitMs anchor and conflict quote". In the PR body, change step 8's anchor to `validateHarnessArgs` in `src/harness/delegation/tool.ts` (with `isResultWaitMs` from `src/harness/delegation/run-wait.ts`), and in Behavior example 2 and How-to-verify step 6 quote the full conflict text built in `src/harness/delegation/run-retry.ts` or say the reply begins with the default message. Confirm each quoted string against `src/harness/delegation/refusals.ts` and `run-retry.ts`.
-
-
 * Answer a malformed `harness` call with `invalid_request`, as the spec and requirement 34 promise, or qualify the spec.
 
 Existing Issue: `harnessInputSchema` declares `action` as a strict `z.enum` and the other fields as strict `z.string()`/`z.number()`, so an unknown action or a mistyped field is refused by the MCP SDK with `Input validation error: …` and never reaches `validateHarnessArgs`, leaving `HARNESS_ERROR.action` and the type checks in `readLaunch` unreachable. Severity: 3/10
