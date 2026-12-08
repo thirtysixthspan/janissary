@@ -1,6 +1,7 @@
 import * as pty from 'node-pty';
 import { sandboxSpawn, type SandboxOptions } from './sandbox/index.js';
 import { shellCommandArgs } from './shell/startup.js';
+import { withCodexWorkspaceTrust } from './harness/codex-workspace-trust.js';
 import { reapProcessGroup } from './pty-reap.js';
 import { withoutMcpEnvironment } from './mcp/environment.js';
 
@@ -59,8 +60,12 @@ export function spawnPty(
   const id = `pty${++counter}`;
   const shell = launch?.shell || process.env.SHELL || 'bash';
   const inheritedEnv = launch?.harness ? withoutMcpEnvironment(process.env) : undefined;
+  const workspaceDir = sandbox?.workspaceDir;
+  const shellCommand = launch?.args === undefined && launch?.harness === true && program === 'codex' && workspaceDir
+    ? withCodexWorkspaceTrust(command, workspaceDir)
+    : command;
   const { command: file, args, env } = sandboxSpawn(
-    { ...sandbox, selfBinaryHint: program }, shell, launch?.args ?? shellCommandArgs(shell, command), inheritedEnv,
+    { ...sandbox, selfBinaryHint: program }, shell, launch?.args ?? shellCommandArgs(shell, shellCommand), inheritedEnv,
   );
   const proc = pty.spawn(file, args, {
     name: 'xterm-256color',

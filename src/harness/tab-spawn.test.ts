@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn as spawnNativePty } from 'node-pty';
@@ -282,6 +282,25 @@ describe('MCP variables in the effective harness PTY environment', () => {
       });
     } finally {
       processes.killAll();
+    }
+  });
+
+  it('trusts the remote delegated Codex child workspace on the execution host', async () => {
+    const workspaceDir = mkdtempSync(path.join(tmpdir(), 'codex-run-'));
+    const processes = new RemoteProcesses(vi.fn(), '/remote/caller-workspace', 'remote-caller');
+    try {
+      await processes.spawn({
+        type: 'spawn', id: 'child', program: 'codex', command: 'codex --model gpt-5', mode: 'pty',
+        harness: 'codex', cols: 80, rows: 24, mcp: true,
+      }, { workspaceDir, child: { runId: 'child', title: 'codex child', caller: 'caller' } });
+      const args = vi.mocked(spawnNativePty).mock.lastCall?.[1];
+      expect(args).toContain(
+        `codex --model gpt-5 -c 'projects={${JSON.stringify(realpathSync(workspaceDir))}={trust_level="trusted"}}'`,
+      );
+      expect(vi.mocked(spawnNativePty).mock.lastCall?.[2]?.cwd).toBe(workspaceDir);
+    } finally {
+      processes.killAll();
+      rmSync(workspaceDir, { recursive: true, force: true });
     }
   });
 });

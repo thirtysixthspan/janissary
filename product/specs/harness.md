@@ -211,6 +211,8 @@ its own shortly after — see [Harness tab data](#harness-tab-data).
 On macOS, the harness process is additionally confined to the workspace by a Seatbelt sandbox — see
 [[sandbox]] and [[workspaced-agent]].
 
+Codex trusts its Janissary-managed clone for the current harness session, including on a remote host or in an MCP-delegated child. It can load the clone's project settings and skips the directory trust question. The trust setting applies only to that launch and leaves the user's saved configuration intact. With `--no-workspace`, Codex follows its ordinary trust rules for the existing checkout.
+
 ### Remote host (`on <address>`)
 
 Adding `on <address>` runs the harness on another host over one ssh session, in a workspace that
