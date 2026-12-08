@@ -49,16 +49,31 @@ describe('typeIntoHarness', () => {
     expect(boundary.hold('p1', 'later')).toBe(false);
   });
 
-  it('reports a failed delayed submit through onDropped and releases the boundary', () => {
+  it('signals completion after Enter and releases the boundary before notifying the caller', () => {
+    const { input } = fakePty();
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const finished = vi.fn(() => {
+      expect(input).toHaveBeenLastCalledWith('p1', '\r');
+      expect(boundary.hold('p1', 'later')).toBe(false);
+    });
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
+    expect(finished).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(ENTER_DELAY_MS);
+    expect(finished).toHaveBeenCalledOnce();
+  });
+
+  it('signals completion after a failed delayed submit and releases the boundary', () => {
     const input = vi.fn((_id: string, data: string) => {
       if (data === '\r') throw new Error('submit failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
-    const dropped = vi.fn();
+    const finished = vi.fn();
 
-    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', undefined, dropped);
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', finished);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
-    expect(dropped).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledOnce();
 
     expect(boundary.hold('p1', 'later')).toBe(false);
   });
@@ -67,29 +82,29 @@ describe('typeIntoHarness', () => {
     const input = vi.fn((_id: string, data: string) => {
       if (data === '\r') throw new Error('submit failed');
     });
-    const dropped = vi.fn();
+    const finished = vi.fn();
 
-    typeIntoHarness({ input }, 'p1', 'claude', 'task', undefined, dropped);
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', finished);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
-    expect(dropped).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledOnce();
   });
 
-  it('reports a failed paste of a waiting write through onDropped', () => {
+  it('signals completion after a failed paste of a waiting write', () => {
     const input = vi.fn((_id: string, data: string) => {
       if (data === 'second') throw new Error('paste failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
-    const dropped = vi.fn();
+    const finished = vi.fn();
 
     typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first');
-    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', undefined, dropped);
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', finished);
     expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
-    expect(dropped).toHaveBeenCalledOnce();
+    expect(finished).toHaveBeenCalledOnce();
   });
 
-  // `send` and scheduled commands pass no onDropped. A waiting write starts inside the previous
+  // `send` and scheduled commands pass no completion callback. A waiting write starts inside the previous
   // write's Enter timer, so its failure must be contained there rather than thrown from a timer.
-  it('contains a failed paste of a waiting write that has no onDropped', () => {
+  it('contains a failed paste of a waiting write without a completion callback', () => {
     const input = vi.fn((_id: string, data: string) => {
       if (data === 'second') throw new Error('paste failed');
     });

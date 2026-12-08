@@ -9,7 +9,7 @@
 // window stretching further the longer the command is. Harnesses without that behavior, and
 // anything else that can live behind the harness view (an ssh tab runs programs that never asked
 // for paste framing), are written plain.
-import type { WriteBoundary } from './write-boundary.js';
+import type { WriteBoundary, WriteLease } from './write-boundary.js';
 
 const PASTE_FRAME_NAMES = new Set(['codex']);
 const PASTE_START = '\u{1B}[200~';
@@ -29,55 +29,28 @@ export function typeIntoHarness(
   ptyId: string,
   name: string,
   text: string,
-  onWritten?: () => void,
-  onDropped?: () => void,
+  onFinished?: () => void,
 ): void {
   const payload = PASTE_FRAME_NAMES.has(name) ? `${PASTE_START}${text}${PASTE_END}` : text;
   const boundary = pty.boundary;
-  if (boundary === undefined) {
+  const write = (lease?: WriteLease): void => {
     pty.input(ptyId, payload);
-    onWritten?.();
-    setTimeout(() => {
-      try {
-        pty.input(ptyId, '\r');
-      } catch {
-        onDropped?.();
-      }
-    }, ENTER_DELAY_MS);
-    return;
-  }
-  boundary.acquire(ptyId, (lease) => {
-    try {
-      pty.input(ptyId, payload);
-    } catch (error) {
-      // A failed paste must not leave the lease held, and must not submit whatever the
-      // composer already holds.
-      if (onDropped === undefined) {
-        lease.release();
-        throw error;
-      }
-      onDropped();
-      try {
-        lease.release();
-      } catch {
-        // The failed write was already reported; a secondary release failure must not escape.
-      }
-      return;
-    }
-    onWritten?.();
     setTimeout(() => {
       try {
         // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
-        if (boundary.owns(lease)) pty.input(ptyId, '\r');
+        if (lease === undefined || boundary?.owns(lease)) pty.input(ptyId, '\r');
       } catch {
-        onDropped?.();
+        // A failed delayed submit has no synchronous caller to receive the error.
       } finally {
         try {
-          lease.release();
+          lease?.release();
         } catch {
-          // This write's outcome is already settled; a held-input replay failure must not escape the timer.
+          // A held-input replay failure must not escape the timer.
         }
+        onFinished?.();
       }
     }, ENTER_DELAY_MS);
-  }, onDropped);
+  };
+  if (boundary === undefined) write();
+  else boundary.acquire(ptyId, write, onFinished);
 }

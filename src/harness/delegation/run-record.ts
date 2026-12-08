@@ -44,24 +44,12 @@ export type RunWorkspaceRequest = {
   release: () => void | Promise<void>;
 };
 
-// Why the delivery gate refused the last time it looked: the terminal is gone, the harness is busy,
-// the run is blocked on a question or a resume, or the composer holds text. Kept on the record so
-// the last decision is inspectable beside the queue it governed.
-export type DeliveryGateDecision = Readonly<{
-  live: boolean;
-  ready: boolean;
-  blocked: boolean;
-  composerEmpty: boolean;
-}>;
-
 // The delegated child's prompt queue: the first prompt and every follow-up in arrival order, the
-// one write in flight, and the last gate decision. It is plain data so it can be discarded with the
-// record; the loop that drains it is a separate host-local handle.
+// one write in flight. It is plain data so it can be discarded with the record; the loop that
+// drains it is a separate host-local handle.
 export type RunDelivery = {
   prompts: string[];
   inFlight: boolean;
-  gate?: DeliveryGateDecision;
-  writtenAt?: number;
 };
 
 // The drain loop's host-local handle. `send` kicks it awake, and settlement or a tab close stops it
@@ -82,7 +70,7 @@ export type RunEventEntry = Readonly<{ event: HarnessRunEvent; prompt: string }>
 
 // The caller's event queue: the ordered entries and the index of the single undelivered progress
 // entry. Plain data, discarded with the record; the caller terminal's shared write queue owns the
-// write in flight and the last gate decision.
+// write in flight.
 export type RunEventQueue = {
   entries: RunEventEntry[];
   progressIndex?: number;

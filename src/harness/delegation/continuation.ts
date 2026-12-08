@@ -1,7 +1,6 @@
 import { observeClaudeLimit, type ClaudeLimitObservation } from '../claude-continuation.js';
 import { resumeInstant } from '../auto-resume.js';
 import type { ScreenCapture } from '../screen.js';
-import { composerEmpty } from './delivery.js';
 import type { RunRecord } from './run-record.js';
 import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
 
@@ -36,7 +35,7 @@ function noticeKey(observation: ClaudeLimitObservation): string {
 
 // The per-run usage-limit continuation. Claude's native wait is observed first and owns the
 // resumption while it is active; a recognizable non-native stop is covered by at most one
-// Janissary resume, and only when both the reset and a safe resume action are known. For opencode
+// Janissary resume, and only when the reset is known. For opencode
 // and codex the machine mirrors the tab's existing auto-resume entry instead of scheduling.
 // Every pause and resume goes through the record's transitions, so the resumed lifecycle event is
 // queued by the same transition that returns the status to running.
@@ -93,9 +92,7 @@ export class RunContinuation {
     // even after its entry fired and the clock moved the instant the reset resolves to.
     const notice = noticeKey(observation);
     if (notice === this.armedNotice) return;
-    // The stop is covered only when the reset is trusted and the child can safely take the resume
-    // prompt. Otherwise the run stays blocked and badged until the limit clears on its own.
-    if (resumeAt === undefined || !composerEmpty(capture, this.deps.harnessName) || this.ownsSchedule) return;
+    if (resumeAt === undefined || this.ownsSchedule) return;
     this.armedNotice = notice;
     this.ownsSchedule = true;
     this.deps.record.continuation = { kind: 'scheduled', resumeAt: new Date(resumeAt).toISOString() };

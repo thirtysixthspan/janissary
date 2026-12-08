@@ -2,8 +2,6 @@
 
 # pull-request
 
-* after launching a harness using mco, don't wait for the harness to be free of text before sending a command. remove any code tasked with waiting for the harness to be free from user input as it is fragile.
-
 * launching a harness over mcp locally should launch a tab with the same naminging scheme when launched locally or remote - the tab should be named '<harness name> <last 12 digits of runId>'
 
 * assure workspace directories are configured as trusted for codex harness launches so questions do not block the harness from running.

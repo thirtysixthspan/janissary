@@ -32,7 +32,6 @@ export type EventDeliveryDeps = Readonly<{
   // Reports a caller terminal that can never accept a write again, so the drain stops instead of
   // retrying for the life of the tab.
   gone?: () => boolean;
-  now?: () => number;
   // The caller terminal's shared write queue. A direct construction without one keeps a private
   // registry, so its own writes are still serialized.
   writes?: CallerWrites;
@@ -97,7 +96,6 @@ export class EventDelivery {
       pty: this.deps.pty,
       terminal: this.deps.terminal,
       ...(this.deps.gone !== undefined && { gone: this.deps.gone }),
-      ...(this.deps.now !== undefined && { now: this.deps.now }),
     });
     if (writes.canAccept()) {
       const entry = queue.entries.shift();

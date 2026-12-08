@@ -1,31 +1,22 @@
 import { typeIntoHarness, type HarnessPty } from '../input.js';
-import {
-  canDeliver,
-  DELIVERY_RETRY_MS,
-  eventGate,
-  writeSettled,
-  type DeliveryTerminal,
-} from './delivery.js';
+import { canDeliver, DELIVERY_RETRY_MS, type DeliveryTerminal } from './delivery.js';
 import type { RunCaller } from './run-record.js';
 
 // One caller terminal as its write queue reads it: the PTY the prompt goes to, the harness name
-// that decides paste framing, and the live, ready, blocked, and composer facts of the gate.
+// that decides paste framing, and whether the harness is busy or waiting on a question.
 export type CallerWriteDeps = Readonly<{
   pty: HarnessPty;
   terminal: () => DeliveryTerminal | undefined;
   // Reports a caller terminal that can never accept a write again, so the queue stops retrying.
   gone?: () => boolean;
-  now?: () => number;
 }>;
 
 // One serialized write queue per caller terminal. Every prompt written into a caller's terminal
-// goes through it, so events from concurrent runs and caller-routed questions cannot append to one
-// composer before the harness echoes either: one paste-and-submit is in flight at a time, and the
-// next prompt waits for a settled capture taken after that submit showing an empty composer.
+// goes through it, so events from concurrent runs and caller-routed questions each get their own
+// paste and Enter.
 export class CallerWriteQueue {
   private readonly pending: string[] = [];
-  private inFlight: string | undefined;
-  private writtenAt: number | undefined;
+  private inFlight: symbol | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private paused = false;
 
@@ -55,12 +46,10 @@ export class CallerWriteQueue {
   // replaceable progress entry in its own queue until this passes, so a busy or paused caller
   // cannot turn one progress slot into several prompts.
   canAccept(): boolean {
-    const terminal = this.deps.terminal();
     return !this.paused
       && this.inFlight === undefined
       && this.pending.length === 0
-      && terminal !== undefined
-      && canDeliver(eventGate(terminal));
+      && canDeliver(this.deps.terminal());
   }
 
   // Drop every queued and in-flight write and stop retrying. The caller session is ending, so no
@@ -70,7 +59,6 @@ export class CallerWriteQueue {
     this.timer = undefined;
     this.pending.length = 0;
     this.inFlight = undefined;
-    this.writtenAt = undefined;
   }
 
   private tick(): void {
@@ -80,34 +68,21 @@ export class CallerWriteQueue {
       return;
     }
     const terminal = this.deps.terminal();
-    if (this.inFlight !== undefined && writeSettled(terminal, this.writtenAt)) {
-      this.inFlight = undefined;
-      this.writtenAt = undefined;
-    }
-    if (
-      this.inFlight === undefined
-      && this.pending.length > 0
-      && terminal !== undefined
-      && canDeliver(eventGate(terminal))
-    ) {
+    if (this.inFlight === undefined && canDeliver(terminal)) {
       const prompt = this.pending.shift();
       if (prompt !== undefined) {
-        this.inFlight = prompt;
+        const write = Symbol();
+        this.inFlight = write;
         try {
           typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
-            if (this.inFlight === prompt) this.writtenAt = (this.deps.now ?? Date.now)();
-          }, () => {
-            if (this.inFlight !== prompt) return;
-            this.inFlight = undefined;
-            this.writtenAt = undefined;
+            if (this.inFlight === write) this.inFlight = undefined;
           });
         } catch {
           this.inFlight = undefined;
-          this.writtenAt = undefined;
         }
       }
     }
-    if (this.timer === undefined && (this.inFlight !== undefined || this.pending.length > 0)) {
+    if (this.timer === undefined && this.pending.length > 0) {
       this.timer = setTimeout(() => {
         this.timer = undefined;
         this.tick();

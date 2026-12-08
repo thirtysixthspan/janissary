@@ -1400,6 +1400,25 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('submits the initial task and follow-up despite unchanged input text on the far host', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockReturnValue({
+      text: '❯ pre-existing text', capturedAt: Date.now(), settled: true,
+    });
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launched(f);
+
+    const response = await farSideExecutor()(
+      'harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER,
+    );
+    expect(response.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ptyAt(CHILD_PTY).write.mock.calls.map(([text]) => text)).toEqual([
+      expect.stringContaining('fix it'), '\r', 'follow-up', '\r',
+    ]);
+    f.processes.killAll();
+  });
+
   it('blocks a queued follow-up while a relayed question is pending, then drains it', async () => {
     const f = fixture();
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));

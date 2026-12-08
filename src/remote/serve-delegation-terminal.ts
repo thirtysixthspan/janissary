@@ -10,7 +10,7 @@ import type { RemoteProcesses } from './serve-processes.js';
 // The far side's process table as the delegation's terminal gates read it. A process is live only
 // while its entry is: the table removes an entry before its exit frame, exactly as a local tab
 // stops being live when its PTY exits. The entry's own spawn description carries the harness name,
-// and its detection pipeline carries the busy state and latest capture.
+// and its detection pipeline carries the busy state.
 export function remoteTerminal(processes: RemoteProcesses, id: string): DeliveryTerminal | undefined {
   const spawned = processes.states().find((process) => process.id === id);
   if (spawned?.harness === undefined) return undefined;
@@ -20,7 +20,6 @@ export function remoteTerminal(processes: RemoteProcesses, id: string): Delivery
     harnessName: spawned.harness,
     busy,
     needsInput: processes.questions.has(id),
-    capture: processes.latestCapture(id),
   };
 }
 

@@ -5,7 +5,6 @@ import type { LaunchCapabilities } from './admission.js';
 import { answerClarification, askCaller, beginClarification } from './caller-question.js';
 import { CallerWrites } from './caller-writes.js';
 import {
-  composerEmpty,
   createDelivery,
   DELIVERY_RETRY_MS,
   Delivery,
@@ -36,51 +35,8 @@ const RUN_NOTE = 'Janissary delegated run ID: run-1. Report progress with the ja
   + 'progress action and hand in your final answer with its complete action, passing runId "run-1".';
 const LAUNCHED_TASK = `task\n\n${RUN_NOTE}`;
 
-// An OpenCode 2.x screen with an empty composer: the transcript's own user-message box, then the
-// composer's bare input row, its agent and model row, the rule, and the status row.
-const OPENCODE_BOX = [
-  '   ┃  Use a subagent / task tool to research the printing press.',
-  '   ┃',
-  '',
-  "      I've launched a subagent to research the history of the printing press.",
-  '',
-  '   ┃',
-  '   ┃  Build · Hy4 flash Free OpenCode Go · high',
-  '   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
-  '   …/workspace/opencode-2:master  12.0K (1%)  ctrl+p commands',
-].join('\n');
-
-// An OpenCode usage-limit notice box at a deeper indent above a three-row empty composer.
-const OPENCODE_NOTICE_BOX = [
-  '    ┃',
-  '    ┃ OpenCode Go 5 hour usage limit reached',
-  '    ┃',
-  '',
-  '     Build · Gemini 4 Argon · 11m 52s',
-  '',
-  '  ┃',
-  '  ┃',
-  '  ┃',
-  '  ┃  Build · Gemini 4 Argon OpenCode Go · high',
-  '  ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
-  '  …/janis…/.janissary/workspace/opencode-2:master  349.8K (33%)',
-].join('\n');
-
-// A fresh OpenCode 2.4.1 session: the logo, then an empty composer whose input row shows a
-// suggestion placeholder above the agent and model row.
-const OPENCODE_FRESH_BOX = [
-  '                 █▀▀█ █▀▀█ █▀▀█ █▀▀▄',
-  '',
-  '   ┃',
-  '   ┃  Ask anything… "Fix a TODO in the codebase"',
-  '   ┃',
-  '   ┃  Build · Hy4 flash Free OpenCode',
-  '   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
-  '                              tab agents  ctrl+p commands',
-].join('\n');
-
-function capture(text: string, capturedAt: number, settled = false): ScreenCapture {
-  return settled ? { text, capturedAt, settled: true } : { text, capturedAt };
+function capture(text: string, capturedAt: number): ScreenCapture {
+  return { text, capturedAt };
 }
 
 function runningRecord(prompts: string[] = []): RunRecord {
@@ -91,7 +47,7 @@ function runningRecord(prompts: string[] = []): RunRecord {
   return record;
 }
 
-type TerminalState = { ptyId: string; harnessName: string; busy: boolean; needsInput: boolean; capture: ScreenCapture | undefined };
+type TerminalState = { ptyId: string; harnessName: string; busy: boolean; needsInput: boolean };
 
 type Drain = {
   record: RunRecord;
@@ -99,27 +55,21 @@ type Drain = {
   terminal: () => TerminalState | undefined;
   setTerminal: (value: TerminalState | undefined) => void;
   delivery: Delivery;
-  advance: (ms: number) => void;
 };
 
-// A real Delivery over a fake terminal: the gate reads the same mutable state a harness tab would
-// expose, the clock advances on demand so a capture's timestamp can be placed on either side of a
-// write, and the shared writer records what would reach the PTY.
 function drain(prompts: string[]): Drain {
   const record = runningRecord(prompts);
   const input = vi.fn();
-  let now = 1000;
   let terminal: TerminalState | undefined = {
-    ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false,
   };
-  const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => now });
+  const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal });
   return {
     record,
     input,
     terminal: () => terminal,
     setTerminal: (value) => { terminal = value; },
     delivery,
-    advance: (ms) => { now += ms; },
   };
 }
 
@@ -156,55 +106,6 @@ describe('first prompt', () => {
   });
 });
 
-describe('composer emptiness', () => {
-  it('reads the last composer line of each harness shape', () => {
-    expect(composerEmpty(capture('output\n❯ ', 1), 'claude')).toBe(true);
-    expect(composerEmpty(capture('output\n❯ half typed', 1), 'claude')).toBe(false);
-    expect(composerEmpty(capture('╭─╮\n│ >      │\n╰─╯\n  ⏎ send', 1), 'codex')).toBe(true);
-    expect(composerEmpty(capture('│ > hello │', 1), 'codex')).toBe(false);
-    expect(composerEmpty(capture('▌ > ', 1), 'codex')).toBe(true);
-  });
-
-  it('is never empty without a capture or a composer line', () => {
-    expect(composerEmpty(undefined, 'claude')).toBe(false);
-    expect(composerEmpty(capture('plain output only', 1), 'claude')).toBe(false);
-    expect(composerEmpty(capture('plain output only', 1), 'opencode')).toBe(false);
-  });
-
-  it('reads an empty OpenCode bordered composer as empty', () => {
-    expect(composerEmpty(capture(OPENCODE_BOX, 1), 'opencode')).toBe(true);
-    expect(composerEmpty(capture(OPENCODE_NOTICE_BOX, 1), 'opencode')).toBe(true);
-  });
-
-  it('reads an OpenCode composer holding text as not empty', () => {
-    const typed = OPENCODE_BOX.replace('   ┃\n   ┃  Build', '   ┃  hello\n   ┃  Build');
-    expect(composerEmpty(capture(typed, 1), 'opencode')).toBe(false);
-  });
-
-  it('reads a fresh OpenCode composer showing only its suggestion placeholder as empty', () => {
-    expect(composerEmpty(capture(OPENCODE_FRESH_BOX, 1), 'opencode')).toBe(true);
-  });
-
-  it('reads text typed beside or instead of the placeholder as not empty', () => {
-    const typed = OPENCODE_FRESH_BOX.replace('Ask anything… "Fix a TODO in the codebase"', 'Ask anything about this');
-    const extra = OPENCODE_FRESH_BOX.replace('   ┃\n   ┃  Build', '   ┃  hello\n   ┃  Build');
-    expect(composerEmpty(capture(typed, 1), 'opencode')).toBe(false);
-    expect(composerEmpty(capture(extra, 1), 'opencode')).toBe(false);
-  });
-
-  it('reads an OpenCode rule without its agent row or input rows as not empty', () => {
-    const noAgentRow = ['   ┃', '', '   ╹▀▀▀▀▀▀▀▀'].join('\n');
-    const noInputRows = ['', '   ┃  Build · Hy4 flash Free OpenCode Go · high', '   ╹▀▀▀▀▀▀▀▀'].join('\n');
-    expect(composerEmpty(capture(noAgentRow, 1), 'opencode')).toBe(false);
-    expect(composerEmpty(capture(noInputRows, 1), 'opencode')).toBe(false);
-  });
-
-  it('falls back to the marker for an older OpenCode frame and keeps other harnesses on the marker', () => {
-    expect(composerEmpty(capture(' > \n\n tab agents  ctrl+p commands', 1), 'opencode')).toBe(true);
-    expect(composerEmpty(capture(OPENCODE_BOX, 1), 'claude')).toBe(false);
-  });
-});
-
 describe('delivery loop', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -224,79 +125,54 @@ describe('delivery loop', () => {
     expect(input).toHaveBeenLastCalledWith('pty-1', '\r');
   });
 
-  it('writes the first prompt into an OpenCode terminal showing its empty bordered composer', async () => {
-    const { record, input, setTerminal, delivery } = drain(['task']);
-    setTerminal({
-      ptyId: 'pty-1', harnessName: 'opencode', busy: false, needsInput: false, capture: capture(OPENCODE_BOX, 1000),
-    });
+  it('submits each queued prompt in order without a terminal capture', async () => {
+    const { input, delivery } = drain(['task', 'second']);
     delivery.start();
     await tick();
-    expect(record.delivery?.gate?.composerEmpty).toBe(true);
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(written(input)).toEqual(['task']);
+    await tick();
+    expect(written(input)).toEqual(['task', '\r', 'second']);
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['task', '\r', 'second', '\r']);
   });
 
-  it('keeps a write in flight when a settled empty capture predates its submit', async () => {
-    const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
-    delivery.start();
-    await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
-
-    advance(10);
-    terminal()!.capture = capture('❯ ', 1010, true);
-    await tick();
-    expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
-    expect(record.delivery?.inFlight).toBe(true);
-    expect(record.delivery?.prompts).toEqual(['second']);
-  });
-
-  it('writes the next prompt only after a settled empty capture taken after the submit', async () => {
-    const { input, terminal, delivery, advance } = drain(['task', 'second']);
-    delivery.start();
-    await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
-
-    advance(50);
-    terminal()!.capture = capture('❯ ', 1050, true);
-    await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'second');
-  });
-
-  it('does not mark a queued prompt landed before the boundary writes it', async () => {
+  it('keeps a prompt in flight while the boundary holds its paste and until Enter', async () => {
     const record = runningRecord(['task']);
     const input = vi.fn();
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
-    let now = 1000;
     const terminal: TerminalState = {
-      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false,
     };
-    const delivery = new Delivery(record, { pty: { input, boundary }, terminal: () => terminal, now: () => now });
+    const delivery = new Delivery(record, { pty: { input, boundary }, terminal: () => terminal });
     delivery.start();
 
     // Another automated write takes the boundary just before the next delivery tick.
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS - 10);
     typeIntoHarness({ input, boundary }, 'pty-1', 'claude', 'holder');
 
-    now = 1100;
-    terminal.capture = capture('❯ ', 1100, true);
     await vi.advanceTimersByTimeAsync(10);
 
     expect(input).toHaveBeenCalledWith('pty-1', 'holder');
     expect(record.delivery?.inFlight).toBe(true);
-    expect(record.delivery?.writtenAt).toBeUndefined();
+    expect(written(input)).toEqual(['holder']);
 
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    expect(record.delivery?.writtenAt).toBe(1100);
+    expect(written(input)).toEqual(['holder', '\r', 'task']);
+    expect(record.delivery?.inFlight).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(written(input)).toEqual(['holder', '\r', 'task', '\r']);
+    expect(record.delivery?.inFlight).toBe(false);
   });
 
   it('writes the next prompt after a queued delivery write is dropped by a PTY replacement', async () => {
     const record = runningRecord(['task', 'second']);
     const input = vi.fn();
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
-    let now = 1000;
     const terminal: TerminalState = {
-      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false,
     };
-    const delivery = new Delivery(record, { pty: { input, boundary }, terminal: () => terminal, now: () => now });
+    const delivery = new Delivery(record, { pty: { input, boundary }, terminal: () => terminal });
     const writes = (): unknown[] => input.mock.calls.map((call) => call[1]);
     delivery.start();
 
@@ -314,8 +190,6 @@ describe('delivery loop', () => {
     expect(record.delivery?.inFlight).toBe(false);
     expect(record.delivery?.prompts).toEqual(['second']);
 
-    now = 1200;
-    terminal.capture = capture('❯ ', 1200, true);
     await tick();
     expect(writes()).toEqual(['holder', 'second', '\r']);
   });
@@ -326,9 +200,9 @@ describe('delivery loop', () => {
       if (data === 'task' || data === '\r') throw new Error('write failed');
     });
     const terminal: TerminalState = {
-      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false,
     };
-    const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
+    const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal });
     delivery.start();
 
     await tick();
@@ -347,24 +221,6 @@ describe('delivery loop', () => {
     expect(input).toHaveBeenCalledWith('pty-1', 'third');
   });
 
-  it('keeps a write in flight when an empty capture taken after the submit is not settled', async () => {
-    const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
-    delivery.start();
-    await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'task');
-
-    advance(50);
-    terminal()!.capture = capture('❯ ', 1050);
-    await tick();
-    expect(record.delivery?.inFlight).toBe(true);
-    expect(record.delivery?.prompts).toEqual(['second']);
-    expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
-
-    terminal()!.capture = capture('❯ ', 1050, true);
-    await tick();
-    expect(input).toHaveBeenCalledWith('pty-1', 'second');
-  });
-
   it('queues follow-ups sent during provisioning behind the first prompt and delivers them in order', async () => {
     const { record, input, terminal, delivery } = drain(['task']);
     enqueuePrompt(record, 'second');
@@ -378,7 +234,6 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
 
-    terminal()!.capture = capture('❯ ', 2000, true);
     terminal()!.busy = true;
     await tick();
     expect(input).not.toHaveBeenCalledWith('pty-1', 'second');
@@ -387,17 +242,8 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'second');
 
-    terminal()!.capture = capture('❯ ', 3000, true);
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'third');
-  });
-
-  it('writes nothing while the composer is occupied', async () => {
-    const { input, terminal, delivery } = drain(['task']);
-    terminal()!.capture = capture('❯ human text', 1000);
-    delivery.start();
-    await tick(3);
-    expect(input).not.toHaveBeenCalled();
   });
 
   it('writes nothing while the terminal is not live', async () => {
@@ -438,9 +284,9 @@ describe('delivery loop', () => {
     transitionRun(record, { status: 'running', now: NOW });
     const input = vi.fn();
     const terminal: TerminalState = {
-      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false,
     };
-    const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
+    const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal });
 
     expect(pauseForUsageLimit(record, '2026-01-01T01:00:00.000Z', NOW)).toBe(true);
     expect(record).toMatchObject({
@@ -478,7 +324,6 @@ describe('delivery loop', () => {
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
 
-    terminal()!.capture = capture('❯ ', 2000, true);
     await tick();
     enqueuePrompt(record, 'follow-up');
     terminal()!.needsInput = true;
@@ -492,13 +337,11 @@ describe('delivery loop', () => {
   });
 
   it('keeps a ready child running after its prompt until a terminal outcome', async () => {
-    const { record, input, terminal, delivery } = drain(['task']);
+    const { record, input, delivery } = drain(['task']);
     delivery.start();
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
 
-    terminal()!.capture = capture('❯ ', 2000, true);
-    terminal()!.busy = false;
     await tick();
     expect(record.status).toBe('running');
 
@@ -576,10 +419,10 @@ describe('run continuation', () => {
     expect(scheduled).toEqual([]);
   });
 
-  it('schedules exactly one fallback for a stopped Claude limit with a reset and an empty composer', () => {
+  it('schedules exactly one fallback for a stopped Claude limit with a reset and pre-existing input text', () => {
     const { record, machine, scheduled } = continuation();
-    machine.observe(capture(STOP, 1));
-    machine.observe(capture(STOP, 2));
+    machine.observe(capture(STOP_OCCUPIED, 1));
+    machine.observe(capture(STOP_OCCUPIED, 2));
     expect(scheduled).toEqual([RESUME_AT]);
     expect(record.continuation).toEqual({ kind: 'scheduled', resumeAt: RESUME_AT_ISO });
     expect(record.status).toBe('waiting_for_usage_limit');
@@ -619,13 +462,11 @@ describe('run continuation', () => {
     expect(scheduled).toHaveLength(2);
   });
 
-  it('stays blocked and schedules nothing without a trusted reset or a safe resume action', () => {
-    for (const text of [STOP_NO_RESET, STOP_OCCUPIED]) {
-      const { record, machine, scheduled } = continuation();
-      machine.observe(capture(text, 1));
-      expect(record.status).toBe('waiting_for_usage_limit');
-      expect(scheduled).toEqual([]);
-    }
+  it('stays blocked and schedules nothing without a trusted reset', () => {
+    const { record, machine, scheduled } = continuation();
+    machine.observe(capture(STOP_NO_RESET, 1));
+    expect(record.status).toBe('waiting_for_usage_limit');
+    expect(scheduled).toEqual([]);
   });
 
   it('keeps the run running for output that mentions a limit and a reset', () => {
@@ -771,7 +612,7 @@ function localLaunch(options: {
     tab: { byLabel: () => tab, isBusy: () => false, findIndex: () => 0, closeTab: vi.fn(), cwdOf: () => '/workspace' },
     questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
-      latestScreenText: () => capture(harness === 'opencode' ? OPENCODE_BOX : '❯ ', 1000),
+      latestScreenText: () => capture('❯ pre-existing text', 1000),
       openDelegated: (_launch: unknown, _invocation: unknown, report: { report: (event: unknown) => void }) => {
         background = report;
         report.report({ type: 'tab', label: 'child' });
@@ -902,7 +743,7 @@ describe('OpenCode selection ordering', () => {
     vi.useRealTimers();
   });
 
-  it('writes the first OpenCode prompt only after the session selection resolves', async () => {
+  it('writes the first OpenCode prompt with pre-existing input text after the session selection resolves', async () => {
     const deferred = deferredSession();
     const { service, record, input } = localLaunch({
       harness: 'opencode', openCodeSession: () => deferred.session,
@@ -943,25 +784,20 @@ type EventDrain = {
   input: ReturnType<typeof vi.fn>;
   caller: TerminalState;
   delivery: EventDelivery;
-  advance: (ms: number) => void;
 };
 
-// A real EventDelivery over a fake caller terminal: the composer, busy state, and capture are
-// mutable and the clock advances on demand, so a capture can be placed after the write it proves.
 function eventDrain(options: { gone?: () => boolean } = {}): EventDrain {
   const record = runningRecord();
   const input = vi.fn();
-  let now = 1000;
   const caller: TerminalState = {
-    ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false,
   };
   const delivery = new EventDelivery(record, {
     pty: { input },
     terminal: () => caller,
-    now: () => now,
     ...(options.gone !== undefined && { gone: options.gone }),
   });
-  return { record, input, caller, delivery, advance: (ms) => { now += ms; } };
+  return { record, input, caller, delivery };
 }
 
 // Only the prompt writes, without the delayed Enter each one also sends.
@@ -973,7 +809,7 @@ function writtenPrompts(input: ReturnType<typeof vi.fn>): string[] {
 // opens, so the local event adapter resolves a live terminal for the caller.
 function callerManagers(
   input: ReturnType<typeof vi.fn>,
-  captureOf: () => ScreenCapture | undefined,
+  captureOf: () => ScreenCapture | undefined = () => {},
 ): Managers {
   const callerTab = {
     label: 'caller',
@@ -1016,20 +852,17 @@ describe('caller events', () => {
   });
 
   it('delivers started, blocked, resumed, and terminal events in that order', async () => {
-    const { record, input, caller, delivery, advance } = eventDrain();
+    const { record, input, delivery } = eventDrain();
     delivery.start();
 
     await tick();
-    advance(100);
-    caller.capture = capture('❯ ', 1100, true);
+
     transitionRun(record, { status: 'waiting_for_input', now: NOW });
     await tick();
-    advance(100);
-    caller.capture = capture('❯ ', 1200, true);
+
     transitionRun(record, { status: 'running', now: NOW });
     await tick();
-    advance(100);
-    caller.capture = capture('❯ ', 1300, true);
+
     settleRun(record, { status: 'cancelled', now: NOW });
     await tick();
 
@@ -1068,14 +901,12 @@ describe('caller events', () => {
   });
 
   it('appends a progress update after the progress entry itself is delivered', async () => {
-    const { record, caller, delivery, advance } = eventDrain();
+    const { record, delivery } = eventDrain();
     delivery.start();
     await tick();
     setRunProgress(record, 'first update', NOW);
     expect(record.events.progressIndex).toBe(0);
 
-    advance(100);
-    caller.capture = capture('❯ ', 1100, true);
     await tick();
     expect(record.events.progressIndex).toBeUndefined();
 
@@ -1088,11 +919,10 @@ describe('caller events', () => {
   });
 
   it('keeps one progress entry while the caller terminal is blocked', async () => {
-    const { record, input, caller, delivery, advance } = eventDrain();
+    const { record, input, caller, delivery } = eventDrain();
     delivery.start();
     await tick();
-    advance(100);
-    caller.capture = capture('❯ ', 1100, true);
+
     await tick();
 
     caller.busy = true;
@@ -1106,7 +936,7 @@ describe('caller events', () => {
     expect(progress[0]!.prompt).not.toContain('first update');
 
     caller.busy = false;
-    caller.capture = capture('❯ ', 2000, true);
+
     await tick();
     const written = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"progress"'));
     expect(written).toHaveLength(1);
@@ -1114,7 +944,7 @@ describe('caller events', () => {
   });
 
   it('delivers the terminal event once with the answer and run link', async () => {
-    const { record, input, caller, delivery, advance } = eventDrain();
+    const { record, input, delivery } = eventDrain();
     delivery.start();
     settleRun(record, {
       status: 'completed',
@@ -1125,8 +955,7 @@ describe('caller events', () => {
     expect(settleRun(record, { status: 'failed', now: NOW })).toBe(false);
 
     await tick();
-    advance(100);
-    caller.capture = capture('❯ ', 1100, true);
+
     await tick();
 
     const terminals = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"terminal"'));
@@ -1149,35 +978,21 @@ describe('caller events', () => {
     registry.closeChildTab('run-1');
 
     const input = vi.fn();
-    let now = 1000;
-    const callerTerminal: TerminalState = {
-      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      const callerTerminal: TerminalState = {
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false,
     };
     const delivery = new EventDelivery(record, {
-      pty: { input }, terminal: () => callerTerminal, now: () => now,
+      pty: { input }, terminal: () => callerTerminal,
     });
     delivery.start();
     await tick();
-    now = 1100;
-    callerTerminal.capture = capture('❯ ', 1100, true);
+
     await tick();
 
     const terminal = writtenPrompts(input).find((prompt) => prompt.includes('"event":"terminal"'));
     expect(terminal).toContain('"runId":"run-1"');
     expect(terminal).toContain('"answer":"done"');
     expect(terminal).toContain('harness://runs/run-1');
-  });
-
-  it('holds every event while the caller composer is occupied', async () => {
-    const { input, caller, delivery } = eventDrain();
-    caller.capture = capture('❯ half typed', 1000);
-    delivery.start();
-    await tick(3);
-    expect(input).not.toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"started"'));
-
-    caller.capture = capture('❯ ', 2000, true);
-    await tick();
-    expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":"started"'));
   });
 
   it('stops the drain and drops queued events when the caller terminal is gone for good', async () => {
@@ -1194,10 +1009,9 @@ describe('caller events', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('starts the caller drain with the local launch and reports the terminal event', async () => {
+  it('delivers local launch events despite unchanged input text', async () => {
     const input = vi.fn();
-    const callerCapture = capture('❯ ', Date.now() + 60_000, true);
-    const managers = callerManagers(input, () => callerCapture);
+    const managers = callerManagers(input, () => capture('❯ pre-existing text', 1000));
     const service = new RunService({
       newRunId: () => 'run-1',
       capabilities: CAPABILITIES,
@@ -1224,7 +1038,7 @@ describe('caller events', () => {
     transitionRun(record, { status: 'running', now: NOW });
     const input = vi.fn();
     const callerTerminal: TerminalState = {
-      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false,
     };
     const delivery = new EventDelivery(record, { pty: { input }, terminal: () => callerTerminal });
     delivery.start();
@@ -1240,7 +1054,7 @@ describe('caller events', () => {
 
 describe('caller terminal permanence', () => {
   it('treats only a terminal that can never come back as gone', () => {
-    const managers = callerManagers(vi.fn(), () => capture('❯ ', 1000));
+    const managers = callerManagers(vi.fn());
     const tab = managers.tab.byLabel('caller')!;
     expect(callerTerminalGone(caller, managers)).toBe(false);
 
@@ -1289,7 +1103,7 @@ describe('caller writes', () => {
 
   function callerTerminalState(): TerminalState {
     return {
-      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false,
     };
   }
 
@@ -1305,19 +1119,18 @@ describe('caller writes', () => {
   it('writes two runs of one caller as two distinct paste-and-Enter writes', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();
-    let now = 1000;
-    const terminal = callerTerminalState();
+      const terminal = callerTerminalState();
     const first = new EventDelivery(callerRun('run-a'), {
-      pty: { input }, terminal: () => terminal, now: () => now, writes,
+      pty: { input }, terminal: () => terminal, writes,
     });
     const second = new EventDelivery(callerRun('run-b'), {
-      pty: { input }, terminal: () => terminal, now: () => now, writes,
+      pty: { input }, terminal: () => terminal, writes,
     });
     first.start();
     second.start();
     await tick();
 
-    // One paste only: the second run sees the same pre-write empty composer but must wait.
+    // Only the first paste reaches the PTY before Enter.
     expect(writtenPrompts(input)).toHaveLength(1);
     expect(writtenPrompts(input)[0]).toContain('"runId":"run-a"');
     await vi.advanceTimersByTimeAsync(50);
@@ -1326,8 +1139,6 @@ describe('caller writes', () => {
       '\r',
     ]);
 
-    now += 100;
-    terminal.capture = capture('❯ ', 1100, true);
     await tick();
     expect(writtenPrompts(input)).toHaveLength(2);
     expect(writtenPrompts(input)[1]).toContain('"runId":"run-b"');
@@ -1336,29 +1147,25 @@ describe('caller writes', () => {
   it("keeps a progress entry replaceable behind a second run's write in flight", async () => {
     const writes = new CallerWrites();
     const input = vi.fn();
-    let now = 1000;
-    const terminal = callerTerminalState();
+      const terminal = callerTerminalState();
     const record = callerRun('run-progress');
     const delivery = new EventDelivery(record, {
-      pty: { input }, terminal: () => terminal, now: () => now, writes,
+      pty: { input }, terminal: () => terminal, writes,
     });
     delivery.start();
     await tick();
-    now += 100;
-    terminal.capture = capture('❯ ', 1100, true);
+
     await tick();
     expect(record.events.entries).toEqual([]);
 
     const busy = new EventDelivery(callerRun('run-busy'), {
-      pty: { input }, terminal: () => terminal, now: () => now, writes,
+      pty: { input }, terminal: () => terminal, writes,
     });
     busy.start();
+    setRunProgress(record, 'first update', NOW);
     await tick();
     expect(writtenPrompts(input)).toHaveLength(2);
 
-    terminal.capture = capture('❯ ', 1100);
-    setRunProgress(record, 'first update', NOW);
-    await tick();
     setRunProgress(record, 'second update', NOW);
 
     const progress = record.events.entries.filter((entry) => entry.event === 'progress');
@@ -1366,7 +1173,6 @@ describe('caller writes', () => {
     expect(progress[0]!.prompt).toContain('second update');
     expect(progress[0]!.prompt).not.toContain('first update');
 
-    terminal.capture = capture('❯ ', 2000, true);
     await tick(3);
     const written = writtenPrompts(input).filter((prompt) => prompt.includes('"event":"progress"'));
     expect(written).toHaveLength(1);
@@ -1376,16 +1182,14 @@ describe('caller writes', () => {
   it('keeps one progress entry while the caller write queue is paused', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();
-    let now = 1000;
-    const terminal = callerTerminalState();
+      const terminal = callerTerminalState();
     const record = callerRun('run-progress');
     const delivery = new EventDelivery(record, {
-      pty: { input }, terminal: () => terminal, now: () => now, writes,
+      pty: { input }, terminal: () => terminal, writes,
     });
     delivery.start();
     await tick();
-    now += 100;
-    terminal.capture = capture('❯ ', 1100, true);
+
     await tick();
     expect(record.events.entries).toEqual([]);
 
@@ -1410,17 +1214,16 @@ describe('caller writes', () => {
   it('never shares a write between a caller question and an event', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();
-    let now = 1000;
-    const terminal = callerTerminalState();
+      const terminal = callerTerminalState();
     const { service, record } = startedService(writes);
     const events = new EventDelivery(record, {
-      pty: { input }, terminal: () => terminal, now: () => now, writes,
+      pty: { input }, terminal: () => terminal, writes,
     });
     events.start();
     await tick();
     expect(writtenPrompts(input)).toHaveLength(1);
 
-    const managers = callerManagers(input, () => terminal.capture);
+    const managers = callerManagers(input);
     const controller = new AbortController();
     const asked = askCaller(
       managers,
@@ -1430,12 +1233,11 @@ describe('caller writes', () => {
       controller.signal,
     );
     await flush();
-    // The question waits behind the event write even though the composer still looks empty.
+    // The question waits for the event’s Enter.
     expect(writtenPrompts(input)).toHaveLength(1);
 
     await vi.advanceTimersByTimeAsync(50);
-    now += 100;
-    terminal.capture = capture('❯ ', 1100, true);
+
     await tick();
     const texts = input.mock.calls.map((call) => call[1] as string);
     expect(texts.indexOf('\r')).toBeLessThan(texts.findIndex((text) => text.includes('Delegated question')));
@@ -1447,13 +1249,12 @@ describe('caller writes', () => {
     service.dispose();
   });
 
-  it('holds a caller question while the caller composer is occupied', async () => {
+  it('delivers a caller question despite pre-existing input text', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();
-    const terminal = callerTerminalState();
-    terminal.capture = capture('❯ half typed', 1000);
+
     const { service } = startedService(writes);
-    const managers = callerManagers(input, () => terminal.capture);
+    const managers = callerManagers(input, () => capture('❯ pre-existing text', 1000));
     const controller = new AbortController();
     const asked = askCaller(
       managers,
@@ -1463,12 +1264,8 @@ describe('caller writes', () => {
       controller.signal,
     );
     await flush();
-    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS * 2);
-    expect(input).not.toHaveBeenCalled();
-
-    terminal.capture = capture('❯ ', 3000, true);
-    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
-    expect(input).toHaveBeenCalledWith('caller-pty', expect.stringContaining('Delegated question'));
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(written(input)).toEqual([expect.stringContaining('Delegated question'), '\r']);
 
     controller.abort();
     await expect(asked).resolves.toEqual({ answer: QUESTION_CANCELLED });
@@ -1479,14 +1276,16 @@ describe('caller writes', () => {
     const writes = new CallerWrites();
     const input = vi.fn();
     const terminal = callerTerminalState();
-    terminal.capture = capture('❯ half typed', 1000);
+    terminal.busy = true;
+
     const enqueue = (who: { label: string; incarnation: string }): void => {
       writes.for(who, { pty: { input }, terminal: () => terminal }).enqueue('prompt');
     };
 
     enqueue(caller);
     writes.discard(caller);
-    terminal.capture = capture('❯ ', 2000, true);
+
+    terminal.busy = false;
     await tick(2);
     expect(input).not.toHaveBeenCalled();
 
@@ -1498,10 +1297,9 @@ describe('caller writes', () => {
   it('starts the next prompt after a waiting caller write is dropped by a PTY replacement', async () => {
     const writes = new CallerWrites();
     const input = vi.fn();
-    let now = 1000;
-    const terminal = callerTerminalState();
+      const terminal = callerTerminalState();
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
-    const queue = writes.for(caller, { pty: { input, boundary }, terminal: () => terminal, now: () => now });
+    const queue = writes.for(caller, { pty: { input, boundary }, terminal: () => terminal });
 
     typeIntoHarness({ input, boundary }, 'caller-pty', 'claude', 'holder');
     queue.enqueue('first');
@@ -1511,8 +1309,7 @@ describe('caller writes', () => {
 
     boundary.invalidate('caller-pty');
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
-    now += 100;
-    terminal.capture = capture('❯ ', 1100, true);
+
     await tick();
 
     expect(input.mock.calls.map((call) => call[1])).toEqual(['holder', 'second', '\r']);
@@ -1523,16 +1320,21 @@ describe('caller writes', () => {
     const input = vi.fn();
     let gone = false;
     const terminal = callerTerminalState();
-    writes.for(caller, {
+    const queue = writes.for(caller, {
       pty: { input }, terminal: () => terminal, gone: () => gone,
-    }).enqueue('prompt');
+    });
+    queue.enqueue('prompt');
+    terminal.busy = true;
+    queue.enqueue('queued');
     await tick();
-    expect(input).toHaveBeenCalledWith('caller-pty', 'prompt');
+    expect(written(input)).toEqual(['prompt', '\r']);
     expect(vi.getTimerCount()).toBeGreaterThan(0);
 
     gone = true;
+    terminal.busy = false;
     await tick();
     expect(vi.getTimerCount()).toBe(0);
+    expect(written(input)).toEqual(['prompt', '\r']);
   });
 
   it('drops a failed caller write and starts the next prompt', async () => {
@@ -1541,7 +1343,7 @@ describe('caller writes', () => {
       if (data === 'first' || data === '\r') throw new Error('write failed');
     });
     const terminal = callerTerminalState();
-    const queue = writes.for(caller, { pty: { input }, terminal: () => terminal, now: () => 1000 });
+    const queue = writes.for(caller, { pty: { input }, terminal: () => terminal });
     queue.enqueue('first');
     queue.enqueue('second');
     expect(input).toHaveBeenCalledWith('caller-pty', 'first');
