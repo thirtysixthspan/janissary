@@ -3,6 +3,7 @@ import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
 import { RunLink } from '../harness/delegation/run-link.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusals.js';
+import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { RunService } from '../harness/delegation/run-service.js';
 import { createHarnessExecutor } from '../harness/delegation/tool.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
@@ -24,6 +25,9 @@ export type RemoteDelegationOptions = Readonly<{
   // The far host's project directory, whose `.janissary/known-models.json` override applies here.
   // Defaults like `ModelCatalogManager` does when no directory is supplied.
   projectDir?: string;
+  // The OpenCode API runner the far-side private-session selection reaches. Tests inject a fake;
+  // production uses the child's installed CLI.
+  openCodeApi?: OpenCodeApiRunner;
   now?: () => string;
   newRunId?: () => string;
 }>;

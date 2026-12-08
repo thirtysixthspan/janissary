@@ -1,4 +1,3 @@
-import type { Managers } from '../../managers.js';
 import { invalidLaunch, type LaunchRefusal } from './admission.js';
 import { runOpenCodeApi, type OpenCodeApiRunner } from './opencode-api.js';
 
@@ -65,19 +64,27 @@ export type OpenCodeSessionWait = Readonly<{
   intervalMs?: number;
 }>;
 
-// The adapter for one delegated child. It resolves the terminal attached to the child's tab first,
-// then the tab's working directory, and only then waits for the private session: a tab with no
-// running terminal has no session to select into.
+// What session discovery needs from the child's host: the live terminal that hosts its private
+// session and the directory its harness runs in. The local launch reads both from the child's tab
+// and PTY; the far host reads them from its process table and the run clone.
+export type OpenCodeSessionHost = Readonly<{
+  terminalIdFor: (label: string) => string | undefined;
+  cwdOf: (label: string) => string | undefined;
+}>;
+
+// The adapter for one delegated child. It resolves the child's live terminal first, then its
+// working directory, and only then waits for the private session: a child with no running
+// terminal has no session to select into.
 export async function openCodeSessionFor(
-  managers: Pick<Managers, 'pty' | 'tab'>,
+  host: OpenCodeSessionHost,
   label: string,
   run: OpenCodeApiRunner = runOpenCodeApi,
   wait: OpenCodeSessionWait = {},
 ): Promise<OpenCodeSession | undefined> {
-  if (managers.pty.terminalIdFor(label) === undefined) return undefined;
-  const cwd = managers.tab.cwdOf(label);
+  if (host.terminalIdFor(label) === undefined) return undefined;
+  const cwd = host.cwdOf(label);
   if (cwd === undefined) return undefined;
-  const sessionId = await discoverSessionId(managers, label, run, cwd, wait);
+  const sessionId = await discoverSessionId(host, label, run, cwd, wait);
   if (sessionId === undefined) return undefined;
   return {
     variantsFor: (model) => variantsFor(run, cwd, model, wait.signal),
@@ -139,7 +146,7 @@ function splitModel(model: string): { providerID: string; id: string } | undefin
 // opened. The bounds match OpencodePoller.resolve: a top-level session only, created at or after
 // the run's start instant, newest first.
 async function discoverSessionId(
-  managers: Pick<Managers, 'pty'>,
+  host: OpenCodeSessionHost,
   label: string,
   run: OpenCodeApiRunner,
   cwd: string,
@@ -150,7 +157,7 @@ async function discoverSessionId(
   const since = wait.since ?? now();
   const sleep = wait.sleep ?? abortableSleep;
   for (;;) {
-    if (managers.pty.terminalIdFor(label) === undefined) return undefined;
+    if (host.terminalIdFor(label) === undefined) return undefined;
     if (wait.signal?.aborted === true || wait.settled?.() === true) return undefined;
     const sessionId = await discoverSessionIdOnce(run, cwd, since, wait.signal);
     if (sessionId !== undefined) return sessionId;

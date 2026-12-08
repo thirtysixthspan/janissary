@@ -1,9 +1,12 @@
+import { errorText } from '../error-text.js';
 import { supportsHarnessAutoApprove } from '../harness/auto-approve.js';
 import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
 import { Delivery } from '../harness/delegation/delivery.js';
 import { EventDelivery } from '../harness/delegation/events.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/local-launch.js';
+import { runOpenCodeApi, type OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
+import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSessionHost } from '../harness/delegation/opencode-session.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/run-settlement.js';
@@ -21,6 +24,9 @@ export type RemoteRunLaunchOptions = Readonly<{
   processes: RemoteProcesses;
   runClones: RunCloneLeaseOwner;
   send: (frame: ServerFrame) => void;
+  // The OpenCode API runner the private-session selection reaches. Production uses the child's
+  // installed CLI; tests inject a fake.
+  openCodeApi?: OpenCodeApiRunner;
   now?: () => string;
 }>;
 
@@ -141,6 +147,19 @@ export class RemoteRunLaunch {
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
     this.announce(record, processId, launch.harness, label);
+    this.startDeliveryAfterSelection(record, processId, launch);
+  }
+
+  // Delivery starts only after the OpenCode private session has applied and measured the
+  // requested model, so the first prompt can never reach the child before its model does.
+  private startDeliveryAfterSelection(record: RunRecord, processId: string, launch: NormalizedLaunch): void {
+    void this.selectSession(record, launch)
+      .then(() => { this.deliver(record); })
+      .catch((error: unknown) => { this.failSelection(record, processId, errorText(error)); });
+  }
+
+  private deliver(record: RunRecord): void {
+    if (record.terminalStatus !== undefined) return;
     new Delivery(record, {
       pty: remotePty(this.options.processes),
       terminal: () => {
@@ -148,6 +167,44 @@ export class RemoteRunLaunch {
         return id === undefined ? undefined : remoteTerminal(this.options.processes, id);
       },
     }).start();
+  }
+
+  // The far host's facts for session discovery: the child's process is live exactly while the
+  // process table holds it, and its harness runs in the run clone directory.
+  private sessionHost(record: RunRecord): OpenCodeSessionHost {
+    const processId = record.runId;
+    return {
+      terminalIdFor: () => (this.options.processes.states().some((process) => process.id === processId) ? processId : undefined),
+      cwdOf: () => this.directories.get(record.runId),
+    };
+  }
+
+  // OpenCode has no effort flag, so its model variant is applied to the private session the
+  // child's own standalone server owns, before any first prompt, exactly as the local launch
+  // does. A result that arrives after the run settled changes nothing.
+  private async selectSession(record: RunRecord, launch: NormalizedLaunch): Promise<void> {
+    const model = launch.model;
+    if (launch.harness !== 'opencode' || model === undefined) return;
+    const processId = record.runId;
+    const session = await openCodeSessionFor(this.sessionHost(record), `${launch.harness}-${record.runId}`, this.options.openCodeApi ?? runOpenCodeApi, {
+      signal: record.abortController.signal,
+      settled: () => record.terminalStatus !== undefined,
+      since: Date.parse(record.updatedAt),
+    });
+    if (record.terminalStatus !== undefined) return;
+    if (session === undefined) {
+      this.failSelection(record, processId, 'The OpenCode session for the child is unavailable.');
+      return;
+    }
+    const outcome = await selectOpenCodeSession(session, model, launch.effort);
+    if (record.terminalStatus !== undefined) return;
+    if ('refusal' in outcome) this.failSelection(record, processId, outcome.refusal.reason ?? outcome.refusal.message);
+  }
+
+  // The same latch as the local launch: settle first, and stop the child only when this report won.
+  private failSelection(record: RunRecord, processId: string, reason: string): void {
+    if (!settleRun(record, { status: 'failed', reason, now: this.now() })) return;
+    this.options.processes.kill(processId);
   }
 
   private announce(record: RunRecord, processId: string, harness: string, title: string): void {

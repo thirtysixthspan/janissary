@@ -6,6 +6,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { allocateBrowserPorts, reserveReachablePort } from '../browser/e2e-ports.js';
 import { messageBus } from '../bus.js';
+import type { OpenCodeApiResult, OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { initMemoryDirectory } from '../memory/directory.js';
 import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
@@ -1188,7 +1189,7 @@ describe('delegation on the far host', () => {
     roots.length = 0;
   });
 
-  function fixture(catalog?: ModelCatalog): {
+  function fixture(catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner): {
     processes: RemoteProcesses;
     clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
     delegation: RemoteDelegation;
@@ -1217,6 +1218,7 @@ describe('delegation on the far host', () => {
       processes, runClones: clones, send, projectDir: root,
       newRunId: () => `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
+      ...(openCodeApi !== undefined && { openCodeApi }),
     });
     processes.attachDelegation(delegation);
     return { processes, clones, delegation, root };
@@ -1853,6 +1855,114 @@ describe('delegation on the far host', () => {
 
     expect(send).toHaveBeenCalledWith(expect.objectContaining({ type: 'resume-event', id: 'r2' }));
     expect(written()('resume the task you were working on.')).toBe(false);
+    f.processes.killAll();
+  });
+
+  // The far host selects an OpenCode child's model through the same private session the local
+  // launch uses, so these tests inject the API runner and keep the caller's PTY apart from the
+  // child's.
+  const OPEN_CODE_MODEL = 'opencode-go/deepseek-v4-pro';
+  const SESSION_CREATED = Date.parse('2026-12-07T00:00:00.000Z') + 1;
+
+  function separatePtys(): { childWrite: ReturnType<typeof vi.fn>; childKill: ReturnType<typeof vi.fn> } {
+    const caller = { id: 'pty-caller', program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
+    const child = { id: 'pty-child', program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
+    vi.mocked(spawnPty).mockReturnValueOnce(caller).mockReturnValueOnce(child);
+    return { childWrite: child.write, childKill: child.kill };
+  }
+
+  function sessionList(cwd: string): OpenCodeApiResult {
+    return { ok: true, data: { data: [{ id: 'ses-1', location: { directory: cwd }, time: { created: SESSION_CREATED } }] } };
+  }
+
+  function modelList(): OpenCodeApiResult {
+    return { ok: true, data: { data: [{ id: 'deepseek-v4-pro', providerID: 'opencode-go', variants: [{ id: 'high' }] }] } };
+  }
+
+  function measuredModel(id: string): OpenCodeApiResult {
+    return { ok: true, data: { data: { model: { id, providerID: 'opencode-go' } } } };
+  }
+
+  async function launchOpenCode(f: ReturnType<typeof fixture>): Promise<void> {
+    await spawnCaller(f.processes);
+    await farSideExecutor()('harness', {
+      action: 'launch', launch: { harness: 'opencode', command: 'fix it', model: OPEN_CODE_MODEL },
+    }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+  }
+
+  it('applies and measures the OpenCode child model before its first prompt', async () => {
+    const calls: string[] = [];
+    const measured = Promise.withResolvers<OpenCodeApiResult>();
+    const f = fixture(undefined, async (args, cwd) => {
+      calls.push(args[0] ?? '');
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'model.list': { return modelList(); }
+        case 'session.switchModel': { return { ok: true }; }
+        case 'session.get': { return measured.promise; }
+        default: { return { ok: true }; }
+      }
+    });
+    const { childWrite } = separatePtys();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'run-1', busy: false, unread: false }]);
+
+    await launchOpenCode(f);
+
+    expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(childWrite).not.toHaveBeenCalled();
+
+    measured.resolve(measuredModel('deepseek-v4-pro'));
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(childWrite.mock.calls.some(([text]) => typeof text === 'string' && text.includes('fix it'))).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('settles an OpenCode child failed when the measured model disagrees', async () => {
+    const f = fixture(undefined, async (args, cwd) => {
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'model.list': { return modelList(); }
+        case 'session.switchModel': { return { ok: true }; }
+        case 'session.get': { return measuredModel('glm-5.2'); }
+        default: { return { ok: true }; }
+      }
+    });
+    const { childWrite, childKill } = separatePtys();
+
+    await launchOpenCode(f);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({
+      runId: 'run-1', status: 'failed', reason: 'OpenCode did not apply the requested model and effort.',
+    });
+    expect(childKill).toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(childWrite).not.toHaveBeenCalled();
+    f.processes.killAll();
+  });
+
+  it('changes nothing when an OpenCode selection rejects after the run was cancelled', async () => {
+    const variants = Promise.withResolvers<OpenCodeApiResult>();
+    const f = fixture(undefined, async (args, cwd) => {
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'model.list': { return variants.promise; }
+        default: { return { ok: true }; }
+      }
+    });
+    const { childKill } = separatePtys();
+
+    await launchOpenCode(f);
+    await farSideExecutor()('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    variants.reject(new Error('late failure'));
+    await vi.advanceTimersByTimeAsync(0);
+
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(childKill).toHaveBeenCalledTimes(1);
     f.processes.killAll();
   });
 });

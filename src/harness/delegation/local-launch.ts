@@ -178,7 +178,10 @@ class RunLaunchOutcome {
     if (this.options.harness !== 'opencode' || model === undefined) return;
     const provider = this.options.openCodeSession;
     const session = provider === undefined
-      ? await openCodeSessionFor(this.managers, label, runOpenCodeApi, {
+      ? await openCodeSessionFor({
+        terminalIdFor: (childLabel) => this.managers.pty.terminalIdFor(childLabel),
+        cwdOf: (childLabel) => this.managers.tab.cwdOf(childLabel),
+      }, label, runOpenCodeApi, {
         signal: this.record.abortController.signal,
         settled: () => this.record.terminalStatus !== undefined,
         since: Date.parse(this.record.updatedAt),

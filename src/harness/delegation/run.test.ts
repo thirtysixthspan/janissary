@@ -24,6 +24,7 @@ import {
   openCodeSessionFor,
   selectOpenCodeSession,
   type OpenCodeSession,
+  type OpenCodeSessionHost,
   type OpenCodeSessionSnapshot,
 } from './opencode-session.js';
 import { runResourceResult } from './run-action.js';
@@ -1729,13 +1730,10 @@ describe('OpenCode session selection', () => {
       }
       return { ok: true };
     };
-    const managers = {
-      pty: { terminalIdFor: () => 'pty-opencode' },
-      tab: { cwdOf: () => '/workspace/opencode' },
-    } as unknown as Pick<Managers, 'pty' | 'tab'>;
-    const noTerminal = { ...managers, pty: { terminalIdFor: () => {} } } as unknown as Pick<Managers, 'pty' | 'tab'>;
+    const host = discoveryManagers();
+    const noTerminal = { ...host, terminalIdFor: () => {} };
     await expect(openCodeSessionFor(noTerminal, 'child', run)).resolves.toBeUndefined();
-    const session = await openCodeSessionFor(managers, 'child', run, { since: 0 });
+    const session = await openCodeSessionFor(host, 'child', run, { since: 0 });
     expect(session).toBeDefined();
     await expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
       .resolves.toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
@@ -1928,11 +1926,11 @@ describe('OpenCode session selection', () => {
   });
 });
 
-function discoveryManagers(): Pick<Managers, 'pty' | 'tab'> {
+function discoveryManagers(): OpenCodeSessionHost {
   return {
-    pty: { terminalIdFor: () => 'pty-opencode' },
-    tab: { cwdOf: () => '/workspace/opencode' },
-  } as unknown as Pick<Managers, 'pty' | 'tab'>;
+    terminalIdFor: () => 'pty-opencode',
+    cwdOf: () => '/workspace/opencode',
+  };
 }
 
 function topLevelSession(id: string, created: number): Record<string, unknown> {
