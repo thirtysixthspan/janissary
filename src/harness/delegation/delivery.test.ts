@@ -318,15 +318,17 @@ describe('delivery loop', () => {
   });
 
   it('writes nothing while an ordinary question is pending on the child tab, then delivers once cleared', async () => {
-    const { input, terminal, delivery } = drain(['task']);
+    const { record, input, terminal, delivery } = drain(['task']);
     terminal()!.needsInput = true;
     delivery.start();
     await tick(3);
     expect(input).not.toHaveBeenCalled();
+    expect(record.status).toBe('running');
 
     terminal()!.needsInput = false;
     await tick();
     expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(record.status).toBe('running');
   });
 
   it('keeps a queued follow-up queued while a question panel is open', async () => {
