@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Cascade a deadline expiry to the run's descendants through direct caller links, as the plan's cancellation design promises.
-
-Existing Issue: `RunLifecycle.expire` settles `timed_out`, aborts, cancels the workspace, and stops the child, but never calls `cascade`, while `cancelRun` and `cancelCaller` both do; descendants are reached only indirectly when the stopped child's tab close discards its caller session. Severity: 4/10
-
-Existing Risk: 4/10 - When the timed-out child's tab never closes (a contained stop failure, or a remote child whose process outlives the stop), its own children keep running to their own 24-hour deadlines, contrary to "One cancellation token per run" and "Link nested launches by incarnation".
-
-Proposal Risk: 1/10 - Expiry reaches descendants directly; the indirect discard still runs and finds them already settled.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "cascade deadline expiry to descendants". In `src/harness/delegation/run-lifecycle.ts` `expire`, after a successful `settleRun`, call `this.cascade(record.runId, PARENT_RUN_ENDED_REASON, new Set([record.runId]))` as `cancelRun` does. Add a test to the deadline block of `src/harness/delegation/run.test.ts`: a parent with a short timeout and a nested run linked by `callerRunId`, advance timers past the deadline with no tab close, and expect the parent `timed_out` and the nested run `cancelled`. Existing deadline tests and "nested cancellation through recorded caller links" must keep passing; update `product/specs/harness.md` "Delegated run deadlines and result waits" to say expiry cascades.
-
-
 * Deliver the plan's run projection of the latest progress and pending clarification, or amend the plan.
 
 Existing Issue: The plan's UI design item 6 says "The run projection exposes the latest progress and pending clarification when present", but `projectRunStatus` and `projectRunResult` emit only `runId`, `status`, `reason`, `updatedAt`, `resumeAt`, `answer`, and `runLink`; only events carry `progress`, `questionId`, and `question`. Severity: 3/10

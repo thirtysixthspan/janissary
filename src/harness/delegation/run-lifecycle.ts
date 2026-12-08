@@ -86,7 +86,8 @@ export class RunLifecycle {
 
   // The per-run deadline is a settlement source beside cancellation. One timer per record is
   // armed at publication from the instant stored on the record, so pauses never extend it, and
-  // settlement clears it. Expiry settles timed_out and tears the run down like a cancellation.
+  // settlement clears it. Expiry settles timed_out and tears the run down like a cancellation,
+  // descendants included.
   armDeadline(record: RunRecord): void {
     if (record.deadlineAt === undefined || record.terminalStatus !== undefined) return;
     if (record.deadlineTimer !== undefined) return;
@@ -156,6 +157,7 @@ export class RunLifecycle {
     record.abortController.abort();
     this.cancelPendingWorkspace(record);
     this.stopChild(record);
+    this.cascade(record.runId, PARENT_RUN_ENDED_REASON, new Set([record.runId]));
   }
 
   private cancelPendingWorkspace(record: RunRecord): void {

@@ -1366,6 +1366,30 @@ describe('run deadlines and result waits', () => {
     expect(stopped).toHaveBeenCalledTimes(1);
   });
 
+  it('cascades a deadline expiry to nested runs through direct caller links', () => {
+    const { service, record: parent } = launched(5000);
+    const nested = service.launch(
+      { label: 'child-tab', incarnation: 'child-one' },
+      { harness: 'claude', command: 'child' },
+      { callerRunId: parent.runId },
+    );
+    if (!('receipt' in nested)) throw new Error('Expected a receipt.');
+    const deeper = service.launch(
+      { label: 'grandchild-tab', incarnation: 'grandchild-one' },
+      { harness: 'claude', command: 'grandchild' },
+      { callerRunId: nested.receipt.runId },
+    );
+    if (!('receipt' in deeper)) throw new Error('Expected a receipt.');
+    const descendants = [service.get(nested.receipt.runId)!, service.get(deeper.receipt.runId)!];
+    vi.advanceTimersByTime(5000);
+    expect(parent.status).toBe('timed_out');
+    expect(parent.reason).toBe('Deadline reached.');
+    expect(descendants.map((record) => [record.status, record.reason])).toEqual([
+      ['cancelled', 'Caller run ended.'],
+      ['cancelled', 'Caller run ended.'],
+    ]);
+  });
+
   it('keeps the original deadline through input and usage-limit pauses', () => {
     const { record } = launched(5000);
     const deadlineAt = record.deadlineAt;
