@@ -34,6 +34,26 @@ describe('guard', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['harness tool call', { method: 'tools/call', params: { name: 'harness', arguments: { action: 'status', runId: 'run-1' } } }],
+    ['run resource read', { method: 'resources/read', params: { uri: 'harness://runs/run-1' } }],
+  ])('answers 403 for a rejected Host on a scoped %s request', async (_kind, body) => {
+    const handler = vi.fn(async () => {});
+    const { fake, res } = response();
+    const req = Object.assign(
+      request({ authorization: 'Bearer scoped-1', 'content-type': 'application/json', host: 'evil.com' }),
+      { body: { jsonrpc: '2.0', id: 1, ...body } },
+    );
+    const scoped = new Map([['build', { token: 'scoped-1', sourceId: 'build' }]]);
+
+    await guard(handler as NodeHandler, 'secret', scoped)(req, res);
+
+    expect(fake.status).toBe(403);
+    expect(fake.body).toBe('Forbidden');
+    expect(handler).not.toHaveBeenCalled();
+    expect(req.auth).toBeUndefined();
+  });
+
   it.each([undefined, 'Bearer wrong'])('answers 401 for a missing or wrong bearer token (%s)', async (authorization) => {
     const handler = vi.fn(async () => {});
     const { fake, res } = response();

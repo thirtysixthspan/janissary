@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Test rejected Host on the MCP harness tool and run resource paths, as the plan's Tests item 5 promises.
-
-Existing Issue: The MCP suites test only a rejected `Origin` for the new harness tool and run-resource paths; no test in `src/mcp/` sends a rejected `Host`, so Tests item 5's "rejected Host and Origin" is half delivered. Severity: 2/10
-
-Existing Risk: 3/10 - The run resource is new ingress, and a later change that reorders the guard for resource reads could drop the Host check with no MCP test failing.
-
-Proposal Risk: 1/10 - Both halves of the boundary are pinned at the ingress that applies them.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "pin rejected Host for the harness tool and run resource". In `src/mcp/guard.test.ts`, add fake-request cases (Node fetch cannot override Host, so follow the file's existing fake-request style) carrying a valid scoped bearer and `host: 'evil.com'`, one for a `tools/call` of `harness` and one for a `resources/read` of a `harness://runs/<runId>` link, each expecting 403 with the handler never invoked. No production change is expected; the existing Origin cases in `src/mcp/manager-http.test.ts` must keep passing.
-
-
 * Cover the local caller-routed question through the executor, and resolve it before the panel-tab lookup it does not use.
 
 Existing Issue: `createLocalExecutor` reaches the `audience: 'caller'` branch only after `resolveQuestionTab` and the `mcpUsed` flip, and no test drives a successful caller-routed question or its error outcome through the executor with a resolved identity, so the local formatting path is untested and an unknown `tab` returns `No tab named …` locally but not on the far side. Severity: 3/10
