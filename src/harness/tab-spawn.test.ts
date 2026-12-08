@@ -646,6 +646,7 @@ describe('memoryOn', () => {
 
 describe('HarnessTabSpawn background launch', () => {
   const SUPPLIED_MEMORY_ID = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+  const RUN_ID = '3f104f01-327c-4a5b-82dd-0123456789ab';
   const viewContext: BuildTabViewContext = {
     busy: false, cwd: '/project', acp: undefined, connections: [], schedule: [], commandQueue: [],
     shorten: (value) => value,
@@ -665,7 +666,7 @@ describe('HarnessTabSpawn background launch', () => {
         ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
       },
       {
-        runId: 'run-1', invocationId: 'run-1',
+        runId: RUN_ID, invocationId: RUN_ID,
         caller: { label: 'janus', cwd: '/project', context: [] },
         signal: new AbortController().signal,
       },
@@ -684,7 +685,7 @@ describe('HarnessTabSpawn background launch', () => {
         browser: true, mcp: true, memory: true,
       },
       {
-        runId: 'run-1', invocationId: 'run-1',
+        runId: RUN_ID, invocationId: RUN_ID,
         caller: { label: 'janus', cwd: '/project', context: [] },
         signal: new AbortController().signal,
       },
@@ -694,12 +695,13 @@ describe('HarnessTabSpawn background launch', () => {
     expect(error).toBeUndefined();
     expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
     expect(reports).toEqual([
-      { type: 'tab', label: 'claude' },
-      { type: 'started', label: 'claude', ptyId: 'pty-1' },
+      { type: 'tab', label: 'claude 0123456789ab' },
+      { type: 'started', label: 'claude 0123456789ab', ptyId: 'pty-1' },
     ]);
     expect(tabs.at(-1)).toMatchObject({
       browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
     });
+    expect((spawnArgs(managers)[6] as Record<string, string>).JANISSARY_TAB).toBe(tabs.at(-1)?.label);
   });
 
   it('passes a delegated launch the supplied memory id and keeps it on the tab, off the view', () => {
@@ -754,7 +756,7 @@ describe('HarnessTabSpawn background launch', () => {
     const passed = mocks.spawnEnvCalls.at(-1)?.mcp;
     expect(passed?.memory).toBeDefined();
     expect(spawnArgs(managers)[6]).toMatchObject({
-      JANISSARY_TAB: 'claude',
+      JANISSARY_TAB: 'claude 0123456789ab',
       JANISSARY_MCP_URL: MCP.url,
       JANISSARY_MCP_TOKEN: passed?.scope,
       JANISSARY_MEMORY: passed?.memory,

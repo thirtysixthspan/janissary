@@ -20,6 +20,7 @@ import { messageBus } from '../bus.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
 import { disposeLocalDelegation } from './delegation/local-service.js';
+import { delegatedHarnessLabel } from './delegation/child-label.js';
 import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import { readRolesFile } from '../plugins/roles/roles-file.js';
@@ -158,7 +159,10 @@ export class HarnessManager extends HarnessTabSpawn {
     const explicit = label_ !== undefined;
     const tried = retry?.tried ?? [];
     const systemSchedule = invocation?.systemSchedule !== undefined || retry?.systemSchedule === true;
-    const baseLabel = retry?.baseLabel ?? label_ ?? name;
+    const defaultLabel = background !== undefined && invocation !== undefined
+      ? delegatedHarnessLabel(name, invocation.runId)
+      : name;
+    const baseLabel = retry?.baseLabel ?? label_ ?? defaultLabel;
     const fallbackCwd = retry?.cwd ?? invocation?.caller.cwd ?? this.managers.tab.cwdOf(creator.label) ?? process.cwd();
     const label = resolveLocalLaunchName(this.managers, {
       creator: creator.label,
@@ -166,7 +170,8 @@ export class HarnessManager extends HarnessTabSpawn {
       explicit: systemSchedule ? false : explicit,
       workspace: workspace && !remote,
       skip: tried,
-      ...(systemSchedule && { candidates: suffixCandidates(baseLabel), suffixOnClash: true }),
+      ...(systemSchedule && { candidates: suffixCandidates(baseLabel) }),
+      suffixOnClash: systemSchedule || background !== undefined,
       onRefused: (message: string) => { report?.({ type: 'refused', message }); },
     });
     if (label === undefined) return undefined;

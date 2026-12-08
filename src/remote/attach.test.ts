@@ -320,6 +320,22 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('uses the advertised label from inventory with a numeric suffix when taken', () => {
+    const h = setup();
+    const title = 'opencode 0123456789ab';
+    const runId = '3f104f01-327c-4a5b-82dd-0123456789ab';
+    const existing = makeTab(title, 'blue', 2, [], [], undefined, 2, 'blue');
+    h.tabs.push(existing);
+    h.frame({ type: 'session-state-result', processes: [
+      { id: runId, program: 'opencode', mode: 'pty', harness: 'opencode', runId, title, caller: 'r1' },
+    ] });
+    h.frame({ ...created, id: runId, runId, title });
+
+    expect(h.tabs.map((tab) => tab.label)).toEqual([h.tab.label, title, `${title}-2`]);
+    expect(h.remote.projectedChildOf(`${title}-2`)).toMatchObject({ processId: runId });
+    h.remote.dispose();
+  });
+
   it('resolves the caller by the process id a tab holding the same session owns', () => {
     const h = setup();
     const joined = makeTab('notes', 'blue', 2, [], [], undefined, 2, 'blue');

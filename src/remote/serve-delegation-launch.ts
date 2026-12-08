@@ -2,6 +2,7 @@ import { errorText } from '../error-text.js';
 import { supportsHarnessAutoApprove } from '../harness/auto-approve.js';
 import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
+import { delegatedHarnessLabel } from '../harness/delegation/child-label.js';
 import { Delivery } from '../harness/delegation/delivery.js';
 import { EventDelivery } from '../harness/delegation/events.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/local-launch.js';
@@ -105,7 +106,7 @@ export class RemoteRunLaunch {
     const directory = this.directories.get(record.runId);
     if (directory === undefined) throw new Error('The run clone is not ready.');
     const processId = record.runId;
-    const label = `${launch.harness}-${record.runId}`;
+    const label = delegatedHarnessLabel(launch.harness, record.runId);
     // The run host owns this child's usage-limit continuation too: its resume is scheduled and
     // written here, never on the near-side tab schedule that an ordinary remote tab uses.
     const continuation = startRemoteContinuation({
@@ -186,7 +187,7 @@ export class RemoteRunLaunch {
     const model = launch.model;
     if (launch.harness !== 'opencode' || model === undefined) return;
     const processId = record.runId;
-    const session = await openCodeSessionFor(this.sessionHost(record), `${launch.harness}-${record.runId}`, this.options.openCodeApi ?? runOpenCodeApi, {
+    const session = await openCodeSessionFor(this.sessionHost(record), processId, this.options.openCodeApi ?? runOpenCodeApi, {
       signal: record.abortController.signal,
       settled: () => record.terminalStatus !== undefined,
       since: Date.parse(record.updatedAt),

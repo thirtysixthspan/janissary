@@ -2,8 +2,6 @@
 
 # pull-request
 
-* launching a harness over mcp locally should launch a tab with the same naminging scheme when launched locally or remote - the tab should be named '<harness name> <last 12 digits of runId>'
-
 * assure workspace directories are configured as trusted for codex harness launches so questions do not block the harness from running.
 
 * using the mcp harness tool correctly opens the harness in a new tab, but none of the harnesses receive the command not any messages sent to the harness. setup a test instance that uses opencode with a free model to launch an opencode harness with the same free model with a task and recieves a receipt.

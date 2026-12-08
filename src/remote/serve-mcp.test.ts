@@ -1206,7 +1206,7 @@ describe('delegation on the far host', () => {
     roots.length = 0;
   });
 
-  function fixture(catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner): {
+  function fixture(catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner, runId?: string): {
     processes: RemoteProcesses;
     clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
     delegation: RemoteDelegation;
@@ -1233,7 +1233,7 @@ describe('delegation on the far host', () => {
     const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
     const delegation = new RemoteDelegation({
       processes, runClones: clones, send, projectDir: root,
-      newRunId: () => `run-${++next}`,
+      newRunId: () => runId ?? `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
       ...(openCodeApi !== undefined && { openCodeApi }),
     });
@@ -1261,18 +1261,23 @@ describe('delegation on the far host', () => {
   }
 
   it('launches a child here in a fresh run clone with this host\'s memory id', async () => {
-    const f = fixture();
+    const runId = '3f104f01-327c-4a5b-82dd-0123456789ab';
+    const label = 'claude 0123456789ab';
+    const f = fixture(undefined, undefined, runId);
     await launched(f);
 
-    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    expect(f.clones.create).toHaveBeenCalledWith(runId);
     const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
-    expect(childSpawn?.[2]).toBe(path.join(f.root, 'run-1'));
+    expect(childSpawn?.[2]).toBe(path.join(f.root, runId));
     const env = childSpawn?.[7] as Record<string, string>;
-    expect(env.JANISSARY_TAB).toBe('claude-run-1');
+    expect(env.JANISSARY_TAB).toBe(label);
     expect(env.JANISSARY_MEMORY).toMatch(UUID);
-    expect(f.processes.storeFor('run-1')).toBe(env.JANISSARY_MEMORY);
+    expect(f.processes.storeFor(runId)).toBe(env.JANISSARY_MEMORY);
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: runId, runId, title: label, caller: 'r1',
+    }));
     expect(send).toHaveBeenCalledWith(expect.objectContaining({
-      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
+      type: 'child-created', id: runId, runId, title: label, harness: 'claude', caller: 'r1',
     }));
     f.processes.killAll();
   });
@@ -1380,7 +1385,7 @@ describe('delegation on the far host', () => {
     vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
     vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
 
-    const pending = execute('question', { tab: 'claude-run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
+    const pending = execute('question', { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
     await vi.advanceTimersByTimeAsync(1000);
     const prompt = writes.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
     const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
@@ -1493,7 +1498,7 @@ describe('delegation on the far host', () => {
 
     const pending = execute(
       'question',
-      { tab: 'claude-run-1', kind: 'ask', question: 'Which port?', audience: 'caller' },
+      { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' },
       controller.signal,
       CHILD,
     );
@@ -1697,7 +1702,7 @@ describe('delegation on the far host', () => {
     const execute = farSideExecutor();
     const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
 
-    const pending = execute('question', { tab: 'claude-run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
+    const pending = execute('question', { tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller' }, signal(), CHILD);
     await vi.advanceTimersByTimeAsync(1000);
     const prompt = callerWrite.mock.calls.map(([text]) => text as string).find((text) => text.includes('Delegated question'));
     const questionId = /Delegated question (question-\d+)/.exec(prompt ?? '')?.[1];
