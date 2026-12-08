@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Test that a caller-supplied `memoryId` reaches a far-side delegated child.
-
-Existing Issue: No remote test passes a `memoryId` to a far-side launch; the only far-side memory test asserts a freshly minted UUID, although the remote and MCP specs now promise the far host uses a supplied id. Severity: 3/10
-
-Existing Risk: 3/10 - Requirement 11's memory handoff on a remote host could regress to minting a new store, splitting the caller and child memory, with every test green.
-
-Proposal Risk: 1/10 - The handoff is pinned end to end on the far host.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "pin the far-side supplied memoryId handoff". In the delegation block of `src/remote/serve-mcp.test.ts`, launch a child with a fixed lowercase UUID `memoryId` and assert the child's spawn environment carries it as `JANISSARY_MEMORY` and the process table's store lookup returns it, following the path through `src/remote/serve-delegation-launch.ts`, `src/remote/serve-processes.ts`, and `FarSideMcp.launch` in `src/remote/serve-mcp.ts`. No production change is expected; "launches a child here in a fresh run clone with this host's memory id" must keep passing.
-
-
 * Qualify the remaining spec sentences that say the far host always mints the memory id and never mints a bearer.
 
 Existing Issue: `product/specs/remote-server.md` says the far side mints the memory store id at spawn when the frame carries MCP and memory, `product/specs/agent-memory.md` says the remote host mints the store id when it starts the harness, and `product/specs/mcp-server.md` says the per-harness bearer is minted with the launch and the far side never mints a second one, but a far-side delegated child uses a supplied memory id and gets a bearer `FarSideMcp.launch` mints itself. Severity: 2/10

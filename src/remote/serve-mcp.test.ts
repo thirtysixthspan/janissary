@@ -1260,6 +1260,20 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('uses the caller-supplied memory id for a child it launches here', async () => {
+    const f = fixture();
+    const memoryId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+    await spawnCaller(f.processes);
+    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', memoryId } }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
+    const env = childSpawn?.[7] as Record<string, string>;
+    expect(env.JANISSARY_MEMORY).toBe(memoryId);
+    expect(f.processes.storeFor('run-1')).toBe(memoryId);
+    f.processes.killAll();
+  });
+
   it('describes the delegated child\'s run clone as its process cwd', async () => {
     const f = fixture();
     await launched(f);
