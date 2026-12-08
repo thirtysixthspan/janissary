@@ -6,6 +6,7 @@ import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { ENTER_DELAY_MS, typeIntoHarness } from '../harness/input.js';
+import { buildHarnessCommand } from '../harness/index.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';
 import { messageBus } from '../bus.js';
@@ -929,6 +930,26 @@ describe('RemoteProcesses run-host leases', () => {
 
     expect(f.workspace.workspaces.remove).toHaveBeenCalledTimes(1);
     expect(f.clones.lookup('run-1')).toBeUndefined();
+    f.processes.killAll();
+  });
+
+  it('gives a delegated Codex child every input its session trust needs', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    await f.delegation.harness(
+      'harness', { action: 'launch', launch: { harness: 'codex', command: 'go' } }, signal(), CALLER,
+    );
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    f.workspace.settle();
+    await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
+
+    const child = vi.mocked(spawnPty).mock.calls[1];
+    const clone = workspacePath('run-1');
+    expect(child?.[0]).toBe('codex');
+    expect(child?.[1]).toBe(buildHarnessCommand('codex', undefined, undefined, { mcp: true, delegated: true }));
+    expect(child?.[2]).toBe(clone);
+    expect(child?.[6]?.workspaceDir).toBe(clone);
+    expect(child?.[8]).toEqual({ harness: true });
     f.processes.killAll();
   });
 
