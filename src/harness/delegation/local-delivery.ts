@@ -24,6 +24,7 @@ export function deliveryTerminal(record: RunRecord, managers: Managers): Deliver
     harnessName: harness.name,
     busy: managers.tab.isBusy(label),
     needsInput: managers.questions.pendingFor(label) !== undefined,
+    capture: managers.harness.latestScreenText(label),
   };
 }
 
@@ -43,6 +44,7 @@ export function callerTerminal(caller: RunCaller, managers: Managers): DeliveryT
     harnessName: harness.name,
     busy: managers.tab.isBusy(tab.label),
     needsInput: managers.questions.pendingFor(tab.label) !== undefined,
+    capture: managers.harness.latestScreenText(tab.label),
   };
 }
 

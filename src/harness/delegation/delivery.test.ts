@@ -10,6 +10,7 @@ import {
   Delivery,
   enqueuePrompt,
   firstPrompt,
+  READINESS_PROBE,
   runNote,
 } from './delivery.js';
 import { RunContinuation } from './continuation.js';
@@ -619,7 +620,8 @@ function localLaunch(options: {
     },
     questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
-      latestScreenText: () => capture('❯ pre-existing text', 1000),
+      // An idle composer that has already echoed the readiness probe, so the first write proceeds.
+      latestScreenText: () => capture(READINESS_PROBE, 1000),
       openDelegated: (_launch: unknown, _invocation: unknown, report: { report: (event: unknown) => void }) => {
         background = report;
         report.report({ type: 'tab', label: 'child' });
@@ -800,8 +802,8 @@ describe('OpenCode selection ordering', () => {
     deferred.allow();
     await vi.advanceTimersByTimeAsync(0);
     await tick();
-    expect(input).toHaveBeenCalledTimes(1);
-    expect(input).toHaveBeenCalledWith('pty-1', LAUNCHED_TASK);
+    expect(input).toHaveBeenCalledTimes(2);
+    expect(input).toHaveBeenLastCalledWith('pty-1', LAUNCHED_TASK);
     service.dispose();
   });
 

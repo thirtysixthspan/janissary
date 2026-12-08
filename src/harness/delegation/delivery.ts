@@ -1,14 +1,25 @@
 import { typeIntoHarness, type HarnessPty } from '../input.js';
+import type { ScreenCapture } from '../screen.js';
 import { CODEX_SIGN_IN_REQUIRED, isCodexSignInScreen } from './codex-login.js';
 import type { RunDelivery, RunRecord } from './run-record.js';
 
 export const DELIVERY_RETRY_MS = 250;
+
+// Readiness is proven by echo, not by reading a harness's chrome: write a short printable token,
+// and treat the child as ready once its composer renders that token back on screen. Every terminal
+// UI echoes accepted input, so this survives version changes that move or restyle the composer.
+// Once proven, the token is cleared with backspaces (harmless on an empty line) and the prompt is
+// written. A terminal with no capture has nothing to read, so it is delivered to as before.
+export const READINESS_PROBE = 'jns-ready';
+export const READINESS_PROBE_RETRY_MS = 1000;
+const PROBE_CLEAR = '\u{7F}'.repeat(256);
 
 export type DeliveryTerminal = Readonly<{
   ptyId: string;
   harnessName: string;
   busy: boolean;
   needsInput: boolean;
+  capture?: ScreenCapture;
 }>;
 
 export type DeliveryDeps = Readonly<{
@@ -65,11 +76,32 @@ export function enqueuePrompt(record: RunRecord, prompt: string): boolean {
 export class Delivery {
   private timer: ReturnType<typeof setTimeout> | undefined;
   private firstPromptPending = true;
+  private inputReady = false;
+  private probedAt = 0;
 
   constructor(
     private readonly record: RunRecord,
     private readonly deps: DeliveryDeps,
   ) {}
+
+  // Prove the child is ready for input before the first write. The probe is retried until the
+  // composer echoes it; a harness that flushes input during startup simply loses one probe and
+  // gets the next, which is exactly the version-independent behavior a chrome check cannot give.
+  private probeForInput(terminal: DeliveryTerminal): boolean {
+    const capture = terminal.capture;
+    if (capture === undefined) return true;
+    if (capture.text.includes(READINESS_PROBE)) {
+      this.deps.pty.input(terminal.ptyId, PROBE_CLEAR);
+      this.inputReady = true;
+      return true;
+    }
+    const now = Date.now();
+    if (now - this.probedAt >= READINESS_PROBE_RETRY_MS) {
+      this.probedAt = now;
+      this.deps.pty.input(terminal.ptyId, READINESS_PROBE);
+    }
+    return false;
+  }
 
   start(): void {
     if (this.record.deliveryLoop !== undefined || this.record.terminalStatus !== undefined) return;
@@ -107,6 +139,10 @@ export class Delivery {
     const terminal = this.deps.terminal();
     if (this.failIfSignInRequired(terminal)) return;
     if (!delivery.inFlight && canDeliver(terminal) && !deliveryBlocked(this.record)) {
+      if (!this.inputReady && !this.probeForInput(terminal)) {
+        this.kick();
+        return;
+      }
       const prompt = delivery.prompts.shift();
       if (prompt !== undefined) {
         this.firstPromptPending = false;
