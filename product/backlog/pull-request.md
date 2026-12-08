@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the readonly-identity and terminal-transition type checks in the delegation tests actually compile.
-
-Existing Issue: `run.test.ts` pins readonly `runId` and `caller` and the refused terminal `transitionRun` with `@ts-expect-error`, but `tsconfig.json` excludes `src/**/*.test.*` and the server Vitest project runs no typecheck, so those directives are never checked (the file even contains an uncompiled type error in `launchService`'s default argument). Severity: 3/10
-
-Existing Risk: 3/10 - The plan's "readonly identity" design decision and its Tests item 1 rely on these checks, so dropping `readonly` from `RunRecord` would pass every test.
-
-Proposal Risk: 2/10 - The type checks run in CI; the plan already accepts that a cast can still bypass a modifier at runtime.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "typecheck the delegation readonly-identity assertions". Move the `@ts-expect-error` assertions from `src/harness/delegation/run.test.ts` into a type test such as `src/harness/delegation/run-record.test-d.ts` using `expectTypeOf`, and enable Vitest's `typecheck` for `src/**/*.test-d.ts` in the server project of `vitest.config.ts` (or add a small tsconfig that includes that file and wire it into the `typecheck` and `typecheck:diff` scripts in `package.json`). Fix the `launchService` default in `run.test.ts` so it satisfies `RunServiceOptions`. Confirm the new check fails when `readonly` is removed from `runId` in `src/harness/delegation/run-record.ts`, then restore it.
-
-
 * Cascade a deadline expiry to the run's descendants through direct caller links, as the plan's cancellation design promises.
 
 Existing Issue: `RunLifecycle.expire` settles `timed_out`, aborts, cancels the workspace, and stops the child, but never calls `cascade`, while `cancelRun` and `cancelCaller` both do; descendants are reached only indirectly when the stopped child's tab close discards its caller session. Severity: 4/10

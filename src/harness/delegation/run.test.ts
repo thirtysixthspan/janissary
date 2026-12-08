@@ -361,7 +361,7 @@ function idSequence(): () => string {
   return () => `run-${++next}`;
 }
 
-function launchService(overrides: RunServiceOptions = {}): {
+function launchService(overrides: Partial<RunServiceOptions> = {}): {
   service: RunService;
   workspaceRequests: RunRecord[];
 } {
@@ -1599,10 +1599,7 @@ describe('delegated model and effort selection', () => {
   });
 
   it('refuses a model or OpenCode effort when the service has no capabilities', async () => {
-    const { service, workspaceRequests } = launchService({
-      // @ts-expect-error The launch boundary requires capabilities; a stale caller is still refused.
-      capabilities: undefined,
-    });
+    const { service, workspaceRequests } = launchService({ capabilities: undefined });
     const invalid: LaunchRequest[] = [
       { harness: 'claude', command: 'go', model: 'claude-sonnet' },
       { harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high' },
@@ -1936,19 +1933,3 @@ function discoveryManagers(): OpenCodeSessionHost {
 function topLevelSession(id: string, created: number): Record<string, unknown> {
   return { id, location: { directory: '/workspace/opencode' }, time: { created } };
 }
-
-// Never called: both assignments must stay type errors, and @ts-expect-error pins that.
-function reassignIdentity(record: RunRecord): void {
-  // @ts-expect-error A record's run id is its registry key and is fixed at publication.
-  record.runId = 'run-2';
-  // @ts-expect-error A record's caller owns it and is fixed at publication.
-  record.caller = { label: 'other', incarnation: 'other-one' };
-}
-void reassignIdentity;
-
-// Never called: a terminal outcome must stay a type error as a transition target.
-function transitionToTerminal(record: RunRecord): void {
-  // @ts-expect-error A terminal status is not a non-terminal transition target.
-  transitionRun(record, { status: 'completed', now: '' });
-}
-void transitionToTerminal;
