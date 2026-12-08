@@ -2242,7 +2242,9 @@ describe('ShellTab', () => {
 
   it('closes the history popup on Escape and gives the keyboard back to the bar', async () => {
     const { chords } = renderTab();
-    chords.run('ctrl+r', 'shell1');
+    // Opening the popup commits its Escape listener in an effect; act() flushes that effect before the
+    // key is dispatched, so a loaded runner cannot deliver Escape to a popup whose listener is pending.
+    act(() => { chords.run('ctrl+r', 'shell1'); });
     await waitFor(() => { expect(document.querySelector('.shell-history')).not.toBeNull(); });
 
     fireEvent.keyDown(bar(), { key: 'Escape' });
