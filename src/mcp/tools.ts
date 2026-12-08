@@ -76,7 +76,9 @@ export const harnessInputSchema = z.object({
   context: z.string().optional().describe('For launch, optional context submitted with the task.'),
   command: z.string().optional().describe('For launch, the task for the child. Required and nonblank.'),
   model: z.string().optional().describe('For launch, the child model.'),
-  effort: z.string().optional().describe('For launch, the child effort or OpenCode model variant.'),
+  effort: z.string().optional().describe(
+    'For launch, the child effort: a reasoning level for Claude and Codex, or an OpenCode model variant only when the launching surface can validate it.',
+  ),
   memoryId: z.string().optional().describe('For launch, the memory store id the child shares.'),
   timeoutMs: z.number().optional().describe('For launch, the deadline in milliseconds, at most 24 hours.'),
   requestId: z.string().optional().describe(

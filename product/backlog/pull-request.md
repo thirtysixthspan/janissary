@@ -2,18 +2,6 @@
 
 # pull-request
 
-
-* Correct the pull request description's claim that an OpenCode child's model variant is applied and read back through its private session, which no launch can request.
-
-Existing Issue: The description's design-decisions paragraph says the OpenCode child's model variant is applied through its own private session and read back, but `admitLaunch` refuses every OpenCode effort because both production run services supply `variantsFor` as a function returning undefined, so `selectOpenCodeSession` only ever receives an undefined effort. Severity: 3/10
-
-Existing Risk: 3/10 - A reader plans around an OpenCode effort capability that cannot be requested, and the variant branch of the session adapter is never exercised by a real launch.
-
-Proposal Risk: 1/10 - Correcting the description makes the limitation explicit, but OpenCode effort stays unavailable until a launch surface can enumerate the model's variants.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "correct the description's OpenCode variant claim". Rewrite that clause of the description to say the OpenCode child's model is applied through its private session and the measured model is read back, and that an OpenCode effort is refused at admission today because neither host enumerates model variants. Keep the `effort` field documented as the effort for Claude and Codex and as a variant only when the launching surface can validate it, matching `src/mcp/tools.ts` and `src/harness/delegation/admission.ts`. Add a sentence to the `selectOpenCodeSession` doc comment in `src/harness/delegation/opencode-session.ts` noting that admission refuses OpenCode effort until a surface supplies a variant list, so the adapter applies only the model in production. Change no launch behavior and leave the existing admission and session-selection tests in `src/harness/delegation/run.test.ts` passing unchanged.
-
-
 * Root a projected remote delegated child's file tools at its own run clone instead of the caller's workspace.
 
 Existing Issue: For a delegated child projected onto the near side, relayed `open` and `edit` calls are rooted by `src/mcp/remote-file-port.ts` at the caller entry's workspace directory, while the child process actually runs in its own `RemoteRunClones` clone, so the child's file calls resolve against a different checkout than the one it sees. Severity: 6/10

@@ -27,7 +27,8 @@ export type OpenCodeSelectionOutcome =
 // The one decision every OpenCode model selection goes through: the capability must exist, the
 // requested effort must be one of the model's variants, the application must be accepted, and the
 // session itself must report the requested combination back. Janissary's own launch record is not
-// evidence that the provider took it.
+// evidence that the provider took it. Admission refuses an OpenCode effort until a launching
+// surface supplies a variant list, so in production this adapter applies only the model.
 export async function selectOpenCodeSession(
   session: OpenCodeSession,
   model: string,
