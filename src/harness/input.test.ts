@@ -49,15 +49,41 @@ describe('typeIntoHarness', () => {
     expect(boundary.hold('p1', 'later')).toBe(false);
   });
 
-  it('releases the boundary when the delayed submit throws', () => {
+  it('reports a failed delayed submit through onDropped and releases the boundary', () => {
     const input = vi.fn((_id: string, data: string) => {
       if (data === '\r') throw new Error('submit failed');
     });
     const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const dropped = vi.fn();
 
-    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task');
-    expect(() => { vi.advanceTimersByTime(50); }).toThrow('submit failed');
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'task', undefined, dropped);
+    expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
+    expect(dropped).toHaveBeenCalledOnce();
 
     expect(boundary.hold('p1', 'later')).toBe(false);
+  });
+
+  it('contains a failed delayed submit without a boundary', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === '\r') throw new Error('submit failed');
+    });
+    const dropped = vi.fn();
+
+    typeIntoHarness({ input }, 'p1', 'claude', 'task', undefined, dropped);
+    expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
+    expect(dropped).toHaveBeenCalledOnce();
+  });
+
+  it('reports a failed paste of a waiting write through onDropped', () => {
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'second') throw new Error('paste failed');
+    });
+    const boundary = new WriteBoundary((id, data) => { input(id, data); });
+    const dropped = vi.fn();
+
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'first');
+    typeIntoHarness({ input, boundary }, 'p1', 'claude', 'second', undefined, dropped);
+    expect(() => { vi.advanceTimersByTime(50); }).not.toThrow();
+    expect(dropped).toHaveBeenCalledOnce();
   });
 });

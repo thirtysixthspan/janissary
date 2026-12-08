@@ -206,6 +206,33 @@ describe('delivery loop', () => {
     expect(writes()).toEqual(['holder', 'second', '\r']);
   });
 
+  it('drops a failed write and keeps draining the prompt queue', async () => {
+    const record = runningRecord(['task', 'second', 'third']);
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'task' || data === '\r') throw new Error('write failed');
+    });
+    const terminal: TerminalState = {
+      ptyId: 'pty-1', harnessName: 'claude', busy: false, needsInput: false, capture: capture('❯ ', 1000),
+    };
+    const delivery = new Delivery(record, { pty: { input }, terminal: () => terminal, now: () => 1000 });
+    delivery.start();
+
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'task');
+    expect(record.delivery?.inFlight).toBe(false);
+
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'second');
+    expect(record.delivery?.inFlight).toBe(true);
+
+    // The delayed submit fails; the failed write is dropped rather than wedging the loop.
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(record.delivery?.inFlight).toBe(false);
+
+    await tick();
+    expect(input).toHaveBeenCalledWith('pty-1', 'third');
+  });
+
   it('keeps a write in flight when an empty capture taken after the submit is not settled', async () => {
     const { record, input, terminal, delivery, advance } = drain(['task', 'second']);
     delivery.start();
@@ -1374,6 +1401,27 @@ describe('caller writes', () => {
     gone = true;
     await tick();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('drops a failed caller write and starts the next prompt', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn((_id: string, data: string) => {
+      if (data === 'first' || data === '\r') throw new Error('write failed');
+    });
+    const terminal = callerTerminalState();
+    const queue = writes.for(caller, { pty: { input }, terminal: () => terminal, now: () => 1000 });
+    queue.enqueue('first');
+    queue.enqueue('second');
+    expect(input).toHaveBeenCalledWith('caller-pty', 'first');
+
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', 'second');
+
+    // The delayed submit fails; the failed write is dropped and a later prompt still starts.
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    queue.enqueue('third');
+    await tick();
+    expect(input).toHaveBeenCalledWith('caller-pty', 'third');
   });
 });
 

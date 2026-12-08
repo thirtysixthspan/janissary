@@ -93,13 +93,18 @@ export class CallerWriteQueue {
       const prompt = this.pending.shift();
       if (prompt !== undefined) {
         this.inFlight = prompt;
-        typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
-          if (this.inFlight === prompt) this.writtenAt = (this.deps.now ?? Date.now)();
-        }, () => {
-          if (this.inFlight !== prompt) return;
+        try {
+          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
+            if (this.inFlight === prompt) this.writtenAt = (this.deps.now ?? Date.now)();
+          }, () => {
+            if (this.inFlight !== prompt) return;
+            this.inFlight = undefined;
+            this.writtenAt = undefined;
+          });
+        } catch {
           this.inFlight = undefined;
           this.writtenAt = undefined;
-        });
+        }
       }
     }
     if (this.timer === undefined && (this.inFlight !== undefined || this.pending.length > 0)) {

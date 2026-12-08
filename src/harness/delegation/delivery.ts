@@ -153,12 +153,17 @@ export class Delivery {
       const prompt = delivery.prompts.shift();
       if (prompt !== undefined) {
         delivery.inFlight = true;
-        typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
-          delivery.writtenAt = (this.deps.now ?? Date.now)();
-        }, () => {
+        try {
+          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
+            delivery.writtenAt = (this.deps.now ?? Date.now)();
+          }, () => {
+            delivery.inFlight = false;
+            delete delivery.writtenAt;
+          });
+        } catch {
           delivery.inFlight = false;
           delete delivery.writtenAt;
-        });
+        }
       }
     }
     if (delivery.inFlight || delivery.prompts.length > 0) this.kick();

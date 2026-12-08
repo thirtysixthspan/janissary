@@ -37,23 +37,40 @@ export function typeIntoHarness(
   if (boundary === undefined) {
     pty.input(ptyId, payload);
     onWritten?.();
-    setTimeout(() => pty.input(ptyId, '\r'), ENTER_DELAY_MS);
+    setTimeout(() => {
+      try {
+        pty.input(ptyId, '\r');
+      } catch {
+        onDropped?.();
+      }
+    }, ENTER_DELAY_MS);
     return;
   }
   boundary.acquire(ptyId, (lease) => {
     try {
       pty.input(ptyId, payload);
-      onWritten?.();
     } catch (error) {
       // A failed paste must not leave the lease held, and must not submit whatever the
       // composer already holds.
-      lease.release();
-      throw error;
+      if (onDropped === undefined) {
+        lease.release();
+        throw error;
+      }
+      onDropped();
+      try {
+        lease.release();
+      } catch {
+        // The failed write was already reported; a secondary release failure must not escape.
+      }
+      return;
     }
+    onWritten?.();
     setTimeout(() => {
       try {
         // A PTY closed or replaced under the lease must not receive the submit meant for the old one.
         if (boundary.owns(lease)) pty.input(ptyId, '\r');
+      } catch {
+        onDropped?.();
       } finally {
         lease.release();
       }

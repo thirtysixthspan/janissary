@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Contain a failing PTY write in the delegated delivery and caller-write loops so a run's prompt queue never wedges and the error cannot escape a timer.
-
-Existing Issue: `Delivery.tick` and `CallerWriteQueue.tick` set their in-flight latch before calling `typeIntoHarness`, and neither catches a synchronous PTY write failure, so the latch stays set with no written timestamp and the exception propagates out of a timer; the write boundary releases its own lease, but the queue never takes another prompt. Severity: 5/10
-
-Existing Risk: 5/10 - A PTY that disappears during a paste leaves the run's follow-ups undelivered forever and can take the whole Janissary process down through an uncaught exception, which the repository's own input test treats as a realistic failure.
-
-Proposal Risk: 2/10 - After the fix the write can still be lost, but the documented drop policy applies (the turn is released) and the run keeps delivering its remaining prompts; the residual risk is a partially written paste that no capture can settle.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "contain a failing PTY write in the delegated delivery loops". In `src/harness/delegation/delivery.ts` `Delivery.tick` and `src/harness/delegation/caller-writes.ts` `CallerWriteQueue.tick`, wrap the `typeIntoHarness` call in `try`/`catch`: on a throw reset `inFlight` (and `writtenAt` in the caller queue), leave the prompt dropped rather than re-queued because the plan's out-of-scope note says retry policy belongs to the caller, and re-kick the loop so the next prompt can start. Also close the delayed-submit hole in `src/harness/input.ts`: both the boundary and no-boundary branches schedule the Enter in a `setTimeout` that can throw, so catch that error there and report it through the existing `onDropped` callback instead of rethrowing from the timer. Add a case to `src/harness/delegation/delivery.test.ts` where `pty.input` throws on the paste and on the submit, asserting `delivery.inFlight` is false afterwards and a later prompt is still delivered, and keep the existing boundary tests passing.
-
-
 * Run the OpenCode private-session model selection and measurement for a far-side delegated child before its first prompt, as the local launch does.
 
 Existing Issue: `RemoteRunLaunch.spawnChild` starts delivery immediately after the running transition for every harness, and only `LocalLaunch` calls `openCodeSessionFor` and `selectOpenCodeSession`, so an OpenCode child launched on a remote host never applies or verifies its model through its private session even though the design requires the measured read-back and the harness spec describes that selection without limiting it to local children. Severity: 5/10
