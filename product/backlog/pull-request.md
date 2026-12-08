@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Check `waitMs` only for `result`, as the spec says `list` and the other actions read no such field.
-
-Existing Issue: `validateHarnessArgs` validates `args.waitMs` before branching on the action, so `list` or `status` with an out-of-range `waitMs` is refused `invalid_request` although the spec says `list` reads no field and only `result` reads `waitMs`. Severity: 2/10
-
-Existing Risk: 2/10 - A caller that passes a stray `waitMs` on a non-result action gets a refusal the spec says cannot happen, which is confusing but recoverable.
-
-Proposal Risk: 1/10 - Non-result actions ignore the field; a typo meant for `result` on another action is silently ignored rather than reported.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "validate waitMs only for result". In `src/harness/delegation/tool.ts`, move the `isResultWaitMs` check out of `validateHarnessArgs` into `readRun`'s `result` path, and copy `waitMs` into the request only for `result`. Add `src/mcp/handler.test.ts` cases showing `list` and `status` ignore an out-of-range `waitMs` and `result` still refuses a fractional one; the existing G3-style `result` refusal test must keep passing with the same text.
-
-
 * Test rejected Host on the MCP harness tool and run resource paths, as the plan's Tests item 5 promises.
 
 Existing Issue: The MCP suites test only a rejected `Origin` for the new harness tool and run-resource paths; no test in `src/mcp/` sends a rejected `Host`, so Tests item 5's "rejected Host and Origin" is half delivered. Severity: 2/10

@@ -32,7 +32,8 @@ export const HARNESS_DESCRIPTION = [
 export type HarnessRequest =
   | Readonly<{ action: 'launch'; launch: LaunchRequest }>
   | Readonly<{ action: 'list' }>
-  | Readonly<{ action: 'status' | 'result' | 'cancel'; runId: string; waitMs?: number }>
+  | Readonly<{ action: 'status' | 'cancel'; runId: string }>
+  | Readonly<{ action: 'result'; runId: string; waitMs?: number }>
   | Readonly<{ action: 'send' | 'progress'; runId: string; message: string }>
   | Readonly<{ action: 'answer'; runId: string; questionId: string; answer: string }>
   | Readonly<{ action: 'complete'; runId: string; answer: string }>;
@@ -93,11 +94,11 @@ function readRun(args: Args, action: 'status' | 'result' | 'cancel' | 'send' | '
     if (typeof args.answer !== 'string') return invalidArgs(HARNESS_ERROR.answer);
     return { action, runId: args.runId, answer: args.answer };
   }
-  return {
-    action,
-    runId: args.runId,
-    ...(args.waitMs !== undefined && { waitMs: args.waitMs as number }),
-  };
+  if (action === 'result') {
+    if (args.waitMs !== undefined && !isResultWaitMs(args.waitMs as number)) return invalidArgs(HARNESS_ERROR.waitMs);
+    return { action, runId: args.runId, ...(args.waitMs !== undefined && { waitMs: args.waitMs as number }) };
+  }
+  return { action, runId: args.runId };
 }
 
 export function validateHarnessArgs(args: Args): HarnessRequest | ArgsRefusal {
@@ -105,7 +106,6 @@ export function validateHarnessArgs(args: Args): HarnessRequest | ArgsRefusal {
   if (typeof action !== 'string' || !(HARNESS_ACTIONS as readonly string[]).includes(action)) {
     return invalidArgs(HARNESS_ERROR.action);
   }
-  if (args.waitMs !== undefined && !isResultWaitMs(args.waitMs as number)) return invalidArgs(HARNESS_ERROR.waitMs);
   if (action === 'launch') return readLaunch(args);
   if (action === 'list') return { action: 'list' };
   return readRun(args, action as Exclude<HarnessAction, 'launch' | 'list'>);

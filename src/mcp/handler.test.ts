@@ -493,6 +493,29 @@ describe('harness tool', () => {
     expect(definition.validate({ action: 'result', runId: 'run-1', waitMs })).toHaveProperty('error');
   });
 
+  it('ignores an out-of-range waitMs on actions other than result', () => {
+    expect(definition.validate({ action: 'list', waitMs: 30_001 })).toEqual({ action: 'list' });
+    expect(definition.validate({ action: 'status', runId: 'run-1', waitMs: 30_001 }))
+      .toEqual({ action: 'status', runId: 'run-1' });
+    expect(definition.validate({ action: 'cancel', runId: 'run-1', waitMs: 1.5 }))
+      .toEqual({ action: 'cancel', runId: 'run-1' });
+  });
+
+  it('answers list and status carrying an out-of-range waitMs, and refuses a fractional result wait', async () => {
+    const service = harnessService();
+    const executor = executorFor(service);
+    await call(executor, { action: 'launch', harness: 'claude', command: 'go' });
+    const { runs } = expectProjected(await call(executor, { action: 'list', waitMs: 30_001 })) as { runs: unknown[] };
+    expect(runs).toHaveLength(1);
+    expect(expectProjected(await call(executor, { action: 'status', runId: 'run-1', waitMs: 30_001 })))
+      .toMatchObject({ runId: 'run-1', status: 'provisioning' });
+    expect(await call(executor, { action: 'result', runId: 'run-1', waitMs: 1.5 })).toEqual({
+      content: [{ type: 'text', text: `${REFUSAL_MESSAGES.invalid_request} ${HARNESS_ERROR.waitMs}` }],
+      isError: true,
+    });
+    service.dispose();
+  });
+
   it('returns the launch receipt as structured content and the same JSON text', async () => {
     const service = harnessService();
     const receipt = expectProjected(await call(executorFor(service), {

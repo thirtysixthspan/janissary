@@ -8,7 +8,8 @@ import { projection, refusalResult } from './tool-result.js';
 // The run-addressed half of the harness tool. The caller identity is already resolved at this
 // point, and each action has exactly one owner, so every read starts from the owned lookup.
 export type RunRequest =
-  | Readonly<{ action: 'status' | 'result' | 'cancel'; runId: string; waitMs?: number }>
+  | Readonly<{ action: 'status' | 'cancel'; runId: string }>
+  | Readonly<{ action: 'result'; runId: string; waitMs?: number }>
   | Readonly<{ action: 'send' | 'progress'; runId: string; message: string }>
   | Readonly<{ action: 'answer'; runId: string; questionId: string; answer: string }>
   | Readonly<{ action: 'complete'; runId: string; answer: string }>;
