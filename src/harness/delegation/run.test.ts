@@ -1644,6 +1644,22 @@ describe('delegated model and effort selection', () => {
     service.dispose();
   });
 
+  it('refuses a relaunch of a refused OpenCode effort as invalid_request, not a request conflict', async () => {
+    const { service, workspaceRequests } = launchService({
+      capabilities: { ...launchCapabilities(), variantsFor: () => {} },
+    });
+    const request: LaunchRequest = {
+      harness: 'opencode', command: 'one', model: 'opencode-go/deepseek-v4-pro', effort: 'high', requestId: 'req-1',
+    };
+    const refused = { refusal: { error: 'invalid_request', reason: expect.stringContaining('cannot enumerate variants') } };
+    expect(service.launch(caller, request)).toMatchObject(refused);
+    expect(service.launch(caller, { ...request, command: 'two' })).toMatchObject(refused);
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    service.dispose();
+  });
+
   it('refuses a model or OpenCode effort when the service has no capabilities', async () => {
     const { service, workspaceRequests } = launchService({ capabilities: undefined });
     const invalid: LaunchRequest[] = [
