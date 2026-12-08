@@ -24,7 +24,7 @@ import { reportFarStoreReady } from './serve-store-ready.js';
 import { processShellCwd } from './serve-processes-cwd.js';
 import { PendingQuestions } from './serve-pending-questions.js';
 import { ProcessWrites } from './serve-processes-writes.js';
-import { busyStatesOf, latestCaptureOf, processStates, resumeDeliveredTo } from './serve-processes-reads.js';
+import { busyStatesOf, forgetChildOf, latestCaptureOf, processStates, resumeDeliveredTo } from './serve-processes-reads.js';
 
 export class RemoteProcesses {
   private entries = new Map<string, Entry>();
@@ -98,6 +98,8 @@ export class RemoteProcesses {
   // One entry per process still running, in spawn order. An exited process has already been removed
   // by `finish`, so an empty list means the workspace is holding nothing.
   states(): RemoteProcessState[] { return processStates(this.entries); }
+
+  forgetChild(id: string): void { forgetChildOf(this.entries, id); }
 
   storeFor(id: string): string | undefined { return this.entries.get(id)?.store; }
 

@@ -1722,6 +1722,37 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  // A settled run's child lingers in the process table until its PTY exits. The inventory must stop
+  // naming the run at settlement, or an attach in that window would re-project a closed child.
+  it('withdraws a settled run\'s child from the inventory before its process exits', async () => {
+    const f = fixture();
+    await launched(f);
+    expect(f.processes.states().find((process) => process.id === 'run-1')).toMatchObject({ runId: 'run-1' });
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const child = f.processes.states().find((process) => process.id === 'run-1');
+    expect(child).toMatchObject({ id: 'run-1', harness: 'claude', cwd: path.join(f.root, 'run-1') });
+    expect(child).not.toHaveProperty('runId');
+    expect(child).not.toHaveProperty('title');
+    expect(child).not.toHaveProperty('caller');
+    f.processes.killAll();
+  });
+
+  it('withdraws a child cancelled by its tab close before its process exits', async () => {
+    const f = fixture();
+    await launched(f);
+
+    f.processes.kill('run-1');
+    await vi.advanceTimersByTimeAsync(0);
+
+    const child = f.processes.states().find((process) => process.id === 'run-1');
+    expect(child).toBeDefined();
+    expect(child).not.toHaveProperty('runId');
+    f.processes.killAll();
+  });
+
   // The near side closes a projected child tab through the ordinary close walk, which kills the
   // child's remote PTY. That kill is the close intent: the run must settle cancelled like a local
   // tab close, and the exit it causes must not overwrite it.

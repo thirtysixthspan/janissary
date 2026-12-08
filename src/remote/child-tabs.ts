@@ -18,6 +18,9 @@ export type ProjectedChild = { processId: string; label: string; directory?: str
 
 export class RemoteChildTabs {
   private readonly projected = new WeakMap<RemoteEntry, Map<string, ProjectedChild>>();
+  // Runs whose projected tab this side already closed: an inventory read before their child's
+  // process exited must not open them again.
+  private readonly closedRuns = new WeakMap<RemoteEntry, Set<string>>();
 
   constructor(private readonly managers: Managers) {}
 
@@ -31,8 +34,9 @@ export class RemoteChildTabs {
     const children = this.children(entry);
     const live = new Map<string, RemoteProcessState>();
     for (const process of processes) if (process.runId !== undefined) live.set(process.runId, process);
+    const closed = this.closedRuns.get(entry);
     for (const [runId, process] of live) {
-      if (process.harness === undefined) continue;
+      if (process.harness === undefined || closed?.has(runId) === true) continue;
       this.created(entry, {
         type: 'child-created', id: process.id, runId,
         title: process.title ?? process.agentName ?? process.id,
@@ -115,6 +119,9 @@ export class RemoteChildTabs {
 
   private close(entry: RemoteEntry, runId: string, child: ProjectedChild): void {
     this.children(entry).delete(runId);
+    const closed = this.closedRuns.get(entry) ?? new Set<string>();
+    closed.add(runId);
+    this.closedRuns.set(entry, closed);
     entry.channel.detach(child.processId);
     const index = this.managers.tab.findIndex(child.label);
     if (index !== -1) void this.managers.tab.closeTab(index);

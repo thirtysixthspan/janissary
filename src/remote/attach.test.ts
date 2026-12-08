@@ -480,6 +480,22 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  // The far host can read its inventory after a run settled but before its child's process exited.
+  // That inventory still naming the run must not reopen the closed tab or adopt the exiting process.
+  it('does not re-project a closed child an inventory still lists', () => {
+    const h = setup();
+    h.frame(created);
+    h.frame(closed);
+    h.frame({ type: 'session-state-result', processes: [
+      { id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode', runId: 'run-1', title: 'opencode-run-1', caller: 'r1' },
+    ] });
+    expect(h.tabs).toHaveLength(1);
+    expect(h.managers.pty.registerRemotePty).toHaveBeenCalledOnce();
+    expect(h.managers.tab.closeTab).toHaveBeenCalledExactlyOnceWith(1);
+    expect(h.remote.projectedChildOf(created.title)).toBeUndefined();
+    h.remote.dispose();
+  });
+
   it('refuses a created frame that reuses the caller\'s process id and leaves the caller untouched', () => {
     const h = setup();
     const callerOutput = vi.fn();

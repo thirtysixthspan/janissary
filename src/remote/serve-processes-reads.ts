@@ -14,6 +14,13 @@ export function processStates(entries: Map<string, Entry>): RemoteProcessState[]
   }));
 }
 
+// A settled run's child leaves the inventory at once, while its entry stays until the PTY exits so
+// the exit frame and the lease release still follow that exit.
+export function forgetChildOf(entries: Map<string, Entry>, id: string): void {
+  const entry = entries.get(id);
+  if (entry !== undefined) delete entry.child;
+}
+
 export function latestCaptureOf(entries: Map<string, Entry>, id: string): ScreenCapture | undefined {
   return entries.get(id)?.detection?.latestCapture();
 }

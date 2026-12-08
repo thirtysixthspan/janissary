@@ -218,7 +218,9 @@ export class RemoteRunLaunch {
   private watchSettlement(record: RunRecord, processId: string): void {
     record.settlementWaiters.add(() => {
       const status = record.terminalStatus;
-      if (status === undefined || !this.announced.has(processId)) return;
+      if (status === undefined) return;
+      this.options.processes.forgetChild(processId);
+      if (!this.announced.has(processId)) return;
       this.options.send({ type: 'child-closed', id: processId, runId: record.runId, status });
     });
   }
