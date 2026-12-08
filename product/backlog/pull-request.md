@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the background-child layer test assert keyboard focus, as its name and the plan's Tests item 7 promise.
-
-Existing Issue: "leaves the current tab and keyboard focus alone until a normal tab switch focuses its terminal" in `HarnessTabLayer.test.tsx` mocks `HarnessTab` with a no-op `focus`, renders it visible, and asserts only the `active` prop, so nothing checks that a background child's terminal never takes focus on mount. Severity: 2/10
-
-Existing Risk: 3/10 - The real guard is the hidden, `inert` wrapper around a non-current harness tab, since `HarnessTab` focuses its terminal on mount and on PTY change; a regression there would steal focus on every delegated launch while this test stays green.
-
-Proposal Risk: 1/10 - The test then pins the wrapper the behavior depends on, though a future focus path outside that wrapper would still need its own test.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2438 "make the HarnessTabLayer background-child test assert focus". In `web/src/harness/HarnessTabLayer.test.tsx`, change the background-child case to render the non-current child with `visible` false and assert its `[data-tab-label="child"]` wrapper carries `inert` and is hidden, and have the `HarnessTab` mock record `focus()` calls through `useImperativeHandle` so the test asserts none happen before the switch. Rename the test if its final assertions differ from its name. The component `web/src/harness/HarnessTabLayer.tsx` is not changed; the other cases in that file must keep passing.
-
-
 * Correct the pull request description's claim that the web UI changes the projected tab's focus behavior, since no web production code changes.
 
 Existing Issue: The description's "What" section says "The web UI change is limited to the projected tab's focus behavior", while the only `web/` files in the diff are `HarnessTabLayer.test.tsx` and an unrelated `act()` fix in `ShellTab.test.tsx`. Severity: 2/10
