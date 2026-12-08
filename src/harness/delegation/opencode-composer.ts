@@ -1,4 +1,7 @@
 const RULE = /^(\s*)╹▀/;
+// A fresh session's empty composer shows a suggestion such as `Ask anything… "Fix a TODO in the
+// codebase"` in its input row. It is a hint, not typed text.
+const PLACEHOLDER = /^Ask anything… "[^"]*"$/;
 
 export function openCodeComposerEmpty(lines: readonly string[]): boolean | undefined {
   for (let rule = lines.length - 1; rule >= 0; rule--) {
@@ -16,7 +19,8 @@ function boxInputEmpty(lines: readonly string[], rule: number, column: number): 
   if (!boxRow(lines[rule - 1], column)) return false;
   let inputRows = 0;
   for (let index = rule - 2; index >= 0 && boxRow(lines[index], column); index--) {
-    if ((lines[index] ?? '').slice(column + 1).trim() !== '') return false;
+    const text = (lines[index] ?? '').slice(column + 1).trim();
+    if (text !== '' && !PLACEHOLDER.test(text)) return false;
     inputRows++;
   }
   return inputRows > 0;

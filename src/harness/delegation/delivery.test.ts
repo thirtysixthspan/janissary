@@ -66,6 +66,19 @@ const OPENCODE_NOTICE_BOX = [
   '  …/janis…/.janissary/workspace/opencode-2:master  349.8K (33%)',
 ].join('\n');
 
+// A fresh OpenCode 2.4.1 session: the logo, then an empty composer whose input row shows a
+// suggestion placeholder above the agent and model row.
+const OPENCODE_FRESH_BOX = [
+  '                 █▀▀█ █▀▀█ █▀▀█ █▀▀▄',
+  '',
+  '   ┃',
+  '   ┃  Ask anything… "Fix a TODO in the codebase"',
+  '   ┃',
+  '   ┃  Build · Hy4 flash Free OpenCode',
+  '   ╹▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀',
+  '                              tab agents  ctrl+p commands',
+].join('\n');
+
 function capture(text: string, capturedAt: number, settled = false): ScreenCapture {
   return settled ? { text, capturedAt, settled: true } : { text, capturedAt };
 }
@@ -166,6 +179,17 @@ describe('composer emptiness', () => {
   it('reads an OpenCode composer holding text as not empty', () => {
     const typed = OPENCODE_BOX.replace('   ┃\n   ┃  Build', '   ┃  hello\n   ┃  Build');
     expect(composerEmpty(capture(typed, 1), 'opencode')).toBe(false);
+  });
+
+  it('reads a fresh OpenCode composer showing only its suggestion placeholder as empty', () => {
+    expect(composerEmpty(capture(OPENCODE_FRESH_BOX, 1), 'opencode')).toBe(true);
+  });
+
+  it('reads text typed beside or instead of the placeholder as not empty', () => {
+    const typed = OPENCODE_FRESH_BOX.replace('Ask anything… "Fix a TODO in the codebase"', 'Ask anything about this');
+    const extra = OPENCODE_FRESH_BOX.replace('   ┃\n   ┃  Build', '   ┃  hello\n   ┃  Build');
+    expect(composerEmpty(capture(typed, 1), 'opencode')).toBe(false);
+    expect(composerEmpty(capture(extra, 1), 'opencode')).toBe(false);
   });
 
   it('reads an OpenCode rule without its agent row or input rows as not empty', () => {
