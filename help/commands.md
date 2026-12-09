@@ -75,7 +75,7 @@
 | `layout sidebar` | `layout sidebar left\|right <width>` sets a sidebar's width |
 | `layout split` | `layout split <percent>` sets the left pane's share of the center area |
 | `layout window` | `layout window <width> <height>` sets the application window size |
-| `mcp` | Print the local MCP server's state as a key/value block, never the token |
+| `mcp` | Print the local MCP server's state, tools, and resources as a key/value block, never the token |
 | `memory` | Run a memory store action: `memory <record\|search\|export\|get\|update\|remove\|list\|open>`; a bare `memory` prints the usage |
 | `memory export` | `memory export <memory-id> [[--] "<query>"]` prints complete records as compact JSON |
 | `memory get` | `memory get <memory-id> <n>` prints one record as JSON |

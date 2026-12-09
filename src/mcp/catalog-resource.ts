@@ -7,7 +7,7 @@ function harnessLink(harness: string): string {
   return `${CATALOG_RESOURCE_URI}/${harness}`;
 }
 
-const HARNESS_TEMPLATE = harnessLink('{harness}');
+export const HARNESS_CATALOG_TEMPLATE = harnessLink('{harness}');
 
 export type CatalogReader = () => ModelCatalog;
 
@@ -42,7 +42,7 @@ export function registerCatalogResources(server: McpServer, readCatalog: Catalog
     (uri) => ({ contents: [{ uri: uri.href, mimeType, text: encodeModelCatalog(readCatalog()) }] }),
   );
 
-  const template = new ResourceTemplate(HARNESS_TEMPLATE, {
+  const template = new ResourceTemplate(HARNESS_CATALOG_TEMPLATE, {
     list: () => ({
       resources: Object.keys(readCatalog()).map((harness) => ({ uri: harnessCatalogUri(harness), name: harness })),
     }),

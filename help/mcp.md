@@ -2,13 +2,14 @@
 
 Print the local MCP server's state in the current transcript as a plain key/value block. The server's token is never shown.
 
-When the server is running, the block has four lines:
+When the server is running, the block has five lines:
 
 ```
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
 tools: question, memory, web, open, edit, harness
+resources: models://catalog, models://catalog/{harness}, harness://runs/{runId}
 ```
 
 When the server is not running, only two lines appear:
