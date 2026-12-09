@@ -3,12 +3,9 @@
 ## ready
 
 
-
-* show tabs spawned by a harness in a new tab strip nested under the spawning tab's metadata row.
-
-
-
 ## development
+
+* show tabs spawned by a harness in a new nested drop down menu
 
 * update rate-plan-complexity based on recent planning outcomes.
 
