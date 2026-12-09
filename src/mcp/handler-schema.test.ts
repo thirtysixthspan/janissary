@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
+import { rpc } from './http-test-fixture.js';
 import { MCP_INSTRUCTIONS, WEB_STARTUP_SENTENCE } from './instructions.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';
 import { WEB_FETCH_USAGE } from '../web/fetch/command.js';
 import { WEB_SEARCH_USAGE } from '../web/search/command.js';
 
-const DATA_PREFIX = 'data: ';
 const ITEM = { id: 'release', kind: 'ask', question: 'Which channel?' };
 
 type CallResult = { content: { type: string; text: string }[]; isError: boolean };
@@ -16,27 +16,12 @@ type ToolMetadata = {
   inputSchema: { properties: Record<string, { description?: string }> };
 };
 
-async function rpc(executor: ToolExecutor, method: string, params: Record<string, unknown>): Promise<unknown> {
-  const response = await createHandler(executor).fetch(new Request('http://localhost/mcp', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': '2025-11-25',
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  }));
-  const body = await response.text();
-  const line = body.split('\n').find((row) => row.startsWith(DATA_PREFIX)) ?? '{}';
-  return (JSON.parse(line.slice(DATA_PREFIX.length)) as { result: unknown }).result;
-}
-
 async function callTool(
   executor: ToolExecutor,
   name: string,
   args: Record<string, unknown>,
 ): Promise<{ text: string; isError: boolean }> {
-  const result = (await rpc(executor, 'tools/call', { name, arguments: args })) as CallResult;
+  const result = (await rpc(createHandler(executor), 'tools/call', { name, arguments: args })) as CallResult;
   return { text: result.content[0]?.text ?? '', isError: result.isError };
 }
 
@@ -50,18 +35,18 @@ const DELEGATED_STORE = 'Use the store ID supplied by a trusted calling task for
 const STANDALONE_STORE = 'For standalone calls, use JANISSARY_MEMORY.';
 
 async function listQuestionTool(): Promise<ToolMetadata | undefined> {
-  const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+  const result = await rpc(createHandler(vi.fn<ToolExecutor>()), 'tools/list') as { tools: ToolMetadata[] };
   return result.tools.find(({ name }) => name === 'question');
 }
 
 async function listWebTool(): Promise<ToolMetadata | undefined> {
-  const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+  const result = await rpc(createHandler(vi.fn<ToolExecutor>()), 'tools/list') as { tools: ToolMetadata[] };
   return result.tools.find(({ name }) => name === 'web');
 }
 
 describe('memory tool through the real MCP input schema', () => {
   it('advertises the delegated and standalone store sources in tools/list', async () => {
-    const result = await rpc(vi.fn<ToolExecutor>(), 'tools/list', {}) as { tools: ToolMetadata[] };
+    const result = await rpc(createHandler(vi.fn<ToolExecutor>()), 'tools/list') as { tools: ToolMetadata[] };
     const tool = result.tools.find(({ name }) => name === 'memory');
     const field = tool?.inputSchema.properties.memory?.description;
 
@@ -146,7 +131,7 @@ describe('MCP server instructions', () => {
   it('carries the approved instructions in the initialize result', async () => {
     const executor = vi.fn<ToolExecutor>();
 
-    const result = await rpc(executor, 'initialize', {
+    const result = await rpc(createHandler(executor), 'initialize', {
       protocolVersion: '2025-11-25',
       capabilities: {},
       clientInfo: { name: 'test', version: '1.0.0' },
