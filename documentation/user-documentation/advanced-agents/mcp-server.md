@@ -10,10 +10,11 @@ mcp
 status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
-tools: question, memory, web, open, edit
+tools: question, memory, web, open, edit, harness
+resources: models://catalog, models://catalog/{harness}, harness://runs/{runId}
 ```
 
-The address is loopback only. The server offers five tools, `question`, `memory`, `web`, `open`, and `edit`, and `mcp` never prints its token. The `memory` tool lets the agents in one harness session search and record shared notes. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for its actions, search language, and refusals. The `open` and `edit` tools show a text file from the calling harness in a local editor tab, with `edit` also taking an optional line number, and edits save back to that harness. When the server isn't running, `mcp` prints `status: not running` and a `reason` line instead.
+The address is loopback only. The server offers six tools, `question`, `memory`, `web`, `open`, `edit`, and `harness`, and `mcp` never prints its token. Its `resources:` line lists the model catalog, a per-harness catalog, and a delegated-run snapshot. The `memory` tool lets the agents in one harness session search and record shared notes. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for its actions, search language, and refusals. The `open` and `edit` tools show a text file from the calling harness in a local editor tab, with `edit` also taking an optional line number, and edits save back to that harness. When the server isn't running, `mcp` prints `status: not running` and a `reason` line instead.
 
 <img class="agent-float" src="/agents/dogan-south-east.png" alt="" />
 

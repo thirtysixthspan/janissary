@@ -2,12 +2,14 @@ import { describe, it, expect, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import type { McpStatus } from '../mcp/manager.js';
 import type { CommandInvocationContext } from './types.js';
+import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
+import { CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE } from '../mcp/catalog-resource.js';
 import { command } from './mcp.js';
 
 const TOKEN = 'never-print-this-token';
 const RUNNING: McpStatus = { status: 'running', url: 'http://127.0.0.1:43127/mcp', port: 43_127 };
 const STOPPED: McpStatus = { status: 'not running', reason: 'not started' };
-const RUNNING_OUTPUT = 'status: running\nurl: http://127.0.0.1:43127/mcp\nport: 43127\ntools: question, memory, web, open, edit, harness';
+const RUNNING_OUTPUT = 'status: running\nurl: http://127.0.0.1:43127/mcp\nport: 43127\ntools: question, memory, web, open, edit, harness\nresources: models://catalog, models://catalog/{harness}, harness://runs/{runId}';
 const STOPPED_OUTPUT = 'status: not running\nreason: not started';
 
 type Entry = { input: string; output: string };
@@ -49,7 +51,7 @@ describe('mcp command', () => {
     }
   });
 
-  it('prints the four-line running block', () => {
+  it('prints the running block with tools and resources', () => {
     const { append } = run(RUNNING);
     expect(outputOf(append)).toBe(RUNNING_OUTPUT);
     expect(outputOf(append).split('\n')).toEqual([
@@ -57,8 +59,16 @@ describe('mcp command', () => {
       'url: http://127.0.0.1:43127/mcp',
       'port: 43127',
       'tools: question, memory, web, open, edit, harness',
+      'resources: models://catalog, models://catalog/{harness}, harness://runs/{runId}',
     ]);
     expect(append).toHaveBeenCalledWith('janus', { input: 'mcp', output: RUNNING_OUTPUT });
+  });
+
+  it('advertises the catalog and run resource URIs', () => {
+    const { append } = run(RUNNING);
+    expect(outputOf(append).split('\n')).toContain(
+      `resources: ${[CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE, RUN_RESOURCE_TEMPLATE].join(', ')}`,
+    );
   });
 
   it('prints only status and reason when the server is not running', () => {
@@ -69,6 +79,7 @@ describe('mcp command', () => {
       'reason: not started',
     ]);
     expect(outputOf(append)).not.toContain('tools:');
+    expect(outputOf(append)).not.toContain('resources:');
     expect(outputOf(append)).not.toContain('url:');
   });
 

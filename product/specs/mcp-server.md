@@ -103,7 +103,10 @@ status: running
 url: http://127.0.0.1:<port>/mcp
 port: <port>
 tools: question, memory, web, open, edit, harness
+resources: models://catalog, models://catalog/{harness}, harness://runs/{runId}
 ```
+
+The `resources:` line names the model catalog, its per-harness form, and the delegated-run snapshot. The last two use the same placeholder names the server advertises in `resources/templates/list`.
 
 While it is not running it prints only:
 
