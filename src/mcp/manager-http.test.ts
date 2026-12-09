@@ -184,6 +184,50 @@ async function readResource(
   return JSON.parse(data.slice('data: '.length));
 }
 
+const MODERN_VERSION = '2026-07-28';
+const MODERN_META = {
+  'io.modelcontextprotocol/protocolVersion': MODERN_VERSION,
+  'io.modelcontextprotocol/clientInfo': { name: 'catalog-listener-test', version: '1.0.0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+};
+
+type SseFrame = {
+  method?: string;
+  params?: { uri?: string; notifications?: Record<string, unknown> };
+};
+
+async function cancelReader(reader: ReadableStreamDefaultReader<Uint8Array> | undefined): Promise<void> {
+  if (reader === undefined) return;
+  try {
+    await reader.cancel();
+  } catch {
+    return;
+  }
+}
+
+async function readFrames(
+  reader: ReadableStreamDefaultReader<Uint8Array>,
+  decoder: TextDecoder,
+  count: number,
+): Promise<SseFrame[]> {
+  const frames: SseFrame[] = [];
+  let buffer = '';
+  while (frames.length < count) {
+    const { value, done } = await reader.read();
+    if (done) throw new Error('subscription stream closed before the expected frames');
+    buffer += decoder.decode(value, { stream: true });
+    let boundary: number;
+    while ((boundary = buffer.indexOf('\n\n')) !== -1 && frames.length < count) {
+      const frame = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      const data = frame.split('\n').find((line) => line.startsWith('data: '));
+      if (data === undefined) continue;
+      frames.push(JSON.parse(data.slice('data: '.length)) as SseFrame);
+    }
+  }
+  return frames;
+}
+
 // A bearer-only probe for the resource endpoint: it answers with the HTTP status the guard chose.
 async function resourceStatus(url: string, headers: Record<string, string>, uri: string): Promise<number> {
   const response = await fetch(url, {
@@ -913,6 +957,84 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
       new AbortController().signal,
     );
     expect(admitted).toMatchObject({ result: { isError: false, structuredContent: { status: 'provisioning' } } });
+  });
+
+  it('streams catalog resource updates from the running local listener', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+
+    const fullUri = CATALOG_RESOURCE_URI;
+    const changingUri = harnessCatalogUri('claude');
+    const unchangedUri = harnessCatalogUri('codex');
+    seedCatalog(root, { claude: [{ id: 'kept' }, { id: 'changing' }], codex: [{ id: 'other' }] });
+    managers.models.reload();
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    try {
+      const response = await fetch(launch.url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'text/event-stream',
+          authorization: `Bearer ${scope}`,
+          'mcp-protocol-version': MODERN_VERSION,
+          'mcp-method': 'subscriptions/listen',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 80, method: 'subscriptions/listen',
+          params: {
+            _meta: MODERN_META,
+            notifications: {
+              resourceSubscriptions: [fullUri, changingUri, unchangedUri],
+              resourcesListChanged: true,
+            },
+          },
+        }),
+        signal: controller.signal,
+      });
+      expect(response.status).toBe(200);
+      if (response.body === null) throw new Error('expected a subscription stream');
+      reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      const ackFrames = await readFrames(reader, decoder, 1);
+      const ack = ackFrames[0];
+      expect(ack).toMatchObject({
+        method: 'notifications/subscriptions/acknowledged',
+        params: {
+          notifications: {
+            resourceSubscriptions: [fullUri, changingUri, unchangedUri],
+            resourcesListChanged: true,
+          },
+        },
+      });
+
+      seedCatalog(root, { claude: [{ id: 'kept' }, { id: 'changed' }], codex: [{ id: 'other' }] });
+      managers.models.reload();
+      const first = await readFrames(reader, decoder, 2);
+      expect(first.map((frame) => [frame.method, frame.params?.uri])).toEqual([
+        ['notifications/resources/updated', fullUri],
+        ['notifications/resources/updated', changingUri],
+      ]);
+
+      seedCatalog(root, {
+        claude: [{ id: 'kept' }, { id: 'changed' }],
+        codex: [{ id: 'other' }],
+        gemini: [{ id: 'new' }],
+      });
+      managers.models.reload();
+      const second = await readFrames(reader, decoder, 2);
+      expect(second.map((frame) => frame.method)).toEqual([
+        'notifications/resources/updated',
+        'notifications/resources/list_changed',
+      ]);
+      expect(second[0]?.params?.uri).toBe(fullUri);
+    } finally {
+      clearTimeout(timeout);
+      controller.abort();
+      await cancelReader(reader);
+    }
   });
 
   it('reads a refreshed catalog through the existing listener', async () => {

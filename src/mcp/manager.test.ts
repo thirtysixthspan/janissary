@@ -4,6 +4,7 @@ import type * as Fs from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createServer } from 'node:http';
+import { messageBus } from '../bus.js';
 import { getConfig } from '../config.js';
 import { loopbackReachable } from '../http-test-fixture.js';
 import type { Managers } from '../managers.js';
@@ -29,6 +30,7 @@ function fixtureManagers(): Managers {
       byLabel: (label: string) => tabs.find((tab) => tab.label === label),
     },
     questions: { register: vi.fn(async () => 'answer') },
+    models: { snapshot: () => ({}) },
   } as unknown as Managers;
 }
 
@@ -254,6 +256,27 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
       expect(status.port).toBe(override);
       expect(manager.localLaunch()?.token).toBe('saved-token');
       expect(readFileSync(file, 'utf8')).toBe(savedText);
+    } finally {
+      manager.dispose();
+    }
+  });
+
+  it('stops forwarding catalog changes after dispose', async () => {
+    const snapshot = vi.fn(() => ({ claude: [{ id: 'one' }] }));
+    const managers = fixtureManagers();
+    managers.models = { snapshot } as unknown as Managers['models'];
+    const manager = new McpManager(managers, root);
+    try {
+      await manager.ready;
+      expect(snapshot).toHaveBeenCalledTimes(1);
+
+      messageBus.emit('models', { type: 'changed' });
+      expect(snapshot).toHaveBeenCalledTimes(2);
+
+      manager.dispose();
+      snapshot.mockClear();
+      messageBus.emit('models', { type: 'changed' });
+      expect(snapshot).not.toHaveBeenCalled();
     } finally {
       manager.dispose();
     }

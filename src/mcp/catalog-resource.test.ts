@@ -7,6 +7,12 @@ import { rpc } from './http.test.fixture.js';
 import type { ToolExecutor } from './tools.js';
 
 const CATALOG_URI = 'models://catalog';
+const MODERN_VERSION = '2026-07-28';
+const MODERN_META = {
+  'io.modelcontextprotocol/protocolVersion': MODERN_VERSION,
+  'io.modelcontextprotocol/clientInfo': { name: 'catalog-test', version: '1.0.0' },
+  'io.modelcontextprotocol/clientCapabilities': {},
+};
 
 type RpcReply = {
   result?: unknown;
@@ -34,7 +40,49 @@ async function rpcEnvelope(
   return JSON.parse(data.slice('data: '.length)) as RpcReply;
 }
 
+async function modernRpc(handler: McpHttpHandler, method: string, params: Record<string, unknown> = {}): Promise<RpcReply> {
+  const response = await handler.fetch(new Request('http://localhost/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': MODERN_VERSION,
+      'mcp-method': method,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: MODERN_META } }),
+  }));
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  const data = body.split('\n').find((line) => line.startsWith('data: '));
+  if (data === undefined) {
+    try {
+      return JSON.parse(body) as RpcReply;
+    } catch {
+      throw new Error(`Expected a JSON-RPC response, got: ${body}`);
+    }
+  }
+  return JSON.parse(data.slice('data: '.length)) as RpcReply;
+}
+
 describe('fixed model catalog resource', () => {
+  it('advertises resource subscriptions only to modern-era instances', async () => {
+    const withCatalog = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, () => ({}));
+    const withoutCatalog = createHandler(vi.fn<ToolExecutor>());
+
+    const modernWithReader = await modernRpc(withCatalog, 'server/discover');
+    expect(modernWithReader.result).toMatchObject({
+      capabilities: { resources: { subscribe: true, listChanged: true } },
+    });
+    const modernWithoutReader = await modernRpc(withoutCatalog, 'server/discover');
+    expect(modernWithoutReader.result).not.toHaveProperty('capabilities.resources.subscribe');
+    const legacyWithReader = await rpcEnvelope(withCatalog, 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1.0.0' },
+    });
+    expect(legacyWithReader.result).not.toHaveProperty('capabilities.resources.subscribe');
+  });
+
   it('lists the catalog and one entry per harness key', async () => {
     const readCatalog = vi.fn<CatalogReader>(() => ({ claude: [{ id: 'standard' }], codex: [] }));
     const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, readCatalog);

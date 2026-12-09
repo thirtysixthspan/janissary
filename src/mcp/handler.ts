@@ -64,7 +64,14 @@ export function createHandler(
 ): McpHttpHandler {
   return createMcpHandler((ctx) => {
     const identity = identityOf(ctx.authInfo, incarnationOf);
-    const server = new McpServer({ name: 'janissary', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
+    const subscribable = ctx.era === 'modern' && readCatalog !== undefined;
+    const server = new McpServer(
+      { name: 'janissary', version: '1.0.0' },
+      {
+        instructions: MCP_INSTRUCTIONS,
+        ...(subscribable && { capabilities: { resources: { subscribe: true } } }),
+      },
+    );
     for (const definition of TOOLS) {
       server.registerTool(
         definition.name,

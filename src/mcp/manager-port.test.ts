@@ -37,6 +37,7 @@ function fixtureManagers(): Managers {
       byLabel: (label: string) => tabs.find((tab) => tab.label === label),
     },
     questions: { register: vi.fn(async () => 'answer') },
+    models: { snapshot: () => ({}) },
   } as unknown as Managers;
 }
 
