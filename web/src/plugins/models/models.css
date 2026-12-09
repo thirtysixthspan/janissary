@@ -1,4 +1,4 @@
-.models-tab { padding: 0; gap: 0; overflow-y: auto; }
+.models-tab { padding: 0; gap: 0; overflow: auto; }
 .models-header { min-height: 28px; padding: 6px 12px; font-size: 12px; border-bottom: 1px solid var(--border); }
 .models-header .plugin-actions button {
   background: transparent; border: none; color: var(--muted); cursor: pointer;
@@ -10,10 +10,16 @@
 .models-error button { margin-left: 8px; }
 .models-empty { padding: 8px 12px; color: var(--muted); }
 .models-columns, .models-row {
-  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1.2fr) 7em 3.5em;
+  display: grid; grid-template-columns: var(--models-columns, minmax(0, 1.4fr) minmax(0, 1.2fr) 7em 3.5em);
+  min-width: calc(var(--models-tracks-width, 10.5em) + 60px); box-sizing: border-box;
   gap: 12px; align-items: baseline; padding: 0 12px; color: var(--muted); font-size: 12px; text-align: left;
 }
 .models-columns { border-bottom: 1px solid var(--border); }
+.models-column-head { position: relative; align-self: stretch; }
+.models-column-resize { position: absolute; inset: 0 0 0 auto; width: 8px; cursor: col-resize; touch-action: none; }
+.models-column-resize:hover { box-shadow: inset -1px 0 var(--accent); }
+.models-column-resize[data-resizing] { box-shadow: inset -2px 0 var(--accent); }
+.models-tab:has(.models-column-resize[data-resizing]) { cursor: col-resize; user-select: none; }
 .models-row {
   padding-top: 4px; padding-bottom: 4px; white-space: nowrap; color: var(--fg);
 }
@@ -31,7 +37,7 @@
 .models-group { display: flex; flex-direction: column; }
 .models-group-heading { margin: 12px 12px 4px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .models-tab-narrow .models-columns { display: none; }
-.models-tab-narrow .models-row { display: block; white-space: normal; border-bottom: 1px solid var(--border); }
+.models-tab-narrow .models-row { display: block; min-width: 0; white-space: normal; border-bottom: 1px solid var(--border); }
 .models-tab-narrow .models-row-primary { display: flex; align-items: center; gap: 8px; }
 .models-tab-narrow .models-row-id { flex: 1; min-width: 0; white-space: nowrap; }
 .models-tab-narrow .models-row-secondary {

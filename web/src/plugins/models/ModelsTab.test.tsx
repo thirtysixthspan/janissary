@@ -42,7 +42,7 @@ function renderTab(value: ModelsPayload, capabilitiesValue = capabilities().valu
 describe('ModelsTab rendering', () => {
   it('shows provider groups and the four center-table columns', () => {
     const { container } = renderTab(payload());
-    expect([...container.querySelectorAll(':scope .models-columns span')].map((node) => node.textContent))
+    expect([...container.querySelectorAll(':scope .models-columns > span')].map((node) => node.textContent))
       .toEqual(['Model', 'Name', 'Harness', '']);
     expect([...container.querySelectorAll('.models-group-heading')].map((node) => node.textContent))
       .toEqual(['Google', 'OpenAI']);
