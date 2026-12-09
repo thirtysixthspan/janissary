@@ -12,6 +12,8 @@
 
 ## development
 
+* add roles as mcp resoource 
+
 * Let any Janissary harness delegate work to an OpenCode, Claude, or Codex tab over MCP. Expose harness as a background job. The caller supplies context, a command to execute, and a harness type, with optional model, effort, and memory ID. Return a structured receipt with a runId immediately so the caller can keep working. Reuse the existing launcher and submit the context and command together as the child’s first prompt.
   Give every child a fresh workspace with network access, an E2E browser, MCP, Memory, Auto-approve, and Auto-resume enabled. Inject a supplied memory ID as JANISSARY_MEMORY, or generate a fresh ID when omitted. Start with same-host delegation because memory stores live on the host running the harness. Support model and effort selection across all three harnesses, including adding Auto-resume for Claude and effort handling for OpenCode. Reject unsupported model and effort combinations before provisioning.
   Use ordinary MCP tool calls as the baseline for all three harnesses. Let the caller list its runs, check status by ID, retrieve a result with an optional bounded wait, send follow-up instructions, answer clarifications, and cancel a run. Report provisioning, running, waiting for input, waiting for a usage-limit reset, and terminal outcomes. Include the reason, last update time, and expected resume time when known. A child can be waiting even when its tab appears idle.
