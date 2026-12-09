@@ -385,21 +385,26 @@ close event travels the other way and is never refused — a client is always to
 actually died.
 
 Playwright also publishes its own WebSocket path through an unauthenticated discovery route on the
-browser's private loopback port. Every browser binds that port inside one small reserved band at the
-top of the dynamic port range, and the harness profile denies outbound connections to the whole band
+browser's private loopback port. Every browser binds that port inside one small reserved band, ports
+32512 through 32767, and the harness profile denies outbound connections to the whole band
 after its general network rule. So for a workspaced harness that Seatbelt actually confines, the
 guard is the only transport route to a browser — not just to its own tab's browser, but to every
 browser on the machine. The deny applies to every confined workspaced spawn, whether or not that tab
 asked for a browser at all, since a harness without one would otherwise be free to reach every
 browser the others own. It names the band rather than any particular port, so it also covers a
-browser started after that harness was already running. The guard's port is drawn from outside the
-band and stays reachable, as does every other destination the workspace policy allows.
+browser started after that harness was already running. The guard's port is drawn from the dynamic
+port range, outside the band, and stays reachable, as does every other destination the workspace
+policy allows.
 
 The band is what makes that boundary static, and it costs two things. It caps how many browsers can
 run at once: a launch that finds no free port in it fails and is reported on the tab rather than
 quietly binding a port outside the band. And a loopback service a harness starts on a port inside the
-band is unreachable from that harness, which is why the band sits at the very top of the range,
-clear of the ports local development servers conventionally use.
+band is unreachable from that harness. That is why the band sits just below every common operating
+system's dynamic port range (Linux from 32768, macOS and Windows from 49152), never inside one. A
+process that listens on a port the operating system picks for it, such as opencode's private server
+or an MCP server a harness starts, always gets a port outside the band, so a confined harness can
+always connect to its own listeners. The band is also clear of the ports local development servers
+conventionally use.
 
 Both ends of that private hop are pinned to one loopback address rather than resolved by name, and
 the endpoint the harness receives names the same one. A host that answers `localhost` with an IPv6

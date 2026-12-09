@@ -675,13 +675,13 @@ describe('the far-side MCP endpoint', () => {
     }
   });
 
-  it('listens below the denied browser band when the draw lands inside it', async () => {
+  it('listens outside the denied browser band when the draw lands inside it', async () => {
     cryptoMock.randomInt = () => BROWSER_PORT_BAND_FIRST + 7;
     try {
       const mcp = new FarSideMcp(vi.fn(), 'r1');
       const port = await endpointPort(mcp);
       mcp.dispose();
-      expect(port).toBeLessThan(BROWSER_PORT_BAND_FIRST);
+      expect(port).toBeGreaterThanOrEqual(49_152);
       expect(isBrowserBandPort(port)).toBe(false);
     } finally {
       cryptoMock.randomInt = undefined;

@@ -8,7 +8,7 @@ import { getConfig } from '../config.js';
 import { loopbackReachable } from '../http-test-fixture.js';
 import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
-import { BROWSER_PORT_BAND_FIRST, BROWSER_PORT_BAND_LAST } from '../sandbox/browser/ports.js';
+import { BROWSER_PORT_BAND_FIRST, BROWSER_PORT_BAND_LAST, isBrowserBandPort } from '../sandbox/browser/ports.js';
 import type { Tab } from '../tab/types.js';
 import { McpManager } from './manager.js';
 
@@ -227,7 +227,7 @@ describe.skipIf(!canReachLoopback)('McpManager', () => {
       expect(status.status).toBe('running');
       if (status.status !== 'running') throw new Error('expected a running server');
       expect(status.port).not.toBe(override);
-      expect(status.port).toBeLessThan(BROWSER_PORT_BAND_FIRST);
+      expect(isBrowserBandPort(status.port)).toBe(false);
       expect(second.localLaunch()?.token).toBe(token);
       expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ port: status.port, token });
       expect(statSync(file).mode & 0o777).toBe(0o600);

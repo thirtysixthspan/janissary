@@ -6,11 +6,15 @@
 // never one belonging to another tab. Denying the set statically is what makes the boundary hold for
 // every browser at once, and that requires the set to be known without reference to any launch.
 //
-// The band sits at the tail of the dynamic range (see `src/browser/e2e-ports.ts`) so the ports left
-// over for guards stay one contiguous interval rather than two. It is small on purpose: it caps how
-// many browsers can run at once, and it costs one profile clause per port.
+// The band sits just below every common dynamic port range (Linux starts at 32768, macOS and Windows
+// at 49152), never inside one. The OS hands ports from that range to any process that listens on
+// port 0, such as opencode's private `--standalone` server or an MCP server a harness starts, and a
+// confined process whose OS-assigned port fell inside the band could not connect to its own
+// listener. Guards draw from the dynamic range instead (see `src/browser/e2e-ports.ts`). The band
+// is small on purpose: it caps how many browsers can run at once, and it costs one profile clause
+// per port.
 
-export const BROWSER_PORT_BAND_FIRST = 65_280;
+export const BROWSER_PORT_BAND_FIRST = 32_512;
 export const BROWSER_PORT_BAND_COUNT = 256;
 export const BROWSER_PORT_BAND_LAST = BROWSER_PORT_BAND_FIRST + BROWSER_PORT_BAND_COUNT - 1;
 

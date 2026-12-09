@@ -14,6 +14,7 @@ vi.mock('node:crypto', () => ({ randomInt: vi.fn() }));
 const DRAWN = 50_000;
 const FIRST_PORT = 49_152;
 const LAST_PORT = 65_535;
+const LINUX_DYNAMIC_FIRST = 32_768;
 
 const live: BrowserPorts[] = [];
 
@@ -41,12 +42,12 @@ describe('allocateBrowserPorts within one launch', () => {
     expect(ports.guardPort).not.toBe(ports.browserPort);
   });
 
-  it('stays inside the dynamic range', () => {
+  it('keeps the guard inside the dynamic range and the browser inside the band', () => {
     const ports = allocate();
-    for (const port of [ports.guardPort, ports.browserPort]) {
-      expect(port).toBeGreaterThanOrEqual(FIRST_PORT);
-      expect(port).toBeLessThanOrEqual(LAST_PORT);
-    }
+    expect(ports.guardPort).toBeGreaterThanOrEqual(FIRST_PORT);
+    expect(ports.guardPort).toBeLessThanOrEqual(LAST_PORT);
+    expect(ports.browserPort).toBeGreaterThanOrEqual(BROWSER_PORT_BAND_FIRST);
+    expect(ports.browserPort).toBeLessThanOrEqual(BROWSER_PORT_BAND_LAST);
   });
 });
 
@@ -54,12 +55,14 @@ describe('allocateBrowserPorts within one launch', () => {
 // would be reachable from every confined harness on the host — and a guard port inside it would be
 // unreachable from the harness that owns it.
 describe('allocateBrowserPorts and the denied band', () => {
-  // The guard range is derived as "the dynamic range minus the band", which is only one contiguous
-  // interval while the band is that range's tail. Moving the band without moving this would hand out
-  // guard ports that overlap it.
-  it('places the band at the very top of the dynamic range', () => {
-    expect(BROWSER_PORT_BAND_LAST).toBe(LAST_PORT);
-    expect(BROWSER_PORT_BAND_FIRST).toBeGreaterThan(FIRST_PORT);
+  // The OS hands a process listening on port 0 a port from its dynamic range, so a band inside any
+  // such range eventually denies a confined process the connection to its own listener: opencode's
+  // `--standalone` TUI failed to reach its private server with `Transport: EPERM` whenever macOS
+  // picked a port at the top of 49152–65535. Linux's dynamic range starts lowest, at 32768.
+  it('places the whole band below every OS dynamic port range', () => {
+    expect(BROWSER_PORT_BAND_LAST).toBeLessThan(LINUX_DYNAMIC_FIRST);
+    expect(BROWSER_PORT_BAND_LAST).toBeLessThan(FIRST_PORT);
+    expect(BROWSER_PORT_BAND_LAST - BROWSER_PORT_BAND_FIRST + 1).toBe(256);
   });
 
   it('draws every browser port from the band and no guard port from it', () => {
