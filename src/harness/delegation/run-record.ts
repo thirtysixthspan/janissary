@@ -115,6 +115,9 @@ export type RunRecord = {
   // stops the child drain but leaves the terminal event to be delivered, and ending the caller
   // session stops this loop and drops the record together.
   events: RunEventQueue;
+  // `events` names the queue above, so the per-run opt-out needs a distinct field name. It is
+  // copied from the admitted launch only when that launch opts out.
+  eventsOff?: true;
   eventLoop?: RunDeliveryLoop;
 };
 
@@ -126,6 +129,7 @@ export type RunRecordInit = Readonly<{
   childLabel?: string;
   childProcessId?: string;
   deadlineAt?: string;
+  eventsOff?: true;
 }>;
 
 // The child identity a run has recorded, once its child tab is known.
@@ -151,5 +155,6 @@ export function createRunRecord(init: RunRecordInit): RunRecord {
     ...(init.childLabel !== undefined && { childLabel: init.childLabel }),
     ...(init.childProcessId !== undefined && { childProcessId: init.childProcessId }),
     ...(init.deadlineAt !== undefined && { deadlineAt: init.deadlineAt }),
+    ...(init.eventsOff !== undefined && { eventsOff: init.eventsOff }),
   };
 }

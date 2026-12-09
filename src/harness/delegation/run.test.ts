@@ -229,6 +229,55 @@ describe('run records and settlement', () => {
     expect(cleared).not.toHaveProperty('question');
   });
 
+  it('keeps the same snapshots and actions for a run launched with events false', () => {
+    const now = clock();
+    const { service } = launchService({ now });
+    const offOutcome = service.launch(caller, { harness: 'claude', command: 'off', events: false });
+    const onOutcome = service.launch(caller, { harness: 'claude', command: 'on' });
+    if (!('receipt' in offOutcome) || !('receipt' in onOutcome)) throw new Error('Expected receipts.');
+    const offRecord = service.get(offOutcome.receipt.runId)!;
+    const onRecord = service.get(onOutcome.receipt.runId)!;
+    const pending = { progress: 'writing tests', questionId: 'q-1', question: 'Which file?' };
+    for (const record of [offRecord, onRecord]) {
+      attachRunChild(record, child, now());
+      transitionRun(record, { status: 'running', now: now() });
+      setRunProgress(record, pending.progress, now());
+      const request = { tab: 'child', kind: 'ask' as const, question: pending.question };
+      setRunClarification(record, {
+        questionId: pending.questionId, question: pending.question, arguments: request, resolve: () => {},
+      }, now());
+    }
+
+    const statusOff = projectRunStatus(offRecord);
+    const statusOn = projectRunStatus(onRecord);
+    expect(Object.keys(statusOff)).toEqual(Object.keys(statusOn));
+    expect(statusOff).toMatchObject(pending);
+    expect(statusOff).not.toHaveProperty('events');
+    expect(statusOff).not.toHaveProperty('eventsOff');
+
+    const listed = service.list(caller).runs;
+    const listOff = listed.find((entry) => entry.runId === offRecord.runId)!;
+    const listOn = listed.find((entry) => entry.runId === onRecord.runId)!;
+    expect(Object.keys(listOff)).toEqual(Object.keys(listOn));
+    expect(listOff).toMatchObject(pending);
+    expect(listOff).not.toHaveProperty('events');
+    expect(listOff).not.toHaveProperty('eventsOff');
+
+    const resultOff = projectRunResult(offRecord);
+    expect(Object.keys(resultOff)).toEqual(Object.keys(projectRunResult(onRecord)));
+    expect(resultOff).toMatchObject(pending);
+    expect(resultOff).not.toHaveProperty('events');
+    expect(resultOff).not.toHaveProperty('eventsOff');
+
+    expect(service.send(offRecord.runId, caller, 'more')).toHaveProperty('record');
+    expect(service.send(onRecord.runId, caller, 'more')).toHaveProperty('record');
+    expect(offRecord.delivery?.prompts).toHaveLength(2);
+    expect(onRecord.delivery?.prompts).toHaveLength(2);
+    expect(offRecord.delivery?.prompts[1]).toBe(onRecord.delivery?.prompts[1]);
+    expect(service.cancel(offRecord.runId)).toBe(service.cancel(onRecord.runId));
+    expect(offRecord.status).toBe(onRecord.status);
+  });
+
   it('returns empty and multiline answers exactly as submitted', () => {
     const now = clock();
     const registry = new RunRegistry();
@@ -1146,7 +1195,7 @@ describe('run cancellation lifecycle', () => {
 
   it('links a nested launch to the caller tab run and cancels it as a descendant without a tab close', async () => {
     const { service } = launchService();
-    const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent' });
+    const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent', events: false });
     if (!('receipt' in parentOutcome)) throw new Error('Expected a receipt.');
     const parent = service.get(parentOutcome.receipt.runId)!;
     attachRunChild(
@@ -1166,6 +1215,8 @@ describe('run cancellation lifecycle', () => {
     const childId = (launched.structuredContent as { runId: string }).runId;
     const childRecord = service.get(childId)!;
     expect(childRecord.callerRunId).toBe(parent.runId);
+    expect(transitionRun(childRecord, { status: 'running', now: '2026-01-01T00:00:02.000Z' })).toBe(true);
+    expect(childRecord.events.entries.map((entry) => entry.event)).toEqual(['started']);
     const stop = vi.fn();
     childRecord.stopChild = stop;
     expect(service.cancel(parent.runId)).toBe('cancelled');

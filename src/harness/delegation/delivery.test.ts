@@ -897,6 +897,30 @@ describe('caller events', () => {
     vi.useRealTimers();
   });
 
+  function localService(input: ReturnType<typeof vi.fn>, newRunId: () => string): RunService {
+    const managers = callerManagers(input);
+    return new RunService({
+      newRunId,
+      capabilities: CAPABILITIES,
+      startRun: (record, _launch, retireChild) => {
+        new LocalLaunch(managers, retireChild).start(record, { harness: 'claude' });
+      },
+    });
+  }
+
+  async function settleLocal(service: RunService, runId: string): Promise<void> {
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    service.cancel(runId);
+    await tick();
+  }
+
+  function deliveredEvents(input: ReturnType<typeof vi.fn>): Array<string | undefined> {
+    return writtenPrompts(input)
+      .filter((prompt) => prompt.includes('"event":'))
+      .map((prompt) => /"event":"(\w+)"/.exec(prompt)?.[1]);
+  }
+
   it('delivers started, blocked, resumed, and terminal events in that order', async () => {
     const { record, input, delivery } = eventDrain();
     delivery.start();
@@ -1076,6 +1100,78 @@ describe('caller events', () => {
     service.dispose();
   });
 
+  it('queues no event and starts no drain for an opted-out run', () => {
+    const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES });
+    service.launch(caller, { harness: 'claude', command: 'task', events: false });
+    const record = service.get('run-1')!;
+    const input = vi.fn();
+    const terminal: TerminalState = {
+      ptyId: 'caller-pty', harnessName: 'claude', busy: false, needsInput: false,
+    };
+    const delivery = new EventDelivery(record, { pty: { input }, terminal: () => terminal });
+    delivery.start();
+
+    transitionRun(record, { status: 'running', now: NOW });
+    transitionRun(record, { status: 'waiting_for_input', now: NOW });
+    transitionRun(record, { status: 'running', now: NOW });
+    setRunProgress(record, 'update', NOW);
+    settleRun(record, { status: 'cancelled', now: NOW });
+
+    expect(record.events.entries).toEqual([]);
+    expect(record.events.progressIndex).toBeUndefined();
+    expect(record.eventLoop).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+    service.dispose();
+  });
+
+  it('writes no event prompt for an opted-out local launch but still settles with a result', async () => {
+    const input = vi.fn();
+    const service = localService(input, () => 'run-1');
+    service.launch(caller, { harness: 'claude', command: 'task', events: false });
+    await settleLocal(service, 'run-1');
+
+    expect(deliveredEvents(input)).toEqual([]);
+    expect(input).not.toHaveBeenCalledWith('caller-pty', expect.stringContaining('"event":'));
+    const outcome = await service.result('run-1');
+    expect(outcome).toMatchObject({
+      result: { runId: 'run-1', status: 'cancelled', runLink: 'harness://runs/run-1' },
+    });
+    service.dispose();
+  });
+
+  it('delivers started and terminal events with events true or omitted', async () => {
+    for (const [index, events] of [true, undefined].entries()) {
+      const input = vi.fn();
+      const runId = `run-default-${index}`;
+      const service = localService(input, () => runId);
+      service.launch(caller, {
+        harness: 'claude', command: 'task',
+        ...(events !== undefined && { events }),
+      });
+      await settleLocal(service, runId);
+
+      expect(deliveredEvents(input)).toEqual(['started', 'terminal']);
+      service.dispose();
+    }
+  });
+
+  it('silences only the opted-out run of one caller', async () => {
+    const input = vi.fn();
+    const ids = ['run-off', 'run-on'];
+    let next = 0;
+    const service = localService(input, () => ids[next++]!);
+    service.launch(caller, { harness: 'claude', command: 'task', events: false });
+    service.launch(caller, { harness: 'claude', command: 'task' });
+    await settleLocal(service, 'run-off');
+    await settleLocal(service, 'run-on');
+
+    const runIds = writtenPrompts(input)
+      .filter((prompt) => prompt.includes('"event":'))
+      .map((prompt) => /"runId":"([^"]+)"/.exec(prompt)?.[1]);
+    expect(runIds).toEqual(['run-on', 'run-on']);
+    service.dispose();
+  });
+
   it('drops queued events when the caller session is discarded', async () => {
     const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES });
     service.launch(caller, { harness: 'claude', command: 'task' });
@@ -1153,9 +1249,12 @@ describe('caller writes', () => {
     };
   }
 
-  function startedService(writes: CallerWrites): { service: RunService; record: RunRecord } {
+  function startedService(writes: CallerWrites, events?: boolean): { service: RunService; record: RunRecord } {
     const service = new RunService({ newRunId: () => 'run-1', capabilities: CAPABILITIES, callerWrites: writes });
-    service.launch(caller, { harness: 'claude', command: 'task' });
+    service.launch(caller, {
+      harness: 'claude', command: 'task',
+      ...(events !== undefined && { events }),
+    });
     const record = service.get('run-1')!;
     attachRunChild(record, { label: 'child', processId: 'pty-1', incarnation: 'child-one' }, NOW);
     transitionRun(record, { status: 'running', now: NOW });
@@ -1288,6 +1387,35 @@ describe('caller writes', () => {
     const texts = input.mock.calls.map((call) => call[1] as string);
     expect(texts.indexOf('\r')).toBeLessThan(texts.findIndex((text) => text.includes('Delegated question')));
     expect(writtenPrompts(input).some((prompt) => prompt.includes('Delegated question'))).toBe(true);
+
+    const questionId = record.pendingClarification!.questionId;
+    expect(service.answer('run-1', caller, questionId, '3000')).toHaveProperty('record');
+    await expect(asked).resolves.toEqual({ answer: '3000' });
+    service.dispose();
+  });
+
+  it('still writes an opted-out run\'s caller question through the shared queue', async () => {
+    const writes = new CallerWrites();
+    const input = vi.fn();
+    const terminal = callerTerminalState();
+    const { service, record } = startedService(writes, false);
+    const events = new EventDelivery(record, { pty: { input }, terminal: () => terminal, writes });
+    events.start();
+    await tick();
+    expect(writtenPrompts(input)).toHaveLength(0);
+
+    const managers = callerManagers(input);
+    const controller = new AbortController();
+    const asked = askCaller(
+      managers,
+      service,
+      { label: 'child', incarnation: 'child-one' },
+      { tab: 'child', kind: 'ask', question: 'Which port?' },
+      controller.signal,
+    );
+    await flush();
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(written(input)).toEqual([expect.stringContaining('Delegated question'), '\r']);
 
     const questionId = record.pendingClarification!.questionId;
     expect(service.answer('run-1', caller, questionId, '3000')).toHaveProperty('record');

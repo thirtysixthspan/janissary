@@ -1254,9 +1254,15 @@ describe('delegation on the far host', () => {
     return executor;
   }
 
-  async function launched(f: ReturnType<typeof fixture>, harness = 'claude'): Promise<void> {
+  async function launched(
+    f: ReturnType<typeof fixture>,
+    harness = 'claude',
+    extra: { events?: boolean } = {},
+  ): Promise<void> {
     await spawnCaller(f.processes);
-    await farSideExecutor()('harness', { action: 'launch', launch: { harness, command: 'fix it', context: 'red' } }, signal(), CALLER);
+    await farSideExecutor()('harness', {
+      action: 'launch', launch: { harness, command: 'fix it', context: 'red', ...extra },
+    }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
   }
 
@@ -1772,6 +1778,26 @@ describe('delegation on the far host', () => {
     await vi.advanceTimersByTimeAsync(1000);
     expect(terminalPrompts()).toHaveLength(1);
     expect(relayedCalls()).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('writes no event prompt for a completed remote run launched with events false', async () => {
+    const f = fixture();
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launched(f, 'claude', { events: false });
+    const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+
+    await farSideExecutor()('harness', { action: 'complete', runId: 'run-1', answer: 'done' }, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(callerWrite.mock.calls.map(([text]) => text as string).filter((text) => text.includes('"event":'))).toEqual([]);
+    const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(status.text)).toMatchObject({ runId: 'run-1', status: 'completed' });
+    const result = await farSideExecutor()('harness', { action: 'result', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.parse(result.text)).toMatchObject({
+      runId: 'run-1', status: 'completed', answer: 'done', runLink: 'harness://runs/run-1',
+    });
     f.processes.killAll();
   });
 
