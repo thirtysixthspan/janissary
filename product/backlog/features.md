@@ -10,6 +10,8 @@
 
 ## development
 
+* update rate-plan-complexity based on recent planning outcomes.
+
 * add roles as mcp resoource 
 
 * Let any Janissary harness delegate work to an OpenCode, Claude, or Codex tab over MCP. Expose harness as a background job. The caller supplies context, a command to execute, and a harness type, with optional model, effort, and memory ID. Return a structured receipt with a runId immediately so the caller can keep working. Reuse the existing launcher and submit the context and command together as the child’s first prompt.
