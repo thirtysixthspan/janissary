@@ -62,11 +62,8 @@ export async function executeAgentRun(
   const prompt = taskPrompt(agentPrimer(run.snapshot), parameters);
   run.record?.prompt(prompt, MARKDOWN_INSTRUCTION);
   const selected = selectedModel(model, managers.models.modelsFor('opencode'));
-  const launch = acpLaunchFor({ harness: 'opencode', model: selected, variant: effort ?? 'medium' });
-  const env = {
-    ...launch.env,
-    OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: selected }),
-  };
+  const launch = acpLaunchFor({ harness: 'opencode', model: selected });
+  const env = launch.env;
   let connectionFailure: ((message: string) => void) | undefined;
   let pendingConnectionFailure: string | undefined;
   const reportConnectionFailure = (message: string) => {

@@ -90,7 +90,7 @@ describe('AcpManager — ask role fallback', () => {
     expect(askModels).toHaveBeenCalledWith('/project', 'ask');
     expect(mocks.connectAcp).toHaveBeenCalledOnce();
     expect(launched(0)).toMatchObject({ command: 'opencode', args: ['--standalone', 'acp'] });
-    expect(JSON.parse(launched(0).env!.OPENCODE_CONFIG_CONTENT)).toEqual({ model: OPENCODE.model, permission: 'deny' });
+    expect(JSON.parse(launched(0).env!.OPENCODE_CONFIG_CONTENT)).toEqual({ model: `${OPENCODE.model}#${OPENCODE.effort}`, permission: 'deny' });
   });
 
   it('moves to the next model when a prompt fails before any reply, and settles with its answer', () => {

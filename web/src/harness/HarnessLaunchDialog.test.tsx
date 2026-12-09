@@ -237,6 +237,45 @@ describe('HarnessLaunchDialog', () => {
     expect(send).toHaveBeenNthCalledWith(1, { method: 'command', params: { text: 'harness claude --no-auto-resume --effort high' } });
   });
 
+  it('disables Effort for opencode until a model is chosen', () => {
+    const { getByLabelText, container } = renderDialog();
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    expect((getByLabelText(/Effort/) as HTMLSelectElement).disabled).toBe(true);
+    fireEvent.change(getByLabelText('Model'), { target: { value: 'opencode-go/glm-5.2' } });
+    expect((getByLabelText(/Effort/) as HTMLSelectElement).disabled).toBe(false);
+  });
+
+  it('builds an opencode launch carrying both --model and --effort once a model is chosen', () => {
+    const { getByText, getByLabelText, container, send } = renderDialog();
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    fireEvent.change(getByLabelText('Model'), { target: { value: 'opencode-go/glm-5.2' } });
+    fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, {
+      method: 'command', params: { text: 'harness opencode --no-auto-approve --model opencode-go/glm-5.2 --effort high' },
+    });
+  });
+
+  it('clears an opencode effort when its model is cleared', () => {
+    const { getByLabelText, container } = renderDialog();
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    fireEvent.change(getByLabelText('Model'), { target: { value: 'opencode-go/glm-5.2' } });
+    fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
+    fireEvent.change(getByLabelText('Model'), { target: { value: '' } });
+    const effort = getByLabelText(/Effort/) as HTMLSelectElement;
+    expect(effort.disabled).toBe(true);
+    expect(effort.value).toBe('');
+  });
+
+  it('clears the effort when switching to opencode with no model, and re-enables it for claude', () => {
+    const { getByLabelText, container } = renderDialog();
+    fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    expect((getByLabelText(/Effort/) as HTMLSelectElement).value).toBe('');
+    fireEvent.change(container.querySelector('select')!, { target: { value: 'claude' } });
+    expect((getByLabelText(/Effort/) as HTMLSelectElement).disabled).toBe(false);
+  });
+
   it('renders the E2E browser checkbox, defaulted on', () => {
     const { getByLabelText } = renderDialog();
     expect((getByLabelText(/E2E browser/) as HTMLInputElement).checked).toBe(true);

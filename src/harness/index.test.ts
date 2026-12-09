@@ -288,8 +288,12 @@ describe('buildHarnessCommand', () => {
   });
 
   it('appends a quoted --model flag when a model is given', () => {
+    expect(buildHarnessCommand('codex', 'gpt-5')).toBe(`codex ${CODEX_NO_DAEMON_PROBE} --model 'gpt-5'`);
+  });
+
+  it('gives opencode its model through its inline config instead of a --model flag', () => {
     expect(buildHarnessCommand('opencode', 'opencode-go/deepseek-v4-pro')).toBe(
-      `opencode ${OPENCODE_STANDALONE_PROBE} --model 'opencode-go/deepseek-v4-pro'`,
+      `OPENCODE_CONFIG_CONTENT='{"model":"opencode-go/deepseek-v4-pro"}' opencode ${OPENCODE_STANDALONE_PROBE}`,
     );
   });
 
@@ -315,19 +319,48 @@ describe('buildHarnessCommand', () => {
     expect(buildHarnessCommand('codex')).toBe(`codex ${CODEX_NO_DAEMON_PROBE}`);
   });
 
-  it('drops effort for opencode, which has no effort flag, keeping the model', () => {
+  it('gives opencode its effort as the model variant in its inline config', () => {
     expect(buildHarnessCommand('opencode', 'opencode-go/deepseek-v4-pro', 'high')).toBe(
-      `opencode ${OPENCODE_STANDALONE_PROBE} --model 'opencode-go/deepseek-v4-pro'`,
+      `OPENCODE_CONFIG_CONTENT='{"model":"opencode-go/deepseek-v4-pro#high"}' opencode ${OPENCODE_STANDALONE_PROBE}`,
     );
   });
 
-  // OpenCode's effort is a model variant selected in the private session, never a launch flag: the
-  // command carries only the model, so a variant name can never reach the binary as an argument.
-  it('keeps opencode effort out of the command and selects it as a session variant instead', () => {
+  // OpenCode's effort is a model variant, never a launch flag, so a variant name can never reach the
+  // binary as an argument.
+  it('never passes an opencode effort or model as a command-line flag', () => {
     const command = buildHarnessCommand('opencode', 'opencode-go/deepseek-v4-pro', 'max');
-    expect(command).toBe(`opencode ${OPENCODE_STANDALONE_PROBE} --model 'opencode-go/deepseek-v4-pro'`);
-    expect(command).not.toContain('max');
     expect(command).not.toContain('--effort');
+    expect(command).not.toContain('--model');
+  });
+
+  it('drops an opencode effort that names no model, which no config can express', () => {
+    expect(buildHarnessCommand('opencode', undefined, 'high')).toBe(`opencode ${OPENCODE_STANDALONE_PROBE}`);
+  });
+});
+
+// The env assignment a built opencode command exports, read back through real shells by a fake
+// opencode that prints its config, so the JSON survives the shell's quoting intact.
+describe('buildHarnessCommand opencode config export', () => {
+  const shells = ['/bin/sh', '/bin/bash', '/bin/zsh'].filter((shell) => existsSync(shell));
+  let binDir: string;
+
+  beforeAll(() => {
+    binDir = mkdtempSync(path.join(tmpdir(), 'fake-opencode-config-'));
+    const fake = path.join(binDir, 'opencode');
+    writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--help" ]; then exit 0; fi\nprintf \'%s\' "$OPENCODE_CONFIG_CONTENT"\n');
+    chmodSync(fake, 0o755);
+  });
+
+  afterAll(() => { rmSync(binDir, { recursive: true, force: true }); });
+
+  it.each(shells)('exports the model, variant and MCP server in one config (%s)', (shell) => {
+    const output = execFileSync(shell, ['-c', buildHarnessCommand('opencode', 'opencode-go/deepseek-v4-pro', 'high', { mcp: true })], {
+      env: { PATH: `${binDir}:/usr/bin:/bin` },
+      encoding: 'utf8',
+    });
+    const config = JSON.parse(output) as { model: string; mcp: { servers: Record<string, unknown> } };
+    expect(config.model).toBe('opencode-go/deepseek-v4-pro#high');
+    expect(Object.keys(config.mcp.servers)).toEqual(['janissary']);
   });
 });
 
@@ -348,7 +381,7 @@ const PROBES = [
     flag: '--standalone',
     withFlag: 'FLAGS\n  --standalone            Run with a private server instead of the background service',
     withoutFlag: 'Options:\n  --port      port to listen on',
-    rest: ['--model', 'opencode-go/deepseek-v4-pro'],
+    rest: [],
   },
 ];
 
@@ -362,7 +395,7 @@ describe.each(PROBES)('buildHarnessCommand $name $flag probe', ({ name, model, f
   beforeAll(() => {
     binDir = mkdtempSync(path.join(tmpdir(), `fake-${name}-`));
     const fake = path.join(binDir, name);
-    writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--help" ]; then printf \'%s\\n\' "$HELP_TEXT"; exit 0; fi\nprintf \'%s\\n\' "$@"\n');
+    writeFileSync(fake, '#!/bin/sh\nif [ "$1" = "--help" ]; then printf \'%s\\n\' "$HELP_TEXT"; exit 0; fi\nif [ $# -gt 0 ]; then printf \'%s\\n\' "$@"; fi\n');
     chmodSync(fake, 0o755);
   });
 

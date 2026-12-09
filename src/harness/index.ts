@@ -1,5 +1,6 @@
 import { shellQuote } from '../shell/quote.js';
-import { mcpArgs } from './mcp-args.js';
+import { mcpArgs, opencodeMcpConfig } from './mcp-args.js';
+import { opencodeConfigAssignment } from './opencode-config.js';
 
 // The embeddable AI coding harnesses, mapped to the binary that launches each. In the web app a
 // harness runs in a PTY rendered as an inline terminal card (see src/controller.ts).
@@ -14,8 +15,9 @@ export const HARNESS_NAMES = Object.keys(HARNESS_COMMANDS);
 // Each harness expresses a per-session effort/reasoning level through a different flag, so the same
 // requested level maps to different arguments: claude takes `--effort <level>`; codex sets it via a
 // config override (`-c model_reasoning_effort=<level>`); opencode has no effort flag at all and gets
-// nothing. Passing claude's `--effort` to codex or opencode makes the binary reject the unknown
-// argument and exit immediately, closing the freshly opened harness tab.
+// nothing here, its effort travelling as the model's variant in its config (see opencodeCommand).
+// Passing claude's `--effort` to codex or opencode makes the binary reject the unknown argument and
+// exit immediately, closing the freshly opened harness tab.
 function effortArg(name: string, effort: string): string | undefined {
   if (name === 'claude') return `--effort ${shellQuote(effort)}`;
   if (name === 'codex') return `-c ${shellQuote(`model_reasoning_effort=${effort}`)}`;
@@ -39,6 +41,17 @@ const LAUNCH_ARGS: Record<string, string> = {
   opencode: '$(opencode --help 2>/dev/null | grep -q -e --standalone && echo --standalone)',
 };
 
+// opencode (2.x) has no `--model` flag on its TUI: the model, its variant (the effort), and the MCP
+// server all reach it as one inline config layer exported before the program.
+// `opencodeCommand('opencode-go/deepseek-v4-pro', 'high', false)` →
+// `OPENCODE_CONFIG_CONTENT='{"model":"opencode-go/deepseek-v4-pro#high"}' opencode $(…probe…)`.
+function opencodeCommand(model: string | undefined, effort: string | undefined, mcp: boolean): string {
+  const config = opencodeConfigAssignment({
+    model, variant: effort, ...(mcp && { mcp: opencodeMcpConfig() }),
+  });
+  return [config, HARNESS_COMMANDS.opencode, LAUNCH_ARGS.opencode].filter(Boolean).join(' ');
+}
+
 // Build the shell command string that launches a harness binary, optionally with a model and/or an
 // effort level translated to that harness's own flag (see effortArg).
 // `buildHarnessCommand('codex', 'gpt-5', 'high')` →
@@ -49,6 +62,7 @@ export function buildHarnessCommand(
   effort?: string,
   { mcp = false, delegated = false }: { mcp?: boolean; delegated?: boolean } = {},
 ): string {
+  if (name === 'opencode') return opencodeCommand(model, effort, mcp);
   const program = HARNESS_COMMANDS[name];
   const parts = [program];
   const launchArgs = LAUNCH_ARGS[name];
@@ -57,10 +71,6 @@ export function buildHarnessCommand(
   const effortFlag = effort ? effortArg(name, effort) : undefined;
   if (effortFlag) parts.push(effortFlag);
   if (name === 'codex' && delegated) parts.push('-c check_for_update_on_startup=false');
-  if (mcp) {
-    const fragment = mcpArgs(name);
-    if (name === 'opencode') parts.unshift(fragment);
-    else parts.push(fragment);
-  }
+  if (mcp) parts.push(mcpArgs(name));
   return parts.join(' ');
 }

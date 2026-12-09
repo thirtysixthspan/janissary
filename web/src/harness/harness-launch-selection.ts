@@ -12,6 +12,12 @@ export function autoResumeSupported(view: HarnessLaunchView, name: string): bool
   return view.autoResume.includes(name);
 }
 
+// Whether an effort can be chosen: an opencode effort is a variant of a named model, so it needs one
+// selected first; the server refuses an opencode effort without a model.
+export function effortSupported(name: string, model: string): boolean {
+  return name !== 'opencode' || model.trim() !== '';
+}
+
 export function initialFields(view: HarnessLaunchView): HarnessLaunchFields {
   const name = view.names[0] ?? 'claude';
   return {
@@ -41,5 +47,6 @@ export function nextFields(
   else if (patch.offline !== undefined && previous.offline) next.mcp = true;
   if (!next.mcp) next.memory = false;
   else if (!previous.mcp) next.memory = true;
+  if (!effortSupported(next.name, next.model)) next.effort = '';
   return next;
 }

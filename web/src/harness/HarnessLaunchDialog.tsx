@@ -6,7 +6,9 @@ import type { ModelSearchListState } from '../shared/model-search/useModelSearch
 import type { JanusClient } from '../shared/ws/ws';
 import { useLaunchDialog } from '../shared/use-launch-dialog';
 import type { HarnessLaunchFields } from './harness-launch-command';
-import { autoApproveSupported, autoResumeSupported, initialFields, modelValid, nextFields } from './harness-launch-selection';
+import {
+  autoApproveSupported, autoResumeSupported, effortSupported, initialFields, modelValid, nextFields,
+} from './harness-launch-selection';
 import { useHarnessLaunchActions } from './useHarnessLaunchActions';
 
 type Properties = { view: HarnessLaunchView; client: JanusClient };
@@ -35,6 +37,7 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
   const autoResumeEnabled = autoResumeSupported(view, fields.name);
   const autoResumeNames = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(view.autoResume);
   const mcpEnabled = !fields.offline;
+  const effortEnabled = effortSupported(fields.name, fields.model);
 
   const listState = useRef<ModelSearchListState>({ open: false, highlighted: false });
   const onListChange = useCallback((state: ModelSearchListState) => { listState.current = state; }, []);
@@ -132,7 +135,11 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
             />
           </label>
           <label>Effort
-            <select value={fields.effort} onChange={(e) => update({ effort: e.target.value })}>
+            <select
+              value={fields.effort}
+              disabled={!effortEnabled}
+              onChange={(e) => update({ effort: e.target.value })}
+            >
               <option value="">(default)</option>
               {EFFORT_LEVELS.map((level) => <option key={level} value={level}>{level}</option>)}
             </select>
