@@ -83,6 +83,40 @@ afterEach(() => {
 });
 
 describe('ModelCatalogManager catalog behavior', () => {
+  it('returns a catalog snapshot that later mutation cannot change', () => {
+    const initial = {
+      claude: [{ id: 'enabled-hidden', name: 'Hidden', hidden: true }, { id: 'disabled', disabled: true }],
+      codex: [],
+    };
+    seed(initial);
+    const { manager } = fixture();
+    const snapshot = manager.snapshot();
+
+    snapshot.claude[0].disabled = true;
+    snapshot.claude.shift();
+    delete snapshot.codex;
+
+    expect(manager.snapshot()).toEqual(initial);
+    expect(manager.isKnownModel('claude', 'enabled-hidden')).toBe(true);
+    expect(manager.isKnownModel('claude', 'disabled')).toBe(false);
+  });
+
+  it('reflects a reload and a Delete in the next snapshot', async () => {
+    const initial = { claude: [{ id: 'old' }] };
+    const overridePath = seed(initial);
+    const { manager } = fixture();
+    const replacement = { claude: [{ id: 'new' }] };
+    writeFileSync(overridePath, encodeModelCatalog(replacement));
+
+    expect(manager.snapshot()).toEqual(initial);
+
+    manager.reload();
+    expect(manager.snapshot()).toEqual(replacement);
+
+    expect(await manager.delete('claude', 'new')).toBeUndefined();
+    expect(manager.snapshot()).toEqual({ claude: [{ id: 'new', disabled: true, hidden: true }] });
+  });
+
   it('seeds a missing override from the bundled catalog when deleting', async () => {
     const { manager } = fixture();
     const id = BUNDLED_MODEL_CATALOG.claude?.[0]?.id;
@@ -233,6 +267,7 @@ describe('ModelCatalogManager refresh behavior', () => {
       await manager.refresh();
 
       expect(manager.modelsFor('claude')).toEqual(['new']);
+      expect(manager.snapshot().claude).toEqual([{ id: 'new' }]);
       expect(report).toHaveBeenCalledWith(
         managers, 'models-refresh', 'models',
         'Models refreshed: claude 1 (+1 −1). codex skipped: not installed. opencode skipped: not installed.',
