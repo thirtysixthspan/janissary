@@ -2,6 +2,7 @@
 
 ## ready
 
+*  update build-a-complex-feature.md to use janissary harness command when delegating work from one janissary task to another. the harness should be launched in asynchronous mode (events: true). the launched harness will use janissary complete tool. The result will be available to the caller via the complete message. The caller should avoid polling the agent for results and instead rely on the asynchronous messaging. Because the janissary harness starts up with a fresh workspace that is not shared with the caller, the caller must commit any necessary work files in advance of the call and provide the caller the appropriate working branch (master or a pr branch). the caller must also instruct that any resulting work product be committed if it is not otherwise provided in the mcp complete response. When not delegating work to a janissary task, the harness may use native subagent functionality when a dedicated workspace is not required, for example a research task (for efficiency), but may use the janissary harness command when isolation would be valuable (parallel implementation, debugging ot testing). 
 
 ## development
 
