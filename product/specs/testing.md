@@ -34,7 +34,7 @@ Ordinary server tests are not typechecked, so a compile-time rule, such as a fie
 
 ### Test-only modules
 
-A distributed install carries no module that exists only to support tests, even when several suites share it. An installed application loads neither the test runner nor any helper that depends on it. A shared helper may still check a response's status, its event-stream data, and its JSON-RPC result before the suites use the decoded value.
+A distributed install does not carry the shared HTTP fixture used by the MCP contract suites, even though several suites share it. The browser end-to-end server fixture, the harness browser-manager fixture, and the fake remote channel are still shipped; each imports the test runner, so loading one in an installed application requires the test runner to be present. A shared helper may still check a response's status, its event-stream data, and its JSON-RPC result before the suites use the decoded value.
 
 ### Diff-scoped check runner
 
