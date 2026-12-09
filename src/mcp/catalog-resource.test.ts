@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
 import type { CatalogReader } from './catalog-resource.js';
 import { createHandler, type RunResourceReader } from './handler.js';
-import { rpc } from './http-test-fixture.js';
+import { rpc } from './http.test.fixture.js';
 import type { ToolExecutor } from './tools.js';
 
 const CATALOG_URI = 'models://catalog';

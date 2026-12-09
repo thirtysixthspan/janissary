@@ -72,7 +72,7 @@ export default ts.config(
   // TypeScript project service can supply type information.
   {
     files: ['src/**/*.ts', 'src/**/*.tsx', 'web/src/**/*.ts', 'web/src/**/*.tsx'],
-    ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.test-d.ts'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.test-d.ts', '**/*.test.fixture.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -92,7 +92,7 @@ export default ts.config(
   // controller.ts will light up heavily; that is the intended signal.
   {
     files: ['src/**/*.ts', 'src/**/*.tsx', 'web/src/**/*.ts', 'web/src/**/*.tsx'],
-    ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.test-d.ts'],
+    ignores: ['**/*.test.ts', '**/*.test.tsx', '**/*.test-d.ts', '**/*.test.fixture.ts'],
     plugins: { sonarjs },
     rules: {
       'sonarjs/cognitive-complexity': ['warn', 15],

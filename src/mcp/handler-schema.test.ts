@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler } from './handler.js';
-import { rpc } from './http-test-fixture.js';
+import { rpc } from './http.test.fixture.js';
 import { MCP_INSTRUCTIONS, WEB_STARTUP_SENTENCE } from './instructions.js';
 import { QUESTION_ERROR } from './question-tool.js';
 import type { ToolExecutor } from './tools.js';

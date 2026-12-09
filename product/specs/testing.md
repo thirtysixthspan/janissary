@@ -32,6 +32,10 @@ Every pull request against `master` runs four checks in `.github/workflows/ci.ym
 
 Ordinary server tests are not typechecked, so a compile-time rule, such as a field that must stay readonly, is pinned in a type test instead. A type test is a `*.test-d.ts` file beside the code it covers. `npm run typecheck` and the diff-scoped `npm run typecheck:diff` compile every type test, so an expected type error that stops occurring fails the typecheck. Vitest does not run type tests, coverage does not count them, and the production build does not emit them.
 
+### Test-only modules
+
+A distributed install carries no module that exists only to support tests, even when several suites share it. An installed application loads neither the test runner nor any helper that depends on it. A shared helper may still check a response's status, its event-stream data, and its JSON-RPC result before the suites use the decoded value.
+
 ### Diff-scoped check runner
 
 The diff-scoped check picks its checks from the changed paths: lint for lintable files, typecheck for `src/` or `web/`, server tests for `src/` or `scripts/`, web tests for `web/`, and the help tests for changed help Markdown. A check the diff does not need never runs. On a clean tree it prints `check:diff: no changes`; when files changed but no check applies, it prints `check:diff: no checks apply to the changed files`. Both exit 0.
