@@ -663,6 +663,32 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     });
   });
 
+  it('serves the same run resource shape for an opted-out run', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 54, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go', events: false }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    await sendToolCall(
+      { ...launch, token: scope }, 55, 'harness', { action: 'cancel', runId }, new AbortController().signal,
+    );
+    const result = (await sendToolCall(
+      { ...launch, token: scope }, 56, 'harness', { action: 'result', runId }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const resource = (await readResource(
+      { ...launch, token: scope }, 57, runLink(runId), new AbortController().signal,
+    )) as ResourceReply;
+
+    expect(resource.result.contents).toHaveLength(1);
+    expect(resource.result.contents[0]?.text).toBe(result.content[0]?.text);
+    const keys = Object.keys(JSON.parse(resource.result.contents[0]!.text));
+    expect(keys).toEqual(Object.keys(JSON.parse(result.content[0]!.text)));
+    expect(keys).not.toContain('events');
+    expect(keys).not.toContain('eventsOff');
+  });
+
   it('keeps the run resource readable after the child tab closes', async () => {
     const scope = makeToken();
     manager.registerScope(TAB, scope);

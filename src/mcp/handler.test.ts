@@ -451,15 +451,18 @@ describe('harness tool', () => {
     expect(harnessInputSchema.safeParse({}).success).toBe(false);
     expect(Object.keys(harnessInputSchema.shape)).toEqual([
       'action', 'harness', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
-      'requestId', 'runId', 'message', 'questionId', 'answer', 'waitMs',
+      'requestId', 'events', 'runId', 'message', 'questionId', 'answer', 'waitMs',
     ]);
     expect(harnessInputSchema.parse({
       action: 'launch', harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high',
-      memoryId: 'memory', timeoutMs: 1000, requestId: 'req-1',
+      memoryId: 'memory', timeoutMs: 1000, requestId: 'req-1', events: true,
     })).toMatchObject({
       harness: 'claude', context: 'c', command: 'go', model: 'm', effort: 'high', memoryId: 'memory',
-      timeoutMs: 1000, requestId: 'req-1',
+      timeoutMs: 1000, requestId: 'req-1', events: true,
     });
+    expect(harnessInputSchema.parse({
+      action: 'launch', harness: 'claude', command: 'go', events: false,
+    })).toMatchObject({ harness: 'claude', command: 'go', events: false });
     expect(harnessInputSchema.parse({
       action: 'answer', runId: 'r', message: 'm', questionId: 'q', answer: 'a', waitMs: 5,
     })).toMatchObject({ runId: 'r', message: 'm', questionId: 'q', answer: 'a', waitMs: 5 });
@@ -469,6 +472,9 @@ describe('harness tool', () => {
     ['launch without a harness', { action: 'launch', command: 'go' }],
     ['launch without a command', { action: 'launch', harness: 'claude' }],
     ['launch with a blank command', { action: 'launch', harness: 'claude', command: '  ' }],
+    ['launch with events "false"', { action: 'launch', harness: 'claude', command: 'go', events: 'false' }],
+    ['launch with events 0', { action: 'launch', harness: 'claude', command: 'go', events: 0 }],
+    ['launch with events null', { action: 'launch', harness: 'claude', command: 'go', events: null }],
     ['status without a run id', { action: 'status' }],
     ['result without a run id', { action: 'result' }],
     ['cancel without a run id', { action: 'cancel' }],
@@ -479,6 +485,33 @@ describe('harness tool', () => {
     ['complete without an answer', { action: 'complete', runId: 'run-1' }],
   ])('refuses %s', (_label, args) => {
     expect(definition.validate(args as Record<string, unknown>)).toHaveProperty('error');
+  });
+
+  it('refuses a non-boolean events with the exact generic launch text', () => {
+    expect(definition.validate({ action: 'launch', harness: 'claude', command: 'go', events: 'false' }))
+      .toEqual({ error: 'Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.' });
+  });
+
+  it('passes a boolean events through a launch and advertises it in the tool description', () => {
+    expect(definition.validate({ action: 'launch', harness: 'claude', command: 'go', events: false }))
+      .toEqual({
+        action: 'launch',
+        launch: { harness: 'claude', command: 'go', events: false },
+      });
+    expect(definition.description).toContain(
+      'launch starts a child from harness, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
+    );
+  });
+
+  it('advertises the events description and adds no default on list or status', () => {
+    const advertised = z.toJSONSchema(harnessInputSchema) as {
+      properties: Record<string, { description?: string }>;
+    };
+    expect(advertised.properties.events?.description).toBe(
+      'For launch, whether the run writes started, blocked, resumed, progress, and terminal event prompts into your terminal. Defaults to true; pass false when you will read the outcome with result or status.',
+    );
+    expect(harnessInputSchema.parse({ action: 'list' })).toEqual({ action: 'list' });
+    expect(harnessInputSchema.parse({ action: 'status', runId: 'run-1' })).toEqual({ action: 'status', runId: 'run-1' });
   });
 
   it('refuses an unknown action', () => {

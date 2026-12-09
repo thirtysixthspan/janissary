@@ -19,6 +19,7 @@ export type LaunchRequest = Readonly<{
   memoryId?: string;
   timeoutMs?: number;
   requestId?: string;
+  events?: boolean;
 }>;
 
 // The checked launch. Every optional field is present only when the caller supplied it, so the
@@ -32,6 +33,7 @@ export type NormalizedLaunch = Readonly<{
   memoryId?: string;
   timeoutMs?: number;
   requestId?: string;
+  events?: boolean;
 }>;
 
 export type LaunchReceipt = Readonly<{ runId: string; status: RunStatus }>;
@@ -97,6 +99,12 @@ function checkRequestId(requestId: string | undefined): LaunchRefusal | undefine
     : invalidLaunch('requestId must not be blank.');
 }
 
+function checkEvents(events: boolean | undefined): LaunchRefusal | undefined {
+  return events === undefined || typeof events === 'boolean'
+    ? undefined
+    : invalidLaunch();
+}
+
 // Claude and Codex translate any effort level into their own flag. OpenCode has no effort flag, so
 // its effort is only expressible as a variant of a requested model.
 const EFFORT_FLAG_HARNESSES = new Set(['claude', 'codex']);
@@ -146,6 +154,7 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
     ...(request.memoryId !== undefined && { memoryId: request.memoryId }),
     ...(request.timeoutMs !== undefined && { timeoutMs: request.timeoutMs }),
     ...(request.requestId !== undefined && { requestId: request.requestId }),
+    ...(request.events === false && { events: false }),
   };
 }
 
@@ -164,6 +173,7 @@ export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabil
     checkMemoryId(request.memoryId) ??
     checkTimeout(request.timeoutMs) ??
     checkRequestId(request.requestId) ??
+    checkEvents(request.events) ??
     checkModel(request.harness, request.model, capabilities) ??
     checkEffort(request.harness, request.model, request.effort, capabilities);
   if (firstRefusal !== undefined) return { refusal: firstRefusal };

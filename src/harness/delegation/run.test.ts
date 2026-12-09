@@ -229,6 +229,55 @@ describe('run records and settlement', () => {
     expect(cleared).not.toHaveProperty('question');
   });
 
+  it('keeps the same snapshots and actions for a run launched with events false', () => {
+    const now = clock();
+    const { service } = launchService({ now });
+    const offOutcome = service.launch(caller, { harness: 'claude', command: 'off', events: false });
+    const onOutcome = service.launch(caller, { harness: 'claude', command: 'on' });
+    if (!('receipt' in offOutcome) || !('receipt' in onOutcome)) throw new Error('Expected receipts.');
+    const offRecord = service.get(offOutcome.receipt.runId)!;
+    const onRecord = service.get(onOutcome.receipt.runId)!;
+    const pending = { progress: 'writing tests', questionId: 'q-1', question: 'Which file?' };
+    for (const record of [offRecord, onRecord]) {
+      attachRunChild(record, child, now());
+      transitionRun(record, { status: 'running', now: now() });
+      setRunProgress(record, pending.progress, now());
+      const request = { tab: 'child', kind: 'ask' as const, question: pending.question };
+      setRunClarification(record, {
+        questionId: pending.questionId, question: pending.question, arguments: request, resolve: () => {},
+      }, now());
+    }
+
+    const statusOff = projectRunStatus(offRecord);
+    const statusOn = projectRunStatus(onRecord);
+    expect(Object.keys(statusOff)).toEqual(Object.keys(statusOn));
+    expect(statusOff).toMatchObject(pending);
+    expect(statusOff).not.toHaveProperty('events');
+    expect(statusOff).not.toHaveProperty('eventsOff');
+
+    const listed = service.list(caller).runs;
+    const listOff = listed.find((entry) => entry.runId === offRecord.runId)!;
+    const listOn = listed.find((entry) => entry.runId === onRecord.runId)!;
+    expect(Object.keys(listOff)).toEqual(Object.keys(listOn));
+    expect(listOff).toMatchObject(pending);
+    expect(listOff).not.toHaveProperty('events');
+    expect(listOff).not.toHaveProperty('eventsOff');
+
+    const resultOff = projectRunResult(offRecord);
+    expect(Object.keys(resultOff)).toEqual(Object.keys(projectRunResult(onRecord)));
+    expect(resultOff).toMatchObject(pending);
+    expect(resultOff).not.toHaveProperty('events');
+    expect(resultOff).not.toHaveProperty('eventsOff');
+
+    expect(service.send(offRecord.runId, caller, 'more')).toHaveProperty('record');
+    expect(service.send(onRecord.runId, caller, 'more')).toHaveProperty('record');
+    expect(offRecord.delivery?.prompts).toHaveLength(2);
+    expect(onRecord.delivery?.prompts).toHaveLength(2);
+    expect(offRecord.delivery?.prompts[1]).toBe(onRecord.delivery?.prompts[1]);
+    expect(service.cancel(offRecord.runId)).toBe(service.cancel(onRecord.runId));
+    expect(offRecord.status).toBe(onRecord.status);
+  });
+
   it('returns empty and multiline answers exactly as submitted', () => {
     const now = clock();
     const registry = new RunRegistry();
@@ -614,6 +663,23 @@ describe('launch admission', () => {
     }
   });
 
+  it('keeps events false in the normalized launch and drops an explicit true', () => {
+    expect(admitLaunch({ harness: 'claude', command: 'go', events: false }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', events: false } });
+    expect(admitLaunch({ harness: 'claude', command: 'go', events: true }))
+      .toEqual({ launch: { harness: 'claude', command: 'go' } });
+  });
+
+  it('refuses a non-boolean events with a bare invalid_request refusal', () => {
+    for (const events of ['false', 0, null]) {
+      expect(admitLaunch({
+        harness: 'claude', command: 'go', events: events as unknown as boolean,
+      })).toEqual({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      });
+    }
+  });
+
   it('refuses a model when no capabilities are supplied instead of skipping the catalog check', () => {
     const refused = admitLaunch({ harness: 'claude', command: 'go', model: 'missing' });
     expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
@@ -734,6 +800,26 @@ describe('run service launch and retries', () => {
     expect(workspaceRequests).toHaveLength(0);
   });
 
+  it('refuses a non-boolean events before a record exists or startRun is called', async () => {
+    const startRun = vi.fn();
+    const { service, workspaceRequests } = launchService({ startRun });
+    const invalid: LaunchRequest = {
+      harness: 'claude', command: 'go', events: 'false' as unknown as boolean, requestId: 'req-1',
+    };
+    expect(service.launch(caller, invalid)).toEqual({
+      refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+    });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
   it('starts a distinct run for each launch without a request key', () => {
     const { service } = launchService();
     const first = service.launch(caller, { harness: 'claude', command: 'go' });
@@ -751,6 +837,22 @@ describe('run service launch and retries', () => {
     if (!('receipt' in first)) throw new Error('Expected a receipt.');
     transitionRun(service.get(first.receipt.runId)!, { status: 'running', now: 'later' });
     expect(service.launch(caller, { ...request })).toEqual(first);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('treats an explicit events true like an omitted field but events false as a changed retry', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-2' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    expect(service.launch(caller, { ...request, events: true })).toEqual(first);
+    expect(service.launch(caller, { ...request, events: false })).toMatchObject({
+      refusal: {
+        error: 'request_conflict',
+        message: REFUSAL_MESSAGES.request_conflict,
+        reason: 'The same requestId was used with different launch arguments.',
+      },
+    });
     expect(service.list(caller).runs).toHaveLength(1);
   });
 
@@ -1093,7 +1195,7 @@ describe('run cancellation lifecycle', () => {
 
   it('links a nested launch to the caller tab run and cancels it as a descendant without a tab close', async () => {
     const { service } = launchService();
-    const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent' });
+    const parentOutcome = service.launch(caller, { harness: 'claude', command: 'parent', events: false });
     if (!('receipt' in parentOutcome)) throw new Error('Expected a receipt.');
     const parent = service.get(parentOutcome.receipt.runId)!;
     attachRunChild(
@@ -1113,6 +1215,8 @@ describe('run cancellation lifecycle', () => {
     const childId = (launched.structuredContent as { runId: string }).runId;
     const childRecord = service.get(childId)!;
     expect(childRecord.callerRunId).toBe(parent.runId);
+    expect(transitionRun(childRecord, { status: 'running', now: '2026-01-01T00:00:02.000Z' })).toBe(true);
+    expect(childRecord.events.entries.map((entry) => entry.event)).toEqual(['started']);
     const stop = vi.fn();
     childRecord.stopChild = stop;
     expect(service.cancel(parent.runId)).toBe('cancelled');

@@ -13,7 +13,8 @@ export function eventPrompt(view: HarnessEventView): string {
 // Append the event for a record state, or replace the one undelivered progress entry so a burst of
 // progress reports leaves only the latest. The rendered prompt is kept, not the record fields it
 // came from, so later transitions never rewrite an earlier event.
-export function recordRunEvent(record: RunRecord, event: HarnessRunEvent): RunEventEntry {
+export function recordRunEvent(record: RunRecord, event: HarnessRunEvent): void {
+  if (record.eventsOff === true) return;
   const entry: RunEventEntry = { event, prompt: eventPrompt(projectRunEvent(record, event)) };
   const queue = record.events;
   if (event === 'progress' && queue.progressIndex !== undefined) {
@@ -23,7 +24,6 @@ export function recordRunEvent(record: RunRecord, event: HarnessRunEvent): RunEv
     if (event === 'progress') queue.progressIndex = queue.entries.length - 1;
   }
   record.eventLoop?.kick();
-  return entry;
 }
 
 export type EventDeliveryDeps = Readonly<{
@@ -55,6 +55,7 @@ export class EventDelivery {
   }
 
   start(): void {
+    if (this.record.eventsOff === true) return;
     if (this.record.eventLoop !== undefined) return;
     this.record.eventLoop = { kick: () => { this.kick(); }, stop: () => { this.stop(); } };
     this.kick();

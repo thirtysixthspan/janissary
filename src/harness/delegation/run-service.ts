@@ -109,6 +109,7 @@ export class RunService {
       now: receivedAt,
       deadlineAt: deadlineInstant(receivedAt, launch.timeoutMs),
       ...(options.callerRunId !== undefined && { callerRunId: options.callerRunId }),
+      ...(launch.events === false && { eventsOff: true }),
     });
     this.lifecycle.armDeadline(record);
     // The first prompt is queued with the record, before the child start is queued, so a follow-up
