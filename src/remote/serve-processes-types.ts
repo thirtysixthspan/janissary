@@ -1,5 +1,6 @@
 import type { HarnessDetection, ResumeHandlers } from './serve-processes-detect.js';
 import type { ClientFrame } from './protocol-frames.js';
+import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import type { PendingQuestions } from './serve-pending-questions.js';
@@ -45,6 +46,7 @@ export type FarSideDelegation = Readonly<{
   harness: ToolExecutor;
   callerQuestion: ToolExecutor;
   readRun: RunResourceReader;
+  readCatalog: CatalogReader;
   incarnationOf: IncarnationResolver;
   questions: PendingQuestions;
 }>;

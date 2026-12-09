@@ -7,6 +7,7 @@ import {
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
 import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
+import { registerCatalogResources, type CatalogReader } from './catalog-resource.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
 import { TOOLS, type ToolExecutor, type ToolIdentity, type ToolResult } from './tools.js';
 
@@ -38,7 +39,8 @@ function registerRunResource(server: McpServer, readRun: RunResourceReader, iden
     new ResourceTemplate(RUN_RESOURCE_TEMPLATE, { list: undefined }),
     {
       title: 'Delegated harness run',
-      description: 'The snapshot of one delegated harness run: the same JSON the harness result action returns.',
+      description: 'The snapshot of one delegated harness run: the same JSON the harness result action returns. '
+        + 'It sends no change notifications, so wait for a run with the harness status or result action.',
       mimeType: 'application/json',
     },
     (uri, variables) => {
@@ -59,10 +61,18 @@ export function createHandler(
   executor: ToolExecutor,
   incarnationOf?: IncarnationResolver,
   readRun?: RunResourceReader,
+  readCatalog?: CatalogReader,
 ): McpHttpHandler {
   return createMcpHandler((ctx) => {
     const identity = identityOf(ctx.authInfo, incarnationOf);
-    const server = new McpServer({ name: 'janissary', version: '1.0.0' }, { instructions: MCP_INSTRUCTIONS });
+    const subscribable = ctx.era === 'modern' && readCatalog !== undefined;
+    const server = new McpServer(
+      { name: 'janissary', version: '1.0.0' },
+      {
+        instructions: MCP_INSTRUCTIONS,
+        ...(subscribable && { capabilities: { resources: { subscribe: true } } }),
+      },
+    );
     for (const definition of TOOLS) {
       server.registerTool(
         definition.name,
@@ -76,6 +86,7 @@ export function createHandler(
       );
     }
     if (readRun !== undefined) registerRunResource(server, readRun, identity);
+    if (readCatalog !== undefined) registerCatalogResources(server, readCatalog);
     return server;
   });
 }

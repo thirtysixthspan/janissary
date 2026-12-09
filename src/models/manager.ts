@@ -54,6 +54,10 @@ export class ModelCatalogManager {
     return knownModel(this.catalog, harness, id);
   }
 
+  snapshot(): ModelCatalog {
+    return copyModelCatalog(this.catalog);
+  }
+
   view(): { groups: ModelGroup[]; refreshing: boolean } {
     return { groups: groupModelCatalog(this.catalog), refreshing: this.refreshing };
   }

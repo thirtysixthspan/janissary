@@ -13,5 +13,6 @@ export const MCP_INSTRUCTIONS = [
   'Use `edit` the same way with a literal `path` and an optional 1-based `line`; the editor saves back to your harness.',
   'Use `harness` to delegate work: `launch` starts a child, `list` and `status` show runs, `result` reads one, `send` follows up, `answer` replies to its question, and `cancel` stops it; a child reports with `progress` and hands in its result with `complete`.',
   'A delegated child asks its caller with `question` and `audience` `caller`; the caller answers with the `harness` action `answer`, naming the pending `questionId`.',
+  'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.',
   WEB_STARTUP_SENTENCE,
 ].join(' ');

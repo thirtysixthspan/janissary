@@ -10,9 +10,11 @@ import type { OpenCodeApiResult, OpenCodeApiRunner } from '../harness/delegation
 import { initMemoryDirectory } from '../memory/directory.js';
 import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
+import type * as HandlerModule from '../mcp/handler.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor } from '../mcp/tools.js';
-import type { ModelCatalog } from '../models/catalog-file.js';
+import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
+import { rpc } from '../mcp/http.test.fixture.js';
 import { WEB_CANCELLED } from '../mcp/web-executor.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { spawnPty } from '../pty.js';
@@ -35,6 +37,7 @@ import { RemoteDelegation } from './serve-delegation.js';
 const mcpMock = vi.hoisted(() => ({
   executor: undefined as ToolExecutor | undefined,
   readRun: undefined as ((runId: string, identity?: { sourceId: string; incarnation?: string }) => { text: string; isError: boolean }) | undefined,
+  readCatalog: undefined as (() => ModelCatalog) | undefined,
   fetch: undefined as ((request: Request, options?: { authInfo?: { sourceId?: string } }) => Promise<Response>) | undefined,
   close: vi.fn(async () => {}),
 }));
@@ -64,9 +67,15 @@ vi.mock('node:crypto', async (importOriginal) => {
   };
 });
 vi.mock('../mcp/handler.js', () => ({
-  createHandler: (executor: ToolExecutor, _incarnationOf?: unknown, readRun?: typeof mcpMock.readRun) => {
+  createHandler: (
+    executor: ToolExecutor,
+    _incarnationOf?: unknown,
+    readRun?: typeof mcpMock.readRun,
+    readCatalog?: typeof mcpMock.readCatalog,
+  ) => {
     mcpMock.executor = executor;
     mcpMock.readRun = readRun;
+    mcpMock.readCatalog = readCatalog;
     return { fetch: mcpMock.fetch, close: mcpMock.close };
   },
 }));
@@ -164,6 +173,7 @@ beforeEach(() => {
   send = vi.fn();
   mcpMock.executor = undefined;
   mcpMock.readRun = undefined;
+  mcpMock.readCatalog = undefined;
   mcpMock.fetch = vi.fn(async () => new Response('ok', { status: 200 }));
   httpMock.createServer.mockClear();
   httpMock.server.listen.mockClear();
@@ -1348,6 +1358,62 @@ describe('delegation on the far host', () => {
     expect(childSpawn?.[1]).toContain('--model');
     expect(childSpawn?.[1]).toContain('known-model');
     f.processes.killAll();
+  });
+
+  it("serves this host's catalog and admits exactly its enabled ids", async () => {
+    const catalog: ModelCatalog = {
+      claude: [
+        { id: 'mixed', disabled: true },
+        { id: 'mixed', hidden: true },
+        { id: 'disabled-only', disabled: true },
+      ],
+    };
+    const fixed = 'models://catalog';
+    const perHarness = `${fixed}/claude`;
+    const f = fixture(catalog);
+    await spawnCaller(f.processes);
+    const readCatalog = mcpMock.readCatalog;
+    if (readCatalog === undefined) throw new Error('expected the far-side catalog reader');
+    const executor = farSideExecutor();
+    const actual = await vi.importActual<typeof HandlerModule>('../mcp/handler.js');
+    const handler = actual.createHandler(executor, undefined, mcpMock.readRun, readCatalog);
+    try {
+      for (const [uri, expected] of [
+        [fixed, catalog],
+        [perHarness, { claude: catalog.claude }],
+      ] as const) {
+        expect(await rpc(handler, 'resources/read', { uri })).toEqual({ contents: [{
+          uri, mimeType: 'application/json', text: encodeModelCatalog(expected),
+        }] });
+      }
+
+      const changed = { claude: [{ id: 'new-id' }] };
+      writeFileSync(path.join(f.root, '.janissary', 'known-models.json'), encodeModelCatalog(changed));
+      for (const [uri, expected] of [
+        [fixed, catalog],
+        [perHarness, { claude: catalog.claude }],
+      ] as const) {
+        expect(await rpc(handler, 'resources/read', { uri })).toEqual({ contents: [{
+          uri, mimeType: 'application/json', text: encodeModelCatalog(expected),
+        }] });
+      }
+
+      const launch = (model: string) => executor(
+        'harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } }, signal(), CALLER,
+      );
+      for (const model of ['disabled-only', 'new-id']) {
+        expect(await launch(model)).toEqual({
+          text: 'Invalid harness request. Unknown model for harness "claude".', isError: true,
+        });
+      }
+      const admitted = await launch('mixed');
+      expect(admitted.isError).toBe(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    } finally {
+      await handler.close();
+      f.processes.killAll();
+    }
   });
 
   it('lets a delegated child launch its own child through the same service', async () => {

@@ -2,12 +2,14 @@ import type { Server } from 'node:http';
 import { closeSync, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWritePrivateFile, OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
+import type { Subscription } from '../bus.js';
 import { reservePort, reserveReachablePort } from '../browser/e2e-ports.js';
 import { getConfig } from '../config.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { tabIncarnation } from '../tab/runtime.js';
+import { forwardCatalogChanges } from './catalog-updates.js';
 import { createLocalExecutor, createRunResourceReader, discardDelegationCaller } from './executor.js';
 import type { ScopedBearer, ScopedBearers } from './guard.js';
 import { createHandler } from './handler.js';
@@ -90,10 +92,12 @@ function incarnationOf(managers: Managers): (label: string) => string | undefine
 }
 
 async function listen(port: number, token: string, managers: Managers, scoped: ScopedBearers) {
+  const readCatalog = () => managers.models.snapshot();
   const handler = createHandler(
     createLocalExecutor(managers),
     incarnationOf(managers),
     createRunResourceReader(managers),
+    readCatalog,
   );
   const server = createMcpServer(handler, token, scoped);
   await new Promise<void>((resolve, reject) => {
@@ -107,12 +111,13 @@ async function listen(port: number, token: string, managers: Managers, scoped: S
     void handler.close();
     throw new Error('MCP listener has no address');
   }
-  return { server, handler, port: address.port };
+  return { server, handler, port: address.port, readCatalog };
 }
 
 export class McpManager {
   private server?: Server;
   private handler?: { close(): Promise<void> };
+  private catalogSubscription?: Subscription;
   private launch?: McpLaunch;
   private port?: number;
   private failure?: string;
@@ -160,6 +165,8 @@ export class McpManager {
   dispose(): void {
     this.disposed = true;
     const { server, handler } = this;
+    this.catalogSubscription?.unsubscribe();
+    this.catalogSubscription = undefined;
     this.server = undefined;
     this.handler = undefined;
     this.launch = undefined;
@@ -204,6 +211,7 @@ export class McpManager {
         this.port = listener.port;
         this.releasePort = chosen.release;
         this.launch = { url: mcpUrl(listener.port), token };
+        this.catalogSubscription = forwardCatalogChanges(listener.handler.notify, listener.readCatalog);
       } catch (error) {
         chosen.release();
         throw error;
