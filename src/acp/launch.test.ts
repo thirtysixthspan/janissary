@@ -4,7 +4,7 @@ import { CODEX_DENY_ALL } from './internal-tools-test-fixture.js';
 
 describe('acpLaunchFor', () => {
   it('maps opencode to its ACP command and model configuration', () => {
-    expect(acpLaunchFor({ harness: 'opencode', model: 'google/gemini', variant: 'default' }))
+    expect(acpLaunchFor({ harness: 'opencode', model: 'google/gemini' }))
       .toEqual({
         command: 'opencode',
         args: ['--standalone', 'acp'],
@@ -17,13 +17,23 @@ describe('acpLaunchFor', () => {
     vi.stubEnv('OPENCODE_TERMINAL', 'parent-terminal');
     vi.stubEnv('OPENCODE_PORT', '4096');
     try {
-      const launch = acpLaunchFor({ harness: 'opencode', model: 'google/gemini', variant: 'default' });
+      const launch = acpLaunchFor({ harness: 'opencode', model: 'google/gemini' });
 
       expect(Object.keys(launch.env)).toEqual(['OPENCODE_CONFIG_CONTENT']);
       expect(launch.env.OPENCODE_CONFIG_CONTENT).toBe(JSON.stringify({ model: 'google/gemini' }));
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('writes an opencode variant into the config model as model#variant', () => {
+    expect(acpLaunchFor({ harness: 'opencode', model: 'google/gemini', variant: 'high' }).env)
+      .toEqual({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: 'google/gemini#high' }) });
+  });
+
+  it('keeps claude at the default effort when no variant is named', () => {
+    expect(acpLaunchFor({ harness: 'claude', model: 'claude-sonnet' }).env)
+      .toEqual({ ANTHROPIC_MODEL: 'claude-sonnet', CLAUDE_THINKING_EFFORT: 'default' });
   });
 
   it('maps claude to its ACP adapter and model environment', () => {
@@ -37,11 +47,18 @@ describe('acpLaunchFor', () => {
 });
 
 describe('acpLaunchForEntry', () => {
-  it('launches an opencode entry as an opencode persona with every permission denied', () => {
+  it('launches an opencode entry as an opencode persona with its effort as the variant and every permission denied', () => {
     const launch = acpLaunchForEntry({ harness: 'opencode', model: 'opencode-go/deepseek-v4.1-flash', effort: 'medium' });
 
     expect(launch?.command).toBe('opencode');
     expect(launch?.args).toEqual(['--standalone', 'acp']);
+    expect(JSON.parse(launch?.env.OPENCODE_CONFIG_CONTENT ?? ''))
+      .toEqual({ model: 'opencode-go/deepseek-v4.1-flash#medium', permission: 'deny' });
+  });
+
+  it('launches an opencode entry without an effort on the bare model', () => {
+    const launch = acpLaunchForEntry({ harness: 'opencode', model: 'opencode-go/deepseek-v4.1-flash' });
+
     expect(JSON.parse(launch?.env.OPENCODE_CONFIG_CONTENT ?? ''))
       .toEqual({ model: 'opencode-go/deepseek-v4.1-flash', permission: 'deny' });
   });

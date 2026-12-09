@@ -1,5 +1,6 @@
 import { shellQuote } from '../shell/quote.js';
 import { MCP_ENV } from '../mcp/environment.js';
+import { opencodeConfigAssignment } from './opencode-config.js';
 
 const SERVER_NAME = 'janissary';
 const { url: URL_VAR, token: TOKEN_VAR } = MCP_ENV;
@@ -29,21 +30,24 @@ function codexArgs(): string {
   ].join(' ');
 }
 
-function opencodeArgs(): string {
-  const config = {
-    mcp: {
-      servers: {
-        [SERVER_NAME]: {
-          type: 'remote',
-          url: `{env:${URL_VAR}}`,
-          headers: { Authorization: `Bearer {env:${TOKEN_VAR}}` },
-          oauth: false,
-          timeout: { execution: WEEK_MS },
-        },
+// The `mcp` block of opencode's inline config layer, merged with the launch's model by
+// `opencodeConfigAssignment` so a launch exports one `OPENCODE_CONFIG_CONTENT`.
+export function opencodeMcpConfig(): Record<string, unknown> {
+  return {
+    servers: {
+      [SERVER_NAME]: {
+        type: 'remote',
+        url: `{env:${URL_VAR}}`,
+        headers: { Authorization: `Bearer {env:${TOKEN_VAR}}` },
+        oauth: false,
+        timeout: { execution: WEEK_MS },
       },
     },
   };
-  return `OPENCODE_CONFIG_CONTENT=${shellQuote(JSON.stringify(config))}`;
+}
+
+function opencodeArgs(): string {
+  return opencodeConfigAssignment({ mcp: opencodeMcpConfig() }) ?? '';
 }
 
 export function mcpArgs(name: string): string {

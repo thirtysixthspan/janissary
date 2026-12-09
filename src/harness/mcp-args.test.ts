@@ -87,4 +87,16 @@ describe('buildHarnessCommand — mcp', () => {
   it.each(['claude', 'codex', 'opencode'])('leaves the launch unchanged when not requested (%s)', (name) => {
     expect(buildHarnessCommand(name, undefined, undefined, { mcp: false })).toBe(buildHarnessCommand(name));
   });
+
+  it('prefixes an MCP-only opencode launch with exactly the MCP fragment', () => {
+    expect(buildHarnessCommand('opencode', undefined, undefined, { mcp: true }).startsWith(`${mcpArgs('opencode')} opencode `)).toBe(true);
+  });
+
+  it('merges an opencode model and variant into the one MCP config assignment', () => {
+    const command = buildHarnessCommand('opencode', 'opencode-go/deepseek-v4-pro', 'high', { mcp: true });
+    expect(command.match(/OPENCODE_CONFIG_CONTENT=/g)).toHaveLength(1);
+    const config = quotedJson(command.slice(0, command.indexOf(' opencode ')), 'OPENCODE_CONFIG_CONTENT=');
+    expect(config.model).toBe('opencode-go/deepseek-v4-pro#high');
+    expect(config.mcp).toMatchObject({ servers: { janissary: { type: 'remote', oauth: false } } });
+  });
 });

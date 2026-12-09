@@ -4,6 +4,7 @@ import { resolveLocalLaunchName } from '../launch-name/local.js';
 import { suffixCandidates } from '../launch-name/check.js';
 import { HARNESS_NAMES } from './index.js';
 import { parseHarnessCommand, type HarnessLaunch } from './command-parse.js';
+import { opencodeEffortRefusal } from './opencode-config.js';
 import { resolveRemoteLaunchAddress } from '../remote/saved-host.js';
 import { resolveLaunchDir } from './launch-dir.js';
 import type { HarnessLaunchView } from '../protocol.js';
@@ -96,6 +97,8 @@ export class HarnessManager extends HarnessTabSpawn {
     if (parsed.model && !this.managers.models.isKnownModel(parsed.name, parsed.model)) {
       return `Unknown model "${parsed.model}" for harness "${parsed.name}" — add it to known-models.json.`;
     }
+    const effortRefusal = opencodeEffortRefusal(parsed.name, parsed.model, parsed.effort);
+    if (effortRefusal) return effortRefusal;
     const originLabel = invocation?.caller.label ?? this.managers.tab.cur().label;
     const remote = parsed.remote === undefined
       ? undefined

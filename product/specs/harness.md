@@ -94,7 +94,10 @@ harness — any other text disables **Create**, and Return does not submit. With
 with no row highlighted, `Return` follows the dialog's normal Create path. The field is disabled
 when the chosen harness has no enabled models, leaving the default model in place. The
 **Effort** dropdown offers a default (no `--effort` flag) plus the fixed levels `low`, `medium`,
-`high`, `xhigh`, and `max`. Opening the dialog records no line in the transcript.
+`high`, `xhigh`, and `max`. While opencode is chosen with a blank **Model**, **Effort** is disabled and
+reset to the default, because an opencode effort is a variant of a named model; choosing a model
+enables it again, and claude and codex keep it enabled whatever the model. Opening the dialog records
+no line in the transcript.
 
 Pressing **Create** launches the harness tab immediately — it synthesizes the equivalent
 `harness <name> …` command and submits it through the normal command path, so all the usual parsing,
@@ -519,7 +522,7 @@ A local or remote Codex child launched through the harness MCP tool skips the st
 
 When a local or remote delegated Codex child shows its sign-in menu before receiving the task, the run settles `failed` with the reason `Codex requires sign-in on the host running this harness.`. The child tab closes, its workspace is released, and the task and any queued follow-ups are discarded. The caller can read the failure through `status` or `result`. A Codex tab opened interactively keeps its sign-in menu.
 
-A delegated launch may name a model and an effort level for the child. The combination is checked before the run exists: the model must be one the chosen harness knows, an effort the harness cannot express is refused, and an OpenCode effort must be a variant the requested model supports. A launch that names a model or an OpenCode effort is refused with an invalid request when the surface launching it cannot check the harness's model catalog and variant list; it is never admitted unchecked. The host that launches the child checks its own catalog, so a delegation on a remote host validates against that host's catalog, never the caller's. Claude and Codex receive the model and effort as their ordinary launch settings, translated into their own flags, and the child's metadata shows both. OpenCode has no effort flag, so it receives the model as an ordinary launch setting and its effort only as a model variant. Neither the local nor the far host supplies a variant list today, so every OpenCode effort is refused at admission and only the model can be requested.
+A delegated launch may name a model and an effort level for the child. The combination is checked before the run exists: the model must be one the chosen harness knows, an effort the harness cannot express is refused, and an OpenCode effort must be a variant the requested model supports. A launch that names a model or an OpenCode effort is refused with an invalid request when the surface launching it cannot check the harness's model catalog and variant list; it is never admitted unchecked. The host that launches the child checks its own catalog, so a delegation on a remote host validates against that host's catalog, never the caller's. Claude and Codex receive the model and effort as their ordinary launch settings, translated into their own flags, and the child's metadata shows both. OpenCode has no model or effort flag, so it receives the model through its inline launch configuration and its effort only as a model variant. Neither the local nor the far host supplies a variant list today, so every OpenCode effort is refused at admission and only the model can be requested.
 
 For an OpenCode child, the started edge begins the search for the child's own private session before any launch prompt is scheduled, and a first prompt is delivered only after that selection succeeds: a prompt that comes due first waits, and it is dropped when the selection is refused or the run settles first. The search keeps looking for a short bounded time while the child terminal is alive and the run is unsettled, ends the wait at once when the run is cancelled, and accepts only the newest top-level session in the child's workspace created since the run started, never a subagent or pre-existing session. Selecting the session never blocks the rest of the app: other tabs, terminals, and client messages keep working while the session is discovered and its model and variant are applied, and cancelling the run stops any request still in progress. Once the session is running, the app applies the model and variant to it and reads the effective effort back from the session itself; Janissary's launch record is not taken as evidence that the provider accepted it. If no session appears before the wait ends while the run is still live, the installed OpenCode cannot enumerate the model's variants, the variant is unsupported, or the session reports a different effort, the run settles failed with a reason and the child is stopped. A selection that rejects for any other reason, such as a failed session request, settles the run failed with the error's text and stops the child the same way; a rejection that arrives after the run already settled changes nothing. The same selection runs on whichever host launches the child, local or far: a far-side child's session is found through that host's process table and run clone directory, and its first prompt is withheld until the model has been applied and measured there. The OpenCode server behind that session belongs to the child's own workspaced launch and is released with its tab resources; it is never shared with the caller's own OpenCode process.
 
@@ -1259,9 +1262,11 @@ While running, the harness PTY appears in the connections panel as `terminal:<na
 A harness tab can be opened with a model and/or an effort level selected, from the
 interactive command (`harness <name> --model <name> --effort <level>`).
 
-`--model <name>` is passed to the harness binary's `--model` flag verbatim, but is validated first
-against that harness's known model catalog; an unknown model is rejected with `Unknown model
-"<model>" for harness "<name>" — add it to known-models.json.` and no tab is opened.
+`--model <name>` is passed to the claude and codex binaries' `--model` flag verbatim, but is validated
+first against that harness's known model catalog; an unknown model is rejected with `Unknown model
+"<model>" for harness "<name>" — add it to known-models.json.` and no tab is opened. opencode has no
+`--model` flag, so an opencode tab receives the model through its inline configuration instead, the
+same configuration layer that carries its MCP server, and its command line names no model.
 Disabled models are unavailable to launches and launch choices, and a `--model` naming one receives
 the same unknown-model refusal. Catalog changes take effect without a restart when the model
 manager next reloads the file through the Models command, Delete, or Refresh. Consumers then use
@@ -1328,8 +1333,10 @@ the launch never breaks on a flag the binary would reject:
 - **claude** — `--effort <level>`.
 - **codex** — the reasoning-effort config override `-c model_reasoning_effort=<level>` (codex has no
   `--effort` flag and would exit on one).
-- **opencode** — has no effort flag of its own, so the level is silently dropped rather than passed
-  as an argument opencode would reject.
+- **opencode** — has no effort flag of its own, so the level becomes the model's variant in the same
+  inline configuration that carries the model, written `<model>#<level>`. A variant belongs to a
+  model, so `harness opencode --effort <level>` without `--model` is refused with `OpenCode effort is
+  a model variant and requires --model.` and no tab is opened. The unknown-model check runs first.
 
 A codex harness tab always runs its session in its own process rather than through codex's shared
 background server, which recent codex releases start by default and hand every later session to.

@@ -84,6 +84,8 @@ describe('agent execution record capture', () => {
       listener!.onActivity('thought', ' ');
       listener!.onActivity('tool', 'native tool');
     } else {
+      expect(options!.env).toEqual({ OPENCODE_CONFIG_CONTENT: JSON.stringify({ model }) });
+      expect(options!.effort).toEqual({ level: 'medium', model });
       options!.onActivity?.({ sessionUpdate: 'agent_thought_chunk', content: ' ' });
       options!.onActivity?.({ sessionUpdate: 'tool_call', content: 'native tool' });
     }

@@ -26,6 +26,14 @@ describe('ConversationSessions', () => {
     expect(mocks.connectAcp).toHaveBeenCalledOnce();
   });
 
+  it('launches an opencode conversation with its bare model and no placeholder variant', () => {
+    mocks.connectAcp.mockImplementation(() => session());
+    new ConversationSessions().session('first', { harness: 'opencode', model: 'google/gemini' }, '/tmp/first', { onError: vi.fn() });
+
+    const [options] = mocks.connectAcp.mock.calls[0] as [AcpOptions & { env: Record<string, string> }];
+    expect(JSON.parse(options.env.OPENCODE_CONFIG_CONTENT)).toEqual({ model: 'google/gemini' });
+  });
+
   it('confines each tool-less session to its own workspace', () => {
     mocks.connectAcp.mockImplementation(() => session());
     const sessions = new ConversationSessions();

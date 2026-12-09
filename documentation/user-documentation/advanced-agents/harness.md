@@ -119,7 +119,7 @@ Claude, opencode, and codex all accept auto-approval, so switching harnesses kee
 harness <name> [as <label>] [--no-workspace] [--no-auto-approve] [--no-auto-resume] [--no-browser] [--model <name>] [--effort <level>] [in group <name|id>]
 ```
 
-`--model <name>` picks a model, passed to the harness binary's `--model` flag verbatim. It's checked against that harness's known model catalog first — an unknown model errors with `Unknown model "<model>" for harness "<name>" — add it to known-models.json.` and no tab opens. The bundled catalog covers claude, codex, and opencode; the opencode entries carry a provider prefix (`opencode/…`, `opencode-go/…`, `google/…`) because that harness reaches three providers, and the model you name has to match the one whose key you've configured.
+`--model <name>` picks a model, passed to the claude or codex binary's `--model` flag verbatim. opencode has no `--model` flag, so it gets the model through its `OPENCODE_CONFIG_CONTENT` configuration instead, alongside its MCP server. The model is checked against that harness's known model catalog first — an unknown model errors with `Unknown model "<model>" for harness "<name>" — add it to known-models.json.` and no tab opens. The bundled catalog covers claude, codex, and opencode; the opencode entries carry a provider prefix (`opencode/…`, `opencode-go/…`, `google/…`) because that harness reaches three providers, and the model you name has to match the one whose key you've configured.
 
 The [Models tab](/user-documentation/tab-types/models) refreshes the catalog from configured providers and lets you disable models you do not want to offer. The bundled catalog still lists only models you can actually hold a conversation with — embedding, speech, transcription, image, and video models are left out even where the same key would reach them, because every enabled entry is also a choice in the [conversation model picker](/user-documentation/tab-types/conversations). A model offered under both a dated id and a shorter alias is listed under both, so a profile pinning either one is accepted. The OpenCode list carries OpenCode Zen's free tier rather than its paid catalog, since those are mostly other providers' models reachable more directly through the entries already listed. If a model you want is missing, use Refresh or add it to your project's override file below.
 
@@ -132,11 +132,12 @@ warning: .janissary/agent-names.json is not a non-empty list of valid agent name
 
 The second one covers a list that is empty, isn't made of strings, or holds a name that can't serve as a single folder name. Each name may use only letters, digits, `_`, `.`, and `-`, so one with a `/`, a `\`, or a space in it spoils the whole file; Janissary doesn't skip just that entry.
 
-`--effort <level>` picks an effort/thinking level. There's no catalog to check it against, so any value you give is forwarded as-is — but it's translated to whichever flag the harness actually understands so the launch never breaks: claude gets `--effort <level>`, codex gets the reasoning-effort config override `-c model_reasoning_effort=<level>`, and opencode (which has no effort flag) simply ignores it:
+`--effort <level>` picks an effort/thinking level. There's no catalog to check it against, so any value you give is forwarded as-is — but it's translated to whichever flag the harness actually understands so the launch never breaks: claude gets `--effort <level>`, codex gets the reasoning-effort config override `-c model_reasoning_effort=<level>`, and opencode (which has no effort flag) gets it as the model's variant in the same configuration as its model, written `<model>#<level>`. A variant belongs to a model, so an opencode `--effort` needs `--model` too; without one the command errors with `OpenCode effort is a model variant and requires --model.` and no tab opens. In the **New harness** dialog, **Effort** stays disabled for opencode until you pick a model:
 
 ```
 harness codex --model gpt-5 --effort high
 harness claude --effort high
+harness opencode --model opencode-go/deepseek-v4-pro --effort high
 ```
 
 `--model` and `--effort` can be combined with each other and with `as <label>`, `-w`, and `-y` in any order.

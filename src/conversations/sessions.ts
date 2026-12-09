@@ -28,7 +28,7 @@ export class ConversationSessions {
     let session = this.sessions.get(id);
     if (!session) {
       session = connectAcp({
-        ...acpLaunchFor({ ...pair, variant: 'default' }),
+        ...acpLaunchFor(pair),
         cwd: workspaceDir,
         workspaceDir,
         onError: hooks.onError,

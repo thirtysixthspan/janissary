@@ -932,14 +932,32 @@ describe('HarnessManager model/effort', () => {
     expect(managers.pty.spawn).not.toHaveBeenCalled();
   });
 
-  it('passes a valid --model through and drops effort for opencode in the spawned command', () => {
+  it('passes a valid --model and its --effort to opencode as its config model and variant', () => {
     const { managers } = makeManagers();
     const manager = new HarnessManager(managers);
     expect(manager.run('harness opencode --no-workspace --model opencode-go/glm-5.2 --effort high')).toBeUndefined();
     expect(managers.pty.spawn).toHaveBeenCalledWith(
-      'opencode', 'opencode', "opencode $(opencode --help 2>/dev/null | grep -q -e --standalone && echo --standalone) --model 'opencode-go/glm-5.2'",
+      'opencode', 'opencode',
+      `OPENCODE_CONFIG_CONTENT='{"model":"opencode-go/glm-5.2#high"}' opencode $(opencode --help 2>/dev/null | grep -q -e --standalone && echo --standalone)`,
       '/project', undefined, false, undefined,
       { harness: true },
+    );
+  });
+
+  it('refuses an opencode --effort without --model before spawning', () => {
+    const { managers } = makeManagers();
+    const manager = new HarnessManager(managers);
+    expect(manager.run('harness opencode --no-workspace --effort high')).toBe(
+      'OpenCode effort is a model variant and requires --model.',
+    );
+    expect(managers.pty.spawn).not.toHaveBeenCalled();
+  });
+
+  it('checks an unknown opencode --model before its effort', () => {
+    const { managers } = makeManagers();
+    const manager = new HarnessManager(managers);
+    expect(manager.run('harness opencode --model not-a-real-model --effort high')).toBe(
+      'Unknown model "not-a-real-model" for harness "opencode" — add it to known-models.json.',
     );
   });
 
