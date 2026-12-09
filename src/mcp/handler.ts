@@ -7,6 +7,7 @@ import {
   type McpHttpHandler,
 } from '@modelcontextprotocol/server';
 import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
+import { registerCatalogResources, type CatalogReader } from './catalog-resource.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
 import { TOOLS, type ToolExecutor, type ToolIdentity, type ToolResult } from './tools.js';
 
@@ -59,6 +60,7 @@ export function createHandler(
   executor: ToolExecutor,
   incarnationOf?: IncarnationResolver,
   readRun?: RunResourceReader,
+  readCatalog?: CatalogReader,
 ): McpHttpHandler {
   return createMcpHandler((ctx) => {
     const identity = identityOf(ctx.authInfo, incarnationOf);
@@ -76,6 +78,7 @@ export function createHandler(
       );
     }
     if (readRun !== undefined) registerRunResource(server, readRun, identity);
+    if (readCatalog !== undefined) registerCatalogResources(server, readCatalog);
     return server;
   });
 }
