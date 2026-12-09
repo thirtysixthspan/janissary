@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { locateUserCommand } from '../../shell/user-path.js';
 
 export const PROVIDER_TIMEOUT_MS = 30_000;
 
@@ -19,12 +20,16 @@ export function runProviderCommand(
   args: readonly string[],
   options: ProviderCommandOptions,
 ): Promise<string> {
+  // Refresh runs outside a tab, so resolve the binary the way a tab would. Without this, npm's
+  // `<install>/node_modules/.bin` prefix can put Janissary's bundled `@openai/codex` ahead of the
+  // system CLI the user installed, and the catalog reports an older model list than a tab does.
+  const located = locateUserCommand(command, options.env ?? process.env);
   return new Promise((resolve, reject) => {
-    execFile(command, [...args], {
+    execFile(located.command, [...args], {
       signal: options.signal,
       timeout: options.timeout,
       encoding: 'utf8',
-      ...(options.env !== undefined && { env: options.env }),
+      env: located.env,
     }, (error, stdout) => {
       if (error) reject(error);
       else resolve(stdout);

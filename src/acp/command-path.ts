@@ -1,12 +1,11 @@
-import { execFileSync } from 'node:child_process';
-import { accessSync, constants, realpathSync, statSync } from 'node:fs';
+import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { janissaryRoot } from '../janissary-root.js';
-import { shellCommandArgs } from '../shell/startup.js';
+import { findOnPath, interactiveShellPath } from '../shell/user-path.js';
 import { BUNDLED_ACP_ADAPTERS } from './bundled-adapters.js';
 
 // An ACP agent is spawned directly, not through a shell, so it is found only on the server's own
-// PATH. A harness tab finds the same binary through an interactive shell (see `shellCommandArgs`),
+// PATH. A harness tab finds the same binary through an interactive shell (see `user-path.ts`),
 // whose rc file is where a version manager such as nvm adds its directory. A server started without
 // that rc file — from a launcher, or from a tab shell that skips startup files — therefore failed
 // with `spawn opencode ENOENT` for an agent the user's own terminal runs fine. The interactive
@@ -23,47 +22,7 @@ import { BUNDLED_ACP_ADAPTERS } from './bundled-adapters.js';
 // bundled adapter is therefore given the node running the server, put ahead of a PATH that neither
 // lists the server's node directory nor resolves `node` to the server's own node.
 
-const MARKER = '__JANISSARY_PATH__';
-const TIMEOUT_MS = 10_000;
 const BUNDLED_ADAPTER_COMMANDS = new Set<string>(Object.values(BUNDLED_ACP_ADAPTERS));
-
-// Asked once per shell for the life of the process: the answer is the user's rc file, which does not
-// change under a running server, and the lookup blocks while that rc file runs.
-const shellPaths = new Map<string, string | undefined>();
-
-// The markers fence the value off from anything the rc file prints on the way in.
-function interactiveShellPath(shell: string): string | undefined {
-  if (shellPaths.has(shell)) return shellPaths.get(shell);
-  let found: string | undefined;
-  try {
-    const output = execFileSync(shell, shellCommandArgs(shell, `printf '${MARKER}%s${MARKER}' "$PATH"`), {
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      timeout: TIMEOUT_MS,
-    });
-    const parts = output.split(MARKER);
-    found = parts.length >= 3 ? parts[1] : undefined;
-  } catch {
-    found = undefined;
-  }
-  shellPaths.set(shell, found);
-  return found;
-}
-
-function isExecutableFile(candidate: string): boolean {
-  try {
-    accessSync(candidate, constants.X_OK);
-    return statSync(candidate).isFile();
-  } catch {
-    return false;
-  }
-}
-
-function findOnPath(command: string, searchPath: string): string | undefined {
-  return searchPath.split(':').filter(Boolean)
-    .map((dir) => path.join(dir, command))
-    .find((candidate) => isExecutableFile(candidate));
-}
 
 function resolvesToServerNode(searchPath: string): boolean {
   const node = findOnPath('node', searchPath);
