@@ -48,6 +48,20 @@ describe('fixed model catalog resource', () => {
     expect(legacyWithReader.result).not.toHaveProperty('capabilities.resources.subscribe');
   });
 
+  it('describes the run resource as sending no change notifications', async () => {
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, vi.fn<RunResourceReader>(), () => ({}));
+
+    const templates = await rpc(handler, 'resources/templates/list') as { resourceTemplates: unknown[] };
+    expect(templates.resourceTemplates).toContainEqual({
+      name: 'run',
+      uriTemplate: 'harness://runs/{runId}',
+      title: 'Delegated harness run',
+      description: 'The snapshot of one delegated harness run: the same JSON the harness result action returns. '
+        + 'It sends no change notifications, so wait for a run with the harness status or result action.',
+      mimeType: 'application/json',
+    });
+  });
+
   it('lists the catalog and one entry per harness key', async () => {
     const readCatalog = vi.fn<CatalogReader>(() => ({ claude: [{ id: 'standard' }], codex: [] }));
     const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, readCatalog);

@@ -1031,6 +1031,66 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
     }
   });
 
+  it('publishes no update to a subscribed run link when the run settles', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    seedCatalog(root, { claude: [{ id: 'kept' }] });
+    managers.models.reload();
+    const launched = (await sendToolCall(
+      { ...launch, token: scope }, 90, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go' }, new AbortController().signal,
+    ) as HarnessReply).result;
+    const runId = (launched.structuredContent as { runId: string }).runId;
+    const subscriptions = [runLink(runId), CATALOG_RESOURCE_URI];
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10_000);
+    let reader: ReadableStreamDefaultReader<Uint8Array> | undefined;
+    try {
+      const response = await fetch(launch.url, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'text/event-stream',
+          authorization: `Bearer ${scope}`,
+          'mcp-protocol-version': MODERN_PROTOCOL_VERSION,
+          'mcp-method': 'subscriptions/listen',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0', id: 91, method: 'subscriptions/listen',
+          params: {
+            _meta: modernMeta('run-subscription-test'),
+            notifications: { resourceSubscriptions: subscriptions },
+          },
+        }),
+        signal: controller.signal,
+      });
+      expect(response.status).toBe(200);
+      if (response.body === null) throw new Error('expected a subscription stream');
+      reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      const [ack] = await readFrames(reader, decoder, 1);
+      expect(ack).toMatchObject({
+        method: 'notifications/subscriptions/acknowledged',
+        params: { notifications: { resourceSubscriptions: subscriptions } },
+      });
+
+      const cancelled = (await sendToolCall(
+        { ...launch, token: scope }, 92, 'harness', { action: 'cancel', runId }, new AbortController().signal,
+      ) as HarnessReply).result;
+      expect(cancelled.structuredContent).toMatchObject({ runId, status: 'cancelled' });
+
+      seedCatalog(root, { claude: [{ id: 'kept' }, { id: 'added' }] });
+      managers.models.reload();
+      const [next] = await readFrames(reader, decoder, 1);
+      expect([next?.method, next?.params?.uri]).toEqual(['notifications/resources/updated', CATALOG_RESOURCE_URI]);
+    } finally {
+      clearTimeout(timeout);
+      controller.abort();
+      await cancelReader(reader);
+    }
+  });
+
   it('reads a refreshed catalog through the existing listener', async () => {
     const scope = makeToken();
     manager.registerScope(TAB, scope);

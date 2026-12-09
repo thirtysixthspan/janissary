@@ -39,7 +39,8 @@ function registerRunResource(server: McpServer, readRun: RunResourceReader, iden
     new ResourceTemplate(RUN_RESOURCE_TEMPLATE, { list: undefined }),
     {
       title: 'Delegated harness run',
-      description: 'The snapshot of one delegated harness run: the same JSON the harness result action returns.',
+      description: 'The snapshot of one delegated harness run: the same JSON the harness result action returns. '
+        + 'It sends no change notifications, so wait for a run with the harness status or result action.',
       mimeType: 'application/json',
     },
     (uri, variables) => {
