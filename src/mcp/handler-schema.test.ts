@@ -163,6 +163,22 @@ describe('MCP server instructions', () => {
     expect(MCP_INSTRUCTIONS).toContain(WEB_STARTUP_SENTENCE);
     expect(MCP_INSTRUCTIONS.endsWith(WEB_STARTUP_SENTENCE)).toBe(true);
   });
+
+  it('names the catalog resource before the web sentence', async () => {
+    const childSentence = 'A delegated child asks its caller with `question` and `audience` `caller`; the caller answers with the `harness` action `answer`, naming the pending `questionId`.';
+    const catalogSentence = 'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.';
+    const executor = vi.fn<ToolExecutor>();
+
+    const result = await rpc(createHandler(executor), 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1.0.0' },
+    });
+    const instructions = (result as { instructions?: string }).instructions;
+
+    expect(instructions?.split(catalogSentence)).toHaveLength(2);
+    expect(instructions?.endsWith(`${childSentence} ${catalogSentence} ${WEB_STARTUP_SENTENCE}`)).toBe(true);
+  });
 });
 describe('question tool through the real MCP input schema', () => {
   it.each(['question', 'questions'])('advises against panel directions in the advertised %s field', async (field) => {
