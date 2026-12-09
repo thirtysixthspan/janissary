@@ -17,15 +17,13 @@ import { BROWSER_PORT_BAND_COUNT, BROWSER_PORT_BAND_FIRST } from '../sandbox/bro
 // listen, the session is torn down in full, and the user is notified.
 //
 // The two ports come from disjoint ranges, which is a containment boundary and not just tidiness.
-// Every browser port is drawn from the reserved band at the tail of the dynamic range, and the
-// Seatbelt harness profile denies that whole band statically (see `src/sandbox/browser/ports.ts`),
-// so no confined harness can reach any browser. Guard ports come from everything below the band and
-// stay reachable, because the guard is the route the harness is supposed to take.
+// Every browser port is drawn from the reserved band below the dynamic range, and the Seatbelt
+// harness profile denies that whole band statically (see `src/sandbox/browser/ports.ts`), so no
+// confined harness can reach any browser. Guard ports come from the dynamic range, which the band
+// never overlaps, and stay reachable, because the guard is the route the harness is supposed to take.
 
 const FIRST_PORT = 49_152;
-const PORT_COUNT = 16_384;
-// The band is the tail of the dynamic range, so what is left for guards is one contiguous interval.
-const GUARD_COUNT = PORT_COUNT - BROWSER_PORT_BAND_COUNT;
+const GUARD_COUNT = 16_384;
 
 const reserved = new Set<number>();
 
@@ -95,8 +93,8 @@ export function allocateBrowserPorts(): BrowserPorts {
 // for the life of the project; a `remote-serve` process's far-side MCP endpoint binds one for the
 // life of that process. Both draw from the same guard range and the same reservation set as browser
 // guards: a separate pool would let a guard claim the port an endpoint is already listening on.
-// `claimPort` normalizes the draw, so a value landing in the denied band still yields a port below
-// it. A caller that already knows its port, such as the MCP server reusing its saved port or an
+// `claimPort` normalizes the draw, so a value landing in the denied band still yields a port in the
+// guard range. A caller that already knows its port, such as the MCP server reusing its saved port or an
 // `mcpPort` override, reserves that exact port with `reservePort` instead of drawing one.
 export type ReservedPort = {
   port: number;

@@ -25,6 +25,7 @@ vi.mock('node:crypto', async (importOriginal) => {
 
 const canReachLoopback = await loopbackReachable();
 const GUARD_FIRST = 49_152;
+const GUARD_COUNT = 16_384;
 const usedPorts = new Set<number>();
 
 function fixtureManagers(): Managers {
@@ -39,11 +40,13 @@ function fixtureManagers(): Managers {
   } as unknown as Managers;
 }
 
-// A band draw of FIRST + offset normalizes to guard port GUARD_FIRST + offset. Find one that is
-// actually free before forcing the draw, so the test never fails on an unrelated local listener.
+// A band draw normalizes into the guard range by its offset from GUARD_FIRST, modulo the range. Find
+// one whose guard port is actually free before forcing the draw, so the test never fails on an
+// unrelated local listener.
 async function freeBandDraw(): Promise<{ drawn: number; port: number }> {
   for (let offset = 0; offset < BROWSER_PORT_BAND_COUNT; offset++) {
-    const port = GUARD_FIRST + offset;
+    const drawn = BROWSER_PORT_BAND_FIRST + offset;
+    const port = GUARD_FIRST + ((((drawn - GUARD_FIRST) % GUARD_COUNT) + GUARD_COUNT) % GUARD_COUNT);
     if (usedPorts.has(port)) continue;
     const probe = createServer();
     const bound = await new Promise<boolean>((resolve) => {
@@ -53,7 +56,7 @@ async function freeBandDraw(): Promise<{ drawn: number; port: number }> {
     await new Promise<void>((resolve) => { probe.close(() => resolve()); });
     if (bound) {
       usedPorts.add(port);
-      return { drawn: BROWSER_PORT_BAND_FIRST + offset, port };
+      return { drawn, port };
     }
   }
   throw new Error('no free reachable guard port');
@@ -93,7 +96,7 @@ describe.skipIf(!canReachLoopback)('McpManager first-start port selection', () =
       };
       expect(saved.port).toBe(port);
       expect(isBrowserBandPort(saved.port)).toBe(false);
-      expect(saved.port).toBeLessThan(BROWSER_PORT_BAND_FIRST);
+      expect(saved.port).toBeGreaterThanOrEqual(GUARD_FIRST);
 
       const { env } = harnessSpawnEnv({
         name: 'claude', cwd: root, label: 'test', browser: false,
