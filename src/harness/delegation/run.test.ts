@@ -614,6 +614,23 @@ describe('launch admission', () => {
     }
   });
 
+  it('keeps events false in the normalized launch and drops an explicit true', () => {
+    expect(admitLaunch({ harness: 'claude', command: 'go', events: false }))
+      .toEqual({ launch: { harness: 'claude', command: 'go', events: false } });
+    expect(admitLaunch({ harness: 'claude', command: 'go', events: true }))
+      .toEqual({ launch: { harness: 'claude', command: 'go' } });
+  });
+
+  it('refuses a non-boolean events with a bare invalid_request refusal', () => {
+    for (const events of ['false', 0, null]) {
+      expect(admitLaunch({
+        harness: 'claude', command: 'go', events: events as unknown as boolean,
+      })).toEqual({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      });
+    }
+  });
+
   it('refuses a model when no capabilities are supplied instead of skipping the catalog check', () => {
     const refused = admitLaunch({ harness: 'claude', command: 'go', model: 'missing' });
     expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
@@ -734,6 +751,26 @@ describe('run service launch and retries', () => {
     expect(workspaceRequests).toHaveLength(0);
   });
 
+  it('refuses a non-boolean events before a record exists or startRun is called', async () => {
+    const startRun = vi.fn();
+    const { service, workspaceRequests } = launchService({ startRun });
+    const invalid: LaunchRequest = {
+      harness: 'claude', command: 'go', events: 'false' as unknown as boolean, requestId: 'req-1',
+    };
+    expect(service.launch(caller, invalid)).toEqual({
+      refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+    });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
   it('starts a distinct run for each launch without a request key', () => {
     const { service } = launchService();
     const first = service.launch(caller, { harness: 'claude', command: 'go' });
@@ -751,6 +788,22 @@ describe('run service launch and retries', () => {
     if (!('receipt' in first)) throw new Error('Expected a receipt.');
     transitionRun(service.get(first.receipt.runId)!, { status: 'running', now: 'later' });
     expect(service.launch(caller, { ...request })).toEqual(first);
+    expect(service.list(caller).runs).toHaveLength(1);
+  });
+
+  it('treats an explicit events true like an omitted field but events false as a changed retry', () => {
+    const { service } = launchService();
+    const request: LaunchRequest = { harness: 'claude', command: 'go', requestId: 'req-2' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    expect(service.launch(caller, { ...request, events: true })).toEqual(first);
+    expect(service.launch(caller, { ...request, events: false })).toMatchObject({
+      refusal: {
+        error: 'request_conflict',
+        message: REFUSAL_MESSAGES.request_conflict,
+        reason: 'The same requestId was used with different launch arguments.',
+      },
+    });
     expect(service.list(caller).runs).toHaveLength(1);
   });
 
