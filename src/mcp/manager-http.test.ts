@@ -1,7 +1,10 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import type { Server } from 'node:http';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as ListenerModule from './listener.js';
 import { loopbackReachable } from '../http-test-fixture.js';
 import type { Managers } from '../managers.js';
 import { deliverNotification } from '../notifications/deliver.js';
@@ -16,6 +19,9 @@ import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import { runLink } from '../harness/delegation/run-status.js';
 import { HARNESS_ERROR } from '../harness/delegation/tool.js';
 import type { BackgroundLaunch } from '../harness/spawn-options.js';
+import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
+import { ModelCatalogManager, type ModelCatalogManagerOptions } from '../models/manager.js';
+import { CATALOG_RESOURCE_URI, harnessCatalogUri } from './catalog-resource.js';
 import { McpManager, type McpLaunch } from './manager.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
@@ -49,7 +55,11 @@ vi.mock('../web/search/search.js', async (importOriginal) => {
 const canReachLoopback = await loopbackReachable();
 const TAB = 'build';
 
-function fixtureManagers(questions: Questions, root: string): { managers: Managers; tab: Tab } {
+function fixtureManagers(
+  questions: Questions,
+  root: string,
+  modelOptions: Omit<ModelCatalogManagerOptions, 'projectDir'> = {},
+): { managers: Managers; tab: Tab } {
   const tab = {
     label: TAB,
     dotColor: '#fff',
@@ -70,8 +80,15 @@ function fixtureManagers(questions: Questions, root: string): { managers: Manage
     harness: { openDelegated: vi.fn() },
     questions,
   } as unknown as Managers;
+  managers.models = new ModelCatalogManager(managers, { ...modelOptions, projectDir: root });
   managers.openFile = new OpenFileManager(managers);
   return { managers, tab };
+}
+
+function seedCatalog(root: string, catalog: ModelCatalog): void {
+  const file = path.join(root, '.janissary', 'known-models.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, encodeModelCatalog(catalog));
 }
 
 const HARNESS_LIST = { action: 'list' } as const;
@@ -235,6 +252,7 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
   afterEach(async () => {
     for (const { controller } of calls) controller.abort();
     questions.dispose();
+    managers.models.dispose();
     manager.dispose();
     await Promise.allSettled(calls.map(({ reply }) => reply));
     rmSync(root, { recursive: true, force: true });
@@ -255,6 +273,11 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
       if (pending?.question !== text) throw new Error(`expected a pending question: ${text}`);
       return pending;
     });
+  }
+
+  function replaceModels(options: Omit<ModelCatalogManagerOptions, 'projectDir'>): void {
+    managers.models.dispose();
+    managers.models = new ModelCatalogManager(managers, { ...options, projectDir: root });
   }
 
   it.each([
@@ -824,5 +847,170 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
       origin: 'https://evil.com',
     }, uri)).toBe(403);
     expect(await resourceStatus(launch.url, { authorization: `Bearer ${scope}` }, uri)).toBe(200);
+  });
+
+  it('applies the existing bearer and origin rules to the catalog resource', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const snapshot = managers.models.snapshot();
+    const views = [
+      { uri: CATALOG_RESOURCE_URI, catalog: snapshot },
+      { uri: harnessCatalogUri('claude'), catalog: { claude: snapshot.claude ?? [] } },
+    ];
+
+    for (const { uri, catalog } of views) {
+      expect(await resourceStatus(launch.url, {}, uri)).toBe(401);
+      expect(await resourceStatus(launch.url, { authorization: 'Bearer wrong' }, uri)).toBe(401);
+      expect(await resourceStatus(launch.url, {
+        authorization: `Bearer ${scope}`,
+        origin: 'https://evil.com',
+      }, uri)).toBe(403);
+      expect(await resourceStatus(launch.url, { authorization: `Bearer ${scope}` }, uri)).toBe(200);
+
+      for (const [index, bearer] of [launch, { ...launch, token: scope }].entries()) {
+        const reply = await readResource(bearer, 70 + index, uri, new AbortController().signal) as ResourceReply;
+        expect(reply.result.contents).toEqual([{
+          uri, mimeType: 'application/json', text: encodeModelCatalog(catalog),
+        }]);
+      }
+    }
+  });
+
+  it('serves a Delete through the catalog resource and refuses the deleted model at launch', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    const uri = harnessCatalogUri('claude');
+    const original: ModelCatalog = { claude: [{ id: 'kept' }, { id: 'gone' }] };
+    seedCatalog(root, original);
+    managers.models.reload();
+
+    const before = await readResource(
+      { ...launch, token: scope }, 72, uri, new AbortController().signal,
+    ) as ResourceReply;
+    expect(JSON.parse(before.result.contents[0]!.text)).toEqual(original);
+
+    expect(await managers.models.delete('claude', 'gone')).toBeUndefined();
+
+    const after = await readResource(
+      { ...launch, token: scope }, 73, uri, new AbortController().signal,
+    ) as ResourceReply;
+    expect(JSON.parse(after.result.contents[0]!.text)).toEqual({
+      claude: [{ id: 'kept' }, { id: 'gone', disabled: true, hidden: true }],
+    });
+
+    const refused = await sendToolCall(
+      { ...launch, token: scope }, 74, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go', model: 'gone' },
+      new AbortController().signal,
+    );
+    expect(refused).toMatchObject(
+      expectedError(74, 'Invalid harness request. Unknown model for harness "claude".'),
+    );
+
+    const admitted = await sendToolCall(
+      { ...launch, token: scope }, 75, 'harness',
+      { action: 'launch', harness: 'claude', command: 'go', model: 'kept' },
+      new AbortController().signal,
+    );
+    expect(admitted).toMatchObject({ result: { isError: false, structuredContent: { status: 'provisioning' } } });
+  });
+
+  it('reads a refreshed catalog through the existing listener', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    replaceModels({
+      providers: {
+        claude: async () => ({ status: 'ok', records: [{ id: 'refreshed-claude' }] }),
+        codex: async () => ({ status: 'skipped', reason: 'not installed' }),
+        opencode: async () => ({ status: 'skipped', reason: 'not installed' }),
+      },
+    });
+    expect(managers.models.isKnownModel('claude', 'refreshed-claude')).toBe(false);
+
+    await managers.models.refresh();
+
+    const reply = await readResource(
+      { ...launch, token: scope }, 76, harnessCatalogUri('claude'), new AbortController().signal,
+    ) as ResourceReply;
+    expect(JSON.parse(reply.result.contents[0]!.text)).toEqual({ claude: [{ id: 'refreshed-claude' }] });
+    expect(managers.models.isKnownModel('claude', 'refreshed-claude')).toBe(true);
+  });
+});
+
+describe('the local listener catalog reader', () => {
+  it('serves the live local catalog without a socket', async () => {
+    let captured: McpHttpHandler | undefined;
+    const fakeServer = {
+      once: vi.fn(),
+      off: vi.fn(),
+      listen: (_port: number, _host: string, callback?: () => void) => { callback?.(); },
+      address: () => ({ port: 51_681 }),
+      close: vi.fn(),
+      listening: true,
+    } as unknown as Server;
+    vi.resetModules();
+    vi.doMock('./listener.js', async (importOriginal) => {
+      const original = await importOriginal<typeof ListenerModule>();
+      return {
+        ...original,
+        createMcpServer: (handler: McpHttpHandler) => { captured = handler; return fakeServer; },
+      };
+    });
+
+    const root = mkdtempSync(path.join(tmpdir(), 'janus-mcp-catalog-reader-'));
+    try {
+      const { McpManager: freshManager } = await import('./manager.js');
+      const { managers } = fixtureManagers(new Questions(), root);
+      seedCatalog(root, { claude: [{ id: 'first-model' }] });
+      managers.models.reload();
+      const manager = new freshManager(managers, root);
+      await manager.ready;
+      if (captured === undefined) throw new Error('expected the listener handler');
+
+      const read = async (): Promise<unknown> => {
+        const response = await captured!.fetch(new Request('http://localhost/mcp', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            'mcp-protocol-version': '2025-11-25',
+          },
+          body: JSON.stringify({
+            jsonrpc: '2.0', id: 1, method: 'resources/read',
+            params: { uri: harnessCatalogUri('claude') },
+          }),
+        }));
+        expect(response.status).toBe(200);
+        const body = await response.text();
+        const data = body.split('\n').find((line) => line.startsWith('data: '));
+        if (data === undefined) throw new Error('expected a JSON-RPC response');
+        return JSON.parse(data.slice('data: '.length));
+      };
+
+      const expectedUri = harnessCatalogUri('claude');
+      expect(await read()).toEqual({
+        jsonrpc: '2.0', id: 1,
+        result: { contents: [{
+          uri: expectedUri, mimeType: 'application/json',
+          text: encodeModelCatalog({ claude: [{ id: 'first-model' }] }),
+        }] },
+      });
+
+      seedCatalog(root, { claude: [{ id: 'second-model' }] });
+      managers.models.reload();
+      expect(await read()).toEqual({
+        jsonrpc: '2.0', id: 1,
+        result: { contents: [{
+          uri: expectedUri, mimeType: 'application/json',
+          text: encodeModelCatalog({ claude: [{ id: 'second-model' }] }),
+        }] },
+      });
+
+      managers.models.dispose();
+      manager.dispose();
+    } finally {
+      vi.doUnmock('./listener.js');
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });

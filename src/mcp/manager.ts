@@ -94,6 +94,7 @@ async function listen(port: number, token: string, managers: Managers, scoped: S
     createLocalExecutor(managers),
     incarnationOf(managers),
     createRunResourceReader(managers),
+    () => managers.models.snapshot(),
   );
   const server = createMcpServer(handler, token, scoped);
   await new Promise<void>((resolve, reject) => {

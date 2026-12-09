@@ -6,10 +6,12 @@ import { REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusal
 import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { RunService } from '../harness/delegation/run-service.js';
 import { createHarnessExecutor } from '../harness/delegation/tool.js';
+import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../mcp/tools.js';
-import { knownModel, readCatalog } from '../models/catalog-file.js';
+import { knownModel, readCatalog, type ModelCatalog } from '../models/catalog-file.js';
+import { copyModelCatalog } from '../models/manager-catalog.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
 import { callerTerminalDeps, remoteTerminal } from './serve-delegation-terminal.js';
@@ -80,15 +82,17 @@ export class RemoteDelegation implements ProcessDelegation {
   readonly harness: ToolExecutor;
   readonly callerQuestion: ToolExecutor;
   readonly readRun: RunResourceReader;
+  readonly readCatalog: CatalogReader = () => copyModelCatalog(this.catalog);
   readonly incarnationOf: IncarnationResolver = (id) => id;
   readonly questions: PendingQuestions;
+  private readonly catalog: ModelCatalog;
   private readonly service: RunService;
   private readonly launch: RemoteRunLaunch;
   private readonly link: RunLink;
 
   constructor(options: RemoteDelegationOptions) {
     this.questions = options.processes.questions;
-    const catalog = readCatalog(options.projectDir ?? process.cwd()).catalog;
+    this.catalog = copyModelCatalog(readCatalog(options.projectDir ?? process.cwd()).catalog);
     this.link = new RunLink({
       expire: () => { this.service.cancelAll(REMOTE_CALLER_DISCONNECTED_REASON); },
       pause: () => { this.service.callerWrites.pause(); },
@@ -98,7 +102,7 @@ export class RemoteDelegation implements ProcessDelegation {
       ...(options.now !== undefined && { now: options.now }),
       ...(options.newRunId !== undefined && { newRunId: options.newRunId }),
       capabilities: {
-        isKnownModel: (harness, model) => knownModel(catalog, harness, model),
+        isKnownModel: (harness, model) => knownModel(this.catalog, harness, model),
         // An OpenCode effort is a model variant. This stays empty exactly as the local executor
         // keeps it, so both hosts refuse the effort instead of validating it against half a catalog.
         variantsFor: () => {},

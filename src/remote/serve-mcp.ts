@@ -68,6 +68,7 @@ export class FarSideMcp {
       createFarSideExecutor(this.relay, tokens, delegation?.harness, delegation?.callerQuestion, delegation?.questions),
       delegation?.incarnationOf,
       delegation?.readRun,
+      delegation?.readCatalog,
     );
     this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
