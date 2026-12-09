@@ -22,6 +22,7 @@ import type { BackgroundLaunch } from '../harness/spawn-options.js';
 import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
 import { ModelCatalogManager, type ModelCatalogManagerOptions } from '../models/manager.js';
 import { CATALOG_RESOURCE_URI, harnessCatalogUri } from './catalog-resource.js';
+import { MODERN_PROTOCOL_VERSION, modernMeta } from './http.test.fixture.js';
 import { McpManager, type McpLaunch } from './manager.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
@@ -183,13 +184,6 @@ async function readResource(
   if (!data) throw new Error('expected a JSON-RPC response');
   return JSON.parse(data.slice('data: '.length));
 }
-
-const MODERN_VERSION = '2026-07-28';
-const MODERN_META = {
-  'io.modelcontextprotocol/protocolVersion': MODERN_VERSION,
-  'io.modelcontextprotocol/clientInfo': { name: 'catalog-listener-test', version: '1.0.0' },
-  'io.modelcontextprotocol/clientCapabilities': {},
-};
 
 type SseFrame = {
   method?: string;
@@ -979,13 +973,13 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
           'content-type': 'application/json',
           accept: 'text/event-stream',
           authorization: `Bearer ${scope}`,
-          'mcp-protocol-version': MODERN_VERSION,
+          'mcp-protocol-version': MODERN_PROTOCOL_VERSION,
           'mcp-method': 'subscriptions/listen',
         },
         body: JSON.stringify({
           jsonrpc: '2.0', id: 80, method: 'subscriptions/listen',
           params: {
-            _meta: MODERN_META,
+            _meta: modernMeta('catalog-listener-test'),
             notifications: {
               resourceSubscriptions: [fullUri, changingUri, unchangedUri],
               resourcesListChanged: true,

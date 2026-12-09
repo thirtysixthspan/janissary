@@ -3,21 +3,10 @@ import { describe, expect, it, vi } from 'vitest';
 import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
 import type { CatalogReader } from './catalog-resource.js';
 import { createHandler, type RunResourceReader } from './handler.js';
-import { rpc } from './http.test.fixture.js';
+import { modernRpc, rpc, type RpcReply } from './http.test.fixture.js';
 import type { ToolExecutor } from './tools.js';
 
 const CATALOG_URI = 'models://catalog';
-const MODERN_VERSION = '2026-07-28';
-const MODERN_META = {
-  'io.modelcontextprotocol/protocolVersion': MODERN_VERSION,
-  'io.modelcontextprotocol/clientInfo': { name: 'catalog-test', version: '1.0.0' },
-  'io.modelcontextprotocol/clientCapabilities': {},
-};
-
-type RpcReply = {
-  result?: unknown;
-  error?: { code: number; message: string; data?: unknown };
-};
 
 async function rpcEnvelope(
   handler: McpHttpHandler,
@@ -37,30 +26,6 @@ async function rpcEnvelope(
   const body = await response.text();
   const data = body.split('\n').find((line) => line.startsWith('data: '));
   if (data === undefined) throw new Error('Expected an SSE response with JSON-RPC data.');
-  return JSON.parse(data.slice('data: '.length)) as RpcReply;
-}
-
-async function modernRpc(handler: McpHttpHandler, method: string, params: Record<string, unknown> = {}): Promise<RpcReply> {
-  const response = await handler.fetch(new Request('http://localhost/mcp', {
-    method: 'POST',
-    headers: {
-      'content-type': 'application/json',
-      accept: 'application/json, text/event-stream',
-      'mcp-protocol-version': MODERN_VERSION,
-      'mcp-method': method,
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: { ...params, _meta: MODERN_META } }),
-  }));
-  expect(response.status).toBe(200);
-  const body = await response.text();
-  const data = body.split('\n').find((line) => line.startsWith('data: '));
-  if (data === undefined) {
-    try {
-      return JSON.parse(body) as RpcReply;
-    } catch {
-      throw new Error(`Expected a JSON-RPC response, got: ${body}`);
-    }
-  }
   return JSON.parse(data.slice('data: '.length)) as RpcReply;
 }
 
