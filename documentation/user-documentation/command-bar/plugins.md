@@ -57,6 +57,10 @@ When you run a command from a plugin tab, the plugin receives the answer as stru
 
 States last as long as the app is running. Restart the app and most plugins go back to `declared`; you start each one again the first time you use it, so a plugin you never reach costs nothing. `shell` is the exception. Startup opens the launch `janus` tab with it, so it is already `active` when you run `plugins`, and it is `active` again after a restart for the same reason.
 
+## Limits and timeouts
+
+A plugin switches itself off when it misses one of these time or queue limits. It has `1000 ms` to start when you first use one of its routes, and each opener, command, and intent has `5000 ms` to finish. A handler that runs over its limit is disabled with `handler timed out after 5000 ms`. A plugin tab that has not loaded and mounted its view within five seconds of appearing is disabled with `client activation timed out after 5000 ms`. Time a handler spends waiting on a command it asked the app to run doesn't count toward its `5000 ms` limit, and the [30-second reply window](#how-a-command-answers-in-a-plugin-tab) still applies. Each tab holds at most 256 outstanding queue receipts; taking another line is refused without changing the queue. A plugin terminal using zsh hooks reports `Cannot start a terminal with zsh hooks: the nonce is not 32 lowercase hex characters.` when its hook nonce is malformed. These are all [failures](#when-a-plugin-breaks) of that plugin alone.
+
 ## When a plugin breaks
 
 <img class="agent-float" src="/agents/tahir-south-east.png" alt="" />
