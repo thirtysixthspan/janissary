@@ -7,17 +7,6 @@
 
 
 
-* Update the agent-guidance spec's statement that the complex-feature workflow hands its memory store to every subagent, now that its delegates are harness children that also receive the store as their launch's memory.
-
-Existing Issue: The complex-feature paragraph of the agent-guidance spec, which this pull request edits, still says the workflow gives the store identifier "explicitly to every subagent", while the workflow now passes it to harness children as the launch's `memoryId` and in their context, and keeps native subagents only for read-only work. Severity: 2/10
-
-Existing Risk: 2/10 - A reader of the spec, or a later playbook edit checked against it, assumes the store travels only through subagent context and drops the `memoryId` field, leaving a child on a fresh store instead of the shared one.
-
-Proposal Risk: 1/10 - The spec names both channels, so only a later rewording can let it drift again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "describe the complex-feature memory handoff to harness children in the agent-guidance spec". In `product/specs/agent-guidance.md`, rewrite the sentence "The complex-feature workflow reads the harness's store identifier before delegating and gives it explicitly to every subagent when available." so it says the workflow gives the identifier to every delegate when available, as a harness child's launch memory and in its context, matching `ai/tasks/feature/build-a-complex-feature.md` "Share memory with every child" and `ai/guidelines/harness-delegation.md` "Launch fields". Keep the rest of the paragraph unchanged. This is a spec-only change with no automated tests; verify by reading the spec paragraph against those two sections.
-
-
 * Remove the variant-list remnants left behind when this pull request deleted `LaunchCapabilities.variantsFor`.
 
 Existing Issue: The doc comment on the run service's `capabilities` option still says a launch naming "an effort that needs the variant list" is refused without capabilities, and the admission tests' model catalog still carries per-model variant arrays that nothing reads now that `isKnownModel` only checks the key. Severity: 2/10
