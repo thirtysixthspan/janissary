@@ -36,7 +36,7 @@ Every delegated launch uses the `launch` action with these fields:
 
 ## Tell the child how to set up
 
-The child's `context` tells it to do this before its task's own steps, in place of any workspace preparation step its task has:
+Unless the child gets the no-install setup below, its `context` tells it to do this before its task's own steps, in place of any workspace preparation step its task has:
 
 1. Execute `ai/tasks/workspace/prepare-workspace.md` in full. It checks out `master` and installs dependencies.
 2. Unless the named branch is `master`, run `git fetch origin <branch>` and `git checkout <branch>`.
@@ -44,7 +44,7 @@ The child's `context` tells it to do this before its task's own steps, in place 
 4. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. `review-pull-request.md` Step 2 and `update-pull-request.md` Step 3 find the pull request's own plan from the first commit of `git log --reverse origin/master..HEAD`, and an aggregate review diffs `origin/master...HEAD`, so on a branch longer than ten commits a depth-ten clone gives the wrong first commit and no merge base.
 5. Unless the named branch is `master`, rerun Steps 2 and 3 of `prepare-workspace.md` on the checked-out branch.
 
-**The no-install setup.** When the child's own task forbids installing dependencies or running `prepare-workspace.md`, as `review-pull-request.md` Forbidden 8 does today, that rule wins over this setup. Its `context` tells it to skip items 1 and 5 and run only items 2 through 4. Its fresh clone already has the default branch checked out, and item 3 still catches a checkout that isn't at the named head. It never runs `npm install`, `npm rebuild`, or any step of `prepare-workspace.md`, so a reviewed branch's install scripts never execute. The child task's rule decides this, so a new task with the same rule gets the same setup.
+**The no-install setup.** When the child's own task forbids installing anything outside its own named preparation steps, that rule wins over this setup. Today's examples are `review-pull-request.md` Forbidden 8, which forbids installing at all, and `test-pull-request.md` Forbidden 6, which allows only its Step 2 preparation of `master` and its Step 3 gated package update. Its `context` tells it to skip items 1 and 5 and run only items 2 through 4, then follow its own task's steps unchanged, its own preparation steps included. The setup doesn't stand in for those steps. Its fresh clone already has the default branch checked out, and item 3 still catches a checkout that isn't at the named head. The setup itself never runs `npm install`, `npm rebuild`, or any step of `prepare-workspace.md`, so nothing installs the branch's dependencies outside the task's own gated steps. A reviewed branch's install scripts never execute. A test child's Step 2 prepares `master`, and its Step 3 installs only the audited difference, with no install script run. The child task's rule decides this, so a new task with the same rule gets the same setup.
 
 ## Hand the work back
 
