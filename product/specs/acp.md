@@ -276,6 +276,8 @@ The gate is by native command name. When the role grants `web search`, a row tha
 
 A granted step is a workspace step: it follows the workspace routing described above, so a `web` line reaches the same search as the typed command and searches on the side that owns the tab. An agent searches only through this command; the harness's own web search stays denied, so role grants, command settings, and connection records govern every search.
 
+A subagent's granted search or fetch runs on the host that owns its workspace. Local subagents use the local project's tokens and attribute any provider disable notification to their caller tab. Remote subagents use the remote workspace's merged tokens and post no provider disable notification.
+
 ### Web fetch
 
 `web fetch` is a native command a role can grant; the built-in `ask` and `tell` roles grant it by default, and a saved role keeps the grants it lists or lacks. It shares the web tool with `web search`, which `createAcpToolTable` in `src/acp/tool-table.ts` includes when a role grants either command. When both are granted, the fetch primer follows the search primer after one blank line; a `web fetch` grant alone gives exactly the fetch primer:

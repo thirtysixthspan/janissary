@@ -14,7 +14,10 @@ import { makeTab } from '../tab/index.js';
 import { commands } from '../commands/index.js';
 import { NativeCommandSettingsManager } from '../native-commands/manager.js';
 import { NotificationQueue } from '../notifications/queue.js';
+import * as notifications from '../notifications/index.js';
 import { Questions } from '../questions.js';
+import * as fetchCore from '../web/fetch/fetch.js';
+import * as searchCore from '../web/search/search.js';
 import { createSubagentAttemptHost } from './attempt-host.js';
 
 const mocks = vi.hoisted(() => ({ globWorkspaceCommand: vi.fn(), homedir: vi.fn(() => '') }));
@@ -67,6 +70,7 @@ beforeEach(() => {
   roots.length = 0;
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   for (const run of runs) if (run.outcome === undefined) await run.finish('completed');
   for (const root of roots) rmSync(root, { recursive: true, force: true });
 });
@@ -99,6 +103,50 @@ describe('createSubagentAttemptHost', () => {
     const { host, run } = setup(clone);
     await host.runWorkspace('file glob *.md');
     expect(mocks.globWorkspaceCommand).toHaveBeenCalledWith(clone, 'file glob *.md', run.abortController.signal);
+  });
+
+  it('runs a workspace web search with the subagent signal', async () => {
+    const search = vi.spyOn(searchCore, 'webSearch').mockResolvedValue('search output');
+    const { clone } = scratch();
+    const { host, run, dispatch } = setup(clone);
+
+    await expect(host.runWorkspace('web search test query')).resolves.toBe('search output');
+
+    expect(search).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ query: 'test query' }),
+      expect.objectContaining({ signal: run.abortController.signal }),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('runs a workspace web fetch with the subagent signal', async () => {
+    const fetch = vi.spyOn(fetchCore, 'webFetch').mockResolvedValue('page output');
+    const { clone } = scratch();
+    const { host, run, dispatch } = setup(clone);
+
+    await expect(host.runWorkspace('web fetch https://example.com/page')).resolves.toBe('page output');
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ url: 'https://example.com/page' }),
+      expect.objectContaining({ signal: run.abortController.signal }),
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it('attributes a web provider disable to the subagent caller', async () => {
+    const notify = vi.spyOn(notifications, 'notify').mockImplementation(() => {});
+    vi.spyOn(searchCore, 'webSearch').mockImplementation(async (_request, { reportDisabled }) => {
+      reportDisabled?.('tavily', 'invalid response');
+      return 'search output';
+    });
+    const { clone } = scratch();
+    const { host, managers } = setup(clone);
+
+    await expect(host.runWorkspace('web search test query')).resolves.toBe('search output');
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      managers, 'plugin-failure', 'caller', 'Web provider "tavily" disabled: invalid response.',
+    );
   });
 
   it('forwards captured caller fields with a fresh child id and run-owned settings', async () => {

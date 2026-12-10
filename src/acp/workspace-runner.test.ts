@@ -12,6 +12,12 @@ import { FILE_EXISTS_USAGE } from '../file-exists/command.js';
 import { FILE_HEAD_USAGE } from '../file-head-tail/command.js';
 import type * as Glob from '../file-glob/glob.js';
 import type * as Grep from '../file-grep/grep.js';
+import * as projectTokens from '../project/tokens.js';
+import { WEB_USAGE } from '../web/command-line.js';
+import { parseWebFetch, WEB_FETCH_USAGE } from '../web/fetch/command.js';
+import * as fetchCore from '../web/fetch/fetch.js';
+import { parseWebSearch, WEB_SEARCH_USAGE } from '../web/search/command.js';
+import * as searchCore from '../web/search/search.js';
 
 const mocks = vi.hoisted(() => ({ globWorkspaceCommand: vi.fn(), grepWorkspaceCommand: vi.fn() }));
 const home = vi.hoisted(() => ({ dir: '' }));
@@ -52,7 +58,52 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   rmSync(base, { recursive: true, force: true });
+});
+
+describe('runWorkspaceCommandIn web routing', () => {
+  it('normalizes search and forwards the exact signal and injected dependencies', async () => {
+    const search = vi.spyOn(searchCore, 'webSearch').mockResolvedValue('search output');
+    const localTokens = vi.spyOn(projectTokens, 'getProjectTokens').mockReturnValue({ tavily: 'local-key' });
+    const signal = new AbortController().signal;
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    const reportDisabled = vi.fn();
+    const tokens = {};
+    const line = 'web search test query --results 2';
+
+    await expect(runWorkspaceCommandIn(target, ` /${line} `, signal, { tokens, fetch, reportDisabled }))
+      .resolves.toBe('search output');
+
+    expect(search).toHaveBeenCalledExactlyOnceWith(parseWebSearch(line), { tokens, fetch, signal, reportDisabled });
+    expect(localTokens).not.toHaveBeenCalled();
+  });
+
+  it('uses the host fetch and cached project tokens for fetch without options', async () => {
+    const fetch = vi.spyOn(fetchCore, 'webFetch').mockResolvedValue('page output');
+    const tokens = { tavily: 'local-key' };
+    vi.spyOn(projectTokens, 'getProjectTokens').mockReturnValue(tokens);
+    const signal = new AbortController().signal;
+    const line = 'web fetch https://example.com/page --format text';
+
+    await expect(runWorkspaceCommandIn(target, line, signal)).resolves.toBe('page output');
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(parseWebFetch(line), { tokens, fetch: globalThis.fetch, signal });
+  });
+
+  it.each([
+    ['web', WEB_USAGE],
+    ['web other', WEB_USAGE],
+    ['web search query --results 30', WEB_SEARCH_USAGE],
+    ['web fetch example.com', WEB_FETCH_USAGE],
+  ])('returns usage for %s without invoking a provider', (line, usage) => {
+    const search = vi.spyOn(searchCore, 'webSearch').mockResolvedValue('search output');
+    const fetch = vi.spyOn(fetchCore, 'webFetch').mockResolvedValue('page output');
+
+    expect(runWorkspaceCommandIn(target, line)).toBe(usage);
+    expect(search).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
 
 describe('runWorkspaceCommandIn routes to the target root', () => {

@@ -4,6 +4,7 @@ import type { Managers } from '../managers.js';
 import type { AcpToolHost } from '../acp/types.js';
 import { runWorkspaceCommandIn } from '../acp/workspace-runner.js';
 import type { AgentRun } from '../agent/run.js';
+import { reportProviderDisabled } from '../web/disabled-notice.js';
 
 export type SubagentAttemptHostOptions = Readonly<{
   run: AgentRun;
@@ -30,10 +31,11 @@ function mapCallerResult(result: NativeDispatchResult, command: string): string 
 
 export function createSubagentAttemptHost(options: SubagentAttemptHostOptions): AcpToolHost {
   const { run, invocation, managers, executionDir, active } = options;
+  const webOptions = { reportDisabled: reportProviderDisabled(managers, run.caller.label) };
   return {
     runWorkspace: (command) => {
       if (!active()) throw new Error('Subagent attempt ended.');
-      return runWorkspaceCommandIn(executionDir, command, run.abortController.signal);
+      return runWorkspaceCommandIn(executionDir, command, run.abortController.signal, webOptions);
     },
     runCaller: async (command) => {
       if (!active()) throw new Error('Subagent attempt ended.');

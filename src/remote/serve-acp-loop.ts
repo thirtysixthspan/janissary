@@ -2,32 +2,12 @@ import { driveToolLoop } from '../acp/drive-loop.js';
 import type { AcpLoopHandlers, AcpLoopSession, AcpSession, AcpToolHost } from '../acp/types.js';
 import { runWorkspaceCommandIn } from '../acp/workspace-runner.js';
 import { deferred, type Deferred } from '../deferred.js';
-import { isWebCommandLine, webSubcommand, WEB_USAGE } from '../web/command-line.js';
-import { parseWebFetch } from '../web/fetch/command.js';
-import { webFetch } from '../web/fetch/fetch.js';
-import { parseWebSearch } from '../web/search/command.js';
-import { webSearch } from '../web/search/search.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 
 type AcpRunFrame = Extract<ClientFrame, { type: 'acp-run' }>;
 type AcpToolResultFrame = Extract<ClientFrame, { type: 'acp-tool-result' }>;
 type PendingCall = { result: Deferred<string>; command: string; settled: boolean };
-
-function webWorkspaceCommand(line: string, tokens: ProjectTokens, signal: AbortSignal): string | Promise<string> {
-  const subcommand = webSubcommand(line);
-  if (subcommand === 'fetch') {
-    const parsed = parseWebFetch(line);
-    if ('error' in parsed) return parsed.error;
-    return webFetch(parsed, { tokens, fetch: globalThis.fetch, signal });
-  }
-  if (subcommand === 'search') {
-    const parsed = parseWebSearch(line);
-    if ('error' in parsed) return parsed.error;
-    return webSearch(parsed, { tokens, fetch: globalThis.fetch, signal });
-  }
-  return WEB_USAGE;
-}
 
 export type RemoteLoopHandle = {
   toolResult: (frame: AcpToolResultFrame) => void;
@@ -57,11 +37,7 @@ export function startRemoteLoop(
   };
 
   const host: AcpToolHost = {
-    runWorkspace: (command) => {
-      const normalized = command.trim().replace(/^\//, '');
-      if (isWebCommandLine(normalized)) return webWorkspaceCommand(normalized, tokens, controller.signal);
-      return runWorkspaceCommandIn(workspaceDir, normalized, controller.signal);
-    },
+    runWorkspace: (command) => runWorkspaceCommandIn(workspaceDir, command, controller.signal, { tokens }),
     runCaller: (command) => {
       if (aborted()) return '';
       const request = ++requestNumber;
