@@ -62,6 +62,7 @@ function makeManagers(options: {
       cwdOf: () => source.cwd, workingDirOf: () => source.cwd ?? process.cwd(),
       mostRecentFileNavigatorLabel: () => options.existing,
       findIndex: (label: string) => tabs.findIndex((t) => t.label === label),
+      closeTab: (index: number) => { tabs.splice(index, 1); },
       openFilesTab: (arg: { root: string; waitingFor?: string }) => {
         opened.push({ root: arg.root, waitingFor: arg.waitingFor });
         tabs.push({ label: `files-${tabs.length}`, ...arg });
@@ -207,14 +208,56 @@ describe('openOrRetarget', () => {
     expect(port.refreshGit).toHaveBeenCalledWith(label);
   });
 
-  // An attach that fails leaves the opened tab with nothing behind it, so it is not registered: a
-  // navigator state with no channel would sit there "waiting" forever.
-  it('opens no state for a remote tab the attach refused', () => {
+  it('removes the new tab when the remote attachment is refused', () => {
     const remote = { host: 'devbox', address: 'devbox' };
-    const { port, opened } = makeManagers({ source: { label: 'shell', remote }, attach: false });
+    const { port, opened, tabs } = makeManagers({ source: { label: 'shell', remote }, attach: false });
     openOrRetarget(port, 'shell');
     expect(opened).toHaveLength(1);
+    expect(tabs.map((tab) => tab.label)).toEqual(['shell']);
     expect(port.states.size).toBe(0);
+  });
+
+  it('keeps the second remote workspace when the first one becomes ready later', async () => {
+    const first = Promise.withResolvers<string>();
+    const second = Promise.withResolvers<string>();
+    const remote = { host: 'first', address: 'first' };
+    const other = { host: 'second', address: 'second' };
+    const { port, tabs } = makeManagers({ source: { label: 'shell', remote } });
+    tabs.push({ label: 'second-shell', remote: other });
+    port.managers.remote.readyOf = (label) => (label === 'shell' ? first : second).promise;
+
+    openOrRetarget(port, 'shell');
+    const label = port.managers.tab.cur().label;
+    port.managers.tab.mostRecentFileNavigatorLabel = () => label;
+    openOrRetarget(port, 'second-shell');
+    const state = port.states.get(label);
+    second.resolve('/remote/second');
+    await second.promise;
+    first.resolve('/remote/first');
+    await first.promise;
+
+    expect(port.states.get(label)).toBe(state);
+    expect(state).toMatchObject({ ownerLabel: 'second-shell', root: '/remote/second', remoteRoot: '/remote/second' });
+    expect(port.watchDir).toHaveBeenLastCalledWith(label, '/remote/second', '');
+  });
+
+  it('sets known remote bounds immediately and clears them when retargeting locally', () => {
+    const remote = { host: 'devbox', address: 'devbox' };
+    const localRoot = tree();
+    const { port, tabs } = makeManagers({ source: { label: 'shell', cwd: localRoot, remote } });
+    tabs.push({ label: 'local' });
+    port.managers.remote.workspaceOf = () => '/remote/ws';
+    port.managers.remote.readyOf = () => Promise.withResolvers<string>().promise;
+
+    openOrRetarget(port, 'shell');
+    const label = port.managers.tab.cur().label;
+    const state = port.states.get(label);
+    expect(state?.remoteRoot).toBe('/remote/ws');
+
+    port.managers.tab.mostRecentFileNavigatorLabel = () => label;
+    openOrRetarget(port, 'local');
+    expect(state?.root).toBe(localRoot);
+    expect(state?.remoteRoot).toBeUndefined();
   });
 
   // Retargeting a navigator that already belongs to this very source is a no-op: doing the work

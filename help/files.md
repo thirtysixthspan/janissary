@@ -1,6 +1,6 @@
 ### files
 
-Open a file navigator in the current tab's working directory, or target a path or working directory in another tab. Dock it in a sidebar, choose which detail appears beside each row, or restore its local view from the command line. Remote paths are resolved in that host's workspace.
+Open a file navigator in the current tab's working directory, or target a path or working directory in another tab. Dock it in a sidebar, choose which detail appears beside each row, or restore its local view from the command line. Remote paths are resolved in that host's workspace. If the navigator cannot join the remote connection, no new tab remains open.
 
 **Usage**
 

@@ -39,7 +39,8 @@ workspace in a conventional editor.
 
 From a remote shell or harness tab, bare `files` uses that tab's remote cwd when it is inside the
 provisioned workspace, and the workspace root otherwise. While the remote workspace is still
-provisioning, it reports `The remote workspace is not ready yet.` and opens no tree. A remote path
+provisioning, it reports `The remote workspace is not ready yet.` and opens no tree. If the
+navigator cannot join the source connection, no new navigator remains open. A remote path
 argument resolves relative to that remote cwd; `~` uses the remote user's home and `$root` uses the
 remote workspace root. A resolved path outside the workspace is refused with
 `"<path>" is outside the remote workspace <workspace>.` This containment rule also applies to
@@ -138,7 +139,9 @@ On a remote tab the same button opens or retargets the navigator to that tab's r
 its existing ssh channel. That navigator is tied to the remote tab whose button was clicked and
 closes when that tab closes. Retargeting it to a local root removes the tie; retargeting any
 navigator to a remote root transfers the tie to that remote tab. A navigator opened from a local
-tab keeps its independent lifetime.
+tab keeps its independent lifetime. If the navigator is retargeted before the first remote
+workspace is ready, that workspace's later readiness does not move the navigator back. If a fresh
+navigator cannot join the remote connection, no navigator remains open.
 
 The editor tab's metadata row carries its own folder icon button, but its route differs: it
 reveals the edited file rather than the tab's working directory, expanding the directories above
