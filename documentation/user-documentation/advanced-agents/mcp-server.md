@@ -47,6 +47,26 @@ The panel behaves just like the one an agent opens with the [question command](/
 
 An agent falls back to its harness's own way of asking only when the MCP server is not connected, when the `question` tool is not available, or when the tool cannot do what the question needs. A cancelled question counts as your answer rather than a reason to fall back, so **Cancel** returning `Question cancelled.` ends that question instead of moving it elsewhere. The fallback never permits asking where the task in front of the agent forbids questions.
 
+## Ask the harness that launched you
+
+A delegated child can put a question to the harness that launched it instead of opening a panel. Supply `audience` with the value `caller`:
+
+```json
+{"tab":"opencode","kind":"ask","question":"Which port should the test server use?","options":["4100","4200"],"audience":"caller"}
+```
+
+`tab` stays your own harness tab label from `JANISSARY_TAB`, but caller routing uses your harness's own session rather than `tab`. A `tab` that names no open tab is not refused, and it is your harness's own `MCP server` flag that turns green while the question waits. Leave `audience` out to open the usual panel, including on a delegated child's own tab. Batch questions can be routed the same way.
+
+No panel opens for a caller-routed question. The caller's harness terminal receives one structured prompt naming the run ID, the question ID, the kind, the question text, and the option fields. That prompt is typed through the same queue as the caller's run events, so a question and an event never arrive as one prompt. It shows the caller how to answer with the `harness` tool's `answer` action:
+
+```json
+{"action":"answer","runId":"<runId>","questionId":"<questionId>","answer":"<your answer>"}
+```
+
+Your call waits until the caller answers. The answer must name the pending question's ID and pass the same check a panel answer does. A wrong ID, a question that has already settled, or an answer the check refuses leaves the question pending. Aborting your call releases it even while its prompt is being delivered, and a later answer is refused. A nested child reaches its own immediate caller, not the top-level one.
+
+`caller` is the only accepted value for `audience`. Any other value returns `audience must be "caller" when present.` and opens no panel. Argument, batch, and answer validation are otherwise the same as for a panel question, described in [Ask a question from a harness](#ask-a-question-from-a-harness). A call with no delegated child session returns `audience caller needs a delegated child session.` A tab with no child run to route to returns `audience caller needs a delegated child tab.` A run that has already ended returns `The delegated run has ended.` A prompt that cannot be delivered returns `The delegated caller is not reachable.`
+
 ## Record and search shared notes
 
 Give the agents in one harness session a shared place to record what they learn, with the `memory` tool. Every call carries `memory`, the store id from `JANISSARY_MEMORY`, and an `action`:
