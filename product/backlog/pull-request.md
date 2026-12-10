@@ -7,17 +7,6 @@
 
 
 
-* Document the new harness identity variables on the harness command's help page, beside the other environment variables it already lists.
-
-Existing Issue: help/harness.md tells users which environment variables a harness launch gets, `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`, `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, and `JANISSARY_MEMORY`, and how `--model` and `--effort` behave, but says nothing about `JANISSARY_HARNESS`, `JANISSARY_MODEL`, and `JANISSARY_EFFORT`, which every harness tab now gets with or without MCP. Severity: 3/10
-
-Existing Risk: 3/10 - Someone reading `help harness` doesn't learn that a tab can read its own harness, model, and effort, or that a launch on the defaults leaves the model and effort unset, so scripts and agents guess or rely on the spec alone.
-
-Proposal Risk: 1/10 - The help paragraph can drift from the spec later, which the next update-pull-request pass over help pages would catch.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "document the harness identity variables in help/harness.md". After the MCP and memory paragraphs in help/harness.md, add a short paragraph saying that every harness launch gets `JANISSARY_HARNESS` with its harness name, plus `JANISSARY_MODEL` and `JANISSARY_EFFORT` only when `--model` or `--effort` was given. Add that they're set with `--no-mcp` and `--offline` too and on remote hosts, that a harness never inherits them from the process that started it, and that the Codex configuration `janus init` installs passes them to Codex commands. Take the facts from product/specs/harness.md "Harness identity variables" so the two agree, and match the help page's existing style. Search `git grep -n "help/harness" -- src web/src scripts` for a test that pins the page's content and update it if one exists.
-
-
 * Anchor the pull request description's behavior examples and verification steps to the code and tests that prove them, and make the example transcripts show the whole output they claim to show.
 
 Existing Issue: None of the three Behavior examples blocks or the seven How to verify Do and Expect steps names the code path or test assertion that proves it, and the `env | grep JANISSARY_` transcripts show fewer lines than a real launch prints: the "Before" block omits the `JANISSARY_MEMORY` a default MCP launch gets, and both it and the `--no-mcp` block omit `JANISSARY_NODE` and `JANISSARY_PLAYWRIGHT`, which a sandboxed workspace or a browser launch adds. Severity: 3/10

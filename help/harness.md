@@ -40,4 +40,6 @@ MCP injection is on by default, giving the harness the Janissary MCP server conn
 
 A harness launched with MCP also gets a fresh memory store id in `JANISSARY_MEMORY`, which every agent in that run shares. A harness launched on another host keeps its store on that host. `--no-memory` opts out and leaves MCP on, and so does the **Memory** checkbox in the New harness dialog, which follows **MCP server**. Memory needs MCP, so a launch without MCP gets no store id either.
 
+Every harness launch also gets `JANISSARY_HARNESS`, holding its harness name, so a command in the tab can tell which harness it's running under. `JANISSARY_MODEL` and `JANISSARY_EFFORT` are set only when the launch gave `--model` or `--effort`, so a launch on the default model or effort leaves the matching variable unset. All three are set with `--no-mcp` and `--offline` too, and on another host. A harness never inherits them from the process that started it. The Codex configuration that `janus init` installs passes them to the commands Codex runs.
+
 Codex pre-approves calls to Janissary's MCP tools by default, including with `--no-auto-approve`.
