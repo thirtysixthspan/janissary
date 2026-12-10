@@ -20,7 +20,6 @@
 
 * Run a project setup script when a new workspace is provisioned. Conductor runs a repository-specific setup script after checkout to install dependencies or generate files. Janissary provisions a clean clone for a workspaced shell or harness, and profiles can launch a sequence of application commands (`product/specs/workspaced-agent.md`, `product/specs/profiles.md`). Let a project opt into a setup script that runs inside each new workspace before its first shell or harness starts, and show setup progress and failures alongside clone progress. Estimated complexity is high because setup has to participate in readiness and cancellation on both local and remote hosts. [Conductor workspace setup scripts](https://www.conductor.build/docs/reference/scripts#setup-scripts)
 
-* Show model token usage on connection records. LangSmith shows input and output token counts for individual runs and rolls them up for a trace. Janissary retains prompts and activity in its ACP connection and agent-run records, and its monitor reports context size in bytes (`product/specs/acp-records.md`, `product/specs/connections-tab.md`, `product/specs/monitoring.md`). Add per-prompt counts and connection totals wherever the underlying harness reports usage, with a clear unavailable state for other sessions. Estimated complexity is medium-high because the records span several harnesses and local and remote runs. [LangSmith token and cost breakdowns](https://docs.langchain.com/langsmith/cost-tracking#token-and-cost-breakdowns)
 
 ## deferred
 
