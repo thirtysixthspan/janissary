@@ -7,17 +7,6 @@
 
 
 
-* Correct the pull request description's statement that workspace preparation is the only Janissary task the orchestrator still runs itself, when the feature-map seeder now runs inline too.
-
-Existing Issue: The description's "What" section says each step that runs another Janissary task is a harness launch and names only `prepare-workspace.md` as the task the orchestrator still runs itself, while the branch's playbook and guideline also keep `create-a-feature-map.md` inline, under a general exception for tasks that act on the caller's own workspace that the description's list of guideline rules never mentions. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer or later editor reading the description treats the inline seeder as an oversight and moves it into a harness child, which would record the child's throwaway clone into the feature map every later delegate trusts.
-
-Proposal Risk: 1/10 - The description states both exceptions and their shared reason; only later wording can drift from the playbook again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "name the inline feature-map seeder in the description beside workspace preparation". Edit only the pull request body: read it with `gh pr view 2464 --json body`, write the full revised body to `./temp/pr-body.md`, and apply it with `gh pr edit 2464 --body-file ./temp/pr-body.md`. Replace the "What" sentence "The orchestrator still runs `prepare-workspace.md` itself, because that task prepares its own workspace." with one naming both `prepare-workspace.md` and `create-a-feature-map.md`, which the orchestrator runs itself because both act on its own checkout, and add the exception for a task whose purpose is the caller's own workspace to the second paragraph's list of what the guideline covers. Take the facts from `ai/guidelines/harness-delegation.md` "Choose the delegate" and `ai/tasks/feature/build-a-complex-feature.md` Step 0 items 5 and 6. Change no code, test, spec, or playbook. Verify by diffing the applied body against the original and confirming only those two sentences changed.
-
-
 * Correct the pull request description's fifth verification step, whose proof names the inherited-variable stripping that the scenario it describes never exercises.
 
 Existing Issue: How-to-verify step 5 says it shows that a delegated child does not inherit its caller's model and cites the `withoutHarnessIdentity` call in `spawnPty` as proof, but Janissary spawns the child from its own server environment rather than the caller tab's, so the child prints `no-model` because `harnessSpawnEnv` adds no model for a launch that names none, and the step passes just the same with the stripping removed. Severity: 3/10
