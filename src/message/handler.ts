@@ -6,7 +6,7 @@ import { dispatchEditorMessage } from './editor.js';
 import { dispatchTabMessage } from './tabs.js';
 import {
   clientReplyMode, unhandledClientMethod,
-} from '../client-message.js';
+} from '../client/message.js';
 import { errorText } from '../error-text.js';
 import { isTerminalColors } from '../harness/terminal-colors.js';
 import { settleReply, type Reply } from './reply.js';

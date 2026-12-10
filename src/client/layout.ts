@@ -1,4 +1,4 @@
-import type { LayoutUpdate } from './protocol/events.js';
+import type { LayoutUpdate } from '../protocol/events.js';
 
 type ClientLayout = { sidebarLeft: number; sidebarRight: number; tabAreaPct: number; splitPct: number };
 

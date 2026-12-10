@@ -1,7 +1,7 @@
 import type { Controller } from '../controller.js';
 import type { ClientMessage, FileNavigatorMutationResults, FileNavigatorRpcCall } from '../protocol.js';
 import type { MaybePromise } from '../maybe-promise.js';
-import { unhandledClientMethod } from '../client-message.js';
+import { unhandledClientMethod } from '../client/message.js';
 
 type FileNavigatorMessage = Extract<ClientMessage, {
   method: 'fileNavigatorToggle' | 'fileNavigatorCollapseAll' | 'fileNavigatorPull' | 'fileNavigatorCommit'

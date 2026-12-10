@@ -14,7 +14,7 @@ import { openTranscriptFileFor, openAcpTranscript } from './controller/transcrip
 import { openConnectionRecord } from './controller/connection-records.js';
 import { openRecordingFor } from './controller/recording.js';
 import { openMemoryFor } from './controller/memory.js';
-import { setClientLayout } from './client-layout.js';
+import { setClientLayout } from './client/layout.js';
 import { createControllerAdapters, type ControllerMembers } from './controller/create-adapters.js';
 import { refuseDisabledCommand } from './native-commands/dispatch-policy.js';
 

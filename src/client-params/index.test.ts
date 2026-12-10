@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLIENT_METHOD_CONTRACTS } from '../client-message.js';
+import { CLIENT_METHOD_CONTRACTS } from '../client/message.js';
 import { CLIENT_PARAMS_DECODERS, clientParamsValid } from './index.js';
 import type { ClientMessage } from '../protocol.js';
 

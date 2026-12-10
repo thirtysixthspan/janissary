@@ -1,4 +1,4 @@
-import type { ClientReplyMode } from '../client-message.js';
+import type { ClientReplyMode } from '../client/message.js';
 import type { ServerEvent } from '../protocol.js';
 import { errorText } from '../error-text.js';
 

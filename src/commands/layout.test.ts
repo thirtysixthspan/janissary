@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CommandManagers } from './types.js';
 import { command } from './layout.js';
-import { getClientLayout, setClientLayout } from '../client-layout.js';
+import { getClientLayout, setClientLayout } from '../client/layout.js';
 import { messageBus } from '../bus.js';
 import { setWindowBoundsReader, setWindowResizer } from '../window-resizer.js';
 

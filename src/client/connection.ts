@@ -1,9 +1,9 @@
 import type { WebSocket } from 'ws';
-import type { Controller } from './controller.js';
-import type { ServerEvent } from './protocol.js';
-import { handle } from './message/handler.js';
-import { clientParamsProblem, isClientMessage } from './client-message.js';
-import { errorText } from './error-text.js';
+import type { Controller } from '../controller.js';
+import type { ServerEvent } from '../protocol.js';
+import { handle } from '../message/handler.js';
+import { clientParamsProblem, isClientMessage } from './message.js';
+import { errorText } from '../error-text.js';
 
 export type ClientConnectionDeps = {
   controller: Controller;

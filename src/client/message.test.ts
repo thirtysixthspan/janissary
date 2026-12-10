@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   CLIENT_METHOD_CONTRACTS, clientParamsProblem, clientReplyMode, isClientMessage,
-} from './client-message.js';
-import { isPluginFailedParams, isPluginIntentParams } from './client-params/plugin.js';
-import { isTerminalColors } from './harness/terminal-colors.js';
-import type { ClientMessage } from './protocol.js';
+} from './message.js';
+import { isPluginFailedParams, isPluginIntentParams } from '../client-params/plugin.js';
+import { isTerminalColors } from '../harness/terminal-colors.js';
+import type { ClientMessage } from '../protocol.js';
 
 describe('isClientMessage', () => {
   it('accepts a recognized RPC envelope with object params', () => {

@@ -4,7 +4,7 @@ import { messageBus } from '../bus.js';
 import { makeTab } from '../tab/index.js';
 import type { Managers } from '../managers.js';
 import type { Sinks } from './types.js';
-import { getClientLayout, setClientLayout } from '../client-layout.js';
+import { getClientLayout, setClientLayout } from '../client/layout.js';
 import type { TabView } from '../protocol.js';
 
 afterEach(() => messageBus.clear());

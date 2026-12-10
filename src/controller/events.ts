@@ -2,7 +2,7 @@ import { messageBus } from '../bus.js';
 import type { TabView } from '../protocol.js';
 import type { Sinks } from './types.js';
 import type { Managers } from '../managers.js';
-import { patchClientLayout } from '../client-layout.js';
+import { patchClientLayout } from '../client/layout.js';
 
 // Wires the message-bus subscriptions the Controller needs for the lifetime of the process:
 // re-emitting state to clients, notifying on new transcript entries,

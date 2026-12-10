@@ -1,6 +1,6 @@
 import type { Command, CommandInvocationContext, CommandManagers } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
-import { getClientLayout } from '../client-layout.js';
+import { getClientLayout } from '../client/layout.js';
 import { messageBus } from '../bus.js';
 import { getWindowBoundsReader, getWindowResizer } from '../window-resizer.js';
 import { errorFirstLine } from '../error-text.js';

@@ -1,6 +1,6 @@
-import type { ClientMessage } from './protocol.js';
-import { clientParamsValid } from './client-params/index.js';
-import { isRecord } from './client-params/guards.js';
+import type { ClientMessage } from '../protocol.js';
+import { clientParamsValid } from '../client-params/index.js';
+import { isRecord } from '../client-params/guards.js';
 
 export type ClientReplyMode = 'ack' | 'result' | 'deferred';
 

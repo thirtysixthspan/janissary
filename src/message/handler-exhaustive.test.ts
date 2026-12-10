@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type * as ClientMessageModule from '../client-message.js';
+import type * as ClientMessageModule from '../client/message.js';
 import type { Controller } from '../controller.js';
 import type { ClientMessage, ServerEvent } from '../protocol.js';
 
@@ -8,7 +8,7 @@ import type { ClientMessage, ServerEvent } from '../protocol.js';
 // for the table. Everything the real table already lists keeps its real reply mode.
 const PHANTOM_METHODS = new Set(['phantomMethod', 'phantomFileNavigatorItem']);
 
-vi.mock('../client-message.js', async (importOriginal) => {
+vi.mock('../client/message.js', async (importOriginal) => {
   const actual = await importOriginal<typeof ClientMessageModule>();
   return {
     ...actual,

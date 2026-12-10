@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getClientLayout, patchClientLayout, setClientLayout } from './client-layout.js';
+import { getClientLayout, patchClientLayout, setClientLayout } from './layout.js';
 
 describe('client-layout', () => {
   it('returns undefined before any layout has been reported', () => {
