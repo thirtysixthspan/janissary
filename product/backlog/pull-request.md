@@ -7,17 +7,6 @@
 
 
 
-* Correct the pull request description's fifth verification step, whose proof names the inherited-variable stripping that the scenario it describes never exercises.
-
-Existing Issue: How-to-verify step 5 says it shows that a delegated child does not inherit its caller's model and cites the `withoutHarnessIdentity` call in `spawnPty` as proof, but Janissary spawns the child from its own server environment rather than the caller tab's, so the child prints `no-model` because `harnessSpawnEnv` adds no model for a launch that names none, and the step passes just the same with the stripping removed. Severity: 3/10
-
-Existing Risk: 3/10 - A tester records the stripping as verified live when no live step can fail without it, so a regression that leaks an inherited `JANISSARY_MODEL` into a harness launched by a Janissary started from inside another harness tab ships with a green verification.
-
-Proposal Risk: 1/10 - The step and its proof agree, and the stripping stays pinned by its unit test; a live check of it still depends on the tester running the stated precondition.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "re-anchor verification step 5 to the code that actually produces its result". Edit only the pull request body through `gh pr view 2464 --json body`, `./temp/pr-body.md`, and `gh pr edit 2464 --body-file ./temp/pr-body.md`. In step 5, change the Proof line to `harnessSpawnEnv` in `src/harness/scratch-dir.ts` with `src/harness/scratch-dir.test.ts` "omits the model and effort when the launch names neither", and state that the stripping in `spawnPty` in `src/pty.ts`, pinned by `src/pty.test.ts` "gives a harness launched without a model or effort neither of its parent's", is exercised only when the scratch instance itself starts from a shell that exports `JANISSARY_MODEL`; either add that precondition to the Setup so the step can fail without the stripping, or say plainly that the live step does not cover it. Leave every other paragraph byte-for-byte. Verify by reading `spawnPty` and `finishSpawn` in `src/harness/tab-spawn.ts` and confirming the child's environment is built from the server's own `process.env`, then diffing the applied body against the original.
-
-
 * Update the agent-guidance spec's statement that the complex-feature workflow hands its memory store to every subagent, now that its delegates are harness children that also receive the store as their launch's memory.
 
 Existing Issue: The complex-feature paragraph of the agent-guidance spec, which this pull request edits, still says the workflow gives the store identifier "explicitly to every subagent", while the workflow now passes it to harness children as the launch's `memoryId` and in their context, and keeps native subagents only for read-only work. Severity: 2/10
