@@ -2,7 +2,6 @@
 
 ## ready
 
-* Move the stray flat `src/search-matches.ts` file into the existing `src/search/` namespace directory: `search-matches.ts` sits in the flat `src/` root with one colocated test (`search-matches.test.ts`) and no bare `src/search.ts` entry. `src/search/` already exists and holds the search regex matcher, path filter, worker protocol, and file-scanning modules (`compile-matcher.ts`, `filter-paths.ts`, `matching-worker.ts`, `matcher-worker-entry.ts`, `matcher-worker-protocol.ts`, `search-files.ts`, and `types.ts`), and `search-matches.ts` is the pure regex pattern compiler and line/range matcher used for transcript search, so it belongs beside them as `src/search/matches.ts` and `src/search/matches.test.ts` with no filename collision. Two files across `src/` and `web/src/` import it (`src/commands/search.ts` and `web/src/shared/transcript/line-text.tsx` via `@shared/search-matches`), plus its colocated test, and no config file hard-codes its path. Resolve by running the `ai/tasks/hygiene/improve-namespacing.md` task against the `search` prefix. Severity: **low**.
 
 
 * Route web search and web fetch commands through the shared workspace command runner so local subagents can execute their granted web tools alongside remote sessions.

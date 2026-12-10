@@ -1,5 +1,5 @@
 import React from 'react';
-import { matchRange } from '@shared/search-matches';
+import { matchRange } from '@shared/search/matches';
 import { fileLineSegments } from './file-link';
 import { renderFileLinkSegments } from './file-link-render';
 import type { TranscriptIntents } from './transcript-intents';
