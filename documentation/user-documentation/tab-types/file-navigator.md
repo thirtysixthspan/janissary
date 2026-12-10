@@ -40,6 +40,8 @@ Retargeting clears the tree's expanded directories and move undo/redo history, s
 
 The 📁 button on a remote shell or harness opens that tab's workspace **on the remote host**, using its existing SSH connection. `files in <label>` does the same when the label belongs to a remote tab. There is no `files on <address>` form: start a shell or harness on the host first, then navigate through that tab. The tree's header shows the host as plain text before its remote path and branch; hover over the host for the full destination. The workspace root reads as `$workspace/<name>`, and paths below it read as `$workspace/<name>/<rest>` using the remote paths.
 
+If you retarget a navigator while its previous remote workspace is still loading, it stays pointed at the new workspace. If a fresh navigator cannot join the connection, no new tab remains open.
+
 To browse a subdirectory of the remote tab named `build`, run:
 
 ```

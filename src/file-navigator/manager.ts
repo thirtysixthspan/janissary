@@ -36,11 +36,7 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   // the returned local tree. The root path remains last, and a leading bare side may precede clauses.
   // Returns the label of the tab it opened, redocked, or focused.
   open(parsed: FileNavigatorOpenArgs, label: string, out: (text: string) => void): string | undefined {
-    const openedLabel = openFilesCommand(
-      this.managers, this.tabs, parsed, label, out,
-      (l, a, r) => this.watchDir(l, a, r), (l) => this.refreshGit(l), (l, a) => this.pollForCreation(l, a),
-      (l) => this.rebuild(l),
-    );
+    const openedLabel = openFilesCommand(this.openPort(), parsed, label, out);
     if (!openedLabel || parsed.steps.length === 0) return openedLabel;
     const state = this.tabs.get(openedLabel);
     if (!state || state.pollTimer || state.remote) return openedLabel;
@@ -112,7 +108,10 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   // The narrow set of manager internals `file-navigator/open.ts` operates through, passed as bound
   // closures so the tab-state map and watcher methods stay private to this class.
   private openPort(): OpenPort {
-    return makeOpenPort(this.managers, this.tabs, this.portClosures());
+    return makeOpenPort(this.managers, this.tabs, {
+      ...this.portClosures(),
+      pollForCreation: (label, absDir) => this.pollForCreation(label, absDir),
+    });
   }
 
   // Move a file or directory into a different directory (drag-and-release in the tree). Rejects

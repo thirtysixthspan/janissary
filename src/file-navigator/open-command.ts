@@ -7,11 +7,9 @@ import type { Managers } from '../managers.js';
 import type { FileNavigatorDetail, RemoteTarget } from '../tab/types.js';
 import { freshFileNavigatorState, type FilesTabState } from './state.js';
 import { buildCachedRows } from './filesystem-cache.js';
-import { RemoteFileSystemPort } from './remote/port.js';
 import { LocalFileSystemPort } from './filesystem-port.js';
 import { remoteCwd } from './remote-cwd.js';
-import { reRootTree } from './navigation.js';
-import { unwatchDir } from './watch.js';
+import { openRemoteNavigator, type OpenPort } from './open.js';
 
 type CwdTarget = { cwd: string; sourceLabel?: string; remote?: RemoteTarget };
 
@@ -43,81 +41,33 @@ function resolveCwd(
   };
 }
 
-function openRemoteTree(
-  managers: Managers, tabs: Map<string, FilesTabState>, sourceLabel: string, remote: RemoteTarget,
-  root: string, details: FileNavigatorDetail, dock: 'left' | 'right' | null,
-  watchDir: (label: string, absDir: string, relPath: string) => void,
-  refreshGit: (label: string) => void,
-  rebuild: (label: string) => void,
-  rootAfterReady: (workspace: string) => string,
-): string | undefined {
-  const channel = managers.remote.get(sourceLabel);
-  const ready = managers.remote.readyOf(sourceLabel);
-  if (!channel || !ready) return undefined;
-  managers.tab.openFilesTab({ root, absoluteRoot: root, rows: [], waitingFor: root, details, remote });
-  const label = managers.tab.cur().label;
-  if (!managers.remote.attach(label, sourceLabel)) return undefined;
-  const state = freshFileNavigatorState(
-    root, new RemoteFileSystemPort(channel, label, ready), details, remote, sourceLabel,
-  );
-  state.remoteRoot = managers.remote.workspaceOf(sourceLabel);
-  managers.tab.setCwd(label, root);
-  tabs.set(label, state);
-  watchDir(label, root, '');
-  refreshGit(label);
-  void ready.then((workspace) => {
-    const current = tabs.get(label);
-    if (current !== state) return;
-    current.remoteRoot = workspace;
-    const nextRoot = rootAfterReady(workspace);
-    // A root that moves takes the full re-root sequence — the git half included, so the workspace's
-    // own branch and statuses are read rather than the fallback root's staying on screen. A root that
-    // already matches only rebuilds.
-    if (current.root !== nextRoot) {
-      reRootTree({
-        unwatchDir,
-        watchDir: (tab, absDir, relPath) => watchDir(tab, absDir, relPath),
-        setCwd: (tab, dir) => managers.tab.setCwd(tab, dir),
-        rebuild,
-        refreshGit,
-        hasTab: (tab) => managers.tab.findIndex(tab) !== -1,
-      }, label, current, nextRoot);
-      return;
-    }
-    if (managers.tab.findIndex(label) !== -1) rebuild(label);
-  }, () => {});
-  if (dock) managers.tab.setDock(managers.tab.findIndex(label), dock);
-  return label;
-}
-
 // A tree already open on this root is focused or redocked rather than duplicated, so a `with
 // <mode>` clause has to land on it here — re-running the command is the second way to switch an
 // open tree's detail mode, alongside the header button.
 function focusExisting(
-  managers: Managers, tabs: Map<string, FilesTabState>, existingLabel: string,
-  dock: 'left' | 'right' | null, details: FileNavigatorDetail | undefined,
-  rebuild: (label: string) => void,
+  port: OpenPort, existingLabel: string, dock: FileNavigatorOpenArgs['dock'], details: FileNavigatorDetail | undefined,
 ): string {
-  managers.tab.setDock(managers.tab.findIndex(existingLabel), dock);
-  const state = tabs.get(existingLabel);
+  const { tab } = port.managers;
+  tab.setDock(tab.findIndex(existingLabel), dock);
+  const state = port.states.get(existingLabel);
   if (state && details) {
     state.details = details;
-    rebuild(existingLabel);
+    port.rebuild(existingLabel);
   }
   return existingLabel;
 }
 
 // Open a tab that waits for `root` to be created, polling until it appears.
 function openWaitingTree(
-  managers: Managers, tabs: Map<string, FilesTabState>, root: string, state: FilesTabState,
-  dock: 'left' | 'right' | null, pollForCreation: (label: string, absDir: string) => void,
+  port: OpenPort, root: string, state: FilesTabState, dock: FileNavigatorOpenArgs['dock'],
 ): string {
-  managers.tab.openFilesTab({ root, absoluteRoot: root, rows: [], waitingFor: root });
-  const waitingLabel = managers.tab.cur().label;
-  managers.tab.setCwd(waitingLabel, root);
-  tabs.set(waitingLabel, state);
-  pollForCreation(waitingLabel, root);
-  if (dock) managers.tab.setDock(managers.tab.findIndex(waitingLabel), dock);
+  const { tab } = port.managers;
+  tab.openFilesTab({ root, absoluteRoot: root, rows: [], waitingFor: root });
+  const waitingLabel = tab.cur().label;
+  tab.setCwd(waitingLabel, root);
+  port.states.set(waitingLabel, state);
+  port.pollForCreation(waitingLabel, root);
+  if (dock) tab.setDock(tab.findIndex(waitingLabel), dock);
   return waitingLabel;
 }
 
@@ -125,37 +75,30 @@ function openWaitingTree(
 // first payload already carries stat values — otherwise a `files with size` open would paint one
 // frame of bare names before the first rebuild.
 function openTree(
-  managers: Managers, tabs: Map<string, FilesTabState>, root: string, state: FilesTabState,
-  dock: 'left' | 'right' | null,
-  watchDir: (label: string, absDir: string, relPath: string) => void,
-  refreshGit: (label: string) => void,
+  port: OpenPort, root: string, state: FilesTabState, dock: FileNavigatorOpenArgs['dock'],
 ): string {
+  const { tab } = port.managers;
   const rows = buildCachedRows(state, () => {});
-  managers.tab.openFilesTab({ root, absoluteRoot: root, rows, details: state.details });
-  const newLabel = managers.tab.cur().label;
-  managers.tab.setCwd(newLabel, root);
-  tabs.set(newLabel, state);
-  watchDir(newLabel, root, '');
-  if (dock) managers.tab.setDock(managers.tab.findIndex(newLabel), dock);
-  refreshGit(newLabel);
+  tab.openFilesTab({ root, absoluteRoot: root, rows, details: state.details });
+  const newLabel = tab.cur().label;
+  tab.setCwd(newLabel, root);
+  port.states.set(newLabel, state);
+  port.watchDir(newLabel, root, '');
+  if (dock) tab.setDock(tab.findIndex(newLabel), dock);
+  port.refreshGit(newLabel);
   return newLabel;
 }
 
 function openOrFocusRemoteTree(
-  managers: Managers, tabs: Map<string, FilesTabState>, sourceLabel: string, remote: RemoteTarget,
-  root: string, details: FileNavigatorDetail | undefined, dock: 'left' | 'right' | null,
-  watchDir: (label: string, absDir: string, relPath: string) => void,
-  refreshGit: (label: string) => void, rebuild: (label: string) => void,
+  port: OpenPort, sourceLabel: string, remote: RemoteTarget, root: string,
+  details: FileNavigatorDetail | undefined, dock: FileNavigatorOpenArgs['dock'],
   rootAfterReady: (workspace: string) => string,
 ): string | undefined {
-  const existing = managers.tab.tabs.find(
+  const existing = port.managers.tab.tabs.find(
     (tab) => tab.files?.root === root && tab.files.remote?.address === remote.address,
   );
-  if (existing) return focusExisting(managers, tabs, existing.label, dock, details, rebuild);
-  return openRemoteTree(
-    managers, tabs, sourceLabel, remote, root, details ?? 'name', dock, watchDir, refreshGit, rebuild,
-    rootAfterReady,
-  );
+  if (existing) return focusExisting(port, existing.label, dock, details);
+  return openRemoteNavigator(port, { sourceLabel, remote, root, details: details ?? 'name', dock, rootAfterReady });
 }
 
 // Resolve parsed `files` arguments into a root directory, then redock an existing tree or open a
@@ -163,13 +106,10 @@ function openOrFocusRemoteTree(
 // Returns the label of the tab it opened, redocked, or focused — the tree the command's view
 // clauses then apply to — or undefined when nothing was opened.
 export function openFilesCommand(
-  managers: Managers, tabs: Map<string, FilesTabState>, parsed: FileNavigatorOpenArgs, label: string,
+  port: OpenPort, parsed: FileNavigatorOpenArgs, label: string,
   out: (text: string) => void,
-  watchDir: (label: string, absDir: string, relPath: string) => void,
-  refreshGit: (label: string) => void,
-  pollForCreation: (label: string, absDir: string) => void,
-  rebuild: (label: string) => void,
 ): string | undefined {
+  const { managers } = port;
   const { inLabel, missingInLabel, dock, details, target } = parsed;
 
   if (missingInLabel) {
@@ -186,12 +126,10 @@ export function openFilesCommand(
   const root = targetResolution?.cwd ?? (target ? path.resolve(resolved.cwd, localTarget) : resolved.cwd);
 
   if (resolved.remote && resolved.sourceLabel) {
+    const { sourceLabel } = resolved;
     return openOrFocusRemoteTree(
-      managers, tabs, resolved.sourceLabel, resolved.remote, root, details, dock, watchDir, refreshGit,
-      rebuild,
-      (workspace) => target
-        ? remoteCwd(managers, resolved.sourceLabel!, target, out, workspace)?.cwd ?? workspace
-        : workspace,
+      port, sourceLabel, resolved.remote, root, details, dock,
+      (workspace) => remoteCwd(managers, sourceLabel, target, out, workspace)?.cwd ?? workspace,
     );
   }
 
@@ -201,9 +139,9 @@ export function openFilesCommand(
   if (exists && !stat?.isDirectory()) { out(`files: ${root}: not a directory`); return undefined; }
 
   const existing = managers.tab.filesTabByRoot(root);
-  if (existing) return focusExisting(managers, tabs, existing.label, dock, details, rebuild);
+  if (existing) return focusExisting(port, existing.label, dock, details);
 
   const state = freshFileNavigatorState(root, new LocalFileSystemPort(), details ?? 'name');
-  if (!exists) return openWaitingTree(managers, tabs, root, state, dock, pollForCreation);
-  return openTree(managers, tabs, root, state, dock, watchDir, refreshGit);
+  if (!exists) return openWaitingTree(port, root, state, dock);
+  return openTree(port, root, state, dock);
 }

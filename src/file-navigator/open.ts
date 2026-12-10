@@ -3,13 +3,27 @@ import { buildCachedRows, clearFilesystemCache } from './filesystem-cache.js';
 import { LocalFileSystemPort, type FileSystemPort } from './filesystem-port.js';
 import { RemoteFileSystemPort } from './remote/port.js';
 import { forgetRemoteFilesOf } from './remote/file-cache.js';
+import { errorFirstLine } from '../error-text.js';
 import type { Managers } from '../managers.js';
-import type { RemoteTarget } from '../tab/types.js';
+import { notify } from '../notifications/index.js';
+import type { FileNavigatorDetail, RemoteTarget } from '../tab/types.js';
 import { dropExpandedWatchers, reRootTree } from './navigation.js';
 import type { BasePort } from './port.js';
 import { freshFileNavigatorState, type FilesTabState } from './state.js';
 
-export interface OpenPort extends BasePort { managers: Managers }
+export interface OpenPort extends BasePort {
+  managers: Managers;
+  pollForCreation(label: string, absDir: string): void;
+}
+
+type RemoteOpen = {
+  sourceLabel: string;
+  remote: RemoteTarget;
+  root: string;
+  details: FileNavigatorDetail;
+  dock: 'left' | 'right' | null;
+  rootAfterReady?: (workspace: string) => string;
+};
 
 // The metadata-row folder button preserves the existing fresh-open/most-recent-retarget rule. A
 // remote source swaps in a channel-backed port and ties the navigator to that source tab.
@@ -43,47 +57,70 @@ export function openOrRetargetLocalAt(port: OpenPort, root: string): string | un
   return label;
 }
 
+export function openRemoteNavigator(port: OpenPort, options: RemoteOpen): string | undefined {
+  const { sourceLabel, remote, root, details, dock, rootAfterReady } = options;
+  const ready = port.managers.remote.readyOf(sourceLabel);
+  const channel = port.managers.remote.get(sourceLabel);
+  if (!ready || !channel) return undefined;
+  port.managers.tab.openFilesTab({ root, absoluteRoot: root, rows: [], waitingFor: root, details, remote });
+  const label = port.managers.tab.cur().label;
+  if (!port.managers.remote.attach(label, sourceLabel)) {
+    void port.managers.tab.closeTab(port.managers.tab.findIndex(label))?.catch((error: unknown) => {
+      notify(port.managers, 'file-operation', sourceLabel, errorFirstLine(error));
+    });
+    return undefined;
+  }
+  const state = freshFileNavigatorState(root, new RemoteFileSystemPort(channel, label, ready), details, remote, sourceLabel);
+  state.remoteRoot = port.managers.remote.workspaceOf(sourceLabel);
+  registerOpenedTab(port, label, root, state, dock);
+  updateRemoteRoot(port, label, state, ready, rootAfterReady);
+  return label;
+}
+
 function openRemote(
   port: OpenPort, ownerLabel: string, remote: RemoteTarget, fallbackRoot: string, existing?: string,
 ): void {
+  const workspace = port.managers.remote.workspaceOf(ownerLabel);
+  const root = workspace ?? fallbackRoot;
+  if (!existing) {
+    openRemoteNavigator(port, { sourceLabel: ownerLabel, remote, root, details: 'name', dock: 'left' });
+    return;
+  }
+  const state = port.states.get(existing);
+  if (!state || state.ownerLabel === ownerLabel) return;
   const ready = port.managers.remote.readyOf(ownerLabel);
   const channel = port.managers.remote.get(ownerLabel);
   if (!ready || !channel) return;
-  const root = port.managers.remote.workspaceOf(ownerLabel) ?? fallbackRoot;
-  if (existing) {
-    if (port.states.get(existing)?.ownerLabel === ownerLabel) return;
-    releaseRemote(port, existing);
-    if (!port.managers.remote.attach(existing, ownerLabel)) return;
-    const filesystem = new RemoteFileSystemPort(channel, existing, ready);
-    retarget(port, existing, root, filesystem, remote, ownerLabel);
-    updateRemoteRoot(port, existing, ready);
-    return;
-  }
-  port.managers.tab.openFilesTab({ root, absoluteRoot: root, rows: [], waitingFor: root, remote });
-  const label = port.managers.tab.cur().label;
-  if (!port.managers.remote.attach(label, ownerLabel)) return;
-  const state = freshFileNavigatorState(root, new RemoteFileSystemPort(channel, label, ready), 'name', remote, ownerLabel);
-  registerOpenedTab(port, label, root, state);
-  updateRemoteRoot(port, label, ready);
+  releaseRemote(port, existing);
+  if (!port.managers.remote.attach(existing, ownerLabel)) return;
+  const filesystem = new RemoteFileSystemPort(channel, existing, ready);
+  retarget(port, existing, root, filesystem, remote, ownerLabel, workspace);
+  updateRemoteRoot(port, existing, state, ready);
 }
 
 // The steps every freshly opened navigator tab shares, once its state and label exist.
-function registerOpenedTab(port: OpenPort, label: string, root: string, state: FilesTabState): void {
+function registerOpenedTab(
+  port: OpenPort, label: string, root: string, state: FilesTabState, dock: RemoteOpen['dock'] = 'left',
+): void {
   port.managers.tab.setCwd(label, root);
   port.states.set(label, state);
   port.watchDir(label, root, '');
   port.refreshGit(label);
-  port.managers.tab.setDock(port.managers.tab.findIndex(label), 'left');
+  if (dock) port.managers.tab.setDock(port.managers.tab.findIndex(label), dock);
 }
 
-function updateRemoteRoot(port: OpenPort, label: string, ready: Promise<string>): void {
-  void ready.then((root) => {
-    const state = port.states.get(label);
-    if (!state?.remote) return;
-    state.remoteRoot = root;
+function updateRemoteRoot(
+  port: OpenPort, label: string, state: FilesTabState, ready: Promise<string>,
+  rootAfterReady?: (workspace: string) => string,
+): void {
+  const filesystem = state.filesystem;
+  void ready.then((workspace) => {
+    if (port.states.get(label) !== state || state.filesystem !== filesystem) return;
+    state.remoteRoot = workspace;
+    const root = rootAfterReady?.(workspace) ?? workspace;
     // A root that moves takes the full re-root sequence — the git half included, so the workspace's
     // own branch and statuses are read rather than the fallback root's staying on screen. A root that
-    // already matches only moves the cwd and rebuilds.
+    // already matches only rebuilds.
     if (state.root !== root) {
       reRootTree({
         ...port,
@@ -92,8 +129,7 @@ function updateRemoteRoot(port: OpenPort, label: string, ready: Promise<string>)
       }, label, state, root);
       return;
     }
-    if (port.managers.tab.tabs.some((tab) => tab.label === label)) port.managers.tab.setCwd(label, root);
-    port.rebuild(label);
+    if (port.managers.tab.findIndex(label) !== -1) port.rebuild(label);
   }, () => {});
 }
 
@@ -107,7 +143,7 @@ function releaseRemote(port: OpenPort, label: string): void {
 
 function retarget(
   port: OpenPort, label: string, root: string, filesystem: FileSystemPort,
-  remote?: RemoteTarget, ownerLabel?: string,
+  remote?: RemoteTarget, ownerLabel?: string, remoteRoot?: string,
 ): void {
   const state = port.states.get(label);
   if (!state) return;
@@ -118,6 +154,7 @@ function retarget(
   state.filesystem = filesystem;
   state.remote = remote;
   state.ownerLabel = ownerLabel;
+  state.remoteRoot = remoteRoot;
   state.undoStack = [];
   state.redoStack = [];
   clearFilesystemCache(state);

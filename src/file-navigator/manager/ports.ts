@@ -35,7 +35,7 @@ export function makeNavigationPort(
 export function makeOpenPort(
   managers: Managers,
   states: Map<string, FilesTabState>,
-  closures: PortClosures,
+  closures: PortClosures & Pick<OpenPort, 'pollForCreation'>,
 ): OpenPort {
   return { managers, states, ...closures };
 }

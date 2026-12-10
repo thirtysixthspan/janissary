@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openFilesCommand } from './open-command.js';
 import { parseFileNavigatorArgs } from './args.js';
+import { unwatchDir } from './watch.js';
 import type { FilesTabState } from './state.js';
 import type { Managers } from '../managers.js';
 import type { RemoteTarget, Tab } from '../tab/types.js';
@@ -66,6 +67,7 @@ function harness(options: { channel?: unknown; attach?: boolean; existing?: Tab;
       setCwd: (label: string, cwd: string) => { cwds.push({ label, cwd }); },
       setDock: (index: number, dock: 'left' | 'right' | null) => { docks.push({ index, dock }); },
       findIndex: (label: string) => allTabs.findIndex((tab) => tab.label === label),
+      closeTab: (index: number) => { allTabs.splice(index, 1); },
       openFilesTab: (view: unknown) => {
         const tab = { label: `navigator${opened.length + 1}`, files: view } as unknown as Tab;
         opened.push(tab);
@@ -94,15 +96,18 @@ function run(h: Harness, command: string, label = 'janus'): string | undefined {
   const parsed = parseFileNavigatorArgs(command.replace(/^files\b\s*/i, ''));
   if (parsed.kind !== 'open') return undefined;
   return openFilesCommand(
-    h.managers,
-    h.tabs,
+    {
+      managers: h.managers,
+      states: h.tabs,
+      watchDir: h.watchDir,
+      unwatchDir,
+      refreshGit: h.refreshGit,
+      pollForCreation: h.pollForCreation,
+      rebuild: h.rebuild,
+    },
     parsed,
     label,
     (text) => h.managers.tab.append(label, { input: command, output: text }),
-    h.watchDir,
-    h.refreshGit,
-    h.pollForCreation,
-    h.rebuild,
   );
 }
 
@@ -131,12 +136,15 @@ describe('openFilesCommand from a tab with no recorded cwd', () => {
 });
 
 describe('openFilesCommand over a remote label', () => {
-  it.each(['agent', 'harness'])('uses the remote cwd for bare files from a remote %s tab', (view) => {
+  it.each(['agent', 'harness'])('keeps the remote cwd after readiness for a remote %s tab', async (view) => {
     const h = harness({ view, cwd: '/remote/ws/src' });
 
     expect(run(h, 'files', 'other')).toBe('navigator1');
     expect(h.opened[0].files?.root).toBe('/remote/ws/src');
     expect(h.opened[0].files?.remote).toEqual(REMOTE);
+    ready.resolve('/remote/ws');
+    await ready.promise;
+    expect(h.tabs.get('navigator1')?.root).toBe('/remote/ws/src');
   });
 
   it('refuses to open while the remote workspace is provisioning', () => {
@@ -186,11 +194,12 @@ describe('openFilesCommand over a remote label', () => {
     }));
   });
 
-  it('registers no tree when the navigator cannot attach to the source channel', () => {
+  it('removes the new tab when the navigator cannot attach to the source channel', () => {
     const h = harness({ attach: false });
 
     expect(run(h, 'files in other')).toBeUndefined();
     expect(h.opened).toHaveLength(1);
+    expect(h.managers.tab.tabs).toEqual([sourceTab]);
     expect(h.tabs.size).toBe(0);
   });
 

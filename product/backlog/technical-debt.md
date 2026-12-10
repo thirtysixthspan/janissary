@@ -4,17 +4,6 @@
 
 
 
-* Unify remote file-navigator opening, readiness re-rooting, and port plumbing across the folder-button and command-line open paths.
-
-Existing Debt: Opening a file navigator through the metadata-row folder button and opening one through the `files` command duplicate the remote channel attachment, state registration, and `ready.then` re-rooting sequence, while the command path bypasses `OpenPort` and takes nine positional arguments including four callbacks of matching types. Severity: 6/10
-
-Existing Risk: 5/10 - Retargeting a navigator from one pending remote tab to another through the folder button lets the first tab's `ready.then` callback overwrite `state.remoteRoot` and re-root the tree to the wrong host because only the command path checks state identity on resolution, and a failed `remote.attach` on either path leaves an orphaned empty `files` tab in the tab strip with no backing `FilesTabState`.
-
-Proposal Risk: 2/10 - Both entry points go through `OpenPort` and one remote registration helper that checks state identity before re-rooting, with the remaining risk limited to preserving the difference between the folder button's default `'left'` dock and the command's optional `dock` argument.
-
-Proposal: In `src/file-navigator/open.ts` and `src/file-navigator/manager/ports.ts`, add `pollForCreation(label: string, absDir: string): void` to `OpenPort` and `makeOpenPort`, and update `FileNavigatorManager.open` in `src/file-navigator/manager.ts` and `openFilesCommand` in `src/file-navigator/open-command.ts` to take `port: OpenPort` instead of separate `managers`, `tabs`, `watchDir`, `refreshGit`, `pollForCreation`, and `rebuild` positional arguments. Extract a shared remote-navigator registration helper in `src/file-navigator/open.ts` used by both `openRemote` and `openRemoteTree` (`src/file-navigator/open-command.ts`) that verifies `port.managers.remote.entryOf(sourceLabel)` is usable before opening the tab (or closes the freshly opened tab if `port.managers.remote.attach(label, sourceLabel)` returns `false`), seeds `state.remoteRoot = port.managers.remote.workspaceOf(sourceLabel)` synchronously, and in `ready.then` checks `port.states.get(label) === state` before updating `remoteRoot` and calling `reRootTree`. Keep `src/file-navigator/manager.test.ts` and `src/file-navigator/reveal-editor.test.ts` passing and add a test covering a retargeted remote navigator whose earlier `ready` promise resolves late.
-
-
 * Move per-tab plugin remote filesystem resources out of a module-level map and into the plugin host's tab-release lifecycle.
 
 Existing Debt: Per-tab `RemoteFileSystemPort` instances for plugin tabs are stored in a module-level `Map` in `src/plugins/remote-capabilities.ts` and cleaned up through a special-case call in `src/tab/cleanup.ts` and `src/plugins/host-dispose.ts`, bypassing `TabPluginHost` and the compile-time-checked `MANAGER_TAB_RELEASE` registry in `src/managers.ts`. Severity: 5/10
