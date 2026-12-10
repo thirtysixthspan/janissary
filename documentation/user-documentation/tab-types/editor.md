@@ -207,6 +207,8 @@ Either way, the buffer is never reloaded: your unsaved content, cursor position,
 
 A rename can't replace another file or move the file into a different folder. If the name you type is already taken in that folder, the rename is refused with `Could not rename <old> to <new>. The destination already exists; choose another name.` A name containing a path separator, or a name of `.` or `..`, is refused with `Could not rename <old> to <new>. The name contains a path separator; enter a name without folders.` Both show up as a file-operation notification, and the tab and the file stay exactly as they were. Changing only the capitalization of the file's own name is fine. Pressing Enter or clicking away accepts a typed name; if the name hasn't changed, nothing is renamed. Escape keeps the current name.
 
+The reserved name `system` is refused from the tab strip and the metadata filename, regardless of capitalization. The file keeps its name, and the notification reads `Cannot use "system": that name is reserved for the system tab.`
+
 ## Closing with unsaved changes
 
 Closing a dirty editor tab — × button, `Cmd+W`/`Ctrl+W`, or `close` (including `close <name>` typed in another tab) — asks first: "Do you want to save changes to this file?" with **Save** (the default), **Don't Save**, and **Cancel**. Press `y` to save and close, `n` to close without saving, or `Escape` to keep the editor open, make it current, and continue editing. The dialog is modal; input elsewhere is blocked until you choose.

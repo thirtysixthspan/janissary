@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { existsSync, mkdtempSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { messageBus } from '../bus.js';
 import { renameEditorFile } from './rename.js';
 import { TabManager } from '../tab/manager.js';
 import type { Managers } from '../managers.js';
@@ -85,6 +86,31 @@ describe('renameEditorFile', () => {
     expect(readFileSync(path.join(dir, 'README.md'), 'utf8')).toBe('readme');
     expect(readFileSync(path.join(dir, 'untitled.md'), 'utf8')).toBe('content');
     expect(tab().editor?.name).toBe('untitled.md');
+  });
+
+  it('refuses the normalized system name in the metadata row and keeps the editor on its file', () => {
+    const { managers, dir, url, tab, watched } = setup();
+    const original = { ...tab().editor };
+    const originalWatches = [...watched];
+    const dirty = vi.fn();
+    const subscription = messageBus.on('state', 'dirty', dirty);
+    notify.mockClear();
+
+    try {
+      renameEditorFile(managers, url, '  SyStEm  ');
+    } finally {
+      subscription.unsubscribe();
+    }
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      managers, 'file-operation', tab().label, 'Cannot use "system": that name is reserved for the system tab.',
+    );
+    expect(dirty).toHaveBeenCalledOnce();
+    expect(tab().editor).toEqual(original);
+    expect(managers.tab.openFilePath(url.slice('/open/'.length))).toBe(path.join(dir, 'untitled.md'));
+    expect(readFileSync(path.join(dir, 'untitled.md'), 'utf8')).toBe('content');
+    expect(existsSync(path.join(dir, 'SyStEm'))).toBe(false);
+    expect(watched).toEqual(originalWatches);
   });
 
   it('refuses to rename a shell transcript that is still being written and posts a file-operation notification', () => {

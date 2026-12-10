@@ -21,6 +21,7 @@ export function renameTabOp(
   if (!tab) return undefined;
   const trimmed = title.trim().slice(0, maxLength);
   if (isReservedTabLabel(trimmed) && !(tab.systemShell && trimmed === tab.label)) {
+    if (tab.editor) messageBus.emit('state', { type: 'dirty' });
     return RESERVED_SYSTEM_LABEL_REFUSAL;
   }
   if (tab.editor) {
