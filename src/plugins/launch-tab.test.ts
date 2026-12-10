@@ -77,7 +77,7 @@ function makeManagers(seed = true): Managers {
       spawnDimensions: () => ({ cols: 80, rows: 24 }),
       isRunning: () => true,
     },
-    plugins: { declarations: [] },
+    plugins: { declarations: [], closeTab: vi.fn() },
     harness: { closeTab: vi.fn() },
     terminalRuntime: { closeTab: vi.fn(), registerShellObservers: vi.fn() },
     shellTranscript: { install: vi.fn(), closeTab: vi.fn() },

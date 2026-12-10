@@ -10,6 +10,7 @@ import type { PluginFailureOrigin } from './failure.js';
 import { guardPluginCall } from './guard.js';
 import type { DeferredPluginCall } from './launch-tab.js';
 import { withRunAllocationAsync } from './run-allocation.js';
+import type { PluginRemoteResources } from './remote-resources.js';
 
 // What one guarded host-to-plugin call produced. `rejected` is the plugin answering a bad request
 // and staying enabled; `failed` is the plugin itself breaking and crossing the failure boundary.
@@ -52,7 +53,7 @@ export async function invokePlugin<Result>(
   isEnabled: () => boolean,
   timeoutMs: number,
   call: (capabilities: TabPluginServerCapabilities) => Result | Promise<Result>,
-  options: PluginInvocationOptions = {},
+  options: PluginInvocationOptions & { remoteResources: PluginRemoteResources },
 ): Promise<PluginCallOutcome<Result>> {
   // How a failure in a later call is turned into this plugin being disabled is carried by
   // `options.disable`; absent, no capability that runs a handler after this call returns is available.

@@ -3,13 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
 import type { ClientFrame } from '../protocol-frames.js';
-import { releasePluginRemoteResource } from '../plugins/remote-capabilities.js';
 import type { RemoteEntry } from './attach.js';
 import { CaptureRequestTracker } from './channel/capture.js';
 import { ChannelRequests } from './channel/requests.js';
 import { RemoteMemoryTabs, restoreReadiness, storeReady } from './memory-tabs.js';
-
-vi.mock('../plugins/remote-capabilities.js', () => ({ releasePluginRemoteResource: vi.fn() }));
 
 const SESSION = 'session-1';
 const PROCESS = 'remote-pty-1';
@@ -35,18 +32,20 @@ function fixture() {
   ];
   const closeTab = vi.fn((index: number) => { tabs.splice(index, 1); });
   const release = vi.fn();
+  const releaseRemoteFilesystem = vi.fn();
   const clearRemoteTarget = vi.fn();
   const discardSqlArtifacts = vi.fn();
   const findIndex = vi.fn((label: string) => tabs.findIndex((candidate) => candidate.label === label));
   const managers = {
     tab: { tabs, closeTab, findIndex, byLabel: (label: string) => tabs.find((candidate) => candidate.label === label) },
+    plugins: { releaseRemoteFilesystem },
     remote: {
       release, clearRemoteTarget,
       entryForSession: () => ({ channel: { requests: { discardSqlArtifacts } } }),
     },
   } as unknown as Managers;
   const entry = { channel: { sessionId: SESSION }, labels: new Set(['harness']) } as unknown as RemoteEntry;
-  return { managers, entry, tabs, closeTab, release, clearRemoteTarget, discardSqlArtifacts };
+  return { managers, entry, tabs, closeTab, release, releaseRemoteFilesystem, clearRemoteTarget, discardSqlArtifacts };
 }
 
 async function completedTransfer() {
@@ -83,6 +82,7 @@ function managersFor(requests: ChannelRequests): Managers {
       clearRemoteTarget: vi.fn(),
       entryForSession: () => ({ channel: { requests } }),
     },
+    plugins: { releaseRemoteFilesystem: vi.fn() },
   } as unknown as Managers;
 }
 
@@ -120,7 +120,8 @@ describe('RemoteMemoryTabs', () => {
     new RemoteMemoryTabs(f.managers).tabReleased('sql-1', f.entry);
     expect(f.release).toHaveBeenCalledWith('sql-1');
     expect(f.clearRemoteTarget).toHaveBeenCalled();
-    expect(releasePluginRemoteResource).toHaveBeenCalledWith('sql-1');
+    expect(f.releaseRemoteFilesystem).toHaveBeenCalledWith('sql-1');
+    expect(f.releaseRemoteFilesystem).toHaveBeenCalledBefore(f.release);
     expect(f.tabs[1]?.memorySqlSource).toBeUndefined();
     expect(f.closeTab).not.toHaveBeenCalled();
     expect(f.discardSqlArtifacts).toHaveBeenCalledExactlyOnceWith(PROCESS);

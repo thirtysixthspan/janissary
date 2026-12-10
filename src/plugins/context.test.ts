@@ -783,11 +783,12 @@ describe('remote workspace capabilities', () => {
     readFile: vi.fn(async () => new Uint8Array()),
     dispose: vi.fn(),
   };
-  let channel: { attachNavigator: ReturnType<typeof vi.fn>; detachNavigator: ReturnType<typeof vi.fn> };
+  const hosts: { dispose(): void }[] = [];
+  const makeChannel = () => ({ attachNavigator: vi.fn(), detachNavigator: vi.fn() });
 
   function managersRiding() {
     const tab = { label: 'diff' };
-    channel = { attachNavigator: vi.fn(), detachNavigator: vi.fn() };
+    const channel = makeChannel();
     const tabs = [tab];
     return {
       tab: {
@@ -826,11 +827,26 @@ describe('remote workspace capabilities', () => {
     port.dispose.mockClear();
   });
 
-  afterEach(() => { vi.doUnmock('../file-navigator/remote/port.js'); vi.resetModules(); });
+  afterEach(() => {
+    for (const host of hosts) host.dispose();
+    hosts.length = 0;
+    vi.doUnmock('../file-navigator/remote/port.js');
+    vi.resetModules();
+  });
 
   const capabilitiesFor = async (managers: Managers) => {
-    const { remoteCapabilities } = await import('./remote-capabilities.js');
-    return remoteCapabilities({ managers, originLabel: 'diff', declaration: { id: 'diff' } as never, isEnabled: () => true });
+    const { TabPluginHost: FreshTabPluginHost } = await import('./host.js');
+    let capabilities: TabPluginServerCapabilities | undefined;
+    const activation = activationFor();
+    activation.opener.inline = (_request, context) => { capabilities = context; };
+    const host = new FreshTabPluginHost(managers, [declaration(['readWorkspaceChangeSet', 'materializeRemoteFile'])], {
+      fixture: async () => ({ activate: () => activation }),
+    });
+    managers.plugins = host;
+    hosts.push(host);
+    await host.runOpener('fixture', 'inline', 'test.fixture', { label: 'diff', command: 'open' });
+    if (!capabilities) throw new Error('The test opener did not receive its capabilities.');
+    return capabilities;
   };
 
   it('answers the change set the far side sent, unchanged', async () => {
@@ -856,6 +872,7 @@ describe('remote workspace capabilities', () => {
 
   it('closes the plugin port with its tab while leaving the remote channel available', async () => {
     const managers = managersForCleanup(managersRiding());
+    const channel = managers.remote.get('diff');
     const capabilities = await capabilitiesFor(managers);
     const { closeTabResources } = await import('../tab/cleanup.js');
     capabilities.readWorkspaceChangeSet([]);
@@ -874,10 +891,10 @@ describe('remote workspace capabilities', () => {
     capabilities.readWorkspaceChangeSet([]);
     await closeTabResources({ label: 'diff' } as never, managers, new Map());
     managers.tab.tabs[0] = { label: 'diff' } as never;
-    channel = { attachNavigator: vi.fn(), detachNavigator: vi.fn() };
+    const nextChannel = makeChannel();
+    managers.remote.get = () => nextChannel as never;
 
-    const reopened = await capabilitiesFor(managers);
-    reopened.readWorkspaceChangeSet([]);
+    capabilities.readWorkspaceChangeSet([]);
 
     expect(RemoteFileSystemPort).toHaveBeenCalledTimes(2);
     expect(port.dispose).toHaveBeenCalledOnce();
@@ -938,12 +955,29 @@ describe('remote workspace capabilities', () => {
     const managers = managersRiding();
     const capabilities = await capabilitiesFor(managers);
     capabilities.readWorkspaceChangeSet([]);
-    const { TabPluginHost: FreshTabPluginHost } = await import('./host.js');
-    const host = new FreshTabPluginHost(managers, [declaration(['readWorkspaceChangeSet'])]);
-
-    host.dispose();
+    managers.plugins.dispose();
 
     expect(port.dispose).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the same tab label independent across two hosts', async () => {
+    const first = managersRiding();
+    const second = managersRiding();
+    const firstCapabilities = await capabilitiesFor(first);
+    const secondCapabilities = await capabilitiesFor(second);
+    const { RemoteFileSystemPort } = await import('../file-navigator/remote/port.js');
+
+    firstCapabilities.readWorkspaceChangeSet([]);
+    secondCapabilities.readWorkspaceChangeSet([]);
+    expect(port.dispose).not.toHaveBeenCalled();
+    expect(RemoteFileSystemPort).toHaveBeenCalledTimes(2);
+
+    first.plugins.dispose();
+    expect(port.dispose).toHaveBeenCalledOnce();
+    secondCapabilities.readWorkspaceChangeSet([]);
+    expect(RemoteFileSystemPort).toHaveBeenCalledTimes(2);
+    second.plugins.dispose();
+    expect(port.dispose).toHaveBeenCalledTimes(2);
   });
 
   it('answers null when the remote file could not be read', async () => {

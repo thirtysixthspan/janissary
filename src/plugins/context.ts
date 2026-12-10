@@ -26,6 +26,7 @@ import { acpCapabilities } from './acp-capabilities.js';
 import { launchCapabilities, type DeferredPluginCall } from './launch-tab.js';
 import { remoteCapabilities } from './remote-capabilities.js';
 import { remoteJoinCapabilities } from './remote-join-capabilities.js';
+import { PluginRemoteResources } from './remote-resources.js';
 import { ownTabCapabilities } from './own-tab-capabilities.js';
 import { projectCapabilities } from './project-capabilities.js';
 import { isPluginSettings, validateTabValue } from './tab-value.js';
@@ -100,6 +101,7 @@ export type PluginInvocationOptions = {
   deferred?: DeferredPluginCall;
   adoptPtyId?: string;
   disable?: (error: unknown, origin: PluginFailureOrigin) => void;
+  remoteResources?: PluginRemoteResources;
 };
 
 export function createPluginContext(
@@ -112,6 +114,7 @@ export function createPluginContext(
 ): TabPluginServerCapabilities {
   const {
     openRequests = [], answeringLabel, deadline, deferred, adoptPtyId, disable,
+    remoteResources = new PluginRemoteResources(),
   } = options;
   return restrictToDeclared({
     note: (text) => {
@@ -206,11 +209,11 @@ export function createPluginContext(
     // moved out whole because they depend on nothing here beyond what they are handed.
     ...lineCapabilities({ managers, declaration, origin, answeringLabel, isEnabled, deadline }),
     ...queueCapabilities({ managers, declaration, origin, answeringLabel, isEnabled, deadline }),
-    ...remoteCapabilities({ managers, originLabel: origin.label, answeringLabel, declaration, isEnabled }),
+    ...remoteCapabilities({ managers, originLabel: origin.label, answeringLabel, declaration, remoteResources, isEnabled }),
     openMemoryTarget: () => isEnabled() && declaration.capabilities.includes('openMemoryTarget')
       ? origin.memory
       : undefined,
-    ...remoteJoinCapabilities({ managers, declaration, isEnabled }),
+    ...remoteJoinCapabilities({ managers, declaration, remoteResources, isEnabled }),
     ...projectCapabilities({ managers, declaration, origin, isEnabled }),
     ...acpCapabilities({ managers, declaration, origin, answeringLabel, isEnabled, deadline }),
     rejectRequest: (reason) => {

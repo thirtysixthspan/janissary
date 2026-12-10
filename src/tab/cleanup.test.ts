@@ -19,6 +19,7 @@ function makeManagers(): Managers {
     editorWatch: { closeTab: vi.fn() },
     schedule: { closeTab: vi.fn() },
     questions: { closeTab: vi.fn() },
+    plugins: { closeTab: vi.fn() },
     database: { forgetTab: vi.fn(), closeTab: vi.fn(), closeAll: vi.fn() },
     remote: { closeTab: vi.fn() },
     mcp: { closeTab: vi.fn() },
@@ -45,6 +46,7 @@ describe('closeTabResources', () => {
     expect(managers.editorWatch.closeTab).toHaveBeenCalledWith('main');
     expect(managers.schedule.closeTab).toHaveBeenCalledWith('main');
     expect(managers.questions.closeTab).toHaveBeenCalledWith('main');
+    expect(managers.plugins.closeTab).toHaveBeenCalledWith('main');
     expect(managers.database.closeTab).toHaveBeenCalledWith('main');
     expect(managers.mcp.closeTab).toHaveBeenCalledWith('main');
   });
@@ -58,7 +60,7 @@ describe('closeTabResources', () => {
       const walk = managers[name].closeTab as ReturnType<typeof vi.fn>;
       walk.mockImplementation((_label: string) => { visited.push(name); });
     }
-    for (const name of ['monitor', 'connection', 'profile', 'ssh', 'openFile', 'gitSync', 'plugins', 'conversations', 'workspace']) {
+    for (const name of ['monitor', 'connection', 'profile', 'ssh', 'openFile', 'gitSync', 'conversations', 'workspace']) {
       (managers as unknown as Record<string, unknown>)[name] = undefined;
     }
 

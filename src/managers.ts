@@ -164,6 +164,7 @@ export const MANAGER_TAB_RELEASE = [
   'acp',
   'browser',
   'questions',
+  'plugins',
   'remote',
   'database',
   'mcp',

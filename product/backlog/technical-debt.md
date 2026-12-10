@@ -4,17 +4,6 @@
 
 
 
-* Move per-tab plugin remote filesystem resources out of a module-level map and into the plugin host's tab-release lifecycle.
-
-Existing Debt: Per-tab `RemoteFileSystemPort` instances for plugin tabs are stored in a module-level `Map` in `src/plugins/remote-capabilities.ts` and cleaned up through a special-case call in `src/tab/cleanup.ts` and `src/plugins/host-dispose.ts`, bypassing `TabPluginHost` and the compile-time-checked `MANAGER_TAB_RELEASE` registry in `src/managers.ts`. Severity: 5/10
-
-Existing Risk: 4/10 - Multiple controller or plugin-host instances in the same process share one global label-keyed map for remote filesystem ports, and per-tab plugin host state such as `disabledTabPlugins` has no `closeTab` hook in `MANAGER_TAB_RELEASE` to release entries when a tab closes.
-
-Proposal Risk: 2/10 - Remote capability ports and disabled-tab records are scoped to one `TabPluginHost` instance and released through `MANAGER_TAB_RELEASE`, though `'plugins'` must sit before `'remote'` in `MANAGER_TAB_RELEASE` so a plugin tab's remote filesystem port sends its session-close frame before `RemoteManager.closeTab` tears down the channel.
-
-Proposal: Replace the module-level `resources` map in `src/plugins/remote-capabilities.ts` with a `PluginRemoteResources` class (or per-host map) owned by `TabPluginHost` in `src/plugins/host.ts` and threaded through `invokePlugin` (`src/plugins/invoke.ts`) and `createPluginContext` (`src/plugins/context.ts`) into `remoteCapabilities` (`src/plugins/remote-capabilities.ts`) and `remoteJoinCapabilities` (`src/plugins/remote-join-capabilities.ts`). Add `closeTab(label: string): void` to `TabPluginHost` in `src/plugins/host.ts` that releases the label's remote capability resource and deletes its `disabledTabPlugins` entry, call `this.remoteResources.releaseAll()` from `disposePluginHost` in `src/plugins/host-dispose.ts`, add `'plugins'` to `MANAGER_TAB_RELEASE` in `src/managers.ts` ahead of `'remote'`, and remove the standalone `releasePluginRemoteResource(label)` call from `src/tab/cleanup.ts`. Update `src/plugins/remote-capabilities.test.ts`, `src/plugins/remote-join-capabilities.test.ts`, `src/plugins/context.test.ts`, and `src/managers.test.ts` to exercise instance-scoped release.
-
-
 * Delegate editor metadata-row file renames to the tab manager's rename operation instead of re-wiring editor rename callbacks by hand.
 
 Existing Debt: `renameEditorFile` in `src/editor/rename.ts` calls `renameEditorTab` directly and duplicates the four callback arguments, the refusal notification, and the state broadcast from `src/tab/operations.ts` instead of delegating to `TabManager.renameTab`, bypassing the reserved-label check in `src/tab/rename.ts`. Severity: 5/10

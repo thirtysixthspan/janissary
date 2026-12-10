@@ -1,13 +1,14 @@
 import type { Managers } from '../managers.js';
 import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
-import { releasePluginRemoteResource } from './remote-capabilities.js';
+import type { PluginRemoteResources } from './remote-resources.js';
 
 export function remoteJoinCapabilities(input: {
   managers: Managers;
   declaration: TabPluginDeclaration;
+  remoteResources: PluginRemoteResources;
   isEnabled: () => boolean;
 }): Pick<TabPluginServerCapabilities, 'joinRemoteWorkspace' | 'releaseRemoteWorkspace'> {
-  const { managers, declaration, isEnabled } = input;
+  const { managers, declaration, remoteResources, isEnabled } = input;
   const ownTab = (instanceKey: string) =>
     isEnabled() ? managers.tab.pluginTabByInstanceKey(declaration.id, instanceKey) : undefined;
   return {
@@ -28,10 +29,10 @@ export function remoteJoinCapabilities(input: {
     releaseRemoteWorkspace: (instanceKey) => {
       const tab = ownTab(instanceKey);
       if (!tab || (!managers.remote.entryOf(tab.label) && !tab.remote)) return;
+      remoteResources.release(tab.label);
       managers.remote.release(tab.label);
       managers.remote.clearRemoteTarget(tab);
       delete tab.memorySqlSource;
-      releasePluginRemoteResource(tab.label);
     },
   };
 }

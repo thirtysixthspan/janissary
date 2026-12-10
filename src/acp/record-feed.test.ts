@@ -695,6 +695,7 @@ describe('core record feeds', () => {
       shell: noOpManager, schedule: noOpManager, pty: noOpManager, terminalRuntime: noOpManager,
       harness: noOpManager, shellTranscript: noOpManager, editorWatch: noOpManager,
       fileNavigator: noOpManager, browser: noOpManager, questions: noOpManager,
+      plugins: noOpManager,
       mcp: noOpManager,
       remote: { ...f.managers.remote, closeTab: () => {} },
       database: { ...f.managers.database, closeTab: () => {} },

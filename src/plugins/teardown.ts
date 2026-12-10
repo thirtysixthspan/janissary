@@ -2,6 +2,10 @@ import type { Managers } from '../managers.js';
 import { openNotificationsTab } from '../notifications/tab.js';
 import { isCenterActionTab } from '../tab/placement.js';
 import { releasePluginReceipts } from '../command-queue/receipts.js';
+import { errorFirstLine } from '../error-text.js';
+import { reportPluginFailure, type PluginFailureOrigin } from './failure.js';
+import { disposePluginRecord } from './host-dispose.js';
+import type { PluginRecord } from './status.js';
 
 // A disabled plugin owns no tabs. Closes every open tab belonging to one plugin and returns their
 // labels so the host can keep answering for them: a client whose tab has just been closed still has
@@ -23,4 +27,18 @@ export function closePluginTabs(managers: Managers, pluginId: string): string[] 
   for (const { index } of highestIndexFirst) managers.tab.closeTab(index);
   if (recoveryTab) managers.tab.setActiveTab(managers.tab.findIndex(recoveryTab.label));
   return owned.map((entry) => entry.label);
+}
+
+export function disablePluginRecord(
+  managers: Managers, record: PluginRecord, error: unknown, origin: PluginFailureOrigin,
+  disabledTabPlugins: Map<string, string>,
+): string {
+  const { id } = record.declaration;
+  if (record.state === 'disabled') return reportPluginFailure(managers, id, record.reason, origin);
+  record.state = 'disabled';
+  record.reason = errorFirstLine(error);
+  const message = reportPluginFailure(managers, id, error, origin);
+  for (const label of closePluginTabs(managers, id)) disabledTabPlugins.set(label, id);
+  disposePluginRecord(record);
+  return message;
 }
