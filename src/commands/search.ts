@@ -1,6 +1,6 @@
 import type { Command } from './types.js';
 import { flattenBuffer } from '../tab/formatting.js';
-import { compilePattern, findMatches } from '../search-matches.js';
+import { compilePattern, findMatches } from '../search/matches.js';
 import { appendCommandOutput } from '../command/append.js';
 
 export const SEARCH_USAGE = 'Usage: search transcript <pattern>';
