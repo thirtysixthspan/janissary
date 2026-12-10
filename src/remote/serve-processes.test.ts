@@ -1019,7 +1019,9 @@ describe('RemoteProcesses run-host leases', () => {
   it('admits and spawns a delegated OpenCode child with a model and effort, naming the effort as its variant', async () => {
     const model = 'opencode-go/glm-5.2';
     const clone = workspacePath('run-1');
+    const apiCalls: string[] = [];
     const openCodeApi: OpenCodeApiRunner = async (args) => {
+      apiCalls.push(args[0] ?? '');
       if (args[0] === 'session.list') {
         return { ok: true, data: { data: [{ id: 'ses-1', location: { directory: clone }, time: { created: Date.now() } }] } };
       }
@@ -1039,9 +1041,12 @@ describe('RemoteProcesses run-host leases', () => {
 
     expect(vi.mocked(spawnPty).mock.calls[1]?.[1]).toBe(buildHarnessCommand('opencode', model, 'high', { mcp: true, delegated: true }));
     expect(vi.mocked(spawnPty).mock.calls[1]?.[1]).toContain(`${model}#high`);
-    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    await vi.waitFor(() => expect(apiCalls).toContain('session.get'));
+    // The read-back is selection's last OpenCode call; what remains of it is promise continuations,
+    // which have all run once the event loop reaches its next check phase.
+    await new Promise<void>((resolve) => { setImmediate(resolve); });
     const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
-    expect(JSON.stringify(status)).not.toContain('failed');
+    expect(status.structuredContent).toMatchObject({ runId: 'run-1', status: 'running' });
     f.processes.killAll();
   });
 
