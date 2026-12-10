@@ -27,7 +27,8 @@ export type OpenCodeSelectionOutcome =
 // application must be accepted, and the session itself must report the requested model back.
 // Janissary's own launch record is not evidence that the provider took it. A requested effort is
 // applied as the model's variant but neither checked against the model's variant list nor read
-// back: like an interactive launch, OpenCode decides what a variant it does not offer means.
+// back: like an interactive launch, OpenCode decides what a variant it does not offer means. The
+// switch answers only success or failure, so a refused switch names every value it was given.
 export async function selectOpenCodeSession(
   session: OpenCodeSession,
   model: string,
@@ -38,7 +39,8 @@ export async function selectOpenCodeSession(
     return { refusal: invalidLaunch(`The installed OpenCode cannot enumerate variants for "${model}".`) };
   }
   if (!(await session.apply(model, effort))) {
-    return { refusal: invalidLaunch(`OpenCode refused model "${model}".`) };
+    const withEffort = effort === undefined ? '' : ` with effort "${effort}"`;
+    return { refusal: invalidLaunch(`OpenCode refused model "${model}"${withEffort}.`) };
   }
   const measured = await session.measured();
   if (measured === undefined || measured.model !== model) {

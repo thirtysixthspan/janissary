@@ -1932,7 +1932,7 @@ describe('OpenCode session selection', () => {
     service.dispose();
   });
 
-  it('settles the child as failed with the refused model when OpenCode refuses it', async () => {
+  it('settles the child as failed with the refused model and effort when OpenCode refuses them', async () => {
     const { service, closeTab } = openCodeLocalLaunch({
       variantsFor: async () => ['high'],
       apply: async () => false,
@@ -1940,10 +1940,21 @@ describe('OpenCode session selection', () => {
     });
     await flush();
     expect(service.get('run-opencode')).toMatchObject({
-      status: 'failed', reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro".',
+      status: 'failed', reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro" with effort "high".',
     });
     expect(closeTab).toHaveBeenCalledWith(0);
     service.dispose();
+  });
+
+  it('names only the model when OpenCode refuses a switch with no effort requested', async () => {
+    const session: OpenCodeSession = {
+      variantsFor: async () => ['high'],
+      apply: async () => false,
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
+    };
+    await expect(selectOpenCodeSession(session, 'opencode-go/deepseek-v4-pro', undefined)).resolves.toMatchObject({
+      refusal: { reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro".' },
+    });
   });
 
   it('refuses a model when the installed OpenCode cannot enumerate variants', async () => {
