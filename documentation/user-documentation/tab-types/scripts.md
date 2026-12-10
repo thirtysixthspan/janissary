@@ -81,7 +81,7 @@ Every message below goes to the [Notifications](/user-documentation/tab-types/no
 | `Could not clone runscript "<name>".` | The source was refused or the copy couldn't be created. |
 | `Could not create runscript "<name>".` | The new file couldn't be created. The name reads `untitled` when the failure comes before a name is picked. |
 | `Could not use the runscripts directory.` | `scripts` found `.janissary` or `.janissary/scripts` to be a symlink or not a folder. |
-| `edit: <name>.rs is <size> — too large to edit in-app (limit 2.0 MB).` | The file is over the editor's two-megabyte limit, so nothing opened. A duplicate of an oversized script is still created on disk, and the message names the copy, such as `deploy-2.rs`, not the original. |
+| `edit: <name>.rs is <size> — too large to edit in-app (limit 16 MB).` | The file is over the editor's 16 MB limit, so nothing opened. A duplicate of an oversized script is still created on disk, and the message names the copy, such as `deploy-2.rs`, not the original. |
 
 If `.janissary` or `.janissary/scripts` is a symlink or not a folder, the list shows the empty message and no feed line, because it can't read the folder at all. Fix or remove the symlink, then run `scripts` again.
 

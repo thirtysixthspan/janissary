@@ -84,13 +84,15 @@ edit notes.md:42                  the plain-text editor, cursor on line 42
 
 Images, PDFs, and SQLite files have their own edit actions. For any of those files, use the file navigator's **Open with** → **Edit as text** when you want the text editor. Other types, including Markdown, open as text with `edit`. A `:<line>` suffix applies to the plain-text editor; the image, PDF, and SQL tabs ignore it. `open` rejects the suffix, as [Errors](#errors) below describes. A missing `.sqlite`, `.sqlite3`, or `.db` file passed to `edit` reports `No database file at "<path>".`
 
-The editor holds the whole file in memory, so `edit` refuses anything over 2 MB and opens no tab at all:
+The editor holds the whole file in memory, so `edit` refuses anything over 16 MB and opens no tab at all:
 
 ```
-edit: data.json is 4.7M — too large to edit in-app (limit 2.0 MB).
+edit: data.json is 20 MB — too large to edit in-app (limit 16 MB).
 ```
 
 The line names the file, its actual size, and the limit, so you can tell which of the two it is. A file that big wants a real editor, or a viewer if you only meant to look at it.
+
+The editor accepts text only. A file whose bytes are not valid UTF-8, or that contains NUL bytes, is refused instead of opened as text. That check runs again each time the editor loads a file, so a file that has become invalid since its tab opened is refused too. It applies to every file the editor loads, including JSON and Markdown, and however you opened the editor, with `edit` or through Quick Open.
 
 Asking for a file you already have open in an editor tab doesn't open a second one: `edit` focuses the tab you already have, the same way the [image](/user-documentation/tab-types/image-viewer), [PDF](/user-documentation/tab-types/pdf-viewer), [video](/user-documentation/tab-types/video-player) and [markdown](/user-documentation/tab-types/markdown-preview) views do. With a `:<line>` suffix on a file that is already open, that tab's cursor moves to the line instead of a new tab opening.
 
