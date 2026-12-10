@@ -4,17 +4,6 @@
 
 
 
-* Delegate editor metadata-row file renames to the tab manager's rename operation instead of re-wiring editor rename callbacks by hand.
-
-Existing Debt: `renameEditorFile` in `src/editor/rename.ts` calls `renameEditorTab` directly and duplicates the four callback arguments, the refusal notification, and the state broadcast from `src/tab/operations.ts` instead of delegating to `TabManager.renameTab`, bypassing the reserved-label check in `src/tab/rename.ts`. Severity: 5/10
-
-Existing Risk: 4/10 - Renaming an editor file to `"system"` from the editor metadata row bypasses `isReservedTabLabel` in `renameTabOp` and renames the file on disk and sets the tab title to the reserved system-shell label, whereas the same rename from the tab strip is refused.
-
-Proposal Risk: 1/10 - Both rename RPCs execute the exact same `TabManager.renameTab` path; if a test constructs a partial `Managers` fixture without `renameTab`, `src/editor/rename.test.ts` and `src/editor/rename-remote.test.ts` already use a real `TabManager` instance and will catch any missing wiring.
-
-Proposal: In `src/editor/rename.ts`, look up the tab with `const tab = managers.tab.editorTabByUrl(url)`, find its index via `const index = tab ? managers.tab.findIndex(tab.label) : -1`, and if `index !== -1` call `managers.tab.renameTab(index, name)`, deleting the direct `renameEditorTab`, `retargetRemoteFile`, `notify`, and `messageBus.emit` calls from `src/editor/rename.ts`. In `src/tab/rename.ts`, ensure a refused reserved-label rename on an editor tab still returns `RESERVED_SYSTEM_LABEL_REFUSAL` so `renameTab` in `src/tab/operations.ts` posts the `file-operation` notification and emits `state:dirty` consistently. Keep `src/editor/rename.test.ts`, `src/editor/rename-remote.test.ts`, and `src/tab/rename-editor.test.ts` green, and add a case in `src/editor/rename.test.ts` asserting that renaming an editor file to `"system"` via `renameEditorFile` is refused without touching the file on disk.
-
-
 * Share the commit notification formatters and key the editor commit flash timer by tab label instead of a mutable file URL.
 
 Existing Debt: `src/editor/commit.ts` re-declares the four commit report strings already defined in `src/file-navigator/commit-report.ts` and drives its three-second status reset with an untracked `setTimeout` that re-queries the tab by its `/open/<id>` URL rather than by tab label or a tracked timer handle. Severity: 5/10

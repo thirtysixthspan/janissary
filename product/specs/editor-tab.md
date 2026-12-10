@@ -192,6 +192,8 @@ tab too, since its first save would otherwise write over the existing file. A ca
 the file's own name is not a clash. Either refusal is posted as a file-operation notification, and
 the tab label, the file name, the path, and the file on disk all stay as they were.
 
+The exact name `system` is reserved for the managed system tab. The tab strip and the editor metadata filename both refuse it, ignoring case and surrounding whitespace. The file-operation notification reads `Cannot use "system": that name is reserved for the system tab.` and the editor stays on its original file.
+
 The containment check for a rename uses a local boundary, never the authorization root an editor
 carries for saving on a remote host. An editor opened through an MCP file tool carries its own local
 boundary that already exists: a local file uses the harness root or launch directory, and a remote
