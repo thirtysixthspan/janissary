@@ -7,17 +7,6 @@
 
 
 
-* Bring the complex-feature orchestrator's own dependencies up to the pull request branch's before it runs the local check gate, now that subplans install their dependencies in their own clones.
-
-Existing Issue: The orchestrator installs dependencies once, from `master`, in Step 0 and afterwards only fast-forwards its checkout as children push, so when a subplan changes `package.json` or `package-lock.json` the Step 10 `pr-check-gate` runs the branch's code against `master`'s `node_modules`, where the builder subagents that used to share its tree would already have installed the change. Severity: 5/10
-
-Existing Risk: 5/10 - A feature that adds or upgrades a package fails the orchestrator's local gate with missing or mismatched modules, the orchestrator then launches `fix-build.md` children that find nothing wrong in their correctly installed clones, and after three recovery sequences the feature is reported blocked.
-
-Proposal Risk: 2/10 - The orchestrator reinstalls only when the branch's manifest or lockfile differs from what it installed, through the same audited preparation it already runs, so the remaining hazard is an install that rewrites the lockfile, which its clean-tree check catches.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "reinstall the orchestrator's dependencies before its local check gate when the branch changed them". In `ai/tasks/feature/build-a-complex-feature.md` Step 0 item 5, record the commit SHA the workspace was prepared at. In Step 10 "Repair conflicts and failing checks" item 3, before running `$janissary/scripts/run.mjs pr-check-gate --quiet`, run `git diff --quiet <prepared SHA> HEAD -- package.json package-lock.json`; when it reports a difference, rerun Steps 2 and 3 of `ai/tasks/workspace/prepare-workspace.md` on the checked-out PR branch, its lockfile audit included, then confirm the tree is still clean, restoring `package-lock.json` and stopping as blocked if the install rewrote it. Record the PR head as the new prepared SHA so a later recovery pass compares against it. Leave `ai/tasks/feature/build-a-feature.md` alone, since a standalone builder installs in its own workspace as it implements. This is an `ai/` file with no automated tests; verify by reading Step 0 item 5 and Step 10 item 3 together and confirming a branch that changes the lockfile is reinstalled before the gate and one that does not is left alone.
-
-
 * Correct the pull request description's statement that workspace preparation is the only Janissary task the orchestrator still runs itself, when the feature-map seeder now runs inline too.
 
 Existing Issue: The description's "What" section says each step that runs another Janissary task is a harness launch and names only `prepare-workspace.md` as the task the orchestrator still runs itself, while the branch's playbook and guideline also keep `create-a-feature-map.md` inline, under a general exception for tasks that act on the caller's own workspace that the description's list of guideline rules never mentions. Severity: 3/10
