@@ -92,7 +92,8 @@ tab keeps its place in the overall tab order; the destination label under the po
 its position. Global navigation still crosses both panes: `Shift+←` / `Shift+→`, `next`, and `Ctrl+G`
 move through every central action tab. Sidebars remain outside the split and keep their widths
 whether the center is split or collapsed to one pane, and the lower reporting area stays full
-width.
+width. The sidebar drag limit of 180px to half the window width is independent of the divider's
+15–85% limit, so resizing the panes never changes how far you can drag a sidebar.
 
 ## The tab metadata row
 

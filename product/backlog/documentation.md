@@ -4,8 +4,6 @@
 
 ## development
 
-* sidebars (3/10) — Of 40 user-visible facts, 39 are correct, one is missing and none are wrong. The missing fact is that sidebars stay outside both center panes, keep their widths when the center splits or collapses, and do not share the center divider's 15–85% clamp, so the 180px-to-half-viewport sidebar drag clamp and the center clamp are independent. Add one sentence near the resize and split discussion in `documentation/user-documentation/getting-started/tabs.md`; no new page, `help/layout.md` change or `help/commands.md` row is needed. Ground truth: `product/specs/sidebars.md`, `web/src/Sidebar.tsx`, `web/src/CenterActionArea.tsx`, `src/commands/layout.ts`.
-
 * tab-plugins (3/10) — Of 51 user-visible facts, 46 are correct, five are missing and none are wrong. The missing facts are edge-case limits: the 1000 ms server activation deadline, the 5000 ms per-opener/command/intent handler deadline with reason `handler timed out after 5000 ms`, the five-second client chunk load-and-mount timeout that disables the plugin tab, the cap of 256 outstanding queue receipts per tab, and the refusal `Cannot start a terminal with zsh hooks: the nonce is not 32 lowercase hex characters.`. Add a short limits-and-timeouts paragraph to `documentation/user-documentation/command-bar/plugins.md` and a matching note in `help/plugins.md`; no new page or `help/commands.md` row is needed. Ground truth: `product/specs/tab-plugins.md`, `src/plugins/host.ts`, `src/plugins/guard.ts`, `src/tab/plugin-terminals.ts`.
 
 * task-picker (3/10) — Of 70 user-visible facts, 66 are correct, four are missing and none are wrong. The missing facts are that the PR-issue repair never edits the PR title, that `fix-build` has completion statuses `Status: complete; PR open` and `Status: complete; merged to master` beyond the documented `complete; no failure on master`, and that `fix-build` completes only after focused failures, the production build and the full local hard gate pass, then GitHub checks on the published head or its current merge commit. Add these to the existing fix-build and work-pull-request-issue paragraphs of `documentation/user-documentation/command-bar/tasks.md`, with the verbatim status strings and title rule; no new page or help change is needed. Ground truth: `product/specs/task-picker.md`, `ai/tasks/workspace/fix-build.md`, `ai/tasks/feature/work-pull-request-issue.md`.
@@ -17,6 +15,8 @@
 ## declined
 
 ## resolved
+
+* sidebars — documented in documentation/user-documentation/getting-started/tabs.md (removed 2026-12-10)
 
 * scheduling — documented in documentation/user-documentation/automation/scheduling.md, documentation/user-documentation/command-bar/commands.md, help/schedule.md, help/scripts.md (removed 2026-12-10)
 
