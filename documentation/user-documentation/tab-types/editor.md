@@ -12,6 +12,8 @@ Your `edit` command shows up in the transcript of the tab you typed it in, with 
 
 For a bare valid runscript name, `edit deploy` opens the existing project script at `.janissary/scripts/deploy.rs` when no exact file named `deploy` exists in your working directory. A missing runscript prints `No runscript named "deploy".` and doesn't create a file. If the script exists but can't be read, you get `Could not read runscript "deploy".` Explicit paths and names with extensions keep the usual behavior.
 
+An existing file must be text and at most 16 MiB. Anything larger is refused with `edit: <file> is <size> — too large to edit in-app (limit 16 MB).` A file that isn't valid UTF-8 or that contains NUL bytes is refused as well. The check runs again each time the editor loads a file, so a file that has become invalid since its tab opened is refused then too.
+
 The tab shows the file's name, size, and location in a header, with the editable buffer below.
 Typing, arrow keys, `Home`/`End`, `PageUp`/`PageDown`, mouse clicks and selection, and paste all
 work as you'd expect. The reveal, save, commit, connection, sync, and Split controls that are available stay grouped at the right edge of the header. The save button is enabled when you have unsaved changes and dimmed when the buffer is clean.
@@ -161,6 +163,8 @@ Search buffer
 ```
 
 Type a fragment of the line you're after — the characters must appear together in the same order, and case doesn't matter, so `synt` finds `### Syntax highlighting`. There is no regex, case-sensitivity switch, or whole-word option. Up to ten matching lines are listed with their line numbers, and the matched text is highlighted. A line too long for the overlay is cut short with an ellipsis rather than wrapped — its number and the jump still identify it — and two identical lines show up as two rows with their own numbers, in the order they appear in the file.
+
+Press `Cmd+F` again while the input has focus to select the whole query, so typing replaces it.
 
 The highlight follows the matching text in the original line even when lowercasing changes a character's length.
 

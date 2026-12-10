@@ -4,8 +4,6 @@
 
 ## development
 
-* editor-tab (3/10) — Of 69 user-visible facts, 66 are correct, three are missing and none are wrong. The missing facts are that pressing `Cmd+F` again inside the `Search buffer` input selects the whole query so typing replaces it, that the editor refuses files above 16 MiB with `edit: <file> is <size> — too large to edit in-app (limit 16 MB).`, and that an existing target must decode as strict UTF-8 with no NUL bytes or binary content is refused. Add the find-reselect note to the Find a line section and the 16 MiB ceiling plus UTF-8/NUL refusal to the opening or saving section of `documentation/user-documentation/tab-types/editor.md`, and optionally mirror them in `help/edit.md`; no new page or `help/commands.md` row is needed. Ground truth: `product/specs/editor-tab.md`, `web/src/shared/line-find/LineFind.tsx`, `src/openers/editor.ts`, `src/mcp/file-target.ts`. The wrong 2 MB limit quoted in other pages is tracked under the `open` gap.
-
 * models-tab (3/10) — Of 48 user-visible facts, 47 are correct, one is missing and none are wrong. The missing fact is the resizable table columns: the Model, Name and Harness headings have a resize handle on the right edge, hovering shows a horizontal resize cursor and accent line, dragging changes the heading and every row's cell width together while the line thickens, the heading name sets a minimum width, widening scrolls the table sideways, and widths last only while the tab is open and are not saved. Neither `documentation/user-documentation/tab-types/models.md` nor `help/models.md` mentions any of this. Add a short resizable-columns paragraph to the existing user page and a matching sentence to `help/models.md`; the `help/commands.md` rows for `models`, `models left` and `models right` need no change. Ground truth: `product/specs/models-tab.md`, `web/src/plugins/models/ModelsTab.tsx`, `web/src/plugins/models/ColumnResizeHandle.tsx`, `web/src/plugins/models/column-template.ts`, `web/src/plugins/models/models.css`.
 
 * monitoring (3/10) — Of 48 user-visible facts, 47 are correct, one is missing and none are wrong. The missing fact is the negative guarantee that native zsh input is not modified while inline suggestions and monitor-question replies render into the shell's visible output. Add a short note to the What a monitor sees section of `documentation/user-documentation/automation/monitoring.md`; no new page, `help/monitor.md` change or `help/commands.md` row is needed. Ground truth: `product/specs/monitoring.md`, `src/monitor/manager.ts`, `src/monitor/reply-format.ts`, `web/src/ReportingSection.tsx`.
@@ -29,6 +27,8 @@
 ## declined
 
 ## resolved
+
+* editor-tab — documented in documentation/user-documentation/tab-types/editor.md (removed 2026-12-10)
 
 * agent-questions — documented in documentation/user-documentation/advanced-agents/mcp-server.md, help/mcp.md, help/question.md (removed 2026-12-10)
 
