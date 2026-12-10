@@ -4,6 +4,8 @@
 
 ## development
 
+* build a custom linter for ai/ markdown files.
+
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
 * show tabs spawned by a harness in a new nested drop down menu
