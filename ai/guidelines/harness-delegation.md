@@ -10,11 +10,11 @@ A playbook step that runs another Janissary task runs as a harness child, launch
 
 ## Stop when the tool is unavailable
 
-Check the tool before anything else, including workspace preparation. When no `janissary` MCP server is connected, or the server has no `harness` tool, report `Status: blocked — the Janissary harness tool is unavailable (no janissary MCP server, or no harness tool on it)` and stop, changing nothing. There is no native-subagent fallback for a Janissary task.
+Check the tool and your own harness before anything else, including workspace preparation. When no `janissary` MCP server is connected, or the server has no `harness` tool, report `Status: blocked — the Janissary harness tool is unavailable (no janissary MCP server, or no harness tool on it)` and stop, changing nothing. There is no native-subagent fallback for a Janissary task. Then read `JANISSARY_HARNESS` with `printenv`. If it is unset, you can't tell which harness you are, so report `Status: blocked — JANISSARY_HARNESS is unset, so the caller's harness is unknown` and stop, changing nothing.
 
 ## Run the caller's own harness, model, and effort
 
-A child runs the same harness, model, and effort as its caller. Read your own `JANISSARY_HARNESS`, `JANISSARY_MODEL`, and `JANISSARY_EFFORT` with `printenv`. Pass them on every launch as `harness`, `model`, and `effort`. Omit `model` or `effort` when its variable is unset, so the child gets the same harness default you got. Never name a different harness, model, or effort. If `JANISSARY_HARNESS` is unset, you can't tell which harness you are, so report `Status: blocked — JANISSARY_HARNESS is unset, so the caller's harness is unknown` and stop.
+A child runs the same harness, model, and effort as its caller. Read your own `JANISSARY_HARNESS`, `JANISSARY_MODEL`, and `JANISSARY_EFFORT` with `printenv`. Pass them on every launch as `harness`, `model`, and `effort`. Omit `model` or `effort` when its variable is unset, so the child gets the same harness default you got. Never name a different harness, model, or effort. An unset `JANISSARY_HARNESS` has already stopped you at [Stop when the tool is unavailable](#stop-when-the-tool-is-unavailable).
 
 ## Publish before the launch
 

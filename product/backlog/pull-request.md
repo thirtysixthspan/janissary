@@ -7,17 +7,6 @@
 
 
 
-* Check that `JANISSARY_HARNESS` is set in the same up-front gate as the harness tool, so a caller that can't name its own harness stops before it prepares, seeds, pushes a branch, or opens a pull request.
-
-Existing Issue: The guideline's stop for an unset `JANISSARY_HARNESS` sits in its launch rules, so build-a-complex-feature.md reaches it only at its first launch, after Step 0 has prepared the workspace, run the feature-map seeder, and pushed an empty feature branch, and build-a-feature.md reaches it only in Step 8, after implementing and opening the pull request, although both playbooks already run an up-front gate for the harness tool. Severity: 4/10
-
-Existing Risk: 3/10 - A harness on a far host running an older Janissary, or a session started outside a harness tab, does a whole setup or implementation pass and then stops, leaving a stray pushed feature branch or an open, unreviewed pull request for a human to clean up.
-
-Proposal Risk: 1/10 - The check moves earlier without changing what it checks, so the only remaining failure is a caller whose variable is set but wrong, which nothing here can detect.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "check JANISSARY_HARNESS in the up-front harness gate". In ai/guidelines/harness-delegation.md, move the `JANISSARY_HARNESS` unset stop from "Run the caller's own harness, model, and effort" into "Stop when the tool is unavailable", so the guideline's before-anything-else check covers both conditions, and keep the exact status text `Status: blocked — JANISSARY_HARNESS is unset, so the caller's harness is unknown`. Leave a one-line back-reference in the original section. Keep the section heading, or update the `#stop-when-the-tool-is-unavailable` anchor links in both playbooks if it changes. In ai/tasks/feature/build-a-complex-feature.md, update the "Delegate each work step to a harness child" paragraph and the sentence before Step 0 item 1 so the gate checks both the tool and the variable. In ai/tasks/feature/build-a-feature.md Step 0, do the same for its pre-preparation check and keep its "unless a calling task's handoff skips both steps" exception. These ai/ files get no automated tests, so verify by reading all three and confirming each blocked status is reached before any prepare-workspace.md run, seeding, branch push, or pull request step.
-
-
 * Correct the pull request description's claim that an older far host only lacks the model and effort variables, when it sets none of the three and so blocks every delegation from a harness running there.
 
 Existing Issue: The description says an older far host "just doesn't set the model or effort variables until it's updated", but the far host builds `JANISSARY_HARNESS` in its own `harnessSpawnEnv` too, so an un-updated far host sets none of the three and the new guideline stops every playbook delegation from a harness there as blocked, and product/specs/harness.md "Harness identity variables" says remote harness tabs get the variables without naming this version limit. Severity: 4/10

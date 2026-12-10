@@ -30,7 +30,7 @@ Read any file in the repo. Edit source, tests, CSS, and spec files as the plan d
 
 ## Step 0 — Prepare the workspace
 
-Steps 8 and 9 launch harness children, so first confirm the `harness` tool is available, unless a calling task's handoff skips both steps. If it isn't, stop as [Harness delegation](../../guidelines/harness-delegation.md#stop-when-the-tool-is-unavailable) directs, changing nothing. Then execute `ai/tasks/workspace/prepare-workspace.md` in full before doing anything else. A harness child runs the setup its launch context gives in place of this step.
+Steps 8 and 9 launch harness children, so first confirm the `harness` tool is available and `JANISSARY_HARNESS` is set, unless a calling task's handoff skips both steps. If either check fails, stop as [Harness delegation](../../guidelines/harness-delegation.md#stop-when-the-tool-is-unavailable) directs, changing nothing. Then execute `ai/tasks/workspace/prepare-workspace.md` in full before doing anything else. A harness child runs the setup its launch context gives in place of this step.
 
 ---
 
