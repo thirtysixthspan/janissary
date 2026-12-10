@@ -4,13 +4,13 @@
 
 ## development
 
-* testing (3/10) — Of 78 user-visible facts, 77 are correct, one is missing and none are wrong. The missing fact is the alternative base-ref spelling `--base=<ref>`: `scripts/base-ref.mjs` accepts both `--base <ref>` and `--base=<ref>`, but `documentation/user-documentation/command-bar/checking-your-changes.md` documents only the space form and no help page mentions the equals form. Add `--base=<ref>` alongside `--base <ref>` in the base-ref section of that existing page; `documentation/user-documentation/command-bar/tasks.md` already covers the quiet flags and needs no change, and no new page or help/command-table row is needed. Ground truth: `product/specs/testing.md`, `scripts/base-ref.mjs`, `scripts/check-diff.mjs`.
-
 ## deferred
 
 ## declined
 
 ## resolved
+
+* testing — documented in documentation/user-documentation/command-bar/checking-your-changes.md (removed 2026-12-10)
 
 * task-picker — documented in documentation/user-documentation/command-bar/tasks.md (removed 2026-12-10)
 

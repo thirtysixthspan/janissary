@@ -63,10 +63,11 @@ The run stops at the first failure. That failure's block prints before the summa
 
 ## Include committed changes
 
-`--base <ref>` adds the files your branch committed since that ref to the uncommitted and untracked ones:
+`--base <ref>` (or `--base=<ref>`) adds the files your branch committed since that ref to the uncommitted and untracked ones. Use either spelling with the same ref:
 
 ```bash
 $janissary/scripts/run.mjs check-diff --base origin/master
+$janissary/scripts/run.mjs check-diff --base=origin/master
 ```
 
 Files the branch deleted are left out. The lint check then shows as `$janissary/scripts/run.mjs lint-files --base <ref>`, and the test checks run the tests related to the whole set, shown as `npm run test:server -- --changed <ref>` and `npm run test:client -- --changed <ref>`.
