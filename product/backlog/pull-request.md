@@ -7,17 +7,6 @@
 
 
 
-* Resolve the complex-feature playbook's contradiction over whether the feature-map seeder runs as a harness child, which its new blanket delegation rule requires and its Step 0 still runs inline.
-
-Existing Issue: build-a-complex-feature.md now says every step that runs another Janissary task runs as a harness child, and the guideline says running any `ai/tasks/` playbook is a harness launch, but Step 0 item 6 still says to "run" ai/tasks/feature/create-a-feature-map.md once, handing it the orchestrator's verified workspace preparation results, with no branch, head SHA, or launch named, and the plan's requirement 10 list of moved delegations leaves it out. Severity: 3/10
-
-Existing Risk: 3/10 - An orchestrator that follows the blanket rule launches the seeder in a fresh child clone, where the handed-off preparation results describe a different checkout, so the seeder can record environment facts about the wrong workspace into the shared feature map that every later delegate trusts.
-
-Proposal Risk: 1/10 - One explicit sentence settles how the step runs, and the remaining hazard is a later edit that changes it without updating that sentence.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "state how Step 0 runs the feature-map seeder". The plan's requirement 10 names the delegations that move to harness launches and doesn't include create-a-feature-map.md, so keep the seeder in the orchestrator's own workspace. In ai/tasks/feature/build-a-complex-feature.md Step 0 item 6, say the orchestrator executes the seeder itself in its own prepared workspace, as item 5 does with prepare-workspace.md, because the seeder's environment facts describe the orchestrator's checkout. In the "Delegate each work step to a harness child" paragraph, name both inline exceptions, workspace preparation and the feature-map seeder, so "every step below" no longer reads as covering them. In ai/guidelines/harness-delegation.md "Choose the delegate", add the general exception that a task whose purpose is the caller's own workspace or session runs inline, since prepare-workspace.md already contradicts the "always runs as a harness child" rule. These ai/ files get no automated tests, so verify by reading that paragraph, Step 0, and the guideline together.
-
-
 * Document the new harness identity variables on the harness command's help page, beside the other environment variables it already lists.
 
 Existing Issue: help/harness.md tells users which environment variables a harness launch gets, `CLAUDE_CODE_MCP_AUTO_BACKGROUND_MS`, `CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT`, and `JANISSARY_MEMORY`, and how `--model` and `--effort` behave, but says nothing about `JANISSARY_HARNESS`, `JANISSARY_MODEL`, and `JANISSARY_EFFORT`, which every harness tab now gets with or without MCP. Severity: 3/10

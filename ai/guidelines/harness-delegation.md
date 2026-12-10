@@ -4,7 +4,7 @@ A playbook step that runs another Janissary task runs as a harness child, launch
 
 ## Choose the delegate
 
-- **A Janissary task always runs as a harness child.** Running any `ai/tasks/` playbook is a harness launch, never a native subagent.
+- **A Janissary task runs as a harness child, unless its purpose is the caller's own workspace or session.** Running any `ai/tasks/` playbook is a harness launch, never a native subagent. The one exception is a task that acts on the caller's own checkout, such as `prepare-workspace.md` preparing it or `create-a-feature-map.md` recording facts about it. The caller executes that task itself, in its own workspace, because a child would act on its own fresh clone instead.
 - **Other work may use a native subagent when it needs no workspace of its own.** Research, plan reading, a read-only lookup, or anything else that only returns a summary can stay a native subagent, which is cheaper.
 - **Other work uses a harness child when isolation helps.** Launch one when the work edits files, needs a clean tree, needs its own app instance or test run, or runs beside other edits.
 
