@@ -18,6 +18,8 @@ Models are grouped by provider under a friendly heading and follow catalog order
 
 The table shows the model id, its display name, the harness that uses it, and its actions. Missing names fall back to the model id. In a docked catalog, each row stacks its id and actions above its name and harness. If no models are visible, the catalog reads `No models` without column headings.
 
+Drag the right edge of the **Model**, **Name**, or **Harness** heading to widen its column. Hovering over the edge shows a horizontal resize cursor and an accent line; the line thickens while you drag, and the heading and every row's cell change width together. The heading name sets the minimum width, widened columns scroll the table sideways, and your widths last only while the tab stays open. Refresh and Delete keep them, but Janissary does not save them.
+
 ## Refresh provider lists
 
 Press **Refresh** in the metadata row, beside the split and dock-cycle controls, to fetch the latest models from the providers configured on your machine. The button is disabled and its icon spins while the refresh runs. When it finishes, the catalog updates and a line appears in the [notifications](/user-documentation/tab-types/notifications) feed, even when it is closed. The line is attributed to the open Models tab, or to `models` when the tab is closed.
