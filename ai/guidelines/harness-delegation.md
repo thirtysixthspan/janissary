@@ -1,6 +1,6 @@
 # Harness delegation
 
-A playbook step that runs another Janissary task runs as a harness child, launched with the `harness` tool on the `janissary` MCP server. The child gets its own fresh clone of `origin`, so the step can't touch the caller's working tree, and the caller reads the result from the run's terminal event instead of polling. These rules cover choosing a delegate, launching it, handing work across, waiting, and recovering. A playbook that adopts them names which steps delegate and what each child's task and context carry, and doesn't restate them.
+A playbook step that runs another Janissary task runs as a harness child, launched with the `harness` tool on the `janissary` MCP server. The child gets its own fresh clone of `origin`, so the step can't touch the caller's working tree, and the caller reads the result from the run's terminal event instead of polling. These rules cover choosing a delegate, launching it, handing work across, waiting, resynchronizing the caller's checkout, and recovering. A playbook that adopts them names which steps delegate and what each child's task and context carry, and doesn't restate them.
 
 ## Choose the delegate
 
@@ -48,7 +48,7 @@ Unless the child gets the no-install setup below, its `context` tells it to do t
 
 ## Hand the work back
 
-The child's `context` tells it to commit and push to the named branch any work product its `complete` answer doesn't carry, before it calls `complete`. It never pushes to another branch, amends a pushed commit, or force-pushes. A child workspace is released when the run completes, so anything left unpushed is lost.
+The child's `context` tells it to commit and push to the named branch any work product its `complete` answer doesn't carry, before it calls `complete`. It never pushes to another branch, amends a pushed commit, or force-pushes, except through a rewrite its own task sanctions. Today that is `resolve-conflicts.md`'s rebase onto `master`, pushed through `$janissary/scripts/run.mjs pr-rebase` with `--force-with-lease`, which `update-pull-request.md` Step 2 also reaches through its conflict subagent. A child that rewrote the branch reports the rewritten head as its `Head SHA`, and its caller resynchronizes as [Resynchronize your checkout](#resynchronize-your-checkout) directs. A child workspace is released when the run completes, so anything left unpushed is lost.
 
 The child hands its result in with the `harness` tool's `complete` action and the run ID from its run note. The answer starts with these four lines, followed by the report its own task requires:
 
@@ -76,6 +76,17 @@ The terminal event's run status decides success, never the answer's wording. A d
 - A head SHA the answer reports isn't on the remote branch. Check with `git fetch origin <branch>` and `git merge-base --is-ancestor <SHA> origin/<branch>`. A playbook step can require that SHA to be the branch head itself.
 
 A completed run whose envelope reads `Status: blocked — <reason>` succeeded as a delegation and reports a blocker. Handle it the way the playbook handles that step's blocker.
+
+## Resynchronize your checkout
+
+After a child that pushed, and before you read the branch or launch the next step, bring your checkout to the branch's remote head:
+
+1. Run `git pull --ff-only origin <branch>`. When it succeeds, you're done.
+2. When it fails, run `git fetch origin <branch>` and `git merge-base --is-ancestor HEAD origin/<branch>`. A nonzero exit means the child rewrote the branch. Any other failure isn't a rewrite, and a reset doesn't fix it.
+3. Accept a rewrite only from a child whose task sanctions one, as [Hand the work back](#hand-the-work-back) lists. Then confirm `git status --porcelain` prints nothing and `git rev-parse HEAD` equals the head SHA you launched that child from. You pushed everything before the launch, so an equal `HEAD` holds no commit the remote lacks. Comparing with `origin/<branch>` proves nothing here, because the fetch already moved it to the rewritten head.
+4. Run `git reset --hard origin/<branch>`, then confirm `git rev-parse HEAD` equals the child's reported `Head SHA`.
+
+When the pull fails for a reason other than a rewrite, the rewrite came from a child whose task doesn't sanction one, or either check in item 3 fails, don't reset. Report `Status: blocked — checkout cannot be resynchronized with <branch>: <reason>` and stop, leaving the checkout as it is. Report the same blocker when the confirmation in item 4 fails.
 
 ## Recover from a failed delegation
 
