@@ -7,17 +7,6 @@
 
 
 
-* Correct the pull request description's claim that an older far host only lacks the model and effort variables, when it sets none of the three and so blocks every delegation from a harness running there.
-
-Existing Issue: The description says an older far host "just doesn't set the model or effort variables until it's updated", but the far host builds `JANISSARY_HARNESS` in its own `harnessSpawnEnv` too, so an un-updated far host sets none of the three and the new guideline stops every playbook delegation from a harness there as blocked, and product/specs/harness.md "Harness identity variables" says remote harness tabs get the variables without naming this version limit. Severity: 4/10
-
-Existing Risk: 4/10 - A user running a feature playbook in a harness on a not-yet-updated remote host expects delegation to work with default model settings, as the description implies, and instead gets a blocked run with no documented explanation.
-
-Proposal Risk: 1/10 - The description and spec then state the real upgrade requirement, while the behavior stays as it is, a deliberate ceiling that still needs the host to be updated.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "correct the description's older-far-host limitation". In the pull request body's third paragraph, rewrite the sentence that begins "An older far host ignores the new fields" to say an older far host ignores the new spawn-frame fields and, because it builds the harness environment itself, sets none of `JANISSARY_HARNESS`, `JANISSARY_MODEL`, or `JANISSARY_EFFORT`, so the delegation guideline stops as blocked in a harness on that host until its Janissary is updated. In product/specs/harness.md, section "Harness identity variables", add one sentence stating the same limit. Don't change code: `farHarnessEnv` in src/remote/serve-harness-env.ts calls the far host's own `harnessSpawnEnv` in src/harness/scratch-dir.ts, which is where the version dependence comes from, and src/remote/pty-session.ts deliberately adds no version gate. Verify by reading those two functions against the new sentences.
-
-
 * Resolve the complex-feature playbook's contradiction over whether the feature-map seeder runs as a harness child, which its new blanket delegation rule requires and its Step 0 still runs inline.
 
 Existing Issue: build-a-complex-feature.md now says every step that runs another Janissary task runs as a harness child, and the guideline says running any `ai/tasks/` playbook is a harness launch, but Step 0 item 6 still says to "run" ai/tasks/feature/create-a-feature-map.md once, handing it the orchestrator's verified workspace preparation results, with no branch, head SHA, or launch named, and the plan's requirement 10 list of moved delegations leaves it out. Severity: 3/10
