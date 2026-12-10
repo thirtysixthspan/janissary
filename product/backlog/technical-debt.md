@@ -4,17 +4,6 @@
 
 
 
-* Route web search and web fetch commands through the shared workspace command runner so local subagents can execute their granted web tools alongside remote sessions.
-
-Existing Debt: The ACP tool table classifies `web search` and `web fetch` as workspace-routed tools, yet the shared workspace command runner handles only `file` subcommands and leaves web dispatch to separate private branches in the core prompt runner and the remote ACP loop, omitting the local subagent host entirely. Severity: 6/10
-
-Existing Risk: 6/10 - A local subagent whose role grants `web search` or `web fetch` emits a valid command block that is routed to the workspace runner, falls through to the `file read` parser, and fails with `file read` usage text instead of performing the search or fetch.
-
-Proposal Risk: 2/10 - All workspace-routed commands share one dispatcher across local subagents and remote ACP loops, though local and remote callers still supply different project-token and disabled-provider notification dependencies that must be passed through the options bag.
-
-Proposal: In `src/acp/workspace-runner.ts`, extend `runWorkspaceCommandIn` with an optional options parameter carrying `tokens?: ProjectTokens`, `fetch?: typeof fetch`, and `reportDisabled?: (name: string, reason: string) => void`, and add an `isWebCommandLine(normalized)` branch before the `file` branches that dispatches `webSubcommand(normalized)` to `parseWebFetch` plus `webFetch` (from `src/web/fetch/command.ts` and `src/web/fetch/fetch.ts`) or `parseWebSearch` plus `webSearch` (from `src/web/search/command.ts` and `src/web/search/search.ts`), falling back to `WEB_USAGE` from `src/web/command-line.js` and defaulting `tokens` to `getProjectTokens()` from `src/project/tokens.js` and `fetch` to `globalThis.fetch`. In `src/remote/serve-acp-loop.ts`, delete the private `webWorkspaceCommand` helper and the `isWebCommandLine` pre-check in `startRemoteLoop`'s `host.runWorkspace`, delegating all workspace commands directly to `runWorkspaceCommandIn(workspaceDir, normalized, controller.signal, { tokens })`. In `src/subagent/attempt-host.ts`, pass `{ reportDisabled: reportProviderDisabled(managers, run.caller.label) }` (imported from `src/web/disabled-notice.js`) as the fourth argument to `runWorkspaceCommandIn` inside `createSubagentAttemptHost`. Add unit cases in `src/acp/workspace-runner.test.ts` and `src/subagent/attempt-host.test.ts` verifying that `web search` and `web fetch` route to the web runners with the abort signal rather than falling through to `FILE_READ_USAGE`, while keeping `src/remote/serve-acp-loop.test.ts` green.
-
-
 * Unify remote file-navigator opening, readiness re-rooting, and port plumbing across the folder-button and command-line open paths.
 
 Existing Debt: Opening a file navigator through the metadata-row folder button and opening one through the `files` command duplicate the remote channel attachment, state registration, and `ready.then` re-rooting sequence, while the command path bypasses `OpenPort` and takes nine positional arguments including four callbacks of matching types. Severity: 6/10

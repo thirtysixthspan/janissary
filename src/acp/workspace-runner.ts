@@ -14,11 +14,46 @@ import { isFileExistsCommandLine, parseFileExists } from '../file-exists/command
 import { fileExists } from '../file-exists/exists-core.js';
 import { isFileHeadTailCommandLine, parseFileHeadTail } from '../file-head-tail/command.js';
 import { headTail } from '../file-head-tail/head-tail-core.js';
+import { getProjectTokens, type ProjectTokens } from '../project/tokens.js';
+import { isWebCommandLine, webSubcommand, WEB_USAGE } from '../web/command-line.js';
+import { parseWebFetch } from '../web/fetch/command.js';
+import { webFetch } from '../web/fetch/fetch.js';
+import { parseWebSearch } from '../web/search/command.js';
+import { webSearch } from '../web/search/search.js';
+
+type WorkspaceCommandOptions = {
+  tokens?: ProjectTokens;
+  fetch?: typeof fetch;
+  reportDisabled?: (name: string, reason: string) => void;
+};
+
+function runWorkspaceWebCommand(
+  line: string, signal: AbortSignal | undefined, options: WorkspaceCommandOptions,
+): string | Promise<string> {
+  const { reportDisabled } = options;
+  const deps = {
+    tokens: options.tokens ?? getProjectTokens(),
+    fetch: options.fetch ?? globalThis.fetch,
+    signal,
+    ...(reportDisabled !== undefined && { reportDisabled }),
+  };
+  const subcommand = webSubcommand(line);
+  if (subcommand === 'fetch') {
+    const parsed = parseWebFetch(line);
+    return 'error' in parsed ? parsed.error : webFetch(parsed, deps);
+  }
+  if (subcommand === 'search') {
+    const parsed = parseWebSearch(line);
+    return 'error' in parsed ? parsed.error : webSearch(parsed, deps);
+  }
+  return WEB_USAGE;
+}
 
 export function runWorkspaceCommandIn(
-  dir: string, command: string, signal?: AbortSignal,
+  dir: string, command: string, signal?: AbortSignal, options: WorkspaceCommandOptions = {},
 ): string | Promise<string> {
   const normalized = command.trim().replace(/^\//, '');
+  if (isWebCommandLine(normalized)) return runWorkspaceWebCommand(normalized, signal, options);
   if (isFileMutationCommandLine(normalized)) {
     return runFileMutation(new LocalFileSystemPort(), dir, normalized);
   }

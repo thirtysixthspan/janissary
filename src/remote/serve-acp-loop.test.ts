@@ -230,7 +230,9 @@ describe('startRemoteLoop workspace steps', () => {
 
     const { handle } = start([[block('file read a.md')], ['Done.']], coreSnapshot('tell', ['file read']));
 
-    expect(mocks.runWorkspaceCommandIn).toHaveBeenCalledWith(workspace, 'file read a.md', expect.any(AbortSignal));
+    expect(mocks.runWorkspaceCommandIn).toHaveBeenCalledWith(
+      workspace, 'file read a.md', expect.any(AbortSignal), { tokens: {} },
+    );
     const signal = mocks.runWorkspaceCommandIn.mock.calls[0]?.[2] as AbortSignal;
     expect(signal.aborted).toBe(false);
     handle.abort();
