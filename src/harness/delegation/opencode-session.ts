@@ -42,7 +42,7 @@ export async function selectOpenCodeSession(
   }
   const measured = await session.measured();
   if (measured === undefined || measured.model !== model) {
-    return { refusal: invalidLaunch('OpenCode did not apply the requested model and effort.') };
+    return { refusal: invalidLaunch(`OpenCode did not apply the requested model "${model}".`) };
   }
   return { selection: { model, ...(effort !== undefined && { variant: effort }) } };
 }
