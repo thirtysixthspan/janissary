@@ -3,6 +3,7 @@ import {
   malformed, nonEmptyString, optionalNonEmptyString, positiveInteger, type DecodeResult,
 } from './decode-shared.js';
 import { isShellMarkerNonce } from '../../value-guards.js';
+import { optionalModelAndEffort } from '../../harness/identity-env.js';
 
 // The decoders for the frames that run and end one remote session's process — attach, spawn, the
 // addressed data and resize in between, the two ways it stops, and the workspace outcome it reports.
@@ -77,11 +78,6 @@ function optionalBooleansValid(...values: unknown[]): boolean {
   return values.every((value) => value === undefined || typeof value === 'boolean');
 }
 
-// A harness spawn's launch model and effort, copied only when the frame carries them.
-function decodedModelAndEffort(model: string | undefined, effort: string | undefined): { model?: string; effort?: string } {
-  return { ...(model !== undefined && { model }), ...(effort !== undefined && { effort }) };
-}
-
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
   const launch = decodeLaunch(record.launch);
@@ -103,7 +99,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   return {
     type: 'spawn', id, program, command, mode, cols, rows,
     ...(harness !== undefined && { harness }),
-    ...decodedModelAndEffort(model, effort),
+    ...optionalModelAndEffort(model, effort),
     ...(offline !== undefined && { offline: offline as boolean }),
     ...(browser !== undefined && { browser: browser as boolean }),
     ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),

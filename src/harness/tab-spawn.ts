@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { makeHarnessTab } from '../tab/index.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from './index.js';
 import { harnessSpawnEnv } from './scratch-dir.js';
+import { optionalModelAndEffort } from './identity-env.js';
 import { reportBrowserGone } from './browser-gone.js';
 import { reportBrowserStarted } from './browser-started.js';
 import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
@@ -47,11 +48,6 @@ function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined)
   if (memory && options.remote === undefined) scoped.memory = options.memoryId ?? randomUUID();
   scoped.scope = makeToken();
   return { enabled, memory, launch: scoped };
-}
-
-// The launch's model and effort for a remote spawn frame, each present only when the launch named it.
-function modelAndEffort(model: string | undefined, effort: string | undefined): { model?: string; effort?: string } {
-  return { ...(model !== undefined && { model }), ...(effort !== undefined && { effort }) };
 }
 
 // Creating the harness tab and giving it a PTY: the half of a launch that touches the tab, PTY and
@@ -161,7 +157,7 @@ export class HarnessTabSpawn {
       const id = channel
         ? this.managers.pty.registerRemotePty(label, channel, {
           program, command, harness: name, offline, browser, autoApprove, autoResume, mcp: mcp.enabled,
-          ...modelAndEffort(model, effort),
+          ...optionalModelAndEffort(model, effort),
           ...(mcp.memory && { memory: true }),
           ...(mcp.launch?.scope !== undefined && { mcpScope: mcp.launch.scope }),
         }, options.resumePtyId)

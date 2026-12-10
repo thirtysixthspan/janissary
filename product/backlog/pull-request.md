@@ -7,17 +7,6 @@
 
 
 
-* Share one helper for including the model and effort only when given, instead of the copies this pull request adds across the spawn path.
-
-Existing Issue: The diff adds two identical functions, `modelAndEffort` in the local tab spawn and `decodedModelAndEffort` in the spawn-frame decoder, and writes the same pair of conditional spreads inline twice more, in the remote PTY session and in the far run host's delegated-child frame. Severity: 2/10
-
-Existing Risk: 3/10 - The next field added beside the model and effort, or a change to how an empty value is treated, lands in one copy and not the others, so the near and far sides quietly disagree about which launches carry a model.
-
-Proposal Risk: 1/10 - One shared helper defines the shape; the remaining hazard is a new caller that bypasses it, which a reviewer sees as a fresh inline spread.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "share one optional model-and-effort helper". Export a single helper, for example `optionalModelAndEffort(model, effort)` returning `{ model?: string; effort?: string }` with each key present only when defined, from the dependency-free `src/harness/identity-env.ts`, so the PTY and frame layers can import it without the spawn environment's browser machinery. Replace `modelAndEffort` in `src/harness/tab-spawn.ts`, `decodedModelAndEffort` in `src/remote/frame/decode-lifecycle.ts`, and the inline model and effort spreads in `createRemotePtySession` in `src/remote/pty-session.ts` and in the spawn frame built by `RemoteRunLaunch` in `src/remote/serve-delegation-launch.ts` with calls to it, importing it directly per `ai/guidelines/imports-and-barrel-files.md`. Behavior is unchanged and stays covered by `src/harness/tab-spawn.test.ts` "HarnessTabSpawn harness identity", `src/remote/protocol.test.ts` "decodes a spawn frame without a model or effort with neither key", `src/remote/pty-session.test.ts` "sends no model or effort on the spawn frame when neither is given", and `src/remote/serve-processes.test.ts` "puts a delegated child's model and effort on its spawn frame". Verify with `npm --silent run check:diff -- --quiet`.
-
-
 * Make the far-side OpenCode effort test wait for session selection to finish before asserting the run kept going, instead of sleeping twenty real milliseconds.
 
 Existing Issue: The serve-processes test that admits a far-side OpenCode launch with a model and effort checks that the run's status is not `failed` after a fixed 20 ms real-time `setTimeout`, so it passes whether or not session selection has run yet, and would still pass on a fast machine if the far host refused an effort the model lists no variant for. Severity: 2/10
