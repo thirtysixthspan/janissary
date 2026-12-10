@@ -1,0 +1,81 @@
+# Harness delegation
+
+A playbook step that runs another Janissary task runs as a harness child, launched with the `harness` tool on the `janissary` MCP server. The child gets its own fresh clone of `origin`, so the step can't touch the caller's working tree, and the caller reads the result from the run's terminal event instead of polling. These rules cover choosing a delegate, launching it, handing work across, waiting, and recovering. A playbook that adopts them names which steps delegate and what each child's task and context carry, and doesn't restate them.
+
+## Choose the delegate
+
+- **A Janissary task always runs as a harness child.** Running any `ai/tasks/` playbook is a harness launch, never a native subagent.
+- **Other work may use a native subagent when it needs no workspace of its own.** Research, plan reading, a read-only lookup, or anything else that only returns a summary can stay a native subagent, which is cheaper.
+- **Other work uses a harness child when isolation helps.** Launch one when the work edits files, needs a clean tree, needs its own app instance or test run, or runs beside other edits.
+
+## Stop when the tool is unavailable
+
+Check the tool before anything else, including workspace preparation. When no `janissary` MCP server is connected, or the server has no `harness` tool, report `Status: blocked — the Janissary harness tool is unavailable (no janissary MCP server, or no harness tool on it)` and stop, changing nothing. There is no native-subagent fallback for a Janissary task.
+
+## Run the caller's own harness, model, and effort
+
+A child runs the same harness, model, and effort as its caller. Read your own `JANISSARY_HARNESS`, `JANISSARY_MODEL`, and `JANISSARY_EFFORT` with `printenv`. Pass them on every launch as `harness`, `model`, and `effort`. Omit `model` or `effort` when its variable is unset, so the child gets the same harness default you got. Never name a different harness, model, or effort. If `JANISSARY_HARNESS` is unset, you can't tell which harness you are, so report `Status: blocked — JANISSARY_HARNESS is unset, so the caller's harness is unknown` and stop.
+
+## Publish before the launch
+
+A child starts in a fresh shallow clone of `origin` holding the newest ten commits of each branch. It sees nothing you haven't pushed. So before each launch:
+
+1. Commit and push every work file the child needs to the branch it will work on, `master` or the feature PR branch.
+2. Read that branch's full head SHA on the remote with `git ls-remote origin refs/heads/<branch>`.
+
+## Launch fields
+
+Every delegated launch uses the `launch` action with these fields:
+
+- `harness`, `model`, and `effort` as above.
+- `command`: the task invocation, `execute ./ai/tasks/<path> <arguments>`.
+- `context`: a self-contained brief. It carries every handoff fact the playbook lists for the step, plus the branch name and its full remote head SHA, the workspace setup below, the instruction to commit and push work the answer doesn't carry, the completion envelope, and the instruction to ask questions with `audience: "caller"`.
+- `events: true`.
+- `timeoutMs: 3600000`, a one-hour deadline. A run that reaches it settles `timed_out`.
+- `memoryId`: the shared memory store ID, when you have one. Put the same ID in `context` too, as the trusted handoff the playbook describes.
+
+## Tell the child how to set up
+
+The child's `context` tells it to do this before its task's own steps, in place of any workspace preparation step its task has:
+
+1. Execute `ai/tasks/workspace/prepare-workspace.md` in full. It checks out `master` and installs dependencies.
+2. Unless the named branch is `master`, run `git fetch origin <branch>` and `git checkout <branch>`.
+3. Confirm `git rev-parse HEAD` equals the named head SHA. If it doesn't, complete at once with `Status: blocked — checkout is not at <SHA>`.
+4. Unless the named branch is `master`, rerun Steps 2 and 3 of `prepare-workspace.md` on the checked-out branch.
+
+## Hand the work back
+
+The child's `context` tells it to commit and push to the named branch any work product its `complete` answer doesn't carry, before it calls `complete`. It never pushes to another branch, amends a pushed commit, or force-pushes. A child workspace is released when the run completes, so anything left unpushed is lost.
+
+The child hands its result in with the `harness` tool's `complete` action and the run ID from its run note. The answer starts with these four lines, followed by the report its own task requires:
+
+```text
+Status: complete | blocked — <reason>
+Branch: <branch>
+Head SHA: <full SHA of the branch's remote head after the child's last push> | none
+Pushed: yes | no
+```
+
+`Head SHA: none` and `Pushed: no` mean the child pushed nothing.
+
+## Wait for the terminal event
+
+After a launch, end your turn. Run events are written into your terminal as prompts once your harness is ready, so ending the turn is how you wait. Never call `status` or `result`, or read `harness://runs/<runId>`, to wait for a delegated run. Started, progress, and resumed events need no action, and neither does a blocked event for a usage-limit pause. Act when the run's terminal event arrives.
+
+When a child asks you a question, the question arrives as its own prompt beside a blocked event. Answer it from the plan, the repository instructions, the specs, and existing behavior, with the `harness` tool's `answer` action, the run ID, and the question ID. Never forward a child's question to the user.
+
+## Judge the result
+
+The terminal event's run status decides success, never the answer's wording. A delegation failed when any of these holds:
+
+- The status is `failed`, `cancelled`, or `timed_out`.
+- The answer is missing or empty.
+- A head SHA the answer reports isn't on the remote branch. Check with `git fetch origin <branch>` and `git merge-base --is-ancestor <SHA> origin/<branch>`. A playbook step can require that SHA to be the branch head itself.
+
+A completed run whose envelope reads `Status: blocked — <reason>` succeeded as a delegation and reports a blocker. Handle it the way the playbook handles that step's blocker.
+
+## Recover from a failed delegation
+
+A failed child may have pushed partial work. So read the branch's remote head first, then relaunch the same step as a fresh run from that head, with that SHA in its `context`. Relaunch at most three times per step. If the third relaunch fails too, the step is blocked: preserve the PR and backlog, and report each run ID with its status and reason.
+
+A `launch` the tool refuses outright, such as `invalid_request` with no run ID, isn't relaunched, because the same arguments would be refused again. The step is blocked at once, and the report carries the refusal text.

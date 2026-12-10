@@ -4,6 +4,7 @@ import { shellCommandArgs } from './shell/startup.js';
 import { withCodexWorkspaceTrust } from './harness/codex-workspace-trust.js';
 import { reapProcessGroup } from './pty-reap.js';
 import { withoutMcpEnvironment } from './mcp/environment.js';
+import { withoutHarnessIdentity } from './harness/identity-env.js';
 
 // A live pseudo-terminal backing an inline xterm.js card (an interactive program like vim/less
 // or an AI harness like claude/codex). Bytes flow out through the manager's `onData`; keystrokes
@@ -59,7 +60,7 @@ export function spawnPty(
 ): PtySession {
   const id = `pty${++counter}`;
   const shell = launch?.shell || process.env.SHELL || 'bash';
-  const inheritedEnv = launch?.harness ? withoutMcpEnvironment(process.env) : undefined;
+  const inheritedEnv = launch?.harness ? withoutHarnessIdentity(withoutMcpEnvironment(process.env)) : undefined;
   const workspaceDir = sandbox?.workspaceDir;
   const shellCommand = launch?.args === undefined && launch?.harness === true && program === 'codex' && workspaceDir
     ? withCodexWorkspaceTrust(command, workspaceDir)

@@ -403,7 +403,7 @@ describe('harness tool', () => {
     return new RunService({
       now: () => NOW,
       newRunId: () => 'run-1',
-      capabilities: { isKnownModel: () => true, variantsFor: () => [] },
+      capabilities: { isKnownModel: () => true },
     });
   }
 
@@ -500,6 +500,14 @@ describe('harness tool', () => {
       });
     expect(definition.description).toContain(
       'launch starts a child from harness, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
+    );
+  });
+
+  it('tells the caller to launch with its own harness, model, and effort right after the launch line', () => {
+    const lines = definition.description.split('\n');
+    const launchLine = lines.findIndex((line) => line.startsWith('launch starts a child from'));
+    expect(lines[launchLine + 1]).toBe(
+      'Your own harness, model, and effort are in JANISSARY_HARNESS, JANISSARY_MODEL, and JANISSARY_EFFORT; pass them as harness, model, and effort, omitting any that is unset.',
     );
   });
 

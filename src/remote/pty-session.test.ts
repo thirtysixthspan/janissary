@@ -104,6 +104,23 @@ describe('createRemotePtySession', () => {
     }]);
   });
 
+  it('sends the harness model and effort on the spawn frame when given', () => {
+    const { channel, sent } = attachedChannel();
+    createRemotePtySession(channel, makeManagers([]), {
+      id: 'r1', program: 'claude', command: 'claude', harness: 'claude', model: 'claude-opus-5-5', effort: 'high', cols: 80, rows: 24,
+    }, vi.fn());
+    expect(sent[0]).toMatchObject({ type: 'spawn', harness: 'claude', model: 'claude-opus-5-5', effort: 'high' });
+  });
+
+  it('sends no model or effort on the spawn frame when neither is given', () => {
+    const { channel, sent } = attachedChannel();
+    createRemotePtySession(channel, makeManagers([]), {
+      id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24,
+    }, vi.fn());
+    expect(Object.hasOwn(sent[0], 'model')).toBe(false);
+    expect(Object.hasOwn(sent[0], 'effort')).toBe(false);
+  });
+
   it('sends memory on the spawn frame only when the option is true', () => {
     const base = { id: 'r1', program: 'claude', command: 'claude', harness: 'claude', mcp: true, cols: 80, rows: 24 };
     const frames = [true, false, undefined].map((memory) => {

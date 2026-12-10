@@ -119,6 +119,8 @@ export class RemoteRunLaunch {
       type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
       command: buildHarnessCommand(launch.harness, launch.model, launch.effort, { mcp: true, delegated: true }),
       mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
+      ...(launch.model !== undefined && { model: launch.model }),
+      ...(launch.effort !== undefined && { effort: launch.effort }),
       autoApprove: supportsHarnessAutoApprove(launch.harness),
       autoResume: supportsHarnessAutoResume(launch.harness),
       mcp: true, memory: true, agentName: label, cwd: directory,

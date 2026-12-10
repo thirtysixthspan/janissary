@@ -49,6 +49,11 @@ function launchDecision(options: SpawnTabOptions, launch: McpLaunch | undefined)
   return { enabled, memory, launch: scoped };
 }
 
+// The launch's model and effort for a remote spawn frame, each present only when the launch named it.
+function modelAndEffort(model: string | undefined, effort: string | undefined): { model?: string; effort?: string } {
+  return { ...(model !== undefined && { model }), ...(effort !== undefined && { effort }) };
+}
+
 // Creating the harness tab and giving it a PTY: the half of a launch that touches the tab, PTY and
 // runtime registries, as opposed to the half that decides what to launch and what to call it. It
 // installs each runtime through `TerminalRuntimeManager`, which also serves the manager's
@@ -144,7 +149,7 @@ export class HarnessTabSpawn {
     const spawnEnv = channel
       ? { env: undefined, handle: undefined }
       : harnessSpawnEnv({
-        name, cwd, label, browser,
+        name, cwd, label, browser, model, effort,
         ...(mcp.enabled && mcp.launch !== undefined && { mcp: mcp.launch }),
         onBrowserGone: (message, log) => reportBrowserGone(this.managers, label, message, log),
         onBrowserStarted: () => reportBrowserStarted(this.managers, label),
@@ -156,6 +161,7 @@ export class HarnessTabSpawn {
       const id = channel
         ? this.managers.pty.registerRemotePty(label, channel, {
           program, command, harness: name, offline, browser, autoApprove, autoResume, mcp: mcp.enabled,
+          ...modelAndEffort(model, effort),
           ...(mcp.memory && { memory: true }),
           ...(mcp.launch?.scope !== undefined && { mcpScope: mcp.launch.scope }),
         }, options.resumePtyId)

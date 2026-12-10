@@ -30,7 +30,7 @@ import { WriteBoundary } from '../write-boundary.js';
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const NOW = '2026-01-01T00:00:00.000Z';
 
-const CAPABILITIES: LaunchCapabilities = { isKnownModel: () => true, variantsFor: () => [] };
+const CAPABILITIES: LaunchCapabilities = { isKnownModel: () => true };
 
 const RUN_NOTE = 'Janissary delegated run ID: run-1. Report progress with the janissary harness tool\'s '
   + 'progress action and hand in your final answer with its complete action, passing runId "run-1".';
@@ -763,11 +763,13 @@ describe('recorded child terminal', () => {
 type DeferredSession = {
   session: OpenCodeSession;
   allow: (variants?: readonly string[]) => void;
+  unsupported: () => void;
 };
 
 // A session whose first call stays pending until the test allows it, so delivery ordering is
-// observable while the selection is in flight. A resolved variant list that excludes the
-// requested effort is a refusal, the same path the real adapter takes.
+// observable while the selection is in flight. A session that cannot enumerate variants at all is
+// a refusal, the same path the real adapter takes; a variant list that leaves out the requested
+// effort is not, because the effort is applied without checking it.
 function deferredSession(): DeferredSession {
   const variants = Promise.withResolvers<readonly string[] | undefined>();
   return {
@@ -777,6 +779,7 @@ function deferredSession(): DeferredSession {
       measured: async () => ({ model: 'opencode-go/deepseek-v4-pro', variant: 'high' }),
     },
     allow: (supported = ['high']) => { variants.resolve(supported); },
+    unsupported: () => { variants.resolve(undefined); },
   };
 }
 
@@ -813,14 +816,28 @@ describe('OpenCode selection ordering', () => {
       harness: 'opencode', openCodeSession: () => deferred.session,
     });
     await vi.advanceTimersByTimeAsync(0);
-    deferred.allow([]);
+    deferred.unsupported();
     await vi.advanceTimersByTimeAsync(0);
     await tick(3);
     expect(input).not.toHaveBeenCalled();
     expect(record).toMatchObject({
       status: 'failed',
-      reason: 'Unsupported variant "high" for model "opencode-go/deepseek-v4-pro".',
+      reason: 'The installed OpenCode cannot enumerate variants for "opencode-go/deepseek-v4-pro".',
     });
+    service.dispose();
+  });
+
+  it('writes the first prompt when the model lists no variant matching the requested effort', async () => {
+    const deferred = deferredSession();
+    const { service, record, input } = localLaunch({
+      harness: 'opencode', openCodeSession: () => deferred.session,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    deferred.allow([]);
+    await vi.advanceTimersByTimeAsync(0);
+    await tick();
+    expect(input).toHaveBeenLastCalledWith('pty-1', LAUNCHED_TASK);
+    expect(record.status).toBe('running');
     service.dispose();
   });
 });

@@ -77,8 +77,13 @@ function optionalBooleansValid(...values: unknown[]): boolean {
   return values.every((value) => value === undefined || typeof value === 'boolean');
 }
 
+// A harness spawn's launch model and effort, copied only when the frame carries them.
+function decodedModelAndEffort(model: string | undefined, effort: string | undefined): { model?: string; effort?: string } {
+  return { ...(model !== undefined && { model }), ...(effort !== undefined && { effort }) };
+}
+
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
-  const { id, program, command, mode, harness, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
+  const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
   const launch = decodeLaunch(record.launch);
   const env = decodeEnv(record.env);
   const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
@@ -86,6 +91,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   const shellNonce = shellRecord?.nonce;
   if (!nonEmptyString(id) || !nonEmptyString(program) || !nonEmptyString(command)
     || !(mode === 'pty' || mode === 'pipe') || !optionalNonEmptyString(harness)
+    || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
     || !positiveInteger(cols) || !positiveInteger(rows)
     || !optionalBooleansValid(offline, browser, autoApprove, autoResume)
     || !mcpFieldsValid(mcp, mcpScope)
@@ -97,6 +103,7 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   return {
     type: 'spawn', id, program, command, mode, cols, rows,
     ...(harness !== undefined && { harness }),
+    ...decodedModelAndEffort(model, effort),
     ...(offline !== undefined && { offline: offline as boolean }),
     ...(browser !== undefined && { browser: browser as boolean }),
     ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),

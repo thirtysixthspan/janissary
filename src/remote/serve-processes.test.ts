@@ -15,6 +15,7 @@ import { remotePty } from './serve-delegation-terminal.js';
 import { RemoteDelegation } from './serve-delegation.js';
 import { RemoteRunClones } from './serve-run-clones.js';
 import type { ServerFrame } from './protocol-frames.js';
+import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 
 vi.mock('../pty.js');
 vi.mock('../shell/index.js');
@@ -214,6 +215,51 @@ describe('RemoteProcesses interactive zsh', () => {
 
     expect(vi.mocked(spawnPty).mock.calls[0]?.[2]).toBe('/remote/workspace');
     expect(vi.mocked(spawnPty).mock.calls[0]?.[8]).toBeUndefined();
+  });
+});
+
+// The far side builds a harness's identity variables itself, from the frame's own fields, and never
+// lets copies shipped in the frame's environment reach the harness.
+describe('RemoteProcesses harness identity', () => {
+  beforeEach(() => {
+    vi.mocked(spawnPty).mockReset().mockReturnValue({
+      id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn(),
+    });
+    vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: { JANISSARY_HARNESS: 'claude' } });
+  });
+
+  it('builds the harness environment from the frame\'s model and effort', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', model: 'claude-opus-5-5', effort: 'high',
+    });
+    expect(vi.mocked(harnessSpawnEnv)).toHaveBeenCalledWith(expect.objectContaining({
+      name: 'claude', model: 'claude-opus-5-5', effort: 'high',
+    }));
+    processes.killAll();
+  });
+
+  it('builds the harness environment with no model or effort for a frame that names neither', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24, harness: 'claude',
+    });
+    const options = vi.mocked(harnessSpawnEnv).mock.calls[0]?.[0];
+    expect(options?.name).toBe('claude');
+    expect(options?.model).toBeUndefined();
+    expect(options?.effort).toBeUndefined();
+    processes.killAll();
+  });
+
+  it('strips identity variables shipped in a harness frame\'s environment', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24, harness: 'claude',
+      env: { PLUGIN_SETTING: 'enabled', JANISSARY_HARNESS: 'codex', JANISSARY_MODEL: 'parent-model', JANISSARY_EFFORT: 'max' },
+    });
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[7]).toEqual({ PLUGIN_SETTING: 'enabled', JANISSARY_HARNESS: 'claude' });
+    processes.killAll();
   });
 });
 
@@ -873,7 +919,7 @@ describe('RemoteProcesses run-host leases', () => {
     return { workspaces, tracked, removed, ready: deferred.promise, settle: () => deferred.resolve() };
   }
 
-  function fixture() {
+  function fixture(openCodeApi?: OpenCodeApiRunner) {
     const workspace = workspaceFixture();
     const clones = new RemoteRunClones(workspace.workspaces, {}, 'main');
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'main');
@@ -882,6 +928,7 @@ describe('RemoteProcesses run-host leases', () => {
       processes, runClones: clones, send: vi.fn(),
       newRunId: () => `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
+      ...(openCodeApi !== undefined && { openCodeApi }),
     });
     processes.attachDelegation(delegation);
     return { processes, clones, delegation, workspace };
@@ -950,6 +997,51 @@ describe('RemoteProcesses run-host leases', () => {
     expect(child?.[2]).toBe(clone);
     expect(child?.[6]?.workspaceDir).toBe(clone);
     expect(child?.[8]).toEqual({ harness: true });
+    f.processes.killAll();
+  });
+
+  it('puts a delegated child\'s model and effort on its spawn frame', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    await f.delegation.harness(
+      'harness', { action: 'launch', launch: { harness: 'claude', command: 'go', model: 'claude-opus-5-5', effort: 'high' } }, signal(), CALLER,
+    );
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    f.workspace.settle();
+    await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
+
+    expect(vi.mocked(harnessSpawnEnv).mock.calls[1]?.[0]).toMatchObject({
+      name: 'claude', model: 'claude-opus-5-5', effort: 'high',
+    });
+    f.processes.killAll();
+  });
+
+  it('admits and spawns a delegated OpenCode child with a model and effort, naming the effort as its variant', async () => {
+    const model = 'opencode-go/glm-5.2';
+    const clone = workspacePath('run-1');
+    const openCodeApi: OpenCodeApiRunner = async (args) => {
+      if (args[0] === 'session.list') {
+        return { ok: true, data: { data: [{ id: 'ses-1', location: { directory: clone }, time: { created: Date.now() } }] } };
+      }
+      if (args[0] === 'model.list') return { ok: true, data: { data: [{ id: 'glm-5.2', providerID: 'opencode-go', variants: [] }] } };
+      if (args[0] === 'session.get') return { ok: true, data: { data: { model: { id: 'glm-5.2', providerID: 'opencode-go' } } } };
+      return { ok: true };
+    };
+    const f = fixture(openCodeApi);
+    await spawnCaller(f.processes);
+    const launched = await f.delegation.harness(
+      'harness', { action: 'launch', launch: { harness: 'opencode', command: 'go', model, effort: 'high' } }, signal(), CALLER,
+    );
+    expect(JSON.stringify(launched)).not.toContain('invalid_request');
+    await vi.waitFor(() => expect(f.workspace.workspaces.create).toHaveBeenCalled());
+    f.workspace.settle();
+    await vi.waitFor(() => expect(vi.mocked(spawnPty)).toHaveBeenCalledTimes(2));
+
+    expect(vi.mocked(spawnPty).mock.calls[1]?.[1]).toBe(buildHarnessCommand('opencode', model, 'high', { mcp: true, delegated: true }));
+    expect(vi.mocked(spawnPty).mock.calls[1]?.[1]).toContain(`${model}#high`);
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+    const status = await f.delegation.harness('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
+    expect(JSON.stringify(status)).not.toContain('failed');
     f.processes.killAll();
   });
 

@@ -25,6 +25,7 @@ const terminalRuntimeManagers: TerminalRuntimeManager[] = [];
 type RemoteHandlers = { onReady: (dir: string, notice?: string) => void };
 type SpawnEnvOptions = {
   name: string; cwd: string; label: string; browser: boolean;
+  model?: string; effort?: string;
   mcp?: { url: string; token: string; memory?: string; scope?: string };
   onBrowserGone: (message: string, log?: string) => void;
 };
@@ -649,6 +650,54 @@ describe('HarnessTabSpawn MCP environment', () => {
     await vi.advanceTimersByTimeAsync(0);
     const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
     expect(args[2]).toMatchObject({ mcp: true });
+  });
+});
+
+describe('HarnessTabSpawn harness identity', () => {
+  function withKnownModels(managers: Managers): void {
+    Object.assign(managers, { models: { isKnownModel: () => true } });
+  }
+
+  it('passes a local launch\'s model and effort to the spawn environment', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    withKnownModels(managers);
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser --model claude-opus-5-5 --effort high')).toBeUndefined();
+    expect(mocks.spawnEnvCalls[0]).toMatchObject({ name: 'claude', model: 'claude-opus-5-5', effort: 'high' });
+  });
+
+  it('passes no model or effort to the spawn environment for a launch that names neither', () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    withKnownModels(managers);
+    expect(new HarnessManager(managers).run('harness claude --no-workspace --no-browser')).toBeUndefined();
+    expect(mocks.spawnEnvCalls[0]?.model).toBeUndefined();
+    expect(mocks.spawnEnvCalls[0]?.effort).toBeUndefined();
+  });
+
+  it('passes a remote launch\'s model and effort to the remote PTY', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    withKnownModels(managers);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser --model claude-opus-5-5 --effort high')).toBeUndefined();
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(args[2]).toMatchObject({ harness: 'claude', model: 'claude-opus-5-5', effort: 'high' });
+  });
+
+  it('sends a remote PTY no model or effort for a launch that names neither', async () => {
+    const { managers } = makeManagers();
+    withMcp(managers, MCP);
+    withKnownModels(managers);
+    const { registerRemotePty, ready } = remoteManagers(managers);
+    expect(new HarnessManager(managers).run('harness claude on devbox --no-browser')).toBeUndefined();
+    ready('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    const args = (registerRemotePty as unknown as { mock: { calls: unknown[][] } }).mock.calls[0];
+    expect(Object.hasOwn(args[2] as object, 'model')).toBe(false);
+    expect(Object.hasOwn(args[2] as object, 'effort')).toBe(false);
   });
 });
 

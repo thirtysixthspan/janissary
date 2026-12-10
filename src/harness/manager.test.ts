@@ -1266,7 +1266,6 @@ function delegatedLaunch(options: { label?: string } = {}, prepare?: (managers: 
     newRunId: () => DELEGATED_RUN_ID,
     capabilities: {
       isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
-      variantsFor: () => [],
     },
     startRun: (record, _launch, retireChild) => { new LocalLaunch(managers, retireChild).start(record, { harness: 'claude', ...options }); },
   });
