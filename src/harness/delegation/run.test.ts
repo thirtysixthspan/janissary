@@ -1710,15 +1710,15 @@ describe('run resource', () => {
   });
 });
 
-const CATALOG: Record<string, readonly string[]> = {
-  'claude:claude-sonnet': [],
-  'codex:gpt-5': [],
-  'opencode:opencode-go/deepseek-v4-pro': ['low', 'high'],
-};
+const CATALOG: ReadonlySet<string> = new Set([
+  'claude:claude-sonnet',
+  'codex:gpt-5',
+  'opencode:opencode-go/deepseek-v4-pro',
+]);
 
 function launchCapabilities(): LaunchCapabilities {
   return {
-    isKnownModel: (harness, model) => Object.hasOwn(CATALOG, `${harness}:${model}`),
+    isKnownModel: (harness, model) => CATALOG.has(`${harness}:${model}`),
   };
 }
 

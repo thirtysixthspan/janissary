@@ -7,17 +7,6 @@
 
 
 
-* Remove the variant-list remnants left behind when this pull request deleted `LaunchCapabilities.variantsFor`.
-
-Existing Issue: The doc comment on the run service's `capabilities` option still says a launch naming "an effort that needs the variant list" is refused without capabilities, and the admission tests' model catalog still carries per-model variant arrays that nothing reads now that `isKnownModel` only checks the key. Severity: 2/10
-
-Existing Risk: 2/10 - A later change to admission trusts the stale comment or the dead test data and reintroduces a variant check, or a reader concludes that OpenCode effort admission still depends on capabilities.
-
-Proposal Risk: 1/10 - The comment and the test data match the code and nothing behavioral changes, so only a later edit can make them disagree again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "drop the stale variant-list comment and test data". In `src/harness/delegation/run-service.ts`, rewrite the doc comment on the `capabilities` option so it says a launch that names a model is refused without them, matching the `admitLaunch` comment in `src/harness/delegation/admission.ts`, with no mention of an effort or a variant list. In `src/harness/delegation/run.test.ts`, turn the `CATALOG` record that `launchCapabilities()` reads into a set of known `harness:model` keys with no variant arrays, and update its `isKnownModel` to read that set. No behavior changes; the existing "launch admission" and "delegated model and effort selection" cases must keep passing unchanged. Verify with `npm --silent run check:diff -- --quiet`.
-
-
 * Share one helper for including the model and effort only when given, instead of the copies this pull request adds across the spawn path.
 
 Existing Issue: The diff adds two identical functions, `modelAndEffort` in the local tab spawn and `decodedModelAndEffort` in the spawn-frame decoder, and writes the same pair of conditional spreads inline twice more, in the remote PTY session and in the far run host's delegated-child frame. Severity: 2/10
