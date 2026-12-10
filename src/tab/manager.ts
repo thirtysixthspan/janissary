@@ -11,6 +11,7 @@ import { spawnPluginTerminal } from './plugin-terminals.js';
 import { spawnRemotePluginTerminal } from './remote-plugin-terminal.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
 import { disposeDwell } from './dwell.js';
+import { clearEditorCommit } from './runtime.js';
 import * as tabOperations from './operations.js';
 import * as lookup from './lookup.js';
 import * as runtimeOperations from './runtime-operations.js';
@@ -39,6 +40,7 @@ export class TabManager extends TabTranscriptState {
 
   dispose(): void {
     disposeDwell();
+    for (const tab of this.tabs) clearEditorCommit(tab.runtime);
     this.zshStartup.dispose();
   }
 

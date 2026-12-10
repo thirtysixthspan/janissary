@@ -1,8 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import type { Managers } from '../managers.js';
+import { initRemoteFileCache } from '../file-navigator/remote/file-cache.js';
+import { renameEditorFile } from './rename.js';
 
 const commitRoot = vi.fn();
 const commitLeftStagingInPlace = vi.fn(() => false);
@@ -21,11 +23,11 @@ vi.mock('../notifications/index.js', () => ({ notify: (...args: unknown[]) => no
 const { commitEditorFile } = await import('./commit.js');
 const { TabManager } = await import('../tab/manager.js');
 
-function setup(baseName = 'notes.txt') {
+function setup(baseName = 'notes.txt', dir = mkdtempSync(path.join(tmpdir(), 'janus-editor-commit-'))) {
   const managers = {} as Managers;
   managers.tab = new TabManager(managers);
   managers.editorWatch = { watch: () => {}, markSaved: () => {} } as unknown as Managers['editorWatch'];
-  const dir = mkdtempSync(path.join(tmpdir(), 'janus-editor-commit-'));
+  managers.shellTranscript = { isWriting: () => false } as unknown as Managers['shellTranscript'];
   const file = path.join(dir, baseName);
   writeFileSync(file, 'content');
   const url = managers.tab.registerFile(file);
@@ -55,10 +57,98 @@ describe('commitEditorFile', () => {
 
   it('reports nothing to commit and returns straight to rest', async () => {
     const jigs = setup();
+    const timers = vi.getTimerCount();
     commitRoot.mockResolvedValue({ committed: false });
     commitEditorFile(jigs.managers, jigs.url, 'sync: notes.txt');
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(jigs.managers, 'file-operation', jigs.tab().label, 'Nothing to commit'));
     await vi.waitFor(() => expect(jigs.tab().editor?.commit).toBeUndefined());
+    expect(vi.getTimerCount()).toBe(timers);
+  });
+
+  it('settles and clears the commit on the renamed tab after another tab opens', async () => {
+    const { managers, dir, file, url, tab } = setup();
+    const label = tab().label;
+    const pending = Promise.withResolvers<{ committed: true; summary: string }>();
+    commitRoot.mockReturnValueOnce(pending.promise);
+    commitEditorFile(managers, url, 'sync: notes.txt');
+
+    renameEditorFile(managers, url, 'renamed.txt');
+    const renamed = tab();
+    const renamedFile = path.join(dir, 'renamed.txt');
+    const otherFile = path.join(dir, 'other.txt');
+    managers.tab.openEditorTab({ name: 'other.txt', path: otherFile, size: '0 B', url: managers.tab.registerFile(otherFile) });
+    const current = managers.tab.editorTab(label);
+    expect(current).toBeDefined();
+    expect(current).not.toBe(renamed);
+    expect(current?.editor.url).not.toBe(url);
+    expect(commitRoot).toHaveBeenCalledWith(dir, 'sync: notes.txt', [file]);
+
+    pending.resolve({ committed: true, summary: '1 file changed' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(current?.editor).toMatchObject({ path: renamedFile, commit: 'committed' });
+    vi.advanceTimersByTime(3000);
+    expect(current?.editor).toMatchObject({ path: renamedFile, commit: undefined });
+  });
+
+  it('gives a newer success flash the full time when another commit settles before the prior deadline', async () => {
+    const { managers, url, tab } = setup();
+
+    commitEditorFile(managers, url, 'first');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(tab().editor?.commit).toBe('committed');
+    commitEditorFile(managers, url, 'second');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(commitRoot).toHaveBeenCalledTimes(2);
+    expect(tab().editor?.commit).toBe('committed');
+    vi.advanceTimersByTime(2000);
+    expect(tab().editor?.commit).toBeUndefined();
+  });
+
+  it('leaves a replacement editor with the same label alone when the older commit settles', async () => {
+    const { managers, url, dir, tab } = setup();
+    const original = tab();
+    const pending = Promise.withResolvers<{ committed: true; summary: string }>();
+    commitRoot.mockReturnValueOnce(pending.promise);
+    commitEditorFile(managers, url, 'first');
+    managers.tab.tabs = [];
+    const file = path.join(dir, 'replacement.txt');
+    const label = managers.tab.openEditorTab({ name: 'replacement.txt', path: file, size: '0 B', url: managers.tab.registerFile(file) });
+    expect(label).toBe(original.label);
+
+    pending.resolve({ committed: true, summary: '1 file changed' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tab().editor?.path).toBe(file);
+    expect(tab().editor?.commit).toBeUndefined();
+  });
+
+  it('revokes a pending commit status update when the tab manager shuts down', async () => {
+    const { managers, url, tab } = setup();
+    const pending = Promise.withResolvers<{ committed: true; summary: string }>();
+    commitRoot.mockReturnValueOnce(pending.promise);
+    commitEditorFile(managers, url, 'first');
+    managers.tab.dispose();
+    const timers = vi.getTimerCount();
+
+    pending.resolve({ committed: true, summary: '1 file changed' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tab().editor?.commit).toBe('committing');
+    expect(vi.getTimerCount()).toBe(timers);
+  });
+
+  it('directs a remote file commit to the navigator', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'janus-editor-remote-commit-'));
+    initRemoteFileCache(root);
+    const cache = path.join(root, '.janissary', 'remote-files');
+    mkdirSync(cache, { recursive: true });
+    const { managers, url, tab } = setup('notes.txt', cache);
+
+    commitEditorFile(managers, url, 'sync: notes.txt');
+
+    expect(commitRoot).not.toHaveBeenCalled();
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      managers, 'file-operation', tab().label, 'Could not commit: remote files commit from their navigator',
+    );
+    expect(tab().editor?.commit).toBeUndefined();
   });
 
   it('colors the error state on a git failure', async () => {

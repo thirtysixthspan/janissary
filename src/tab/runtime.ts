@@ -6,6 +6,12 @@ export function tabRuntime(tab: Tab): TabRuntime {
   return tab.runtime;
 }
 
+export function clearEditorCommit(runtime: TabRuntime | undefined): void {
+  if (runtime?.editorCommit === undefined) return;
+  clearTimeout(runtime.editorCommit.resetTimer);
+  runtime.editorCommit = undefined;
+}
+
 export function tabIncarnation(tab: Tab): string {
   const runtime = tabRuntime(tab);
   runtime.incarnation ??= randomUUID();
