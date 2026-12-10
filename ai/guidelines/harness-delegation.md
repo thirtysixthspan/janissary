@@ -44,6 +44,8 @@ The child's `context` tells it to do this before its task's own steps, in place 
 4. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. `review-pull-request.md` Step 2 and `update-pull-request.md` Step 3 find the pull request's own plan from the first commit of `git log --reverse origin/master..HEAD`, and an aggregate review diffs `origin/master...HEAD`, so on a branch longer than ten commits a depth-ten clone gives the wrong first commit and no merge base.
 5. Unless the named branch is `master`, rerun Steps 2 and 3 of `prepare-workspace.md` on the checked-out branch.
 
+**The no-install setup.** When the child's own task forbids installing dependencies or running `prepare-workspace.md`, as `review-pull-request.md` Forbidden 8 does today, that rule wins over this setup. Its `context` tells it to skip items 1 and 5 and run only items 2 through 4. Its fresh clone already has the default branch checked out, and item 3 still catches a checkout that isn't at the named head. It never runs `npm install`, `npm rebuild`, or any step of `prepare-workspace.md`, so a reviewed branch's install scripts never execute. The child task's rule decides this, so a new task with the same rule gets the same setup.
+
 ## Hand the work back
 
 The child's `context` tells it to commit and push to the named branch any work product its `complete` answer doesn't carry, before it calls `complete`. It never pushes to another branch, amends a pushed commit, or force-pushes. A child workspace is released when the run completes, so anything left unpushed is lost.

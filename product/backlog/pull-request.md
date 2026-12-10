@@ -7,17 +7,6 @@
 
 
 
-* Close the containment gap where the shared child setup makes every delegated review install and rebuild the reviewed branch's dependencies, which the review task forbids.
-
-Existing Issue: The guideline tells every harness child to execute prepare-workspace.md in full and rerun its install Steps 2 and 3 on the checked-out pull request branch before its task's own steps, while review-pull-request.md forbids running `npm install`, `npm rebuild`, or any part of prepare-workspace.md and treats the missing install as a security property, and build-a-complex-feature.md Step 6 and build-a-feature.md Step 8 both say to preserve that task's rules. Severity: 5/10
-
-Existing Risk: 5/10 - Each review child gets contradictory instructions, so it either breaks its own task's forbidden rule and runs the native install builds of esbuild, node-pty, and unrs-resolver from the reviewed branch's lockfile, or it ignores its launch context, and an install that rewrites `package-lock.json` leaves a dirty tree that stops the review at its clean-tree check.
-
-Proposal Risk: 2/10 - A review child needs only `git` and `gh`, so the remaining hazard is a future task that does need dependencies being exempted by mistake, which a reader of the guideline's rule would catch.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "exempt review children from the guideline's dependency installation". In ai/guidelines/harness-delegation.md, section "Tell the child how to set up", add a rule that a child whose own task forbids installing dependencies, today ai/tasks/feature/review-pull-request.md Forbidden 8, runs only Step 1 of prepare-workspace.md (check out and pull `master`) and then the branch fetch, checkout, and SHA confirmation, and never Steps 2 and 3. Word it so the child task's no-install rule always wins over the setup, so the next such task is covered without a list to maintain. In ai/tasks/feature/build-a-complex-feature.md Step 6 items 1 and 4 and Step 9 item 1, and in ai/tasks/feature/build-a-feature.md Step 8 item 1, add one clause telling the orchestrator to give each review child that reduced setup in its `context`. Do not change review-pull-request.md. These ai/ files get no automated tests, so verify by reading the guideline and both playbooks and confirming that no review launch still reaches `npm install` or `npm rebuild`.
-
-
 * Check that `JANISSARY_HARNESS` is set in the same up-front gate as the harness tool, so a caller that can't name its own harness stops before it prepares, seeds, pushes a branch, or opens a pull request.
 
 Existing Issue: The guideline's stop for an unset `JANISSARY_HARNESS` sits in its launch rules, so build-a-complex-feature.md reaches it only at its first launch, after Step 0 has prepared the workspace, run the feature-map seeder, and pushed an empty feature branch, and build-a-feature.md reaches it only in Step 8, after implementing and opening the pull request, although both playbooks already run an up-front gate for the harness tool. Severity: 4/10
