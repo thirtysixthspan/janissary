@@ -47,6 +47,8 @@ Create or manage a tab's timers, or schedule an existing project runscript.
 - List, cancel, or clear timers for the issuing tab or a named tab.
 - Schedule, list, cancel, pause, resume, or clear project-owned schedules that run existing runscripts and persist across restarts; `pause` and `resume` apply to recurring schedules.
 - System schedules and runscripts survive launch cleanup in `.janissary/system-schedules.json` and `.janissary/scripts/`. In a Git project, Janissary adds either path to the clone's `.git/info/exclude` when Git does not already ignore it; it never edits `.gitignore`. If Git already tracks the schedule file or a runscript, saving a system schedule fails with `Could not save system schedule.`
+- If `.janissary/system-schedules.json` is corrupt or uses an unsupported format, Janissary prints `System schedules could not load: …` to stderr and still starts up. It leaves the file unchanged until a valid save replaces it.
+- If Git exclusion setup fails, Janissary prints `System schedule paths could not be excluded from Git: …` to stderr without stopping startup, cataloging, or reads.
 - For one-shot schedules, `at <time>` uses the next occurrence of that time, and `on <date>` defaults to 9:00am when no time is given.
 - A time that is now or earlier rolls to the next day. A date that has passed this year rolls to next year.
 - Month and weekday names need at least three letters, so `aug` and `mon` work.

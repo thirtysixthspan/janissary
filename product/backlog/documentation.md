@@ -4,8 +4,6 @@
 
 ## development
 
-* scheduling (3/10) — Of 47 user-visible facts, 44 are correct, three are missing and none are wrong. The missing facts are that a corrupt or unsupported `.janissary/system-schedules.json` prints `System schedules could not load: …` to stderr while startup continues, that a Git exclusion setup failure prints `System schedule paths could not be excluded from Git: …` to stderr without stopping startup, cataloging or reads, and that runscript parsing preserves inline shell comments while dropping only blank lines and full-line `#` lines. Add the two stderr messages to the system-schedules section of `documentation/user-documentation/automation/scheduling.md` and `help/schedule.md`, and the inline-comment detail to the runscript paragraph of `documentation/user-documentation/command-bar/commands.md` and `help/scripts.md`; the `help/commands.md` rows need no change. Ground truth: `product/specs/scheduling.md`, `src/schedule/system/manager.ts`, `src/schedule/system/local-exclude.ts`, `src/schedule/system/runscript.ts`.
-
 * sidebars (3/10) — Of 40 user-visible facts, 39 are correct, one is missing and none are wrong. The missing fact is that sidebars stay outside both center panes, keep their widths when the center splits or collapses, and do not share the center divider's 15–85% clamp, so the 180px-to-half-viewport sidebar drag clamp and the center clamp are independent. Add one sentence near the resize and split discussion in `documentation/user-documentation/getting-started/tabs.md`; no new page, `help/layout.md` change or `help/commands.md` row is needed. Ground truth: `product/specs/sidebars.md`, `web/src/Sidebar.tsx`, `web/src/CenterActionArea.tsx`, `src/commands/layout.ts`.
 
 * tab-plugins (3/10) — Of 51 user-visible facts, 46 are correct, five are missing and none are wrong. The missing facts are edge-case limits: the 1000 ms server activation deadline, the 5000 ms per-opener/command/intent handler deadline with reason `handler timed out after 5000 ms`, the five-second client chunk load-and-mount timeout that disables the plugin tab, the cap of 256 outstanding queue receipts per tab, and the refusal `Cannot start a terminal with zsh hooks: the nonce is not 32 lowercase hex characters.`. Add a short limits-and-timeouts paragraph to `documentation/user-documentation/command-bar/plugins.md` and a matching note in `help/plugins.md`; no new page or `help/commands.md` row is needed. Ground truth: `product/specs/tab-plugins.md`, `src/plugins/host.ts`, `src/plugins/guard.ts`, `src/tab/plugin-terminals.ts`.
@@ -19,6 +17,8 @@
 ## declined
 
 ## resolved
+
+* scheduling — documented in documentation/user-documentation/automation/scheduling.md, documentation/user-documentation/command-bar/commands.md, help/schedule.md, help/scripts.md (removed 2026-12-10)
 
 * remote-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md, documentation/user-documentation/advanced-agents/remote-agents.md, help/mcp.md (removed 2026-12-10)
 
