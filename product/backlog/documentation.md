@@ -4,8 +4,6 @@
 
 ## development
 
-* remote-server (3/10) — Of 47 user-visible facts, 45 are correct, two are missing and none are wrong. The missing facts are that remote `open`/`edit` tool calls refuse a file over 16 MiB with `limit 16 MB`, and that a delegated harness child launched through the `harness` MCP tool from a remote tab runs in a leased run clone owned by the far host, appears as a harness tab in the caller's group without stealing focus, and settles as `cancelled` with `Child tab closed.` when that tab closes. Add the 16 MiB refusal to the file-from-a-harness section of `documentation/user-documentation/advanced-agents/mcp-server.md` and `help/mcp.md`, and a short remote-delegation subsection to `documentation/user-documentation/advanced-agents/remote-agents.md` with a matching note in `help/mcp.md`; no new page or `help/commands.md` row is needed. Ground truth: `product/specs/remote-server.md`, `src/openers/editor.ts`, `src/mcp/file-target.ts`, `src/harness/delegation/local-launch.ts`.
-
 * scheduling (3/10) — Of 47 user-visible facts, 44 are correct, three are missing and none are wrong. The missing facts are that a corrupt or unsupported `.janissary/system-schedules.json` prints `System schedules could not load: …` to stderr while startup continues, that a Git exclusion setup failure prints `System schedule paths could not be excluded from Git: …` to stderr without stopping startup, cataloging or reads, and that runscript parsing preserves inline shell comments while dropping only blank lines and full-line `#` lines. Add the two stderr messages to the system-schedules section of `documentation/user-documentation/automation/scheduling.md` and `help/schedule.md`, and the inline-comment detail to the runscript paragraph of `documentation/user-documentation/command-bar/commands.md` and `help/scripts.md`; the `help/commands.md` rows need no change. Ground truth: `product/specs/scheduling.md`, `src/schedule/system/manager.ts`, `src/schedule/system/local-exclude.ts`, `src/schedule/system/runscript.ts`.
 
 * sidebars (3/10) — Of 40 user-visible facts, 39 are correct, one is missing and none are wrong. The missing fact is that sidebars stay outside both center panes, keep their widths when the center splits or collapses, and do not share the center divider's 15–85% clamp, so the 180px-to-half-viewport sidebar drag clamp and the center clamp are independent. Add one sentence near the resize and split discussion in `documentation/user-documentation/getting-started/tabs.md`; no new page, `help/layout.md` change or `help/commands.md` row is needed. Ground truth: `product/specs/sidebars.md`, `web/src/Sidebar.tsx`, `web/src/CenterActionArea.tsx`, `src/commands/layout.ts`.
@@ -21,6 +19,8 @@
 ## declined
 
 ## resolved
+
+* remote-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md, documentation/user-documentation/advanced-agents/remote-agents.md, help/mcp.md (removed 2026-12-10)
 
 * pull-request-review — documented in documentation/user-documentation/workflows/pull-request-review.md (removed 2026-12-10)
 
