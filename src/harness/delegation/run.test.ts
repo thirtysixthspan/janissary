@@ -3,7 +3,7 @@ import { messageBus } from '../../bus.js';
 import type { Managers } from '../../managers.js';
 import { QUESTION_CANCELLED, type QuestionAnswer } from '../../questions.js';
 import type { QuestionArgs } from '../../mcp/question-tool.js';
-import { HARNESS_NAMES } from '../index.js';
+import { HARNESS_NAMES, buildHarnessCommand } from '../index.js';
 import {
   admitLaunch,
   MAX_LAUNCH_TIMEOUT_MS,
@@ -686,12 +686,28 @@ describe('launch admission', () => {
     expect(refused).not.toHaveProperty('launch');
   });
 
-  it('refuses an OpenCode effort when no capabilities are supplied instead of skipping the variant check', () => {
+  it('admits an OpenCode effort with a model without consulting a variant list', () => {
+    const request = { harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high' };
+    expect(admitLaunch(request, { isKnownModel: () => true })).toEqual({ launch: request });
+  });
+
+  it('refuses only the model, never the OpenCode effort, when no capabilities are supplied', () => {
     const refused = admitLaunch({
       harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high',
     });
-    expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
+    expect(refused).toMatchObject({
+      refusal: { error: 'invalid_request', reason: expect.stringContaining('Cannot validate the requested model') },
+    });
     expect(refused).not.toHaveProperty('launch');
+  });
+
+  it('refuses an OpenCode effort without a model, with or without capabilities', () => {
+    const request = { harness: 'opencode', command: 'go', effort: 'high' };
+    for (const capabilities of [undefined, { isKnownModel: () => true }]) {
+      expect(admitLaunch(request, capabilities)).toMatchObject({
+        refusal: { error: 'invalid_request', reason: expect.stringContaining('OpenCode effort is a model variant and requires a model.') },
+      });
+    }
   });
 
   it('admits a Claude or Codex effort without capabilities because it becomes a launch flag', () => {
@@ -1694,16 +1710,15 @@ describe('run resource', () => {
   });
 });
 
-const CATALOG: Record<string, readonly string[]> = {
-  'claude:claude-sonnet': [],
-  'codex:gpt-5': [],
-  'opencode:opencode-go/deepseek-v4-pro': ['low', 'high'],
-};
+const CATALOG: ReadonlySet<string> = new Set([
+  'claude:claude-sonnet',
+  'codex:gpt-5',
+  'opencode:opencode-go/deepseek-v4-pro',
+]);
 
 function launchCapabilities(): LaunchCapabilities {
   return {
-    isKnownModel: (harness, model) => Object.hasOwn(CATALOG, `${harness}:${model}`),
-    variantsFor: (harness, model) => CATALOG[`${harness}:${model}`],
+    isKnownModel: (harness, model) => CATALOG.has(`${harness}:${model}`),
   };
 }
 
@@ -1737,25 +1752,20 @@ describe('delegated model and effort selection', () => {
     service.dispose();
   });
 
-  it('refuses an OpenCode variant the model does not support before provisioning', async () => {
-    const { service, workspaceRequests } = launchService({ capabilities: launchCapabilities() });
+  it('admits an OpenCode effort the model does not list, leaving the variant to OpenCode', () => {
+    const { service } = launchService({ capabilities: launchCapabilities() });
     expect(service.launch(caller, {
       harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'max',
-    })).toMatchObject({ refusal: { error: 'invalid_request', reason: expect.stringContaining('Unsupported variant') } });
-    await Promise.resolve();
-    expect(service.list(caller)).toEqual({ runs: [] });
-    expect(workspaceRequests).toHaveLength(0);
+    })).toHaveProperty('receipt');
     service.dispose();
   });
 
   it('refuses a relaunch of a refused OpenCode effort as invalid_request, not a request conflict', async () => {
-    const { service, workspaceRequests } = launchService({
-      capabilities: { ...launchCapabilities(), variantsFor: () => {} },
-    });
+    const { service, workspaceRequests } = launchService({ capabilities: launchCapabilities() });
     const request: LaunchRequest = {
-      harness: 'opencode', command: 'one', model: 'opencode-go/deepseek-v4-pro', effort: 'high', requestId: 'req-1',
+      harness: 'opencode', command: 'one', effort: 'high', requestId: 'req-1',
     };
-    const refused = { refusal: { error: 'invalid_request', reason: expect.stringContaining('cannot enumerate variants') } };
+    const refused = { refusal: { error: 'invalid_request', reason: expect.stringContaining('requires a model') } };
     expect(service.launch(caller, request)).toMatchObject(refused);
     expect(service.launch(caller, { ...request, command: 'two' })).toMatchObject(refused);
     await Promise.resolve();
@@ -1764,14 +1774,16 @@ describe('delegated model and effort selection', () => {
     service.dispose();
   });
 
-  it('refuses a model or OpenCode effort when the service has no capabilities', async () => {
+  it('refuses a model, with or without an OpenCode effort, when the service has no capabilities', async () => {
     const { service, workspaceRequests } = launchService({ capabilities: undefined });
     const invalid: LaunchRequest[] = [
       { harness: 'claude', command: 'go', model: 'claude-sonnet' },
       { harness: 'opencode', command: 'go', model: 'opencode-go/deepseek-v4-pro', effort: 'high' },
     ];
     for (const request of invalid) {
-      expect(service.launch(caller, request)).toMatchObject({ refusal: { error: 'invalid_request' } });
+      expect(service.launch(caller, request)).toMatchObject({
+        refusal: { error: 'invalid_request', reason: expect.stringContaining('Cannot validate the requested model') },
+      });
     }
     await Promise.resolve();
     expect(service.list(caller)).toEqual({ runs: [] });
@@ -1831,6 +1843,34 @@ function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: R
   return { service, closeTab };
 }
 
+describe('OpenCode effort conversion', () => {
+  it('hands an admitted OpenCode effort to the child launch, whose command names it as the model variant', async () => {
+    const opened: Array<{ name: string; model?: string; effort?: string }> = [];
+    const managers = {
+      pty: { isRunningFor: () => true },
+      tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab: vi.fn(), byLabel: vi.fn() },
+      workspace: { cancel: vi.fn() },
+      harness: {
+        openDelegated: (launch: { name: string; model?: string; effort?: string }) => {
+          opened.push(launch);
+          return 'not started';
+        },
+      },
+    } as unknown as Managers;
+    const service = new RunService({
+      newRunId: () => 'run-opencode-effort',
+      capabilities: launchCapabilities(),
+      startRun: (record, launch, retireChild) => { new LocalLaunch(managers, retireChild).start(record, launch); },
+    });
+    const model = 'opencode-go/deepseek-v4-pro';
+    expect(service.launch(caller, { harness: 'opencode', command: 'go', model, effort: 'high' })).toHaveProperty('receipt');
+    await flush();
+    expect(opened).toEqual([expect.objectContaining({ name: 'opencode', model, effort: 'high' })]);
+    expect(buildHarnessCommand('opencode', model, 'high', { mcp: true, delegated: true })).toContain(`${model}#high`);
+    service.dispose();
+  });
+});
+
 describe('OpenCode session selection', () => {
   it('applies the model and variant before the first prompt and keeps the child running', async () => {
     const applied: [string, string | undefined][] = [];
@@ -1844,16 +1884,77 @@ describe('OpenCode session selection', () => {
     messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
   });
 
-  it('settles the child as failed when the measured effort disagrees with the request', async () => {
+  it('keeps the child running when the session reports a different variant back', async () => {
+    const applied: [string, string | undefined][] = [];
     const { service, closeTab } = openCodeLocalLaunch(fakeSession(
-      { model: 'opencode-go/deepseek-v4-pro', variant: 'low' },
+      { model: 'opencode-go/deepseek-v4-pro', variant: 'low' }, applied,
+    ));
+    await flush();
+    expect(applied).toEqual([['opencode-go/deepseek-v4-pro', 'high']]);
+    expect(service.get('run-opencode')?.status).toBe('running');
+    expect(closeTab).not.toHaveBeenCalled();
+    service.dispose();
+    messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
+  });
+
+  it('keeps the child running when the model lists no variant matching the effort', async () => {
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: async () => ['low'],
+      apply: async () => true,
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
+    });
+    await flush();
+    expect(service.get('run-opencode')?.status).toBe('running');
+    expect(closeTab).not.toHaveBeenCalled();
+    service.dispose();
+    messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
+  });
+
+  it('settles the child as failed when the session reports a different model back', async () => {
+    const { service, closeTab } = openCodeLocalLaunch(fakeSession(
+      { model: 'opencode-go/other-model', variant: 'high' },
     ));
     await flush();
     expect(service.get('run-opencode')).toMatchObject({
-      status: 'failed', reason: 'OpenCode did not apply the requested model and effort.',
+      status: 'failed', reason: 'OpenCode did not apply the requested model "opencode-go/deepseek-v4-pro".',
     });
     expect(closeTab).toHaveBeenCalledWith(0);
     service.dispose();
+  });
+
+  it('settles the child as failed when the session reports no model back', async () => {
+    const { service, closeTab } = openCodeLocalLaunch(fakeSession(undefined));
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed', reason: 'OpenCode did not apply the requested model "opencode-go/deepseek-v4-pro".',
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('settles the child as failed with the refused model and effort when OpenCode refuses them', async () => {
+    const { service, closeTab } = openCodeLocalLaunch({
+      variantsFor: async () => ['high'],
+      apply: async () => false,
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
+    });
+    await flush();
+    expect(service.get('run-opencode')).toMatchObject({
+      status: 'failed', reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro" with effort "high".',
+    });
+    expect(closeTab).toHaveBeenCalledWith(0);
+    service.dispose();
+  });
+
+  it('names only the model when OpenCode refuses a switch with no effort requested', async () => {
+    const session: OpenCodeSession = {
+      variantsFor: async () => ['high'],
+      apply: async () => false,
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
+    };
+    await expect(selectOpenCodeSession(session, 'opencode-go/deepseek-v4-pro', undefined)).resolves.toMatchObject({
+      refusal: { reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro".' },
+    });
   });
 
   it('refuses a model when the installed OpenCode cannot enumerate variants', async () => {

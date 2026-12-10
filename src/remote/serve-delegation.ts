@@ -103,9 +103,6 @@ export class RemoteDelegation implements ProcessDelegation {
       ...(options.newRunId !== undefined && { newRunId: options.newRunId }),
       capabilities: {
         isKnownModel: (harness, model) => knownModel(this.catalog, harness, model),
-        // An OpenCode effort is a model variant. This stays empty exactly as the local executor
-        // keeps it, so both hosts refuse the effort instead of validating it against half a catalog.
-        variantsFor: () => {},
       },
       startRun: (record, launch) => { this.launch.start(record, launch); },
       link: this.link,

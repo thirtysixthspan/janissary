@@ -2155,7 +2155,7 @@ describe('delegation on the far host', () => {
 
     const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);
     expect(JSON.parse(status.text)).toMatchObject({
-      runId: 'run-1', status: 'failed', reason: 'OpenCode did not apply the requested model and effort.',
+      runId: 'run-1', status: 'failed', reason: `OpenCode did not apply the requested model "${OPEN_CODE_MODEL}".`,
     });
     expect(childKill).toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1000);

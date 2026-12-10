@@ -104,6 +104,6 @@ describe('a remote -b session', () => {
     spawnHarness(false);
     expect(mocks.startE2EGuard).not.toHaveBeenCalled();
     const env = vi.mocked(spawnPty).mock.calls[0]?.[7] as Record<string, string>;
-    expect(Object.keys(env)).toEqual(['CLAUDE_CODE_TMPDIR', 'DISABLE_AUTOUPDATER']);
+    expect(Object.keys(env)).toEqual(['CLAUDE_CODE_TMPDIR', 'DISABLE_AUTOUPDATER', 'JANISSARY_HARNESS']);
   });
 });

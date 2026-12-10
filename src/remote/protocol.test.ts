@@ -864,6 +864,10 @@ describe('frame codec', () => {
     ['spawn with a non-boolean browser flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, browser: 'yes' }],
     ['spawn with a non-boolean autoApprove flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, autoApprove: 'yes' }],
     ['spawn with a non-boolean memory flag', { type: 'spawn', id: 'r1', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24, memory: 'yes' }],
+    ['spawn with an empty model', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, model: '' }],
+    ['spawn with a non-string model', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, model: 5 }],
+    ['spawn with an empty effort', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, effort: '' }],
+    ['spawn with a non-string effort', { type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24, effort: true }],
     ['capture-request without a session', { type: 'capture-request', id: 'r1' }],
     ['capture-request with a malformed session', { type: 'capture-request', session: 'not-a-uuid', id: 'r1' }],
     ['capture-request without an id', { type: 'capture-request', session: '12345678-1234-1234-1234-123456789abc' }],
@@ -1019,6 +1023,22 @@ describe('frame codec', () => {
       type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
       harness: 'claude', cols: 80, rows: 24, mcp: true, mcpScope: 'recorded-scope',
     });
+  });
+
+  it('round-trips a spawn frame carrying the harness model and effort', () => {
+    const frame = {
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty',
+      harness: 'claude', model: 'claude-opus-5-5', effort: 'high', cols: 80, rows: 24,
+    } as const;
+    expect(decodeFrame(encodeFrame(frame))).toEqual(frame);
+  });
+
+  it('decodes a spawn frame without a model or effort with neither key', () => {
+    const decoded = decodeFrame(encodeFrame({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', harness: 'claude', cols: 80, rows: 24,
+    }));
+    expect(Object.hasOwn(decoded, 'model')).toBe(false);
+    expect(Object.hasOwn(decoded, 'effort')).toBe(false);
   });
 
   it('round-trips an explicit mcp: false rather than dropping it', () => {

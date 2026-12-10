@@ -28,16 +28,16 @@ function spawnEnv(name: string, browser: boolean) {
 }
 
 describe('harnessSpawnEnv without a browser', () => {
-  // The non-`-b` path must be byte-for-byte what it was before the browser existed, `undefined`
-  // included — every harness but claude has no environment overrides at all.
+  // The non-`-b` path carries only the harness's own overrides and its identity: every harness but
+  // claude has no environment overrides of its own, so it gets its harness name alone.
   it('returns claude\'s own overrides and no handle', () => {
     expect(spawnEnv('claude', false)).toEqual({
-      env: { CLAUDE_CODE_TMPDIR: '/ws/proj/.janissary/temp', DISABLE_AUTOUPDATER: '1' },
+      env: { CLAUDE_CODE_TMPDIR: '/ws/proj/.janissary/temp', DISABLE_AUTOUPDATER: '1', JANISSARY_HARNESS: 'claude' },
     });
   });
 
-  it.each(['opencode', 'codex'])('returns undefined for %s, exactly as harnessEnv does', (name) => {
-    expect(spawnEnv(name, false)).toEqual({ env: undefined });
+  it.each(['opencode', 'codex'])('returns only the harness name for %s', (name) => {
+    expect(spawnEnv(name, false)).toEqual({ env: { JANISSARY_HARNESS: name } });
   });
 
   it('never starts a browser', () => {
@@ -52,13 +52,14 @@ describe('harnessSpawnEnv with a browser', () => {
     expect(spawnEnv('claude', true).env).toEqual({
       CLAUDE_CODE_TMPDIR: '/ws/proj/.janissary/temp',
       DISABLE_AUTOUPDATER: '1',
+      JANISSARY_HARNESS: 'claude',
       ...BROWSER_ENV,
     });
   });
 
   // Nothing here is harness-specific: a harness with no overrides of its own still gets the browser.
   it.each(['opencode', 'codex'])('returns the two variables alone for %s', (name) => {
-    expect(spawnEnv(name, true).env).toEqual(BROWSER_ENV);
+    expect(spawnEnv(name, true).env).toEqual({ ...BROWSER_ENV, JANISSARY_HARNESS: name });
   });
 
   it('hands back the handle so the caller can own its disposal', () => {
@@ -122,6 +123,7 @@ describe('harnessSpawnEnv with MCP', () => {
     expect(mcpSpawnEnv('claude', false).env).toEqual({
       CLAUDE_CODE_TMPDIR: '/ws/proj/.janissary/temp',
       DISABLE_AUTOUPDATER: '1',
+      JANISSARY_HARNESS: 'claude',
       JANISSARY_TAB: 'asker',
       JANISSARY_MCP_URL: MCP.url,
       JANISSARY_MCP_TOKEN: MCP.token,
@@ -142,8 +144,9 @@ describe('harnessSpawnEnv with MCP', () => {
     expect(mcpSpawnEnv('claude', false).env).not.toHaveProperty('JANISSARY_MEMORY');
   });
 
-  it.each(['opencode', 'codex'])('adds only the three variables for %s', (name) => {
+  it.each(['opencode', 'codex'])('adds only the three MCP variables beside the harness name for %s', (name) => {
     expect(mcpSpawnEnv(name, false).env).toEqual({
+      JANISSARY_HARNESS: name,
       JANISSARY_TAB: 'asker',
       JANISSARY_MCP_URL: MCP.url,
       JANISSARY_MCP_TOKEN: MCP.token,
@@ -154,6 +157,7 @@ describe('harnessSpawnEnv with MCP', () => {
     expect(mcpSpawnEnv('claude', true).env).toEqual({
       CLAUDE_CODE_TMPDIR: '/ws/proj/.janissary/temp',
       DISABLE_AUTOUPDATER: '1',
+      JANISSARY_HARNESS: 'claude',
       ...BROWSER_ENV,
       JANISSARY_TAB: 'asker',
       JANISSARY_MCP_URL: MCP.url,
@@ -178,7 +182,54 @@ describe('harnessSpawnEnv with MCP', () => {
     expect(env).toEqual({
       CLAUDE_CODE_TMPDIR: '/ws/proj/.janissary/temp',
       DISABLE_AUTOUPDATER: '1',
+      JANISSARY_HARNESS: 'claude',
       ...BROWSER_ENV,
     });
+  });
+});
+
+describe('harnessSpawnEnv harness identity', () => {
+  function identity(env: NodeJS.ProcessEnv | undefined) {
+    return {
+      harness: env?.JANISSARY_HARNESS, model: env?.JANISSARY_MODEL, effort: env?.JANISSARY_EFFORT,
+    };
+  }
+
+  it.each(['claude', 'codex', 'opencode'])('names %s with and without MCP or a browser', (name) => {
+    for (const browser of [false, true]) {
+      expect(spawnEnv(name, browser).env?.JANISSARY_HARNESS).toBe(name);
+      expect(mcpSpawnEnv(name, browser).env?.JANISSARY_HARNESS).toBe(name);
+    }
+  });
+
+  it('carries the launch model and effort when given', () => {
+    const { env } = harnessSpawnEnv({
+      name: 'claude', cwd: '/ws/proj', label: 'bot', browser: false, model: 'claude-opus-5-5', effort: 'high',
+      onBrowserGone: vi.fn(), onBrowserStarted: vi.fn(),
+    });
+    expect(identity(env)).toEqual({ harness: 'claude', model: 'claude-opus-5-5', effort: 'high' });
+  });
+
+  it('carries the model and effort beside MCP and a browser', () => {
+    const { env } = harnessSpawnEnv({
+      name: 'codex', cwd: '/ws/proj', label: 'bot', browser: true, mcp: MCP, model: 'gpt-5', effort: 'low',
+      onBrowserGone: vi.fn(), onBrowserStarted: vi.fn(),
+    });
+    expect(identity(env)).toEqual({ harness: 'codex', model: 'gpt-5', effort: 'low' });
+    expect(env).toMatchObject({ JANISSARY_TAB: 'bot', ...BROWSER_ENV });
+  });
+
+  it('omits the model and effort when the launch names neither', () => {
+    const env = mcpSpawnEnv('claude', false).env;
+    expect(env).not.toHaveProperty('JANISSARY_MODEL');
+    expect(env).not.toHaveProperty('JANISSARY_EFFORT');
+  });
+
+  it('omits only the one the launch leaves out', () => {
+    const { env } = harnessSpawnEnv({
+      name: 'opencode', cwd: '/ws/proj', label: 'bot', browser: false, model: 'anthropic/claude-opus-5-5',
+      onBrowserGone: vi.fn(), onBrowserStarted: vi.fn(),
+    });
+    expect(env).toEqual({ JANISSARY_HARNESS: 'opencode', JANISSARY_MODEL: 'anthropic/claude-opus-5-5' });
   });
 });

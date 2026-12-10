@@ -6,6 +6,7 @@ import { reportAutoApproved } from '../harness/auto-approved.js';
 import { AUTO_APPROVED_MESSAGE } from '../harness/auto-approve.js';
 import { reportAutoResumeScheduled, reportAutoResumed } from '../harness/auto-resume-state.js';
 import { RESUME_ENTRY_ID, resumeEntry, resumeInstant } from '../harness/auto-resume.js';
+import { optionalModelAndEffort } from '../harness/identity-env.js';
 import { fmtNextRun } from '../schedule/display.js';
 import type { PtyLaunch, PtySession } from '../pty.js';
 import type { Managers } from '../managers.js';
@@ -19,6 +20,10 @@ export type RemotePtyOptions = {
   program: string;
   command: string;
   harness?: string;
+  // The model and effort the harness was launched with, when given. The far side publishes them in
+  // the harness's own environment, as it does every other harness variable.
+  model?: string;
+  effort?: string;
   cwd?: string;
   shell?: { nonce: string };
   launch?: PtyLaunch;
@@ -56,7 +61,7 @@ export function createRemotePtySession(
   options: RemotePtyOptions,
   onExit: (exitCode: number) => void,
 ): PtySession {
-  const { id, program, command, harness, cwd, shell, launch, env, offline, browser, cols, rows, agentName, autoApprove, autoResume, mcp, mcpScope, memory } = options;
+  const { id, program, command, harness, model, effort, cwd, shell, launch, env, offline, browser, cols, rows, agentName, autoApprove, autoResume, mcp, mcpScope, memory } = options;
   let attaching = true;
   const pending: Array<() => void> = [];
   const deliver = (callback: () => void) => {
@@ -125,6 +130,7 @@ export function createRemotePtySession(
   });
   channel.send({
     type: 'spawn', id, program, command, mode: 'pty', harness, cwd, shell, launch, env, cols, rows, offline, browser, autoApprove, autoResume, mcp, mcpScope,
+    ...optionalModelAndEffort(model, effort),
     ...(memory === true && { memory }),
     ...(agentName && { agentName }),
   });

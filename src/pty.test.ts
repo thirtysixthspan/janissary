@@ -345,4 +345,20 @@ describe('spawnPty', () => {
       expect.objectContaining({ cwd: '/custom/path' }),
     );
   });
+
+  // A harness started from inside another harness's tab must not take its parent's model or
+  // effort when it was launched without one: it runs on its own harness default.
+  it('gives a harness launched without a model or effort neither of its parent\'s', () => {
+    const saved = { ...process.env };
+    Object.assign(process.env, { JANISSARY_HARNESS: 'codex', JANISSARY_MODEL: 'parent-model', JANISSARY_EFFORT: 'max' });
+    try {
+      spawnPty('claude', 'claude', '/tmp', { onData: vi.fn(), onExit: vi.fn() }, 80, 24, undefined, { JANISSARY_HARNESS: 'claude' }, { harness: true });
+      const env = (mockPtySpawn.mock.calls[0] as unknown as [string, string[], { env: NodeJS.ProcessEnv }])[2].env;
+      expect(env.JANISSARY_HARNESS).toBe('claude');
+      expect(env).not.toHaveProperty('JANISSARY_MODEL');
+      expect(env).not.toHaveProperty('JANISSARY_EFFORT');
+    } finally {
+      process.env = saved;
+    }
+  });
 });

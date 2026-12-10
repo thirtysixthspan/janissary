@@ -24,10 +24,11 @@ export type OpenCodeSelectionOutcome =
   | Readonly<{ refusal: LaunchRefusal }>;
 
 // The one decision every OpenCode model selection goes through: the capability must exist, the
-// requested effort must be one of the model's variants, the application must be accepted, and the
-// session itself must report the requested combination back. Janissary's own launch record is not
-// evidence that the provider took it. Admission refuses an OpenCode effort until a launching
-// surface supplies a variant list, so in production this adapter applies only the model.
+// application must be accepted, and the session itself must report the requested model back.
+// Janissary's own launch record is not evidence that the provider took it. A requested effort is
+// applied as the model's variant but neither checked against the model's variant list nor read
+// back: like an interactive launch, OpenCode decides what a variant it does not offer means. The
+// switch answers only success or failure, so a refused switch names every value it was given.
 export async function selectOpenCodeSession(
   session: OpenCodeSession,
   model: string,
@@ -37,15 +38,13 @@ export async function selectOpenCodeSession(
   if (variants === undefined) {
     return { refusal: invalidLaunch(`The installed OpenCode cannot enumerate variants for "${model}".`) };
   }
-  if (effort !== undefined && !variants.includes(effort)) {
-    return { refusal: invalidLaunch(`Unsupported variant "${effort}" for model "${model}".`) };
-  }
   if (!(await session.apply(model, effort))) {
-    return { refusal: invalidLaunch(`OpenCode refused model "${model}".`) };
+    const withEffort = effort === undefined ? '' : ` with effort "${effort}"`;
+    return { refusal: invalidLaunch(`OpenCode refused model "${model}"${withEffort}.`) };
   }
   const measured = await session.measured();
-  if (measured === undefined || measured.model !== model || (effort !== undefined && measured.variant !== effort)) {
-    return { refusal: invalidLaunch('OpenCode did not apply the requested model and effort.') };
+  if (measured === undefined || measured.model !== model) {
+    return { refusal: invalidLaunch(`OpenCode did not apply the requested model "${model}".`) };
   }
   return { selection: { model, ...(effort !== undefined && { variant: effort }) } };
 }

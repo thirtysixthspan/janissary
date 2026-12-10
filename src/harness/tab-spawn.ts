@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { makeHarnessTab } from '../tab/index.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from './index.js';
 import { harnessSpawnEnv } from './scratch-dir.js';
+import { optionalModelAndEffort } from './identity-env.js';
 import { reportBrowserGone } from './browser-gone.js';
 import { reportBrowserStarted } from './browser-started.js';
 import { autoApproveWithoutWorkspaceWarning } from './auto-approve.js';
@@ -144,7 +145,7 @@ export class HarnessTabSpawn {
     const spawnEnv = channel
       ? { env: undefined, handle: undefined }
       : harnessSpawnEnv({
-        name, cwd, label, browser,
+        name, cwd, label, browser, model, effort,
         ...(mcp.enabled && mcp.launch !== undefined && { mcp: mcp.launch }),
         onBrowserGone: (message, log) => reportBrowserGone(this.managers, label, message, log),
         onBrowserStarted: () => reportBrowserStarted(this.managers, label),
@@ -156,6 +157,7 @@ export class HarnessTabSpawn {
       const id = channel
         ? this.managers.pty.registerRemotePty(label, channel, {
           program, command, harness: name, offline, browser, autoApprove, autoResume, mcp: mcp.enabled,
+          ...optionalModelAndEffort(model, effort),
           ...(mcp.memory && { memory: true }),
           ...(mcp.launch?.scope !== undefined && { mcpScope: mcp.launch.scope }),
         }, options.resumePtyId)

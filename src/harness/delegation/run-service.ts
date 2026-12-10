@@ -35,9 +35,8 @@ export type RunServiceOptions = Readonly<{
   // The per-caller-terminal write queues. One registry per service keeps every run of a caller and
   // its caller-routed questions behind the same terminal, and the service owns their lifetime.
   callerWrites?: CallerWrites;
-  // The harness capabilities the launch is admitted against. A launch that names a model or an
-  // effort that needs the variant list is refused without them, so the launch surface must supply
-  // them rather than defaulting to no validation.
+  // The harness capabilities the launch is admitted against. A launch that names a model is refused
+  // without them, so the launch surface must supply them rather than defaulting to no validation.
   capabilities: LaunchCapabilities;
   // The remote caller's link, when this service runs on a far host. The local service omits it.
   link?: LaunchLink;

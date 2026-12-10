@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { startLazyE2EBrowserServer, type E2EBrowserHandle } from '../browser/e2e-server.js';
 import { MCP_ENV } from '../mcp/environment.js';
+import { HARNESS_ENV } from './identity-env.js';
 
 // Experimental: the claude CLI's own scratch/cwd-tracking files default to /tmp. Pointing
 // CLAUDE_CODE_TMPDIR at a project-local directory instead means a sandboxed harness tab doesn't
@@ -20,6 +21,14 @@ export function harnessEnv(name: string, cwd: string): NodeJS.ProcessEnv | undef
   return { CLAUDE_CODE_TMPDIR: claudeTmpDir(cwd), DISABLE_AUTOUPDATER: '1' };
 }
 
+function harnessIdentityEnv(name: string, model: string | undefined, effort: string | undefined): NodeJS.ProcessEnv {
+  return {
+    [HARNESS_ENV.harness]: name,
+    ...(model !== undefined && { [HARNESS_ENV.model]: model }),
+    ...(effort !== undefined && { [HARNESS_ENV.effort]: effort }),
+  };
+}
+
 export type HarnessSpawnEnv = {
   env: NodeJS.ProcessEnv | undefined;
   // Set only for a `-b` launch. The caller hands it to the tab's `HarnessRuntime`, which closes it
@@ -29,26 +38,29 @@ export type HarnessSpawnEnv = {
 
 /**
  * Everything a harness binary's spawn environment gains on the machine it runs on: `harnessEnv`
- * above, plus — for a `-b` launch — the e2e browser's two variables and the handle that owns it.
- * Both local and remote spawns call this, which is what makes the "a remote launch builds its own
- * copy on the far side" rule hold for the browser variables too.
+ * above, the harness identity variables, plus — for a `-b` launch — the e2e browser's two
+ * variables and the handle that owns it. Both local and remote spawns call this, which is what
+ * makes the "a remote launch builds its own copy on the far side" rule hold for the browser
+ * variables too.
  *
  * The browser behind the endpoint is not started here. `-b` publishes the endpoint and the guard
  * that serves it; the Chromium comes up when the harness first connects to it, which is why a `-b`
  * tab that never drives a browser never pays for one.
  *
- * With no browser or MCP requested the result is exactly `harnessEnv`'s, `undefined` and all, so
- * those paths are byte-for-byte what they were before this existed.
+ * The identity variables sit outside the MCP block, so a `--no-mcp` or `--offline` launch still
+ * gets them. With no browser or MCP requested the result is `harnessEnv`'s overrides plus the
+ * identity variables alone.
  */
 export function harnessSpawnEnv(
   options: {
     name: string; cwd: string; label: string; browser: boolean;
+    model?: string; effort?: string;
     mcp?: { url: string; token: string; memory?: string; scope?: string };
     onBrowserGone: (message: string, log?: string) => void;
     onBrowserStarted: () => void;
   },
 ): HarnessSpawnEnv {
-  const base = harnessEnv(options.name, options.cwd);
+  const base = { ...harnessEnv(options.name, options.cwd), ...harnessIdentityEnv(options.name, options.model, options.effort) };
   const mcp = options.mcp === undefined ? undefined : {
     [MCP_ENV.tab]: options.label,
     [MCP_ENV.url]: options.mcp.url,
@@ -59,7 +71,7 @@ export function harnessSpawnEnv(
       CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT: '0',
     }),
   };
-  if (!options.browser) return mcp === undefined ? { env: base } : { env: { ...base, ...mcp } };
+  if (!options.browser) return { env: { ...base, ...mcp } };
   const browser = startLazyE2EBrowserServer({
     label: options.label, onGone: options.onBrowserGone, onStarted: options.onBrowserStarted,
   });

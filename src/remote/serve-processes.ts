@@ -1,7 +1,7 @@
 import { spawnPty } from '../pty.js';
 import { shellStartupEnvironment } from '../shell/zsh-startup/script.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
-import { harnessSpawnEnv } from '../harness/scratch-dir.js';
+import { farHarnessEnv } from './serve-harness-env.js';
 import { messageBus } from '../bus.js';
 
 import type { ScreenCapture } from '../harness/screen.js';
@@ -9,7 +9,6 @@ import { buildHarnessDetection, type HarnessDetection } from './serve-processes-
 import { normalizeSpawnFrame } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
-import { withoutMcpEnvironment } from '../mcp/environment.js';
 import { spawnPipeProcess } from './serve-pipe-process.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import type { ProjectTokens } from '../project/tokens.js';
@@ -170,31 +169,22 @@ export class RemoteProcesses {
     const workspaceDir = options.workspaceDir ?? this.workspaceDir;
     const label = options.label ?? this.label;
     const cwd = shell === undefined ? workspaceDir : processShellCwd(this.workspaceDir, frame.cwd);
-    // The remote builds its own copy of the harness environment, browser and MCP endpoint included:
-    // both name ports and mints tokens on this host, so neither could have been computed on the other
-    // side and shipped over. `spawn` awaits the endpoint bind first, so the URL placed here is one
-    // this host actually bound. Frames for this id that arrived during that wait were held by
-    // `PendingSpawns`: a kill or `killAll` cancelled the spawn before it got here, and input and the
-    // latest resize are replayed once the entry exists.
-    const spawnEnv = frame.harness === undefined
-      ? { env: undefined, handle: undefined }
-      : harnessSpawnEnv({
-        name: frame.harness, cwd: workspaceDir, label, browser: frame.browser ?? false,
-        mcp,
-        // The message travels with the frame: only this host saw the browser's own output, and the
-        // tab that needs it is on the other side of the ssh transport.
-        onBrowserGone: (message) => this.send({ type: 'browser-exited', id: frame.id, message }),
-        onBrowserStarted: () => this.send({ type: 'browser-started', id: frame.id }),
-      });
+    // `spawn` awaits the endpoint bind first, so the URL placed here is one this host actually
+    // bound. Frames for this id that arrived during that wait were held by `PendingSpawns`: a kill or
+    // `killAll` cancelled the spawn before it got here, and input and the latest resize are replayed
+    // once the entry exists.
+    const { spawnEnv, incomingEnv } = farHarnessEnv({
+      frame, workspaceDir, label, mcp,
+      // The message travels with the frame: only this host saw the browser's own output, and the
+      // tab that needs it is on the other side of the ssh transport.
+      onBrowserGone: (message) => this.send({ type: 'browser-exited', id: frame.id, message }),
+      onBrowserStarted: () => this.send({ type: 'browser-started', id: frame.id }),
+    });
     const browser = browserHandle(spawnEnv.handle);
     // A throw here leaves before `spawn` records the entry, so neither `kill` nor `finish` will ever
     // reach the browser recorded a line above. Give it back here or nothing will.
     let session;
     try {
-      // What this host publishes wins over overrides shipped in the frame: a local value naming a
-      // port or a token on this machine would point the harness somewhere it must not reach.
-      const incomingEnv = frame.env === undefined || frame.harness === undefined
-        ? frame.env : withoutMcpEnvironment(frame.env);
       const launch = frame.launch ?? (shell === undefined ? undefined : { shell: 'zsh', args: [] });
       const extraEnv = shell === undefined
         ? (spawnEnv.env === undefined ? incomingEnv : { ...incomingEnv, ...spawnEnv.env })

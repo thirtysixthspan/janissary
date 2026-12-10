@@ -12,6 +12,7 @@ import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/run-settlement.js';
 import type { RunService } from '../harness/delegation/run-service.js';
 import { HARNESS_COMMANDS, buildHarnessCommand } from '../harness/index.js';
+import { optionalModelAndEffort } from '../harness/identity-env.js';
 import type { ServerFrame } from './protocol-frames.js';
 import { callerTerminalDeps, startRemoteContinuation, startRemoteDelivery } from './serve-delegation-terminal.js';
 import type { RemoteProcesses } from './serve-processes.js';
@@ -119,6 +120,7 @@ export class RemoteRunLaunch {
       type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
       command: buildHarnessCommand(launch.harness, launch.model, launch.effort, { mcp: true, delegated: true }),
       mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
+      ...optionalModelAndEffort(launch.model, launch.effort),
       autoApprove: supportsHarnessAutoApprove(launch.harness),
       autoResume: supportsHarnessAutoResume(launch.harness),
       mcp: true, memory: true, agentName: label, cwd: directory,

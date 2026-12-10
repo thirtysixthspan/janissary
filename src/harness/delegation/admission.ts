@@ -39,11 +39,9 @@ export type NormalizedLaunch = Readonly<{
 export type LaunchReceipt = Readonly<{ runId: string; status: RunStatus }>;
 
 // The harness capabilities a delegated launch is checked against before a record exists. The model
-// catalog answers which models a harness knows, and the OpenCode adapter answers which variants the
-// requested model supports; both are supplied by the launch surface that owns them.
+// catalog answers which models a harness knows; it is supplied by the launch surface that owns it.
 export type LaunchCapabilities = Readonly<{
   isKnownModel: (harness: string, model: string) => boolean;
-  variantsFor: (harness: string, model: string) => readonly string[] | undefined;
 }>;
 
 // The remote caller's link state as admission reads it. The local service has no link, so its
@@ -105,8 +103,10 @@ function checkEvents(events: boolean | undefined): LaunchRefusal | undefined {
     : invalidLaunch();
 }
 
-// Claude and Codex translate any effort level into their own flag. OpenCode has no effort flag, so
-// its effort is only expressible as a variant of a requested model.
+// Effort is Janissary's own setting. Claude and Codex translate any effort level into their own
+// flag. OpenCode has no effort flag, so the launch converts its effort into the requested model's
+// variant, the same way an interactive launch does; with no model there is nothing to attach it to.
+// The variant is not checked against the model's list: OpenCode decides what an unknown one means.
 const EFFORT_FLAG_HARNESSES = new Set(['claude', 'codex']);
 
 function checkModel(
@@ -124,24 +124,11 @@ function checkModel(
     : invalidLaunch(`Unknown model for harness "${harness}".`);
 }
 
-function checkEffort(
-  harness: string,
-  model: string | undefined,
-  effort: string | undefined,
-  capabilities: LaunchCapabilities | undefined,
-): LaunchRefusal | undefined {
+function checkEffort(harness: string, model: string | undefined, effort: string | undefined): LaunchRefusal | undefined {
   if (effort === undefined) return undefined;
   if (typeof effort !== 'string' || effort.trim() === '') return invalidLaunch('effort must not be blank.');
-  if (EFFORT_FLAG_HARNESSES.has(harness)) return undefined;
-  if (model === undefined) return invalidLaunch('OpenCode effort is a model variant and requires a model.');
-  if (capabilities === undefined) {
-    return invalidLaunch('Cannot validate the requested variant without harness capabilities.');
-  }
-  const variants = capabilities.variantsFor(harness, model);
-  if (variants === undefined) return invalidLaunch(`The installed ${harness} cannot enumerate variants.`);
-  return variants.includes(effort)
-    ? undefined
-    : invalidLaunch('Unsupported variant for the requested model.');
+  if (EFFORT_FLAG_HARNESSES.has(harness) || model !== undefined) return undefined;
+  return invalidLaunch('OpenCode effort is a model variant and requires a model.');
 }
 
 function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
@@ -159,9 +146,8 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
 }
 
 // A pure check of one launch. It returns the normalized launch or a refusal; it never creates a
-// record, starts a child, or asks for a workspace. A launch that names a model, or an effort that
-// needs the harness's variant list, is refused when capabilities are absent, so validation is
-// never silently skipped.
+// record, starts a child, or asks for a workspace. A launch that names a model is refused when
+// capabilities are absent, so model validation is never silently skipped.
 export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities, link?: LaunchLink): LaunchAdmission {
   if (link?.disconnected === true) {
     return { refusal: refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON) };
@@ -175,7 +161,7 @@ export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabil
     checkRequestId(request.requestId) ??
     checkEvents(request.events) ??
     checkModel(request.harness, request.model, capabilities) ??
-    checkEffort(request.harness, request.model, request.effort, capabilities);
+    checkEffort(request.harness, request.model, request.effort);
   if (firstRefusal !== undefined) return { refusal: firstRefusal };
   return { launch: normalizeLaunch(request) };
 }

@@ -388,7 +388,7 @@ describe('createLocalExecutor', () => {
     }
 
     function serviceWithRuns() {
-      const service = new RunService({ capabilities: { isKnownModel: () => true, variantsFor: () => {} } });
+      const service = new RunService({ capabilities: { isKnownModel: () => true } });
       const launch = (caller: RunCaller): RunRecord => {
         const outcome = service.launch(caller, { harness: 'claude', command: 'work' });
         if (!('receipt' in outcome)) throw new Error('launch refused');
