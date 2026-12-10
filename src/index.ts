@@ -4,7 +4,7 @@ import { createController } from './controller.js';
 import { makeToken, originAllowed, tokenFromReq as tokenFromRequest, tokenMatches } from './security.js';
 import type { ServerEvent } from './protocol.js';
 import { buildStateEvent } from './state/event.js';
-import { attachClientConnection } from './client-connection.js';
+import { attachClientConnection } from './client/connection.js';
 import { guardRequest } from './request-boundary.js';
 import { staticFileServer } from './serve-static.js';
 import { messageBus } from './bus.js';
