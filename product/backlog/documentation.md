@@ -4,8 +4,6 @@
 
 ## development
 
-* monitoring (3/10) — Of 48 user-visible facts, 47 are correct, one is missing and none are wrong. The missing fact is the negative guarantee that native zsh input is not modified while inline suggestions and monitor-question replies render into the shell's visible output. Add a short note to the What a monitor sees section of `documentation/user-documentation/automation/monitoring.md`; no new page, `help/monitor.md` change or `help/commands.md` row is needed. Ground truth: `product/specs/monitoring.md`, `src/monitor/manager.ts`, `src/monitor/reply-format.ts`, `web/src/ReportingSection.tsx`.
-
 * pull-request-review (3/10) — Of 42 user-visible facts, 41 are correct, one is missing and none are wrong. The missing fact is the delegation preflight: before preparing its own workspace, a feature workflow that delegates confirms both that it can launch delegates and that it knows which harness it runs in, and if either is missing it stops as blocked without preparing anything, pushing a branch or opening a pull request. Add this edge-case error condition to the Reviews inside a feature build and Focused reviews and resolution reviews sections of `documentation/user-documentation/workflows/pull-request-review.md`; no new page or help change is needed. Ground truth: `product/specs/pull-request-review.md`, `ai/tasks/feature/build-a-complex-feature.md`, `ai/guidelines/harness-delegation.md`.
 
 * remote-server (3/10) — Of 47 user-visible facts, 45 are correct, two are missing and none are wrong. The missing facts are that remote `open`/`edit` tool calls refuse a file over 16 MiB with `limit 16 MB`, and that a delegated harness child launched through the `harness` MCP tool from a remote tab runs in a leased run clone owned by the far host, appears as a harness tab in the caller's group without stealing focus, and settles as `cancelled` with `Child tab closed.` when that tab closes. Add the 16 MiB refusal to the file-from-a-harness section of `documentation/user-documentation/advanced-agents/mcp-server.md` and `help/mcp.md`, and a short remote-delegation subsection to `documentation/user-documentation/advanced-agents/remote-agents.md` with a matching note in `help/mcp.md`; no new page or `help/commands.md` row is needed. Ground truth: `product/specs/remote-server.md`, `src/openers/editor.ts`, `src/mcp/file-target.ts`, `src/harness/delegation/local-launch.ts`.
@@ -25,6 +23,8 @@
 ## declined
 
 ## resolved
+
+* monitoring — documented in documentation/user-documentation/automation/monitoring.md (removed 2026-12-10)
 
 * models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md (removed 2026-12-10)
 

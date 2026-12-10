@@ -80,7 +80,7 @@ In a reporting tab, a suggestion that carries a command shows it as a clickable 
 
 Only one direct question or scheduled flush can be in flight for a monitor at a time. If it is busy, wait and try again.
 
-Inline suggestions and `monitor ask` replies arrive as background replies with a stable ID. The shell writes each completed reply into its visible output, ignores repeated copies of the same reply, and replays replies it still holds when you reconnect to the tab. Reporting-tab delivery is unchanged.
+Inline suggestions and `monitor ask` replies arrive as background replies with a stable ID. The shell writes each completed reply into its visible output, ignores repeated copies of the same reply, and replays replies it still holds when you reconnect to the tab. It never changes the text you have typed at the zsh prompt. Reporting-tab delivery is unchanged.
 
 A monitor also shares the owner tab's core session for the persona's role with typed prompts and editor persona queries that use that role. One prompt per role can run at a time on that session. A flush or direct question can therefore meet `ACP: a prompt is already running.` when an `ask`, `tell`, or editor persona prompt for the same role is already running. A typed prompt for that role meets the same refusal while a monitor prompt is running.
 
