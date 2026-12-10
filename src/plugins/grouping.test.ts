@@ -32,6 +32,7 @@ function makeManagers(): Managers {
     command: { closeTab: vi.fn() },
     database: { forgetTab: vi.fn(), closeTab: vi.fn(), closeAll: vi.fn() },
     remote: { closeTab: vi.fn() },
+    plugins: { closeTab: vi.fn() },
     mcp: { closeTab: vi.fn() },
   } as unknown as Managers);
   return managers;

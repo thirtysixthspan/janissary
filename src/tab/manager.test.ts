@@ -56,7 +56,7 @@ function makeManagers(): Managers {
     // Which plugins asked for their terminals to be recorded. Empty, so the cases below that assert
     // on adoption and on a refused spawn are asserting about those and not about recording; the
     // recording cases declare it themselves.
-    plugins: { declarations: [] as { id: string; recordsTerminal?: boolean }[] },
+    plugins: { declarations: [] as { id: string; recordsTerminal?: boolean }[], closeTab: vi.fn() },
     fileNavigator: { closeTab: vi.fn() },
     editorWatch: { closeTab: vi.fn(), watch: vi.fn() },
     schedule: { delete: vi.fn(), closeTab: vi.fn(), get: vi.fn() },

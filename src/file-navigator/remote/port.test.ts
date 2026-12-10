@@ -30,6 +30,20 @@ function harness(ready: Promise<unknown> = Promise.resolve('/remote/ws')) {
 }
 
 describe('RemoteFileSystemPort', () => {
+  it('sends the close frame during disposal, before detaching from the channel', async () => {
+    const h = harness();
+    await vi.waitFor(() => expect(h.sent).toEqual([{ type: 'filesystem-open', session: 'files-1' }]));
+    vi.mocked(h.channel.detachNavigator).mockImplementation(() => {
+      expect(h.sent.at(-1)).toEqual({ type: 'filesystem-close', session: 'files-1' });
+    });
+
+    h.port.dispose();
+    h.port.dispose();
+
+    expect(h.channel.detachNavigator).toHaveBeenCalledOnce();
+    expect(h.sent.filter((frame) => frame.type === 'filesystem-close')).toHaveLength(1);
+  });
+
   it('opens once, sends a request, and resolves its matching reply', async () => {
     const h = harness();
     const pending = h.port.readDirectory('/remote/ws', 'src');
@@ -649,7 +663,7 @@ describe('RemoteFileSystemPort remaining operations', () => {
 
     await expect(port.rename('/remote/ws', 'a.txt', 'b.txt'))
       .resolves.toMatchObject({ ok: false, reason: expect.stringContaining('closed') as string });
-    expect(sent.some((frame) => frame.type === 'filesystem-open')).toBe(false);
+    expect(sent).toEqual([]);
     expect(listener).toBeDefined();
   });
 });

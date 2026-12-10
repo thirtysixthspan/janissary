@@ -4,10 +4,9 @@ import {
   type TabPluginPresentation, type TabPluginServerCapabilities,
   type TabPluginReattachRecord,
 } from './api.js';
-import { disposePluginHost, disposePluginRecord } from './host-dispose.js';
+import { disposePluginHost } from './host-dispose.js';
 import { tabPluginCatalog } from './catalog.js';
 import { reportPluginFailure, type PluginFailureOrigin } from './failure.js';
-import { errorFirstLine } from '../error-text.js';
 import { invokePlugin, type PluginCallOutcome } from './invoke.js';
 import { openerPresentation } from './presentation.js';
 import { tabPluginLoaders } from './loaders.js';
@@ -21,11 +20,12 @@ import { runPluginSelectionAction } from './selection.js';
 import { recordStatus, type PluginRecord, type TabPluginStatus } from './status.js';
 import { startPluginActivation } from './start-activation.js';
 import { buildPluginRecords } from './host-records.js';
-import { closePluginTabs } from './teardown.js';
+import { disablePluginRecord } from './teardown.js';
 import { noteInOriginTab } from './transcript-note.js';
 import { openPluginSibling, runPluginCommand } from './sibling.js';
 import { reattachPlugin } from './reattach.js';
 import { authorizeRestartIntent } from './restart-intent-authorization.js';
+import { PluginRemoteResources } from './remote-resources.js';
 
 export type TabPluginHostOptions = {
   activationTimeoutMs?: number;
@@ -37,6 +37,7 @@ export type TabPluginHostOptions = {
 export class TabPluginHost {
   private readonly records: Map<string, PluginRecord>;
   private readonly disabledTabPlugins = new Map<string, string>();
+  private readonly remoteResources = new PluginRemoteResources();
   private readonly activationTimeoutMs: number;
   private readonly handlerTimeoutMs: number;
   private readonly subscriptions: Subscription[];
@@ -125,10 +126,18 @@ export class TabPluginHost {
     };
   }
 
+  releaseRemoteFilesystem(label: string): void { this.remoteResources.release(label); }
+
+  closeTab(label: string): void {
+    this.releaseRemoteFilesystem(label);
+    this.disabledTabPlugins.delete(label);
+  }
+
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    disposePluginHost(this.subscriptions, this.records.values());
+    this.disabledTabPlugins.clear();
+    disposePluginHost(this.subscriptions, this.records.values(), this.remoteResources);
   }
 
   // Activate if needed, then make one guarded call. A rejection goes to the originating transcript
@@ -165,6 +174,7 @@ export class TabPluginHost {
         answeringLabel: options.answeringLabel,
         disable: (error, failureOrigin) => { this.disable(record, error, failureOrigin); },
         adoptPtyId: options.adoptPtyId,
+        remoteResources: this.remoteResources,
       },
     );
   }
@@ -202,21 +212,7 @@ export class TabPluginHost {
   }
 
   private disable(record: PluginRecord, error: unknown, origin: PluginFailureOrigin): string {
-    if (record.state === 'disabled') {
-      return reportPluginFailure(this.managers, record.declaration.id, record.reason, origin);
-    }
-    record.state = 'disabled';
-    record.reason = errorFirstLine(error);
-    const message = reportPluginFailure(this.managers, record.declaration.id, error, origin);
-    for (const label of closePluginTabs(this.managers, record.declaration.id)) {
-      this.disabledTabPlugins.set(label, record.declaration.id);
-    }
-    this.disposeActivation(record);
-    return message;
-  }
-
-  private disposeActivation(record: PluginRecord): void {
-    disposePluginRecord(record);
+    return disablePluginRecord(this.managers, record, error, origin, this.disabledTabPlugins);
   }
 
 }

@@ -1,7 +1,6 @@
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import type { Tab } from '../tab/types.js';
-import { releasePluginRemoteResource } from '../plugins/remote-capabilities.js';
 import type { RemoteEntry } from './attach.js';
 import type { RemoteProcessState } from './protocol-frames.js';
 import type { RemoteStoreReadyFrame } from './sql-frames.js';
@@ -88,9 +87,9 @@ export class RemoteMemoryTabs {
     if (tab.memorySqlSource === undefined) return;
     this.discardArtifacts(tab.memorySqlSource.session, tab.memorySqlSource.process);
     delete tab.memorySqlSource;
+    this.managers.plugins.releaseRemoteFilesystem(tab.label);
     this.managers.remote.release(tab.label);
     this.managers.remote.clearRemoteTarget(tab);
-    releasePluginRemoteResource(tab.label);
     messageBus.emit('state', { type: 'dirty', tab: tab.label });
   }
 

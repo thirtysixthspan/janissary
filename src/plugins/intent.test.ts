@@ -92,8 +92,13 @@ describe('TabPluginHost intent routing', () => {
 
   it('returns the recorded disabled reason without calling behavior again', async () => {
     const fixture = setup();
+    fixture.closeTab.mockImplementation((index: number) => {
+      fixture.host.closeTab(fixture.tabs[index].label);
+      fixture.tabs.splice(index, 1);
+    });
     await fixture.host.intent('fixture', 'echo', {});
     fixture.host.clientFailed('fixture', 'client chunk rejected');
+    expect(fixture.tabs.map((tab) => tab.label)).toEqual(['janus']);
     await expect(fixture.host.intent('fixture', 'echo', {}))
       .rejects.toThrow('Tab plugin "fixture" disabled: client chunk rejected.');
     expect(fixture.intent).toHaveBeenCalledOnce();

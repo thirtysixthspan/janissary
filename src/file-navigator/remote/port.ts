@@ -39,6 +39,7 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   private requests = new RemotePortRequests();
   private watchers = new RemotePortWatchers();
   private closeReason: string | undefined;
+  private openSent = false;
   private opened: Promise<void>;
   private workspace: Promise<string>;
   private paths: RemotePortPaths;
@@ -57,7 +58,10 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   dispose(): void {
     if (this.closeReason) return;
     this.closeReason = CLOSED_REASON;
-    void this.closeSession();
+    if (this.openSent) {
+      try { this.channel.send({ type: 'filesystem-close', session: this.session }); } catch { /* transport already closed */ }
+    }
+    void this.opened.catch(() => {});
     this.channel.detachNavigator(this.session);
     this.requests.failAll(CLOSED_REASON);
     this.watchers.clear();
@@ -235,12 +239,6 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
     await this.workspace;
     if (this.closeReason) throw new Error(this.closeReason);
     this.channel.send({ type: 'filesystem-open', session: this.session });
-  }
-
-  private async closeSession(): Promise<void> {
-    try {
-      await this.opened;
-      this.channel.send({ type: 'filesystem-close', session: this.session });
-    } catch { /* a session that never opened needs no close frame */ }
+    this.openSent = true;
   }
 }

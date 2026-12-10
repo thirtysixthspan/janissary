@@ -5,13 +5,10 @@ import { makeTab } from '../tab/index.js';
 import { closeTabResources } from '../tab/cleanup.js';
 import type { Tab } from '../tab/types.js';
 import type { TabPluginDeclaration } from './api.js';
-import { releasePluginRemoteResource } from './remote-capabilities.js';
 import { remoteJoinCapabilities } from './remote-join-capabilities.js';
+import { PluginRemoteResources } from './remote-resources.js';
 
-vi.mock('./remote-capabilities.js', () => ({
-  releasePluginRemoteResource: vi.fn(),
-  releasePluginRemoteResources: vi.fn(),
-}));
+const remoteResources = new PluginRemoteResources();
 
 const declaration = { id: 'search' } as TabPluginDeclaration;
 const SOURCE = 'agent-1';
@@ -51,6 +48,7 @@ function setup(): Setup {
     workspace: { release: vi.fn(), cancel: vi.fn() },
     shell: noop, acp: noop, browser: noop, pty: noop, harness: noop, terminalRuntime: noop, shellTranscript: noop,
     fileNavigator: noop, editorWatch: noop, schedule: noop, questions: noop, mcp: noop,
+    plugins: { closeTab: (label: string) => remoteResources.release(label) },
     database: { forgetTab: vi.fn(), closeTab: vi.fn(), closeAll: vi.fn() },
     communication: noop, command: noop,
   } as unknown as Managers;
@@ -59,11 +57,11 @@ function setup(): Setup {
 
 describe('remoteJoinCapabilities', () => {
   let emit: ReturnType<typeof vi.spyOn>;
-  beforeEach(() => { emit = vi.spyOn(messageBus, 'emit'); });
-  afterEach(() => { vi.restoreAllMocks(); vi.mocked(releasePluginRemoteResource).mockClear(); });
+  beforeEach(() => { emit = vi.spyOn(messageBus, 'emit'); vi.spyOn(remoteResources, 'release'); });
+  afterEach(() => { vi.restoreAllMocks(); });
 
   const caps = (managers: Managers, enabled = true) =>
-    remoteJoinCapabilities({ managers, declaration, isEnabled: () => enabled });
+    remoteJoinCapabilities({ managers, declaration, remoteResources, isEnabled: () => enabled });
 
   it('joins in place, copying the source remote and emitting dirty', () => {
     const { own, source, managers, remote } = setup();
@@ -110,7 +108,8 @@ describe('remoteJoinCapabilities', () => {
     expect(remote.release).toHaveBeenCalledWith(OWN);
     expect(remote.clearRemoteTarget).toHaveBeenCalledWith(own);
     expect(own.remote).toBeUndefined();
-    expect(releasePluginRemoteResource).toHaveBeenCalledWith(OWN);
+    expect(remoteResources.release).toHaveBeenCalledWith(OWN);
+    expect(remoteResources.release).toHaveBeenCalledBefore(remote.release);
     expect(emit).toHaveBeenCalledWith('state', { type: 'dirty' });
   });
 
@@ -132,19 +131,19 @@ describe('remoteJoinCapabilities', () => {
     capabilities.releaseRemoteWorkspace('k1');
     capabilities.releaseRemoteWorkspace('missing');
     expect(remote.release).not.toHaveBeenCalled();
-    expect(releasePluginRemoteResource).not.toHaveBeenCalled();
+    expect(remoteResources.release).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();
   });
 
-  it('closing a joined tab releases through cleanup, and a released one does not', () => {
+  it('closing a joined tab releases through cleanup, and a released one does not', async () => {
     const { own, managers, remote } = setup();
     const capabilities = caps(managers);
     capabilities.joinRemoteWorkspace('k1', SOURCE);
-    closeTabResources(own, managers, new Map());
+    await closeTabResources(own, managers, new Map());
     expect(remote.closeTab).toHaveBeenCalledWith(OWN);
     remote.closeTab.mockClear();
     capabilities.releaseRemoteWorkspace('k1');
-    closeTabResources(own, managers, new Map());
+    await closeTabResources(own, managers, new Map());
     expect(remote.closeTab).not.toHaveBeenCalled();
   });
 });

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../managers.js';
-import { releasePluginRemoteResources, remoteCapabilities } from './remote-capabilities.js';
+import { remoteCapabilities } from './remote-capabilities.js';
+import { PluginRemoteResources } from './remote-resources.js';
 
 const port = vi.hoisted(() => ({
   search: vi.fn(),
@@ -42,7 +43,7 @@ function fakeManagers(options: { riding?: boolean } = {}): Managers {
 }
 
 const capabilitiesFor = (managers: Managers, isEnabled = () => true) =>
-  remoteCapabilities({ managers, originLabel: 'shell1', declaration, isEnabled });
+  remoteCapabilities({ managers, originLabel: 'shell1', declaration, isEnabled, remoteResources: new PluginRemoteResources() });
 
 describe('remote workspace file capabilities', () => {
   beforeEach(() => {
@@ -53,7 +54,6 @@ describe('remote workspace file capabilities', () => {
   });
 
   afterEach(() => {
-    releasePluginRemoteResources();
     vi.clearAllMocks();
   });
 

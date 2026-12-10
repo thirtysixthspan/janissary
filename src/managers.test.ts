@@ -111,6 +111,10 @@ describe('MANAGER_TAB_RELEASE', () => {
     expect(MANAGER_TAB_RELEASE.indexOf('terminalRuntime')).toBeGreaterThan(MANAGER_TAB_RELEASE.indexOf('pty'));
   });
 
+  it('releases plugin filesystems before the remote transport', () => {
+    expect(MANAGER_TAB_RELEASE.indexOf('plugins')).toBeLessThan(MANAGER_TAB_RELEASE.indexOf('remote'));
+  });
+
   it('includes mcp so a closing harness tab revokes its scoped bearer', () => {
     expect(MANAGER_TAB_RELEASE).toContain('mcp');
   });
