@@ -7,17 +7,6 @@
 
 
 
-* Anchor the pull request description's behavior examples and verification steps to the code and tests that prove them, and make the example transcripts show the whole output they claim to show.
-
-Existing Issue: None of the three Behavior examples blocks or the seven How to verify Do and Expect steps names the code path or test assertion that proves it, and the `env | grep JANISSARY_` transcripts show fewer lines than a real launch prints: the "Before" block omits the `JANISSARY_MEMORY` a default MCP launch gets, and both it and the `--no-mcp` block omit `JANISSARY_NODE` and `JANISSARY_PLAYWRIGHT`, which a sandboxed workspace or a browser launch adds. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer can't check any example against the code, and a tester who runs the `--no-mcp` example in a workspaced tab sees extra `JANISSARY_` lines and may record a false failure.
-
-Proposal Risk: 1/10 - The claims become checkable and the transcripts match real output, and what remains is a later code change moving an anchor, which the next update pass would catch.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "anchor the description's examples and verification steps". Edit the pull request body only. Under Behavior examples, follow each block with the code and test that prove it. For the environment block, cite `harnessSpawnEnv` in src/harness/scratch-dir.ts, the "harnessSpawnEnv harness identity" cases in src/harness/scratch-dir.test.ts, and src/pty.test.ts "gives a harness launched without a model or effort neither of its parent's". For the OpenCode block, cite `checkEffort` in src/harness/delegation/admission.ts and src/harness/delegation/run.test.ts "admits an OpenCode effort with a model without consulting a variant list" and the "OpenCode effort conversion" case. For the playbook block, cite ai/tasks/feature/build-a-complex-feature.md Step 6 item 1. Change both `env | grep JANISSARY_` commands to `env | grep -E 'JANISSARY_(HARNESS|MODEL|EFFORT)='`, or show the complete real output. Then give each How to verify step its anchor. Steps 1 and 2 cite `finishSpawn` in src/harness/tab-spawn.ts and the "HarnessTabSpawn harness identity" cases in src/harness/tab-spawn.test.ts. Step 3 cites src/harness/scratch-dir.test.ts "names %s with and without MCP or a browser". Step 4 cites `HARNESS_DESCRIPTION` in src/harness/delegation/tool.ts and src/mcp/handler.test.ts "tells the caller to launch with its own harness, model, and effort right after the launch line". Step 5 cites the `withoutHarnessIdentity` call in `spawnPty` in src/pty.ts. Step 6 cites `checkEffort` and run.test.ts "refuses an OpenCode effort without a model, with or without capabilities". Step 7 cites `opencodeEffortRefusal` in src/harness/opencode-config.ts and src/harness/manager.test.ts "refuses an opencode --effort without --model before spawning". Change no code or tests.
-
-
 * Make the OpenCode session selection's read-back refusal name only the model it still checks, now that the effort is no longer read back.
 
 Existing Issue: `selectOpenCodeSession` now compares only the measured model, but its refusal still reads `OpenCode did not apply the requested model and effort.`, so a failed run's reason names an effort mismatch the code can no longer detect. Severity: 2/10
