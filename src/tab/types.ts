@@ -309,6 +309,7 @@ export type TabRuntime = {
   closing?: boolean;
   serverPtyExitId?: string;
   editorSyncGeneration?: number;
+  editorCommit?: { resetTimer?: NodeJS.Timeout };
   acpEntries?: WeakSet<LogEntry>;
   acpRoles?: Partial<Record<AcpRole, AcpRoleRuntime>>;
   // Every ACP and agent record that began in this tab incarnation, kept after each one ends. A record's

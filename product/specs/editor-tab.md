@@ -133,6 +133,8 @@ is reported. A click while a commit is already running does nothing — the in-f
 that counts. A file editor open on a remote tree's file cannot commit from
 here: the attempt is refused with a notifications line pointing at the navigator, since committing a
 remote file runs in that file's own navigator.
+
+If you rename the file while a commit runs, the indicator shows the result on the renamed editor tab and then returns to rest. A subsequent commit gets its own full flash. When there is nothing to commit, the indicator returns to rest immediately.
 - **Editor body** — fills the remaining space. Scrolls independently.
 
 ### Focus protection

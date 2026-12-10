@@ -4,17 +4,6 @@
 
 
 
-* Share the commit notification formatters and key the editor commit flash timer by tab label instead of a mutable file URL.
-
-Existing Debt: `src/editor/commit.ts` re-declares the four commit report strings already defined in `src/file-navigator/commit-report.ts` and drives its three-second status reset with an untracked `setTimeout` that re-queries the tab by its `/open/<id>` URL rather than by tab label or a tracked timer handle. Severity: 5/10
-
-Existing Risk: 5/10 - If the user renames the file in the editor while `commitRoot` is running, `renameEditorTab` replaces `editor.url` with a new `/open/<id>` reference, causing `managers.tab.editorTabByUrl(url)` in `settled` to return `undefined` and leaving the editor's commit button permanently stuck in the `'committing'` spinner state.
-
-Proposal Risk: 2/10 - The editor and file navigator share one set of commit notification formatters and the editor resolves its tab by immutable `tab.label` with a tracked per-tab timer, leaving only the three-second visual hold window itself as timing state.
-
-Proposal: In `src/editor/commit.ts`, import `commitSuccessText`, `commitFailureText`, `commitFailureLeavesStagedText`, and `NOTHING_TO_COMMIT_TEXT` from `../file-navigator/commit-report.js` and delete the local duplicate constants. Capture `const label = tab.label` and `const filePath = editor.path` at the start of `commitEditorFile`, and in `settled` resolve the live tab via `managers.tab.editorTab(label)` instead of `managers.tab.editorTabByUrl(url)` so a mid-commit rename does not orphan the status update. Track the per-tab reset timer (on `tabRuntime(tab)` or a `Map<string, ReturnType<typeof setTimeout>>` cleared on re-entry) so starting a new commit clears any previous flash timer, skip arming the timer when `state === undefined` (the `Nothing to commit` path), and update `current.editor` rather than the outer `tab.editor` reference when the timer fires. Keep `src/editor/commit.test.ts` passing and add a test where the editor file is renamed while `commitRoot` is in flight.
-
-
 * Consolidate the duplicated local ACP session activity guard and native caller-result mapper across the core prompt, subagent, and agent runners.
 
 Existing Debt: `src/acp/run-prompt.ts`, `src/subagent/attempt.ts`, and `src/agent/execute.ts` each define their own `guardedSession` wrapper around `AcpSession.prompt` beside their shared import of `guardAcpHandlers` from `src/acp/guard-handlers.ts`, while `src/acp/run-prompt.ts` and `src/subagent/attempt-host.ts` duplicate the five-branch conversion from a `dispatchNativeLine` result to a tool output string. Severity: 4/10

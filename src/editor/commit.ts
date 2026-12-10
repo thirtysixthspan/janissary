@@ -1,20 +1,14 @@
 import path from 'node:path';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
-import type { EditorView } from '../tab/types.js';
+import { clearEditorCommit, tabRuntime } from '../tab/runtime.js';
 import { commitLeftStagingInPlace, commitRoot } from '../git/commit.js';
 import { writeGitFailureOutput } from '../git/failure-output.js';
-import { errorFirstLine } from '../error-text.js';
+import { commitFailureLeavesStagedText, commitFailureText, commitSuccessText, NOTHING_TO_COMMIT_TEXT } from '../file-navigator/commit-report.js';
 import { isRemoteCacheFile } from '../file-navigator/remote/file-cache.js';
 import { notify } from '../notifications/index.js';
 
 const REST_HOLD_MS = 3000;
-
-const commitSuccessText = (summary: string) => summary ? `Committed to origin: ${summary}` : 'Committed to origin';
-const commitFailureText = (error: string) => `Could not commit: ${error}`;
-const commitFailureLeavesStagedText = (error: string) =>
-  `Could not commit: ${error} — what was staged is still in your index`;
-const NOTHING_TO_COMMIT_TEXT = 'Nothing to commit';
 
 // The editor metadata row's commit-to-origin icon, the navigator commit button applied to this
 // one file: stage the file, commit, rebase onto `origin`, and push — the current branch's own
@@ -23,44 +17,42 @@ const NOTHING_TO_COMMIT_TEXT = 'Nothing to commit';
 // notifications line, with the icon cycling committing → committed/error → rest.
 export function commitEditorFile(managers: Managers, url: string, message: string): void {
   const tab = managers.tab.editorTabByUrl(url);
-  const editor = tab?.editor;
-  if (!tab || !editor) return;
-  if (editor.commit === 'committing') return;
-  if (isRemoteCacheFile(editor.path)) {
-    notify(managers, 'file-operation', tab.label, 'Could not commit: remote files commit from their navigator');
+  if (!tab || tab.runtime?.closing || tab.editor.commit === 'committing') return;
+  const label = tab.label;
+  const filePath = tab.editor.path;
+  if (isRemoteCacheFile(filePath)) {
+    notify(managers, 'file-operation', label, 'Could not commit: remote files commit from their navigator');
     return;
   }
-  const settled = (state: 'committed' | 'error' | undefined) => {
-    const current = managers.tab.editorTabByUrl(url);
-    if (!current?.editor) return;
+  const runtime = tabRuntime(tab);
+  clearEditorCommit(runtime);
+  runtime.editorCommit = {};
+  const commit = runtime.editorCommit;
+  const settled = (state?: 'committed' | 'error') => {
+    const current = managers.tab.editorTab(label);
+    if (current?.runtime !== runtime || runtime.editorCommit !== commit) return;
     current.editor = { ...current.editor, commit: state };
+    if (state === undefined) clearEditorCommit(runtime);
+    else commit.resetTimer = setTimeout(() => settled(), REST_HOLD_MS);
     messageBus.emit('state', { type: 'dirty' });
-    setTimeout(() => {
-      const later: EditorView | undefined = managers.tab.editorTabByUrl(url)?.editor;
-      if (later && later.commit === state) {
-        tab.editor = { ...later, commit: undefined };
-        messageBus.emit('state', { type: 'dirty' });
-      }
-    }, REST_HOLD_MS);
   };
   tab.editor = { ...tab.editor, commit: 'committing' };
   messageBus.emit('state', { type: 'dirty' });
   void (async () => {
     try {
-      const result = await commitRoot(path.dirname(editor.path), message, [editor.path]);
+      const result = await commitRoot(path.dirname(filePath), message, [filePath]);
       if (!result.committed) {
-        notify(managers, 'file-operation', tab.label, NOTHING_TO_COMMIT_TEXT);
-        settled(undefined);
+        notify(managers, 'file-operation', label, NOTHING_TO_COMMIT_TEXT);
+        settled();
         return;
       }
-      notify(managers, 'file-operation', tab.label, commitSuccessText(result.summary));
+      notify(managers, 'file-operation', label, commitSuccessText(result.summary));
       settled('committed');
     } catch (error) {
-      const firstLine = errorFirstLine(error);
       notify(
-        managers, 'file-operation', tab.label,
-        commitLeftStagingInPlace(error) ? commitFailureLeavesStagedText(firstLine) : commitFailureText(firstLine),
-        { openFile: writeGitFailureOutput(tab.label, Date.now(), error) },
+        managers, 'file-operation', label,
+        commitLeftStagingInPlace(error) ? commitFailureLeavesStagedText(error) : commitFailureText(error),
+        { openFile: writeGitFailureOutput(label, Date.now(), error) },
       );
       settled('error');
     }

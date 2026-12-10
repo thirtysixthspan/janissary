@@ -1,4 +1,4 @@
-import { tabRuntime } from './runtime.js';
+import { clearEditorCommit, tabRuntime } from './runtime.js';
 import { messageBus } from '../bus.js';
 import type { Tab } from './types.js';
 import { MANAGER_TAB_RELEASE, type Managers } from '../managers.js';
@@ -21,7 +21,9 @@ export async function closeTabResources(
   const attempt = (release: () => void): void => {
     try { release(); } catch (error) { failures.push(error); }
   };
-  tabRuntime(tab).closing = true;
+  const runtime = tabRuntime(tab);
+  runtime.closing = true;
+  clearEditorCommit(runtime);
   // Release the workspace clone in the background: its final release recursively removes a full git clone,
   // slow enough to freeze the UI if run inline (the tab can't visibly close until it finishes).
   // Deferring it lets the tab close and the state broadcast reach the client first. The clone stays

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { closeTabResources } from './cleanup.js';
 import { makeTab } from './index.js';
+import { tabRuntime } from './runtime.js';
 import { messageBus } from '../bus.js';
 import { MANAGER_TAB_RELEASE, type Managers } from '../managers.js';
 
@@ -29,6 +30,24 @@ function makeManagers(): Managers {
 }
 
 describe('closeTabResources', () => {
+  it('cancels a pending editor commit flash when its tab closes', async () => {
+    vi.useFakeTimers();
+    try {
+      const tab = makeTab('editor', 'red');
+      const reset = vi.fn();
+      const runtime = tabRuntime(tab);
+      runtime.editorCommit = { resetTimer: setTimeout(reset, 3000) };
+
+      await closeTabResources(tab, makeManagers(), new Map());
+      vi.advanceTimersByTime(3000);
+
+      expect(reset).not.toHaveBeenCalled();
+      expect(runtime.editorCommit).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('closes every per-tab resource keyed by the tab label', () => {
     const tab = makeTab('main', 'red');
     const managers = makeManagers();
