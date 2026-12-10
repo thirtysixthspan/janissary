@@ -76,3 +76,15 @@ A call outside the advertised shapes is refused by the MCP layer with an error b
 - `Invalid question batch.`
 
 A missing or non-string question on `choose` or `pick` returns that kind's text, and an `ask` or `approve` call carrying `defaultOptions` or `max` returns `Invalid pick question.`
+
+**Caller-routed questions**
+
+A delegated child can set `audience` to `caller` so the question goes to the harness that launched it instead of opening a panel:
+
+```json
+{"tab":"opencode","kind":"ask","question":"Which port should the test server use?","options":["4100","4200"],"audience":"caller"}
+```
+
+The child's own session, not `tab`, chooses the caller, so `tab` need not name an open tab. The caller's terminal receives one structured prompt carrying the run ID, the question ID, the kind, the question text, and the option fields, typed through the same queue as its run events so a question and an event never merge. The call waits for the caller's `harness` tool `answer` action naming the pending `questionId`, and the answer passes the same validation as a panel answer. A wrong ID, a settled question, or a refused answer leaves the question pending; aborting the call releases it even during delivery, and a nested child reaches its immediate caller. Omit `audience` to open the usual panel on your own tab, including as a delegated child.
+
+`caller` is the only accepted value. Any other value returns `audience must be "caller" when present.` With no delegated child session the tool returns `audience caller needs a delegated child session.`, a tab with no child run returns `audience caller needs a delegated child tab.`, an ended run returns `The delegated run has ended.`, and a prompt that cannot be delivered returns `The delegated caller is not reachable.` Argument, batch, and answer validation are the same as for a panel question.
