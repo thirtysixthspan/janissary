@@ -4,7 +4,7 @@
 
 ## development
 
-* build a custom linter for ai/ markdown files.
+* build a custom linter for ai/ markdown files, take rules from other similar linters.
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
