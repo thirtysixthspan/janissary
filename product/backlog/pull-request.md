@@ -7,17 +7,6 @@
 
 
 
-* Deepen each harness child's shallow clone during setup, so a delegated review or update on a pull request branch longer than ten commits still finds its own plan and its merge base.
-
-Existing Issue: The guideline's child setup checks out the named branch in a fresh clone that holds only the newest ten commits of each branch and never deepens it, while the review and update children it launches find the pull request's own plan from the first commit of `origin/master..HEAD` and diff against `origin/master...HEAD`, and both need the branch's history back to its merge base. Severity: 7/10
-
-Existing Risk: 7/10 - A decomposed plan's branch passes ten commits quickly with its review, repair, and backlog commits, and then a full review child misses or misidentifies the own plan or fails on a missing merge base, and the Step 8 update child identifies the wrong plan, which build-a-complex-feature.md treats as a blocker, so every large feature stalls.
-
-Proposal Risk: 2/10 - Unshallowing costs one extra fetch per child on a large repository, and the step only helps if the setup states it outright rather than leaving it to each child's judgment.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "deepen delegated child clones so plan discovery and merge-base diffs work on long PR branches". In ai/guidelines/harness-delegation.md, section "Tell the child how to set up", add a step after the branch checkout and SHA confirmation: when `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin` before the task's own steps. Give the reason in one sentence: review-pull-request.md Step 2 and update-pull-request.md Step 3 read the branch's first commit from `git log --reverse origin/master..HEAD`, and an aggregate review diffs `origin/master...HEAD`, which fails with no merge base in a depth-ten clone. In the same file, make the "Publish before the launch" paragraph, which states the ten-commit limit today, point at the new setup step. Leave ai/tasks/feature/build-a-complex-feature.md and ai/tasks/feature/build-a-feature.md deferring setup to the guideline rather than restating it. These are ai/ files, which get no automated tests under ai/guidelines/testing-practices.md, so verify by reading the guideline end to end. Optionally confirm by hand, in a depth-ten clone of a branch with more than ten commits, that `git diff origin/master...HEAD` fails before the fetch and succeeds after it.
-
-
 * Close the containment gap where the shared child setup makes every delegated review install and rebuild the reviewed branch's dependencies, which the review task forbids.
 
 Existing Issue: The guideline tells every harness child to execute prepare-workspace.md in full and rerun its install Steps 2 and 3 on the checked-out pull request branch before its task's own steps, while review-pull-request.md forbids running `npm install`, `npm rebuild`, or any part of prepare-workspace.md and treats the missing install as a security property, and build-a-complex-feature.md Step 6 and build-a-feature.md Step 8 both say to preserve that task's rules. Severity: 5/10

@@ -18,7 +18,7 @@ A child runs the same harness, model, and effort as its caller. Read your own `J
 
 ## Publish before the launch
 
-A child starts in a fresh shallow clone of `origin` holding the newest ten commits of each branch. It sees nothing you haven't pushed. So before each launch:
+A child starts in a fresh shallow clone of `origin` holding the newest ten commits of each branch, which its setup deepens to the full history before its task starts (see [Tell the child how to set up](#tell-the-child-how-to-set-up)). It sees nothing you haven't pushed. So before each launch:
 
 1. Commit and push every work file the child needs to the branch it will work on, `master` or the feature PR branch.
 2. Read that branch's full head SHA on the remote with `git ls-remote origin refs/heads/<branch>`.
@@ -41,7 +41,8 @@ The child's `context` tells it to do this before its task's own steps, in place 
 1. Execute `ai/tasks/workspace/prepare-workspace.md` in full. It checks out `master` and installs dependencies.
 2. Unless the named branch is `master`, run `git fetch origin <branch>` and `git checkout <branch>`.
 3. Confirm `git rev-parse HEAD` equals the named head SHA. If it doesn't, complete at once with `Status: blocked — checkout is not at <SHA>`.
-4. Unless the named branch is `master`, rerun Steps 2 and 3 of `prepare-workspace.md` on the checked-out branch.
+4. When `git rev-parse --is-shallow-repository` prints `true`, run `git fetch --unshallow origin`. `review-pull-request.md` Step 2 and `update-pull-request.md` Step 3 find the pull request's own plan from the first commit of `git log --reverse origin/master..HEAD`, and an aggregate review diffs `origin/master...HEAD`, so on a branch longer than ten commits a depth-ten clone gives the wrong first commit and no merge base.
+5. Unless the named branch is `master`, rerun Steps 2 and 3 of `prepare-workspace.md` on the checked-out branch.
 
 ## Hand the work back
 
