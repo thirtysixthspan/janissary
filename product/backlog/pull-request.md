@@ -7,17 +7,6 @@
 
 
 
-* Update the task picker spec's description of how the complex-feature workflow runs plan decomposition, which now runs as a harness child that prepares its own workspace and publishes the plan commit itself.
-
-Existing Issue: The task picker spec says the complex-feature workflow runs the decomposition task without preparing the workspace and that the caller publishes the improved ready plans, but the orchestrator now launches decomposition as a harness child that runs the guideline's full workspace setup in place of the task's own preparation step and makes and pushes the single plan commit itself. Severity: 3/10
-
-Existing Risk: 3/10 - A later edit to the decomposition task or the orchestrator that is checked against the spec drops the child's commit override, so the orchestrator's Step 1 finds no plan commit on the feature branch and the run blocks.
-
-Proposal Risk: 1/10 - Only the spec's prose changes; the residual hazard is the spec drifting again on the next change to the decomposition step, which a later aggregate review would catch.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2464 "update the task picker spec's description of complex-feature plan decomposition". In `product/specs/task-picker.md`, in the `planning/decompose-plan.md` paragraphs, keep the statement that the task on its own writes no code and makes no commits, and rewrite the sentences about the complex-feature workflow so they say that workflow runs decomposition in a fresh delegated workspace the delegate prepares for itself, skips plan selection, and on the workflow's instruction commits the improved ready subplans and the source plan's move to the completed plans as one commit on the feature branch and pushes it, with the workflow confirming that commit before it opens the pull request. Match the behavior in `ai/tasks/feature/build-a-complex-feature.md` Step 1 (its three overrides and the confirmation after the terminal event) and Step 2 item 1, and the setup in `ai/guidelines/harness-delegation.md` "Tell the child how to set up". Describe the behavior in user-visible terms without file paths, as the spec conventions require. Change no playbook or code. Verify by reading the rewritten paragraph beside `build-a-complex-feature.md` Steps 1 and 2 and confirming the spec no longer says the caller publishes the plans or that the delegated decomposition skips workspace preparation.
-
-
 * Make a relaunched delegation step account for work its failed predecessor already published, so the caller resynchronizes before relaunching and the step's checks keep the original launch head as their base.
 
 Existing Issue: The guideline's "Recover from a failed delegation" relaunches a step from whatever head a failed child left, without first resynchronizing the caller's checkout or saying which launch head the step's later checks use, so a build child that pushed its commit and then failed is relaunched against a plan that has already left the ready plans, the complex orchestrator's Step 5 scope check and Step 6 commit-scope review start from the relaunch's head and skip the earlier commit, and a conflict child that rewrote the branch before failing leaves the caller unable to pass the resynchronization rule's launch-head check. Severity: 4/10
