@@ -4,17 +4,6 @@
 
 
 
-* Share one mounted tab-body frame across the harness, editor, and plugin view layers on the web client.
-
-Existing Debt: `web/src/MountedViewLayers.tsx`, `web/src/harness/HarnessTabLayer.tsx`, and `web/src/plugins/PluginTabLayer.tsx` each hand-roll the persistent `<div className="tab-body">` container with slightly different visibility checks, inline styles, and split-action gating. Severity: 4/10
-
-Existing Risk: 4/10 - `PluginTabLayer` omits `position: 'relative'` on its `.tab-body` wrapper even though it renders `{isActive && overlay}` inside that container, and `TabBodyDiv` in `MountedViewLayers.tsx` omits the `!tab.hidden && !tab.dock` checks and does not gate `EditorTab`'s `onSplit` prop on visibility the way `HarnessTabLayer` and `PluginTabLayer` do.
-
-Proposal Risk: 1/10 - All three persistent view layers render through one frame component with identical DOM attributes (`className="tab-body"`, `data-tab-label`, `data-pane-index`, `inert`) and inline styles, which `web/src/MountedViewLayers.test.tsx` and `web/src/MountedViewLayers.split-dirty.test.tsx` already assert against.
-
-Proposal: Create `web/src/shared/tab/MountedTabBody.tsx` exporting a `MountedTabBody` component that accepts `tab: TabView`, `index: number`, `current?: TabView`, `visible: boolean`, `overlay?: React.ReactNode`, and `children: React.ReactNode` (or a render prop receiving `{ isVisible, isActive }`), computes `const isVisible = visible && !tab.hidden && !tab.dock` and `const isActive = isVisible && tab.label === current?.label`, and renders `<div className="tab-body" data-tab-label={tab.label} data-pane-index={index} inert={!isVisible} style={{ borderLeft: tabBodyBorder(tab.dotColor, isActive), position: 'relative', display: isVisible ? 'flex' : 'none', gridColumn: tab.pane === 'right' ? 2 : 1, gridRow: 2 }}>{children}{isActive && overlay}</div>`. Replace `TabBodyDiv` in `web/src/MountedViewLayers.tsx` (gating `EditorTab`'s `onSplit` on `isVisible` to match the other two layers) and the outer `<div className="tab-body">` wrappers in `web/src/harness/HarnessTabLayer.tsx` and `web/src/plugins/PluginTabLayer.tsx` with `MountedTabBody`. Keep `web/src/MountedViewLayers.test.tsx`, `web/src/MountedViewLayers.split-dirty.test.tsx`, and `web/src/MountedViewLayers.video-playback.test.tsx` passing.
-
-
 * Give the server's fire-and-forget dispatches one settle-and-report path instead of dropping their rejections.
 
 Existing Debt: More than a dozen server call sites discard a returned promise with a bare `void` and no rejection handler, while the ones that do catch use an anonymous `.catch(() => {})` that throws the reason away, so there is no shared answer to what happens when background work fails. Severity: 4/10

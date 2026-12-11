@@ -6,7 +6,7 @@ import { HarnessTab } from './HarnessTab';
 import type { HarnessTabHandle } from '../shared/tab/handles';
 import { StatusPanels } from '../shared/status-windows/StatusPanels';
 import { useStatusWindows } from '../shared/status-windows/useStatusWindows';
-import { tabBodyBorder } from '../shared/tab/body-border';
+import { MountedTabBody, mountedTabBodyState } from '../shared/tab/MountedTabBody';
 import { statusButton } from '../shared/status-windows/status-button';
 import { openConnectionRow } from './harness-tab-intents';
 
@@ -34,8 +34,8 @@ export function HarnessTabLayer({
   t, current, client, harnessHandles, visible, index, onSplit,
   taskPickerOpen, navOpen, pickerOverlays,
 }: Properties) {
-  const isVisible = visible && !t.hidden && !t.dock;
-  const isActive = isVisible && t.label === current?.label;
+  const state = mountedTabBodyState(t, visible, current);
+  const { isVisible, isActive } = state;
   const scheduleOnly = t.harness.name !== 'ssh';
   const statusWindows = useStatusWindows(current?.label ?? '', {
     active: isActive,
@@ -43,18 +43,7 @@ export function HarnessTabLayer({
     scheduleHasContent: t.schedule.length > 0,
   });
   return (
-    <div
-      className="tab-body"
-      data-tab-label={t.label}
-      data-pane-index={index}
-      inert={!isVisible}
-      style={{
-        borderLeft: tabBodyBorder(t.dotColor, isActive), position: 'relative',
-        display: isVisible ? 'flex' : 'none',
-        gridColumn: t.pane === 'right' ? 2 : 1,
-        gridRow: 2,
-      }}
-    >
+    <MountedTabBody tab={t} index={index} state={state} overlay={isActive && pickerOverlays}>
       <HarnessTab harness={t.harness} client={client} cwd={t.cwd} cwdDisplay={t.cwdDisplay} workspaceDir={t.workspaceDir} flags={t.flags} remote={t.remote} label={t.label}
         active={isActive}
         taskPickerOpen={!!taskPickerOpen && isActive}
@@ -72,7 +61,6 @@ export function HarnessTabLayer({
         interactive={!scheduleOnly}
         onOpenRow={(row) => { openConnectionRow(client, t.label, row); }}
       />
-      {isActive && pickerOverlays}
-    </div>
+    </MountedTabBody>
   );
 }

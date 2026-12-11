@@ -130,6 +130,29 @@ describe('the split chord every mounted layer is handed', () => {
     expect(onSplit).toHaveBeenCalledWith(1);
   });
 
+  it('keeps the split action off an off-screen editor', async () => {
+    const onSplit = vi.fn();
+    const current = harness('shell', 'pty-1');
+    const { container } = mount({ tabs: [current, editor('a.ts')], current, onSplit });
+
+    await pressSplit(container, 'editor');
+
+    expect(onSplit).not.toHaveBeenCalled();
+  });
+
+  it('splits a visible editor in the unfocused pane at its own index', async () => {
+    const onSplit = vi.fn();
+    const current = harness('shell', 'pty-1');
+    const secondary: TabView = { ...editor('a.ts'), pane: 'right' };
+    const { container } = mount({
+      tabs: [current, secondary], current, visibleLabels: [current.label, secondary.label], onSplit,
+    });
+
+    await pressSplit(container, 'editor');
+
+    expect(onSplit).toHaveBeenCalledExactlyOnceWith(1);
+  });
+
   it('offers no split at all when the caller passes no handler', async () => {
     const subject = plugin('vtab');
     const { container } = mount({ tabs: [subject], current: subject });
