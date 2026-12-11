@@ -2,17 +2,6 @@
 
 ## ready
 
-* Check every declared command form against the command's own matcher instead of against the inventory built from those same declarations.
-
-Existing Debt: `COMMAND_FORMS` in `src/commands/forms.ts` restates each core command's name, forms, aliases and parents that the command's own `match()` and `samples` in `src/commands/<name>.ts` already encode, and the inventory in `src/application-commands.ts` is built from `COMMAND_FORMS`, so `src/application-commands.parity.test.ts`'s central case — every declared form resolves to a row carrying it — proves the shadow table agrees with itself rather than with dispatch. Severity: 5/10
-
-Existing Risk: 4/10 - A form added or renamed in `COMMAND_FORMS` that `match()` no longer accepts (or the reverse) ships a command-bar row that resolves to the wrong command or none, and the drift hides exactly where the builder carries one-off special cases such as the `search` owner override and the `file list` to `file ls` alias.
-
-Proposal Risk: 2/10 - Executing the real matchers over every declared form makes drift a failing test, but a form is a line shape rather than a predicate input in every case, so the probe must state any placeholder or boundary form it expands explicitly instead of silently skipping it.
-
-Proposal: Extend `src/application-commands.parity.test.ts` with a dispatch probe modelled on the existing samples-versus-`match` check in `src/commands.test.ts`: for each `[name, declaration]` in `COMMAND_FORMS` and each declared form, resolve the owning core command (the entry named `declaration.parent ?? name` in `coreCommands` from `src/commands/index.ts`), assert `owner.match(form)` is true, and assert no earlier core command in registry order also matches the form, so shadowing is caught as well as refusal. Keep the synthetic `help` row and the plugin and native rows out of the probe, as today. Fix any drift the probe exposes in `src/commands/forms.ts` or the owning command's `match`/`samples` in the same change, and add regression cases pinning the builder special cases in `src/application-commands.ts`: `search transcript …` resolves to the builtin `search` row ahead of any plugin `search` claim, and `file ls` resolves to the `file list` native row. `src/application-commands.test.ts` and `src/commands.test.ts` must keep passing unchanged apart from any drift fixes.
-
-
 * Move each tab's schedule entries and delivery hooks onto the tab record instead of keeping parallel label-keyed maps in the schedule manager.
 
 Existing Debt: `ScheduleManager` in `src/schedule/manager.ts` keeps the entries in one label-keyed map and their caller callbacks in a second nested label-keyed hooks map, and `get()` returns the live entry array, so two stores plus caller-held arrays must stay in lockstep through the hand-written `set`/`add`/`cancel`/`clearAll`/`delete`/`tick` paths — although architecture principles assign a tab's schedule to the tab itself, beside the per-tab timers and flags `TabRuntime` already holds. Severity: 5/10
