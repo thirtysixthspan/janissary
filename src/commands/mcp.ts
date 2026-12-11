@@ -3,9 +3,10 @@ import type { McpStatus } from '../mcp/manager.js';
 import { appendCommandOutput } from '../command/append.js';
 import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
 import { CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE } from '../mcp/catalog-resource.js';
+import { ROLES_RESOURCE_URI, ROLE_RESOURCE_TEMPLATE } from '../mcp/roles-resource.js';
 import { TOOLS } from '../mcp/tools.js';
 
-const RESOURCES = [CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE, RUN_RESOURCE_TEMPLATE];
+const RESOURCES = [CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE, RUN_RESOURCE_TEMPLATE, ROLES_RESOURCE_URI, ROLE_RESOURCE_TEMPLATE];
 
 function render(status: McpStatus): string {
   if (status.status === 'running') {

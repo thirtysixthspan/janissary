@@ -247,3 +247,8 @@ file wholesale, a custom role that exists only in the home file does not resolve
 is present unless that name is also built in. An unrecognized name is reported as unknown with its
 trimmed text; a recognized name returns the same entries and grants, read fresh with no file creation,
 that the ask and tell readers use.
+
+The per-role MCP resource `roles://catalog/<role>` resolves a name the same way, with one difference:
+its segment is percent-decoded, then trimmed and matched case-insensitively against only the role
+names in the file in effect, reporting the stored spelling, so a built-in name the file in effect
+does not contain does not match there even though it resolves here (see [[mcp-server]]).

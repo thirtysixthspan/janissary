@@ -167,6 +167,7 @@ describe('MCP server instructions', () => {
   it('names the catalog resource before the web sentence', async () => {
     const childSentence = 'A delegated child asks its caller with `question` and `audience` `caller`; the caller answers with the `harness` action `answer`, naming the pending `questionId`.';
     const catalogSentence = 'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.';
+    const rolesSentence = 'Read `roles://catalog`, or `roles://catalog/<role>` for one role, to choose the `harness`, `model`, and `effort` for `harness` `launch` by role.';
     const executor = vi.fn<ToolExecutor>();
 
     const result = await rpc(createHandler(executor), 'initialize', {
@@ -177,7 +178,25 @@ describe('MCP server instructions', () => {
     const instructions = (result as { instructions?: string }).instructions;
 
     expect(instructions?.split(catalogSentence)).toHaveLength(2);
-    expect(instructions?.endsWith(`${childSentence} ${catalogSentence} ${WEB_STARTUP_SENTENCE}`)).toBe(true);
+    expect(instructions?.endsWith(`${childSentence} ${catalogSentence} ${rolesSentence} ${WEB_STARTUP_SENTENCE}`)).toBe(true);
+  });
+
+  it('names the roles resources after the catalog sentence', async () => {
+    const catalogSentence = 'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.';
+    const rolesSentence = 'Read `roles://catalog`, or `roles://catalog/<role>` for one role, to choose the `harness`, `model`, and `effort` for `harness` `launch` by role.';
+    const executor = vi.fn<ToolExecutor>();
+
+    const result = await rpc(createHandler(executor), 'initialize', {
+      protocolVersion: '2025-11-25',
+      capabilities: {},
+      clientInfo: { name: 'test', version: '1.0.0' },
+    });
+    const instructions = (result as { instructions?: string }).instructions;
+
+    expect(instructions?.split(rolesSentence)).toHaveLength(2);
+    expect(instructions?.endsWith(`${catalogSentence} ${rolesSentence} ${WEB_STARTUP_SENTENCE}`)).toBe(true);
+    expect(instructions?.indexOf(catalogSentence)).toBeLessThan(instructions?.indexOf(rolesSentence) ?? -1);
+    expect(instructions?.indexOf(rolesSentence)).toBeLessThan(instructions?.indexOf(WEB_STARTUP_SENTENCE) ?? -1);
   });
 });
 describe('question tool through the real MCP input schema', () => {

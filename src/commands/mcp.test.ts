@@ -4,12 +4,13 @@ import type { McpStatus } from '../mcp/manager.js';
 import type { CommandInvocationContext } from './types.js';
 import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
 import { CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE } from '../mcp/catalog-resource.js';
+import { ROLES_RESOURCE_URI, ROLE_RESOURCE_TEMPLATE } from '../mcp/roles-resource.js';
 import { command } from './mcp.js';
 
 const TOKEN = 'never-print-this-token';
 const RUNNING: McpStatus = { status: 'running', url: 'http://127.0.0.1:43127/mcp', port: 43_127 };
 const STOPPED: McpStatus = { status: 'not running', reason: 'not started' };
-const RUNNING_OUTPUT = 'status: running\nurl: http://127.0.0.1:43127/mcp\nport: 43127\ntools: question, memory, web, open, edit, harness\nresources: models://catalog, models://catalog/{harness}, harness://runs/{runId}';
+const RUNNING_OUTPUT = 'status: running\nurl: http://127.0.0.1:43127/mcp\nport: 43127\ntools: question, memory, web, open, edit, harness\nresources: models://catalog, models://catalog/{harness}, harness://runs/{runId}, roles://catalog, roles://catalog/{role}';
 const STOPPED_OUTPUT = 'status: not running\nreason: not started';
 
 type Entry = { input: string; output: string };
@@ -59,15 +60,15 @@ describe('mcp command', () => {
       'url: http://127.0.0.1:43127/mcp',
       'port: 43127',
       'tools: question, memory, web, open, edit, harness',
-      'resources: models://catalog, models://catalog/{harness}, harness://runs/{runId}',
+      'resources: models://catalog, models://catalog/{harness}, harness://runs/{runId}, roles://catalog, roles://catalog/{role}',
     ]);
     expect(append).toHaveBeenCalledWith('janus', { input: 'mcp', output: RUNNING_OUTPUT });
   });
 
-  it('advertises the catalog and run resource URIs', () => {
+  it('advertises the catalog, run and roles resource URIs', () => {
     const { append } = run(RUNNING);
     expect(outputOf(append).split('\n')).toContain(
-      `resources: ${[CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE, RUN_RESOURCE_TEMPLATE].join(', ')}`,
+      `resources: ${[CATALOG_RESOURCE_URI, HARNESS_CATALOG_TEMPLATE, RUN_RESOURCE_TEMPLATE, ROLES_RESOURCE_URI, ROLE_RESOURCE_TEMPLATE].join(', ')}`,
     );
   });
 

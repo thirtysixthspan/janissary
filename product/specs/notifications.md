@@ -137,7 +137,7 @@ These event types can produce a notification line:
   configuration toggle and always fires.
 - **`schedule-fire`** — a tab-owned scheduled command fires in a tab (see `scheduling.md`).
 - **`system-schedule-fire`** — a project-owned system schedule fires, is detected as missed, or names a runscript that is missing. A system shell startup failure uses the same event and toggle.
-- **`models-refresh`** — a Models tab refresh finishes and reports its provider results in one line. It is attributed to the open Models tab, or to `models` when the tab is closed; it bypasses focus suppression and has its own default-on toggle.
+- **`models-refresh`** — a Models tab refresh finishes and reports its provider results in one line. The same event also carries one `Model catalog sent to <host>.` line per distinct host when the local side sends a changed model catalog to a ready remote session, where `<host>` is the remote address's host; the catalog sent with a new session and the catch-up send when a session becomes ready again record no such line, even when the catalog changed while that session was provisioning or reattaching. Both lines are attributed to the open Models tab, or to `models` when the tab is closed; the event bypasses focus suppression and has its own default-on toggle.
 - **`agent-start`** — an ACP session begins its first turn (busy false → true).
 - **`rate-limited`** — an ACP query fails because the underlying provider is rate limiting
   requests, detected by a best-effort match against the failure's text. This covers every ACP query
