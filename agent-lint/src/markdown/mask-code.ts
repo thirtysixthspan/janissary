@@ -31,6 +31,9 @@ function fenceRun(line: string): Fence | null {
   if (length < 3) {
     return null;
   }
+  if (marker === '`' && line.slice(index).includes('`')) {
+    return null;
+  }
   return { marker, length };
 }
 

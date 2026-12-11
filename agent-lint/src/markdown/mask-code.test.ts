@@ -9,6 +9,16 @@ describe('maskCode', () => {
     );
   });
 
+  it('does not open a backtick fence when the rest of the line contains a backtick', () => {
+    const input = '```ts `x`\n[link](x.md)\n';
+    expect(maskCode(input)).toBe(`\`\`\`ts${' '.repeat(4)}\n[link](x.md)\n`);
+  });
+
+  it('masks a one-line triple-backtick example as a code span and leaves the next line visible', () => {
+    const input = '```[link](x.md)```\n[next](y.md)\n';
+    expect(maskCode(input)).toBe(`${' '.repeat(18)}\n[next](y.md)\n`);
+  });
+
   it('masks a tilde fence', () => {
     const input = '~~~\n[a](b)\n~~~\n[x](y)\n';
     expect(maskCode(input)).toBe(`${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(3)}\n[x](y)\n`);

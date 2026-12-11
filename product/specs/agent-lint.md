@@ -1,0 +1,9 @@
+# Agent lint
+
+### Code in checked files
+
+Link checking ignores text inside fenced code blocks and inline code spans, so example links shown in code are not checked as links. A link whose own text is an inline code span is still checked, because only the code span's characters are ignored and the surrounding link syntax remains. Ignoring code does not move later text: links after code keep their original line and column positions.
+
+A fenced code block opens with at least three backticks or at least three tildes, indented by at most three spaces, and closes only on a fence of the same character at least as long with nothing after it but spaces. An unclosed fence covers the rest of the file. A tilde fence may contain backticks in the rest of its opening line.
+
+A backtick fence does not open when the rest of the opening line after the backtick run contains another backtick. Such a line is ordinary text for inline-code handling, so a link on a following line is still checked, and a one-line example that opens and closes with three backticks around a link is handled as inline code rather than as a fence covering the lines that follow.
