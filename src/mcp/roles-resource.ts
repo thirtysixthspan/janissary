@@ -1,3 +1,4 @@
+import type { McpServer } from '@modelcontextprotocol/server';
 import { decodeResourceSegment, encodeResourceSegment } from './catalog-resource.js';
 
 export const ROLES_RESOURCE_URI = 'roles://catalog';
@@ -67,4 +68,20 @@ export function findRoleText(roles: readonly ParsedRole[], segment: string): str
   const role = roles.find((candidate) => candidate.name.trim().toLowerCase() === wanted);
   if (role === undefined) return undefined;
   return JSON.stringify({ roles: [role] }, null, 2);
+}
+
+export function registerRolesResources(server: McpServer, roles: RolesSource): void {
+  const mimeType = 'application/json';
+  server.registerResource(
+    'roles',
+    ROLES_RESOURCE_URI,
+    {
+      title: 'Roles',
+      description: 'The roles in effect, each with its description, the harness, model, and effort choices the model catalog enables, and its command grants. It sends no change notifications, so read it again for current roles.',
+      mimeType,
+    },
+    async (uri, ctx) => ({
+      contents: [{ uri: uri.href, mimeType, text: await roles.read(ctx.mcpReq.signal) }],
+    }),
+  );
 }

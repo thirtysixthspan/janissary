@@ -1,5 +1,9 @@
-import { describe, expect, it } from 'vitest';
-import { findRoleText, parseRolesListing, roleListEntries } from './roles-resource.js';
+import type { McpHttpHandler } from '@modelcontextprotocol/server';
+import { describe, expect, it, vi } from 'vitest';
+import { createHandler, type RunResourceReader } from './handler.js';
+import { rpc, type RpcReply } from './http.test.fixture.js';
+import { findRoleText, parseRolesListing, roleListEntries, type RolesSource } from './roles-resource.js';
+import type { ToolExecutor } from './tools.js';
 
 const LISTING_TEXT = `{
   "roles": [
@@ -100,5 +104,112 @@ describe('roles listing core', () => {
     expect(findRoleText(roles, 'reviewer')).toBeUndefined();
     expect(findRoleText(roles, 'research')).toBeUndefined();
     expect(findRoleText(roles, '%ZZ')).toBeUndefined();
+  });
+});
+
+const ROLES_URI = 'roles://catalog';
+
+const ROLES_DESCRIPTION = 'The roles in effect, each with its description, the harness, model, and effort choices the model catalog enables, and its command grants. It sends no change notifications, so read it again for current roles.';
+
+async function rpcEnvelope(
+  handler: McpHttpHandler,
+  method: string,
+  params: Record<string, unknown> = {},
+): Promise<RpcReply> {
+  const response = await handler.fetch(new Request('http://localhost/mcp', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2025-11-25',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  }));
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  const data = body.split('\n').find((line) => line.startsWith('data: '));
+  if (data === undefined) throw new Error('Expected an SSE response with JSON-RPC data.');
+  return JSON.parse(data.slice('data: '.length)) as RpcReply;
+}
+
+function fakeRolesSource(initialText: string) {
+  let text = initialText;
+  const signals: AbortSignal[] = [];
+  const source: RolesSource = {
+    read: async (signal) => {
+      signals.push(signal);
+      return text;
+    },
+  };
+  return {
+    source,
+    signals,
+    setText(next: string) {
+      text = next;
+    },
+  };
+}
+
+describe('static roles catalog resource', () => {
+  it('lists the static roles resource with the Roles title and no-notification description', async () => {
+    const { source } = fakeRolesSource('roles text');
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+
+    expect(await rpc(handler, 'resources/list')).toEqual({ resources: [{
+      uri: ROLES_URI,
+      name: 'roles',
+      title: 'Roles',
+      description: ROLES_DESCRIPTION,
+      mimeType: 'application/json',
+    }] });
+  });
+
+  it('serves the source text for roles://catalog and calls the reader on every read', async () => {
+    const fake = fakeRolesSource('first roles text');
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, fake.source);
+
+    expect(await rpc(handler, 'resources/read', { uri: ROLES_URI })).toEqual({ contents: [{
+      uri: ROLES_URI,
+      mimeType: 'application/json',
+      text: 'first roles text',
+    }] });
+    fake.setText('second roles text');
+    expect(await rpc(handler, 'resources/read', { uri: ROLES_URI })).toEqual({ contents: [{
+      uri: ROLES_URI,
+      mimeType: 'application/json',
+      text: 'second roles text',
+    }] });
+    expect(fake.signals).toHaveLength(2);
+    for (const signal of fake.signals) expect(signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it('fails the static read with the reader\'s message', async () => {
+    const lastKnown = vi.fn(() => 'stale roles text');
+    const source: RolesSource = {
+      read: async () => {
+        throw new Error('Janissary is not connected.');
+      },
+      lastKnown,
+    };
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+
+    const reply = await rpcEnvelope(handler, 'resources/read', { uri: ROLES_URI });
+
+    expect(reply).not.toHaveProperty('result');
+    expect(reply.error).toMatchObject({ code: -32_603, message: 'Janissary is not connected.' });
+    expect(lastKnown).not.toHaveBeenCalled();
+  });
+
+  it('registers no roles resource and no new tool without a source', async () => {
+    const executor = vi.fn<ToolExecutor>();
+    const readRun = vi.fn<RunResourceReader>();
+    const { source } = fakeRolesSource('roles text');
+    const withoutSource = createHandler(executor, undefined, readRun);
+    const withSource = createHandler(executor, undefined, readRun, undefined, source);
+
+    expect(await rpc(withoutSource, 'resources/list')).toEqual({ resources: [] });
+    const toolNames = async (handler: McpHttpHandler) =>
+      ((await rpc(handler, 'tools/list')) as { tools: { name: string }[] }).tools.map((tool) => tool.name);
+    expect(await toolNames(withoutSource)).toEqual(await toolNames(withSource));
   });
 });
