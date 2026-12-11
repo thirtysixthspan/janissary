@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import type React from 'react';
 import type { SqlRow } from '@shared/plugins/sql/shared';
-import { GRID_NAVIGATION_KEYS, nextRowSelection } from './sql-keys';
+import { GRID_NAVIGATION_KEYS } from './sql-keys';
 import { rowRange, selectionToTsv, type RowRange } from './grid-view';
 import { revealRow } from './reveal-row';
-import { tryCopyText } from '../api';
+import { nextListSelection, tryCopyText } from '../api';
 import { selectedWithinOneCell } from './selection-cell';
 
 // The highlighted run of rows, the keys that move it, and its copy.
@@ -113,7 +113,7 @@ export function useGridSelection({
       if (!GRID_NAVIGATION_KEYS.has(event.key)) return;
       // A held shift asks for a run of rows rather than the one row, so it is answered with the run
       // extended from where it started and a plain press is answered with the run restarted.
-      const row = nextRowSelection(rows, range?.to ?? null, event.key);
+      const row = nextListSelection(rows, range?.to ?? null, event.key);
       if (row === null) return;
       event.preventDefault();
       setRange((previous) => (event.shiftKey && previous ? rowRange(row, previous) : { from: row, to: row }));

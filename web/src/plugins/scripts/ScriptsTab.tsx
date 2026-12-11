@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { NameIntent, RunscriptRow, ScriptsPayload } from '@shared/plugins/scripts/shared';
-import { PluginActionsHeader, newTabIcon, nextListSelection, type TabPluginClientCapabilities } from '../api';
+import {
+  PluginActionsHeader, newTabIcon, nextListSelection, useListSelection,
+  type TabPluginClientCapabilities,
+} from '../api';
 import { DeleteScriptDialog } from './DeleteScriptDialog';
 import { keyMeaning, nameAfterRemoval, rowIndexOf } from './scripts-keys';
 import { ScriptRows } from './ScriptRows';
@@ -19,14 +22,15 @@ export function ScriptsTab({ payload, capabilities }: {
   const { rows } = payload;
   const [selectedName, setSelectedName] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<RunscriptRow | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { listRef: containerRef, select } = useListSelection(rows.length);
   const dismissedRef = useRef(false);
   const selected = rowIndexOf(rows, selectedName);
 
+  // The selected name is the identity; the hook's index only follows it, so the hook owns the
+  // scroll-into-view and clamping while an absent name still projects to no row.
   useEffect(() => {
-    if (selected === null) return;
-    containerRef.current?.querySelector(`[data-index="${CSS.escape(String(selected))}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
+    if (selected !== null) select(selected);
+  }, [selected, select]);
 
   const selectRow = (name: string) => {
     setSelectedName(name);

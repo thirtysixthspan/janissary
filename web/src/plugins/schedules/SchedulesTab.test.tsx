@@ -97,8 +97,8 @@ describe('SchedulesTab', () => {
     const selected = () => [...container.querySelectorAll('.schedules-row')]
       .findIndex((element) => element.classList.contains('selected'));
 
-    // With nothing selected the first ArrowDown moves off the implicit first row, and the clamp is
-    // non-wrapping at both ends.
+    // The first row is selected on arrival, so the first ArrowDown reaches the second row, and the
+    // clamp is non-wrapping at both ends.
     fireEvent.keyDown(list, { key: 'ArrowDown' });
     expect(selected()).toBe(1);
     fireEvent.keyDown(list, { key: 'ArrowDown' });
@@ -315,7 +315,8 @@ describe('SchedulesTab row delete', () => {
     fireEvent.click(screen.getByLabelText('Delete schedule b'));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(container.querySelectorAll('.schedules-row.selected')).toHaveLength(0);
+    expect(container.querySelectorAll('.schedules-row.selected')).toHaveLength(1);
+    expect(container.querySelector(':scope .schedules-row.selected .schedules-id')?.textContent).toBe('a');
   });
 
   it('offers the icon in the compressed layout too', () => {
@@ -414,7 +415,8 @@ describe('SchedulesTab pause and resume', () => {
 
     expect(intent).toHaveBeenCalledTimes(1);
     expect(intent).toHaveBeenCalledWith('pause', identity);
-    expect(container.querySelectorAll('.schedules-row.selected')).toHaveLength(0);
+    expect(container.querySelectorAll('.schedules-row.selected')).toHaveLength(1);
+    expect(container.querySelector(':scope .schedules-row.selected .schedules-id')?.textContent).toBe('ping');
     expect(screen.queryByText('Delete schedule "ping"?')).toBeNull();
     expect(document.activeElement).toBe(list);
   });
@@ -470,9 +472,6 @@ describe('SchedulesTab pause and resume', () => {
   it('toggles only a selected recurring system row with Space and p', () => {
     const { container, intent } = renderTab([recurringSystem(), row({ id: 'other' })]);
     const list = container.querySelector('.schedules-tab')!;
-
-    fireEvent.keyDown(list, { key: ' ' });
-    expect(intent).not.toHaveBeenCalled();
 
     fireEvent.keyDown(list, { key: 'Home' });
     fireEvent.keyDown(list, { key: ' ' });

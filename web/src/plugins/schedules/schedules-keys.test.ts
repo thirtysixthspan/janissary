@@ -13,9 +13,10 @@ describe('nextSelection', () => {
     expect(nextSelection(3, 0, 'ArrowUp')).toBe(0);
   });
 
-  it('ArrowDown/ArrowUp with no prior selection start from index 0', () => {
-    expect(nextSelection(3, null, 'ArrowDown')).toBe(1);
+  it('ArrowDown/ArrowUp/Home with no prior selection start on the first row', () => {
+    expect(nextSelection(3, null, 'ArrowDown')).toBe(0);
     expect(nextSelection(3, null, 'ArrowUp')).toBe(0);
+    expect(nextSelection(3, null, 'Home')).toBe(0);
   });
 
   it('Home jumps to the first index, End jumps to the last', () => {

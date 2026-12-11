@@ -45,7 +45,7 @@ The tab handles keys when focus is on the tab itself or on a row. Keys pressed o
 - `Enter` opens the selected row.
 - `Delete` and `Backspace` open the delete dialog for the selected row.
 
-With no row selected, `ArrowDown` selects the second row and `ArrowUp` selects the first, as `nextListSelection` in `web/src/shared/list-selection.ts` does. Enter and Delete do nothing without a selected row. The list scrolls to keep the selected row in view.
+With no row selected, `ArrowDown`, `ArrowUp`, and `Home` select the first row and `End` selects the last row. Enter and Delete do nothing without a selected row. The list scrolls to keep the selected row in view.
 
 ### Create
 

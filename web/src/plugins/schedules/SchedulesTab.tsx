@@ -1,13 +1,14 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import type { ScheduleRow, SchedulesPayload } from '@shared/plugins/schedules/shared';
-import { fireIntent, PluginActionsHeader, newTabIcon, type TabPluginClientCapabilities } from '../api';
-import { canPauseRow, nextSelection } from './schedules-keys';
+import {
+  fireIntent, nextListSelection, PluginActionsHeader, newTabIcon, useListSelection,
+  type TabPluginClientCapabilities,
+} from '../api';
+import { canPauseRow } from './schedules-keys';
 import { sectionSchedules } from './schedules-sections';
 import { ScheduleSection } from './SchedulesRows';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog';
-
-const NAV_KEYS = new Set(['ArrowDown', 'ArrowUp', 'Home', 'End']);
 
 // The aggregated schedules list: every scheduled command across all tabs. Project system schedules
 // sit in their own section above the tab-owned ones, and each section is ordered next-to-run first
@@ -26,19 +27,11 @@ export function SchedulesTab({
 }) {
   const sections = sectionSchedules(payload.entries);
   const entries = sections.ordered;
-  const [selected, setSelected] = useState<number | null>(null);
+  const {
+    listRef: containerRef, selected, navigate, select,
+  } = useListSelection(entries.length);
   const [pendingDelete, setPendingDelete] = useState<ScheduleRow | null>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
   const compact = capabilities.dock !== null;
-
-  useEffect(() => {
-    if (selected === null) return;
-    containerRef.current?.querySelector(`[data-index="${CSS.escape(String(selected))}"]`)?.scrollIntoView({ block: 'nearest' });
-  }, [selected]);
-
-  useEffect(() => {
-    if (selected !== null && selected >= entries.length) setSelected(entries.length === 0 ? null : entries.length - 1);
-  }, [entries.length, selected]);
 
   const focusOwner = (entry: ScheduleRow) => {
     const identity = entry.owner === 'system'
@@ -48,7 +41,7 @@ export function SchedulesTab({
   };
 
   const onRowClick = (i: number) => {
-    setSelected(i);
+    select(i);
     containerRef.current?.focus();
   };
 
@@ -71,10 +64,9 @@ export function SchedulesTab({
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
-    if (NAV_KEYS.has(e.key)) {
+    if (navigate(e.key, nextListSelection)) {
       e.preventDefault();
       e.stopPropagation();
-      setSelected(nextSelection(entries.length, selected, e.key));
       return;
     }
     if ((e.key === ' ' || e.key === 'p') && e.target === e.currentTarget && selected !== null
