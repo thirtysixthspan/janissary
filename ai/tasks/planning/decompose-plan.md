@@ -14,7 +14,7 @@ Do the steps below **in order**. Do not skip steps. Do not invent your own proce
 
 ### Allowed: do it automatically, never ask
 
-Read anything in the repo you need to understand the plan and the code it touches. Write and improve new subplan files in `./product/plans/draft/` and promote final improved subplans to `./product/plans/ready/`. Move the source plan to `./product/plans/complete/`. When the work is only this, carry it out start to finish without stopping.
+Read anything in the repo you need to understand the plan and the code it touches. Write and improve new subplan files in `./product/plans/draft/` and promote final improved subplans to `./product/plans/ready/`. Delegate each subplan's improvement pass to its own fresh subagent, all running at once, as Step 5 describes. Move the source plan to `./product/plans/complete/`. When the work is only this, carry it out start to finish without stopping.
 
 ### Forbidden: no exceptions
 
@@ -66,17 +66,30 @@ Rate every draft subplan by opening `ai/tasks/planning/rate-plan-complexity.md` 
 
 ## Step 5 — Improve and promote each subplan
 
-Process subplans strictly in dependency order. For each subplan, capture the current working-tree state as the baseline, then open `ai/tasks/planning/improve-plan.md` and execute it within this run with the subplan's exact draft path as the target. Skip its `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`. Keep its one-plan-only edit restriction and complete its improvement, quantitative rating, and verification steps. Verify against the baseline that the pass changed only the selected draft. Improvement leaves that draft in `draft/` for promotion by this task.
+Each subplan's improvement pass is independent work that edits only its own draft, so the passes run in parallel. Capture the current working-tree state as the baseline. Then delegate every subplan's pass to its own fresh subagent and launch all of them at once, not one after another. Each subagent opens `ai/tasks/planning/improve-plan.md` and executes it with its subplan's exact draft path as the target, skipping its `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`, and completes its improvement, quantitative rating, and verification steps. Give each subagent a brief that names:
+
+- its subplan's exact draft path, and the source plan's path;
+- every subplan's file name in build order, with the earlier subplans each one depends on;
+- the Step 2 requirements and edge cases assigned to its subplan;
+- that sibling subagents are improving the other drafts at the same time, so it may read them for context but never edits them;
+- that it keeps `improve-plan.md`'s one-plan-only edit restriction, edits only its own draft, makes no commit, moves no plan, and installs nothing;
+- that it returns `improve-plan.md`'s Step 6 report.
+
+Wait for every subagent to return. Validate each result before accepting it: the report names that subplan's draft path, and the draft carries a `**Complexity: N/10**` line under its `#` title. When a subagent fails, returns no report, or leaves its draft without a complexity line, relaunch a fresh subagent for that subplan alone with the same brief. Relaunch at most twice per subplan. When the third attempt also fails, stop, leave the drafts and the source plan where they are, and report the subplan and the failure as the blocker. When the harness offers no subagent delegation, execute each subplan's improvement pass yourself in dependency order instead, with the same targets and skipped steps, rather than stopping.
+
+Once every pass is accepted, verify against the baseline that the only changes are this run's subplan drafts: no tracked file changed and no other file appeared.
+
+Then reconcile the subplans with each other. A pass on a later subplan could not see the improvements made to the earlier ones, so check every API, symbol, file, and behavior a subplan says it uses from an earlier subplan against what that improved subplan now delivers. For each mismatch, rerun improvement for the dependent subplan in a fresh subagent whose brief also names the mismatch and treats the earlier subplan as settled, then check again. A mismatch still present after two reruns of that subplan is a blocker: stop and report it as above.
 
 Accept the quantitative rating improvement records honestly. Record the initial and final ratings for the report so the caller can apply its own implementation limits.
 
-After each improvement, verify that the subplan remains within the source scope, retains its assigned requirements and edge cases, depends only on earlier subplans, and carries its final quantitative rating. Move it from `draft/` to `ready/` with `git mv` when tracked or plain `mv` otherwise, and record its exact path. Continue until every subplan has been improved and promoted, including any whose final complexity grew. Do not implement or publish any plan here.
+Verify that each improved subplan remains within the source scope, retains its assigned requirements and edge cases, depends only on earlier subplans, and carries its final quantitative rating. Only when every subplan has passed these checks, move the subplans from `draft/` to `ready/` in dependency order, with `git mv` when tracked or plain `mv` otherwise, and record each exact path. Promote every subplan, including any whose final complexity grew. Do not implement or publish any plan here.
 
 ---
 
 ## Step 6 — Verify and move the source plan
 
-1. Check coverage. Every requirement and edge case from Step 2 maps to exactly one subplan, or is explicitly shared across named subplans. Each preserved-behavior entry is a tracked requirement in this coverage map, and its behavior and the test that pins it land in the same subplan — never split across subplans. Fill any gap by extending the subplan responsible for it, returned to `draft/` if necessary, then repeat improvement and quantitative rerating in Step 5. Preserve any increased rating without resplitting.
+1. Check coverage. Every requirement and edge case from Step 2 maps to exactly one subplan, or is explicitly shared across named subplans. Each preserved-behavior entry is a tracked requirement in this coverage map, and its behavior and the test that pins it land in the same subplan — never split across subplans. Fill any gap by extending the subplan responsible for it, returned to `draft/` if necessary, then repeat improvement and quantitative rerating through Step 5, delegated to a single fresh subagent for that subplan alone. Preserve any increased rating without resplitting.
 2. Check the order. Each subplan's dependencies point only at earlier subplans. Every dependency reference names its subplan by bare file name and matches the final numbering, and none carries a status-folder path.
 3. Check the ratings and improvement. Every subplan was initially rated 1–5, has completed improvement, is in `ready/`, and carries its honest quantitative rating after its final improvement. Any growth is reported, not a reason to resplit.
 4. Check buildability. For each subplan, list the files needed for the whole tree to compile. Confirm those files all lie inside that subplan's scope, and confirm no dangling reference is deferred to a later work unit. The file list must be sufficient for a green `$janissary/scripts/run.mjs check-diff` at that subplan's own commit, not after the whole feature lands.
