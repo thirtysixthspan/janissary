@@ -2,15 +2,6 @@
 
 ## ready
 
-
-
-
-
-## development
-
-
-
-
 * Hold each tab's core ACP session holder on the tab itself instead of in a label-keyed manager map that every reader must re-validate against the tab's runtime.
 
 Existing Debt: `AcpSessionManager` in `src/acp/session-manager.ts` keeps live `CoreSession` holders in a `Map<label, Map<role, holder>>` while the same tab-and-role prompt and record state lives in `TabRuntime.acpRoles` (`src/tab/types.ts`, `src/acp/role-state.ts`), so holder, session, entry and provider id stay in sync only through repeated runtime-identity comparisons re-derived in `current()`, `providerSessionId()`, `entryOf()` and `isCurrent()`. Severity: 7/10
@@ -119,6 +110,8 @@ Existing Risk: 4/10 - A path that throws a non-Error value through a cast site c
 Proposal Risk: 2/10 - The replacement is a mechanical predicate swap, so the residual risk is a flipped `===`/`!==` polarity at one site; the per-area suites cover most sites, but the guard's own non-object cases need the new unit tests named here.
 
 Proposal: Add `hasErrorCode(error: unknown, code: string): boolean` to `src/error-text.ts` beside `errorText`/`errorFirstLine` (pure and browser-safe, already imported from both sides via `@shared/error-text`), implemented as the existing object-plus-`code` check. Delete the copies in `src/models/providers/result.ts` (switching its internal call sites to the shared import) and `src/file-write/target.ts` (`hasCode`). Replace the casts, preserving polarity at each site, in `src/stop-instance.ts`, `src/schedule/system/local-exclude.ts`, `src/schedule/system/runscript-files.ts`, `src/schedule/system/store.ts`, `src/memory/store.ts`, `src/plugins/launcher/commands-file.ts`, `src/global-history.ts`, `src/file-patch/volume-case.ts`, `src/workspace/discard.ts`, `src/workspace/index.ts`, `src/cli-args.ts`, `src/atomic-write.ts`, `src/browser/e2e-scratch.ts` and the `typeof` guard form in `src/process-owner.ts`; leave the callback-signature cast in `src/web/fetch/public-transport.ts`, which constructs the declared error type rather than reading a code. Add non-object, codeless-object and matching-code cases to `src/error-text.test.ts`, and keep the affected suites (`src/atomic-write.test.ts`, `src/global-history.test.ts`, `src/schedule/system/store-decode.test.ts`, `src/workspace/index.test.ts`) passing.
+
+## development
 
 
 ## deferred
