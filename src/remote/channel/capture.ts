@@ -23,7 +23,7 @@ export class CaptureRequestTracker {
 
   request(id: string, session: string, send: (frame: CaptureRequestFrame) => void, origin?: string): Promise<CaptureResult> {
     const request = String(++this.nextRequest);
-    const result = this.pending.open(request, {
+    const result = this.pending.open(request, undefined, {
       deadlineMs: CAPTURE_REPLY_TIMEOUT_MS,
       onTimeout: (timedOut) => { this.pending.settle(timedOut, { error: 'Remote capture query timed out.' }); },
     });

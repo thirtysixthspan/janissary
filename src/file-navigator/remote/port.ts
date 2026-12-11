@@ -227,12 +227,9 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
     }
     if (this.closeReason) return unavailableResult(operation, args, this.closeReason);
     const request = `${this.session}:${++this.requestNumber}`;
-    return new Promise<RemoteFilesystemOperationResult<K>>((resolve, reject) => {
-      this.requests.add(request, { operation, args, resolve: (value) => {
-        try { resolve(decodeFilesystemResult(operation, value)); } catch (error) { reject(error); }
-      }, reject });
-      this.channel.send({ type: 'filesystem-request', session: this.session, request, operation, args } as RemoteFilesystemRequest);
-    });
+    const result = this.requests.add(request, { operation, args });
+    this.channel.send({ type: 'filesystem-request', session: this.session, request, operation, args } as RemoteFilesystemRequest);
+    return decodeFilesystemResult(operation, await result);
   }
 
   private async openSession(): Promise<void> {

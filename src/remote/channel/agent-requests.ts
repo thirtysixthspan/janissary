@@ -20,7 +20,7 @@ export class RemoteAgentRequests {
 
   request(task: string, skills: string[], send: (frame: ClientFrame) => void, workspace?: string): Promise<AgentSnapshot> {
     const id = randomUUID();
-    const result = this.pending.open(id, {
+    const result = this.pending.open(id, undefined, {
       deadlineMs: RESOLUTION_TIMEOUT_MS,
       onTimeout: (timedOut) => { this.pending.fail(timedOut, new Error('Remote agent resolution timed out.')); },
     });
@@ -34,7 +34,7 @@ export class RemoteAgentRequests {
 
   async runClone(action: RemoteRunCloneAction, label: string, send: (frame: ClientFrame) => void): Promise<string | undefined> {
     const id = randomUUID();
-    const result = this.clones.open(id, action === 'release' ? {
+    const result = this.clones.open(id, undefined, action === 'release' ? {
       deadlineMs: RELEASE_TIMEOUT_MS,
       onTimeout: (timedOut) => { this.clones.fail(timedOut, new Error('Remote run clone release timed out.')); },
     } : {});
