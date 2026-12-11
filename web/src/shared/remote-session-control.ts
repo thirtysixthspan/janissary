@@ -26,7 +26,7 @@ function stateOf(provisioning: boolean, remote: RemoteTargetView): RemoteSession
 async function raise(client: JanusClient, action: 'detach' | 'attach', label: string): Promise<boolean> {
   const call = { method: 'remoteSession' as const, params: { action, label } };
   if (typeof client.request !== 'function') { client.send(call); return false; }
-  const result = await client.request<boolean>(call);
+  const result = await client.request(call);
   return result.ok && result.value;
 }
 

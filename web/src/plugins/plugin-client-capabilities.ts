@@ -62,7 +62,7 @@ export function createPluginClientCapabilities(
     },
     splitAction: splitAction ?? null,
     attachTerminal: async (ptyId, onData) => {
-      const authorization = await client.request<{ ok: boolean; value?: boolean }>({
+      const authorization = await client.request({
         method: 'pluginTerminalAttach', params: { id: ptyId, tab: label },
       });
       if (!authorization.ok || !authorization.value) throw new Error('terminal does not belong to this plugin tab');

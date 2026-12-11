@@ -1,5 +1,5 @@
 import type { Controller } from '../controller.js';
-import type { ClientMessage } from '../protocol.js';
+import type { ClientMessage, RpcResults } from '../protocol.js';
 import { dispatchFileNavigatorMessage } from './file-navigator.js';
 import { dispatchPluginMessage } from './plugin.js';
 import { dispatchEditorMessage } from './editor.js';
@@ -11,7 +11,7 @@ import { errorText } from '../error-text.js';
 import { isTerminalColors } from '../harness/terminal-colors.js';
 import { settleReply, type Reply } from './reply.js';
 
-async function projectFiles(controller: Controller): Promise<unknown> {
+async function projectFiles(controller: Controller): Promise<RpcResults['projectFiles']> {
   try {
     return await controller.projectFiles();
   } catch {
@@ -54,7 +54,7 @@ function dispatch(controller: Controller, message: ClientMessage, send: Reply): 
     case 'closeScheduleLaunch': { controller.closeScheduleLaunch(); break;
     }
     case 'remoteSession': {
-      return controller.remoteSession(message.params.action, message.params.label);
+      return controller.remoteSession(message.params.action, message.params.label) satisfies RpcResults['remoteSession'];
     }
     case 'answerQuestion': {
       controller.answerQuestion(message.params.tab, message.params.id, message.params.answer);
@@ -76,7 +76,7 @@ function dispatch(controller: Controller, message: ClientMessage, send: Reply): 
     }
     case 'ptyResync': { controller.ptyResync(message.params.id, send); break;
     }
-    case 'pluginTerminalAttach': { return controller.pluginTerminalAttach(message.params.id, message.params.tab);
+    case 'pluginTerminalAttach': { return controller.pluginTerminalAttach(message.params.id, message.params.tab) satisfies RpcResults['pluginTerminalAttach'];
     }
     case 'ptyKill': { controller.ptyKill(message.params.id); break;
     }

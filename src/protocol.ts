@@ -7,11 +7,11 @@
 // re-exports the domain types, so every consumer keeps importing from `./protocol.js`
 // (`@shared/protocol` on the client).
 import type { CoreRpcCall } from './protocol/core-rpc.js';
-import type { FileNavigatorRpcCall } from './protocol/file-navigator.js';
-import type { EditorRpcCall } from './protocol/editor.js';
+import type { FileNavigatorRpcCall, FileOpenerResolution, FileSelectionAction } from './protocol/file-navigator.js';
+import type { EditorRpcCall, SuggestHunk } from './protocol/editor.js';
 import type { MonitorRpcCall } from './protocol/monitor.js';
 import type { ScheduleRpcCall } from './protocol/schedule.js';
-import type { PluginRpcCall } from './protocol/plugin.js';
+import type { PluginRpcCall, DefaultMenuEntry } from './protocol/plugin.js';
 import type { RemoteSessionRpcCall } from './protocol/sessions.js';
 import type { ConversationHarness as HostConversationHarness } from './shared/conversation-harnesses.js';
 
@@ -167,5 +167,20 @@ export type RpcCall =
   | ScheduleRpcCall
   | PluginRpcCall
   | RemoteSessionRpcCall;
+
+// Reply shape per method for the methods whose clients read a result: declared once here so the
+// server dispatch and the client request both check against it instead of restating the shape.
+export type RpcResults = {
+  editorPersonas: { names: string[] };
+  editorSuggest: { hunks: SuggestHunk[] };
+  projectFiles: { root: string; paths: string[] };
+  fileNavigatorSearch: { paths: string[] };
+  fileNavigatorOpeners: FileOpenerResolution;
+  fileNavigatorSelectionAction: FileSelectionAction | null;
+  fileNavigatorCreateDirectory: string | undefined;
+  defaultMenuSelectionAction: DefaultMenuEntry[];
+  remoteSession: boolean;
+  pluginTerminalAttach: boolean;
+};
 
 export type ClientMessage = { t: 'rpc'; id: number } & RpcCall;

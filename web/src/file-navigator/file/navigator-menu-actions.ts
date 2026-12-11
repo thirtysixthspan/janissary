@@ -66,7 +66,7 @@ export function createFileNavigatorActions({
 
   const createNewDirectory = () => {
     const targetDir = newFileTargetDir(files.rows, selection.cursor);
-    void client.request<string | undefined>({
+    void client.request({
       method: 'fileNavigatorCreateDirectory', params: { label, destination: targetDir ?? '' },
     }).then((result) => {
       if (result.ok && result.value === newDirectoryTargetPath(targetDir)) setPendingNewDir(result.value);

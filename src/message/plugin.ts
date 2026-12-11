@@ -1,5 +1,5 @@
 import type { Controller } from '../controller.js';
-import type { ClientMessage } from '../protocol.js';
+import type { ClientMessage, RpcResults } from '../protocol.js';
 import { isEditorPluginFailedParams } from '../client-params/editor.js';
 import { isPluginFailedParams, isPluginIntentParams } from '../client-params/plugin.js';
 
@@ -14,7 +14,7 @@ type PluginMessage = Extract<ClientMessage, {
 export function dispatchPluginMessage(controller: Controller, message: PluginMessage): unknown {
   switch (message.method) {
     case 'defaultMenuSelectionAction': {
-      return controller.defaultMenuSelectionAction();
+      return controller.defaultMenuSelectionAction() satisfies RpcResults['defaultMenuSelectionAction'];
     }
     case 'runDefaultMenuSelectionAction': {
       controller.runDefaultMenuSelectionAction(

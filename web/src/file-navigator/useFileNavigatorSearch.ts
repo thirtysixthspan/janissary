@@ -31,7 +31,7 @@ export function useFileNavigatorSearch(
     setSearchOpen(true);
     setSearchLoading(true);
     const requestId = ++requestRef.current;
-    void client.request<{ paths: string[] }>({ method: 'fileNavigatorSearch', params: { index } }).then((result) => {
+    void client.request({ method: 'fileNavigatorSearch', params: { index } }).then((result) => {
       if (requestRef.current !== requestId) return;
       // The loading flag clears whether or not an answer came. A pop-up left spinning has no way
       // back except reopening it; an empty list says plainly that there is nothing to pick.

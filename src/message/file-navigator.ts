@@ -1,5 +1,5 @@
 import type { Controller } from '../controller.js';
-import type { ClientMessage, FileNavigatorMutationResults, FileNavigatorRpcCall } from '../protocol.js';
+import type { ClientMessage, FileNavigatorMutationResults, FileNavigatorRpcCall, RpcResults } from '../protocol.js';
 import type { MaybePromise } from '../maybe-promise.js';
 import { unhandledClientMethod } from '../client/message.js';
 
@@ -56,7 +56,7 @@ const mutationHandlers = {
   ),
 } satisfies FileNavigatorMutationHandlers;
 
-async function fileNavigatorSearch(controller: Controller, index: number): Promise<unknown> {
+async function fileNavigatorSearch(controller: Controller, index: number): Promise<RpcResults['fileNavigatorSearch']> {
   try {
     return { paths: await controller.fileNavigatorSearch(index) };
   } catch {
@@ -109,7 +109,7 @@ export function dispatchFileNavigatorMessage(controller: Controller, message: Fi
     case 'reportFileNavigatorSelection': { controller.reportFileNavigatorSelection(message.params.id, message.params.navigators); break;
     }
     case 'fileNavigatorOpeners': {
-      return controller.fileNavigatorOpeners(message.params.index, message.params.relPath, message.params.edit, message.params.all);
+      return controller.fileNavigatorOpeners(message.params.index, message.params.relPath, message.params.edit, message.params.all) satisfies RpcResults['fileNavigatorOpeners'];
     }
     case 'fileNavigatorOpen': {
       return controller.fileNavigatorOpen(
@@ -120,10 +120,10 @@ export function dispatchFileNavigatorMessage(controller: Controller, message: Fi
       return controller.fileNavigatorCreateFile(message.params.label, message.params.destination);
     }
     case 'fileNavigatorCreateDirectory': {
-      return controller.fileNavigatorCreateDirectory(message.params.label, message.params.destination);
+      return controller.fileNavigatorCreateDirectory(message.params.label, message.params.destination) satisfies MaybePromise<RpcResults['fileNavigatorCreateDirectory']>;
     }
     case 'fileNavigatorSelectionAction': {
-      return controller.fileNavigatorSelectionAction(message.params.index, message.params.paths);
+      return controller.fileNavigatorSelectionAction(message.params.index, message.params.paths) satisfies RpcResults['fileNavigatorSelectionAction'];
     }
     // Fire-and-forget: what the action produces is the plugin's own tab, not a reply.
     case 'runFileNavigatorSelectionAction': { controller.runFileNavigatorSelectionAction(message.params.index, message.params.paths, message.params.action); break;

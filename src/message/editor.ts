@@ -1,5 +1,5 @@
 import type { Controller } from '../controller.js';
-import type { ClientMessage } from '../protocol.js';
+import type { ClientMessage, RpcResults } from '../protocol.js';
 import { unhandledClientMethod } from '../client/message.js';
 
 type EditorMessage = Extract<ClientMessage, {
@@ -21,10 +21,10 @@ export function dispatchEditorMessage(controller: Controller, message: EditorMes
     }
     case 'commitEditorFile': { controller.commitEditorFile(message.params.url, message.params.message); break;
     }
-    case 'editorPersonas': { return { names: controller.editorPersonas() };
+    case 'editorPersonas': { return { names: controller.editorPersonas() } satisfies RpcResults['editorPersonas'];
     }
     case 'editorSuggest': {
-      return (resolve: (value: unknown) => void) => {
+      return (resolve: (value: RpcResults['editorSuggest']) => void) => {
         controller.editorSuggest(message.params, resolve);
       };
     }
