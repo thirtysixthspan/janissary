@@ -1,9 +1,10 @@
-import { existsSync, mkdirSync, renameSync, rmSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, renameSync, rmSync, readdirSync, readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { homedir } from 'node:os';
 import { execSync, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { atomicWritePrivateFile } from '../atomic-write.js';
 import { isRecord } from '../value-guards.js';
 import { toHttpsUrl } from '../git/repository-url.js';
 import { startGitClone, type GitCloneOptions } from '../git/clone.js';
@@ -72,16 +73,6 @@ function readClaudeConfig(claudeJson: string): Record<string, unknown> {
   return parsed;
 }
 
-function writeJsonAtomically(file: string, data: Record<string, unknown>): void {
-  const temporary = `${file}.${randomUUID()}.tmp`;
-  try {
-    writeFileSync(temporary, `${JSON.stringify(data, null, 2)}\n`, { encoding: 'utf8', mode: 0o600 });
-    renameSync(temporary, file);
-  } finally {
-    rmSync(temporary, { force: true });
-  }
-}
-
 export function trustWorkspace(
   workspaceDir: string,
   claudeJson: string = path.join(homedir(), '.claude.json'),
@@ -98,7 +89,7 @@ export function trustWorkspace(
   }
   projects[workspaceDir] = { ...existingWorkspace, hasTrustDialogAccepted: true };
   data['projects'] = projects;
-  writeJsonAtomically(claudeJson, data);
+  atomicWritePrivateFile(claudeJson, `${JSON.stringify(data, null, 2)}\n`);
 }
 
 // The workspace's private scratch dir, a sibling of the clone (`<name>.tmp`) — exported as
@@ -224,7 +215,7 @@ export function untrustWorkspace(
   const projects = data['projects'];
   if (!isRecord(projects) || !Object.hasOwn(projects, workspaceDir)) return;
   delete projects[workspaceDir];
-  writeJsonAtomically(claudeJson, data);
+  atomicWritePrivateFile(claudeJson, `${JSON.stringify(data, null, 2)}\n`);
 }
 
 export function removeWorkspace(directory: string): void {
