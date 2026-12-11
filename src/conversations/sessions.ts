@@ -27,8 +27,14 @@ export class ConversationSessions {
   ): AcpSession {
     let session = this.sessions.get(id);
     if (!session) {
+      const launch = acpLaunchFor(pair);
+      if (!launch) {
+        const message = `no ACP adapter for harness "${pair.harness}".`;
+        hooks.onError(message);
+        throw new Error(message);
+      }
       session = connectAcp({
-        ...acpLaunchFor(pair),
+        ...launch,
         cwd: workspaceDir,
         workspaceDir,
         onError: hooks.onError,

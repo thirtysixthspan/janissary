@@ -13,14 +13,15 @@ export type AcpLaunch = {
 };
 
 type PersonaHarness = {
-  harness: 'opencode' | 'claude';
+  harness: string;
   model: string;
   variant?: string;
 };
 
 // opencode takes its model, and the variant when one is given, through its inline config; claude's
-// effort defaults to `default` when none is given.
-export function acpLaunchFor(harness: PersonaHarness): AcpLaunch {
+// effort defaults to `default` when none is given. A harness with neither adapter answers undefined
+// rather than the Claude launch, so a caller cannot run another harness's model through Claude.
+export function acpLaunchFor(harness: PersonaHarness): AcpLaunch | undefined {
   if (harness.harness === 'opencode') {
     return {
       command: 'opencode',
@@ -28,6 +29,7 @@ export function acpLaunchFor(harness: PersonaHarness): AcpLaunch {
       env: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: opencodeModelRef(harness.model, harness.variant) }) },
     };
   }
+  if (harness.harness !== 'claude') return undefined;
   return {
     command: 'npx',
     args: ['@zed-industries/claude-code-acp'],

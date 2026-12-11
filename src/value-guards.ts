@@ -1,4 +1,5 @@
 import type { ConversationModelPair } from './protocol.js';
+import { CONVERSATION_HARNESSES } from './shared/conversation-harnesses.js';
 
 // The two guards that open almost every decode in this codebase, named once so a decoder does not
 // carry its own copy: `isRecord` for "this is a JSON object rather than a scalar or an array", and
@@ -13,7 +14,8 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 
 export function isModelPair(value: unknown): value is ConversationModelPair {
   return isRecord(value)
-    && (value.harness === 'claude' || value.harness === 'opencode')
+    && typeof value.harness === 'string'
+    && (CONVERSATION_HARNESSES as readonly string[]).includes(value.harness)
     && typeof value.model === 'string';
 }
 

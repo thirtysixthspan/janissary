@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AcpOptions, AcpSession } from '../acp/types.js';
+import type { ConversationModelPair } from '../protocol.js';
 
 const mocks = vi.hoisted(() => ({ connectAcp: vi.fn() }));
 vi.mock('../acp/index.js', () => ({ connectAcp: mocks.connectAcp }));
@@ -32,6 +33,18 @@ describe('ConversationSessions', () => {
 
     const [options] = mocks.connectAcp.mock.calls[0] as [AcpOptions & { env: Record<string, string> }];
     expect(JSON.parse(options.env.OPENCODE_CONFIG_CONTENT)).toEqual({ model: 'google/gemini' });
+  });
+
+  it('refuses a pair whose harness has no ACP adapter without connecting', () => {
+    const onError = vi.fn();
+    const sessions = new ConversationSessions();
+    const pair = { harness: 'codex', model: 'gpt-5' } as unknown as ConversationModelPair;
+
+    expect(() => sessions.session('first', pair, '/tmp/first', { onError }))
+      .toThrow('no ACP adapter for harness "codex".');
+    expect(onError).toHaveBeenCalledWith('no ACP adapter for harness "codex".');
+    expect(mocks.connectAcp).not.toHaveBeenCalled();
+    expect(sessions.has('first')).toBe(false);
   });
 
   it('confines each tool-less session to its own workspace', () => {

@@ -62,6 +62,7 @@ export async function executeAgentRun(
   run.record?.prompt(prompt, MARKDOWN_INSTRUCTION);
   const selected = selectedModel(model, managers.models.modelsFor('opencode'));
   const launch = acpLaunchFor({ harness: 'opencode', model: selected });
+  if (!launch) throw new Error('Agent: no ACP adapter for harness "opencode".');
   const env = launch.env;
   let connectionFailure: ((message: string) => void) | undefined;
   let pendingConnectionFailure: string | undefined;

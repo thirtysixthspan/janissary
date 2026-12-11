@@ -64,7 +64,7 @@ Each conversation has one live ACP agent session at a time. A restarted app, can
 
 Escape cancels a streaming reply while its conversation tab is active. A hidden conversation tab does not handle Escape. Cancellation discards the partial turn and writes nothing from it. A second query is refused while one is already in flight.
 
-A failed query remains in the conversation with its error rendered in place. Rate-limit failures are identified explicitly. The failed session is forgotten so the next query reconnects and replays the stored context.
+A failed query remains in the conversation with its error rendered in place. Rate-limit failures are identified explicitly. The failed session is forgotten so the next query reconnects and replays the stored context. A pair whose harness has no ACP adapter is refused with `no ACP adapter for harness "<harness>".`, and no session is started for it.
 
 If workspace or session setup fails after a query is submitted, the pending turn and any automatic title change are rolled back, the session is released, and a notification reports the failure. If saving a completed or failed turn fails, the terminal turn remains visible in memory with a persistence error, the response lifecycle is settled, and a notification reports the save failure. These failures do not block a later query, and storage errors are not retried automatically.
 

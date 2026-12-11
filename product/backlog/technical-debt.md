@@ -4,17 +4,6 @@
 
 
 
-* Derive the conversation harness set from one declared tuple instead of restating the same two names across the protocol, guards, views, and pickers.
-
-Existing Debt: `ConversationHarness` in `src/protocol.ts`, `ConversationModelPair` in `src/plugins/conversations/shared.ts` and `src/plugins/api-topics.ts`, `isModelPair` in `src/value-guards.ts`, `availableConversationModels` in `src/conversations/view.ts`, `modelGroups` in `web/src/plugins/conversations/model-pairs.ts`, and `PersonaHarness` in `src/acp/launch.ts` each spell out the same two-harness subset by hand, while the application knows three harnesses and `acpLaunchFor` treats anything that is not opencode as Claude. Severity: 4/10
-
-Existing Risk: 4/10 - Widening the list in one module leaves the others behind: a picker can offer a pair a payload guard rejects, and a pair that reaches the launch helper runs the Claude adapter against another harness's model with no error, which surfaces as a broken conversation rather than a refused one.
-
-Proposal Risk: 1/10 - One tuple feeds the host type, both guards, the picker grouping, and the launch decision, but the plugin's shared contract must stay import-free, so its copy is pinned by a parity test rather than imported.
-
-Proposal: Add the tuple to the plugin contract `src/plugins/conversations/shared.ts` (`export const CONVERSATION_HARNESSES = ['claude', 'opencode'] as const`) and derive `ConversationModelPair['harness']` and `isModelPair` from it, so the client plugin can read it through `@shared/plugins/conversations/shared` in `web/src/plugins/conversations/model-pairs.ts`. Add `src/shared/conversation-harnesses.ts` as an import-free host leaf exporting the same tuple plus its type, and import it in `src/protocol.ts` for `ConversationHarness`, `src/value-guards.ts` for `isModelPair`, `src/conversations/view.ts` for `availableConversationModels`, `src/plugins/api-topics.ts`, and `src/acp/launch.ts` for `PersonaHarness`. Change `acpLaunchFor` to return `AcpLaunch | undefined` for a harness with no adapter instead of falling back to Claude, and have `ConversationSessions.session` in `src/conversations/sessions.ts` refuse a pair it cannot launch through the existing `onError` path. Add a parity assertion in `src/plugins/conversations/shared.test.ts` that the contract tuple equals the host tuple, and a case (there or in `src/conversations/sessions.test.ts`) that a codex pair is refused rather than handed to Claude; `src/conversations/manager.test.ts`, `src/conversations/responder.test.ts`, and `web/src/plugins/conversations/ConversationComposer.test.tsx` stay green.
-
-
 * Route the Claude configuration trust writes through the shared atomic-write helper instead of a private copy.
 
 Existing Debt: `writeJsonAtomically` in `src/workspace/index.ts` reimplements the temp-file-plus-rename sequence that `src/atomic-write.ts` already owns, with its own permission handling and cleanup, so the codebase has two atomic JSON writers whose guarantees can drift apart. Severity: 3/10

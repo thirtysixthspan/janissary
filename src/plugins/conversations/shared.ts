@@ -4,11 +4,18 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export type ConversationModelPair = { harness: 'claude' | 'opencode'; model: string };
+// Import-free copy of the host tuple in `src/shared/conversation-harnesses.ts`;
+// `shared.test.ts` pins the two together.
+export const CONVERSATION_HARNESSES = ['claude', 'opencode'] as const;
+
+export type ConversationHarness = (typeof CONVERSATION_HARNESSES)[number];
+
+export type ConversationModelPair = { harness: ConversationHarness; model: string };
 
 function isModelPair(value: unknown): value is ConversationModelPair {
   return isRecord(value)
-    && (value.harness === 'claude' || value.harness === 'opencode')
+    && typeof value.harness === 'string'
+    && (CONVERSATION_HARNESSES as readonly string[]).includes(value.harness)
     && typeof value.model === 'string';
 }
 export type ConversationSummary = { id: string; title: string; updatedAt: number };

@@ -13,6 +13,7 @@ import type { MonitorRpcCall } from './protocol/monitor.js';
 import type { ScheduleRpcCall } from './protocol/schedule.js';
 import type { PluginRpcCall } from './protocol/plugin.js';
 import type { RemoteSessionRpcCall } from './protocol/sessions.js';
+import type { ConversationHarness as HostConversationHarness } from './shared/conversation-harnesses.js';
 
 export type { BufferLine, HarnessView, EditorView, RemoteTarget, TerminalEntry, FileNavigatorView, FileNavigatorDetail, FileNavigatorRestoreHint, FileNavigatorPullStatus, FileNavigatorCommitStatus, FileNavigatorRow, TaskRow } from './tab/types.js';
 export type { DisabledApplicationCommand } from './shared/application-commands.js';
@@ -46,7 +47,7 @@ export type SearchMatch = {
   below: string[];
 };
 
-export type ConversationHarness = 'claude' | 'opencode';
+export type ConversationHarness = HostConversationHarness;
 
 export type ConversationModelPair = {
   harness: ConversationHarness;
