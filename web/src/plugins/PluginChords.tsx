@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createKeyedRegistry } from '../shared/keyed-registry';
 
 // A chord a plugin tab claims while it is the visible one. The handler runs instead of the
 // application's action; it returns nothing, because a chord handler's only job is to have run. It is
@@ -17,24 +18,26 @@ export type PluginChordRegistry = {
   run(chordId: string, focusedTabLabel?: string): boolean;
 };
 
+type PluginChordClaim = {
+  tabLabel: string;
+  chordId: string;
+  handler: PluginChordHandler;
+};
+
 export function createPluginChordRegistry(): PluginChordRegistry {
-  const claims = new Map<string, PluginChordHandler>();
+  const claims = createKeyedRegistry<string, PluginChordClaim>();
   return {
-    register: (pluginId, tabLabel, chordId, handler) => {
-      const key = `${pluginId} ${tabLabel} ${chordId}`;
-      claims.set(key, handler);
-      return () => { claims.delete(key); };
-    },
+    register: (pluginId, tabLabel, chordId, handler) =>
+      claims.register(JSON.stringify([pluginId, tabLabel, chordId]), { tabLabel, chordId, handler }),
     // No claim registered means the application keeps the chord, which is what makes a declaration that
     // claims one nothing ever answers for harmless rather than a swallowed key. Neither does a chord
     // pressed in no plugin tab: a harness tab's body carries no label, and guessing the one visible
     // claim would hand a docked shell a key typed into the harness tab beside it.
     run: (chordId, focusedTabLabel) => {
       if (focusedTabLabel === undefined) return false;
-      const suffix = ` ${focusedTabLabel} ${chordId}`;
-      for (const [key, handler] of claims) {
-        if (!key.endsWith(suffix)) continue;
-        handler(chordId);
+      for (const [, claim] of claims.entries()) {
+        if (claim.tabLabel !== focusedTabLabel || claim.chordId !== chordId) continue;
+        claim.handler(chordId);
         return true;
       }
       return false;

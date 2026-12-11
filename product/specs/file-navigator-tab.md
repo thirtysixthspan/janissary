@@ -587,7 +587,7 @@ root, dock, non-default detail mode, sorted expanded folders, cursor, anchor, an
 that order. A local root inside `.janissary` retains that path segment in its `$root` form. The
 client selection is requested once; if no client replies before the timeout, the command is printed
 without the selection clauses. The reply is tied to the navigator by its stable tab label, so a tab
-reorder while waiting cannot substitute another tree's selection. Its root is captured when the
+reorder while waiting cannot substitute another tree's selection. A navigator remounted under the same label still answers: its predecessor's teardown does not remove the successor's published selection. Its root is captured when the
 request starts; if the same navigator is re-rooted or retargeted before the reply arrives, the reply's
 selection clauses are omitted. If the target tree closes before its selection arrives, its selection
 clauses are also omitted. A remote tree prints its owner, dock, detail mode, and `$root` path, but no
