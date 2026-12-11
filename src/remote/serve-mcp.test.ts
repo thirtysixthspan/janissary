@@ -99,7 +99,7 @@ vi.mock('../web/search/search.js', async (importOriginal) => {
   return { ...original, runWebSearch: webMocks.runWebSearch };
 });
 
-const ARGS = { tab: 'build', kind: 'approve', question: 'Ship it?' };
+const ARGS = { tab: 'build', kind: 'ask', question: 'Ship it?' };
 const LOCAL_TOKEN = 'local-persisted-token';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -286,7 +286,7 @@ describe('the far-side MCP endpoint', () => {
     const validated = validateQuestionArgs(example);
     if ('error' in validated) throw new Error(validated.error);
 
-    void executor('question', validated, new AbortController().signal);
+    void executor('question', example, new AbortController().signal);
     await vi.advanceTimersByTimeAsync(0);
 
     const wire = decodeFrame(encodeFrame(relayedCall()));
@@ -1343,7 +1343,7 @@ describe('delegation on the far host', () => {
   ): Promise<void> {
     await spawnCaller(f.processes);
     await farSideExecutor()('harness', {
-      action: 'launch', launch: { harness, command: 'fix it', context: 'red', ...extra },
+      action: 'launch', harness, command: 'fix it', context: 'red', ...extra,
     }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
   }
@@ -1384,7 +1384,7 @@ describe('delegation on the far host', () => {
     const f = fixture();
     const memoryId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
     await spawnCaller(f.processes);
-    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', memoryId } }, signal(), CALLER);
+    await farSideExecutor()('harness', { action: 'launch', harness: 'claude', command: 'fix it', memoryId }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
 
     const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
@@ -1415,7 +1415,7 @@ describe('delegation on the far host', () => {
     await spawnCaller(f.processes);
     const execute = farSideExecutor();
     const launch = (model: string) => execute(
-      'harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } }, signal(), CALLER,
+      'harness', { action: 'launch', harness: 'claude', command: 'fix it', model }, signal(), CALLER,
     );
 
     for (const model of ['unknown-model', 'disabled-model', 'far-only']) {
@@ -1477,7 +1477,7 @@ describe('delegation on the far host', () => {
       }
 
       const launch = (model: string) => executor(
-        'harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } }, signal(), CALLER,
+        'harness', { action: 'launch', harness: 'claude', command: 'fix it', model }, signal(), CALLER,
       );
       for (const model of ['disabled-only', 'new-id']) {
         expect(await launch(model)).toEqual({
@@ -1546,7 +1546,7 @@ describe('delegation on the far host', () => {
     const f = fixture();
     await launched(f);
 
-    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'codex', command: 'nested' } }, signal(), CHILD);
+    await farSideExecutor()('harness', { action: 'launch', harness: 'codex', command: 'nested' }, signal(), CHILD);
     await vi.advanceTimersByTimeAsync(0);
 
     expect(f.clones.create).toHaveBeenCalledWith('run-2');
@@ -1819,7 +1819,7 @@ describe('delegation on the far host', () => {
     const execute = farSideExecutor();
     f.processes.linkChanged(performance.now());
 
-    const refused = await execute('harness', { action: 'launch', launch: { harness: 'claude', command: 'go' } }, signal(), CALLER);
+    const refused = await execute('harness', { action: 'launch', harness: 'claude', command: 'go' }, signal(), CALLER);
     expect(refused).toEqual({
       text: 'Harness action is unavailable in the current state. Remote caller is disconnected.',
       isError: true,
@@ -1828,7 +1828,7 @@ describe('delegation on the far host', () => {
     expect(f.clones.create).not.toHaveBeenCalled();
 
     f.processes.linkChanged(undefined);
-    const admitted = await execute('harness', { action: 'launch', launch: { harness: 'claude', command: 'go' } }, signal(), CALLER);
+    const admitted = await execute('harness', { action: 'launch', harness: 'claude', command: 'go' }, signal(), CALLER);
     expect(admitted.isError).toBe(false);
     await vi.advanceTimersByTimeAsync(0);
     expect(f.clones.create).toHaveBeenCalledWith('run-1');
@@ -1932,7 +1932,7 @@ describe('delegation on the far host', () => {
   it('cancels a caller\'s run and its grandchild when the caller process closes', async () => {
     const f = fixture();
     await launched(f);
-    await farSideExecutor()('harness', { action: 'launch', launch: { harness: 'codex', command: 'nested' } }, signal(), CHILD);
+    await farSideExecutor()('harness', { action: 'launch', harness: 'codex', command: 'nested' }, signal(), CHILD);
     await vi.advanceTimersByTimeAsync(0);
     expect(f.clones.create).toHaveBeenCalledWith('run-2');
 
@@ -2231,7 +2231,7 @@ describe('delegation on the far host', () => {
   async function launchOpenCode(f: ReturnType<typeof fixture>): Promise<void> {
     await spawnCaller(f.processes);
     await farSideExecutor()('harness', {
-      action: 'launch', launch: { harness: 'opencode', command: 'fix it', model: OPEN_CODE_MODEL },
+      action: 'launch', harness: 'opencode', command: 'fix it', model: OPEN_CODE_MODEL,
     }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
   }

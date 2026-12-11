@@ -80,9 +80,7 @@ export function createHandler(
         definition.name,
         { description: definition.description, inputSchema: definition.inputSchema },
         async (args, callCtx) => {
-          const validated = definition.validate(args as Record<string, unknown>);
-          if (validated.error !== undefined) return toolResult(validated.error, true);
-          const result = await executor(definition.name, validated, callCtx.mcpReq.signal, identity);
+          const result = await executor(definition.name, args as Record<string, unknown>, callCtx.mcpReq.signal, identity);
           return toolResult(result.text, result.isError, result.structuredContent);
         },
       );

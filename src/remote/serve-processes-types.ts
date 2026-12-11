@@ -1,8 +1,10 @@
 import type { HarnessDetection, ResumeHandlers } from './serve-processes-detect.js';
 import type { ClientFrame } from './protocol-frames.js';
 import type { CatalogReader } from '../mcp/catalog-resource.js';
+import type { HarnessRequest } from '../harness/delegation/tool.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
-import type { ToolExecutor } from '../mcp/tools.js';
+import type { QuestionArgs } from '../mcp/question-tool.js';
+import type { TypedToolExecutor } from '../mcp/tools.js';
 import type { PendingQuestions } from './serve-pending-questions.js';
 
 // The remote server's process table. Every remote harness tab, every remote tab's persistent
@@ -43,8 +45,8 @@ export type McpResultFrame = Extract<ClientFrame, { type: 'mcp-result' }>;
 // process-scoped bearer resolves to on this host, and the process table's in-flight question
 // marks so a waiting harness reports as needing input.
 export type FarSideDelegation = Readonly<{
-  harness: ToolExecutor;
-  callerQuestion: ToolExecutor;
+  harness: TypedToolExecutor<HarnessRequest>;
+  callerQuestion: TypedToolExecutor<QuestionArgs>;
   readRun: RunResourceReader;
   readCatalog: CatalogReader;
   incarnationOf: IncarnationResolver;

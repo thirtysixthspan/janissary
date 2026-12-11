@@ -6,11 +6,11 @@ import { RunLink } from '../harness/delegation/run-link.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusals.js';
 import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { RunService } from '../harness/delegation/run-service.js';
-import { createHarnessExecutor } from '../harness/delegation/tool.js';
+import { createHarnessExecutor, type HarnessRequest } from '../harness/delegation/tool.js';
 import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
-import type { ToolExecutor, ToolIdentity, ToolResult } from '../mcp/tools.js';
+import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../mcp/tools.js';
 import { knownModel, type ModelCatalog } from '../models/catalog-file.js';
 import { copyModelCatalog } from '../models/manager-catalog.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
@@ -78,8 +78,8 @@ async function askCaller(
 // are the remote ones. Its executor set joins the far-side MCP endpoint, so `harness`, the run
 // resource, and caller-targeted questions are answered on the host that owns the run.
 export class RemoteDelegation implements ProcessDelegation {
-  readonly harness: ToolExecutor;
-  readonly callerQuestion: ToolExecutor;
+  readonly harness: TypedToolExecutor<HarnessRequest>;
+  readonly callerQuestion: TypedToolExecutor<QuestionArgs>;
   readonly readRun: RunResourceReader;
   readonly readCatalog: CatalogReader = () => copyModelCatalog(this.catalog);
   readonly incarnationOf: IncarnationResolver = (id) => id;
@@ -108,8 +108,8 @@ export class RemoteDelegation implements ProcessDelegation {
     });
     this.launch = new RemoteRunLaunch(this.service, options);
     this.harness = createHarnessExecutor(this.service, remoteCaller);
-    this.callerQuestion = (_name, args, signal, identity) =>
-      askCaller(this.service, options.processes, options.send, remoteCaller(identity), args as QuestionArgs, signal);
+    this.callerQuestion = (_name, request, signal, identity) =>
+      askCaller(this.service, options.processes, options.send, remoteCaller(identity), request, signal);
     this.readRun = (runId, identity) => runResourceResult(this.service, remoteCaller(identity), runId);
   }
 

@@ -2,17 +2,6 @@
 
 ## ready
 
-* Move MCP argument validation into the shared tool dispatch so executors are only ever reached with validated arguments, and delete the casts that stand in for that guarantee today.
-
-Existing Debt: The MCP handler in `src/mcp/handler.ts` validates each call with its tool definition's `validate` before dispatch, but the executors themselves accept raw `Record<string, unknown>` and cast — `args as unknown as HarnessRequest` in `src/harness/delegation/tool.ts`, `args as MemoryRequest` in `src/mcp/dispatch.ts`, `args as QuestionArgs` in `src/remote/serve-delegation.ts` — so the invariant that validation already happened lives only in a comment in `src/remote/serve-mcp-executor.ts` and in each entry point's memory. Severity: 6/10
-
-Existing Risk: 5/10 - A new dispatch caller (the ACP internal tools and remote relays are the growing surfaces) that parses JSON and calls an executor directly hands malformed arguments to `RunService.launch` or throws on `request.action` of a non-object, instead of returning the refusal vocabulary the validators exist to produce.
-
-Proposal Risk: 2/10 - Validation would run once inside `createToolDispatch` for every caller, but the remote relay's hand-listed tool subset in `src/remote/mcp-relay-call.ts` would then validate twice on its path, and its refusal to relay unlisted tools has to stay an explicit allowlist decision rather than being quietly widened by the shared dispatch.
-
-Proposal: In `src/mcp/dispatch.ts`, have the executor returned by `createToolDispatch` look the tool's definition up in `TOOLS` (`src/mcp/tools.ts`, where each definition already carries its `validate`) by name, run that validator, and return `{ text: error, isError: true }` on refusal before invoking the handler, shaping errors exactly as `src/mcp/handler.ts` does today; then delete the handler's own validate call or keep it as the error-shaping layer, but not both validations on the local path. Replace the three casts with the validated shapes: `createHarnessExecutor` in `src/harness/delegation/tool.ts` receives the `HarnessRequest` its `validateHarnessArgs` produced, the memory handler in `dispatch.ts` likewise via `validateMemoryArgs`, and `askCaller`'s `QuestionArgs` in `src/remote/serve-delegation.ts` via `validateQuestionArgs`. Keep `decodeRelayCall` in `src/remote/mcp-relay-call.ts` refusing every tool it does not list — including `harness` — as an explicit allowlist. `src/mcp/dispatch.test.ts`, `src/mcp/handler.test.ts` and `src/remote/mcp-relay.test.ts` pin refusal texts and dispatch behavior; add a dispatch-level test that an executor reached without the HTTP handler still refuses malformed arguments.
-
-
 * Teach the shared pending-request primitive to carry per-request metadata so the remote navigator port and SQL channel stop hand-rolling their own settlement bookkeeping.
 
 Existing Debt: `PendingRequests` in `src/remote/channel/pending-requests.ts` was built so a new request family gets reply, refusal, deadline and channel-close settlement by using it, but its `open` stores only the promise settlement with nowhere for per-request metadata, so `RemotePortRequests` in `src/file-navigator/remote/port-requests.ts` re-implements the primitive by hand around its `{ pending, timer }` entries and `RemoteSqlRequests` in `src/remote/channel/sql-requests.ts` keeps a parallel `entries` map plus its own `rearm` timer beside the primitive it already uses. Severity: 6/10

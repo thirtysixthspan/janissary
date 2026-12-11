@@ -8,7 +8,7 @@ import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { getProjectTokens } from '../project/tokens.js';
 import { createFileExecutor } from './file-executor.js';
-import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
+import { QUESTION_ERROR } from './question-tool.js';
 import { byLabel, byLabelOrAlias } from '../tab/lookup.js';
 import { tabIncarnation } from '../tab/runtime.js';
 import type { HarnessView, Tab } from '../tab/types.js';
@@ -66,8 +66,7 @@ export function createRunResourceReader(managers: Managers): RunResourceReader {
 export function createLocalExecutor(managers: Managers, restoredTab?: RestoredMcpTab): ToolExecutor {
   const caller: HarnessCallerResolver = callerFor;
   const harness = createHarnessExecutor(localDelegationService(managers), caller);
-  return createToolDispatch(async (_name, args, signal, identity) => {
-    const request = args as QuestionArgs;
+  return createToolDispatch(async (_name, request, signal, identity) => {
     if (request.audience === 'caller') {
       const asker = callerFor(identity);
       if (asker === undefined) return { text: QUESTION_ERROR.noCaller, isError: true };
