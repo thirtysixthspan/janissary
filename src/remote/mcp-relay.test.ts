@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import type * as RolesModule from '../commands/roles.js';
 import type { Managers } from '../managers.js';
 import { createFileExecutor, FILE_CANCELLED, FILE_UNAUTHORIZED, CHILD_WORKSPACE_UNAVAILABLE } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
@@ -23,6 +24,11 @@ import { createMcpRelay } from './mcp-relay.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
 vi.mock('../mcp/remote-file-port.js', () => ({ remoteFileToolPort: vi.fn() }));
+const rolesListingMock = vi.hoisted(() => ({ text: '{"roles":[]}' }));
+vi.mock('../commands/roles.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof RolesModule>();
+  return { ...actual, readRolesListing: () => rolesListingMock.text };
+});
 
 function fixture() {
   const tabs = [
@@ -76,6 +82,7 @@ const fileCall = (
 beforeEach(() => {
   vi.mocked(deliverNotification).mockClear();
   vi.mocked(remoteFileToolPort).mockReset();
+  rolesListingMock.text = '{"roles":[]}';
 });
 
 function remoteFileFixture(size?: number) {
@@ -146,6 +153,34 @@ describe('createMcpRelay', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith({
       type: 'mcp-result', call: 'call-1', text: '3000', isError: false,
     });
+  });
+
+  it('answers a relayed roles call with the local roles list text and registers no question', () => {
+    const { relay, register, send } = fixture();
+    rolesListingMock.text = '{"roles":[{"name":"planning","description":"Plans the work"}]}';
+
+    relay.handle({ type: 'mcp-call', call: 'roles-1', tool: 'roles', args: '{}' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'mcp-result', call: 'roles-1',
+      text: '{"roles":[{"name":"planning","description":"Plans the work"}]}', isError: false,
+    });
+    expect(register).not.toHaveBeenCalled();
+  });
+
+  it('replays a settled roles answer for a re-sent call', () => {
+    const { relay, register, send } = fixture();
+    rolesListingMock.text = 'first listing';
+    relay.handle({ type: 'mcp-call', call: 'roles-1', tool: 'roles', args: '{}' });
+    rolesListingMock.text = 'second listing';
+    send.mockClear();
+
+    relay.handle({ type: 'mcp-call', call: 'roles-1', tool: 'roles', args: '{}' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'mcp-result', call: 'roles-1', text: 'first listing', isError: false,
+    });
+    expect(register).not.toHaveBeenCalled();
   });
 
   it('releases an acknowledged result without cancelling a still-pending question', async () => {

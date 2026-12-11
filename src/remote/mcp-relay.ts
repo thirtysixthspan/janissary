@@ -1,5 +1,7 @@
+import { readRolesListing } from '../commands/roles.js';
 import type { Managers } from '../managers.js';
 import { createLocalExecutor, MCP_CHANNEL_CLOSED, type RestoredMcpTab } from '../mcp/executor.js';
+import { ROLES_RELAY } from '../mcp/roles-resource.js';
 import type { ToolResult } from '../mcp/tools.js';
 import { decodeRelayCall } from './mcp-relay-call.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
@@ -21,6 +23,17 @@ export function createMcpRelay(managers: Managers, send: (frame: ClientFrame) =>
       const result = settled.get(frame.call);
       if (result) { answer(frame.call, result); return; }
       if (pending.has(frame.call)) return;
+      if (frame.tool === ROLES_RELAY) {
+        let result: ToolResult;
+        try {
+          result = { text: readRolesListing(managers), isError: false };
+        } catch (error: unknown) {
+          result = { text: error instanceof Error ? error.message : String(error), isError: true };
+        }
+        settled.set(frame.call, result);
+        answer(frame.call, result);
+        return;
+      }
       const call = decodeRelayCall(managers, frame);
       if (call.error !== undefined) {
         answer(frame.call, { text: call.error, isError: true });

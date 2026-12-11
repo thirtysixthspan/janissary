@@ -10,6 +10,7 @@ import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import { questionArguments, type QuestionArgs } from '../mcp/question-tool.js';
+import { ROLES_RELAY, relayedRolesSource } from '../mcp/roles-resource.js';
 import type { ToolExecutor, ToolResult } from '../mcp/tools.js';
 import { makeToken } from '../security.js';
 import type { ProjectTokens } from '../project/tokens.js';
@@ -70,6 +71,7 @@ export class FarSideMcp {
       delegation?.incarnationOf,
       delegation?.readRun,
       delegation?.readCatalog,
+      relayedRolesSource(this.relay),
     );
     this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
@@ -192,9 +194,12 @@ export class FarSideMcp {
       return;
     }
     const call = randomUUID();
+    let relayedArgs: Record<string, unknown> = args;
+    if (tool === ROLES_RELAY) relayedArgs = {};
+    else if (fileTool === undefined) relayedArgs = questionArguments(args as QuestionArgs);
     const frame: CallFrame = {
       type: 'mcp-call', call, tool,
-      args: fileTool === undefined ? JSON.stringify(questionArguments(args as QuestionArgs)) : JSON.stringify(args),
+      args: JSON.stringify(relayedArgs),
       ...(scoped !== undefined && { sourceId: scoped.sourceId }),
       ...(fileTool !== undefined && { fileTool }),
     };

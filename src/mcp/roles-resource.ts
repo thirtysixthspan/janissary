@@ -1,5 +1,8 @@
 import { ResourceNotFoundError, ResourceTemplate, type McpServer } from '@modelcontextprotocol/server';
 import { decodeResourceSegment, encodeResourceSegment } from './catalog-resource.js';
+import type { ToolExecutor } from './tools.js';
+
+export const ROLES_RELAY = 'roles';
 
 export const ROLES_RESOURCE_URI = 'roles://catalog';
 
@@ -9,6 +12,19 @@ export type RolesSource = {
   read: (signal: AbortSignal) => Promise<string>;
   lastKnown?: () => string | undefined;
 };
+
+export function relayedRolesSource(relay: ToolExecutor): RolesSource {
+  let kept: string | undefined;
+  return {
+    read: async (signal) => {
+      const result = await relay(ROLES_RELAY, {}, signal, undefined);
+      if (result.isError) throw new Error(result.text);
+      kept = result.text;
+      return result.text;
+    },
+    lastKnown: () => kept,
+  };
+}
 
 type ParsedRole = {
   name: string;

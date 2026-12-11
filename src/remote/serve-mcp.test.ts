@@ -12,6 +12,7 @@ import { FILE_UNAUTHORIZED } from '../mcp/file-executor.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import type * as HandlerModule from '../mcp/handler.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
+import type { RolesSource } from '../mcp/roles-resource.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
 import { rpc } from '../mcp/http.test.fixture.js';
@@ -38,6 +39,7 @@ const mcpMock = vi.hoisted(() => ({
   executor: undefined as ToolExecutor | undefined,
   readRun: undefined as ((runId: string, identity?: { sourceId: string; incarnation?: string }) => { text: string; isError: boolean }) | undefined,
   readCatalog: undefined as (() => ModelCatalog) | undefined,
+  roles: undefined as RolesSource | undefined,
   fetch: undefined as ((request: Request, options?: { authInfo?: { sourceId?: string } }) => Promise<Response>) | undefined,
   close: vi.fn(async () => {}),
 }));
@@ -72,10 +74,12 @@ vi.mock('../mcp/handler.js', () => ({
     _incarnationOf?: unknown,
     readRun?: typeof mcpMock.readRun,
     readCatalog?: typeof mcpMock.readCatalog,
+    roles?: typeof mcpMock.roles,
   ) => {
     mcpMock.executor = executor;
     mcpMock.readRun = readRun;
     mcpMock.readCatalog = readCatalog;
+    mcpMock.roles = roles;
     return { fetch: mcpMock.fetch, close: mcpMock.close };
   },
 }));
@@ -128,6 +132,12 @@ function relayedCall() {
   return frame;
 }
 
+function relayedRoles(): RolesSource {
+  const roles = mcpMock.roles;
+  if (roles === undefined) throw new Error('expected a relayed roles source');
+  return roles;
+}
+
 function endpointListener(): Http.RequestListener {
   const listener = httpMock.createServer.mock.calls[0]?.[0];
   if (listener === undefined) throw new Error('expected an MCP listener');
@@ -174,6 +184,7 @@ beforeEach(() => {
   mcpMock.executor = undefined;
   mcpMock.readRun = undefined;
   mcpMock.readCatalog = undefined;
+  mcpMock.roles = undefined;
   mcpMock.fetch = vi.fn(async () => new Response('ok', { status: 200 }));
   httpMock.createServer.mockClear();
   httpMock.server.listen.mockClear();
@@ -718,6 +729,68 @@ describe('the far-side MCP endpoint', () => {
     }
     await expect(first).resolves.toEqual({ text: 'yes', isError: false });
     await expect(second).resolves.toEqual({ text: 'yes', isError: false });
+  });
+
+  it('relays a far-side roles read and serves the local answer', async () => {
+    const processes = spawnHarness(true);
+    const roles = relayedRoles();
+    const text = '{"roles":[{"name":"planning","description":"Plans the work"}]}';
+
+    const reading = roles.read(new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const frame = relayedCall();
+    expect(frame.tool).toBe('roles');
+    expect(JSON.parse(frame.args)).toEqual({});
+    expect(frame).not.toHaveProperty('sourceId');
+    expect(frame.fileTool).toBeUndefined();
+
+    processes.mcpResult({ type: 'mcp-result', call: frame.call, text, isError: false });
+    await expect(reading).resolves.toBe(text);
+    expect(roles.lastKnown?.()).toBe(text);
+  });
+
+  it('rejects a far-side roles read with the relayed error text', async () => {
+    const processes = spawnHarness(true);
+    const roles = relayedRoles();
+    const text = '{"roles":[]}';
+    const first = roles.read(new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+    processes.mcpResult({ type: 'mcp-result', call: relayedCall().call, text, isError: false });
+    await expect(first).resolves.toBe(text);
+
+    const failing = roles.read(new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = relayedCalls()[1];
+    if (frame === undefined) throw new Error('expected a relayed roles call');
+    processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'local roles unavailable', isError: true });
+
+    await expect(failing).rejects.toThrow('local roles unavailable');
+    expect(roles.lastKnown?.()).toBe(text);
+  });
+
+  it('holds a roles read through a link loss and fails it after the grace window', async () => {
+    const processes = spawnHarness(true);
+    const roles = relayedRoles();
+    processes.linkChanged(performance.now());
+
+    const reading = roles.read(new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(relayedCalls()).toEqual([]);
+
+    processes.linkChanged(undefined);
+    const frame = relayedCall();
+    expect(frame.tool).toBe('roles');
+    expect(JSON.parse(frame.args)).toEqual({});
+    const text = '{"roles":[]}';
+    processes.mcpResult({ type: 'mcp-result', call: frame.call, text, isError: false });
+    await expect(reading).resolves.toBe(text);
+
+    processes.linkChanged(performance.now());
+    await vi.advanceTimersByTimeAsync(60_000);
+    send.mockClear();
+    await expect(roles.read(new AbortController().signal)).rejects.toThrow('Janissary is not connected.');
+    expect(relayedCalls()).toEqual([]);
   });
 
   it('fails every held call with the detach error when the grace window expires', async () => {

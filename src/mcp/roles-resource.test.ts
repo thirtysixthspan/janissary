@@ -2,8 +2,15 @@ import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createHandler, type RunResourceReader } from './handler.js';
 import { rpc, type RpcReply } from './http.test.fixture.js';
-import { findRoleText, parseRolesListing, roleListEntries, type RolesSource } from './roles-resource.js';
-import type { ToolExecutor } from './tools.js';
+import {
+  findRoleText,
+  parseRolesListing,
+  relayedRolesSource,
+  roleListEntries,
+  ROLES_RELAY,
+  type RolesSource,
+} from './roles-resource.js';
+import type { ToolExecutor, ToolResult } from './tools.js';
 
 const LISTING_TEXT = `{
   "roles": [
@@ -369,5 +376,24 @@ describe('per-role roles resource template', () => {
       expect(await rpc(handler, 'resources/list')).toEqual({ resources: [STATIC_ROLES_ENTRY] });
       expect(await rpc(handler, 'resources/templates/list')).toEqual(ROLE_TEMPLATE_LISTING);
     }
+  });
+});
+
+describe('relayed roles source', () => {
+  it('keeps the last successful relayed listing and keeps it through a failure', async () => {
+    let result: ToolResult = { text: LISTING_TEXT, isError: false };
+    const relay = vi.fn<ToolExecutor>(async () => result);
+    const source = relayedRolesSource(relay);
+    const signal = new AbortController().signal;
+
+    expect(source.lastKnown?.()).toBeUndefined();
+    await expect(source.read(signal)).resolves.toBe(LISTING_TEXT);
+    expect(source.lastKnown?.()).toBe(LISTING_TEXT);
+
+    result = { text: NOT_CONNECTED_MESSAGE, isError: true };
+    await expect(source.read(signal)).rejects.toThrow(NOT_CONNECTED_MESSAGE);
+    expect(source.lastKnown?.()).toBe(LISTING_TEXT);
+    expect(relay).toHaveBeenCalledTimes(2);
+    expect(relay).toHaveBeenCalledWith(ROLES_RELAY, {}, signal, undefined);
   });
 });
