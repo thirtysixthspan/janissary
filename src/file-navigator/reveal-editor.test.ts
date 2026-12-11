@@ -12,6 +12,8 @@ import {
   clearRemoteFileCache, forgetRemoteFilesOf, initRemoteFileCache, materializeRemoteFile, remoteFileFor,
 } from './remote/file-cache.js';
 import { clearRevealFocus, editorRevealBlocked, revealEditorFile, revealTargetFor, type RevealPort } from './reveal-editor.js';
+import { attachFilesState, filesStateOf } from './manager/state.js';
+import type { Managers } from '../managers.js';
 
 const root = '/repo';
 const workspace = '/repo/.janissary/workspace';
@@ -154,12 +156,12 @@ function revealFixture(options: {
     },
   };
   const unrelatedTab = { label: 'janus', view: 'agent' };
+  const filesRuntime = { busy: false, context: [] as string[], queue: [] as unknown[], filesState: state };
   const tabs: Record<string, unknown>[] = [
     ...(options.unrelatedFirst ? [unrelatedTab] : []),
     editorTab,
-    ...(options.existing === false ? [] : [{ label: 'files', ...(options.dock && { dock: options.dock }) }]),
+    ...(options.existing === false ? [] : [{ label: 'files', runtime: filesRuntime, ...(options.dock && { dock: options.dock }) }]),
   ];
-  const states = options.existing === false ? new Map<string, FilesTabState>() : new Map([['files', state]]);
   const opened: { root: string }[] = [];
   let activeTab = options.unrelatedFirst ? 1 : 0;
   const setActiveTab = vi.fn((index: number) => {
@@ -186,31 +188,33 @@ function revealFixture(options: {
       }
     }
   });
-  const port = {
-    states,
-    managers: {
-      tab: {
-        launchDir: options.launchDir ?? root,
-        tabs,
-        byLabel: (label: string) => tabs.find((tab) => tab.label === label),
-        mostRecentFileNavigatorLabel: () => (states.has('files') ? 'files' : undefined),
-        findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
-        openFilesTab: (arg: { root: string }) => {
-          opened.push({ root: arg.root });
-          tabs.push({ label: `files-${tabs.length}`, ...arg });
-          activeTab = tabs.length - 1;
-          return tabs.at(-1);
-        },
-        cur: () => tabs[activeTab],
-        setCwd: vi.fn(),
-        setActiveTab,
-        setDock,
+  const managers = {
+    tab: {
+      launchDir: options.launchDir ?? root,
+      tabs,
+      byLabel: (label: string) => tabs.find((tab) => tab.label === label),
+      mostRecentFileNavigatorLabel: () => (filesStateOf(managers as unknown as Managers, 'files') ? 'files' : undefined),
+      findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
+      openFilesTab: (arg: { root: string }) => {
+        opened.push({ root: arg.root });
+        tabs.push({ label: `files-${tabs.length}`, ...arg });
+        activeTab = tabs.length - 1;
+        return tabs.at(-1);
       },
+      cur: () => tabs[activeTab],
+      setCwd: vi.fn(),
+      setActiveTab,
+      setDock,
     },
+  } as unknown as Managers;
+  const port = {
+    managers,
+    stateOf: (label: string) => filesStateOf(managers, label),
+    attachState: (label: string, fresh: FilesTabState) => attachFilesState(managers, label, fresh),
     watchDir: vi.fn(),
     unwatchDir: vi.fn(),
     rebuild: vi.fn((label: string) => {
-      const current = states.get(label);
+      const current = filesStateOf(managers, label);
       if (current) pruneAndBuildRows(current, () => {});
     }),
     refreshGit: vi.fn(),
@@ -218,7 +222,7 @@ function revealFixture(options: {
     setCwd: vi.fn(),
     hasTab: () => true,
   } as unknown as RevealPort;
-  return { root, state, states, port, opened, tabs, setActiveTab, activeTab: () => activeTab };
+  return { root, state, port, opened, tabs, setActiveTab, activeTab: () => activeTab };
 }
 
 describe('revealEditorFile', () => {
@@ -309,7 +313,7 @@ describe('revealEditorFile', () => {
     revealEditorFile(port, 'edit');
 
     expect(opened).toEqual([]);
-    expect(port.states.size).toBe(0);
+    expect(port.managers.tab.tabs.some((tab) => tab.runtime?.filesState)).toBe(false);
     expect(port.watchDir).not.toHaveBeenCalled();
     expect(setActiveTab).not.toHaveBeenCalled();
   });
@@ -328,11 +332,11 @@ describe('revealEditorFile', () => {
   });
 
   it('restores the editor after docking a freshly opened navigator hands activation away', () => {
-    const { port, states, tabs, setActiveTab, activeTab } = revealFixture({ existing: false, unrelatedFirst: true });
+    const { port, tabs, setActiveTab, activeTab } = revealFixture({ existing: false, unrelatedFirst: true });
 
     revealEditorFile(port, 'edit');
 
-    const fresh = states.get('files-2');
+    const fresh = port.stateOf('files-2');
     expect(tabs[2]).toMatchObject({ label: 'files-2', dock: 'left' });
     expect(setActiveTab).toHaveBeenCalledExactlyOnceWith(1);
     expect(activeTab()).toBe(1);
@@ -402,7 +406,7 @@ describe('clearRevealFocus', () => {
 
     clearRevealFocus(port, 'gone', 4);
 
-    expect(port.states.has('gone')).toBe(false);
+    expect(port.stateOf('gone')).toBeUndefined();
     expect(port.rebuild).not.toHaveBeenCalled();
   });
 });
@@ -436,26 +440,28 @@ function remoteFixture(options: {
       view: 'editor',
       editor: { name: path.basename(file), path: file, size: '1 B', url: '/open/1' },
     },
-    { label: 'files' },
+    { label: 'files', runtime: { busy: false, context: [], queue: [], filesState: state } },
   ];
   const openFilesTab = vi.fn();
   const setActiveTab = vi.fn();
-  const port = {
-    states: new Map([['files', state]]),
-    managers: {
-      tab: {
-        launchDir: process.cwd(),
-        tabs,
-        byLabel: (label: string) => tabs.find((tab) => tab.label === label),
-        mostRecentFileNavigatorLabel: () => 'files',
-        findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
-        openFilesTab,
-        cur: () => tabs.at(-1),
-        setCwd: vi.fn(),
-        setActiveTab,
-        setDock: vi.fn(),
-      },
+  const managers = {
+    tab: {
+      launchDir: process.cwd(),
+      tabs,
+      byLabel: (label: string) => tabs.find((tab) => tab.label === label),
+      mostRecentFileNavigatorLabel: () => 'files',
+      findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
+      openFilesTab,
+      cur: () => tabs.at(-1),
+      setCwd: vi.fn(),
+      setActiveTab,
+      setDock: vi.fn(),
     },
+  } as unknown as Managers;
+  const port = {
+    managers,
+    stateOf: (label: string) => filesStateOf(managers, label),
+    attachState: (label: string, fresh: FilesTabState) => attachFilesState(managers, label, fresh),
     watchDir: vi.fn(),
     unwatchDir: vi.fn(),
     rebuild: vi.fn(),

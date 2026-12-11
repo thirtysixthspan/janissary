@@ -6,6 +6,8 @@ import type { Managers } from '../../managers.js';
 import type { Tab } from '../../tab/types.js';
 import { TabManager } from '../../tab/manager.js';
 import { openOrRetarget, type OpenPort } from '../../file-navigator/open.js';
+import { attachFilesState, filesStateOf } from '../../file-navigator/manager/state.js';
+import type { FilesTabState } from '../../file-navigator/state.js';
 import { createPluginContext } from '../context.js';
 import { activate } from './activate.js';
 import { shellManifest } from './manifest.js';
@@ -60,7 +62,10 @@ describe('a shell tab following zsh\'s directory', () => {
 
     reportCwd(managers, payload, moved);
     const port = {
-      managers, states: new Map(), watchDir: vi.fn(), unwatchDir: vi.fn(), refreshGit: vi.fn(), rebuild: vi.fn(),
+      managers,
+      stateOf: (label: string) => filesStateOf(managers, label),
+      attachState: (label: string, state: FilesTabState) => attachFilesState(managers, label, state),
+      watchDir: vi.fn(), unwatchDir: vi.fn(), refreshGit: vi.fn(), rebuild: vi.fn(),
     } as unknown as OpenPort;
     openOrRetarget(port, 'shell1');
 

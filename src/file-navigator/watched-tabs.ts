@@ -11,24 +11,24 @@ import type { FilesTabState } from './state.js';
 
 const DEBOUNCE_MS = 100;
 
-// Owns the file navigator tabs' shared state and the watch lifecycle every one of them runs on: one
-// non-recursive `fs.watch` per visible directory, a single debounced rebuild per tab when one
-// fires, the stat-cache invalidation that makes that rebuild re-read what changed, and the payload
-// writes that redraw the tab. `FileNavigatorManager` adds navigation, mutations, openers and git sync
-// on top; everything here is the part a tab needs before any of that is asked of it.
+// Owns the watch lifecycle every file navigator tab runs on: one non-recursive `fs.watch` per
+// visible directory, a single debounced rebuild per tab when one fires, the stat-cache
+// invalidation that makes that rebuild re-read what changed, and the payload writes that redraw
+// the tab. Each tab's state itself lives on its own tab record (`runtime.filesState`) and is
+// resolved through it here. `FileNavigatorManager` adds navigation, mutations, openers and git
+// sync on top; everything here is the part a tab needs before any of that is asked of it.
 export class WatchedFilesTabs {
-  protected readonly tabs = new Map<string, FilesTabState>();
 
   constructor(protected readonly managers: Managers) {}
 
   protected watchDir(label: string, absDir: string, relPath: string): void {
-    watchDir(this.tabs, label, absDir, relPath, () => this.scheduleRebuild(label, relPath));
+    watchDir(this.managers, label, absDir, relPath, () => this.scheduleRebuild(label, relPath));
   }
 
   // Poll a not-yet-existing root until it's created, then build the tree for real and start
   // watching it — the tail end of what `openFilesCommand` does for a root that already exists.
   protected pollForCreation(label: string, absDir: string): void {
-    pollForDir(this.tabs, label, absDir, () => this.onDirCreated(label, absDir));
+    pollForDir(this.managers, label, absDir, () => this.onDirCreated(label, absDir));
   }
 
   protected unwatchDir(state: FilesTabState, relPath: string): void {
@@ -36,13 +36,13 @@ export class WatchedFilesTabs {
   }
 
   protected refreshGit(label: string): void {
-    refreshGit(this.tabs, label, (l) => this.rebuild(l));
+    refreshGit(this.managers, label, (l) => this.rebuild(l));
   }
 
   // Rebuild the visible row list (pruning expanded directories that no longer exist) and write it
   // onto the tab's payload.
   protected rebuild(label: string): void {
-    const found = findOpenFilesTab(this.managers, this.tabs, label);
+    const found = findOpenFilesTab(this.managers, label);
     if (!found) return;
     const { state, tab } = found;
     writeRebuiltPayload(tab, state, () => this.rebuild(label));
@@ -51,16 +51,18 @@ export class WatchedFilesTabs {
 
   // Tear down one tab's watchers and debounce timer (on tab close).
   closeTab(label: string): void {
-    closeFileNavigatorTabs(this.managers, this.tabs, label);
+    closeFileNavigatorTabs(this.managers, label);
   }
 
   // Tear down every tab's watchers (app shutdown).
   dispose(): void {
-    for (const label of this.tabs.keys()) this.closeTab(label);
+    for (const tab of this.managers.tab.tabs) {
+      if (tab.runtime?.filesState) this.closeTab(tab.label);
+    }
   }
 
   private onDirCreated(label: string, absDir: string): void {
-    const found = findOpenFilesTab(this.managers, this.tabs, label);
+    const found = findOpenFilesTab(this.managers, label);
     if (!found) return;
     const { state, tab } = found;
     writeCreatedPayload(tab, state, absDir, () => this.rebuild(label));
@@ -70,7 +72,7 @@ export class WatchedFilesTabs {
   }
 
   private scheduleRebuild(label: string, relPath = ''): void {
-    withFilesState(this.tabs, label, undefined, (state) => {
+    withFilesState(this.managers, label, undefined, (state) => {
       if (state.debounce) clearTimeout(state.debounce);
       // The watcher fired, so every cached stat is suspect — empty the cache and let the rebuild
       // re-read only the rows that are actually visible.

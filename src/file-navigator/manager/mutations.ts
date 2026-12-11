@@ -18,7 +18,6 @@ import { pathsMoved } from './paths-moved.js';
 // own `rebuild` stays private — it is reachable here only through the bound closure it puts on this.
 export type MutationContext = {
   managers: Managers;
-  tabs: Map<string, FilesTabState>;
   rebuild: (label: string) => void;
 };
 
@@ -39,7 +38,7 @@ function afterMutation(context: MutationContext, label: string, state: FilesTabS
 export function moveItem(
   context: MutationContext, label: string, fromRelPath: string, toRelPath: string, overwrite?: boolean,
 ): MaybePromise<BulkMoveResult> {
-  return withFilesState(context.tabs, label, unavailable(fromRelPath), (state) => (
+  return withFilesState(context.managers, label, unavailable(fromRelPath), (state) => (
     liveTranscriptRefusal(context.managers, state, fromRelPath)
     ?? moveOne(context.managers, state, fromRelPath, toRelPath, afterMutation(context, label, state), overwrite)
   ));
@@ -52,7 +51,7 @@ export function moveItems(
   destinationPath: string,
   policy?: BulkConflictPolicy,
 ): MaybePromise<BulkMoveResult> {
-  return withFilesState(context.tabs, label, nothingMutated(), (state) => {
+  return withFilesState(context.managers, label, nothingMutated(), (state) => {
     for (const source of sourcePaths) {
       const refusal = liveTranscriptRefusal(context.managers, state, source);
       if (refusal) return refusal;
@@ -67,7 +66,7 @@ export function moveItems(
 export function deleteItems(
   context: MutationContext, label: string, sourcePaths: string[],
 ): MaybePromise<BatchResult> {
-  return withFilesState(context.tabs, label, nothingMutated(), (state) => deleteMany(
+  return withFilesState(context.managers, label, nothingMutated(), (state) => deleteMany(
     state, sourcePaths, afterMutation(context, label, state),
   ));
 }
@@ -81,7 +80,7 @@ export function pasteItems(
   policy?: BulkConflictPolicy,
   sourceHost?: string,
 ): MaybePromise<BulkMoveResult> {
-  return withFilesState(context.tabs, label, nothingMutated(), (state) => {
+  return withFilesState(context.managers, label, nothingMutated(), (state) => {
     if (mode === 'cut') {
       for (const source of sources) {
         if (!containedAbsolute(state.root, source)) continue;
@@ -103,7 +102,7 @@ export function replayMutation(
   overwrite: boolean,
   skipConflicts: boolean,
 ): MaybePromise<UndoRedoResult> {
-  return withFilesState(context.tabs, label, {}, (state) => {
+  return withFilesState(context.managers, label, {}, (state) => {
     const { fromStack, toStack } = stacksFor(state, direction);
     const step = fromStack.at(-1);
     if (!step) return {};
@@ -128,7 +127,7 @@ export function replayMutation(
 export function renameItem(
   context: MutationContext, label: string, relPath: string, newName: string, overwrite?: boolean,
 ): MaybePromise<BatchResult | { conflict: true }> {
-  return withFilesState(context.tabs, label, unavailable(relPath), (state) => (
+  return withFilesState(context.managers, label, unavailable(relPath), (state) => (
     liveTranscriptRefusal(context.managers, state, relPath)
     ?? renameOne(context.managers, state, relPath, newName, afterMutation(context, label, state), overwrite)
   ));
@@ -137,7 +136,7 @@ export function renameItem(
 export function deleteItem(
   context: MutationContext, label: string, relPath: string,
 ): MaybePromise<BatchResult> {
-  return withFilesState(context.tabs, label, unavailable(relPath), (state) => deleteOne(
+  return withFilesState(context.managers, label, unavailable(relPath), (state) => deleteOne(
     state, relPath, afterMutation(context, label, state),
   ));
 }
@@ -145,7 +144,7 @@ export function deleteItem(
 export function createDirectoryIn(
   context: MutationContext, label: string, destination: string,
 ): MaybePromise<string | undefined> {
-  return withFilesState(context.tabs, label, undefined, (state) => createNavigatorDirectory(
+  return withFilesState(context.managers, label, undefined, (state) => createNavigatorDirectory(
     context.managers, state, label, destination, afterMutation(context, label, state),
   ));
 }

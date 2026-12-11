@@ -3,6 +3,7 @@ import { pullFailureText, pullSuccessText } from '../pull-report.js';
 import { notify } from '../../notifications/index.js';
 import { writeGitFailureOutput } from '../../git/failure-output.js';
 import { stillRooted, armFlash, pullFlashDescriptor } from './flash.js';
+import { filesStateOf } from './state.js';
 import type { MutationContext } from './mutations.js';
 
 // The manager internals a pull needs: the mutating operations' own context, plus the git-metadata
@@ -22,7 +23,7 @@ export type PullContext = MutationContext & { refreshGit: (label: string) => voi
 // happened — and the same is true of a click while a commit is in flight, since a commit collides
 // on the same lockfiles a pull would.
 export function runPull(context: PullContext, label: string): void {
-  const state = context.tabs.get(label);
+  const state = filesStateOf(context.managers, label);
   if (!state || state.pull === 'pulling' || state.commit === 'committing') return;
   armFlash(context, label, pullFlashDescriptor, 'pulling');
   const root = state.root;
@@ -46,7 +47,7 @@ export function runPull(context: PullContext, label: string): void {
 // holds now.
 function invalidateAfterPull(context: PullContext, label: string, root: string): boolean {
   if (!stillRooted(context, label, root)) return false;
-  const state = context.tabs.get(label)!;
+  const state = filesStateOf(context.managers, label)!;
   clearFilesystemCache(state);
   return true;
 }

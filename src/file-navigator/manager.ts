@@ -25,11 +25,11 @@ import type { BatchResult, BulkConflictPolicy, BulkMoveResult, FileOpenerResolut
 import type { MaybePromise } from '../maybe-promise.js';
 import { createNavigatorFile, openNavigatorFile } from './manager/files.js';
 import type { FileOpenerChoice } from '../protocol.js';
-import { withFilesState } from './manager/state.js';
+import { filesStateOf, withFilesState } from './manager/state.js';
 
 // Owns file navigator tabs: opening/focusing them, their `expanded` directory sets, and their rows.
-// The tab map and the watch/rebuild lifecycle every tab runs on live in `WatchedFilesTabs`; the
-// server always owns the tree — the client only ever renders rows.
+// Each tab's state lives on its own tab record; the watch/rebuild lifecycle every tab runs on
+// lives in `WatchedFilesTabs`; the server always owns the tree — the client only ever renders rows.
 export class FileNavigatorManager extends WatchedFilesTabs {
 
   // Open or focus a tree from the parsed `files` arguments, then apply any requested view steps to
@@ -38,7 +38,7 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   open(parsed: FileNavigatorOpenArgs, label: string, out: (text: string) => void): string | undefined {
     const openedLabel = openFilesCommand(this.openPort(), parsed, label, out);
     if (!openedLabel || parsed.steps.length === 0) return openedLabel;
-    const state = this.tabs.get(openedLabel);
+    const state = filesStateOf(this.managers, openedLabel);
     if (!state || state.pollTimer || state.remote) return openedLabel;
     const steps = parsed.steps.flatMap((step) => {
       const treePath = toTreePath(
@@ -68,9 +68,9 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   }
 
   // The narrow set of manager internals `navigation.ts` operates through, passed as bound
-  // closures so the tab-state map and watcher methods stay private to this class.
+  // closures so the tab-state slot and watcher methods stay private to this class.
   private navPort(): NavPort {
-    return makeNavigationPort(this.managers, this.tabs, this.portClosures());
+    return makeNavigationPort(this.managers, this.portClosures());
   }
 
   // Bound closures shared by `navPort()` and `openPort()` for the watcher/rebuild plumbing both
@@ -91,10 +91,10 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   }
 
   // The manager internals `manager/mutations.ts` operates through, passed the same way the
-  // navigation and open ports are — as one value carrying a bound `rebuild`, so the tab-state map
+  // navigation and open ports are — as one value carrying a bound `rebuild`, so the tab-state slot
   // and the redraw stay private to this class.
   private mutationContext(): MutationContext {
-    return { managers: this.managers, tabs: this.tabs, rebuild: (label) => this.rebuild(label) };
+    return { managers: this.managers, rebuild: (label) => this.rebuild(label) };
   }
 
   // Open a file navigator at `label`'s cwd (the metadata-row 📁 button). If a file-navigator tab is
@@ -106,9 +106,9 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   }
 
   // The narrow set of manager internals `file-navigator/open.ts` operates through, passed as bound
-  // closures so the tab-state map and watcher methods stay private to this class.
+  // closures so the tab-state slot and watcher methods stay private to this class.
   private openPort(): OpenPort {
-    return makeOpenPort(this.managers, this.tabs, {
+    return makeOpenPort(this.managers, {
       ...this.portClosures(),
       pollForCreation: (label, absDir) => this.pollForCreation(label, absDir),
     });
@@ -183,7 +183,7 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   // The gitignore-aware candidate list for the tab's own Search-files pop-up (async, off the event
   // loop — see `search.ts`), for the deferred `fileNavigatorSearch` RPC.
   async search(label: string): Promise<string[]> {
-    return withFilesState(this.tabs, label, Promise.resolve([] as string[]), (state) => state.filesystem.search(state.root));
+    return withFilesState(this.managers, label, Promise.resolve([] as string[]), (state) => state.filesystem.search(state.root));
   }
 
   // Expand every ancestor directory of `relPath` not already expanded (adding to `expanded`,
@@ -204,15 +204,15 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   }
 
   openers(label: string, relPath: string, edit: boolean, all?: boolean): FileOpenerResolution {
-    return withFilesState(this.tabs, label, { choices: [] }, (state) => openersForRow(state.root, relPath, edit, all));
+    return withFilesState(this.managers, label, { choices: [] }, (state) => openersForRow(state.root, relPath, edit, all));
   }
 
   openFile(label: string, relPath: string, command: FileOpenerChoice['command']): MaybePromise<void> {
-    return withFilesState(this.tabs, label, undefined, (state) => openNavigatorFile(this.managers, state, label, relPath, command));
+    return withFilesState(this.managers, label, undefined, (state) => openNavigatorFile(this.managers, state, label, relPath, command));
   }
 
   createFile(label: string, destination: string): MaybePromise<void> {
-    return withFilesState(this.tabs, label, undefined, (state) => createNavigatorFile(this.managers, state, label, destination));
+    return withFilesState(this.managers, label, undefined, (state) => createNavigatorFile(this.managers, state, label, destination));
   }
 
   createDirectory(label: string, destination: string): MaybePromise<string | undefined> {
@@ -222,7 +222,7 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   // This tab's own root, for the selection-action RPCs: the client sends tree-relative rows, and the
   // server resolves them against the root it holds rather than any path the client could name.
   rootOf(label: string): string | undefined {
-    return withFilesState(this.tabs, label, undefined, (state) => state.root);
+    return withFilesState(this.managers, label, undefined, (state) => state.root);
   }
 
   // For the GitHub-sync gate: whether this tab's tree is confirmably on its repository's primary
@@ -233,7 +233,7 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   // a confident `false` — without the second case a tree would answer `false` for as long as its
   // whole-tree metadata load takes, which is seconds on a large repository.
   onPrimaryBranch(label: string): boolean | undefined {
-    return withFilesState(this.tabs, label, undefined, (state) => (
+    return withFilesState(this.managers, label, undefined, (state) => (
       state.gitMetadataLoaded ? isPrimaryBranch(state.branch, state.defaultBranch) : undefined
     ));
   }
@@ -241,16 +241,16 @@ export class FileNavigatorManager extends WatchedFilesTabs {
   // This tab's expanded directories, which `files print` writes back as `expand` clauses, and its
   // detail mode.
   expandedPaths(label: string): string[] {
-    return expandedPathsOf(this.tabs, label);
+    return expandedPathsOf(this.managers, label);
   }
 
   detailOf(label: string): FileNavigatorDetail {
-    return detailOfTab(this.tabs, label);
+    return detailOfTab(this.managers, label);
   }
 
   // Switch which detail this tree shows beside each row name (the header's detail button).
   setDetail(label: string, details: FileNavigatorDetail): void {
-    setTabDetail(this.tabs, label, details, (l) => this.rebuild(l));
+    setTabDetail(this.managers, label, details, (l) => this.rebuild(l));
   }
 
   // Pull the tree root's repository up to date from `origin` (the header's pull button), reporting
@@ -268,11 +268,11 @@ export class FileNavigatorManager extends WatchedFilesTabs {
 
   async printView(tab: Tab): Promise<string> {
     if (!tab.files) return `files: "${tab.label}" is not a file navigator`;
-    const state = this.tabs.get(tab.label);
+    const state = tab.runtime?.filesState;
     if (!state) return `files: "${tab.label}" is not a file navigator`;
     const capturedRoot = state.root;
     const selections = state.remote ? undefined : await requestTreeSelections();
-    const selection = this.tabs.get(tab.label) === state && state.root === capturedRoot
+    const selection = tab.runtime?.filesState === state && state.root === capturedRoot
       ? selections?.get(tab.label)
       : undefined;
     const remote = state.remote

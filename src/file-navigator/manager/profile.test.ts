@@ -7,6 +7,19 @@ import { watchDir } from '../watch.js';
 import { initRemoteFileCache, materializeRemoteFile, remoteFileFor } from '../remote/file-cache.js';
 import type { FileSystemPort } from '../filesystem-port.js';
 import type { FilesTabState } from '../state.js';
+import type { Managers } from '../../managers.js';
+import type { Tab } from '../../tab/types.js';
+
+function tabFor(state: FilesTabState): Tab {
+  return {
+    label: 'files',
+    runtime: { busy: false, context: [], queue: [], filesState: state },
+  } as unknown as Tab;
+}
+
+function managersFor(tab: Tab): Managers {
+  return { tab: { byLabel: (label: string) => (label === 'files' ? tab : undefined) } } as unknown as Managers;
+}
 
 describe('closeTabState', () => {
   // A cached file's record names the port it writes back through; closing the navigator disposes that
@@ -20,13 +33,13 @@ describe('closeTabState', () => {
       { filesystem, root: '/remote/ws', relPath: 'a.txt', label: 'files' },
     );
     const state = { filesystem, watchers: new Map(), pendingWatchers: new Map() } as unknown as FilesTabState;
-    const tabs = new Map([['files', state]]);
+    const tab = tabFor(state);
 
-    closeTabState(tabs, 'files');
+    closeTabState(tab);
 
     expect(filesystem.dispose).toHaveBeenCalledOnce();
     expect(remoteFileFor(file)).toBeUndefined();
-    expect(tabs.has('files')).toBe(false);
+    expect(tab.runtime?.filesState).toBeUndefined();
   });
 
   it('revokes a pending watch and stops its handle when it arrives after tab close', async () => {
@@ -39,10 +52,10 @@ describe('closeTabState', () => {
     const state = {
       root: '/remote/ws', filesystem, watchers: new Map(), pendingWatchers: new Map(),
     } as unknown as FilesTabState;
-    const tabs = new Map([['files', state]]);
-    watchDir(tabs, 'files', '/remote/ws/src', 'src', vi.fn());
+    const tab = tabFor(state);
+    watchDir(managersFor(tab), 'files', '/remote/ws/src', 'src', vi.fn());
 
-    closeTabState(tabs, 'files');
+    closeTabState(tab);
     request.resolve(late);
     await Promise.resolve();
     await Promise.resolve();
@@ -50,6 +63,6 @@ describe('closeTabState', () => {
     expect(late.stop).toHaveBeenCalledOnce();
     expect(state.watchers.size).toBe(0);
     expect(state.pendingWatchers.size).toBe(0);
-    expect(tabs.has('files')).toBe(false);
+    expect(tab.runtime?.filesState).toBeUndefined();
   });
 });

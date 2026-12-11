@@ -49,7 +49,7 @@ function focusExisting(
 ): string {
   const { tab } = port.managers;
   tab.setDock(tab.findIndex(existingLabel), dock);
-  const state = port.states.get(existingLabel);
+  const state = port.stateOf(existingLabel);
   if (state && details) {
     state.details = details;
     port.rebuild(existingLabel);
@@ -65,7 +65,7 @@ function openWaitingTree(
   tab.openFilesTab({ root, absoluteRoot: root, rows: [], waitingFor: root });
   const waitingLabel = tab.cur().label;
   tab.setCwd(waitingLabel, root);
-  port.states.set(waitingLabel, state);
+  port.attachState(waitingLabel, state);
   port.pollForCreation(waitingLabel, root);
   if (dock) tab.setDock(tab.findIndex(waitingLabel), dock);
   return waitingLabel;
@@ -82,7 +82,7 @@ function openTree(
   tab.openFilesTab({ root, absoluteRoot: root, rows, details: state.details });
   const newLabel = tab.cur().label;
   tab.setCwd(newLabel, root);
-  port.states.set(newLabel, state);
+  port.attachState(newLabel, state);
   port.watchDir(newLabel, root, '');
   if (dock) tab.setDock(tab.findIndex(newLabel), dock);
   port.refreshGit(newLabel);

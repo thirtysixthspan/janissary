@@ -1298,6 +1298,38 @@ describe('FileNavigatorManager', () => {
     expect(closeFns[1]).toHaveBeenCalled();
   });
 
+  it('a tree reopened under a closed tree\'s label starts with no watchers or undo entries of its own', () => {
+    mkdirSync(path.join(root, 'sub'));
+    writeFileSync(path.join(root, 'notes.txt'), 'hi');
+    const manager = run();
+    manager.open('files', 'janus');
+    const label = tabs.find((t) => t.label.startsWith('navigator'))!.label;
+    manager.toggle(label, 'sub');
+    manager.move(label, 'notes.txt', 'sub');
+    expect(tabs.find((t) => t.label === label)!.runtime!.filesState!.undoStack).toHaveLength(1);
+
+    manager.closeTab(label);
+    expect(closeFns[0]).toHaveBeenCalled();
+    expect(closeFns[1]).toHaveBeenCalled();
+    expect(tabs.find((t) => t.label === label)!.runtime?.filesState).toBeUndefined();
+
+    // The tab record goes away with the close, as the tab manager removes it, and the next tree
+    // opened takes the same label again.
+    tabs = tabs.filter((t) => t.label !== label);
+    manager.open('files', 'janus');
+    const reopened = tabs.find((t) => t.files)!;
+    expect(reopened.label).toBe(label);
+    const fresh = reopened.runtime!.filesState!;
+    expect(fresh.expanded.size).toBe(0);
+    expect(fresh.watchers.has('sub')).toBe(false);
+    expect(fresh.undoStack).toEqual([]);
+    expect(fresh.redoStack).toEqual([]);
+
+    expect(manager.undo(reopened.label)).toEqual({});
+    expect(existsSync(path.join(root, 'sub', 'notes.txt'))).toBe(true);
+    expect(existsSync(path.join(root, 'notes.txt'))).toBe(false);
+  });
+
   it('openOrRetarget opens a fresh, left-docked tree at the tab cwd but leaves the originating tab focused', () => {
     const manager = run();
     activeTab = 1; // simulate clicking the button from "other", not the first tab
@@ -1347,15 +1379,14 @@ describe('FileNavigatorManager', () => {
     manager.move(label, 'other.txt', 'dest');
     manager.undo(label);
 
-    type Introspect = { tabs: Map<string, { expanded: Set<string>; undoStack: unknown[]; redoStack: unknown[] }> };
-    const before = (manager as unknown as Introspect).tabs.get(label)!;
+    const before = tabs.find((t) => t.label === label)!.runtime!.filesState!;
     expect(before.expanded.size).toBe(1);
     expect(before.undoStack).toHaveLength(1);
     expect(before.redoStack).toHaveLength(1);
 
     manager.openOrRetarget('other');
 
-    const after = (manager as unknown as Introspect).tabs.get(label)!;
+    const after = tabs.find((t) => t.label === label)!.runtime!.filesState!;
     expect(after.expanded.size).toBe(0);
     expect(after.undoStack).toHaveLength(0);
     expect(after.redoStack).toHaveLength(0);
@@ -2271,8 +2302,8 @@ describe('FileNavigatorManager', () => {
 
   describe('default branch metadata', () => {
     const navLabel = () => tabs.find((t) => t.label.startsWith('navigator'))!.label;
-    const managerState = (manager: FileNavigatorManagerInstance, label: string) =>
-      (manager as unknown as { tabs: Map<string, { defaultBranch?: string; branch?: string }> }).tabs.get(label);
+    const managerState = (_manager: FileNavigatorManagerInstance, label: string) =>
+      tabs.find((t) => t.label === label)?.runtime?.filesState;
 
     it('loads the detected default branch alongside branch and writes it into the tab state', async () => {
       currentBranchMock.mockResolvedValue('master');

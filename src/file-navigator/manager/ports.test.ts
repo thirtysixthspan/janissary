@@ -22,24 +22,25 @@ const fakeManagers = (
   labels: string[] = ['files'],
   workspaces: Record<string, string | undefined> = {},
   roots: Record<string, string> = {},
-) => ({
-  tab: {
-    setCwd,
-    tabs: labels.map((label) => ({ label, ...(workspaces[label] && { workspaceDir: workspaces[label] }) })),
-    byLabel: (label: string) => ({ label, ...(workspaces[label] && { workspaceDir: workspaces[label] }) }),
-    shorten: (p: string) => roots[p] ?? p,
-  },
-  remote: { workspaceOf: (label: string) => workspaces[label] },
-}) as unknown as Managers;
-
-const states = () => new Map<string, FilesTabState>();
+) => {
+  const tabs = labels.map((label) => ({ label, ...(workspaces[label] && { workspaceDir: workspaces[label] }) }));
+  return {
+    tab: {
+      setCwd,
+      tabs,
+      byLabel: (label: string) => tabs.find((tab) => tab.label === label),
+      shorten: (p: string) => roots[p] ?? p,
+    },
+    remote: { workspaceOf: (label: string) => workspaces[label] },
+  } as unknown as Managers;
+};
 
 beforeEach(() => { vi.mocked(notify).mockClear(); });
 
 describe('makeNavigationPort', () => {
   it('binds each closure to the member of the same name', () => {
     const closures = makeClosures();
-    const port = makeNavigationPort(fakeManagers(), states(), closures);
+    const port = makeNavigationPort(fakeManagers(), closures);
 
     port.rebuild('files');
 
@@ -49,7 +50,7 @@ describe('makeNavigationPort', () => {
 
   it('keeps refreshGit distinct from rebuild', () => {
     const closures = makeClosures();
-    const port = makeNavigationPort(fakeManagers(), states(), closures);
+    const port = makeNavigationPort(fakeManagers(), closures);
 
     port.refreshGit('files');
 
@@ -60,7 +61,7 @@ describe('makeNavigationPort', () => {
   it('passes the watch arguments through untouched', () => {
     const closures = makeClosures();
     const state = { root: '/root' } as FilesTabState;
-    const port = makeNavigationPort(fakeManagers(), states(), closures);
+    const port = makeNavigationPort(fakeManagers(), closures);
 
     port.watchDir('files', '/root/src', 'src');
     port.unwatchDir(state, 'src');
@@ -69,20 +70,26 @@ describe('makeNavigationPort', () => {
     expect(closures.unwatchDir).toHaveBeenCalledWith(state, 'src');
   });
 
-  it('carries the state map and answers setCwd and hasTab from the managers', () => {
-    const map = states();
-    const port = makeNavigationPort(fakeManagers(['files', 'janus']), map, makeClosures());
+  it('answers setCwd and hasTab from the managers and resolves state through the tab runtime', () => {
+    const port = makeNavigationPort(fakeManagers(['files', 'janus']), makeClosures());
+    const state = { root: '/root' } as FilesTabState;
+
+    expect(port.stateOf('files')).toBeUndefined();
+    port.attachState('files', state);
+    expect(port.stateOf('files')).toBe(state);
+    expect(port.stateOf('missing')).toBeUndefined();
 
     port.setCwd('files', '/root/src');
 
-    expect(port.states).toBe(map);
     expect(setCwd).toHaveBeenCalledWith('files', '/root/src');
     expect(port.hasTab('janus')).toBe(true);
     expect(port.hasTab('missing')).toBe(false);
   });
 
   it('reports a failed local navigation against the abbreviated target', () => {
-    const port = makeNavigationPort(fakeManagers(['files'], {}, { '/proj/src': '$root/src' }), states(), makeClosures());
+    const port = makeNavigationPort(
+      fakeManagers(['files'], {}, { '/proj/src': '$root/src' }), makeClosures(),
+    );
 
     port.reportFailure('files', '/proj/src', new Error('EACCES: permission denied'));
 
@@ -93,7 +100,7 @@ describe('makeNavigationPort', () => {
 
   it('reports a remote navigation against the $workspace form, which no local root could shorten', () => {
     const port = makeNavigationPort(
-      fakeManagers(['files'], { files: '/srv/.janissary/workspace/emrah' }), states(), makeClosures(),
+      fakeManagers(['files'], { files: '/srv/.janissary/workspace/emrah' }), makeClosures(),
     );
 
     port.reportFailure('files', '/srv/.janissary/workspace/emrah/src', new Error('no such directory'));
@@ -107,14 +114,14 @@ describe('makeNavigationPort', () => {
   it('falls back to the root abbreviation when the target leaves the workspace', () => {
     const port = makeNavigationPort(
       fakeManagers(['files'], { files: '/srv/.janissary/workspace/emrah' }, { '/srv/other': '$root/other' }),
-      states(),
       makeClosures(),
     );
 
     port.reportFailure('files', '/srv/other', new Error('no such directory'));
 
     expect(notify).toHaveBeenCalledWith(
-      expect.anything(), 'manual', 'files', 'Could not navigate to $root/other: no such directory.',
+      expect.anything(), 'manual', 'files',
+      'Could not navigate to $root/other: no such directory.',
     );
   });
 });
@@ -122,7 +129,7 @@ describe('makeNavigationPort', () => {
 describe('makeOpenPort', () => {
   it('binds each closure to the member of the same name', () => {
     const closures = makeClosures();
-    const port = makeOpenPort(fakeManagers(), states(), closures);
+    const port = makeOpenPort(fakeManagers(), closures);
 
     port.rebuild('files');
     port.watchDir('files', '/root/src', 'src');
@@ -132,12 +139,15 @@ describe('makeOpenPort', () => {
     expect(closures.watchDir).toHaveBeenCalledWith('files', '/root/src', 'src');
   });
 
-  it('carries the managers and the state map through', () => {
+  it('carries the managers through and resolves state through the tab runtime', () => {
     const managers = fakeManagers();
-    const map = states();
-    const port = makeOpenPort(managers, map, makeClosures());
+    const port = makeOpenPort(managers, makeClosures());
+    const state = { root: '/root' } as FilesTabState;
+
+    port.attachState('files', state);
 
     expect(port.managers).toBe(managers);
-    expect(port.states).toBe(map);
+    expect(port.stateOf('files')).toBe(state);
+    expect(port.stateOf('missing')).toBeUndefined();
   });
 });

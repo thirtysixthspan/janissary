@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { unwatchAllDirs, unwatchDir, watchDir } from './watch.js';
+import type { FilesTabState } from './state.js';
+import type { Managers } from '../managers.js';
 import type { WatchHandle } from './filesystem-port.js';
 
 const handle = (): WatchHandle => ({ stop: vi.fn() });
@@ -11,6 +13,17 @@ function stateFor(watch: ReturnType<typeof vi.fn>) {
   };
 }
 
+function managersFor(state: ReturnType<typeof stateFor>) {
+  const tab = {
+    label: 'files-1',
+    runtime: { busy: false, context: [] as string[], queue: [] as unknown[], filesState: state as unknown as FilesTabState },
+  };
+  const managers = {
+    tab: { byLabel: (label: string) => (label === 'files-1' ? tab : undefined) },
+  } as unknown as Managers;
+  return { managers, tab };
+}
+
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 
 describe('watchDir', () => {
@@ -18,10 +31,10 @@ describe('watchDir', () => {
     const started = handle();
     const watch = vi.fn(() => started);
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
     const onChange = vi.fn();
 
-    watchDir(states, 'files-1', '/ws/src', 'src', onChange);
+    watchDir(managers, 'files-1', '/ws/src', 'src', onChange);
 
     expect(watch).toHaveBeenCalledWith('/ws', 'src', onChange);
     expect(state.watchers.get('src')).toBe(started);
@@ -33,13 +46,13 @@ describe('watchDir', () => {
     const started = handle();
     const watch = vi.fn(() => started);
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
 
-    watchDir(states, 'gone', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'gone', '/ws/src', 'src', vi.fn());
     expect(watch).not.toHaveBeenCalled();
 
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
     expect(watch).toHaveBeenCalledOnce();
   });
 
@@ -47,10 +60,10 @@ describe('watchDir', () => {
     const { promise } = Promise.withResolvers<WatchHandle>();
     const watch = vi.fn(() => promise);
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
 
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
 
     expect(watch).toHaveBeenCalledOnce();
     expect(state.pendingWatchers.has('src')).toBe(true);
@@ -62,9 +75,9 @@ describe('watchDir', () => {
     const late = handle();
     const watch = vi.fn(() => Promise.resolve(late));
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
 
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
     expect(state.watchers.size).toBe(0);
 
     await flush();
@@ -77,10 +90,10 @@ describe('watchDir', () => {
     const { promise, resolve: land } = Promise.withResolvers<WatchHandle>();
     const watch = vi.fn(() => promise);
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers, tab } = managersFor(state);
 
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
-    states.set('files-1', stateFor(vi.fn(() => handle())));
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
+    tab.runtime.filesState = stateFor(vi.fn(() => handle())) as unknown as FilesTabState;
     land(late);
     await flush();
 
@@ -91,8 +104,8 @@ describe('watchDir', () => {
     const late = handle();
     const { promise, resolve: land } = Promise.withResolvers<WatchHandle>();
     const state = stateFor(vi.fn(() => promise));
-    const states = new Map([['files-1', state]]);
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
+    const { managers } = managersFor(state);
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
 
     unwatchDir(state, 'src');
     land(late);
@@ -112,12 +125,12 @@ describe('watchDir', () => {
       .mockReturnValueOnce(oldRequest.promise)
       .mockReturnValueOnce(newRequest.promise);
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
 
-    watchDir(states, 'files-1', '/ws', '', vi.fn());
+    watchDir(managers, 'files-1', '/ws', '', vi.fn());
     unwatchDir(state, '');
     state.root = '/new-root';
-    watchDir(states, 'files-1', '/new-root', '', vi.fn());
+    watchDir(managers, 'files-1', '/new-root', '', vi.fn());
 
     if (order === 'old-first') {
       oldRequest.resolve(oldHandle);
@@ -141,9 +154,9 @@ describe('watchDir', () => {
     const { promise, resolve: land } = Promise.withResolvers<WatchHandle>();
     const watch = vi.fn(() => promise);
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
 
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
     const claimed = handle();
     state.watchers.set('src', claimed);
     land(late);
@@ -158,9 +171,9 @@ describe('watchDir', () => {
   it('swallows a watch that never lands', async () => {
     const watch = vi.fn(() => Promise.reject(new Error('remote watch unavailable')));
     const state = stateFor(watch);
-    const states = new Map([['files-1', state]]);
+    const { managers } = managersFor(state);
 
-    watchDir(states, 'files-1', '/ws/src', 'src', vi.fn());
+    watchDir(managers, 'files-1', '/ws/src', 'src', vi.fn());
     await flush();
 
     expect(state.watchers.size).toBe(0);

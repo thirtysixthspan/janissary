@@ -45,7 +45,7 @@ export function openOrRetargetLocalAt(port: OpenPort, root: string): string | un
   if (!localDirectory(root)) return undefined;
   const existing = port.managers.tab.mostRecentFileNavigatorLabel();
   if (existing) {
-    if (!port.states.get(existing)) return undefined;
+    if (!port.stateOf(existing)) return undefined;
     releaseRemote(port, existing);
     retarget(port, existing, root, new LocalFileSystemPort());
     return existing;
@@ -86,7 +86,7 @@ function openRemote(
     openRemoteNavigator(port, { sourceLabel: ownerLabel, remote, root, details: 'name', dock: 'left' });
     return;
   }
-  const state = port.states.get(existing);
+  const state = port.stateOf(existing);
   if (!state || state.ownerLabel === ownerLabel) return;
   const ready = port.managers.remote.readyOf(ownerLabel);
   const channel = port.managers.remote.get(ownerLabel);
@@ -103,7 +103,7 @@ function registerOpenedTab(
   port: OpenPort, label: string, root: string, state: FilesTabState, dock: RemoteOpen['dock'] = 'left',
 ): void {
   port.managers.tab.setCwd(label, root);
-  port.states.set(label, state);
+  port.attachState(label, state);
   port.watchDir(label, root, '');
   port.refreshGit(label);
   if (dock) port.managers.tab.setDock(port.managers.tab.findIndex(label), dock);
@@ -115,7 +115,7 @@ function updateRemoteRoot(
 ): void {
   const filesystem = state.filesystem;
   void ready.then((workspace) => {
-    if (port.states.get(label) !== state || state.filesystem !== filesystem) return;
+    if (port.stateOf(label) !== state || state.filesystem !== filesystem) return;
     state.remoteRoot = workspace;
     const root = rootAfterReady?.(workspace) ?? workspace;
     // A root that moves takes the full re-root sequence — the git half included, so the workspace's
@@ -134,7 +134,7 @@ function updateRemoteRoot(
 }
 
 function releaseRemote(port: OpenPort, label: string): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state?.remote) return;
   forgetRemoteFilesOf(state.filesystem);
   state.filesystem.dispose();
@@ -145,7 +145,7 @@ function retarget(
   port: OpenPort, label: string, root: string, filesystem: FileSystemPort,
   remote?: RemoteTarget, ownerLabel?: string, remoteRoot?: string,
 ): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   dropExpandedWatchers(port, state);
   port.unwatchDir(state, '');

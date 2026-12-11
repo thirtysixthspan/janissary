@@ -1,4 +1,5 @@
-import type { FilesTabState } from './state.js';
+import { filesStateOf } from './manager/state.js';
+import type { Managers } from '../managers.js';
 
 // Recompute one tab's git statuses and current branch off the event loop, then re-render with
 // them via `rebuild` (decision 6's second `dirty` emit). Coalesced: if a refresh is already in
@@ -7,17 +8,17 @@ import type { FilesTabState } from './state.js';
 // mid-flight `reroot` or tab close: a result whose tab is gone or whose root has changed is
 // discarded, never written.
 export function refreshGit(
-  states: Map<string, FilesTabState>,
+  managers: Managers,
   label: string,
   rebuild: (label: string) => void,
 ): void {
-  const state = states.get(label);
+  const state = filesStateOf(managers, label);
   if (!state) return;
   if (state.gitRefreshing) { state.gitRefreshStale = true; return; }
   state.gitRefreshing = true;
   const root = state.root;
   state.filesystem.gitMetadata(root, ({ statuses, branch, githubUrl, defaultBranch: detectedDefault }) => {
-    const current = states.get(label);
+    const current = filesStateOf(managers, label);
     if (!current) return;
     if (current.root === root) {
       current.gitStatuses = new Map(statuses);
@@ -28,6 +29,6 @@ export function refreshGit(
       rebuild(label);
     }
     current.gitRefreshing = false;
-    if (current.gitRefreshStale) { current.gitRefreshStale = false; refreshGit(states, label, rebuild); }
+    if (current.gitRefreshStale) { current.gitRefreshStale = false; refreshGit(managers, label, rebuild); }
   });
 }

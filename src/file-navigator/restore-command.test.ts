@@ -19,7 +19,8 @@ function navigator() {
   writeFileSync(path.join(root, 'src', 'a.ts'), '');
   const state = freshFileNavigatorState(root, new LocalFileSystemPort());
   const port = {
-    states: new Map([['files', state]]),
+    stateOf: (label: string) => (label === 'files' ? state : undefined),
+    attachState: vi.fn(),
     watchDir: vi.fn(),
     unwatchDir: vi.fn(),
     rebuild: vi.fn(),

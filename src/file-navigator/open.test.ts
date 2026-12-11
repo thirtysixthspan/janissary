@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openOrRetarget, openOrRetargetLocalAt } from './open.js';
+import { attachFilesState, filesStateOf } from './manager/state.js';
 import type { OpenPort } from './open.js';
 import type { Managers } from '../managers.js';
 import type { FilesTabState } from './state.js';
@@ -26,7 +27,8 @@ function tree(): string {
 function makePort(managers: Managers) {
   return {
     managers,
-    states: new Map<string, FilesTabState>(),
+    stateOf: (label: string) => filesStateOf(managers, label),
+    attachState: (label: string, state: FilesTabState) => attachFilesState(managers, label, state),
     watchDir: vi.fn(),
     unwatchDir: vi.fn(),
     refreshGit: vi.fn(),
@@ -43,7 +45,7 @@ function makeManagers(options: {
 } = {}) {
   const source = options.source ?? { label: 'shell', cwd: tree() };
   const sourceTab = { label: source.label, ...(source.remote && { remote: source.remote }) };
-  const tabs = [sourceTab];
+  const tabs = [sourceTab, ...(options.existing ? [{ label: options.existing }] : [])];
   const opened: { root: string; waitingFor?: string }[] = [];
   const setCwd = vi.fn();
   const setActiveTab = vi.fn();
@@ -85,6 +87,10 @@ function makeManagers(options: {
 }
 
 // A navigator with something to lose: one expanded directory and both move stacks populated.
+function anyState(port: OpenPort): boolean {
+  return port.managers.tab.tabs.some((tab) => tab.runtime?.filesState !== undefined);
+}
+
 function navigatorState(): FilesTabState {
   return {
     root: '/old', expanded: new Set(['src']), watchers: new Map(), pendingWatchers: new Map(), listings: new Map(),
@@ -109,7 +115,7 @@ describe('openOrRetarget', () => {
     expect(opened).toHaveLength(1);
     expect(opened[0].root).toBe(root);
     const label = port.managers.tab.cur().label;
-    expect(port.states.get(label)?.root).toBe(root);
+    expect(port.stateOf(label)?.root).toBe(root);
     expect(port.watchDir).toHaveBeenCalledWith(label, root, '');
     expect(port.refreshGit).toHaveBeenCalledWith(label);
     expect(setDock).toHaveBeenCalledWith(expect.any(Number), 'left');
@@ -122,7 +128,7 @@ describe('openOrRetarget', () => {
     const { port, opened } = makeManagers();
     openOrRetarget(port, 'gone');
     expect(opened).toEqual([]);
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
   });
 
   it('opens nothing when the source cwd is not a directory', () => {
@@ -130,15 +136,14 @@ describe('openOrRetarget', () => {
     const { port, opened, setActiveTab } = makeManagers({ source: { label: 'shell', cwd: missing } });
     openOrRetarget(port, 'shell');
     expect(opened).toEqual([]);
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
     expect(setActiveTab).toHaveBeenCalled();
   });
 
   it('retargets the most recent navigator rather than opening a second one', () => {
-    const { managers, port, opened, setCwd, tabs } = makeManagers({ existing: 'files-1' });
+    const { managers, port, opened, setCwd } = makeManagers({ existing: 'files-1' });
     const target = managers.tab.cwdOf('shell');
-    tabs.push({ label: 'files-1' });
-    port.states.set('files-1', {
+    port.attachState('files-1', {
       root: '/old', expanded: new Set(), watchers: new Map(), pendingWatchers: new Map(), listings: new Map(),
       listingLoads: new Map(), statLoads: new Map(), cacheGeneration: 0, undoStack: [], redoStack: [],
       details: 'name', stats: new Map(), filesystem: { dispose: vi.fn() },
@@ -147,7 +152,7 @@ describe('openOrRetarget', () => {
     openOrRetarget(port, 'shell');
 
     expect(opened).toEqual([]);
-    expect(port.states.get('files-1')?.root).toBe(target);
+    expect(port.stateOf('files-1')?.root).toBe(target);
     expect(port.unwatchDir).toHaveBeenCalled();
     expect(setCwd).toHaveBeenCalledWith('files-1', target);
   });
@@ -173,7 +178,7 @@ describe('openOrRetarget', () => {
 
     expect(attach).toHaveBeenCalledWith(port.managers.tab.cur().label, 'shell');
     const label = port.managers.tab.cur().label;
-    const state = port.states.get(label);
+    const state = port.stateOf(label);
     expect(opened[0].waitingFor).toBe(process.cwd());
     expect(state?.ownerLabel).toBe('shell');
     expect(state?.remote).toBe(remote);
@@ -189,13 +194,13 @@ describe('openOrRetarget', () => {
 
     openOrRetarget(port, 'shell');
     const label = port.managers.tab.cur().label;
-    expect(port.states.get(label)?.root).not.toBe('/remote/ws');
+    expect(port.stateOf(label)?.root).not.toBe('/remote/ws');
 
     resolve('/remote/ws/clone');
     await promise;
     await Promise.resolve();
 
-    const state = port.states.get(label);
+    const state = port.stateOf(label);
     expect(state?.root).toBe('/remote/ws/clone');
     expect(state?.remoteRoot).toBe('/remote/ws/clone');
     expect(port.watchDir).toHaveBeenLastCalledWith(label, '/remote/ws/clone', '');
@@ -214,7 +219,7 @@ describe('openOrRetarget', () => {
     openOrRetarget(port, 'shell');
     expect(opened).toHaveLength(1);
     expect(tabs.map((tab) => tab.label)).toEqual(['shell']);
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
   });
 
   it('keeps the second remote workspace when the first one becomes ready later', async () => {
@@ -230,13 +235,13 @@ describe('openOrRetarget', () => {
     const label = port.managers.tab.cur().label;
     port.managers.tab.mostRecentFileNavigatorLabel = () => label;
     openOrRetarget(port, 'second-shell');
-    const state = port.states.get(label);
+    const state = port.stateOf(label);
     second.resolve('/remote/second');
     await second.promise;
     first.resolve('/remote/first');
     await first.promise;
 
-    expect(port.states.get(label)).toBe(state);
+    expect(port.stateOf(label)).toBe(state);
     expect(state).toMatchObject({ ownerLabel: 'second-shell', root: '/remote/second', remoteRoot: '/remote/second' });
     expect(port.watchDir).toHaveBeenLastCalledWith(label, '/remote/second', '');
   });
@@ -251,7 +256,7 @@ describe('openOrRetarget', () => {
 
     openOrRetarget(port, 'shell');
     const label = port.managers.tab.cur().label;
-    const state = port.states.get(label);
+    const state = port.stateOf(label);
     expect(state?.remoteRoot).toBe('/remote/ws');
 
     port.managers.tab.mostRecentFileNavigatorLabel = () => label;
@@ -265,7 +270,7 @@ describe('openOrRetarget', () => {
   it('leaves an already-owned navigator alone', () => {
     const remote = { host: 'devbox', address: 'devbox' };
     const { port, attach } = makeManagers({ source: { label: 'shell', remote }, existing: 'files-1' });
-    port.states.set('files-1', { ownerLabel: 'shell' } as unknown as FilesTabState);
+    port.attachState('files-1', { ownerLabel: 'shell' } as unknown as FilesTabState);
 
     openOrRetarget(port, 'shell');
 
@@ -276,7 +281,7 @@ describe('openOrRetarget', () => {
   it('releases the old owner and attaches the new one when retargeting a remote navigator', () => {
     const remote = { host: 'devbox', address: 'devbox' };
     const { port, attach, release } = makeManagers({ source: { label: 'shell', remote }, existing: 'files-1' });
-    port.states.set('files-1', {
+    port.attachState('files-1', {
       root: '/old', ownerLabel: 'other', expanded: new Set(), watchers: new Map(), pendingWatchers: new Map(), listings: new Map(),
       listingLoads: new Map(), statLoads: new Map(), cacheGeneration: 0, undoStack: [], redoStack: [],
       details: 'name', stats: new Map(), remote: { host: 'other', address: 'other' },
@@ -287,7 +292,7 @@ describe('openOrRetarget', () => {
 
     expect(release).toHaveBeenCalledWith('files-1');
     expect(attach).toHaveBeenCalledWith('files-1', 'shell');
-    expect(port.states.get('files-1')?.ownerLabel).toBe('shell');
+    expect(port.stateOf('files-1')?.ownerLabel).toBe('shell');
   });
 
   // The old owner has already been released by this point, so an attach that fails here leaves the
@@ -296,7 +301,7 @@ describe('openOrRetarget', () => {
   it('keeps the existing state when retargeting it to a source the attach refused', () => {
     const remote = { host: 'devbox', address: 'devbox' };
     const { port, attach } = makeManagers({ source: { label: 'shell', remote }, existing: 'files-1', attach: false });
-    port.states.set('files-1', {
+    port.attachState('files-1', {
       root: '/kept', ownerLabel: 'other', expanded: new Set(), watchers: new Map(), pendingWatchers: new Map(), listings: new Map(),
       listingLoads: new Map(), statLoads: new Map(), cacheGeneration: 0, undoStack: [], redoStack: [],
       details: 'name', stats: new Map(), remote: { host: 'other', address: 'other' },
@@ -306,7 +311,7 @@ describe('openOrRetarget', () => {
     openOrRetarget(port, 'shell');
 
     expect(attach).toHaveBeenCalledWith('files-1', 'shell');
-    expect(port.states.get('files-1')?.root).toBe('/kept');
+    expect(port.stateOf('files-1')?.root).toBe('/kept');
     expect(port.unwatchDir).not.toHaveBeenCalled();
   });
 
@@ -316,7 +321,7 @@ describe('openOrRetarget', () => {
     const { port, opened, setCwd } = makeManagers({ existing: 'files-1' });
     openOrRetarget(port, 'shell');
     expect(opened).toEqual([]);
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
     expect(port.watchDir).not.toHaveBeenCalled();
     expect(setCwd).not.toHaveBeenCalled();
   });
@@ -331,13 +336,14 @@ describe('openOrRetarget', () => {
 
     openOrRetarget(port, 'shell');
     const label = port.managers.tab.cur().label;
-    port.states.delete(label);
+    const closedTab = port.managers.tab.byLabel(label);
+    if (closedTab?.runtime) closedTab.runtime.filesState = undefined;
 
     resolve('/remote/ws/clone');
     await promise;
     await Promise.resolve();
 
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
     expect(port.watchDir).toHaveBeenCalledOnce();
   });
 });
@@ -352,7 +358,7 @@ describe('openOrRetargetLocalAt', () => {
     expect(label).toBe('files-1');
     expect(opened).toHaveLength(1);
     expect(opened[0].root).toBe(root);
-    expect(port.states.get('files-1')?.root).toBe(root);
+    expect(port.stateOf('files-1')?.root).toBe(root);
     expect(port.watchDir).toHaveBeenCalledWith('files-1', root, '');
     expect(port.refreshGit).toHaveBeenCalledWith('files-1');
     expect(setCwd).toHaveBeenCalledWith('files-1', root);
@@ -361,16 +367,15 @@ describe('openOrRetargetLocalAt', () => {
   });
 
   it('retargets the most recent navigator rather than opening a second one', () => {
-    const { port, opened, setCwd, setDock, tabs } = makeManagers({ existing: 'files-1' });
+    const { port, opened, setCwd, setDock } = makeManagers({ existing: 'files-1' });
     const root = tree();
-    tabs.push({ label: 'files-1' });
-    port.states.set('files-1', navigatorState());
+    port.attachState('files-1', navigatorState());
 
     const label = openOrRetargetLocalAt(port, root);
 
     expect(label).toBe('files-1');
     expect(opened).toEqual([]);
-    const state = port.states.get('files-1');
+    const state = port.stateOf('files-1');
     expect(state?.root).toBe(root);
     expect(state?.expanded.size).toBe(0);
     expect(state?.undoStack).toEqual([]);
@@ -385,13 +390,13 @@ describe('openOrRetargetLocalAt', () => {
   it('retargets a navigator already rooted at the target and clears its history', () => {
     const { port, opened, setDock } = makeManagers({ existing: 'files-1' });
     const root = tree();
-    port.states.set('files-1', { ...navigatorState(), root });
+    port.attachState('files-1', { ...navigatorState(), root });
 
     const label = openOrRetargetLocalAt(port, root);
 
     expect(label).toBe('files-1');
     expect(opened).toEqual([]);
-    const state = port.states.get('files-1');
+    const state = port.stateOf('files-1');
     expect(state?.root).toBe(root);
     expect(state?.expanded.size).toBe(0);
     expect(state?.undoStack).toEqual([]);
@@ -408,7 +413,7 @@ describe('openOrRetargetLocalAt', () => {
     expect(openOrRetargetLocalAt(port, missing)).toBeUndefined();
 
     expect(opened).toEqual([]);
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
     expect(port.watchDir).not.toHaveBeenCalled();
     expect(setActiveTab).not.toHaveBeenCalled();
   });
@@ -417,11 +422,11 @@ describe('openOrRetargetLocalAt', () => {
     const { port, opened, setCwd } = makeManagers({ existing: 'files-1' });
     const missing = path.join(tmpdir(), 'janus-navigator-open-absent');
     const seeded = navigatorState();
-    port.states.set('files-1', seeded);
+    port.attachState('files-1', seeded);
 
     expect(openOrRetargetLocalAt(port, missing)).toBeUndefined();
 
-    const state = port.states.get('files-1');
+    const state = port.stateOf('files-1');
     expect(state).toBe(seeded);
     expect(opened).toEqual([]);
     expect(state?.root).toBe('/old');
@@ -440,7 +445,7 @@ describe('openOrRetargetLocalAt', () => {
     expect(openOrRetargetLocalAt(port, root)).toBeUndefined();
 
     expect(opened).toEqual([]);
-    expect(port.states.size).toBe(0);
+    expect(anyState(port)).toBe(false);
     expect(port.watchDir).not.toHaveBeenCalled();
     expect(setCwd).not.toHaveBeenCalled();
   });
