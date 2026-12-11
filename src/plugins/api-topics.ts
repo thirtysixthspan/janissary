@@ -5,6 +5,7 @@ import type {
   TabActivityEntry,
 } from './api.js';
 import type { DatabaseGridQuery, RemoteSessionView, RunscriptsView } from '../protocol.js';
+import type { ConversationHarness } from '../shared/conversation-harnesses.js';
 import type { CommandsTopicAction, CommandsTopicNotification } from './api-topics-commands.js';
 import type { ConnectionsTopicAction, ConnectionsTopicNotification } from './api-topics-connections.js';
 import type { ModelsTopicAction, ModelsTopicNotification } from './api-topics-models.js';
@@ -129,7 +130,7 @@ export type TabPluginTopicAction =
     topic: 'conversations';
     action: 'selectModel';
     id: string;
-    harness: 'claude' | 'opencode';
+    harness: ConversationHarness;
     model: string;
   }
   // The title the user typed over the conversation's own. Trimmed, capped, and refused when empty by

@@ -36,6 +36,10 @@ describe('acpLaunchFor', () => {
       .toEqual({ ANTHROPIC_MODEL: 'claude-sonnet', CLAUDE_THINKING_EFFORT: 'default' });
   });
 
+  it('has no launch for a harness without an ACP adapter', () => {
+    expect(acpLaunchFor({ harness: 'codex', model: 'gpt-5' })).toBeUndefined();
+  });
+
   it('maps claude to its ACP adapter and model environment', () => {
     expect(acpLaunchFor({ harness: 'claude', model: 'claude-sonnet', variant: 'high' }))
       .toEqual({

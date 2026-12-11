@@ -5,6 +5,7 @@ import type {
   ConversationWindowView,
 } from '../protocol.js';
 import type { Conversation } from './store.js';
+import { CONVERSATION_HARNESSES } from '../shared/conversation-harnesses.js';
 
 export const CONVERSATION_WINDOW_SIZE = 20;
 
@@ -24,7 +25,7 @@ export function conversationTitle(query: string): string {
 }
 
 export function availableConversationModels(modelsFor: ConversationModelsFor): ConversationModelPair[] {
-  return (['claude', 'opencode'] as const).flatMap((harness) =>
+  return CONVERSATION_HARNESSES.flatMap((harness) =>
     modelsFor(harness).map((model) => ({ harness, model })));
 }
 

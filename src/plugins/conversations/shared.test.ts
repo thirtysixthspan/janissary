@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { isConversationsPayload, type ConversationTabPayload } from './shared.js';
+import {
+  CONVERSATION_HARNESSES,
+  isConversationsPayload,
+  type ConversationTabPayload,
+} from './shared.js';
+import { CONVERSATION_HARNESSES as HOST_CONVERSATION_HARNESSES } from '../../shared/conversation-harnesses.js';
 
 const conversation: ConversationTabPayload = {
   kind: 'conversation',
@@ -9,6 +14,12 @@ const conversation: ConversationTabPayload = {
   },
   models: [{ harness: 'claude', model: 'claude-sonnet' }],
 };
+
+describe('conversation harness tuple parity', () => {
+  it('matches the host tuple member for member and in order', () => {
+    expect([...CONVERSATION_HARNESSES]).toEqual([...HOST_CONVERSATION_HARNESSES]);
+  });
+});
 
 describe('conversation draft payload validation', () => {
   it('accepts a conversation without an initial draft', () => {
