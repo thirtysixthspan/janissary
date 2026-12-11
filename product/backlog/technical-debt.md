@@ -2,17 +2,6 @@
 
 ## ready
 
-* Move each tab's schedule entries and delivery hooks onto the tab record instead of keeping parallel label-keyed maps in the schedule manager.
-
-Existing Debt: `ScheduleManager` in `src/schedule/manager.ts` keeps the entries in one label-keyed map and their caller callbacks in a second nested label-keyed hooks map, and `get()` returns the live entry array, so two stores plus caller-held arrays must stay in lockstep through the hand-written `set`/`add`/`cancel`/`clearAll`/`delete`/`tick` paths — although architecture principles assign a tab's schedule to the tab itself, beside the per-tab timers and flags `TabRuntime` already holds. Severity: 5/10
-
-Existing Risk: 4/10 - A mutation path that updates entries without their hooks, or a caller mutating the array `get()` handed out, leaves stale `fired`/`removed` callbacks or phantom entries attached to a label, so an auto-resume settlement can be signalled for an entry that no longer exists or missed for one that does.
-
-Proposal Risk: 2/10 - Storage would move onto the tab while the manager's label-addressed API stays, so the residual risk is the runtime object being swapped rather than the maps diverging; `tabRuntime()` in `src/tab/runtime.ts` creates the runtime once and reuses it, which the move must continue to rely on.
-
-Proposal: Move `EntryHooks` into `src/schedule/types.ts` (beside `ScheduleEntry`) and add `scheduleEntries?: ScheduleEntry[]` and `scheduleHooks?: Map<string, EntryHooks>` to `TabRuntime` in `src/tab/types.ts` (type-only import, no runtime cycle). Rewrite the private storage access in `src/schedule/manager.ts` around helpers that resolve the tab by label at the existing public boundary and then read the tab's runtime, keeping `get`/`set`/`add`/`cancel`/`clearAll`/`delete`/`view`/`aggregatedView` signatures so callers in `src/commands/schedule.ts`, `src/harness/auto-resume-wire.ts`, `src/harness/delegation/local-delivery.ts`, `src/remote/pty-session.ts`, `src/plugins/schedule-topic-actions.ts`, `src/plugins/host-channels.ts`, `src/plugins/topics.ts` and `src/controller.ts` are unchanged; return a copy from `get()` instead of the live array. `tick()` iterates `managers.tab.tabs` and applies `fireDue` to each tab's runtime entries, and `delete`/`closeTab` clears the runtime fields after firing each removed hook exactly once, so `MANAGER_TAB_RELEASE` in `src/managers.ts` needs no change. Pin with `src/schedule/manager.test.ts`, `src/commands/schedule.test.ts`, `src/harness/auto-resume-wire.test.ts` and `src/harness/delegation/delivery.test.ts`, plus a new case there that closing a tab fires `removed` once and a reopened tab under the same label starts with no entries and no stale hooks.
-
-
 * Extract the shell command bar's keyboard precedence chain into a plain decision module with its own unit tests, leaving the component to supply collaborators and execute.
 
 Existing Debt: `onBarKeyDown` in `web/src/plugins/shell/ShellTab.tsx` interleaves about ten precedence decisions — blocking overlay, Shift+Tab focus, queue key, overlay-owns-bar, history popup, completion picker, bare Escape, terminal copy, shell control keys, Tab completion, then the baseline handler — inside the component, so the rule order can only be exercised by rendering the whole tab. Severity: 5/10

@@ -6,7 +6,7 @@ import {
   monitorContextSnapshot,
 } from './monitor.js';
 import type { Managers } from '../managers.js';
-import type { MonitorSuggestion } from '../tab/types.js';
+import type { MonitorSuggestion } from '../monitor/suggestion.js';
 
 // The controller's monitor RPCs are one-line delegations, so the fake only has to carry what the
 // delegate reads: a monitor reporting tab holding the suggestion, the command dispatcher, and the

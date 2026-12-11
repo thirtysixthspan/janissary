@@ -1,5 +1,10 @@
 export type TimeOfDay = { hour: number; minute: number };
 
+// What a caller that appended an entry through `add` wants told about its fate: `fired` once the
+// entry has been delivered, `removed` when it leaves the schedule any other way. Both are optional
+// and both are reported at most once.
+export type EntryHooks = { fired?: () => void; removed?: () => void };
+
 export type ScheduleEntry = {
   id: string; // 's1', 's2', ...
   command: string; // raw command text to dispatch

@@ -1,5 +1,6 @@
-import type { ScheduleEntry } from './types.js';
-import type { Tab } from '../tab/types.js';
+import type { EntryHooks, ScheduleEntry } from './types.js';
+import type { Tab, TabRuntime } from '../tab/types.js';
+import { tabRuntime } from '../tab/runtime.js';
 import type { AggregatedScheduleView, ScheduleLaunchView, ScheduleView } from '../protocol.js';
 import { computeNextRun } from './time.js';
 import type { Managers } from '../managers.js';
@@ -10,22 +11,20 @@ import { formatLateDuration } from './display.js';
 import { typeIntoHarness } from '../harness/input.js';
 import { canRunSchedules } from './targets.js';
 import { cachedRunscripts } from '../state/listings.js';
+import {
+  fireEntryHook, registerEntryHooks, removeAllEntryHooks, removeEntryHook, takeEntryHook,
+} from './hooks.js';
 
 // Independent of `resume-watch.ts`'s own threshold for "the machine was asleep": this one is the
 // user-visible lateness bar `product/specs/scheduling.md` documents as five seconds, and it stays
 // five seconds regardless of what wall-clock gap counts as a resume.
 const SCHEDULE_LATE_THRESHOLD_MS = 5000;
 
-// What a caller that appended an entry through `add` wants told about its fate: `fired` once the
-// entry has been delivered, `removed` when it leaves the schedule any other way. Both are optional
-// and both are reported at most once.
-type EntryHooks = { fired?: () => void; removed?: () => void };
-
-// Owns the per-tab scheduled commands (keyed by tab label) and the 1-second firing loop: at each tick
-// it fires any entry whose next-run time has passed, reschedules recurring ones, and drops one-shots.
-// The controller owns the tabs and persistence; this module owns the schedule state and timing.
+// Owns the per-tab scheduled commands (held on each tab's runtime) and the 1-second firing loop: at
+// each tick it fires any entry whose next-run time has passed, reschedules recurring ones, and drops
+// one-shots. The controller owns the tabs and persistence; this module owns the schedule state and
+// timing.
 export class ScheduleManager {
-  private schedules = new Map<string, ScheduleEntry[]>();
   private timer: ReturnType<typeof setInterval> | undefined;
   private launchDialogOpen = false;
   // The wall-clock instant of the most recent resume, so a late entry is blamed on sleep only when
@@ -60,12 +59,27 @@ export class ScheduleManager {
     };
   }
 
-  // The per-entry hooks a caller registered through `add`, keyed by tab and then entry id. Two
-  // maps rather than one joined key, so no label can be mistaken for part of an id — a tab label
-  // may contain a space, and `codex team 2` must not read as an entry called
-  // `2 …` on `codex team`. Held apart from the entries themselves because a caller-supplied
-  // callback has no business on the plain entry data every schedule surface reads.
-  private hooks = new Map<string, Map<string, EntryHooks>>();
+  // Resolve the tab a label addresses, at this public boundary only: the tab list first (the
+  // stable record `tick()` iterates), then `byLabel`. Entries and their hooks then live on that
+  // tab's runtime, keyed within the tab by entry id, so no label can be mistaken for part of an
+  // id — a tab label may contain a space, and `codex team 2` must not read as an entry called
+  // `2 …` on `codex team`. Hooks are held apart from the entries themselves because a
+  // caller-supplied callback has no business on the plain entry data every schedule surface reads.
+  private findTab(label: string): Tab | undefined {
+    return this.managers.tab.tabs.find((tab) => tab.label === label) ?? this.managers.tab.byLabel(label);
+  }
+
+  // The tab's existing runtime for reads, which must not create one on a tab that never had one.
+  private existingRuntime(label: string): TabRuntime | undefined {
+    return this.findTab(label)?.runtime;
+  }
+
+  // The tab's runtime for writes, created once through `tabRuntime`; undefined when no tab is
+  // open under the label, in which case there is nowhere for a schedule to live.
+  private ensuredRuntime(label: string): TabRuntime | undefined {
+    const tab = this.findTab(label);
+    return tab ? tabRuntime(tab) : undefined;
+  }
 
   // Begin the firing loop. `unref` so a pending tick never keeps the process alive on its own.
   start(): void {
@@ -85,20 +99,24 @@ export class ScheduleManager {
     this.stop();
   }
 
-  // A tab's scheduled commands, or undefined when it has none (raw — for the command context, which
-  // distinguishes "no schedule" from "empty schedule").
+  // A copy of a tab's scheduled commands, or undefined when it has none stored (for the command
+  // context, which distinguishes "no schedule" from "empty schedule"). A copy, so a caller
+  // mutating the array it was handed cannot add phantom entries to the tab.
   get(label: string): ScheduleEntry[] | undefined {
-    return this.schedules.get(label);
+    const entries = this.existingRuntime(label)?.scheduleEntries;
+    return entries ? [...entries] : undefined;
   }
 
   // Replace a tab's scheduled commands.
   set(label: string, entries: ScheduleEntry[]): void {
-    const previous = this.schedules.get(label) ?? [];
+    const runtime = this.ensuredRuntime(label);
+    if (!runtime) { this.announceChange(); return; }
+    const previous = runtime.scheduleEntries ?? [];
     const nextById = new Map(entries.map((entry) => [entry.id, entry]));
     const removed = previous
       .filter((entry) => nextById.get(entry.id) !== entry)
-      .map((entry) => this.takeHook(label, entry.id)?.removed);
-    this.schedules.set(label, entries);
+      .map((entry) => takeEntryHook(runtime, entry.id)?.removed);
+    runtime.scheduleEntries = [...entries];
     for (const callback of removed) callback?.();
     this.announceChange();
   }
@@ -111,11 +129,17 @@ export class ScheduleManager {
   // on `ScheduleEntry`. For a harness tab: an entry the app appends itself lands in a schedule the
   // user also owns, and this appends to it rather than replacing it.
   add(label: string, entry: ScheduleEntry, hooks?: EntryHooks): void {
-    const current = this.schedules.get(label) ?? [];
+    const runtime = this.ensuredRuntime(label);
+    if (!runtime) {
+      this.announceChange();
+      messageBus.emit('state', { type: 'dirty' });
+      return;
+    }
+    const current = runtime.scheduleEntries ?? [];
     const next = [...current.filter((e) => e.id !== entry.id), entry];
-    const removed = this.takeHook(label, entry.id)?.removed;
-    this.schedules.set(label, next);
-    if (hooks) this.entryHooks(label, entry.id, hooks);
+    const removed = takeEntryHook(runtime, entry.id)?.removed;
+    runtime.scheduleEntries = next;
+    if (hooks) registerEntryHooks(runtime, entry.id, hooks);
     removed?.();
     this.announceChange();
     messageBus.emit('state', { type: 'dirty' });
@@ -123,8 +147,11 @@ export class ScheduleManager {
 
   // Forget a tab's schedule (on tab close).
   delete(label: string): void {
-    this.schedules.delete(label);
-    this.removeHooks(label);
+    const runtime = this.existingRuntime(label);
+    if (runtime) {
+      runtime.scheduleEntries = undefined;
+      removeAllEntryHooks(runtime);
+    }
     this.announceChange();
   }
 
@@ -134,11 +161,12 @@ export class ScheduleManager {
   // Re-emits state so every schedule surface refreshes. Returns false (no emit) when the tab has no
   // matching entry.
   cancel(label: string, id: string): boolean {
-    const current = this.schedules.get(label) ?? [];
+    const runtime = this.existingRuntime(label);
+    const current = runtime?.scheduleEntries ?? [];
     const next = current.filter((e) => e.id !== id);
-    if (next.length === current.length) return false;
-    this.schedules.set(label, next);
-    this.removedHook(label, id);
+    if (!runtime || next.length === current.length) return false;
+    runtime.scheduleEntries = next;
+    removeEntryHook(runtime, id);
     messageBus.emit('state', { type: 'dirty' });
     this.announceChange();
     return true;
@@ -146,10 +174,11 @@ export class ScheduleManager {
 
   clearAll(): boolean {
     let changed = false;
-    for (const [label, entries] of this.schedules) {
-      if (entries.length === 0) continue;
-      this.schedules.set(label, []);
-      this.removeHooks(label);
+    for (const tab of this.managers.tab.tabs) {
+      const runtime = tab.runtime;
+      if (!runtime?.scheduleEntries?.length) continue;
+      runtime.scheduleEntries = [];
+      removeAllEntryHooks(runtime);
       changed = true;
     }
     if (changed) { messageBus.emit('state', { type: 'dirty' }); this.announceChange(); }
@@ -158,27 +187,25 @@ export class ScheduleManager {
 
   // The schedule rows for a tab's view: id, spec, humanized next-run time, and the recurring flag.
   view(label: string): ScheduleView[] {
-    return scheduleView(this.schedules, label);
+    return scheduleView(this.existingRuntime(label)?.scheduleEntries);
   }
 
   // Every scheduled entry across open tabs and the project owner, flattened and sorted by raw time.
   aggregatedView(): AggregatedScheduleView[] {
-    return aggregatedScheduleView(
-      this.schedules, this.managers.tab.tabs, this.managers.systemSchedule.list(),
-    );
+    return aggregatedScheduleView(this.managers.tab.tabs, this.managers.systemSchedule.list());
   }
 
   // Fire any commands whose next-run time has passed, in every still-open tab. A recurring entry is
   // rescheduled to its next run; a one-shot drops off.
   tick(now = Date.now()): void {
     let changed = false;
-    for (const label of this.managers.tab.allLabels()) {
-      const tab = this.managers.tab.byLabel(label);
-      const sched = this.schedules.get(label);
-      if (!tab || !sched || sched.length === 0) continue;
-      const remaining = this.fireDue(tab, sched, now);
+    for (const tab of this.managers.tab.tabs) {
+      const runtime = tab.runtime;
+      const sched = runtime?.scheduleEntries;
+      if (!runtime || !sched || sched.length === 0) continue;
+      const remaining = this.fireDue(tab, runtime, sched, now);
       if (!remaining) continue;
-      this.schedules.set(label, remaining);
+      runtime.scheduleEntries = remaining;
       changed = true;
     }
     if (changed) { messageBus.emit('state', { type: 'dirty' }); this.announceChange(); }
@@ -200,7 +227,7 @@ export class ScheduleManager {
   // would read one concatenated prompt followed by an empty submission while both entries counted
   // as fired. The rest stay due for subsequent ticks. Agent tabs dispatch synchronously and keep
   // their existing multi-entry behavior.
-  private fireDue(tab: Tab, sched: ScheduleEntry[], now: number): ScheduleEntry[] | undefined {
+  private fireDue(tab: Tab, runtime: TabRuntime, sched: ScheduleEntry[], now: number): ScheduleEntry[] | undefined {
     let isChanged = false;
     const remaining: ScheduleEntry[] = [];
     const budget = tab.view === 'harness' ? 1 : Infinity;
@@ -208,7 +235,7 @@ export class ScheduleManager {
     for (const e of sched) {
       if (e.nextRun > now || delivered >= budget || !this.fire(tab, e)) { remaining.push(e); continue; }
       delivered++;
-      this.fireHook(tab.label, e.id);
+      fireEntryHook(runtime, e.id);
       if (now - e.nextRun > SCHEDULE_LATE_THRESHOLD_MS) {
         const duration = formatLateDuration(now - e.nextRun);
         const cause = e.nextRun < this.lastResume ? ' (system was asleep)' : '';
@@ -242,47 +269,5 @@ export class ScheduleManager {
     this.managers.command.dispatchTo(tab.label, `${e.command} ## scheduled ##`);
     notify(this.managers, 'schedule-fire', tab.label, e.command);
     return true;
-  }
-
-  // Hand a delivered entry's caller its outcome, once. The hooks are dropped as they run, so a
-  // later entry reusing the id is not answered by this one's callbacks.
-  private fireHook(label: string, id: string): void {
-    const hooks = this.hooks.get(label)?.get(id);
-    if (!hooks) return;
-    this.forgetHook(label, id);
-    hooks.fired?.();
-  }
-
-  // An entry left the schedule without being delivered — the user cancelled it, or a tab close or a
-  // clear took the whole set. Its caller learns that too, so a pending action it is displaying does
-  // not outlive the entry backing it. Reported exactly once, and never for an entry that was never
-  // there.
-  private removedHook(label: string, id: string): void {
-    this.takeHook(label, id)?.removed?.();
-  }
-
-  private takeHook(label: string, id: string): EntryHooks | undefined {
-    const hooks = this.hooks.get(label)?.get(id);
-    if (hooks) this.forgetHook(label, id);
-    return hooks;
-  }
-
-  private forgetHook(label: string, id: string): void {
-    const forTab = this.hooks.get(label);
-    forTab?.delete(id);
-    if (forTab?.size === 0) this.hooks.delete(label);
-  }
-
-  private removeHooks(label: string): void {
-    const forTab = this.hooks.get(label);
-    if (!forTab) return;
-    this.hooks.delete(label);
-    for (const hooks of forTab.values()) hooks.removed?.();
-  }
-
-  private entryHooks(label: string, id: string, hooks: EntryHooks): void {
-    const forTab = this.hooks.get(label) ?? new Map<string, EntryHooks>();
-    forTab.set(id, hooks);
-    this.hooks.set(label, forTab);
   }
 }

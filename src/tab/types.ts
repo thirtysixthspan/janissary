@@ -6,6 +6,8 @@ import type { AgentRunView } from '../agent/types.js';
 import type { QueueEntry } from '../command-queue/entry.js';
 import type { ReceiptRecord } from '../command-queue/receipts.js';
 import type { RemoteTargetView } from '../protocol/tab.js';
+import type { EntryHooks, ScheduleEntry } from '../schedule/types.js';
+import type { MonitorSuggestion } from '../monitor/suggestion.js';
 
 // The fields a stored transcript entry and its rendered buffer line both carry. Declared once so a
 // new renderable field becomes a compile error in `renderablePayload` until it is forwarded.
@@ -281,23 +283,6 @@ export type MonitorTarget =
   | { kind: 'tab'; label: string }
   | { kind: 'group'; group: number };
 
-// One AI-monitor suggestion: produced by a persona-primed monitoring ACP session, shown either
-// inline in a shell tab's transcript or in the monitor reporting tab's feed.
-export type MonitorSuggestion = {
-  id: string;
-  text: string;
-  command?: string;
-  timestamp: number;
-  persona: string;
-  // Whether this tab's core ACP session runs without a tool table, asked for by whichever consumer
-  // started it with `{ withoutTools: true }`. It is the tab's own policy rather than a screen or content
-  // fact, and it is sticky: a session that dies is replaced by one held to the same rule, and only the
-  // tab's own release forgets it, so a recycled label starts on the ordinary policy. In-memory only.
-  acpWithoutTools?: boolean;
-  // The tab whose activity prompted the suggestion (where "Run" executes).
-  about: string;
-};
-
 export type CenterPane = 'left' | 'right';
 
 export type BusyOwner = object;
@@ -352,6 +337,12 @@ export type TabRuntime = {
   idleEscalation?: NodeJS.Timeout;
   // A plugin tab's last host-state delivery, fingerprinted, owned by `src/plugins/host-state.ts`.
   hostStatePushed?: string;
+  // This tab's scheduled commands and the hooks registered for them through
+  // `ScheduleManager.add`, keyed by entry id. Held on the tab rather than in a manager-side
+  // label map, so closing the tab (or reusing its label for a new tab) can never leave stale
+  // entries or hooks behind. In-memory only; never sent to any client.
+  scheduleEntries?: ScheduleEntry[];
+  scheduleHooks?: Map<string, EntryHooks>;
 };
 
 export type Tab = {
