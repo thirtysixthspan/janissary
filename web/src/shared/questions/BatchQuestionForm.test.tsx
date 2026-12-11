@@ -4,7 +4,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import type { PendingBatchDraft, PendingBatchQuestionView, PendingBatchView } from '@shared/protocol';
 import { CUSTOM_ANSWER_LABEL } from '@shared/shared/question-choice';
-import type { JanusClient } from '../ws/ws';
 import { BatchQuestionForm } from './BatchQuestionForm';
 
 function makeStep(
@@ -22,14 +21,10 @@ function makeBatch(questions: PendingBatchQuestionView[], draft?: PendingBatchDr
 }
 
 function renderForm(view: PendingBatchView, onCancel = vi.fn()) {
-  const send = vi.fn();
-  const client = { send } as unknown as JanusClient;
-  const rendered = render(<BatchQuestionForm batch={view} client={client} onCancel={onCancel} />);
-  return { ...rendered, send, client, onCancel };
-}
-
-function answerCalls(send: ReturnType<typeof vi.fn>) {
-  return send.mock.calls.map(([call]) => call).filter((call) => call.method === 'answerQuestion');
+  const onDraft = vi.fn();
+  const onAnswer = vi.fn();
+  const rendered = render(<BatchQuestionForm batch={view} onDraft={onDraft} onAnswer={onAnswer} onCancel={onCancel} />);
+  return { ...rendered, onDraft, onAnswer, onCancel };
 }
 
 describe('BatchQuestionForm rendering', () => {
@@ -89,59 +84,54 @@ describe('BatchQuestionForm rendering', () => {
       [makeStep('a', 'approve', { options: ['Yes', 'No'] }), makeStep('b', 'ask')],
       { step: 1, answers: { a: 'Yes' } },
     );
-    const { client, onCancel, rerender } = renderForm(view);
+    const { onDraft, onAnswer, onCancel, rerender } = renderForm(view);
 
     expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
 
-    rerender(<BatchQuestionForm batch={makeBatch(view.questions, { step: 0, answers: {} })} client={client} onCancel={onCancel} />);
+    rerender(<BatchQuestionForm batch={makeBatch(view.questions, { step: 0, answers: {} })} onDraft={onDraft} onAnswer={onAnswer} onCancel={onCancel} />);
     expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Answer' })).toBeInTheDocument();
   });
 
   it('calls Cancel without sending an answer or a draft', async () => {
     const user = userEvent.setup();
-    const { send, onCancel } = renderForm(makeBatch([makeStep('a', 'ask')]));
+    const { onDraft, onAnswer, onCancel } = renderForm(makeBatch([makeStep('a', 'ask')]));
 
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onCancel).toHaveBeenCalledOnce();
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 });
 
 describe('BatchQuestionForm drafts', () => {
   it('sends one draft on Next and one on Back, none while typing', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
+    const { onDraft, onAnswer } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
 
     await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'hello');
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(send).toHaveBeenCalledExactlyOnceWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 1, answers: { a: 'hello' } },
-    });
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith(1, { a: 'hello' });
 
     await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'world');
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(onDraft).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(send).toHaveBeenCalledTimes(2);
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 0, answers: { a: 'hello', b: 'world' } },
-    });
+    expect(onDraft).toHaveBeenCalledTimes(2);
+    expect(onDraft).toHaveBeenLastCalledWith(0, { a: 'hello', b: 'world' });
   });
 
   it('reports each step it moves to through onStepChange on Next and Back, not while typing', async () => {
     const user = userEvent.setup();
     const onStepChange = vi.fn();
-    const send = vi.fn();
-    const client = { send } as unknown as JanusClient;
     render(
       <BatchQuestionForm
         batch={makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')])}
-        client={client}
+        onDraft={vi.fn()}
+        onAnswer={vi.fn()}
         onCancel={vi.fn()}
         onStepChange={onStepChange}
       />,
@@ -160,22 +150,19 @@ describe('BatchQuestionForm drafts', () => {
 
   it('saves a blank ask as an empty string in the draft', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onDraft } = renderForm(makeBatch([
       makeStep('a', 'ask'),
       makeStep('b', 'choose', { choices: [{ label: 'One' }, { label: 'Two' }] }),
     ]));
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 0, answers: { a: '' } },
-    });
+    expect(onDraft).toHaveBeenLastCalledWith(0, { a: '' });
   });
 
   it('omits a choose step whose custom answer was cleared from the draft', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch(
+    const { onDraft } = renderForm(makeBatch(
       [
         makeStep('x', 'ask'),
         makeStep('c', 'choose', { choices: [{ label: 'One' }, { label: 'Two' }] }),
@@ -186,15 +173,12 @@ describe('BatchQuestionForm drafts', () => {
 
     await user.clear(screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL }));
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
-    });
+    expect(onDraft).toHaveBeenLastCalledWith(0, { x: 'hi' });
   });
 
   it('omits an approve step with no label from the draft', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch(
+    const { onDraft } = renderForm(makeBatch(
       [
         makeStep('x', 'ask'),
         makeStep('a', 'approve', { options: ['Yes', 'No'] }),
@@ -204,15 +188,12 @@ describe('BatchQuestionForm drafts', () => {
     ));
 
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
-    });
+    expect(onDraft).toHaveBeenLastCalledWith(0, { x: 'hi' });
   });
 
   it('omits a pick step over its cap from the draft on Back', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch(
+    const { onDraft } = renderForm(makeBatch(
       [
         makeStep('x', 'ask'),
         makeStep('p', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
@@ -224,15 +205,12 @@ describe('BatchQuestionForm drafts', () => {
     await user.click(screen.getByRole('checkbox', { name: 'One' }));
     await user.click(screen.getByRole('checkbox', { name: 'Two' }));
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi' } },
-    });
+    expect(onDraft).toHaveBeenLastCalledWith(0, { x: 'hi' });
   });
 
   it('sends a pick step at its cap in the draft on Back', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch(
+    const { onDraft } = renderForm(makeBatch(
       [
         makeStep('x', 'ask'),
         makeStep('p', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
@@ -243,15 +221,12 @@ describe('BatchQuestionForm drafts', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'One' }));
     await user.click(screen.getByRole('button', { name: 'Back' }));
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 0, answers: { x: 'hi', p: ['One'] } },
-    });
+    expect(onDraft).toHaveBeenLastCalledWith(0, { x: 'hi', p: ['One'] });
   });
 
   it('sends an unchecked pick step as an empty list in the draft', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onDraft } = renderForm(makeBatch([
       makeStep('x', 'ask'),
       makeStep('p', 'pick', { choices: [{ label: 'One' }, { label: 'Two' }], max: 1 }),
       makeStep('d', 'ask'),
@@ -259,17 +234,14 @@ describe('BatchQuestionForm drafts', () => {
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
-    expect(send).toHaveBeenLastCalledWith({
-      method: 'updateQuestionDraft',
-      params: { tab: 'build', id: 'batch-1', step: 2, answers: { x: '', p: [] } },
-    });
+    expect(onDraft).toHaveBeenLastCalledWith(2, { x: '', p: [] });
   });
 });
 
 describe('BatchQuestionForm submit', () => {
   it('sends one answerQuestion with the full id-keyed record', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onAnswer } = renderForm(makeBatch([
       makeStep('release', 'approve', { options: ['Stable', 'Beta'] }),
       makeStep('sections', 'pick', { choices: [{ label: 'Intro' }, { label: 'Body' }] }),
       makeStep('notes', 'ask'),
@@ -282,54 +254,45 @@ describe('BatchQuestionForm submit', () => {
     await user.type(screen.getByRole('textbox', { name: 'Answer' }), 'ship it');
     await user.click(screen.getByRole('button', { name: 'Submit' }));
 
-    expect(answerCalls(send)).toEqual([{
-      method: 'answerQuestion',
-      params: {
-        tab: 'build',
-        id: 'batch-1',
-        answer: { release: 'Stable', sections: ['Intro'], notes: 'ship it' },
-      },
-    }]);
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ release: 'Stable', sections: ['Intro'], notes: 'ship it' });
   });
 
   it('keeps a blank ask and an empty pick list in the record', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onAnswer } = renderForm(makeBatch([
       makeStep('notes', 'ask'),
       makeStep('sections', 'pick', { choices: [{ label: 'Intro' }] }),
     ]));
 
     await user.click(screen.getByRole('button', { name: 'Next' }));
     await user.click(screen.getByRole('button', { name: 'Submit' }));
-    expect(answerCalls(send)).toEqual([{
-      method: 'answerQuestion',
-      params: { tab: 'build', id: 'batch-1', answer: { notes: '', sections: [] } },
-    }]);
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ notes: '', sections: [] });
   });
 });
 
 describe('BatchQuestionForm keyboard and focus', () => {
   it('advances on Enter only while Next is enabled', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onDraft, onAnswer } = renderForm(makeBatch([
       makeStep('a', 'choose', { choices: [{ label: 'One' }, { label: 'Two' }] }),
       makeStep('b', 'ask'),
     ]));
     const first = screen.getByRole('radio', { name: 'One' });
 
     fireEvent.keyDown(first, { key: 'Enter' });
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
     expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
 
     await user.click(first);
     fireEvent.keyDown(first, { key: 'Enter' });
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(onDraft).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it('submits on Enter on the last step only while Submit is enabled', async () => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onAnswer } = renderForm(makeBatch([
       makeStep('a', 'approve', { options: ['Yes'] }),
       makeStep('b', 'choose', { choices: [{ label: 'One' }] }),
     ]));
@@ -338,14 +301,11 @@ describe('BatchQuestionForm keyboard and focus', () => {
     await user.click(screen.getByRole('button', { name: 'Next' }));
     const choice = screen.getByRole('radio', { name: 'One' });
     fireEvent.keyDown(choice, { key: 'Enter' });
-    expect(answerCalls(send)).toEqual([]);
+    expect(onAnswer).not.toHaveBeenCalled();
 
     await user.click(choice);
     fireEvent.keyDown(choice, { key: 'Enter' });
-    expect(answerCalls(send)).toEqual([{
-      method: 'answerQuestion',
-      params: { tab: 'build', id: 'batch-1', answer: { a: 'Yes', b: 'One' } },
-    }]);
+    expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ a: 'Yes', b: 'One' });
   });
 
   it.each([
@@ -353,12 +313,13 @@ describe('BatchQuestionForm keyboard and focus', () => {
     { composition: 'keyCode 229', init: { keyCode: 229 } },
   ])('does not advance on a composing Enter in the ask field ($composition)', async ({ init }) => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
+    const { onDraft, onAnswer } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask')]));
     const answer = screen.getByRole('textbox', { name: 'Answer' });
 
     await user.type(answer, 'Mauve');
     fireEvent.keyDown(answer, { key: 'Enter', ...init });
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
     expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
@@ -367,7 +328,7 @@ describe('BatchQuestionForm keyboard and focus', () => {
     { composition: 'keyCode 229', init: { keyCode: 229 } },
   ])('does not advance on a composing Enter in the typed-answer field ($composition)', async ({ init }) => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([
+    const { onDraft, onAnswer } = renderForm(makeBatch([
       makeStep('a', 'choose', { choices: [{ label: 'One' }] }),
       makeStep('b', 'ask'),
     ]));
@@ -376,7 +337,8 @@ describe('BatchQuestionForm keyboard and focus', () => {
     const field = screen.getByRole('textbox', { name: CUSTOM_ANSWER_LABEL });
     await user.type(field, 'Mauve');
     fireEvent.keyDown(field, { key: 'Enter', ...init });
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
     expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
@@ -385,46 +347,48 @@ describe('BatchQuestionForm keyboard and focus', () => {
     { composition: 'keyCode 229', init: { keyCode: 229 } },
   ])('does not submit on a composing Enter on the last step ($composition)', async ({ init }) => {
     const user = userEvent.setup();
-    const { send } = renderForm(makeBatch([makeStep('a', 'ask')]));
+    const { onAnswer } = renderForm(makeBatch([makeStep('a', 'ask')]));
     const answer = screen.getByRole('textbox', { name: 'Answer' });
 
     await user.type(answer, 'Mauve');
     fireEvent.keyDown(answer, { key: 'Enter', ...init });
-    expect(answerCalls(send)).toEqual([]);
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it('does not advance on a repeated Enter in the ask field', () => {
-    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask'), makeStep('c', 'ask')]));
+    const { onDraft, onAnswer } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask'), makeStep('c', 'ask')]));
 
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
     expect(screen.getByText('Question a?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it('advances once on a held Enter and not again on its repeats', () => {
-    const { send } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask'), makeStep('c', 'ask')]));
+    const { onDraft } = renderForm(makeBatch([makeStep('a', 'ask'), makeStep('b', 'ask'), makeStep('c', 'ask')]));
 
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter' });
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
-    expect(send).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ method: 'updateQuestionDraft' }));
+    expect(onDraft).toHaveBeenCalledExactlyOnceWith(1, { a: '' });
     expect(screen.getByText('Question b?', { selector: '.question-panel-text' })).toBeInTheDocument();
   });
 
   it('does not submit on a repeated Enter on the last step', () => {
-    const { send } = renderForm(makeBatch([makeStep('a', 'ask')]));
+    const { onAnswer } = renderForm(makeBatch([makeStep('a', 'ask')]));
 
     fireEvent.keyDown(screen.getByRole('textbox', { name: 'Answer' }), { key: 'Enter', repeat: true });
-    expect(answerCalls(send)).toEqual([]);
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it.each([
     { button: 'Next', questions: [makeStep('a', 'ask'), makeStep('b', 'ask')] },
     { button: 'Submit', questions: [makeStep('a', 'ask')] },
   ])('prevents the default of a repeated Enter on $button and sends nothing', ({ button, questions }) => {
-    const { send } = renderForm(makeBatch(questions));
+    const { onDraft, onAnswer } = renderForm(makeBatch(questions));
 
     expect(fireEvent.keyDown(screen.getByRole('button', { name: button }), { key: 'Enter', repeat: true })).toBe(false);
-    expect(send).not.toHaveBeenCalled();
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(onAnswer).not.toHaveBeenCalled();
   });
 
   it('leaves the default of a first-press Enter on Next alone', () => {
@@ -435,11 +399,11 @@ describe('BatchQuestionForm keyboard and focus', () => {
 
   it('passes each keydown inside the form to onKeyDown, Escape included', () => {
     const onKeyDown = vi.fn();
-    const client = { send: vi.fn() } as unknown as JanusClient;
     render(
       <BatchQuestionForm
         batch={makeBatch([makeStep('a', 'approve', { options: ['Yes', 'No'] })])}
-        client={client}
+        onDraft={vi.fn()}
+        onAnswer={vi.fn()}
         onCancel={vi.fn()}
         onKeyDown={onKeyDown}
       />,

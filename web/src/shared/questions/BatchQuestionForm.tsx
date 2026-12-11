@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PendingBatchView } from '@shared/protocol';
-import type { JanusClient } from '../ws/ws';
 import { BatchStepFields } from './BatchStepFields';
 import {
   asPickQuestion,
@@ -19,13 +18,14 @@ import { isPickSelectAllVisible } from './pick-selection';
 
 type Properties = {
   batch: PendingBatchView;
-  client: JanusClient;
+  onDraft: (step: number, answers: Record<string, string | string[]>) => void;
+  onAnswer: (answers: Record<string, string | string[]>) => void;
   onCancel: () => void;
   onStepChange?: (step: number) => void;
   onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKeyDown }: Properties) {
+export function BatchQuestionForm({ batch, onDraft, onAnswer, onCancel, onStepChange, onKeyDown }: Properties) {
   const [state, setState] = useState(() => seedFormState(batch));
   const formRef = useRef<HTMLFormElement>(null);
   const advanceRef = useRef<HTMLButtonElement>(null);
@@ -68,23 +68,13 @@ export function BatchQuestionForm({ batch, client, onCancel, onStepChange, onKey
 
   const advance = (direction: -1 | 1) => {
     const answers = withStepAnswer(state.answers, question, input);
-    client.send({
-      method: 'updateQuestionDraft',
-      params: { tab: batch.tab, id: batch.id, step: state.step + direction, answers },
-    });
+    onDraft(state.step + direction, answers);
     setState({ ...state, step: state.step + direction, answers });
     onStepChange?.(state.step + direction);
   };
 
   const submit = () => {
-    client.send({
-      method: 'answerQuestion',
-      params: {
-        tab: batch.tab,
-        id: batch.id,
-        answer: assembleBatchAnswer(batch.questions, state.inputs),
-      },
-    });
+    onAnswer(assembleBatchAnswer(batch.questions, state.inputs));
   };
 
   const onStepKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {

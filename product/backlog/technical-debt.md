@@ -2,17 +2,6 @@
 
 ## ready
 
-* Move question answering and draft sends out of the question components into a feature hook, so the components take callbacks like their sibling forms do.
-
-Existing Debt: `QuestionPanel` and `BatchQuestionForm` in `web/src/shared/questions/` take the whole `JanusClient` and construct `answerQuestion` and `updateQuestionDraft` sends inline at three sites, while sibling `ChoiceQuestionForm` takes a narrow `onSubmit` callback and the app shell elsewhere wraps protocol sends in encapsulated hooks. Severity: 5/10
-
-Existing Risk: 4/10 - A change to the `answerQuestion` or draft params must be edited at every inline site and re-asserted in each component's fake-client suite; a missed site sends a malformed answer the server validates away, leaving the panel open with the user's answer silently lost.
-
-Proposal Risk: 2/10 - The hook would own the send shapes in one place, but batch step advance must keep today's ordering — draft send first, then local step state, then `onStepChange` — or the panel and server draft step diverge.
-
-Proposal: Add `web/src/shared/questions/useQuestionActions.ts`, a hook taking the client once and returning `answer(tab, id, value)`, `answerBatch(tab, id, answer)` and `updateDraft(tab, id, step, answers)` issuing exactly today's `client.send({ method: 'answerQuestion', … })` and `updateQuestionDraft` payloads. `QuestionPanel` keeps its `client` prop (its callers in `web/src/MountedViewLayers.tsx` and `web/src/plugins/PluginBody.tsx` are unchanged) but calls the hook itself and passes callbacks to `BatchQuestionForm` in place of its `client` prop, whose `advance` and `submit` then call `onDraft`/`onAnswer`; `respond` and `cancelBatch` in the panel call the hook's `answer`. Update `web/src/shared/questions/BatchQuestionForm.test.tsx` to assert through the callback props, and keep `web/src/shared/questions/QuestionPanel.test.tsx` passing against the fake client at the panel boundary, which proves the wire payloads did not change.
-
-
 * Hide the remote filesystem dispatch's one unavoidable type erasure inside operation-table helpers so call sites stop casting arguments to never.
 
 Existing Debt: The operation table in `src/remote/filesystem/operations.ts` is checked as `Record<string, AnyOperationDescriptor>` with `any`-erased callbacks in `src/remote/filesystem/operation-types.ts`, which forces `frame.args as never` at the serve dispatch and at both refusal sites and a whole-frame cast in `src/remote/frame/decode-filesystem.ts`, severing the operation-to-arguments-to-result compile link that `descriptorFor` preserves at definition time. Severity: 5/10
