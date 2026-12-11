@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { atomicWriteFile } from './atomic-write.js';
-import { errorText } from './error-text.js';
+import { errorText, hasErrorCode } from './error-text.js';
 
 type HistoryEntry = { command: string; tab: string; timestamp: number };
 
@@ -51,7 +51,7 @@ function readHistoryFile(): HistoryFile {
     if (!Array.isArray(parsed)) throw new Error('history.json must contain an array');
     return { kind: 'ok', entries: parsed.filter(isHistoryEntry) };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { kind: 'missing' };
+    if (hasErrorCode(error, 'ENOENT')) return { kind: 'missing' };
     return { kind: 'error', message: errorText(error) };
   }
 }

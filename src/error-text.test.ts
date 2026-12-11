@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorText } from './error-text.js';
+import { errorCode, errorText, hasErrorCode } from './error-text.js';
 
 class ParseFailure extends Error {}
 
@@ -33,5 +33,52 @@ describe('errorText', () => {
   it('stringifies undefined and null', () => {
     expect(errorText(undefined)).toBe('undefined');
     expect(errorText(null)).toBe('null');
+  });
+});
+
+describe('hasErrorCode', () => {
+  it('answers true for a matching code', () => {
+    const error = Object.assign(new Error('missing'), { code: 'ENOENT' });
+    expect(hasErrorCode(error, 'ENOENT')).toBe(true);
+  });
+
+  it('answers false for a different code', () => {
+    const error = Object.assign(new Error('denied'), { code: 'EACCES' });
+    expect(hasErrorCode(error, 'ENOENT')).toBe(false);
+  });
+
+  it('answers false for a codeless object', () => {
+    expect(hasErrorCode(new Error('boom'), 'ENOENT')).toBe(false);
+    expect(hasErrorCode({}, 'ENOENT')).toBe(false);
+  });
+
+  it('answers false rather than throwing for a non-object thrown value', () => {
+    expect(hasErrorCode('ENOENT', 'ENOENT')).toBe(false);
+    expect(hasErrorCode(42, 'ENOENT')).toBe(false);
+    expect(hasErrorCode(null, 'ENOENT')).toBe(false);
+    expect(hasErrorCode(undefined, 'ENOENT')).toBe(false);
+  });
+});
+
+describe('errorCode', () => {
+  it('returns a string code verbatim', () => {
+    const error = Object.assign(new Error('bad args'), { code: 'ERR_PARSE_ARGS_UNKNOWN_OPTION' });
+    expect(errorCode(error)).toBe('ERR_PARSE_ARGS_UNKNOWN_OPTION');
+  });
+
+  it('returns undefined for a non-string code', () => {
+    const error = Object.assign(new Error('exited'), { code: 1 });
+    expect(errorCode(error)).toBeUndefined();
+  });
+
+  it('returns undefined for a codeless object', () => {
+    expect(errorCode(new Error('boom'))).toBeUndefined();
+    expect(errorCode({})).toBeUndefined();
+  });
+
+  it('returns undefined rather than throwing for a non-object thrown value', () => {
+    expect(errorCode('ENOENT')).toBeUndefined();
+    expect(errorCode(null)).toBeUndefined();
+    expect(errorCode(undefined)).toBeUndefined();
   });
 });

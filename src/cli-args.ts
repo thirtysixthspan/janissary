@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
-import { errorText } from './error-text.js';
+import { errorCode, errorText } from './error-text.js';
 
 export class CliUsageError extends Error {}
 
@@ -60,8 +60,8 @@ export function parseCliArgs(argv: string[]): CliArgs {
       allowPositionals: true,
     }));
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code;
-    if (typeof code === 'string' && code.startsWith('ERR_PARSE_ARGS')) {
+    const code = errorCode(error);
+    if (code?.startsWith('ERR_PARSE_ARGS')) {
       const raw = errorText(error);
       const cleaned = raw.replace(/^TypeError \[[^\]]+]: /, '');
       throw new CliUsageError(cleaned);

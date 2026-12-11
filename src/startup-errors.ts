@@ -1,7 +1,8 @@
 import { appVersion } from './cli-info.js';
+import { errorCode } from './error-text.js';
 
 export function explainStartupError(error: unknown, context: { port?: number } = {}): string | null {
-  const code = (error as NodeJS.ErrnoException)?.code;
+  const code = errorCode(error);
   const port = context.port === undefined ? 'the requested port' : String(context.port);
 
   if (code === 'EADDRINUSE') {

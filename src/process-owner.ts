@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { errorCode } from './error-text.js';
 
 // A denied `process.kill(pid, 0)` no longer proves the pid belongs to another account: a sandbox
 // that permits signalling only descendants denies it for the detached janus this account started.
@@ -18,6 +19,6 @@ export function pidBelongsToCurrentUser(pid: number): boolean | undefined {
     // An OS-level failure (a string code such as EPERM or ENOENT) means the query itself is
     // unavailable; an exited `ps` (a numeric exit code) is a definitive answer that the pid is not
     // ours. Only the first keeps a denied signal probe from calling a live pid stale.
-    return typeof (error as NodeJS.ErrnoException).code === 'string' ? undefined : false;
+    return errorCode(error) === undefined ? false : undefined;
   }
 }

@@ -1,6 +1,7 @@
 import { lstatSync, readdirSync, realpathSync } from 'node:fs';
 import type { Stats } from 'node:fs';
 import path from 'node:path';
+import { hasErrorCode } from '../error-text.js';
 
 function alternateCase(name: string): string | undefined {
   const index = name.search(/[A-Za-z]/);
@@ -21,7 +22,7 @@ function sameEntry(left: string, right: string): boolean | undefined {
   try {
     other = lstatSync(right);
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? false : undefined;
+    return hasErrorCode(error, 'ENOENT') ? false : undefined;
   }
   if (one.dev !== other.dev || one.ino !== other.ino) return false;
   try {

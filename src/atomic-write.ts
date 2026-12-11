@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, fchmodSync, openSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { hasErrorCode } from './error-text.js';
 
 export const OWNER_ONLY_FILE_MODE = 0o600;
 
@@ -52,7 +53,7 @@ export function createFileExclusively(file: string, content: string | Uint8Array
       try { closeSync(descriptor); } catch { /* best-effort cleanup */ }
       try { rmSync(file, { force: true }); } catch { /* best-effort cleanup */ }
     }
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    if (hasErrorCode(error, 'EEXIST')) return false;
     throw error;
   }
 }

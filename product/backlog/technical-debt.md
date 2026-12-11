@@ -2,16 +2,6 @@
 
 ## ready
 
-* Replace unsafe errno casts and their private copies with one shared error-code guard beside the other error helpers.
-
-Existing Debt: Three idioms coexist for reading an error's `code`: a safe exported `hasErrorCode` in `src/models/providers/result.ts` with no external importers, a private `hasCode` copy in `src/file-write/target.ts`, guarded inline checks elsewhere, and about twenty production `(error as NodeJS.ErrnoException).code` casts that throw a fresh `TypeError` when the thrown value is not an object, masking the original failure. Severity: 4/10
-
-Existing Risk: 4/10 - A path that throws a non-Error value through a cast site converts a handled `ENOENT`/`EEXIST` branch into an unrelated `TypeError`, surfacing as a startup, schedule-store or lock-file failure that points at the guard instead of the original error.
-
-Proposal Risk: 2/10 - The replacement is a mechanical predicate swap, so the residual risk is a flipped `===`/`!==` polarity at one site; the per-area suites cover most sites, but the guard's own non-object cases need the new unit tests named here.
-
-Proposal: Add `hasErrorCode(error: unknown, code: string): boolean` to `src/error-text.ts` beside `errorText`/`errorFirstLine` (pure and browser-safe, already imported from both sides via `@shared/error-text`), implemented as the existing object-plus-`code` check. Delete the copies in `src/models/providers/result.ts` (switching its internal call sites to the shared import) and `src/file-write/target.ts` (`hasCode`). Replace the casts, preserving polarity at each site, in `src/stop-instance.ts`, `src/schedule/system/local-exclude.ts`, `src/schedule/system/runscript-files.ts`, `src/schedule/system/store.ts`, `src/memory/store.ts`, `src/plugins/launcher/commands-file.ts`, `src/global-history.ts`, `src/file-patch/volume-case.ts`, `src/workspace/discard.ts`, `src/workspace/index.ts`, `src/cli-args.ts`, `src/atomic-write.ts`, `src/browser/e2e-scratch.ts` and the `typeof` guard form in `src/process-owner.ts`; leave the callback-signature cast in `src/web/fetch/public-transport.ts`, which constructs the declared error type rather than reading a code. Add non-object, codeless-object and matching-code cases to `src/error-text.test.ts`, and keep the affected suites (`src/atomic-write.test.ts`, `src/global-history.test.ts`, `src/schedule/system/store-decode.test.ts`, `src/workspace/index.test.ts`) passing.
-
 ## development
 
 

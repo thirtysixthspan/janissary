@@ -1,7 +1,7 @@
 import { lstatSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { nextFreeName } from '../../editor/next-free-name.js';
-import { errorText } from '../../error-text.js';
+import { errorText, hasErrorCode } from '../../error-text.js';
 import { ensureSystemScheduleExcluded } from './local-exclude.js';
 import { isRunscriptName, parseRunscriptText } from './runscript.js';
 
@@ -10,7 +10,7 @@ function assertDirectory(directory: string): boolean {
   try {
     stat = lstatSync(directory);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if (hasErrorCode(error, 'ENOENT')) return false;
     throw error;
   }
   if (stat.isSymbolicLink() || !stat.isDirectory()) throw new Error(`Runscript path is not a real directory: ${directory}`);
@@ -51,7 +51,7 @@ export function readRunscriptFile(file: string): { exists: boolean; lines: strin
   try {
     stat = lstatSync(file);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { exists: false, lines: [], text: '' };
+    if (hasErrorCode(error, 'ENOENT')) return { exists: false, lines: [], text: '' };
     throw error;
   }
   if (stat.isSymbolicLink() || !stat.isFile()) throw new Error(`Runscript path is not a regular file: ${file}`);
@@ -84,7 +84,7 @@ function createExclusive(file: string, text: string): boolean {
     writeFileSync(file, text, { flag: 'wx' });
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    if (hasErrorCode(error, 'EEXIST')) return false;
     throw error;
   }
 }
@@ -122,7 +122,7 @@ export function deleteRunscript(projectRoot: string, name: string): boolean {
     unlinkSync(file);
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if (hasErrorCode(error, 'ENOENT')) return false;
     throw error;
   }
 }

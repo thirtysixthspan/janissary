@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs'
 import { rm } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import { hasErrorCode } from '../error-text.js';
 import { workspaceProjectDir } from './index.js';
 
 // Where a discarded workspace folder waits to be deleted. A sibling of the workspace base rather than
@@ -22,7 +23,7 @@ export function discardDirectory(dir: string): void {
   try {
     renameSync(dir, path.join(trash, randomUUID()));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EXDEV') throw error;
+    if (!hasErrorCode(error, 'EXDEV')) throw error;
     rmSync(dir, { recursive: true });
   }
 }

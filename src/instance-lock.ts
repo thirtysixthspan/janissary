@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
+import { hasErrorCode } from './error-text.js';
 import { clearIfStale, createPidFile, parseLockPid, readPidFile } from './pid-lock-file.js';
 import { pidBelongsToCurrentUser } from './process-owner.js';
 
@@ -20,7 +21,7 @@ export function isPidAlive(pid: number): boolean {
     process.kill(pid, 0);
     return true;
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'EPERM';
+    return hasErrorCode(error, 'EPERM');
   }
 }
 
@@ -50,7 +51,7 @@ export function isOwnInstanceAlive(pid: number): boolean {
   } catch (error) {
     // Only a positive foreign-owner answer makes a denied probe stale. An unreadable owner fails
     // closed: the lock is held and `janus stop` still signals the pid it names.
-    return (error as NodeJS.ErrnoException).code === 'EPERM' && pidBelongsToCurrentUser(pid) !== false;
+    return hasErrorCode(error, 'EPERM') && pidBelongsToCurrentUser(pid) !== false;
   }
 }
 

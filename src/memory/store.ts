@@ -2,6 +2,7 @@ import { chmodSync, closeSync, existsSync, lstatSync, mkdirSync, openSync, statS
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
+import { hasErrorCode } from '../error-text.js';
 import { memoryStorePath } from './directory.js';
 import { createMemorySchema, hasRecordsTable } from './schema.js';
 
@@ -43,7 +44,7 @@ function createOwnerOnlyFile(filePath: string): void {
   try {
     closeSync(openSync(filePath, 'wx', OWNER_ONLY_FILE_MODE));
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    if (!hasErrorCode(error, 'EEXIST')) throw error;
   }
 }
 

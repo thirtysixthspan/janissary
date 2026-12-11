@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { hasErrorCode } from '../../error-text.js';
 import { readJsonConfigFile } from '../files.js';
 import type { LauncherCommand, LauncherSource } from './shared.js';
 
@@ -30,7 +31,7 @@ export function createDefaultLauncherFile(filePath: string): void {
   try {
     writeFileSync(filePath, contents, { flag: 'wx' });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    if (!hasErrorCode(error, 'EEXIST')) throw error;
   }
 }
 

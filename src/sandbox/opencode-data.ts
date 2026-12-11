@@ -1,5 +1,6 @@
 import { closeSync, constants, linkSync, lstatSync, mkdirSync, openSync, realpathSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { hasErrorCode } from '../error-text.js';
 import { getOpencodeOauth, type OpencodeOauth } from '../project/opencode-oauth.js';
 
 export const OPENCODE_OAUTH_FAILURE_NOTICE = 'ChatGPT OAuth unavailable: could not prepare private OpenCode credentials.';
@@ -37,7 +38,7 @@ export function prepareOpencodeDataHome(tmpDir: string): string | undefined {
   try {
     mkdirSync(dataHome, { mode: 0o700 });
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    if (!hasErrorCode(error, 'EEXIST')) throw error;
     return opencodeDataHome(tmpDir);
   }
   try {
