@@ -2,6 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest';
 import { fireEvent, render, within } from '@testing-library/react';
 import React from 'react';
 import { DeleteScheduleDialog } from './DeleteScheduleDialog';
+import { isModalOpen } from '../../shared/modal-open';
 
 // The dialog is shown before a schedule's timer is cancelled, so it captures the keyboard globally
 // and swallows every key and click while it is open — including ones meant for the tab behind it. A
@@ -149,5 +150,15 @@ describe('the clicks it swallows', () => {
     inside.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(false);
+  });
+});
+
+describe('the modal signal', () => {
+  it('reports an open modal while the confirmation is up, and releases it on unmount', () => {
+    const { view } = dialog();
+    expect(isModalOpen()).toBe(true);
+
+    view.unmount();
+    expect(isModalOpen()).toBe(false);
   });
 });
