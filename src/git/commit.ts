@@ -1,5 +1,6 @@
 import { pullSummary } from './pull.js';
 import { runGit } from './run.js';
+import { currentBranch } from './status.js';
 
 // What a commit-and-push cycle answers with. `committed: false` is the nothing-to-commit case — a
 // clean tree, or a selection whose files are all unchanged — which is an outcome rather than a
@@ -55,6 +56,7 @@ export async function commitRoot(
     await runGit(['push', 'origin', 'HEAD'], root);
   } else {
     const branch = await currentBranch(root);
+    if (!branch) throw new Error(`Could not determine the current branch for ${root}.`);
     await runGit(['push', '--set-upstream', 'origin', branch], root);
   }
   return { committed: true, summary: pullSummary(stdout) };
@@ -114,14 +116,6 @@ async function hasUpstream(root: string): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-// The name of the branch actually checked out, read fresh rather than assumed, so a first-time
-// publish always names the branch the tree is on — never `master`, never a name inferred from
-// anywhere else.
-async function currentBranch(root: string): Promise<string> {
-  const { stdout } = await runGit(['rev-parse', '--abbrev-ref', 'HEAD'], root);
-  return stdout.trim();
 }
 
 // The bare `git pull --rebase` names no remote and no branch for the reason `pullRoot` gives: the

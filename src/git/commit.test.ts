@@ -68,7 +68,7 @@ vi.mock('node:child_process', () => ({
 }));
 
 const { commitRoot, commitLeftStagingInPlace } = await import('./commit.js');
-const { GIT_COMMAND_TIMEOUT_MS } = await import('./run.js');
+const { GIT_COMMAND_TIMEOUT_MS } = await import('./timeouts.js');
 
 const subcommands = () => calls.map((call) => call.args.join(' '));
 
@@ -146,6 +146,15 @@ describe('commitRoot', () => {
     expect(subcommands()).not.toContain('rebase --abort');
     expect(subcommands()).not.toContain('status --porcelain');
     expect(calls.at(-1)?.args).toEqual(['push', '--set-upstream', 'origin', 'throwaway']);
+  });
+
+  it('rejects without pushing when the current branch cannot be determined for a first publish', async () => {
+    upstreamExists = false;
+    branchName = '';
+
+    await expect(commitRoot('/repo', 'commit: a.md', ['/repo/a.md']))
+      .rejects.toThrow('Could not determine the current branch for /repo.');
+    expect(subcommands().some((command) => command.startsWith('push'))).toBe(false);
   });
 
   it('rejects with the git error when the publishing push fails for a branch with no upstream', async () => {

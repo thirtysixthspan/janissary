@@ -1,8 +1,6 @@
-import { execFile, execFileSync } from 'node:child_process';
-import { promisify } from 'node:util';
-import type { SyncCommandOptions } from './sync-command.js';
-
-const execFileAsync = promisify(execFile);
+import { execFileSync } from 'node:child_process';
+import { runGit, type RunGitOptions } from './run.js';
+import { GIT_READ_TIMEOUT_MS } from './timeouts.js';
 
 // The three git states a file navigator row can render as: an unresolved merge conflict, a
 // staged change (added to the index), or a plain change (unstaged modification or untracked
@@ -66,8 +64,8 @@ function parsePorcelain(stdout: string, prefix: string): Map<string, GitFileStat
 export async function changedPaths(root: string): Promise<Map<string, GitFileStatus>> {
   try {
     const [status, prefix] = await Promise.all([
-      execFileAsync('git', ['status', '--porcelain=v1', '--untracked-files=all', '-z', '--', '.'], { cwd: root }),
-      execFileAsync('git', ['rev-parse', '--show-prefix'], { cwd: root }),
+      runGit(['status', '--porcelain=v1', '--untracked-files=all', '-z', '--', '.'], root, { timeout: GIT_READ_TIMEOUT_MS }),
+      runGit(['rev-parse', '--show-prefix'], root, { timeout: GIT_READ_TIMEOUT_MS }),
     ]);
     return parsePorcelain(status.stdout, prefix.stdout.trim());
   } catch {
@@ -79,9 +77,12 @@ export async function changedPaths(root: string): Promise<Map<string, GitFileSta
 // literal string `HEAD` for a detached checkout, matching git's own convention. Resolves to
 // `undefined` — never rejects — when `root` is not inside a git repository or the command fails
 // for any reason, so a non-git directory renders with no branch text and no error.
-export async function currentBranch(root: string, execution?: SyncCommandOptions): Promise<string | undefined> {
+export async function currentBranch(root: string, execution?: RunGitOptions): Promise<string | undefined> {
   try {
-    const { stdout } = await execFileAsync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, ...execution });
+    const { stdout } = await runGit(['rev-parse', '--abbrev-ref', 'HEAD'], root, {
+      signal: execution?.signal,
+      timeout: execution?.timeout ?? GIT_READ_TIMEOUT_MS,
+    });
     const branch = stdout.trim();
     return branch || undefined;
   } catch {
@@ -95,7 +96,7 @@ export async function currentBranch(root: string, execution?: SyncCommandOptions
 // `undefined` — never throws — off a git repository or on any git failure.
 export function currentBranchSync(root: string): string | undefined {
   try {
-    const stdout = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, stdio: 'pipe' }).toString();
+    const stdout = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: root, stdio: 'pipe', timeout: GIT_READ_TIMEOUT_MS }).toString();
     const branch = stdout.trim();
     return branch || undefined;
   } catch {
@@ -107,9 +108,12 @@ export function currentBranchSync(root: string): string | undefined {
 // the remote's detected default branch, as `git clone` records it. A local read (`symbolic-ref`),
 // never a network call. Resolves to `undefined` — never rejects — when `root` is not inside a git
 // repository, has no `origin` remote, has no `origin/HEAD` set, or the command fails for any reason.
-export async function defaultBranch(root: string, execution?: SyncCommandOptions): Promise<string | undefined> {
+export async function defaultBranch(root: string, execution?: RunGitOptions): Promise<string | undefined> {
   try {
-    const { stdout } = await execFileAsync('git', ['symbolic-ref', 'refs/remotes/origin/HEAD'], { cwd: root, ...execution });
+    const { stdout } = await runGit(['symbolic-ref', 'refs/remotes/origin/HEAD'], root, {
+      signal: execution?.signal,
+      timeout: execution?.timeout ?? GIT_READ_TIMEOUT_MS,
+    });
     const ref = stdout.trim();
     const name = ref.startsWith('refs/remotes/origin/') ? ref.slice('refs/remotes/origin/'.length) : '';
     return name || undefined;
@@ -137,7 +141,7 @@ export function isPrimaryBranch(current: string | undefined, detected: string | 
 // or the command fails for any reason.
 export async function remoteUrl(root: string): Promise<string | undefined> {
   try {
-    const { stdout } = await execFileAsync('git', ['remote', 'get-url', 'origin'], { cwd: root });
+    const { stdout } = await runGit(['remote', 'get-url', 'origin'], root, { timeout: GIT_READ_TIMEOUT_MS });
     return stdout.trim() || undefined;
   } catch {
     return undefined;

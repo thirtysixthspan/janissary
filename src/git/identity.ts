@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { GIT_READ_TIMEOUT_MS } from './timeouts.js';
 
 // The name and email of the user who opened janissary, as git itself resolves them for the project
 // directory. Either half can be absent: a machine with no `user.name` and no `user.email` is an
@@ -23,7 +24,7 @@ let identity: GitIdentity = {};
 // to offer.
 function readConfig(projectDir: string, key: string): string | undefined {
   try {
-    const value = execFileSync('git', ['config', '--get', key], { cwd: projectDir, stdio: 'pipe' });
+    const value = execFileSync('git', ['config', '--get', key], { cwd: projectDir, stdio: 'pipe', timeout: GIT_READ_TIMEOUT_MS });
     return value.toString().trim() || undefined;
   } catch {
     return undefined;

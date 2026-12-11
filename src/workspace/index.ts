@@ -2,17 +2,16 @@ import { existsSync, mkdirSync, renameSync, rmSync, readdirSync, readFileSync } 
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { homedir } from 'node:os';
-import { execSync, execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { execFileSync } from 'node:child_process';
 import { atomicWritePrivateFile } from '../atomic-write.js';
 import { hasErrorCode } from '../error-text.js';
 import { isRecord } from '../value-guards.js';
 import { toHttpsUrl } from '../git/repository-url.js';
 import { startGitClone, type GitCloneOptions } from '../git/clone.js';
+import { runGit } from '../git/run.js';
+import { GIT_READ_TIMEOUT_MS } from '../git/timeouts.js';
 import { createWorkspaceScratch } from './scratch.js';
 import { workspaceDirectories } from './directories.js';
-
-const execFileAsync = promisify(execFile);
 
 let workspaceClaudeConfig = '';
 
@@ -108,8 +107,7 @@ function provisioningPath(target: string): string {
 }
 
 export function getRemoteUrl(repoPath: string): string {
-  // Intentional: user-driven workspace creation; only local-user commands reach this sink.
-  const url = execSync('git remote get-url origin', { cwd: repoPath, stdio: 'pipe' }).toString().trim();
+  const url = execFileSync('git', ['remote', 'get-url', 'origin'], { cwd: repoPath, stdio: 'pipe', timeout: GIT_READ_TIMEOUT_MS }).toString().trim();
   if (!url) throw new Error(`No "origin" remote configured for ${repoPath}`);
   return url;
 }
@@ -186,7 +184,7 @@ async function finishProvisioning(target: string, remoteUrl: string): Promise<st
   // Rewrite the clone's own origin to HTTPS: later git operations from *inside* the workspace run
   // in the Seatbelt sandbox, which denies `~/.ssh` and scrubs `SSH_AUTH_SOCK`, so SSH can't
   // authenticate there — only HTTPS + the injected `GH_TOKEN` can (see src/sandbox/index.ts).
-  await execFileAsync('git', ['remote', 'set-url', 'origin', toHttpsUrl(remoteUrl)], { cwd: target });
+  await runGit(['remote', 'set-url', 'origin', toHttpsUrl(remoteUrl)], target);
   // Local-only credential helper (never touches global git config) — `gh auth git-credential`
   // checks `GH_TOKEN` in its environment before falling back to its keychain-stored OAuth token,
   // so once the sandbox injects `GH_TOKEN` (see src/sandbox/index.ts), `git push` authenticates via it.
@@ -199,8 +197,8 @@ async function finishProvisioning(target: string, remoteUrl: string): Promise<st
   // clears the accumulated list for this repo only; the `--add` below then makes `gh` the sole
   // helper. Both scoping and ordering matter here: `--replace-all` on its own would only replace
   // the local scope's own entries, leaving the inherited ones ahead of us.
-  await execFileAsync('git', ['config', '--local', '--replace-all', 'credential.helper', ''], { cwd: target });
-  await execFileAsync('git', ['config', '--local', '--add', 'credential.helper', '!gh auth git-credential'], { cwd: target });
+  await runGit(['config', '--local', '--replace-all', 'credential.helper', ''], target);
+  await runGit(['config', '--local', '--add', 'credential.helper', '!gh auth git-credential'], target);
   trustWorkspace(target, workspaceClaudeConfig);
   return createWorkspaceScratch(target);
 }

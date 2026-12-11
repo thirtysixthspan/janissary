@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { GIT_COMMAND_TIMEOUT_MS, runGit } from './run.js';
+import { runGit } from './run.js';
+import { GIT_COMMAND_TIMEOUT_MS, GIT_READ_TIMEOUT_MS } from './timeouts.js';
 
 type Options = {
   cwd?: string;
@@ -41,6 +42,17 @@ describe('runGit', () => {
         killSignal: 'SIGTERM',
       },
     });
+  });
+
+  it('pins both timeout bounds owned by the git feature', () => {
+    expect(GIT_COMMAND_TIMEOUT_MS).toBe(600_000);
+    expect(GIT_READ_TIMEOUT_MS).toBe(60_000);
+  });
+
+  it('uses a caller-supplied environment verbatim instead of merging the inherited one', async () => {
+    await runGit(['status'], '/repo', { env: { ONLY_THIS: '1' } });
+
+    expect(calls[0]?.options.env).toEqual({ ONLY_THIS: '1' });
   });
 
   it('forwards a cancellation signal and caller-supplied deadline', async () => {

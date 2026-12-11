@@ -1,8 +1,7 @@
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { runGit } from './run.js';
+import { GIT_READ_TIMEOUT_MS } from './timeouts.js';
 
-const execFileAsync = promisify(execFile);
-export const SYNC_COMMAND_TIMEOUT_MS = 60_000;
+export const SYNC_COMMAND_TIMEOUT_MS = GIT_READ_TIMEOUT_MS;
 export const SYNC_CANCEL_REASON = 'Git sync was stopped.';
 
 export type SyncCommandOptions = { signal?: AbortSignal; timeout?: number };
@@ -16,13 +15,10 @@ export class SyncCommandRunner {
 
   async run(args: string[], cwd: string, env?: NodeJS.ProcessEnv, options: SyncCommandOptions = {}): Promise<string> {
     if (this.disposed) throw new Error(SYNC_CANCEL_REASON);
-    const signal = options.signal ?? this.controller.signal;
-    const { stdout } = await execFileAsync('git', args, {
-      cwd,
-      ...(env && { env }),
-      signal,
+    const { stdout } = await runGit(args, cwd, {
+      env,
+      signal: options.signal ?? this.controller.signal,
       timeout: options.timeout ?? SYNC_COMMAND_TIMEOUT_MS,
-      killSignal: 'SIGTERM',
     });
     return stdout;
   }

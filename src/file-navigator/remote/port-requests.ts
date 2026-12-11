@@ -1,6 +1,7 @@
 import { refusalValueFor } from '../../remote/filesystem/refusal.js';
 import { decodeFilesystemResult, type RemoteFilesystemOperationResult } from '../../remote/filesystem/operations.js';
 import { PendingRequests, type Settlement } from '../../remote/channel/pending-requests.js';
+import { GIT_COMMAND_TIMEOUT_MS, GIT_READ_TIMEOUT_MS } from '../../git/timeouts.js';
 import type {
   RemoteFilesystemArguments, RemoteFilesystemOperation, RemoteFilesystemOperationRequest,
   RemoteFilesystemOperationRequestFor,
@@ -34,8 +35,8 @@ export const TIMED_OUT_REASON = 'The remote machine did not answer in time.';
 // deadline only has to bound a lost reply, not a slow one. Operations that do real work on the far
 // side — git, search, bulk moves and pastes, history replay, whole-file transfers, text edits, web
 // searches and fetches and patches — get far longer.
-export const REQUEST_DEADLINE_MS = 60_000;
-export const LONG_REQUEST_DEADLINE_MS = 600_000;
+export const REQUEST_DEADLINE_MS = GIT_READ_TIMEOUT_MS;
+export const LONG_REQUEST_DEADLINE_MS = GIT_COMMAND_TIMEOUT_MS;
 
 const LONG_RUNNING: ReadonlySet<RemoteFilesystemOperation> = new Set([
   'git-pull', 'git-commit', 'search', 'search-text', 'move-many', 'delete-many', 'paste', 'replay', 'read-file', 'write-file', 'edit-file', 'web-search', 'web-fetch', 'apply-patch',
