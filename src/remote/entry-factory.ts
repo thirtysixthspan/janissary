@@ -19,6 +19,7 @@ import {
 import type { RemoteLaunchHandlers } from './manager.js';
 import { answerSessionState, handleAttachResult, type RemoteResume } from './resume.js';
 import { createMcpRelay } from './mcp-relay.js';
+import { createCatalogSink } from './catalog-push.js';
 import { createRemoteTranscriptSource } from './transcript-source.js';
 import { restoreReadiness, storeReady } from './memory-tabs.js';
 import { openingFrame } from './opening-frame.js';
@@ -103,7 +104,7 @@ export function createRemoteEntry({
         const session = (entry.attach.active || state.resuming) ? channel.sessionId : undefined;
         channel.send(openingFrame({
           session, restore: state.resuming, terminate: resume?.terminate, label, depth,
-          origin: provisionOrigin(managers), catalog: managers.models.snapshot(),
+          origin: provisionOrigin(managers), catalog: catalogSink.opened(),
         }));
       },
       onChildFrame: (frame) => managers.remote.childFrame(entry, frame),
@@ -113,6 +114,7 @@ export function createRemoteEntry({
           if (frame.accepted && frame.mcpPending !== undefined) mcpRelay.reconcile(frame.mcpPending);
           handleAttachResult(managers, entry, frame, label, resume, state,
             () => reportTruncatedReplay(managers, entry));
+          if (frame.accepted) catalogSink.accepted();
           break;
         }
         case 'workspace-ready': {
@@ -122,6 +124,7 @@ export function createRemoteEntry({
           else onReady?.(frame.dir, frame.notice, frame.cleaned, frame.cloned, frame.home);
           reportRemoteWorkspaceReady(managers, label, address.host, frame.dir, frame.elapsedMs);
           sessionsChanged();
+          catalogSink.accepted();
           break;
         }
         case 'clone-offer': { offer = frame; terminal(clonePromptText(frame)); break; }
@@ -171,7 +174,7 @@ export function createRemoteEntry({
         if (frame.type === 'store-ready') storeReady(managers, entry, frame);
         else if (frame.type === 'sql-artifact-chunk') channel.requests.sqlArtifactChunk(frame);
       },
-      onFinalClose: () => mcpRelay.clear(),
+      onFinalClose: () => { mcpRelay.clear(); catalogSink.close(); },
       onProcesses: sessionsChanged,
       onSessionExit: (id, owner, harness) => {
         const session = entry.channel.sessionId;
@@ -183,6 +186,7 @@ export function createRemoteEntry({
       },
     }, resume?.mcpPtyId,
   );
+  const catalogSink = createCatalogSink(managers, address.host, channel);
   deferred.channel = channel;
   if (resume) channel.sessionId = resume.session;
 

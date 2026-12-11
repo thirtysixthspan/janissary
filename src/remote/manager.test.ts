@@ -766,6 +766,36 @@ describe('RemoteManager attach from a record', () => {
     h.remote.dispose();
   });
 
+  it('sends the current catalog after an accepted attach and after workspace-ready', () => {
+    const fixture = { claude: [{ id: 'fixture-model' }] };
+
+    const h = resumeHarness();
+    h.transport()?.onData(`${encodeHandshake(RECORDED_SESSION)}\n`);
+    h.write.mockClear();
+    h.transport()?.onData(`${encodeFrame({ type: 'attach-result', accepted: true })}\n`);
+    const sentAfterAttach = h.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string; catalog?: unknown });
+    expect(sentAfterAttach).toEqual([{ type: 'models-catalog', catalog: fixture }]);
+
+    const refused = resumeHarness();
+    refused.transport()?.onData(`${encodeHandshake(RECORDED_SESSION)}\n`);
+    refused.write.mockClear();
+    refused.transport()?.onData(`${encodeFrame({ type: 'attach-result', accepted: false })}\n`);
+    const sentAfterRefusal = refused.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string });
+    expect(sentAfterRefusal.map((frame) => frame.type)).not.toContain('models-catalog');
+
+    const provision = managerHarness(false);
+    provision.write.mockClear();
+    provision.transport()?.onData(`${encodeFrame({ type: 'workspace-ready', dir: '/remote/ws' })}\n`);
+    const sentAfterReady = provision.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string; catalog?: unknown });
+    expect(sentAfterReady).toEqual([{ type: 'models-catalog', catalog: fixture }]);
+
+    expect(notify).not.toHaveBeenCalledWith(expect.anything(), 'models-refresh', expect.anything(), expect.anything());
+
+    h.remote.dispose();
+    refused.remote.dispose();
+    provision.remote.dispose();
+  });
+
   it('asks for a clone when no record is supplied, exactly as before', () => {
     const h = managerHarness(false);
     const sent = h.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string });
