@@ -1,3 +1,4 @@
+import { messageBus } from '../bus.js';
 import { waitForCallerAnswer } from '../harness/delegation/caller-question.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
@@ -10,7 +11,7 @@ import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
 import type { ToolExecutor, ToolIdentity, ToolResult } from '../mcp/tools.js';
-import { knownModel, readCatalog, type ModelCatalog } from '../models/catalog-file.js';
+import { knownModel, type ModelCatalog } from '../models/catalog-file.js';
 import { copyModelCatalog } from '../models/manager-catalog.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
@@ -24,9 +25,7 @@ export type RemoteDelegationOptions = Readonly<{
   processes: RemoteProcesses;
   runClones: RunCloneLeaseOwner;
   send: (frame: ServerFrame) => void;
-  // The far host's project directory, whose `.janissary/known-models.json` override applies here.
-  // Defaults like `ModelCatalogManager` does when no directory is supplied.
-  projectDir?: string;
+  catalog: ModelCatalog;
   // The OpenCode API runner the far-side private-session selection reaches. Tests inject a fake;
   // production uses the child's installed CLI.
   openCodeApi?: OpenCodeApiRunner;
@@ -85,14 +84,14 @@ export class RemoteDelegation implements ProcessDelegation {
   readonly readCatalog: CatalogReader = () => copyModelCatalog(this.catalog);
   readonly incarnationOf: IncarnationResolver = (id) => id;
   readonly questions: PendingQuestions;
-  private readonly catalog: ModelCatalog;
+  private catalog: ModelCatalog;
   private readonly service: RunService;
   private readonly launch: RemoteRunLaunch;
   private readonly link: RunLink;
 
   constructor(options: RemoteDelegationOptions) {
     this.questions = options.processes.questions;
-    this.catalog = copyModelCatalog(readCatalog(options.projectDir ?? process.cwd()).catalog);
+    this.catalog = copyModelCatalog(options.catalog);
     this.link = new RunLink({
       expire: () => { this.service.cancelAll(REMOTE_CALLER_DISCONNECTED_REASON); },
       pause: () => { this.service.callerWrites.pause(); },
@@ -112,6 +111,11 @@ export class RemoteDelegation implements ProcessDelegation {
     this.callerQuestion = (_name, args, signal, identity) =>
       askCaller(this.service, options.processes, options.send, remoteCaller(identity), args as QuestionArgs, signal);
     this.readRun = (runId, identity) => runResourceResult(this.service, remoteCaller(identity), runId);
+  }
+
+  updateCatalog(next: ModelCatalog): void {
+    this.catalog = copyModelCatalog(next);
+    messageBus.emit('models', { type: 'changed' });
   }
 
   processFinished(id: string): void { this.launch.processFinished(id); }

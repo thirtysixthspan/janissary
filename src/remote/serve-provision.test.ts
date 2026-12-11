@@ -114,6 +114,24 @@ describe('provisionRemoteWorkspace', () => {
     expect(workspaces.create.mock.calls[0]).toHaveLength(2);
   });
 
+  it('builds the run host over the provision frame\'s catalog', async () => {
+    mkdirSync(path.join(root, '.janissary'), { recursive: true });
+    writeFileSync(
+      path.join(root, '.janissary', 'known-models.json'),
+      JSON.stringify({ claude: [{ id: 'far-only' }] }),
+    );
+    const catalog = { claude: [{ id: 'provisioned-model' }] };
+    const { context, provisioned } = harness();
+
+    await provisionRemoteWorkspace(context, 'alpha', {}, {}, undefined, undefined, catalog);
+
+    expect(provisioned.mock.calls[0]![0].delegation.readCatalog()).toEqual(catalog);
+
+    const empty = harness();
+    await provisionRemoteWorkspace(empty.context, 'alpha', {}, {});
+    expect(empty.provisioned.mock.calls[0]![0].delegation.readCatalog()).toEqual({});
+  });
+
   it('starts nothing when the server is no longer idle', async () => {
     const { context, frames, workspaces, provisioned } = harness({ idle: () => false });
 

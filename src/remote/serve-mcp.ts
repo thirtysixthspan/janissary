@@ -2,10 +2,12 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
 import { settleInBackground } from '../background.js';
+import type { Subscription } from '../bus.js';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
 import { REMOTE_RECONNECT_WINDOW_MS } from '../harness/delegation/run-link.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
 import type { ScopedBearer } from '../mcp/guard.js';
+import { forwardCatalogChanges } from '../mcp/catalog-updates.js';
 import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
 import type { McpLaunch } from '../mcp/manager.js';
@@ -51,6 +53,7 @@ export class FarSideMcp {
   private readonly port: number;
   private readonly server: Server;
   private readonly handler: McpHttpHandler;
+  private catalogSubscription?: Subscription;
   private readonly pending = new Map<string, Pending>();
   private grace?: ReturnType<typeof setTimeout>;
   private disconnectedAt?: number;
@@ -73,6 +76,9 @@ export class FarSideMcp {
       delegation?.readCatalog,
       relayedRolesSource(this.relay),
     );
+    if (delegation !== undefined) {
+      this.catalogSubscription = forwardCatalogChanges(this.handler.notify, delegation.readCatalog);
+    }
     this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
       let bound = false;
@@ -145,6 +151,8 @@ export class FarSideMcp {
   }
 
   dispose(): void {
+    this.catalogSubscription?.unsubscribe();
+    this.catalogSubscription = undefined;
     this.revokeAll();
     this.releaseReservation();
     if (this.server.listening) this.server.close();

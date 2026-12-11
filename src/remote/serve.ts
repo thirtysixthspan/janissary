@@ -144,7 +144,7 @@ export class RemoteServer {
       this.provisioned.files.request(frame);
       return;
     }
-    case 'models-catalog': { return; }
+    case 'models-catalog': { this.provisioned?.delegation.updateCatalog(frame.catalog); return; }
     default: { this.refuse(`Unexpected remote frame "${frame.type}".`); }
     }
   }
@@ -191,7 +191,7 @@ export class RemoteServer {
         this.provisioned = workspace;
         workspace.processes.linkChanged(this.disconnectedAt);
       },
-    }, frame.label, frame.tokens ?? {}, frame.identity ?? {}, cloned, frame.depth);
+    }, frame.label, frame.tokens ?? {}, frame.identity ?? {}, cloned, frame.depth, frame.catalog);
   }
 
   // Run the root-dependent setup, then start the detached peer and route every frame through it —

@@ -10,6 +10,7 @@ import { workspaceLabelError } from '../workspace/label.js';
 import { hasLeftoverWorkspace, isWorkspaceRunning, removeLeftoverWorkspace } from '../launch-name/leftover.js';
 import { invalidNameRefusal } from '../launch-name/messages.js';
 import { errorText } from '../error-text.js';
+import type { ModelCatalog } from '../models/catalog-file.js';
 import type { ServerFrame } from './protocol-frames.js';
 import { RemoteProcesses } from './serve-processes.js';
 import { RemoteAcp } from './serve-acp.js';
@@ -29,6 +30,7 @@ export type ProvisionedWorkspace = {
   files: RemoteFileNavigators;
   acp: RemoteAcp;
   runClones: RemoteRunClones;
+  delegation: RemoteDelegation;
 };
 
 export type ProvisionContext = {
@@ -55,7 +57,7 @@ export type ProvisionContext = {
  */
 export async function provisionRemoteWorkspace(
   context: ProvisionContext, label: string, forwarded: ProjectTokens, identity: GitIdentity,
-  cloned?: { url: string; path: string }, depth?: number,
+  cloned?: { url: string; path: string }, depth?: number, catalog: ModelCatalog = {},
 ): Promise<void> {
   const { emit, workspaces } = context;
   if (!context.idle()) return;
@@ -101,15 +103,15 @@ export async function provisionRemoteWorkspace(
   // service is published for a failed or stopped main provisioning.
   const runClones = new RemoteRunClones(workspaces, tokens, label);
   const processes = new RemoteProcesses(emit, result.dir, label, tokens);
-  processes.attachDelegation(new RemoteDelegation({
-    processes, runClones, send: emit, projectDir: workspaces.projectDir,
-  }));
+  const delegation = new RemoteDelegation({ processes, runClones, send: emit, catalog });
+  processes.attachDelegation(delegation);
   context.provisioned({
     dir: result.dir,
     processes,
     files: new RemoteFileNavigators(emit, result.dir, new LocalFileSystemPort(), tokens),
     acp: new RemoteAcp(emit, result.dir, tokens, (selector) => runClones.lookup(selector)),
     runClones,
+    delegation,
   });
   emit({
     type: 'workspace-ready',

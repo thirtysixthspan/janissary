@@ -14,7 +14,7 @@ import type * as HandlerModule from '../mcp/handler.js';
 import { validateQuestionArgs } from '../mcp/question-tool.js';
 import type { RolesSource } from '../mcp/roles-resource.js';
 import type { ToolExecutor } from '../mcp/tools.js';
-import { encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
+import { BUNDLED_MODEL_CATALOG, encodeModelCatalog, type ModelCatalog } from '../models/catalog-file.js';
 import { rpc } from '../mcp/http.test.fixture.js';
 import { WEB_CANCELLED } from '../mcp/web-executor.js';
 import type { ProjectTokens } from '../project/tokens.js';
@@ -42,6 +42,7 @@ const mcpMock = vi.hoisted(() => ({
   roles: undefined as RolesSource | undefined,
   fetch: undefined as ((request: Request, options?: { authInfo?: { sourceId?: string } }) => Promise<Response>) | undefined,
   close: vi.fn(async () => {}),
+  notify: { resourceUpdated: vi.fn(), resourcesChanged: vi.fn() },
 }));
 const httpMock = vi.hoisted(() => ({
   server: {
@@ -80,7 +81,7 @@ vi.mock('../mcp/handler.js', () => ({
     mcpMock.readRun = readRun;
     mcpMock.readCatalog = readCatalog;
     mcpMock.roles = roles;
-    return { fetch: mcpMock.fetch, close: mcpMock.close };
+    return { fetch: mcpMock.fetch, close: mcpMock.close, notify: mcpMock.notify };
   },
 }));
 vi.mock('../pty.js');
@@ -186,6 +187,8 @@ beforeEach(() => {
   mcpMock.readCatalog = undefined;
   mcpMock.roles = undefined;
   mcpMock.fetch = vi.fn(async () => new Response('ok', { status: 200 }));
+  mcpMock.notify.resourceUpdated.mockClear();
+  mcpMock.notify.resourcesChanged.mockClear();
   httpMock.createServer.mockClear();
   httpMock.server.listen.mockClear();
   httpMock.server.close.mockClear();
@@ -1298,10 +1301,6 @@ describe('delegation on the far host', () => {
     const tracked = new Set<string>();
     const root = mkdtempSync(path.join(tmpdir(), 'serve-mcp-delegation-'));
     roots.push(root);
-    if (catalog !== undefined) {
-      mkdirSync(path.join(root, '.janissary'), { recursive: true });
-      writeFileSync(path.join(root, '.janissary', 'known-models.json'), JSON.stringify(catalog));
-    }
     const clones = {
       tracked,
       create: vi.fn(async (label: string) => {
@@ -1315,7 +1314,7 @@ describe('delegation on the far host', () => {
     let next = 0;
     const processes = new RemoteProcesses(send, '/remote/workspace', 'build');
     const delegation = new RemoteDelegation({
-      processes, runClones: clones, send, projectDir: root,
+      processes, runClones: clones, send, catalog: catalog ?? BUNDLED_MODEL_CATALOG,
       newRunId: () => runId ?? `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
       ...(openCodeApi !== undefined && { openCodeApi }),
@@ -1406,15 +1405,20 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
-  it('checks a delegated model against this host\'s catalog', async () => {
+  it('checks a delegated model against the provisioned local catalog', async () => {
     const f = fixture({ claude: [{ id: 'known-model' }, { id: 'disabled-model', disabled: true }] });
+    mkdirSync(path.join(f.root, '.janissary'), { recursive: true });
+    writeFileSync(
+      path.join(f.root, '.janissary', 'known-models.json'),
+      encodeModelCatalog({ claude: [{ id: 'far-only' }] }),
+    );
     await spawnCaller(f.processes);
     const execute = farSideExecutor();
     const launch = (model: string) => execute(
       'harness', { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } }, signal(), CALLER,
     );
 
-    for (const model of ['unknown-model', 'disabled-model']) {
+    for (const model of ['unknown-model', 'disabled-model', 'far-only']) {
       const refused = await launch(model);
       expect(refused.isError).toBe(true);
       expect(refused.text).toBe('Invalid harness request. Unknown model for harness "claude".');
@@ -1433,7 +1437,7 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
-  it("serves this host's catalog and admits exactly its enabled ids", async () => {
+  it('serves the provisioned catalog and follows updateCatalog', async () => {
     const catalog: ModelCatalog = {
       claude: [
         { id: 'mixed', disabled: true },
@@ -1461,6 +1465,7 @@ describe('delegation on the far host', () => {
       }
 
       const changed = { claude: [{ id: 'new-id' }] };
+      mkdirSync(path.join(f.root, '.janissary'), { recursive: true });
       writeFileSync(path.join(f.root, '.janissary', 'known-models.json'), encodeModelCatalog(changed));
       for (const [uri, expected] of [
         [fixed, catalog],
@@ -1483,10 +1488,58 @@ describe('delegation on the far host', () => {
       expect(admitted.isError).toBe(false);
       await vi.advanceTimersByTimeAsync(0);
       expect(f.clones.create).toHaveBeenCalledWith('run-1');
+
+      const updated: ModelCatalog = { claude: [{ id: 'updated-id' }] };
+      f.delegation.updateCatalog(updated);
+      for (const [uri, expected] of [
+        [fixed, updated],
+        [perHarness, { claude: updated.claude }],
+      ] as const) {
+        expect(await rpc(handler, 'resources/read', { uri })).toEqual({ contents: [{
+          uri, mimeType: 'application/json', text: encodeModelCatalog(expected),
+        }] });
+      }
+      for (const model of ['mixed', 'new-id']) {
+        expect(await launch(model)).toEqual({
+          text: 'Invalid harness request. Unknown model for harness "claude".', isError: true,
+        });
+      }
+      const admittedUpdated = await launch('updated-id');
+      expect(admittedUpdated.isError).toBe(false);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(f.clones.create).toHaveBeenCalledWith('run-2');
     } finally {
       await handler.close();
       f.processes.killAll();
     }
+  });
+
+  it('publishes far catalog changes and nothing for an equal copy', async () => {
+    const f = fixture({ claude: [{ id: 'one' }] });
+    await spawnCaller(f.processes);
+
+    f.delegation.updateCatalog({ claude: [{ id: 'one' }] });
+    expect(mcpMock.notify.resourceUpdated).not.toHaveBeenCalled();
+    expect(mcpMock.notify.resourcesChanged).not.toHaveBeenCalled();
+
+    f.delegation.updateCatalog({ claude: [{ id: 'two' }] });
+    expect(mcpMock.notify.resourceUpdated).toHaveBeenCalledWith('models://catalog');
+    expect(mcpMock.notify.resourceUpdated).toHaveBeenCalledWith('models://catalog/claude');
+    expect(mcpMock.notify.resourcesChanged).not.toHaveBeenCalled();
+    mcpMock.notify.resourceUpdated.mockClear();
+    mcpMock.notify.resourcesChanged.mockClear();
+
+    f.delegation.updateCatalog({ claude: [{ id: 'two' }], codex: [{ id: 'x' }] });
+    expect(mcpMock.notify.resourceUpdated).toHaveBeenCalledWith('models://catalog');
+    expect(mcpMock.notify.resourceUpdated).toHaveBeenCalledWith('models://catalog/codex');
+    expect(mcpMock.notify.resourcesChanged).toHaveBeenCalledTimes(1);
+    mcpMock.notify.resourceUpdated.mockClear();
+    mcpMock.notify.resourcesChanged.mockClear();
+
+    f.processes.killAll();
+    f.delegation.updateCatalog({ claude: [{ id: 'three' }] });
+    expect(mcpMock.notify.resourceUpdated).not.toHaveBeenCalled();
+    expect(mcpMock.notify.resourcesChanged).not.toHaveBeenCalled();
   });
 
   it('lets a delegated child launch its own child through the same service', async () => {

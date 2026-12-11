@@ -10,6 +10,7 @@ import { buildHarnessCommand } from '../harness/index.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';
 import { messageBus } from '../bus.js';
+import { BUNDLED_MODEL_CATALOG } from '../models/catalog-file.js';
 import { RemoteProcesses } from './serve-processes.js';
 import { remotePty } from './serve-delegation-terminal.js';
 import { RemoteDelegation } from './serve-delegation.js';
@@ -925,7 +926,7 @@ describe('RemoteProcesses run-host leases', () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'main');
     let next = 0;
     const delegation = new RemoteDelegation({
-      processes, runClones: clones, send: vi.fn(),
+      processes, runClones: clones, send: vi.fn(), catalog: BUNDLED_MODEL_CATALOG,
       newRunId: () => `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
       ...(openCodeApi !== undefined && { openCodeApi }),
