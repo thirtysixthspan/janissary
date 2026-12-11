@@ -4,15 +4,6 @@
 
 
 
-* Cover the tab-strip drag's slot math and stale-strip guard with unit tests before the next change touches it.
-
-Existing Debt: `web/src/useTabReorder.ts` holds the drag gesture's geometry and guards (`measuredTabs`, `allowedRange`, `nearestSlot`, `previewOrder`, `dragMatchesStrip`) in one untested hook, while the sibling file-navigator drag has `web/src/file-navigator/useFileNavigatorDrag.test.ts` and nothing else verifies the rectangles the strip's preview reads. Severity: 3/10
-
-Existing Risk: 4/10 - A change to the slot math or to the guard is verified only by dragging a tab by hand, and the guard exists because indexing frozen rectangles with a slot from a changed live list reads past their end and blanks the window with a render throw.
-
-Proposal Risk: 1/10 - The helpers move out unchanged and are pinned directly; the hook keeps its behavior and its existing integration coverage.
-
-Proposal: Extract the pure helpers and their `Point`/`Rect`/`Drag` types from `web/src/useTabReorder.ts` into `web/src/tab-reorder.ts`, exporting `measuredTabs`, `allowedRange`, `nearestSlot`, `previewOrder`, and `dragMatchesStrip`, and have the hook import them. Add `web/src/tab-reorder.test.ts` covering: `nearestSlot` picks the closest center inside the allowed range and never leaves it, `allowedRange` spans the whole strip for a docked or group-0 tab and only the tab's group run otherwise, `previewOrder` is a permutation that moves one entry from `from` to `to`, and `dragMatchesStrip` rejects a shorter or longer list and a list whose entry at `from` carries another label. Keep `web/src/TabStrip.test.tsx` green and leave the hook's behavior unchanged.
 
 
 ## development
