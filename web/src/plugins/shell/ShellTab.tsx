@@ -5,6 +5,7 @@ import type { TabPluginClientCapabilities } from '../api';
 import type { ShellPayload } from '@shared/plugins/shell/shared';
 import { useShellTabTerminal } from './useShellTabTerminal';
 import { handleQueueKey, handleShellControlKey, handleTerminalCopyKey } from './command-bar-keys';
+import { handleShellBarKeyDown } from './shell-bar-keys';
 import { ShellHistoryPopup } from './ShellHistoryPopup';
 import { ShellCompletionPicker } from './ShellCompletionPicker';
 import { useShellCompletion } from './useShellCompletion';
@@ -113,38 +114,26 @@ export function ShellTab({ payload, capabilities }: Properties) {
   });
 
   const onBarKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (appBar.blockingOverlayOpen) return;
-    if (event.key === 'Tab' && event.shiftKey) {
-      event.preventDefault();
-      event.stopPropagation();
-      focusTerminal();
-      return;
-    }
-    if (handleQueueKey(event, queueOpen, draft, appBar.onDeleteQueued)) return;
-    if (appBar.overlayOwnsCommandBar) return;
-    // The history popup is modal over the bar while it is open, exactly as the tab's own history
-    // picker is: its window listener owns Up, Down, Return and Escape. Handling them here as well would
-    // mean one ArrowUp both moved its selection and rewrote the bar, since the bar's recall walks the
-    // very lines the popup lists.
-    if (historyOpen) return;
-    if (completion.onPickerKey(event)) return;
-    if (event.key === 'Escape' && !event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey && draft) {
-      event.preventDefault();
-      event.stopPropagation();
-      setDraft('');
-      setMatches([]);
-      return;
-    }
-    if (handleTerminalCopyKey(event.nativeEvent, inputReference.current, terminalSelection, capabilities.copyText)) return;
-    // The shell's own control keys, before the baseline keymap: that one returns early on any held
-    // modifier, so without this they would reach the window handler and be lost.
-    if (handleShellControlKey(event, inputReference.current, capabilities.copyText, write)) return;
-    if (event.key === 'Tab') {
-      event.preventDefault();
-      completion.request(draft, inputReference.current?.selectionStart ?? draft.length);
-      return;
-    }
-    bar.onKeyDown(event);
+    handleShellBarKeyDown({
+      blockingOverlayOpen: appBar.blockingOverlayOpen,
+      overlayOwnsCommandBar: appBar.overlayOwnsCommandBar,
+      onDeleteQueued: appBar.onDeleteQueued,
+      queueOpen,
+      draft,
+      historyOpen,
+      handleQueueKey,
+      handleTerminalCopyKey,
+      handleShellControlKey,
+      completion,
+      barOnKeyDown: bar.onKeyDown,
+      focusTerminal,
+      setDraft,
+      setMatches,
+      inputReference,
+      terminalSelection,
+      write,
+      copyText: capabilities.copyText,
+    }, event);
   }, [
     appBar.blockingOverlayOpen, appBar.onDeleteQueued, appBar.overlayOwnsCommandBar,
     bar, capabilities, completion, draft, focusTerminal, historyOpen, queueOpen, setMatches, terminalSelection, write,
