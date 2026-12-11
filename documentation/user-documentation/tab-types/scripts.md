@@ -66,7 +66,7 @@ When focus is on the list or a row, these keys work:
 | `Enter` | Open the selected row |
 | `Delete` / `Backspace` | Open the delete dialog for the selected row |
 
-With no row selected, `↓` selects the second row and `↑` selects the first, and `Enter` and `Delete` do nothing. The list scrolls to keep the selected row in view. Keys pressed on the **+** button or the **Split** control belong to that control, so `Enter` on **+** creates a script.
+With no row selected, `↓`, `↑`, and `Home` select the first row and `End` selects the last, and `Enter` and `Delete` do nothing. The list scrolls to keep the selected row in view. Keys pressed on the **+** button or the **Split** control belong to that control, so `Enter` on **+** creates a script.
 
 ## When something goes wrong
 

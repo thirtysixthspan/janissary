@@ -182,7 +182,7 @@ describe('ScriptsTab keyboard movement', () => {
     const list = container.querySelector('.scripts-tab')!;
 
     fireEvent.keyDown(list, { key: 'ArrowDown' });
-    expect(selectedName(container)).toBe('b');
+    expect(selectedName(container)).toBe('a');
     fireEvent.keyDown(list, { key: 'ArrowDown' });
     fireEvent.keyDown(list, { key: 'ArrowDown' });
     expect(selectedName(container)).toBe('c');
@@ -193,12 +193,12 @@ describe('ScriptsTab keyboard movement', () => {
     expect(selectedName(container)).toBe('a');
   });
 
-  it('selects the second row on the first ArrowDown when nothing is selected', () => {
+  it('selects the first row on the first ArrowDown when nothing is selected', () => {
     const { container } = renderTab([row('a'), row('b'), row('c')]);
 
     fireEvent.keyDown(container.querySelector('.scripts-tab')!, { key: 'ArrowDown' });
 
-    expect(selectedName(container)).toBe('b');
+    expect(selectedName(container)).toBe('a');
   });
 
   it('jumps to the first and last rows with Home and End', () => {

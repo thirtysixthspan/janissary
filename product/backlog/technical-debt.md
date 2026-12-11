@@ -4,17 +4,6 @@
 
 
 
-* Route the remaining plugin record lists through the published list-selection rule and hook instead of hand-rolled copies.
-
-Existing Debt: `nextListSelection` and `useListSelection` are published from `web/src/shared/list-selection.ts` and used by the launcher, hosts, sessions, conversations, and diff tabs, but `web/src/plugins/sql/sql-keys.ts` reimplements the rule as `nextRowSelection` with a comment claiming a plugin cannot import it, `web/src/plugins/schedules/SchedulesTab.tsx` hand-rolls the scroll-into-view and clamp effects the hook already owns, and `web/src/plugins/scripts/ScriptsTab.tsx` hand-rolls name-keyed selection. Severity: 3/10
-
-Existing Risk: 3/10 - The copies have already diverged: with nothing selected, ArrowDown steps to the second row through the shared rule but stays on the first in the SQL grid, so the same key starts a selection differently depending on the focused tab, and a later fix to the shared rule reaches five lists and not these three.
-
-Proposal Risk: 1/10 - The shared rule and hook are already tested, and each list keeps only its own row-identity mapping.
-
-Proposal: In `web/src/plugins/sql/sql-keys.ts`, delete `nextRowSelection` and have `web/src/plugins/sql/selection.tsx` import `nextListSelection` from `../api` (it already imports `tryCopyText` from there); keep `GRID_NAVIGATION_KEYS` local because it is the set the grid answers. Decide the null-start behavior once in `web/src/shared/list-selection.ts` (the SQL copy's "start on the first row" is the intended one), update `web/src/plugins/schedules/schedules-keys.test.ts` and any other pinned expectation, and replace `SchedulesTab`'s `useState`, scroll effect, and clamp effect with `useListSelection(entries.length)`. For `ScriptsTab`, keep name identity but express it as a projection over `useListSelection` (its `rowIndexOf` already maps name to index) rather than a second clamp rule. `web/src/plugins/sql/Selection.test.tsx`, `web/src/plugins/schedules/SchedulesTab.test.tsx`, and `web/src/plugins/scripts/ScriptsTab.test.tsx` stay green, and a case pins ArrowDown from no selection in both the shared rule and the grid.
-
-
 * Cover the tab-strip drag's slot math and stale-strip guard with unit tests before the next change touches it.
 
 Existing Debt: `web/src/useTabReorder.ts` holds the drag gesture's geometry and guards (`measuredTabs`, `allowedRange`, `nearestSlot`, `previewOrder`, `dragMatchesStrip`) in one untested hook, while the sibling file-navigator drag has `web/src/file-navigator/useFileNavigatorDrag.test.ts` and nothing else verifies the rectangles the strip's preview reads. Severity: 3/10
