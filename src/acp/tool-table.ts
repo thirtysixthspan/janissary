@@ -40,6 +40,21 @@ export type AcpTool = {
   runsOn: 'caller' | 'workspace';
 };
 
+const WORKSPACE_FILE_PREDICATES: ReadonlyArray<(line: string) => boolean> = [
+  isFileReadCommandLine,
+  isFileGlobCommandLine,
+  isFileGrepCommandLine,
+  isFileMutationCommandLine,
+  isFileListCommandLine,
+  isFileStatCommandLine,
+  isFileExistsCommandLine,
+  isFileHeadTailCommandLine,
+];
+
+function workspaceFileCommand(line: string): boolean {
+  return WORKSPACE_FILE_PREDICATES.some((matches) => matches(line));
+}
+
 // Resolution strategy for running: **first match over an ordered array**, the same rule
 // `src/commands/index.ts` uses. The gate stops at the first entry whose `match` claims the command,
 // so order is the tie-break and the database entry stays last — its `match` accepts anything, making
@@ -72,10 +87,7 @@ export function createAcpToolTable(grants: readonly string[]): AcpTool[] {
       tool: {
         primer: filePrimer(allowed),
         match: (command) => nativeCommandTool(command) === 'file',
-        isCommandLine: (line) => isFileReadCommandLine(line) || isFileGlobCommandLine(line)
-          || isFileGrepCommandLine(line) || isFileMutationCommandLine(line)
-          || isFileListCommandLine(line) || isFileStatCommandLine(line)
-          || isFileExistsCommandLine(line) || isFileHeadTailCommandLine(line),
+        isCommandLine: workspaceFileCommand,
         runsOn: 'workspace',
       },
     },
@@ -190,16 +202,11 @@ function gateAgentCommand(
   snapshot: Extract<AcpRunSnapshot, { kind: 'agent' }>, command: string,
 ): AcpGateDecision {
   const input = command.trim().replace(/^\//, '');
-  if (isFileMutationCommandLine(input) || isFileGlobCommandLine(input)
-    || isFileGrepCommandLine(input) || isFileListCommandLine(input)
-    || isFileStatCommandLine(input) || isFileExistsCommandLine(input)
-    || isFileHeadTailCommandLine(input)
-    || isWebCommandLine(input)) {
-    return { refusal: `Agent: command not permitted: ${command}.` };
+  if (!workspaceFileCommand(input) && !isWebCommandLine(input)) return { runsOn: 'caller' };
+  if (isFileReadCommandLine(input) && snapshot.grants.includes('file')) {
+    return { runsOn: 'workspace' };
   }
-  if (!isFileReadCommandLine(input)) return { runsOn: 'caller' };
-  if (!snapshot.grants.includes('file')) return { refusal: `Agent: command not permitted: ${command}.` };
-  return { runsOn: 'workspace' };
+  return { refusal: `Agent: command not permitted: ${command}.` };
 }
 
 // The reply's command blocks, provided a granted tool owns every one of them.

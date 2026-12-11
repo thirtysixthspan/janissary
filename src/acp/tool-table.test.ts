@@ -301,12 +301,27 @@ describe('gateCommand', () => {
     });
   });
 
-  it.each(['file readme x', 'db sqlite list', 'question ask "x"', 'webby x', 'websearch x'])(
+  it.each(['echo notes', 'file readme x', 'db sqlite list', 'question ask "x"', 'webby x', 'websearch x'])(
     'runs the agent command %s on the caller side',
     (command) => {
       expect(gateCommand(agent(), [], command)).toStrictEqual({ runsOn: 'caller' });
     },
   );
+
+  const blockedFileForms = [
+    ...NATIVE_ACP_COMMANDS.filter((command) => command.startsWith('file ') && command !== 'file read'),
+    'file ls',
+  ];
+
+  it.each(blockedFileForms)('recognizes %s as a file reply and refuses it in an agent run', (command) => {
+    const [fileTool] = createAcpToolTable(['file read']);
+    expect(fileTool.isCommandLine(command)).toBe(true);
+    for (const snapshot of [agent(), agent({ grants: ['file'] })]) {
+      expect(gateCommand(snapshot, [fileTool], command)).toStrictEqual({
+        refusal: `Agent: command not permitted: ${command}.`,
+      });
+    }
+  });
 
   it.each([
     ['granted', ['file']],
