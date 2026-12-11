@@ -189,28 +189,36 @@ Step 1, `src/commands/roles.test.ts`: no new cases. `roles list` prints `readRol
 
 Step 1, `src/mcp/catalog-resource.test.ts`: the existing `round-trips empty and dot harness keys alongside tilde keys` and `lists the catalog and one entry per harness key` keep passing over the shared codec (Preserved behavior 3).
 
-Step 2, `src/mcp/roles-resource.test.ts` (new), driving `createHandler` with a fake roles reader through `rpc` from `src/mcp/http.test.fixture.ts`:
-- `lists roles://catalog and one entry per role with its description`: requirements 1, 3, 9, 11, and 12.
-- `omits an empty role description so the template description shows`: requirement 10.
-- `serves the roles list text for roles://catalog`: requirement 2.
-- `serves one role in the roles list wrapper`: requirement 4.
-- `matches a role segment trimmed and case-insensitively and reports the stored name`: `PLANNING`, `%20planning`, `code%20review`, and `__proto__` as a stored name. Requirement 5.
-- `refuses an unknown or malformed role with the resource-not-found error`: `reviewer`, `%ZZ`, and a built-in name absent from the listing each get `-32602` with `data.uri`. Requirement 6.
-- `serves an empty roles list with no per-role entries`: requirement 7.
-- `calls the reader for every read and list`: requirement 8.
-- `fails a read with the reader's message and lists the last known roles when the reader rejects`: the read gets `-32603` `Janissary is not connected.`, and `resources/list` still lists `roles://catalog` with the per-role entries parsed from `lastKnown()`, while a per-role read of a role in that kept text still fails. Requirements 17 and 17a.
-- `lists no per-role entries when the reader rejects and nothing is known`: a source whose `lastKnown` returns `undefined`, and the local source with no `lastKnown`, list `roles://catalog` and no per-role entries. Requirement 17a.
-- `registers no roles resource and no new tool without a reader`: requirement 14.
+Step 2, `src/mcp/roles-resource.test.ts` (new), pure listing-core cases calling the helpers directly:
+- `parses a listing keeping role objects and order` and `throws Roles listing is malformed for text outside the listing shape`: the shape guard of Design decisions, covering non-JSON, a non-object, a missing or non-array `roles`, and a role with a missing or non-string `name` or `description`. Requirements 4 and 5's parse foundation.
+- `builds list entries with encoded URIs, stored names and descriptions, omitting an empty description`: `code review` lists as `roles://catalog/code%20review`, and an empty stored description carries no `description` of its own. Requirements 3, 9, and 10.
+- `finds a role by trimmed, case-insensitive, decoded segment`: `PLANNING`, `%20planning`, `code%20review`, and `__proto__` as a stored name. Requirement 5.
+- `returns undefined for an unknown, absent built-in or undecodable role`: `reviewer`, a built-in name absent from the listing, and `%ZZ`. Requirements 5 and 6.
+
+Step 2, `src/mcp/roles-resource.test.ts`, handler-level cases driving `createHandler` with a fake roles source through `rpc` from `src/mcp/http.test.fixture.ts`:
+- `lists the static roles resource with the Roles title and no-notification description`: requirement 11, and the static half of requirement 1.
+- `serves the source text for roles://catalog and calls the reader on every read`: requirement 2, and requirement 8's no-caching half, with the reader observing an `AbortSignal` on every call.
+- `fails the static read with the reader's message`: a rejecting source answers `-32603` with its message and the static read never consults `lastKnown`. Requirement 17's error shape.
+- `registers no roles resource and no new tool without a source`: requirement 14.
+- `lists one entry per role and advertises the Role template`: requirements 1, 3, 9, 10, and 12.
+- `serves one role in the roles list wrapper`: requirement 4, for `planning`, `PLANNING`, `%20planning`, and `code%20review`.
+- `refuses an unknown or malformed role with the resource-not-found error`: `reviewer`, `%ZZ`, and a built-in name absent from the listing each get `-32602` with `data.uri` and no contents. Requirement 6.
+- `fails reads but lists the last known roles when the reader rejects`: every read gets `-32603` `Janissary is not connected.` while a per-role read still fails, and `resources/list` still lists `roles://catalog` with the per-role entries parsed from `lastKnown()`. Requirements 17 and 17a.
+- `lists no per-role entries when the reader rejects and nothing is known`: a source with no `lastKnown`, one whose `lastKnown` returns `undefined`, and one whose kept text is malformed each list only `roles://catalog`. Requirement 17a.
+- `serves a fresh roles listing after the project roles file changes, and an empty listing for an empty file` is in `src/mcp/manager-http.test.ts` below, covering requirement 7's live half and requirement 8.
 
 Step 2, `src/mcp/manager-http.test.ts`:
 - `applies the existing bearer and origin rules to the roles resources`: `401`, `403`, and `200` for the shared token and a scoped bearer, and the `200` text equals `readRolesListing(managers)` computed in the test, which reads without writing. Requirement 13 and Preserved behavior 5. The content cases stay in `src/commands/roles.test.ts`, because this file has no `homedir()` mock.
+- `serves a fresh roles listing after the project roles file changes, and an empty listing for an empty file`: a project roles file written under the fixture root shows on the next read against the same listener, an empty `{}` file reads as `{"roles":[]}` with no per-role entries, and a changed description shows without a restart. Requirements 7 and 8.
 
 Step 3, `src/remote/mcp-relay.test.ts`, with `vi.mock('../commands/roles.js')` returning a fixed `readRolesListing` text:
 - `answers a relayed roles call with the local roles list text and registers no question`: requirement 15.
 - `replays a settled roles answer for a re-sent call`: requirement 17 and Preserved behavior 11.
+- `settles a thrown roles listing read as an error and replays it without reading again`: a throwing `readRolesListing` is answered with exactly one error `mcp-result` carrying the thrown message, the mock was called once with the fixture managers, no question is registered, and a re-sent call id replays the settled error with no second listing read. Requirement 15's failure conversion.
 
 Step 3, `src/mcp/roles-resource.test.ts`:
-- `keeps the last successful relayed listing and keeps it through a failure`: with a fake `ToolExecutor`, `lastKnown()` is `undefined` before any success, the first successful `read`'s text after it, and still that text after a rejected `read`. Requirement 17a.
+- `keeps the last successful relayed listing and keeps it through a failure`: with a fake `ToolExecutor`, `lastKnown()` is `undefined` before any success, the first successful `read`'s text after it, and still that text after an error-result `read`. Requirement 17a.
+- `keeps the last successful listing when the relay rejects`: after one successful read, a rejecting relay rejects the next read with its error and `lastKnown()` still returns the successful text. Requirement 17a's rejection half.
 
 Step 3, `src/remote/serve-mcp.test.ts`, calling the captured `mcpMock.roles.read`:
 - `relays a far-side roles read and serves the local answer`: the read sends `mcp-call` with tool `roles`, args `{}`, and no `sourceId`, and a matching `mcp-result` resolves the text. Requirements 15 and 16.
@@ -246,13 +254,16 @@ Step 5, `src/remote/catalog-push.test.ts` (new):
 
 Step 5, `src/remote/manager.test.ts`:
 - `sends the current catalog after an accepted attach and after workspace-ready`: the frame after an accepted `attach-result`, and the frame after `workspace-ready`, is `models-catalog` with the fixture's snapshot, a refused `attach-result` sends none, and no `models-refresh` notice is recorded. Requirements 19a and 22.
+- `sends the models snapshot on provision`: driving the remote-root handshake sends one `provision` frame whose `catalog` equals the root harness's fixed snapshot `{ claude: [{ id: 'fixture-model' }] }`, pinning the entry-factory wiring between the managers snapshot and the frame actually sent. Requirement 19.
 
 Step 5, `src/models/manager.test.ts`: `attributes a refresh notice to the open models tab label` keeps passing with `report` public (Preserved behavior 9).
 
 Step 6, `src/mcp/handler-schema.test.ts`:
 - `names the roles resources after the catalog sentence`: requirement 24's sentence appears once, directly after the catalog sentence, and `introduces the web tool as the last startup sentence` keeps passing (Preserved behavior 6).
 
-Step 6, `src/commands/mcp.test.ts`: `prints the running block with tools and resources` expects requirement 25's line. Requirement 25.
+Step 6, `src/commands/mcp.test.ts`: `prints the running block with tools and resources` expects requirement 25's line, and `advertises the catalog, run and roles resource URIs` expects the same appended roles URIs from the imported constants. Requirement 25.
+
+Test-only conditional skips, with no production or assertion change: in `src/remote/serve.test.ts` the cases that start a real `DetachedPeer` (the `detached peer rendezvous` suite, the `relaying into a session rooted at <home>/<repo-name>` suite, and the link-state delegation case) and in `src/remote/serve-detach-query.test.ts` the cases that bind a real `jp-XXXXXX/peer.sock` socket skip when that socket path reaches darwin's 104-byte `sockaddr_un` limit, measured from `tmpdir()`, and run wherever the path fits. The limit is a property of the test environment's `TMPDIR` depth, not of the code under test.
 
 The spec and help edits are checked by reading them beside the code.
 
