@@ -57,7 +57,7 @@ export function useDefaultContextMenu(client?: JanusClient) {
       setContributed([]);
       const queryGeneration = generation.current;
       if (target.selectionText && typeof client?.request === 'function') {
-        void client.request<DefaultMenuEntry[]>({
+        void client.request({
           method: 'defaultMenuSelectionAction', params: { selection: target.selectionText },
         }).then((result) => {
           if (generation.current === queryGeneration) setContributed(result.ok ? result.value : []);
@@ -72,7 +72,7 @@ export function useDefaultContextMenu(client?: JanusClient) {
       if (!selection.text) return;
       event.preventDefault();
       const tab = enclosingTabLabel(document.activeElement);
-      void client.request<DefaultMenuEntry[]>({
+      void client.request({
         method: 'defaultMenuSelectionAction', params: { selection: selection.text },
       }).then((result) => {
         const entry = result.ok ? result.value.find((candidate) => candidate.shortcut) : undefined;

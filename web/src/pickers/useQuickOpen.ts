@@ -37,7 +37,7 @@ export function useQuickOpen(client: JanusClient) {
     setQuickOpenOpen(true);
     setQuickOpenLoading(true);
     const requestId = ++requestRef.current;
-    void client.request<{ root: string; paths: string[] }>({ method: 'projectFiles', params: {} }).then((result) => {
+    void client.request({ method: 'projectFiles', params: {} }).then((result) => {
       if (!openRef.current || requestRef.current !== requestId) return;
       // The loading flag clears whether or not an answer came, for the same reason the file-search
       // pop-up's does: a palette left spinning is stuck until it is reopened. With no paths there is

@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, expectTypeOf, vi, beforeEach, afterEach } from 'vitest';
 import { JanusClient } from './ws';
+import type { RequestResult } from './rpc-exchange';
 import type { StateEvent } from '@shared/protocol';
 
 describe('JanusClient', () => {
@@ -90,6 +91,27 @@ describe('JanusClient', () => {
     const promise = client.request<string>({ method: 'closeHarnessLaunch', params: {} });
     messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: 'bar' }) });
     await expect(promise).resolves.toEqual({ ok: true, value: 'bar' });
+  });
+
+  it('infers a mapped method reply from RpcResults without a generic argument', async () => {
+    const client = new JanusClient();
+    const promise = client.request({ method: 'remoteSession', params: { action: 'detach', label: 'work' } });
+    expectTypeOf(promise).toEqualTypeOf<Promise<RequestResult<boolean>>>();
+    // @ts-expect-error A remoteSession reply is boolean, not the project file list.
+    const wrongReply: Promise<RequestResult<{ root: string; paths: string[] }>> = promise;
+    void wrongReply;
+    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: true }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: true });
+  });
+
+  it('keeps the caller-supplied result type for pluginIntent', async () => {
+    const client = new JanusClient();
+    const promise = client.request<{ done: boolean }>({
+      method: 'pluginIntent', params: { tab: 'video', intent: 'capture-frame', payload: {} },
+    });
+    expectTypeOf(promise).toEqualTypeOf<Promise<RequestResult<{ done: boolean }>>>();
+    messageHandler!({ data: JSON.stringify({ t: 'rpc-reply', id: 1, result: { done: true } }) });
+    await expect(promise).resolves.toEqual({ ok: true, value: { done: true } });
   });
 
   it('settles a silent request at its deadline and ignores a late reply', async () => {

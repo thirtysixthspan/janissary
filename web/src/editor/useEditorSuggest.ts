@@ -5,7 +5,6 @@
 // mirroring the existing useEditor/useEditorMouse/useEditorSync/useSyntaxHighlight hooks.
 
 import { useEffect, useRef, useState } from 'react';
-import type { SuggestHunk } from '@shared/protocol';
 import type { EditorState } from './model';
 import { toText, clampPos } from './model';
 import type { JanusClient } from '../shared/ws/ws';
@@ -85,7 +84,7 @@ export function useEditorSuggest(
   queryLineRef.current = queryLine;
 
   useEffect(() => {
-    void client.request<{ names: string[] }>({ method: 'editorPersonas', params: {} }).then((res) => {
+    void client.request({ method: 'editorPersonas', params: {} }).then((res) => {
       setPersonas(res.ok ? res.value.names : []);
     }).catch(() => setPersonas([]));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- persona discovery is intentionally fetched once per mounted editor
@@ -152,7 +151,7 @@ export function useEditorSuggest(
       setFiringLine(null);
       firingCancelledRef.current = false;
     };
-    void client.request<{ hunks: SuggestHunk[] }>({
+    void client.request({
       method: 'editorSuggest',
       params: { url, persona: request.persona, content: toText(bufferState), prompt: request.prompt },
     }).then((res) => {

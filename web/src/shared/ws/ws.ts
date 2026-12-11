@@ -1,4 +1,4 @@
-import type { ServerEvent, RpcCall, StateEvent, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
+import type { ServerEvent, RpcCall, RpcResults, StateEvent, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
 import { mergePartialState } from './tab-view-merge';
 import { dispatchServerEvent, type ServerEventClient } from './server-event-dispatch';
 import type { ClientStateCollectors } from './client-state-collectors';
@@ -118,8 +118,10 @@ export class JanusClient {
 
   send(call: RpcCall): void { this.rpc.send(call); }
 
-  request<T>(call: RpcCall, options?: RequestOptions): Promise<RequestResult<T>> {
-    return this.rpc.request<T>(call, options);
+  request<Method extends keyof RpcResults>(call: Extract<RpcCall, { method: Method }>, options?: RequestOptions): Promise<RequestResult<RpcResults[Method]>>;
+  request<T>(call: RpcCall, options?: RequestOptions): Promise<RequestResult<T>>;
+  request(call: RpcCall, options?: RequestOptions): Promise<RequestResult<unknown>> {
+    return this.rpc.request(call, options);
   }
 
   renameTab(index: number, title: string): void { this.send({ method: 'renameTab', params: { index, title } }); }

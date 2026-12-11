@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type React from 'react';
-import type { FileOpenerChoice, FileOpenerResolution } from '@shared/protocol';
+import type { FileOpenerChoice } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 
 export type PendingOpeners = { path: string; paths: string[]; choices: FileOpenerChoice[]; selected: number };
@@ -13,7 +13,7 @@ export function useFileNavigatorOpener(client: JanusClient, index: number) {
       sendOpen(client, index, path, edit ? 'edit' : 'open');
       return;
     }
-    void client.request<FileOpenerResolution>({
+    void client.request({
       method: 'fileNavigatorOpeners', params: { index, relPath: path, edit },
     }).then((result) => {
       if (!result.ok) return;
@@ -32,7 +32,7 @@ export function useFileNavigatorOpener(client: JanusClient, index: number) {
       sendOpen(client, index, path, 'open');
       return;
     }
-    void client.request<FileOpenerResolution>({
+    void client.request({
       method: 'fileNavigatorOpeners', params: { index, relPath: path, edit: false, all: true },
     }).then((result) => {
       if (result.ok && result.value.choices.length > 0) {

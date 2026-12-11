@@ -17,7 +17,7 @@ export function useSelectionAction(client: JanusClient, index: number) {
     clear();
     if (paths.length === 0 || typeof client.request !== 'function') return;
     const queryGeneration = generation.current;
-    void client.request<FileSelectionAction | null>({
+    void client.request({
       method: 'fileNavigatorSelectionAction', params: { index, paths },
     }).then((result) => {
       if (generation.current === queryGeneration && result.ok && result.value) {
