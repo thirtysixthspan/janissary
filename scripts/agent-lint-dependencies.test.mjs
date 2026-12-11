@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 const readJson = (relative) => JSON.parse(readFileSync(path.resolve(relative), 'utf8'));
 
 const rootPackage = readJson('package.json');
+const rootLockfile = readJson('package-lock.json');
 const agentPackage = readJson('agent-lint/package.json');
 const agentLockfile = readJson('agent-lint/package-lock.json');
 const blocklist = readJson('security/known-malicious-packages.json');
@@ -19,6 +20,10 @@ function packageName(lockfilePath) {
   const rest = lockfilePath.slice(lockfilePath.lastIndexOf(marker) + marker.length);
   const segments = rest.split('/');
   return segments[0].startsWith('@') ? `${segments[0]}/${segments[1]}` : segments[0];
+}
+
+function eslintVersion(lockfile) {
+  return lockfile.packages?.['node_modules/eslint']?.version;
 }
 
 function lockedPackages() {
@@ -51,6 +56,10 @@ describe('agent-lint dependency pins', () => {
     }
     const offenders = lockedPackages().map(({ name, version }) => `${name}@${version}`).filter((spec) => blocked.has(spec));
     expect(offenders).toEqual([]);
+  });
+
+  it('resolves eslint at the same version as the root lockfile', () => {
+    expect(eslintVersion(agentLockfile)).toBe(eslintVersion(rootLockfile));
   });
 
   it('resolves the cache chain at the root-pinned versions', () => {
