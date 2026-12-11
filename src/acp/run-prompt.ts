@@ -4,7 +4,7 @@ import type { RemoteAcpSession } from '../remote/acp-session.js';
 import type { AcpPendingPrompt } from './prompt-state.js';
 import type { AcpRole } from './role.js';
 import type { LogEntry, TabRuntime } from '../tab/types.js';
-import { guardAcpHandlers } from './guard-handlers.js';
+import { guardAcpHandlers, guardAcpSession, mapNativeToolResult } from './guard-handlers.js';
 import { appendAcp, settleAcpPrompt } from './response.js';
 import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
@@ -87,24 +87,7 @@ async function dispatchNative(
     acpRole: role,
   });
   const result = await managers.command.dispatchNativeLine(label, command, invocation);
-  if (!result.dispatched) throw new Error(`No ACP tool matched command: ${command}`);
-  if (typeof result.result === 'string') return result.result;
-  if (result.coreResponse) return result.output;
-  if (result.result === undefined) return result.output;
-  return JSON.stringify(result.result) ?? String(result.result);
-}
-
-function guardedSession(session: AcpSession, active: () => boolean): AcpLoopSession {
-  return {
-    prompt: (text, handlers) => {
-      if (!active()) return;
-      session.prompt(text, {
-        onChunk: (chunk) => { if (active()) handlers.onChunk(chunk); },
-        onEnd: (reason) => { if (active()) handlers.onEnd(reason); },
-        onError: (message) => { if (active()) handlers.onError(message); },
-      });
-    },
-  };
+  return mapNativeToolResult(result, command);
 }
 
 export function runCorePrompt(
@@ -142,7 +125,7 @@ export function runCorePrompt(
   let lastAnswer = '';
   const loopSession: AcpLoopSession | RemoteAcpSession = 'remote' in session
     ? session
-    : guardedSession(session, active);
+    : guardAcpSession(session, active);
   const remoteHost = 'remote' in session ? managers.tab.byLabel(label)?.remote?.host : undefined;
   const tagged = (text: string, workspace: boolean | undefined) =>
     remoteHost !== undefined && workspace === true ? `[${remoteHost}] ${text}` : text;

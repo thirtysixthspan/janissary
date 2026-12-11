@@ -5,11 +5,11 @@ import type { AgentOutcome } from '../agent/outcome.js';
 import type { AcpRoleSettings } from '../acp/ask-role.js';
 import type { RoleEntry } from '../plugins/roles/shared.js';
 import type { CommandSettingsSnapshot } from '../native-commands/settings-types.js';
-import type { AcpSession, AcpPromptHandlers, AcpLoopSession, AcpRunSnapshot } from '../acp/types.js';
+import type { AcpRunSnapshot } from '../acp/types.js';
 import { acpLaunchForEntry } from '../acp/launch.js';
 import { corePrimer, runToolLoop } from '../acp/drive-loop.js';
 import { createAcpToolTable } from '../acp/tool-table.js';
-import { guardAcpHandlers } from '../acp/guard-handlers.js';
+import { guardAcpHandlers, guardAcpSession } from '../acp/guard-handlers.js';
 import { coreSnapshotRows } from '../acp/run-prompt.js';
 import { subagentTaskPrompt } from './primer.js';
 import { extractFinalResult } from './final-result.js';
@@ -123,19 +123,6 @@ function attemptSnapshot(settings: AcpRoleSettings, nativeSettings: CommandSetti
   };
 }
 
-function guardedSession(session: AcpSession, active: () => boolean): AcpLoopSession {
-  return {
-    prompt: (text, handlers: AcpPromptHandlers) => {
-      if (!active()) return;
-      session.prompt(text, {
-        onChunk: (chunk) => { if (active()) handlers.onChunk(chunk); },
-        onEnd: (reason) => { if (active()) handlers.onEnd(reason); },
-        onError: (message) => { if (active()) handlers.onError(message); },
-      });
-    },
-  };
-}
-
 export async function runSubagentEntry(options: SubagentAttemptOptions): Promise<SubagentAttemptResult> {
   const { run, invocation, managers, settings, entry, executionDir, context, offline, nativeSettings, remote, onSessionStarted, adoptSession } = options;
   const signal = run.abortController.signal;
@@ -177,8 +164,8 @@ export async function runSubagentEntry(options: SubagentAttemptOptions): Promise
     const host = createSubagentAttemptHost({ run, invocation, managers, executionDir, active: () => state.active() });
     await new Promise<void>((resolve) => {
       state.onSettled(resolve);
-      const loopSession: AcpLoopSession | { remote: true } = 'remote' in lease.session ? lease.session : guardedSession(lease.session, () => state.active());
-      runToolLoop(loopSession as AcpLoopSession, prompt, snapshot, host, guardAcpHandlers({
+      const loopSession = 'remote' in lease.session ? lease.session : guardAcpSession(lease.session, state.active);
+      runToolLoop(loopSession, prompt, snapshot, host, guardAcpHandlers({
         startTurn: () => {},
         chunk: () => {},
         endTurn: (text) => state.reply(extractFinalResult(text)),
