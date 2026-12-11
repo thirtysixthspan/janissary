@@ -2,17 +2,6 @@
 
 ## ready
 
-* Hold each tab's core ACP session holder on the tab itself instead of in a label-keyed manager map that every reader must re-validate against the tab's runtime.
-
-Existing Debt: `AcpSessionManager` in `src/acp/session-manager.ts` keeps live `CoreSession` holders in a `Map<label, Map<role, holder>>` while the same tab-and-role prompt and record state lives in `TabRuntime.acpRoles` (`src/tab/types.ts`, `src/acp/role-state.ts`), so holder, session, entry and provider id stay in sync only through repeated runtime-identity comparisons re-derived in `current()`, `providerSessionId()`, `entryOf()` and `isCurrent()`. Severity: 7/10
-
-Existing Risk: 6/10 - A reader added without the runtime-identity check answers for a recycled label using the previous incarnation's session, entry or provider id, prompting the wrong tab's ACP session or reporting a session that tab never opened.
-
-Proposal Risk: 2/10 - The holder would live and die with the tab record, but `session()` still owns the connect/handshake state machine, so a stale holder during connection still needs its existing in-flight guard until that lifecycle is simplified separately.
-
-Proposal: Define the holder beside `AcpRoleRuntime` in `src/acp/role-state.ts` (type-only imports of `AcpSession` and `RemoteAcpSession`, erased at runtime) as an `AcpSessionHolder` carrying session, identity, entry, model, providerId and closing, and store it on the role runtime so no `TabRuntime` shape change is needed. In `src/acp/session-manager.ts`, delete the `sessions` map, `RoleSessions` and `sessionsFor`, and resolve the holder from the tab's runtime at the existing label-addressed API boundary (`tabRuntime(tab)` plus `acpRoleRuntime`/`existingAcpRoleRuntime`); `current()` then checks the holder is still installed on the captured runtime rather than re-resolving by label, and `providerSessionId()`, `entryOf()` and `isCurrent()` read the holder from that runtime directly with no cross-runtime comparison. `closeTab()` closes the roles present on the tab's runtime and `closeAll()` iterates `managers.tab.tabs` runtimes (the tab manager is disposed after `acp` in `MANAGER_DISPOSE_ORDER`, so tabs are still present at shutdown), and `deleteSession()` clears the holder field only when it is still the same holder. Keep `session()`, `close()` and `closeTab()` signatures unchanged so `src/acp/session-manager.test.ts`, `src/acp/manager.test.ts`, `src/acp/manager-fallback.test.ts`, `src/acp/record-feed.test.ts` and `src/plugins/connections-topic-rows.test.ts` pin the behavior as they do today; the runtime object captured by async connect callbacks must remain the holder's home so a tab removed mid-connect still fails `current()`.
-
-
 * Declare every RPC method's reply shape once in the shared wire contract and derive the client's request typing from it, instead of restating reply shapes inline at each call site.
 
 Existing Debt: Requests are shared once through `RpcCall` in `src/protocol.ts`, but replies are mirrored as inline generics at about ten client call sites (`editorPersonas`, `editorSuggest`, `projectFiles`, `fileNavigatorSearch`, `fileNavigatorOpeners`, `fileNavigatorSelectionAction`, `fileNavigatorCreateDirectory`, `defaultMenuSelectionAction`, `remoteSession`, `pluginTerminalAttach`), and `pluginTerminalAttach` goes furthest by restating the whole `RequestResult` shape as its generic argument, so the server's actual reply has no compile-time link to the client code reading it. Severity: 6/10
