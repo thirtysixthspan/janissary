@@ -16,6 +16,7 @@ import type { SqlClientFrames, SqlServerFrames } from './sql-frames.js';
 import type { RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-frames.js';
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
+import type { ModelCatalog } from '../models/catalog-file.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
@@ -118,7 +119,8 @@ export type ClientFrame =
   // credential removed: the far side's root must be a clone of that repository, and a missing one
   // is offered from it. `depth` is how many commits of each branch the workspace clone keeps; without
   // it the clone keeps the full history.
-  | { type: 'provision'; label: string; tokens?: ProjectTokens; identity?: GitIdentity; origin?: string; depth?: number }
+  | { type: 'provision'; label: string; tokens?: ProjectTokens; identity?: GitIdentity; origin?: string; depth?: number; catalog?: ModelCatalog }
+  | { type: 'models-catalog'; catalog: ModelCatalog }
   // The user's answer to `clone-offer`, typed into the placeholder tab's terminal.
   | { type: 'clone-answer'; accept: boolean }
   | { type: 'input'; id: string; data: string }
@@ -336,7 +338,7 @@ export type RemoteFrame = ClientFrame | ServerFrame;
 // ships, and is then silently refused by the receiving end as unknown.
 export const CLIENT_FRAME_TYPES: Record<ClientFrame['type'], true> = {
   attach: true, 'session-state': true, shutdown: true,
-  provision: true, 'clone-answer': true, spawn: true, input: true, resize: true, kill: true, 'capture-request': true, 'resume-ack': true,
+  provision: true, 'models-catalog': true, 'clone-answer': true, spawn: true, input: true, resize: true, kill: true, 'capture-request': true, 'resume-ack': true,
   'filesystem-open': true, 'filesystem-close': true, 'filesystem-request': true,
   'agent-resolve': true, 'run-clone': true,
   'acp-open': true, 'acp-run': true, 'acp-tool-result': true, 'acp-cancel': true, 'acp-close': true, 'mcp-result': true, 'sql-request': true, 'sql-artifact-request': true, 'sql-artifact-ack': true,

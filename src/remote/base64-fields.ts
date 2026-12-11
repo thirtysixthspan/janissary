@@ -17,6 +17,7 @@ export const BINARY_FIELDS: Record<RemoteFrame['type'], readonly BinaryField[]> 
   'session-state': [],
   shutdown: [],
   provision: [],
+  'models-catalog': [],
   'clone-answer': [],
   spawn: [],
   input: [{ field: 'data', shape: 'text' }],

@@ -103,6 +103,7 @@ function managerHarness(
       spawnTransport,
       reassignTransports,
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     sessions: { dropSession },
     tab: {
       findIndex: vi.fn(() => -1),
@@ -534,6 +535,7 @@ function browserHarness(tabs: Tab[]) {
       }),
       reassignTransports: vi.fn(),
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     tab: {
       findIndex: vi.fn(() => -1),
       closeTab,
@@ -680,6 +682,7 @@ describe('RemoteManager attach from a record', () => {
         }),
         reassignTransports: vi.fn(),
       },
+      models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
       workspace: { origin: () => origin },
       tab: { findIndex: vi.fn(() => -1), closeTab: vi.fn(), tabs: [], byLabel: vi.fn(), cur: () => ({ label: 'creator' }) },
     } as unknown as Managers;
@@ -889,6 +892,7 @@ function rootHarness(origin: string | undefined, options?: { depth?: number }) {
       }),
       reassignTransports: vi.fn(),
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     sessions: { dropSession: vi.fn() },
     workspace: { origin: () => origin },
     tab: { findIndex: vi.fn(() => -1), closeTab: vi.fn(), tabs: [], byLabel: vi.fn(), cur: () => ({ label: 'creator' }) },
@@ -1043,6 +1047,7 @@ function mcpHarness(launch?: McpHarnessLaunch, session?: string) {
       }),
       reassignTransports: vi.fn(),
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     sessions: { dropSession: vi.fn() },
     tab: {
       findIndex: vi.fn(() => -1), closeTab: vi.fn(), tabs, byLabel: vi.fn(), cur: () => ({ label: 'creator' }),

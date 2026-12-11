@@ -856,6 +856,9 @@ describe('frame codec', () => {
     ['provision with a negative depth', { type: 'provision', label: 'agent', depth: -1 }],
     ['provision with a fractional depth', { type: 'provision', label: 'agent', depth: 1.5 }],
     ['provision with a string depth', { type: 'provision', label: 'agent', depth: '1' }],
+    ['provision with a non-object catalog', { type: 'provision', label: 'agent', catalog: 'catalog' }],
+    ['provision with a catalog record missing an id', { type: 'provision', label: 'agent', catalog: { claude: [{ name: 'x' }] } }],
+    ['models-catalog without a catalog', { type: 'models-catalog' }],
     ['spawn without an id', { type: 'spawn', program: 'bash', command: 'bash', mode: 'pty', cols: 80, rows: 24 }],
     ['spawn with an empty program', { type: 'spawn', id: 'r1', program: '', command: 'bash', mode: 'pty', cols: 80, rows: 24 }],
     ['spawn with a non-string command', { type: 'spawn', id: 'r1', program: 'bash', command: 1, mode: 'pty', cols: 80, rows: 24 }],
@@ -1162,6 +1165,16 @@ describe('frame codec', () => {
   it('keeps the clone depth the provision frame carries', () => {
     expect(decodeFrame(JSON.stringify({ type: 'provision', label: 'agent', depth: 10 })))
       .toEqual({ type: 'provision', label: 'agent', depth: 10 });
+  });
+
+  it('round-trips a provision catalog and a models-catalog frame', () => {
+    const catalog = { claude: [{ id: 'fixture-model' }] };
+    const provision: RemoteFrame = { type: 'provision', label: 'agent', catalog };
+    expect(roundTrip(provision)).toEqual(provision);
+    expect(JSON.parse(encodeFrame(provision))).toMatchObject({ catalog });
+    const modelsCatalog: RemoteFrame = { type: 'models-catalog', catalog };
+    expect(roundTrip(modelsCatalog)).toEqual(modelsCatalog);
+    expect(JSON.parse(encodeFrame(modelsCatalog))).toMatchObject({ catalog });
   });
 
   it('keeps the half of an identity the provision frame carries', () => {
@@ -1494,8 +1507,8 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 53', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(53);
+  it('is 54', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(54);
   });
 
   it('refuses a version 50 handshake', () => {
@@ -1520,7 +1533,7 @@ describe('admitted frame types', () => {
     expect(Object.keys(CLIENT_FRAME_TYPES).toSorted((a, b) => a.localeCompare(b))).toEqual([
       'acp-cancel', 'acp-close', 'acp-open', 'acp-run', 'acp-tool-result', 'agent-resolve', 'attach', 'capture-request', 'clone-answer',
       'filesystem-close', 'filesystem-open', 'filesystem-request',
-      'input', 'kill', 'mcp-result', 'provision', 'resize', 'resume-ack', 'run-clone', 'session-state', 'shutdown', 'spawn',
+      'input', 'kill', 'mcp-result', 'models-catalog', 'provision', 'resize', 'resume-ack', 'run-clone', 'session-state', 'shutdown', 'spawn',
       'sql-artifact-ack', 'sql-artifact-request', 'sql-request',
     ]);
   });

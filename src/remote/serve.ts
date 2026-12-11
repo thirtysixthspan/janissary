@@ -144,6 +144,7 @@ export class RemoteServer {
       this.provisioned.files.request(frame);
       return;
     }
+    case 'models-catalog': { return; }
     default: { this.refuse(`Unexpected remote frame "${frame.type}".`); }
     }
   }

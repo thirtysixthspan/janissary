@@ -11,6 +11,11 @@ import type { ServerFrame } from './protocol-frames.js';
 
 let root: string;
 
+// Darwin's sockaddr_un holds 104 bytes, and listen fails with EINVAL past that: a TMPDIR deep
+// enough that the peer socket path reaches the limit cannot bind one at all, so the cases that
+// bind a real socket skip there and run everywhere the path fits.
+const peerSocketPathTooLong = Buffer.byteLength(path.join(tmpdir(), 'jp-XXXXXX', 'peer.sock')) >= 104;
+
 beforeEach(() => { root = mkdtempSync(path.join(tmpdir(), 'janus-detach-query-test-')); });
 afterEach(() => { rmSync(root, { recursive: true, force: true }); });
 
@@ -31,7 +36,7 @@ function fakePeer(onConnect: (write: (data: string) => void) => void): { session
 }
 
 describe('requestParkedCapture', () => {
-  it('resolves with the text and timestamp from a live parked peer\'s reply', async () => {
+  it.skipIf(peerSocketPathTooLong)('resolves with the text and timestamp from a live parked peer\'s reply', async () => {
     const peer = new DetachedPeer(root, randomUUID(), vi.fn(), vi.fn(), () => ({ text: 'screen text', capturedAt: 555 }));
     await peer.start(vi.fn());
     peer.detach();
@@ -40,7 +45,7 @@ describe('requestParkedCapture', () => {
     } finally { peer.dispose(); }
   });
 
-  it('resolves the same reply when it arrives split across two socket writes', async () => {
+  it.skipIf(peerSocketPathTooLong)('resolves the same reply when it arrives split across two socket writes', async () => {
     const frame = encodeFrame({ type: 'capture-reply', id: 'r1', request: 'q1', text: 'split screen', capturedAt: 42 });
     const line = `${frame}\n`;
     const split = Math.floor(line.length / 2);
@@ -79,7 +84,7 @@ describe('requestParkedCapture', () => {
     await expect(requestParkedCapture(root, session, 'r1', 'q1')).resolves.toBeUndefined();
   });
 
-  it('resolves undefined once the ten-second timeout fires, for a peer that never answers', async () => {
+  it.skipIf(peerSocketPathTooLong)('resolves undefined once the ten-second timeout fires, for a peer that never answers', async () => {
     // The socket's idle timeout runs through libuv rather than the global `setTimeout` fake timers
     // patch, so this waits out the real ten seconds rather than advancing a fake clock.
     const peer = fakePeer(() => { /* accepts the connection, answers nothing */ });
@@ -88,7 +93,7 @@ describe('requestParkedCapture', () => {
     } finally { peer.close(); }
   }, 15_000);
 
-  it('resolves undefined for a reply naming a different id than the one requested', async () => {
+  it.skipIf(peerSocketPathTooLong)('resolves undefined for a reply naming a different id than the one requested', async () => {
     const peer = fakePeer((write) => {
       write(`${encodeFrame({ type: 'capture-reply', id: 'someone-else', request: 'q1', text: 'x', capturedAt: 1 })}\n`);
     });
@@ -97,7 +102,7 @@ describe('requestParkedCapture', () => {
     } finally { peer.close(); }
   });
 
-  it('resolves undefined for a reply naming a different request than the one sent', async () => {
+  it.skipIf(peerSocketPathTooLong)('resolves undefined for a reply naming a different request than the one sent', async () => {
     const peer = fakePeer((write) => {
       write(`${encodeFrame({ type: 'capture-reply', id: 'r1', request: 'other-request', text: 'x', capturedAt: 1 })}\n`);
     });
@@ -123,7 +128,7 @@ describe('answerCaptureRequest', () => {
     expect(emitted).toEqual([{ type: 'capture-reply', id: 'r1', request: 'q1' }]);
   });
 
-  it('delegates to the parked-peer query when processes is undefined, and emits its result', async () => {
+  it.skipIf(peerSocketPathTooLong)('delegates to the parked-peer query when processes is undefined, and emits its result', async () => {
     const peer = new DetachedPeer(root, randomUUID(), vi.fn(), vi.fn(), () => ({ text: 'parked screen', capturedAt: 7 }));
     await peer.start(vi.fn());
     peer.detach();
@@ -136,7 +141,7 @@ describe('answerCaptureRequest', () => {
 });
 
 describe('DetachedPeer.setLabel', () => {
-  it('stamps the record with the label, keeping pid, socket and version, and capture queries still reach it', async () => {
+  it.skipIf(peerSocketPathTooLong)('stamps the record with the label, keeping pid, socket and version, and capture queries still reach it', async () => {
     const peer = new DetachedPeer(root, randomUUID(), vi.fn(), vi.fn(), () => ({ text: 'labeled screen', capturedAt: 3 }));
     await peer.start(vi.fn());
     const file = path.join(root, '.janissary', 'remote', `${peer.session}.json`);
