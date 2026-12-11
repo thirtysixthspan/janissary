@@ -38,11 +38,11 @@ export function decodeRelayCall(managers: Managers, frame: McpCallFrame): RelayC
   const args = parsed as Record<string, unknown>;
   if (frame.tool === QUESTION_TOOL) {
     const validated = validateQuestionArgs(args);
-    return 'error' in validated ? refusal(validated.error) : { args: validated };
+    return 'error' in validated ? refusal(validated.error) : { args };
   }
   if (frame.tool !== OPEN_TOOL && frame.tool !== EDIT_TOOL) return refusal(unknownToolError(frame.tool));
   const validated = frame.tool === OPEN_TOOL ? validateOpenArgs(args) : validateEditArgs(args);
   if ('error' in validated) return refusal(validated.error);
   const identity = resolveIdentity(managers, frame);
-  return identity === undefined ? refusal(FILE_UNAUTHORIZED) : { args: validated, identity };
+  return identity === undefined ? refusal(FILE_UNAUTHORIZED) : { args, identity };
 }

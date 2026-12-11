@@ -11,7 +11,6 @@ import { forwardCatalogChanges } from '../mcp/catalog-updates.js';
 import { createHandler } from '../mcp/handler.js';
 import { createMcpServer, MCP_HOST, mcpUrl } from '../mcp/listener.js';
 import type { McpLaunch } from '../mcp/manager.js';
-import { questionArguments, type QuestionArgs } from '../mcp/question-tool.js';
 import { ROLES_RELAY, relayedRolesSource } from '../mcp/roles-resource.js';
 import type { ToolExecutor, ToolResult } from '../mcp/tools.js';
 import { makeToken } from '../security.js';
@@ -202,9 +201,7 @@ export class FarSideMcp {
       return;
     }
     const call = randomUUID();
-    let relayedArgs: Record<string, unknown> = args;
-    if (tool === ROLES_RELAY) relayedArgs = {};
-    else if (fileTool === undefined) relayedArgs = questionArguments(args as QuestionArgs);
+    const relayedArgs: Record<string, unknown> = tool === ROLES_RELAY ? {} : args;
     const frame: CallFrame = {
       type: 'mcp-call', call, tool,
       args: JSON.stringify(relayedArgs),

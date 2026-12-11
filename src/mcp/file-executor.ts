@@ -1,9 +1,9 @@
 import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { OpenContext } from '../openers/types.js';
-import { EDIT_TOOL, OPEN_TOOL } from './file-tools.js';
+import { EDIT_TOOL, OPEN_TOOL, type EditArgs } from './file-tools.js';
 import { harnessFileRoot, resolveFileTarget, resolveRemoteFileTarget } from './file-target.js';
-import type { ToolExecutor, ToolIdentity, ToolResult } from './tools.js';
+import type { ToolIdentity, ToolResult, TypedToolExecutor } from './tools.js';
 import { tabGroupName } from '../tab/groups.js';
 import type { Tab } from '../tab/types.js';
 import { freshFileNavigatorState } from '../file-navigator/state.js';
@@ -96,22 +96,22 @@ async function openRemoteFile(
   }
 }
 
-export function createFileExecutor(managers: Managers): ToolExecutor {
+export function createFileExecutor(managers: Managers): TypedToolExecutor<EditArgs> {
   return async (toolName, args, signal, identity) => {
     if (identity === undefined) return { text: FILE_UNAUTHORIZED, isError: true };
     if (signal.aborted) return { text: FILE_CANCELLED, isError: true };
-    const requested = typeof args.path === 'string' ? args.path : '';
+    const requested = args.path;
     const tab = managers.tab.byLabel(identity.sourceId);
     if (tab?.remote && !tab.workspaceDir && managers.remote.entryOf(tab.label)) {
       return await openRemoteFile(
         managers, tab, identity, requested, toolName,
-        toolName === EDIT_TOOL && typeof args.line === 'number' ? args.line : undefined, signal,
+        toolName === EDIT_TOOL ? args.line : undefined, signal,
       );
     }
     const root = harnessFileRoot({ workspaceDir: tab?.workspaceDir }, managers.tab.launchDir);
     const target = resolveFileTarget(root, requested);
     if (!target.ok) return { text: target.reason, isError: true };
-    const line = toolName === EDIT_TOOL && typeof args.line === 'number' ? args.line : undefined;
+    const line = toolName === EDIT_TOOL ? args.line : undefined;
     const group = tab?.group === undefined ? undefined : {
       id: tab.group, name: tabGroupName(tab), color: tab.groupColor,
     };

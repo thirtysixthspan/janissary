@@ -33,6 +33,13 @@ export type ToolExecutor = (
   identity?: ToolIdentity,
 ) => Promise<ToolResult>;
 
+export type TypedToolExecutor<A> = (
+  name: string,
+  args: A,
+  signal: AbortSignal,
+  identity?: ToolIdentity,
+) => Promise<ToolResult>;
+
 const choiceOptionSchema = z.object({
   label: z.string().describe('The exact text shown on the option.'),
   description: z.string().optional().describe('Optional short text shown beneath the label.'),

@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Controller } from '../controller.js';
 import { createControllerTestProject } from '../controller/test-project.js';
-import { validateHarnessArgs } from '../harness/delegation/tool.js';
 import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
 import { tabRuntime } from '../tab/runtime.js';
 import { createLocalExecutor } from './executor.js';
@@ -35,7 +34,7 @@ describe('closing a caller tab with an open delegated child', () => {
 
     const launched = await executor(
       'harness',
-      validateHarnessArgs({ action: 'launch', harness: 'claude', command: 'go' }) as unknown as Record<string, unknown>,
+      { action: 'launch', harness: 'claude', command: 'go' },
       signal,
       identity,
     );

@@ -16,6 +16,7 @@ import {
   projectRunEvent,
 } from '../harness/delegation/tool.js';
 import { FILE_UNAUTHORIZED } from './file-executor.js';
+import { createToolDispatch } from './dispatch.js';
 import {
   EDIT_DESCRIPTION,
   EDIT_TOOL,
@@ -23,11 +24,12 @@ import {
   OPEN_TOOL,
   editInputSchema,
   openInputSchema,
+  type EditArgs,
 } from './file-tools.js';
 import { createHandler } from './handler.js';
-import { QUESTION_ERROR } from './question-tool.js';
-import { harnessInputSchema, questionInputSchema, TOOLS, type ToolExecutor } from './tools.js';
-import { WEB_DESCRIPTION, WEB_TOOL, webInputSchema } from './web-tool.js';
+import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
+import { harnessInputSchema, questionInputSchema, TOOLS, type ToolExecutor, type TypedToolExecutor } from './tools.js';
+import { WEB_DESCRIPTION, WEB_TOOL, webInputSchema, type WebRequest } from './web-tool.js';
 
 type ToolCallback = (
   args: Record<string, unknown>,
@@ -87,24 +89,6 @@ describe('createHandler', () => {
     expect(executor.mock.calls[0]?.[1]).toEqual({ tab: 'build', kind: 'ask', question: 'Which port?' });
   });
 
-  it('validates a call with the validate of the definition it registered', async () => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
-    const validate = vi.spyOn(TOOLS[0]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
-
-    try {
-      const result = await capturedCallback(executor)(
-        { tab: 'build', kind: 'ask', question: 'Which port?' },
-        context(new AbortController().signal),
-      );
-
-      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
-      expect(executor).not.toHaveBeenCalled();
-      expect(validate).toHaveBeenCalledOnce();
-    } finally {
-      validate.mockRestore();
-    }
-  });
-
   it('does not run the memory validator for a question call carrying memory fields', async () => {
     const executor = vi.fn<ToolExecutor>(async () => ({ text: 'Which port?', isError: false }));
     const validate = vi.spyOn(TOOLS[1]!, 'validate');
@@ -117,24 +101,6 @@ describe('createHandler', () => {
 
       expect(result.isError).toBe(false);
       expect(validate).not.toHaveBeenCalled();
-    } finally {
-      validate.mockRestore();
-    }
-  });
-
-  it('validates a memory call with the validate of the memory definition when it arrives', async () => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
-    const validate = vi.spyOn(TOOLS[1]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
-
-    try {
-      const result = await capturedCallback(executor, 1)(
-        { memory: 'x', action: 'search' },
-        context(new AbortController().signal),
-      );
-
-      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
-      expect(executor).not.toHaveBeenCalled();
-      expect(validate).toHaveBeenCalledOnce();
     } finally {
       validate.mockRestore();
     }
@@ -160,9 +126,9 @@ describe('createHandler', () => {
     { label: 'invalid choice options', args: { kind: 'choose', question: 'Release?', options: ['Stable'] }, message: QUESTION_ERROR.invalidChoice },
     { label: 'invalid pick options', args: { kind: 'pick', question: 'Which sections?', options: [{ label: 'Introduction' }], max: 0 }, message: QUESTION_ERROR.invalidPick },
   ])('maps $label to an exact error tool result without calling the executor', async ({ args, message }) => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const executor = vi.fn<TypedToolExecutor<QuestionArgs>>(async () => ({ text: 'unexpected', isError: false }));
 
-    const result = await capturedCallback(executor)(
+    const result = await capturedCallback(createToolDispatch(executor))(
       { tab: 'build', ...args },
       context(new AbortController().signal),
     );
@@ -254,7 +220,8 @@ describe('createHandler', () => {
 
   it('forwards a valid web search to the executor with the validated record and request signal', async () => {
     const signal = new AbortController().signal;
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'results', isError: false }));
+    const web = vi.fn<TypedToolExecutor<WebRequest>>(async () => ({ text: 'results', isError: false }));
+    const executor = createToolDispatch(vi.fn<TypedToolExecutor<QuestionArgs>>(), web);
 
     const result = await capturedCallback(executor, 2)(
       { action: 'search', query: 'IANA example domains' },
@@ -262,7 +229,7 @@ describe('createHandler', () => {
     );
 
     expect(result).toEqual({ content: [{ type: 'text', text: 'results' }], isError: false });
-    expect(executor).toHaveBeenCalledWith('web', {
+    expect(web).toHaveBeenCalledWith('web', {
       action: 'search',
       query: 'IANA example domains',
       numResults: 10,
@@ -320,24 +287,6 @@ describe('createHandler', () => {
     expect(executor.mock.calls[0]?.[3]).toEqual({ sourceId: 'gone' });
   });
 
-  it('maps a web validator refusal to an error result without calling the executor', async () => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
-    const validate = vi.spyOn(TOOLS[2]!, 'validate').mockReturnValue({ error: 'Stubbed refusal.' });
-
-    try {
-      const result = await capturedCallback(executor, 2)(
-        { action: 'search', query: 'IANA example domains' },
-        context(new AbortController().signal),
-      );
-
-      expect(result).toEqual({ content: [{ type: 'text', text: 'Stubbed refusal.' }], isError: true });
-      expect(executor).not.toHaveBeenCalled();
-      expect(validate).toHaveBeenCalledOnce();
-    } finally {
-      validate.mockRestore();
-    }
-  });
-
   it('registers open and edit as the fourth and fifth tools with their advertised schemas', () => {
     capturedCallback(vi.fn<ToolExecutor>());
 
@@ -382,14 +331,15 @@ describe('createHandler', () => {
     expect(editInputSchema.safeParse({ path: 'notes.md', line: 0 }).success).toBe(false);
     expect(TOOLS[4]!.validate({ path: 'notes.md', line: 0 })).toHaveProperty('error');
 
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const files = vi.fn<TypedToolExecutor<EditArgs>>(async () => ({ text: 'unexpected', isError: false }));
+    const executor = createToolDispatch(vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, files);
     const result = await capturedCallback(executor, 4)(
       { path: 'notes.md', line: 0 },
       context(new AbortController().signal),
     );
 
     expect(result).toEqual({ content: [{ type: 'text', text: 'line must be a positive whole number.' }], isError: true });
-    expect(executor).not.toHaveBeenCalled();
+    expect(files).not.toHaveBeenCalled();
   });
 });
 
@@ -408,11 +358,17 @@ describe('harness tool', () => {
   }
 
   function executorFor(service: RunService, withIdentity = true): ToolExecutor {
-    return createHarnessExecutor(service, () => (withIdentity ? caller : undefined));
+    return createToolDispatch(
+      vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, undefined,
+      createHarnessExecutor(service, () => (withIdentity ? caller : undefined)),
+    );
   }
 
   function executorAs(service: RunService, identity: { label: string; incarnation: string }): ToolExecutor {
-    return createHarnessExecutor(service, () => identity);
+    return createToolDispatch(
+      vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, undefined,
+      createHarnessExecutor(service, () => identity),
+    );
   }
 
   function call(executor: ToolExecutor, args: Record<string, unknown>, authInfo?: { sourceId: string }) {
@@ -698,10 +654,13 @@ describe('harness tool', () => {
 
   it('refuses every delegation action when no caller incarnation is present', async () => {
     const service = harnessService();
-    const executor = createHarnessExecutor(service, (identity) =>
-      identity?.incarnation === undefined
-        ? undefined
-        : { label: identity.sourceId, incarnation: identity.incarnation });
+    const executor = createToolDispatch(
+      vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, undefined,
+      createHarnessExecutor(service, (identity) =>
+        identity?.incarnation === undefined
+          ? undefined
+          : { label: identity.sourceId, incarnation: identity.incarnation }),
+    );
     const args: Record<string, Record<string, unknown>> = {
       launch: { action: 'launch', harness: 'claude', command: 'go' },
       list: { action: 'list' },
@@ -725,10 +684,13 @@ describe('harness tool', () => {
 
   it('accepts the ingress incarnation as the caller identity', async () => {
     const service = harnessService();
-    const executor = createHarnessExecutor(service, (identity) =>
-      identity?.incarnation === undefined
-        ? undefined
-        : { label: identity.sourceId, incarnation: identity.incarnation });
+    const executor = createToolDispatch(
+      vi.fn<TypedToolExecutor<QuestionArgs>>(), undefined, undefined,
+      createHarnessExecutor(service, (identity) =>
+        identity?.incarnation === undefined
+          ? undefined
+          : { label: identity.sourceId, incarnation: identity.incarnation }),
+    );
     const executorWithIngress = (args: Record<string, unknown>, authInfo?: { sourceId: string }) =>
       capturedCallback(executor, harnessIndex, authInfo, (label) => label === 'build' ? 'build-incarnation' : undefined)(
         args, context(new AbortController().signal));

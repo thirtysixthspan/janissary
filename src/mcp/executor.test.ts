@@ -137,7 +137,7 @@ describe('createLocalExecutor', () => {
     ];
 
     const result = execute('question', {
-      tab: 'build', kind: 'choose', question: 'Release?', choices, defaultOption: 'Stable',
+      tab: 'build', kind: 'choose', question: 'Release?', options: choices, defaultOption: 'Stable',
     }, new AbortController().signal);
     const pending = questions.pendingFor('build');
     expect(pending).toMatchObject({
@@ -152,7 +152,7 @@ describe('createLocalExecutor', () => {
     const choices = [{ label: 'Introduction' }, { label: 'Conclusion' }];
 
     const result = execute('question', {
-      tab: 'build', kind: 'pick', question: 'Which sections?', choices,
+      tab: 'build', kind: 'pick', question: 'Which sections?', options: choices,
       defaultOptions: ['Introduction'], max: 2,
     }, new AbortController().signal);
     const pending = questions.pendingFor('build');
@@ -173,7 +173,7 @@ describe('createLocalExecutor', () => {
 
     const result = await execute('question', {
       tab: 'build', kind: 'pick', question: 'Which sections?',
-      choices: [{ label: 'Introduction' }, { label: 'Conclusion' }],
+      options: [{ label: 'Introduction' }, { label: 'Conclusion' }],
     }, new AbortController().signal);
 
     expect(result).toEqual({ text, isError: false });
@@ -301,9 +301,8 @@ describe('createLocalExecutor', () => {
 
     const result = execute('question', {
       tab: 'build',
-      kind: 'batch',
       questions: [
-        { id: 'release', kind: 'choose', question: 'Release?', choices: [{ label: 'Stable' }] },
+        { id: 'release', kind: 'choose', question: 'Release?', options: [{ label: 'Stable' }] },
         { id: 'notes', kind: 'ask', question: 'Notes?' },
       ],
     }, new AbortController().signal);
@@ -319,7 +318,6 @@ describe('createLocalExecutor', () => {
 
     const result = execute('question', {
       tab: 'build',
-      kind: 'batch',
       questions: [{ id: 'notes', kind: 'ask', question: 'Notes?' }],
     }, new AbortController().signal);
     expect(questions.answer('build', questions.pendingFor('build')!.id, null)).toBe(true);

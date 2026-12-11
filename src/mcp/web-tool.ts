@@ -83,7 +83,7 @@ export const webInputSchema = z.strictObject({
 type Args = Record<string, unknown>;
 type Refusal = { error: string };
 
-type WebRequest =
+export type WebRequest =
   | ({ action: 'search' } & WebSearchCommand)
   | ({ action: 'fetch' } & WebFetchCommand);
 

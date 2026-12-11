@@ -4,7 +4,6 @@ import { webProviderRegistry } from '../web/providers/default-registry.js';
 import type { ProviderRegistry } from '../web/providers/registry.js';
 import { createFetchCache } from '../web/fetch/cache.js';
 import type { FetchCache } from '../web/fetch/cache.js';
-import type { WebFetchCommand } from '../web/fetch/command.js';
 import { runWebFetch } from '../web/fetch/fetch.js';
 import {
   isPublicFetchDestination,
@@ -12,22 +11,17 @@ import {
   PUBLIC_FETCH_REFUSAL,
 } from '../web/fetch/public-destination.js';
 import { createPublicFetchRegistry } from '../web/fetch/public-registry.js';
-import type { WebSearchCommand } from '../web/search/command.js';
 import { runWebSearch } from '../web/search/search.js';
-import type { ToolExecutor } from './tools.js';
+import type { TypedToolExecutor } from './tools.js';
+import type { WebRequest } from './web-tool.js';
 
 export const WEB_CANCELLED = 'Web call cancelled.';
 
-type WebRequest =
-  | ({ action: 'search' } & WebSearchCommand)
-  | ({ action: 'fetch' } & WebFetchCommand);
-
-export function createWebExecutor(tokens: ProjectTokens): ToolExecutor {
+export function createWebExecutor(tokens: ProjectTokens): TypedToolExecutor<WebRequest> {
   const cache: FetchCache = createFetchCache();
   const guarded: ProviderRegistry = createPublicFetchRegistry(webProviderRegistry);
-  return async (_name, args, signal) => {
+  return async (_name, request, signal) => {
     if (signal.aborted) return { text: WEB_CANCELLED, isError: true };
-    const request = args as WebRequest;
     if (request.action === 'fetch') {
       let isPublic: boolean;
       try {

@@ -1,4 +1,4 @@
-import type { ToolExecutor, ToolIdentity, ToolResult } from '../../mcp/tools.js';
+import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../../mcp/tools.js';
 import type { LaunchOutcome, LaunchReceipt, LaunchRequest } from './admission.js';
 import { refusal, refusalText } from './refusals.js';
 import { runActionResult } from './run-action.js';
@@ -149,9 +149,8 @@ function identityRefusal(action: HarnessAction): ToolResult {
   return refusalResult(refusal(action === 'launch' || action === 'list' ? 'invalid_state' : 'run_not_found'));
 }
 
-export function createHarnessExecutor(service: RunService, callerOf: HarnessCallerResolver): ToolExecutor {
-  return async (_name, args, signal, identity) => {
-    const request = args as unknown as HarnessRequest;
+export function createHarnessExecutor(service: RunService, callerOf: HarnessCallerResolver): TypedToolExecutor<HarnessRequest> {
+  return async (_name, request, signal, identity) => {
     const caller = callerOf(identity);
     if (caller === undefined) return identityRefusal(request.action);
     switch (request.action) {

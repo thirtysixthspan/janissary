@@ -1,9 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
+import { createToolDispatch } from './dispatch.js';
 import { createHandler } from './handler.js';
 import { rpc } from './http.test.fixture.js';
 import { MCP_INSTRUCTIONS, WEB_STARTUP_SENTENCE } from './instructions.js';
-import { QUESTION_ERROR } from './question-tool.js';
-import type { ToolExecutor } from './tools.js';
+import { QUESTION_ERROR, type QuestionArgs } from './question-tool.js';
+import type { ToolExecutor, TypedToolExecutor } from './tools.js';
+import type { WebRequest } from './web-tool.js';
 import { WEB_FETCH_USAGE } from '../web/fetch/command.js';
 import { WEB_SEARCH_USAGE } from '../web/search/command.js';
 
@@ -80,10 +82,11 @@ describe('memory tool through the real MCP input schema', () => {
     { label: 'a non-string action', args: { memory: STORE, action: 3 }, text: 'action must be "record", "search", "get", "update", "remove", or "export".' },
     { label: 'a non-number limit', args: { memory: STORE, action: 'search', limit: 'x' }, text: 'limit must be a whole number from 1 to 50.' },
   ])('passes $label to the validator and refuses it with its own text', async ({ args, text }) => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const question = vi.fn<TypedToolExecutor<QuestionArgs>>();
+    const executor = createToolDispatch(question);
 
     expect(await callMemoryTool(executor, args)).toEqual({ text, isError: true });
-    expect(executor).not.toHaveBeenCalled();
+    expect(question).not.toHaveBeenCalled();
   });
 
   it('forwards a valid call to the executor under the memory name', async () => {
@@ -221,33 +224,33 @@ describe('question tool through the real MCP input schema', () => {
     { label: 'a non-string kind', extra: { kind: 7, questions: [ITEM] } },
     { label: 'a non-string question', extra: { question: 7, questions: [ITEM] } },
   ])('refuses a malformed batch with $label with exactly Invalid question batch.', async ({ extra }) => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const question = vi.fn<TypedToolExecutor<QuestionArgs>>(async () => ({ text: 'unexpected', isError: false }));
 
-    expect(await callQuestionTool(executor, { tab: 'build', ...extra })).toEqual({
+    expect(await callQuestionTool(createToolDispatch(question), { tab: 'build', ...extra })).toEqual({
       text: QUESTION_ERROR.invalidBatch,
       isError: true,
     });
-    expect(executor).not.toHaveBeenCalled();
+    expect(question).not.toHaveBeenCalled();
   });
 
   it('forwards a valid batch to the executor with its answer text', async () => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: '{"release":"Stable"}', isError: false }));
+    const question = vi.fn<TypedToolExecutor<QuestionArgs>>(async () => ({ text: '{"release":"Stable"}', isError: false }));
 
-    expect(await callQuestionTool(executor, { tab: 'build', questions: [ITEM] })).toEqual({
+    expect(await callQuestionTool(createToolDispatch(question), { tab: 'build', questions: [ITEM] })).toEqual({
       text: '{"release":"Stable"}',
       isError: false,
     });
-    expect(executor.mock.calls[0]?.[1]).toEqual({ tab: 'build', kind: 'batch', questions: [ITEM] });
+    expect(question.mock.calls[0]?.[1]).toEqual({ tab: 'build', kind: 'batch', questions: [ITEM] });
   });
 
   it('refuses a single call with an unknown kind with the exact kind text', async () => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const question = vi.fn<TypedToolExecutor<QuestionArgs>>(async () => ({ text: 'unexpected', isError: false }));
 
-    expect(await callQuestionTool(executor, { tab: 'build', kind: 'batch', question: 'Deploy?' })).toEqual({
+    expect(await callQuestionTool(createToolDispatch(question), { tab: 'build', kind: 'batch', question: 'Deploy?' })).toEqual({
       text: QUESTION_ERROR.invalidKind,
       isError: true,
     });
-    expect(executor).not.toHaveBeenCalled();
+    expect(question).not.toHaveBeenCalled();
   });
 });
 
@@ -270,10 +273,11 @@ describe('web tool through the real MCP input schema', () => {
     { label: 'a blank query', args: { action: 'search', query: ' '.repeat(3) }, text: WEB_SEARCH_USAGE },
     { label: 'a fetch without a url', args: { action: 'fetch' }, text: WEB_FETCH_USAGE },
   ])('refuses $label with its exact usage text without calling the executor', async ({ args, text }) => {
-    const executor = vi.fn<ToolExecutor>(async () => ({ text: 'unexpected', isError: false }));
+    const web = vi.fn<TypedToolExecutor<WebRequest>>(async () => ({ text: 'unexpected', isError: false }));
+    const executor = createToolDispatch(vi.fn<TypedToolExecutor<QuestionArgs>>(), web);
 
     expect(await callWebTool(executor, args)).toEqual({ text, isError: true });
-    expect(executor).not.toHaveBeenCalled();
+    expect(web).not.toHaveBeenCalled();
   });
 
   it('forwards a valid call to the executor under the web name', async () => {
