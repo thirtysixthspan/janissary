@@ -4,6 +4,7 @@ import { fileNavigatorCommit, fileNavigatorNothingToCommit } from './navigator-c
 import { resolveTreeSelections } from '../../file-navigator/selection-request.js';
 import type { FileNavigatorDetail } from '../../tab/types.js';
 import type { Managers } from '../../managers.js';
+import { settleInBackground } from '../../background.js';
 import type { BulkConflictPolicy, FileOpenerResolution, FileSelectionAction, FileNavigatorSelectionRecord } from '../../protocol.js';
 
 export type FileNavigatorControllerAdapter = {
@@ -71,10 +72,10 @@ export function createFileNavigatorControllerAdapter(managers: Managers): FileNa
     revealInFileNavigator: (label, requestOrder) => fileNavigatorRpc.revealInFileNavigator(managers, label, requestOrder),
     fileNavigatorRevealApplied: (label, revision) => fileNavigatorRpc.fileNavigatorRevealApplied(managers, label, revision),
     launchShellFor: (label) => {
-      void managers.plugins.openSibling('shell', { label, command: 'shell' });
+      settleInBackground(managers.plugins.openSibling('shell', { label, command: 'shell' }));
     },
     openDiffFor: (label) => {
-      void managers.plugins.openSibling('diff', { label, command: 'diff' });
+      settleInBackground(managers.plugins.openSibling('diff', { label, command: 'diff' }));
     },
   };
 }

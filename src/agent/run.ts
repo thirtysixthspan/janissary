@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { getConfig } from '../config.js';
+import { settleInBackground } from '../background.js';
 import { deferred } from '../deferred.js';
 import type { AgentRunView, AgentSnapshot } from './types.js';
 import type { AcpActivityKind } from '../acp/activity.js';
@@ -140,7 +141,8 @@ export class AgentRun {
       } catch {
         cleanupResult = Promise.resolve();
       }
-      void Promise.resolve(cleanupResult).catch(() => {});
+      // The run has already ended. Releasing the late resource is best effort.
+      settleInBackground(Promise.resolve(cleanupResult), () => {});
       throw new Error('Agent run has already ended.');
     }
     this.childIds.add(id);

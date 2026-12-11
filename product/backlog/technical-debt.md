@@ -4,17 +4,6 @@
 
 
 
-* Give the server's fire-and-forget dispatches one settle-and-report path instead of dropping their rejections.
-
-Existing Debt: More than a dozen server call sites discard a returned promise with a bare `void` and no rejection handler, while the ones that do catch use an anonymous `.catch(() => {})` that throws the reason away, so there is no shared answer to what happens when background work fails. Severity: 4/10
-
-Existing Risk: 6/10 - One rejected background dispatch becomes an unhandled rejection, which terminates the server process and every open tab with it; the plugin close capability is the sharpest path, since it drops the promise from the tab manager's close, whose resource walk deliberately rejects with an `AggregateError` when any manager's release fails.
-
-Proposal Risk: 2/10 - Every retained promise gets an explicit failure owner, but a deliberately silent drop must still be written as one, or the next reader cannot tell it from a forgotten `void`.
-
-Proposal: Add `src/background.ts` exporting `settleInBackground(task: Promise<unknown>, onError: (error: unknown) => void = reportToStderr): void`, which attaches `task.catch(onError)` and defaults to the one-line stderr report `defaultListenerError` in `src/bus.ts` already uses. Adopt it at the uncaught sites: `closeOwnTab` in `src/plugins/own-tab-capabilities.ts` (reporting through `notify` with the tab's label), `launchShell` in `src/conversations/manager.ts`, `src/controller/plugin-adapter.ts`, `src/controller/file/navigator-adapter.ts`, `src/file-navigator/manager/files.ts`, `src/file-navigator/filesystem-port.ts`, `src/plugins/diff/activate.ts`, `src/plugins/video/activate.ts`, `src/plugins/topics.ts`, and `dispatch` in `src/plugins/host-state.ts`. Rewrite the existing silent drops in `src/launch-sweeps.ts`, `src/plugins/activate.ts`, `src/agent/manager.ts`, `src/agent/launch.ts`, `src/agent/run.ts`, `src/acp/subagent-delivery.ts`, `src/subagent/execute-session.ts`, `src/subagent/launch.ts`, `src/remote/entry-factory.ts`, `src/remote/serve-mcp.ts`, and `src/remote/acp-session.ts` through the same helper with a one-line comment saying why the failure is intentionally quiet, so a new silent drop is a visible decision rather than the default. Add `src/background.test.ts` proving a rejected task reaches the handler and leaves no unhandled rejection, and keep `src/tab/close.test.ts` and the own-tab capability suites green.
-
-
 * Drive the agent-side ACP command gate from the same file-command predicates the tool table lists, instead of a second hand-copied denylist.
 
 Existing Debt: `gateAgentCommand` in `src/acp/tool-table.ts` refuses workspace commands by naming eight file predicates plus the web one one by one, while `createAcpToolTable` builds the file tool's `isCommandLine` from those same eight predicates in a separate expression and `nativeCommandTool` decides tool ownership from a third, prefix-based chain. Severity: 5/10

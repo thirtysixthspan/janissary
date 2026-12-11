@@ -31,6 +31,7 @@ import type { DiffSource } from '../plugins/diff/shared.js';
 import { searchText as searchTextAtRoot } from './search-text.js';
 import type { SearchMatch, SearchRequest } from '../search/types.js';
 import { applyPatchText } from '../file-patch/apply.js';
+import { settleInBackground } from '../background.js';
 
 export type WatchHandle = { stop: () => void };
 export type GitMetadata = {
@@ -149,7 +150,7 @@ export class LocalFileSystemPort implements FileSystemPort {
   }
 
   gitMetadata(root: string, onResult: (metadata: GitMetadata) => void): void {
-    void this.loadGitMetadata(root, onResult);
+    settleInBackground(this.loadGitMetadata(root, onResult));
   }
 
   // The working tree's changes against `HEAD`, for the far side's `change-set` operation. The reader

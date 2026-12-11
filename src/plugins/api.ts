@@ -428,6 +428,7 @@ export type TabPluginActivationModule = {
 // The declared intent table lives beside the contract it completes; re-exported here so a plugin
 // imports it from the same module as everything else in the contract.
 export { defineIntents, type TabPluginIntentEntry } from './define-intents.js';
+export { settleInBackground } from '../background.js';
 
 // The dockable-list command and notify pair, for the same reason and on the same terms as the intent
 // table beside it: a plugin whose whole tab is one dockable list of records wrote both by hand.

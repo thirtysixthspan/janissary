@@ -32,7 +32,7 @@ function makeManagers(tree?: string) {
   const managers = {
     tab: { tabs, cur: () => active, byLabel: () => active, append },
     fileNavigator: tree === undefined ? fileNavigator : { ...fileNavigator, rootOf: () => tree },
-    plugins: { declarations: tabPluginCatalog, runSelectionAction, openSibling: vi.fn() },
+    plugins: { declarations: tabPluginCatalog, runSelectionAction, openSibling: vi.fn(async () => {}) },
     notifications: new NotificationQueue(),
   } as unknown as Managers;
   return { managers, fileNavigator, append, runSelectionAction };

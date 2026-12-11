@@ -4,6 +4,7 @@ import {
   defineIntents,
   isRefreshIntent,
   noFileOpener,
+  settleInBackground,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
 } from '../api.js';
@@ -160,7 +161,7 @@ export function activate(): TabPluginActivation {
       refresh: {
         payload: isRefreshIntent,
         run: (tab, _payload: RefreshIntent, capabilities) => {
-          void sessionFor(capabilities).refresh(tab.instanceKey, capabilities);
+          settleInBackground(sessionFor(capabilities).refresh(tab.instanceKey, capabilities));
           return null;
         },
       },

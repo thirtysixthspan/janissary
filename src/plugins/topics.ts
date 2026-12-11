@@ -1,4 +1,5 @@
 import type { Managers } from '../managers.js';
+import { settleInBackground } from '../background.js';
 import { messageBus, type Subscription } from '../bus.js';
 import type {
   TabPluginNotification,
@@ -95,7 +96,7 @@ function actOnSessions(managers: Managers, action: TabPluginTopicAction): void {
     // channel and answers with the host's own `openSibling` rather than a manager of its own.
     case 'diff': {
       const row = managers.sessions.offers('diff', { label: action.label });
-      if (row) void managers.plugins.openSibling('diff', { label: row.label, command: 'diff' });
+      if (row) settleInBackground(managers.plugins.openSibling('diff', { label: row.label, command: 'diff' }));
     }
   }
 }

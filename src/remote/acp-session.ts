@@ -1,5 +1,6 @@
 import type { AcpLoopHandlers, AcpRunSnapshot, AcpSession, AcpToolHost } from '../acp/types.js';
 import { deferred } from '../deferred.js';
+import { settleInBackground } from '../background.js';
 import { AcpPromptControl } from '../acp/prompt-control.js';
 import type { RemoteChannel } from './channel/index.js';
 import type { ClientFrame, RemoteAcpActivityKind } from './protocol-frames.js';
@@ -77,7 +78,8 @@ export function createRemoteAcpSession(
   };
   let readinessReceived = false;
   const { promise: ready, resolve: resolveReady, reject: rejectReady } = deferred<boolean>();
-  void ready.catch(() => {});
+  // A connection can close before anyone awaits readiness, which still rejects for those callers.
+  settleInBackground(ready, () => {});
   let resolveRelease: (released: boolean) => void = () => {};
   let releasePromise: Promise<boolean> | undefined;
   let releaseTimer: ReturnType<typeof setTimeout> | undefined;

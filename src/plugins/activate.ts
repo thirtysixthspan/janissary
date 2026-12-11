@@ -7,6 +7,7 @@ import {
   type TabPluginDeclaration,
   type TabPluginLoader,
 } from './api.js';
+import { settleInBackground } from '../background.js';
 
 function validateDeclaration(declaration: TabPluginDeclaration): void {
   if (declaration.apiVersion !== TAB_PLUGIN_API_VERSION) {
@@ -96,7 +97,8 @@ function validateActivation(
 export function disposePluginActivation(activation: TabPluginActivation): void {
   try {
     const disposal = activation.dispose?.();
-    if (disposal) void disposal.catch(() => {});
+    // Disposal is best effort once the host has retired this activation.
+    if (disposal) settleInBackground(disposal, () => {});
   } catch {
     return;
   }
@@ -133,10 +135,9 @@ export async function activatePlugin(
     };
   } catch (error) {
     if (timedOut) {
-      void loading.then(
-        (activation) => { disposePluginActivation(activation); },
-        () => {},
-      );
+      // The timeout was already reported. A late failure has no additional outcome.
+      const disposeLate = async () => { disposePluginActivation(await loading); };
+      settleInBackground(disposeLate(), () => {});
     }
     throw error;
   }

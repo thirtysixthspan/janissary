@@ -31,7 +31,7 @@ function makeManagers() {
   const tabs = [active, notifications, editor];
   const edit = vi.fn((_command: string, _file: string, _label: string) => editor);
   const editAsText = vi.fn();
-  const run = vi.fn();
+  const run = vi.fn(async () => {});
   const append = vi.fn();
   const workspaceLabelOf = vi.fn(() => 'creator' as string | undefined);
   const entryOf = vi.fn(() => ({

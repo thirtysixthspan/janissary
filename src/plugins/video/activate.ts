@@ -1,6 +1,7 @@
 import path from 'node:path';
 import {
   defineIntents,
+  settleInBackground,
   type TabPluginActivation,
   type TabPluginServerCapabilities,
 } from '../api.js';
@@ -31,7 +32,8 @@ export function activate(): TabPluginActivation {
       if (isSnapshotArgument(argument)) {
         const request = parseSnapshotArgument(argument);
         if ('error' in request) return capabilities.rejectRequest(request.error);
-        void startSnapshot(request, capabilities);
+        const snapshot = startSnapshot(request, capabilities);
+        if (snapshot) settleInBackground(snapshot);
         return;
       }
       capabilities.openClaimedFiles(argument);

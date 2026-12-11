@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { messageBus } from '../bus.js';
+import { settleInBackground } from '../background.js';
 import type { CommandInvocationContext, CommandManagers } from '../commands/types.js';
 import { resolveAgentSnapshot } from './task-resolution.js';
 import { janissaryRoot } from '../janissary-root.js';
@@ -41,7 +42,8 @@ function linkRunToCaller(
   signal: AbortSignal, managers: CommandManagers, completion: Promise<void>,
 ): () => void {
   if (parent) trackChildRun(parent, run, managers, completion);
-  const abortRun = () => { void managers.agent.finish(run.id, 'terminated').catch(() => {}); };
+  // Abort only requests termination. The run's settlement path owns its cleanup result.
+  const abortRun = () => { settleInBackground(managers.agent.finish(run.id, 'terminated'), () => {}); };
   signal.addEventListener('abort', abortRun, { once: true });
   return abortRun;
 }
