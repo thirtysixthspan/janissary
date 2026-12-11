@@ -20,6 +20,13 @@ The most recent snapshot is kept by the client, so the app shows the session's c
 soon as it is ready to display it, even when the snapshot answering `init` arrived first. A launch
 never sits on `Connecting…` while the session is up just because that one reply came early.
 
+### Server events
+
+Every kind of server event has a client handler. The client handles each event the server sends,
+from state snapshots and partial tab updates through terminal output, layout, notifications, and
+RPC replies. An event kind the client has no handler for is an error naming the kind, never a
+silent drop, so a new event cannot look wired while doing nothing on every client.
+
 ### Reconnection and browser history restoration
 
 When the browser restores the app from its back/forward cache, the previously released WebSocket client is replaced with a new connection and sends the normal `init` request. The server keeps the session available for one second after its last client disconnects, and cancels that pending shutdown when the replacement connection arrives during that window. A reload or reopen whose page is still loading from this server gets the same protection for longer: while the shutdown countdown is pending, each page-load request the server answers restarts it at a thirty-second window, so a slow cold load finishes and connects instead of the server exiting mid-load. If no client connects within that window after the last page-load request, shutdown proceeds. Page-load requests never start a countdown on their own; only a disconnect does.

@@ -4,17 +4,6 @@
 
 
 
-* Make the web client's server-event dispatch exhaustive so a new wire event cannot be silently ignored.
-
-Existing Debt: `JanusClient.onEvent` in `web/src/shared/ws/ws.ts` switches over the server event union with a `// No default` tail and no `never` guard, while two of the codebase's other wire dispatchers end in one (`unhandledClientMethod` in `src/client-message.ts` and `unhandledRemoteFrame` in `src/remote/frame/decode.ts`). Severity: 3/10
-
-Existing Risk: 3/10 - A new event added to `src/protocol/events.ts` compiles everywhere, is sent by the server, and is dropped by every client with no runtime symptom, so the feature looks wired but never fires.
-
-Proposal Risk: 1/10 - The guard turns that omission into a build error, but it cannot decide what a client should do with the new event, so its handler still has to be written deliberately.
-
-Proposal: Because `src/shared/ws/ws.ts` sits at the file-size limit, move `onEvent` into a new `web/src/shared/ws/server-event-dispatch.ts` exporting `dispatchServerEvent(client, event: ServerEvent): void` with the existing switch and a `default: { return unhandledServerEvent(event); }` branch, where `unhandledServerEvent(event: never): never` throws `Unhandled server event: ...` as the runtime backstop; `JanusClient` keeps a private one-line `onEvent` that delegates. Add cases to `web/src/shared/ws/ws.test.ts` that a phantom event cast to the union throws, and that each real event kind still reaches its listener, following the phantom-method shape `src/message/handler-exhaustive.test.ts` uses on the server side.
-
-
 * Route the remaining plugin record lists through the published list-selection rule and hook instead of hand-rolled copies.
 
 Existing Debt: `nextListSelection` and `useListSelection` are published from `web/src/shared/list-selection.ts` and used by the launcher, hosts, sessions, conversations, and diff tabs, but `web/src/plugins/sql/sql-keys.ts` reimplements the rule as `nextRowSelection` with a comment claiming a plugin cannot import it, `web/src/plugins/schedules/SchedulesTab.tsx` hand-rolls the scroll-into-view and clamp effects the hook already owns, and `web/src/plugins/scripts/ScriptsTab.tsx` hand-rolls name-keyed selection. Severity: 3/10
