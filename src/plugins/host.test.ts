@@ -674,3 +674,95 @@ describe('TabPluginHost activation', () => {
     expect(dispose).toHaveBeenCalledOnce();
   });
 });
+
+describe('TabPluginHost tab-closed delivery', () => {
+  it('tells an active plugin its tab closed, by instance key', async () => {
+    const { managers } = makeManagers();
+    const tabClosed = vi.fn(async () => {});
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation({ tabClosed })),
+    });
+    await host.runOpener('fixture', 'inline', '/tmp/a.fixture', origin);
+    managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab);
+
+    host.closeTab('fixture-1');
+
+    await vi.waitFor(() => { expect(tabClosed).toHaveBeenCalledWith('one'); });
+    expect(tabClosed).toHaveBeenCalledOnce();
+    expect(host.statusFor('fixture')).toMatchObject({ state: 'active' });
+  });
+
+  it('disables only the plugin whose tabClosed throws, without throwing out of closeTab', async () => {
+    const { managers } = makeManagers();
+    const tabClosed = vi.fn(() => { throw new Error('cleanup broke'); });
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation({ tabClosed })),
+    });
+    await host.runOpener('fixture', 'inline', '/tmp/a.fixture', origin);
+    managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab);
+
+    expect(() => host.closeTab('fixture-1')).not.toThrow();
+
+    await vi.waitFor(() => {
+      expect(host.statusFor('fixture')).toMatchObject({ state: 'disabled', reason: 'cleanup broke' });
+    });
+  });
+
+  it('disables only the plugin whose tabClosed rejects', async () => {
+    const { managers } = makeManagers();
+    const tabClosed = vi.fn(async () => { throw new Error('async cleanup broke'); });
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation({ tabClosed })),
+    });
+    await host.runOpener('fixture', 'inline', '/tmp/a.fixture', origin);
+    managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab);
+
+    host.closeTab('fixture-1');
+
+    await vi.waitFor(() => {
+      expect(host.statusFor('fixture')).toMatchObject({ state: 'disabled', reason: 'async cleanup broke' });
+    });
+  });
+
+  it('does nothing for an unknown label or a tab no plugin owns', async () => {
+    const { managers } = makeManagers();
+    const tabClosed = vi.fn();
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation({ tabClosed })),
+    });
+    await host.runOpener('fixture', 'inline', '/tmp/a.fixture', origin);
+    managers.tab.tabs.push(
+      { label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab,
+      { label: 'plain' } as Tab,
+    );
+
+    expect(() => host.closeTab('missing')).not.toThrow();
+    expect(() => host.closeTab('plain')).not.toThrow();
+    expect(tabClosed).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')).toMatchObject({ state: 'active' });
+  });
+
+  it('never activates a plugin to tell it a tab closed', () => {
+    const { managers } = makeManagers();
+    const load = vi.fn(loader(activation({ tabClosed: vi.fn() })));
+    const host = new TabPluginHost(managers, [declaration()], { fixture: load });
+    managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab);
+
+    host.closeTab('fixture-1');
+
+    expect(load).not.toHaveBeenCalled();
+    expect(host.statusFor('fixture')).toMatchObject({ state: 'declared' });
+  });
+
+  it('closes without error when the plugin supplies no tabClosed', async () => {
+    const { managers } = makeManagers();
+    const host = new TabPluginHost(managers, [declaration()], {
+      fixture: loader(activation()),
+    });
+    await host.runOpener('fixture', 'inline', '/tmp/a.fixture', origin);
+    managers.tab.tabs.push({ label: 'fixture-1', plugin: { id: 'fixture', instanceKey: 'one' } } as Tab);
+
+    expect(() => host.closeTab('fixture-1')).not.toThrow();
+    expect(host.statusFor('fixture')).toMatchObject({ state: 'active' });
+  });
+});

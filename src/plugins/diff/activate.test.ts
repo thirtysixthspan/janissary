@@ -27,22 +27,14 @@ function makeCapabilities(overrides: Record<string, unknown> = {}) {
   // A remote workspace's tab joins the channel through `launchTab`, which never focuses an existing
   // tab, so a mock that only records the request is enough to see which tab was joined.
   const launchTab = vi.fn(() => ({ label: 'diff-2' }));
-  // The tabs the host would still hold open: every key a call opened or launched, less the ones a
-  // test has closed since.
-  const closed = new Set<string>();
-  const ownTabKeys = vi.fn(() => {
-    const calls = [...openOrFocusTab.mock.calls, ...launchTab.mock.calls] as unknown as [string][];
-    return [...new Set(calls.map(([key]) => key)).difference(closed)];
-  });
-  const close = (key: string) => { closed.add(key); };
   const capabilities = {
     openOrFocusTab, updateTab, openInEditor, dispatchLineWithOutput, rejectRequest, reportFailure, originTab,
-    readSettings, saveSettings, launchTab, ownTabKeys,
+    readSettings, saveSettings, launchTab,
     ...overrides,
   };
   return {
     capabilities: capabilities as never, openOrFocusTab, updateTab, openInEditor, dispatchLineWithOutput,
-    originTab, readSettings, saveSettings, launchTab, close,
+    originTab, readSettings, saveSettings, launchTab,
   };
 }
 
@@ -362,9 +354,9 @@ describe('diff plugin activation', () => {
     expect(openOrFocusTab).not.toHaveBeenCalled();
   });
 
-  // No notification tells the plugin a tab closed, so only asking the host which of its tabs are open
-  // shows the session the remote diff is gone. Refocusing it would open a tab with no channel behind
-  // it, which then reports that the remote host did not answer.
+  // The host tells the plugin its remote diff tab closed, so the session drops it at once.
+  // Refocusing it would open a tab with no channel behind it, which then reports that the remote
+  // host did not answer; the next open must join the channel again instead.
   it('rejoins the channel for a remote workspace diff that was closed, rather than refocusing it', () => {
     const remoteWorkspace = '/srv/proj/.janissary/workspace/remote';
     const fake = makeCapabilities({
@@ -383,7 +375,7 @@ describe('diff plugin activation', () => {
     expect(fake.openOrFocusTab).toHaveBeenCalledTimes(1);
     expect(fake.launchTab).toHaveBeenCalledTimes(1);
 
-    fake.close(`workspace:${remoteWorkspace}`);
+    activation.tabClosed?.(`workspace:${remoteWorkspace}`);
     activation.command?.('on remote', fake.capabilities);
     expect(fake.launchTab).toHaveBeenCalledTimes(2);
     expect(fake.openOrFocusTab).toHaveBeenCalledTimes(1);

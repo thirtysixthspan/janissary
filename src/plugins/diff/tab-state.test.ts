@@ -31,6 +31,22 @@ describe('DiffTab read deadlines', () => {
       state: 'error', message: 'Git diff read timed out after 30000 ms',
     });
   });
+
+  it('dispose aborts a read still in flight', async () => {
+    const openOrFocusTab = vi.fn((_key: string, create: () => unknown) => create());
+    const updateTab = vi.fn((_key: string, update: () => { payload: DiffPayload }) => update());
+    const capabilities = { openOrFocusTab, updateTab } as unknown as TabPluginServerCapabilities;
+    const read: ChangeSetReader = vi.fn((_root, _capabilities, _fullFiles, signal) => new Promise<ChangeSetResult>((_resolve, reject) => {
+      signal?.addEventListener('abort', () => { reject(signal.reason); }, { once: true });
+    }));
+    const tab = new DiffTab('diff', 'diff', '/repo', { root: '/repo' }, read, capabilities, { split: false });
+
+    tab.open('/repo', { root: '/repo' }, capabilities);
+    tab.dispose();
+
+    expect(read).toHaveBeenCalledOnce();
+    expect(read.mock.calls[0]?.[3]?.aborted).toBe(true);
+  });
 });
 
 describe('DiffTab change source', () => {

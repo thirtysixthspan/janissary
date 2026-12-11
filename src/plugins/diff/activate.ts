@@ -206,6 +206,9 @@ export function activate(): TabPluginActivation {
       },
     }),
     opener: noFileOpener('diff'),
+    tabClosed(instanceKey) {
+      session?.tabClosed(instanceKey);
+    },
     dispose() {
       session?.dispose();
       session = null;
