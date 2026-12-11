@@ -23,7 +23,6 @@ export const sqlManifest = {
     'note',
     'openOrFocusTab',
     'updateTab',
-    'ownTabKeys',
     'projectFileList',
     'topicData',
     'topicAction',

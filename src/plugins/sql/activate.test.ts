@@ -87,11 +87,10 @@ function fakeCapabilities(initial: DatabasesView = emptyView(), respond?: Respon
   // The tabs the host would still hold open: every one opened, less the ones a test has closed.
   const closed = new Set<string>();
   const openKeys = () => [...new Set(opened.map((entry) => entry.key)).difference(closed)];
-  const close = (key: string) => { closed.add(key); };
+  const close = (key: string) => { closed.add(key); activation.tabClosed?.(key); };
   const capabilities = {
     note: vi.fn(),
     notifyUser,
-    ownTabKeys: openKeys,
     openOrFocusTab: (key: string, factory: () => TabPluginPayload) => {
       closed.delete(key);
       opened.push({ key, value: factory() });
@@ -351,8 +350,8 @@ describe('sql plugin command', () => {
     expect(fixture.opened).toHaveLength(2);
   });
 
-  // No notification reaches a plugin whose last tab has closed, so nothing else would drop the copy
-  // it kept — and reopening from it would skip the schema and resurrect whatever it was waiting on.
+  // The host reports the close through `tabClosed`, which drops the copy the plugin kept — reopening
+  // from it would skip the schema and resurrect whatever the closed tab was waiting on.
   it('starts a closed tab over when its database is opened again', () => {
     const fixture = fakeCapabilities(emptyView(), answering());
     openTab(fixture, 'shop');

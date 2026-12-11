@@ -46,13 +46,6 @@ export class ConversationTabs {
   }
 
   update(data: ConversationsView, keys: readonly string[], capabilities: TabPluginServerCapabilities): void {
-    const open = new Set(keys);
-    for (const key of this.drafts.keys()) {
-      if (!open.has(key)) this.drafts.delete(key);
-    }
-    for (const key of this.forwarded) {
-      if (!open.has(key)) this.forwarded.delete(key);
-    }
     for (const key of keys) {
       const payload = conversationPayload(data, key);
       if (!payload) continue;
@@ -71,6 +64,11 @@ export class ConversationTabs {
     if (this.forwarded.has(id) || !this.drafts.has(id)) return undefined;
     this.forwarded.add(id);
     return this.drafts.get(id);
+  }
+
+  forget(key: string): void {
+    this.drafts.delete(key);
+    this.forwarded.delete(key);
   }
 
   dispose(): void {

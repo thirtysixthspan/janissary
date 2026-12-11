@@ -2,17 +2,6 @@
 
 ## ready
 
-* Move the SQL and conversations plugins onto the host's per-tab close notification and delete their notification-driven pruning.
-
-Existing Debt: The host's `tabClosed(instanceKey)` activation hook is wired only by the diff plugin (`src/plugins/diff/session.ts`, `src/plugins/diff/activate.ts`), while `SqlTabs` in `src/plugins/sql/tabs.ts` still prunes its three per-tab maps against the open-tab set on every `databases` notification and again before opening a tab, and `ConversationTabs` in `src/plugins/conversations/tabs.ts` re-derives the open set and sweeps its drafts and forwarded sets on every notification — the completed plan for the hook explicitly deferred both migrations until each proves its keyspace against the notification. Severity: 5/10
-
-Existing Risk: 4/10 - Cleanup is coupled to notification traffic, so after the last tab closes no notification arrives to prune, and correctness rests on the second, open-time prune in `src/plugins/sql/open-tab.ts`; a path that forgets either prune resurrects a closed tab's payload, pending requests or draft the next time its key is opened.
-
-Proposal Risk: 2/10 - Closing a tab would forget its plugin state structurally at close time, but a plugin whose keys can outlive their tab in some other host record (a reopened instance key, a remote process key) would lose state the notification prune was conservatively keeping — the reopen cases have to prove the keyspace first.
-
-Proposal: Add a `forget(key)` to `SqlTabs` in `src/plugins/sql/tabs.ts` deleting the key from `payloads`, `paths` and `remotes`, and to `ConversationTabs` in `src/plugins/conversations/tabs.ts` deleting it from `drafts` and `forwarded`; wire `tabClosed(instanceKey)` in `src/plugins/sql/activate.ts` and `src/plugins/conversations/activate.ts` to it, following `src/plugins/diff/activate.ts`. Delete the notification-time `tabs.prune(event.tabs)` in `src/plugins/sql/activate.ts`, the pre-open prune carrying the resurrection comment in `src/plugins/sql/open-tab.ts`, and the open-set sweep at the top of `ConversationTabs.update`, keeping `dispose()` clearing everything. Verify against the delivery contract in `src/plugins/tab-closed.ts` that close is reported for every owned tab (including remote SQL tabs keyed by session, process and database), then add close-then-reopen-same-key cases to `src/plugins/sql/activate.test.ts` and `src/plugins/conversations/activate.test.ts` asserting no payload, path, remote target or draft is resurrected; `src/plugins/host.test.ts` already pins `tabClosed` delivery.
-
-
 * Give the remaining hand-rolled publish registries the shared identity-guarded unregister so a stale teardown cannot delete a successor's live registration.
 
 Existing Debt: `createKeyedRegistry` in `web/src/shared/keyed-registry.ts` exists because a remount's delayed cleanup must not unregister a successor under the same key, and the drop and terminal-selection registries already use it, but `createPluginChordRegistry` in `web/src/plugins/PluginChords.tsx` still deletes its space-joined claim key unconditionally and finds claims by suffix-scanning those keys in `run()`, and the navigator selection registry in `web/src/file-navigator/file/navigator-selection-registry.ts` clears by label unconditionally while its publish effect republishes on every selection change. Severity: 5/10

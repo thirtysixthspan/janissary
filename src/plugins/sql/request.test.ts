@@ -121,14 +121,14 @@ describe('apply with two remote tabs naming one store', () => {
     }));
   });
 
-  it('drops only the closing key and still targets the surviving tab after the prune', () => {
+  it('forgets only the closing key and still targets the surviving tab', () => {
     const { caps, tabs } = remoteCaps();
     const firstPayload = payload({ database: store });
     const firstRequest = planRequest('query', firstPayload);
     apply(first, { payload: firstPayload, request: firstRequest }, caps, tabs);
     apply(second, { payload: payload({ database: store }), request: planRequest('query', payload({ database: store })) }, caps, tabs);
 
-    tabs.prune([first]);
+    tabs.forget(second);
 
     expect(tabs.read(first)?.pending).toEqual(firstRequest.pending);
     expect(tabs.remoteFor(first)).toEqual(firstTarget);

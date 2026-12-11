@@ -34,9 +34,6 @@ export function openDatabase(
   }
   const title = isPath ? path.basename(database).replace(/\.sqlite$/i, '') : database.replace(/\.sqlite$/i, '');
   const key = remote === undefined ? instanceKeyFor(database) : remoteInstanceKey(remote.session, remote.process, database);
-  // A tab closed since its payload was kept would otherwise come back with that payload — and any
-  // request it was still waiting on — instead of reading its schema afresh.
-  tabs.prune(capabilities.ownTabKeys());
   const existing = tabs.read(key);
   if (existing) {
     capabilities.openOrFocusTab(key, () => ({ title, payload: existing }));

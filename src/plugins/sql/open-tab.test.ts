@@ -23,8 +23,6 @@ function fake(databases: DatabasesView['databases'] = REFS) {
     topicData: () => view,
     // Nothing answers the schema read; these cases assert the tab, not the fold.
     topicAction: vi.fn(),
-    // Report opened keys so `prune` keeps the payload the reopen case observes.
-    ownTabKeys: () => opened.map((entry) => entry.key),
     openOrFocusTab: (key: string, factory: () => TabPluginPayload) => {
       const value = factory();
       opened.push({ key, title: value.title, payload: value.payload as SqlPayload });
@@ -186,13 +184,18 @@ describe('openDatabase for a remote memory store', () => {
     const firstRequest = planRequest('query', firstPayload);
     apply(firstKey, { payload: firstPayload, request: firstRequest }, fixture.capabilities, fixture.tabs);
 
-    // The host reports the second tab closed; only its key is pruned.
-    fixture.tabs.prune([firstKey]);
+    fixture.tabs.rememberPath(firstKey, 'first.csv', '/tmp/first.csv');
+    fixture.tabs.rememberPath(secondKey, 'second.csv', '/tmp/second.csv');
+
+    // The host reports the second tab closed; only its key is forgotten.
+    fixture.tabs.forget(secondKey);
 
     expect(fixture.tabs.read(firstKey)?.pending?.id).toBe(firstRequest.pending.id);
     expect(fixture.tabs.remoteFor(firstKey)).toEqual(first);
+    expect(fixture.tabs.pathFor(firstKey, 'first.csv')).toBe('/tmp/first.csv');
     expect(fixture.tabs.read(secondKey)).toBeUndefined();
     expect(fixture.tabs.remoteFor(secondKey)).toBeUndefined();
+    expect(fixture.tabs.pathFor(secondKey, 'second.csv')).toBeUndefined();
 
     openDatabase('shared', fixture.capabilities, fixture.tabs, second, 'harness');
     expect(fixture.capabilities.topicAction).toHaveBeenLastCalledWith(expect.objectContaining({

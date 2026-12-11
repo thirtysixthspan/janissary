@@ -90,8 +90,8 @@ export function resultFor(data: DatabasesView, id: string, database: string): Da
  * The tab state a host notification cannot reconstruct. The payload is the view, but a notification
  * carries no payloads, so the plugin keeps the last one it wrote per tab in order to fold the next
  * answer into it, plus each finished export's path so its `/open/` reference is registered exactly
- * once. Pruned against the open-tab set on every notification and before a tab is opened, since no
- * notification arrives once the last tab has closed, so nothing outlives its tab.
+ * once. The host reports each tab's close through the activation's `tabClosed`, which forgets the
+ * key here, so nothing outlives its tab.
  */
 export class SqlTabs {
   private readonly payloads = new Map<string, SqlPayload>();
@@ -128,18 +128,10 @@ export class SqlTabs {
 
   remoteFor(key: string): SqlRemoteTarget | undefined { return this.remotes.get(key); }
 
-  prune(keys: readonly string[]): void {
-    const open = new Set(keys);
-    for (const key of this.payloads.keys()) {
-      if (!open.has(key)) this.payloads.delete(key);
-    }
-    for (const key of this.paths.keys()) {
-      if (!open.has(key)) this.paths.delete(key);
-    }
-    for (const key of this.remotes.keys()) {
-      if (open.has(key)) continue;
-      this.remotes.delete(key);
-    }
+  forget(key: string): void {
+    this.payloads.delete(key);
+    this.paths.delete(key);
+    this.remotes.delete(key);
   }
 
   dispose(): void {
