@@ -938,6 +938,17 @@ describe('RemoteManager — settling the remote root', () => {
     h.dispose();
   });
 
+  it('sends the models snapshot on provision', () => {
+    const h = rootHarness(undefined);
+    h.transport().onData(`${encodeHandshake()}\n`);
+    const sent = h.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string; catalog?: unknown });
+    expect(sent).toEqual([expect.objectContaining({
+      type: 'provision',
+      catalog: { claude: [{ id: 'fixture-model' }] },
+    })]);
+    h.dispose();
+  });
+
   it('passes keystrokes to ssh before the handshake and drops them after it', () => {
     const h = rootHarness(undefined);
     h.transport().onInput?.('hunter2\r');
