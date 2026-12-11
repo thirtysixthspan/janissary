@@ -762,24 +762,22 @@ describe('recorded child terminal', () => {
 
 type DeferredSession = {
   session: OpenCodeSession;
-  allow: (variants?: readonly string[]) => void;
-  unsupported: () => void;
+  allow: () => void;
+  refuse: () => void;
 };
 
-// A session whose first call stays pending until the test allows it, so delivery ordering is
-// observable while the selection is in flight. A session that cannot enumerate variants at all is
-// a refusal, the same path the real adapter takes; a variant list that leaves out the requested
-// effort is not, because the effort is applied without checking it.
+// A session whose model switch stays pending until the test allows it, so delivery ordering is
+// observable while the selection is in flight. A refused switch is a refusal, the same path the
+// real adapter takes.
 function deferredSession(): DeferredSession {
-  const variants = Promise.withResolvers<readonly string[] | undefined>();
+  const applied = Promise.withResolvers<boolean>();
   return {
     session: {
-      variantsFor: () => variants.promise,
-      apply: async () => true,
+      apply: () => applied.promise,
       measured: async () => ({ model: 'opencode-go/deepseek-v4-pro', variant: 'high' }),
     },
-    allow: (supported = ['high']) => { variants.resolve(supported); },
-    unsupported: () => { variants.resolve(undefined); },
+    allow: () => { applied.resolve(true); },
+    refuse: () => { applied.resolve(false); },
   };
 }
 
@@ -816,24 +814,25 @@ describe('OpenCode selection ordering', () => {
       harness: 'opencode', openCodeSession: () => deferred.session,
     });
     await vi.advanceTimersByTimeAsync(0);
-    deferred.unsupported();
+    deferred.refuse();
     await vi.advanceTimersByTimeAsync(0);
     await tick(3);
     expect(input).not.toHaveBeenCalled();
     expect(record).toMatchObject({
       status: 'failed',
-      reason: 'The installed OpenCode cannot enumerate variants for "opencode-go/deepseek-v4-pro".',
+      reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro" with effort "high".',
     });
     service.dispose();
   });
 
-  it('writes the first prompt when the model lists no variant matching the requested effort', async () => {
-    const deferred = deferredSession();
+  it('writes the first prompt when the session reports the model with no variant back', async () => {
+    const session: OpenCodeSession = {
+      apply: async () => true,
+      measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
+    };
     const { service, record, input } = localLaunch({
-      harness: 'opencode', openCodeSession: () => deferred.session,
+      harness: 'opencode', openCodeSession: () => session,
     });
-    await vi.advanceTimersByTimeAsync(0);
-    deferred.allow([]);
     await vi.advanceTimersByTimeAsync(0);
     await tick();
     expect(input).toHaveBeenLastCalledWith('pty-1', LAUNCHED_TASK);

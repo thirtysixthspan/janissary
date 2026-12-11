@@ -8,11 +8,11 @@ const OPEN_CODE_SESSION_POLL_MS = 100;
 // variant. The variant is OpenCode's own name for the effort level.
 export type OpenCodeSessionSnapshot = Readonly<{ model: string; variant?: string }>;
 
-// The private session surface this adapter needs. `variantsFor` answers undefined when the
-// installed OpenCode cannot enumerate a model's variants at all, which is the missing-capability
-// case; an empty list is a supported model with no variants.
+// The private session surface this adapter needs: apply a model selection to the session and
+// read the session's effective model back. There is no variant enumeration to consult; the
+// installed OpenCode answers its model list empty against a live standalone session, so the
+// switch and the read-back are the only evidence selection can rely on.
 export type OpenCodeSession = Readonly<{
-  variantsFor: (model: string) => Promise<readonly string[] | undefined>;
   apply: (model: string, variant: string | undefined) => Promise<boolean>;
   measured: () => Promise<OpenCodeSessionSnapshot | undefined>;
 }>;
@@ -23,21 +23,17 @@ export type OpenCodeSelectionOutcome =
   | Readonly<{ selection: OpenCodeSelection }>
   | Readonly<{ refusal: LaunchRefusal }>;
 
-// The one decision every OpenCode model selection goes through: the capability must exist, the
-// application must be accepted, and the session itself must report the requested model back.
-// Janissary's own launch record is not evidence that the provider took it. A requested effort is
-// applied as the model's variant but neither checked against the model's variant list nor read
-// back: like an interactive launch, OpenCode decides what a variant it does not offer means. The
-// switch answers only success or failure, so a refused switch names every value it was given.
+// The one decision every OpenCode model selection goes through: the application must be
+// accepted, and the session itself must report the requested model back. Janissary's own launch
+// record is not evidence that the provider took it. A requested effort is applied as the model's
+// variant but neither checked against a variant list nor read back: like an interactive launch,
+// OpenCode decides what a variant it does not offer means. The switch answers only success or
+// failure, so a refused switch names every value it was given.
 export async function selectOpenCodeSession(
   session: OpenCodeSession,
   model: string,
   effort: string | undefined,
 ): Promise<OpenCodeSelectionOutcome> {
-  const variants = await session.variantsFor(model);
-  if (variants === undefined) {
-    return { refusal: invalidLaunch(`The installed OpenCode cannot enumerate variants for "${model}".`) };
-  }
   if (!(await session.apply(model, effort))) {
     const withEffort = effort === undefined ? '' : ` with effort "${effort}"`;
     return { refusal: invalidLaunch(`OpenCode refused model "${model}"${withEffort}.`) };
@@ -56,6 +52,9 @@ export async function selectOpenCodeSession(
 export type OpenCodeSessionWait = Readonly<{
   signal?: AbortSignal;
   settled?: () => boolean;
+  // The session created for this launch before the child spawned. When given, selection
+  // addresses it directly instead of discovering the child's session.
+  sessionId?: string;
   since?: number;
   now?: () => number;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
@@ -71,6 +70,36 @@ export type OpenCodeSessionHost = Readonly<{
   cwdOf: (label: string) => string | undefined;
 }>;
 
+// Create the child's session before its TUI spawns. The TUI persists a session only when the
+// first prompt is submitted, so a launch that must select before delivering that prompt creates
+// the session itself and launches the TUI attached to it (`-s <id>`); selection then addresses
+// the known id instead of waiting for a session no prompt has created yet.
+export async function createOpenCodeSession(
+  run: OpenCodeApiRunner,
+  cwd: string,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  const result = await run(['session.create', '--data', '{}'], cwd, signal);
+  if (!result.ok) return undefined;
+  return text(record(record(result.data)?.data)?.id);
+}
+
+// Create the session only when the launch needs one for selection, answering undefined when it
+// does not or when creation fails, so callers fall back to discovering the child's session.
+export async function createOpenCodeSessionIf(
+  run: OpenCodeApiRunner,
+  cwd: string,
+  needed: boolean,
+  signal?: AbortSignal,
+): Promise<string | undefined> {
+  if (!needed) return undefined;
+  try {
+    return await createOpenCodeSession(run, cwd, signal);
+  } catch {
+    return undefined;
+  }
+}
+
 // The adapter for one delegated child. It resolves the child's live terminal first, then its
 // working directory, and only then waits for the private session: a child with no running
 // terminal has no session to select into.
@@ -83,10 +112,9 @@ export async function openCodeSessionFor(
   if (host.terminalIdFor(label) === undefined) return undefined;
   const cwd = host.cwdOf(label);
   if (cwd === undefined) return undefined;
-  const sessionId = await discoverSessionId(host, label, run, cwd, wait);
+  const sessionId = wait.sessionId ?? await discoverSessionId(host, label, run, cwd, wait);
   if (sessionId === undefined) return undefined;
   return {
-    variantsFor: (model) => variantsFor(run, cwd, model, wait.signal),
     apply: (model, variant) => applyModel(run, cwd, sessionId, model, variant, wait.signal),
     measured: () => measuredModel(run, cwd, sessionId, wait.signal),
   };
@@ -191,23 +219,6 @@ function hasParent(session: Record<string, unknown>): boolean {
 function created(session: Record<string, unknown>): number {
   const value = record(session.time)?.created;
   return typeof value === 'number' ? value : 0;
-}
-
-async function variantsFor(
-  run: OpenCodeApiRunner,
-  cwd: string,
-  model: string,
-  signal: AbortSignal | undefined,
-): Promise<readonly string[] | undefined> {
-  const result = await run(['model.list'], cwd, signal);
-  if (!result.ok) return undefined;
-  const match = records(record(result.data)?.data).find((entry) => modelRef(entry) === model);
-  if (match === undefined) return undefined;
-  if (!Array.isArray(match.variants)) return undefined;
-  return records(match.variants).flatMap((variant) => {
-    const id = text(variant.id);
-    return id === undefined ? [] : [id];
-  });
 }
 
 async function applyModel(

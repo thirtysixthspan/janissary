@@ -30,7 +30,7 @@ export type LocalLaunchOptions = Readonly<{
   effort?: string;
   // The private OpenCode session for the child, resolved by tab label. The production default
   // finds it through the terminal attached to the tab; tests supply a fake.
-  openCodeSession?: (label: string) => OpenCodeSession | undefined;
+  openCodeSession?: (label: string, sessionId?: string) => OpenCodeSession | undefined;
 }>;
 
 // The delegated child's fixed launch environment: a fresh networked workspace with the E2E
@@ -116,7 +116,7 @@ class RunLaunchOutcome {
   report(event: HarnessLaunchOutcome): void {
     switch (event.type) {
       case 'tab': { this.tab(event.label); return; }
-      case 'started': { this.started(event.label, event.ptyId); return; }
+      case 'started': { this.started(event.label, event.ptyId, event.sessionId); return; }
       case 'refused': { this.settle({ status: 'failed', reason: event.message }); return; }
       case 'provisioning-failed': { this.settle({ status: 'failed', reason: event.message }); return; }
       case 'closed': {
@@ -138,7 +138,7 @@ class RunLaunchOutcome {
     this.record.stopChild = () => { this.stopTab(label); };
   }
 
-  private started(label: string, ptyId: string): void {
+  private started(label: string, ptyId: string, sessionId?: string): void {
     if (this.terminal || this.record.terminalStatus !== undefined) {
       this.closeTab(label);
       return;
@@ -151,7 +151,7 @@ class RunLaunchOutcome {
     });
     // Delivery starts only after the OpenCode session selection has applied the model and variant,
     // so the first prompt can never reach the child before its requested effort does.
-    void this.selectSession(label)
+    void this.selectSession(label, sessionId)
       .then(() => { this.startDelivery(label); })
       .catch((error) => { this.failStartup(label, errorText(error)); });
   }
@@ -173,7 +173,7 @@ class RunLaunchOutcome {
   // after the PTY starts, so discovery waits for it, bounded by the run's deadline and abort
   // signal. A session that never appears, a missing capability, or a measured effort that
   // disagrees with the request settles the child as failed.
-  private async selectSession(label: string): Promise<void> {
+  private async selectSession(label: string, sessionId?: string): Promise<void> {
     const model = this.options.model;
     if (this.options.harness !== 'opencode' || model === undefined) return;
     const provider = this.options.openCodeSession;
@@ -185,8 +185,9 @@ class RunLaunchOutcome {
         signal: this.record.abortController.signal,
         settled: () => this.record.terminalStatus !== undefined,
         since: Date.parse(this.record.updatedAt),
+        ...(sessionId !== undefined && { sessionId }),
       })
-      : provider(label);
+      : provider(label, sessionId);
     if (this.terminal || this.record.terminalStatus !== undefined) return;
     if (session === undefined) {
       this.failStartup(label, 'The OpenCode session for the child is unavailable.');

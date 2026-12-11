@@ -45,11 +45,12 @@ const LAUNCH_ARGS: Record<string, string> = {
 // server all reach it as one inline config layer exported before the program.
 // `opencodeCommand('opencode-go/deepseek-v4-pro', 'high', false)` →
 // `OPENCODE_CONFIG_CONTENT='{"model":"opencode-go/deepseek-v4-pro#high"}' opencode $(…probe…)`.
-function opencodeCommand(model: string | undefined, effort: string | undefined, mcp: boolean): string {
+function opencodeCommand(model: string | undefined, effort: string | undefined, mcp: boolean, session?: string): string {
   const config = opencodeConfigAssignment({
     model, variant: effort, ...(mcp && { mcp: opencodeMcpConfig() }),
   });
-  return [config, HARNESS_COMMANDS.opencode, LAUNCH_ARGS.opencode].filter(Boolean).join(' ');
+  const sessionArg = session === undefined ? undefined : `-s ${shellQuote(session)}`;
+  return [config, HARNESS_COMMANDS.opencode, LAUNCH_ARGS.opencode, sessionArg].filter(Boolean).join(' ');
 }
 
 // Build the shell command string that launches a harness binary, optionally with a model and/or an
@@ -60,9 +61,9 @@ export function buildHarnessCommand(
   name: string,
   model?: string,
   effort?: string,
-  { mcp = false, delegated = false }: { mcp?: boolean; delegated?: boolean } = {},
+  { mcp = false, delegated = false, session }: { mcp?: boolean; delegated?: boolean; session?: string } = {},
 ): string {
-  if (name === 'opencode') return opencodeCommand(model, effort, mcp);
+  if (name === 'opencode') return opencodeCommand(model, effort, mcp, session);
   const program = HARNESS_COMMANDS[name];
   const parts = [program];
   const launchArgs = LAUNCH_ARGS[name];

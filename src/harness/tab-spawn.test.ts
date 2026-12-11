@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
+import { chmodSync, existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawn as spawnNativePty } from 'node-pty';
@@ -756,6 +756,43 @@ describe('HarnessTabSpawn background launch', () => {
     expect(command).toContain("--model 'gpt-5'");
     expect(command).toContain("-c 'model_reasoning_effort=high'");
     expect(command).toContain(mcpArgs('codex'));
+  });
+
+  it('creates the session before spawning a delegated OpenCode child that names a model', async () => {
+    vi.useRealTimers();
+    const binDir = mkdtempSync(path.join(tmpdir(), 'fake-opencode-create-'));
+    const fake = path.join(binDir, 'opencode');
+    writeFileSync(fake, '#!/bin/sh\nprintf \'%s\\n\' \'{"data":{"id":"ses-created-1"}}\'\n');
+    chmodSync(fake, 0o755);
+    vi.stubEnv('PATH', `${binDir}:${process.env.PATH ?? ''}`);
+    const wsDir = mkdtempSync(path.join(tmpdir(), 'delegated-opencode-'));
+    try {
+      const { managers } = backgroundManagers();
+      (managers.workspace as unknown as { create: () => { dir: string; ready: Promise<void> } }).create =
+        () => ({ dir: wsDir, ready: Promise.resolve() });
+      const reports: HarnessLaunchOutcome[] = [];
+      const error = new HarnessManager(managers).openDelegated(
+        {
+          name: 'opencode', workspace: true, offline: false, autoApprove: true, autoResume: true,
+          browser: true, mcp: true, memory: true, model: 'opencode/big-pickle', effort: 'high',
+        },
+        {
+          runId: RUN_ID, invocationId: RUN_ID,
+          caller: { label: 'janus', cwd: '/project', context: [] },
+          signal: new AbortController().signal,
+        },
+        { report: (outcome) => { reports.push(outcome); } },
+      );
+      expect(error).toBeUndefined();
+      await vi.waitFor(() => {
+        expect(reports).toContainEqual(expect.objectContaining({ type: 'started', sessionId: 'ses-created-1' }));
+      });
+      expect(spawnArgs(managers)[2]).toContain("-s 'ses-created-1'");
+    } finally {
+      vi.unstubAllEnvs();
+      rmSync(binDir, { recursive: true, force: true });
+      rmSync(wsDir, { recursive: true, force: true });
+    }
   });
 
   it('keeps the Codex update setting for an interactive launch with MCP enabled', () => {

@@ -21,6 +21,7 @@ import {
   refusalText,
 } from './refusals.js';
 import {
+  createOpenCodeSession,
   openCodeSessionFor,
   selectOpenCodeSession,
   type OpenCodeSession,
@@ -1797,7 +1798,6 @@ function fakeSession(
   applied: [string, string | undefined][] = [],
 ): OpenCodeSession {
   return {
-    variantsFor: async () => ['low', 'high'],
     apply: async (model, variant) => { applied.push([model, variant]); return true; },
     measured: async () => snapshot,
   };
@@ -1809,8 +1809,12 @@ function flush(): Promise<void> {
 
 // A real RunService and LocalLaunch over a fake Managers: the delegated child reports its tab and
 // PTY synchronously, so the OpenCode selection runs exactly where the real launch would run it.
-function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: RunService; closeTab: ReturnType<typeof vi.fn> } {
+function openCodeLocalLaunch(
+  session: OpenCodeSession | undefined,
+  startedSessionId?: string,
+): { service: RunService; closeTab: ReturnType<typeof vi.fn>; providerSessionIds: Array<string | undefined> } {
   const closeTab = vi.fn();
+  const providerSessionIds: Array<string | undefined> = [];
   const managers = {
     pty: { isRunningFor: () => true },
     tab: { cwdOf: () => '/workspace/opencode', findIndex: () => 0, closeTab, byLabel: vi.fn() },
@@ -1822,7 +1826,10 @@ function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: R
         background: { report: (event: { type: string; label: string; ptyId?: string }) => void },
       ) => {
         background.report({ type: 'tab', label: 'opencode-child' });
-        background.report({ type: 'started', label: 'opencode-child', ptyId: 'pty-opencode' });
+        background.report({
+          type: 'started', label: 'opencode-child', ptyId: 'pty-opencode',
+          ...(startedSessionId !== undefined && { sessionId: startedSessionId }),
+        });
         return;
       },
     },
@@ -1835,12 +1842,12 @@ function openCodeLocalLaunch(session: OpenCodeSession | undefined): { service: R
         harness: 'opencode',
         model: 'opencode-go/deepseek-v4-pro',
         effort: 'high',
-        openCodeSession: () => session,
+        openCodeSession: (_label, sessionId) => { providerSessionIds.push(sessionId); return session; },
       });
     },
   });
   service.launch(caller, { harness: 'opencode', command: 'go' });
-  return { service, closeTab };
+  return { service, closeTab, providerSessionIds };
 }
 
 describe('OpenCode effort conversion', () => {
@@ -1897,9 +1904,8 @@ describe('OpenCode session selection', () => {
     messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
   });
 
-  it('keeps the child running when the model lists no variant matching the effort', async () => {
+  it('keeps the child running when the session reports the model with no variant back', async () => {
     const { service, closeTab } = openCodeLocalLaunch({
-      variantsFor: async () => ['low'],
       apply: async () => true,
       measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
     });
@@ -1934,7 +1940,6 @@ describe('OpenCode session selection', () => {
 
   it('settles the child as failed with the refused model and effort when OpenCode refuses them', async () => {
     const { service, closeTab } = openCodeLocalLaunch({
-      variantsFor: async () => ['high'],
       apply: async () => false,
       measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
     });
@@ -1948,27 +1953,12 @@ describe('OpenCode session selection', () => {
 
   it('names only the model when OpenCode refuses a switch with no effort requested', async () => {
     const session: OpenCodeSession = {
-      variantsFor: async () => ['high'],
       apply: async () => false,
       measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
     };
     await expect(selectOpenCodeSession(session, 'opencode-go/deepseek-v4-pro', undefined)).resolves.toMatchObject({
       refusal: { reason: 'OpenCode refused model "opencode-go/deepseek-v4-pro".' },
     });
-  });
-
-  it('refuses a model when the installed OpenCode cannot enumerate variants', async () => {
-    const { service, closeTab } = openCodeLocalLaunch({
-      variantsFor: async () => {},
-      apply: async () => true,
-      measured: async () => {},
-    });
-    await flush();
-    expect(service.get('run-opencode')).toMatchObject({
-      status: 'failed', reason: expect.stringContaining('cannot enumerate variants'),
-    });
-    expect(closeTab).toHaveBeenCalledWith(0);
-    service.dispose();
   });
 
   it('discovers the private session through the tab terminal and applies the variant in order', async () => {
@@ -1986,9 +1976,6 @@ describe('OpenCode session selection', () => {
           },
         };
       }
-      if (args[0] === 'model.list') {
-        return { ok: true, data: { data: [{ id: 'deepseek-v4-pro', providerID: 'opencode-go', variants: [{ id: 'high' }] }] } };
-      }
       if (args[0] === 'session.get') {
         return { ok: true, data: { data: { model: { id: 'deepseek-v4-pro', providerID: 'opencode-go', variant: 'high' } } } };
       }
@@ -2001,7 +1988,77 @@ describe('OpenCode session selection', () => {
     expect(session).toBeDefined();
     await expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
       .resolves.toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
-    expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
+    expect(calls).toEqual(['session.list', 'session.switchModel', 'session.get']);
+  });
+
+  // The installed OpenCode 2.4.1 answers model.list with an empty data list even against a live
+  // TUI session, while session.switchModel and session.get work on that session. Selection must
+  // not gate on the enumeration: the switch and the read-back are the evidence.
+  it('selects the model when the installed OpenCode lists no models at all', async () => {
+    const calls: string[] = [];
+    const run = async (args: readonly string[]) => {
+      calls.push(args[0]!);
+      if (args[0] === 'session.list') {
+        return {
+          ok: true,
+          data: {
+            data: [
+              { id: 'ses-1', location: { directory: '/workspace/opencode' }, time: { created: 2 } },
+            ],
+          },
+        };
+      }
+      if (args[0] === 'model.list') {
+        return { ok: true, data: { location: { directory: '/workspace/opencode' }, data: [] } };
+      }
+      if (args[0] === 'session.get') {
+        return { ok: true, data: { data: { model: { id: 'deepseek-v4-pro', providerID: 'opencode-go', variant: 'high' } } } };
+      }
+      return { ok: true };
+    };
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, { since: 0 });
+    await expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
+      .resolves.toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
+    expect(calls).toEqual(['session.list', 'session.switchModel', 'session.get']);
+  });
+
+  it('creates the child session through the API runner and answers undefined on failure', async () => {
+    const calls: string[][] = [];
+    const run = async (args: readonly string[]) => {
+      calls.push([...args]);
+      return { ok: true, data: { data: { id: 'ses-created-1', location: { directory: '/workspace/opencode' } } } };
+    };
+    await expect(createOpenCodeSession(run, '/workspace/opencode')).resolves.toBe('ses-created-1');
+    expect(calls).toEqual([['session.create', '--data', '{}']]);
+    await expect(createOpenCodeSession(async () => ({ ok: false }), '/workspace/opencode')).resolves.toBeUndefined();
+  });
+
+  it('addresses a known session id directly without probing the session list', async () => {
+    const calls: string[][] = [];
+    const run = async (args: readonly string[]) => {
+      calls.push([...args]);
+      if (args[0] === 'session.get') {
+        return { ok: true, data: { data: { model: { id: 'deepseek-v4-pro', providerID: 'opencode-go', variant: 'high' } } } };
+      }
+      return { ok: true, data: { data: [] } };
+    };
+    const session = await openCodeSessionFor(discoveryManagers(), 'child', run, { since: 0, sessionId: 'ses-known' });
+    await expect(selectOpenCodeSession(session!, 'opencode-go/deepseek-v4-pro', 'high'))
+      .resolves.toEqual({ selection: { model: 'opencode-go/deepseek-v4-pro', variant: 'high' } });
+    expect(calls.some((args) => args[0] === 'session.list')).toBe(false);
+    expect(calls.some((args) => args.includes('sessionID=ses-known'))).toBe(true);
+  });
+
+  it('hands the started edge session id to selection', async () => {
+    const { service, providerSessionIds } = openCodeLocalLaunch(
+      fakeSession({ model: 'opencode-go/deepseek-v4-pro', variant: 'high' }),
+      'ses-known',
+    );
+    await flush();
+    expect(providerSessionIds).toEqual(['ses-known']);
+    expect(service.get('run-opencode')?.status).toBe('running');
+    service.dispose();
+    messageBus.emit('pty', { type: 'exit', id: 'pty-opencode', exitCode: 0 });
   });
 
   it('waits for the child session to appear after several probes', async () => {
@@ -2094,7 +2151,6 @@ describe('OpenCode session selection', () => {
     const applyStarted = Promise.withResolvers<void>();
     const pendingApply = Promise.withResolvers<boolean>();
     const { service } = openCodeLocalLaunch({
-      variantsFor: async () => ['high'],
       apply: () => { applyStarted.resolve(); return pendingApply.promise; },
       measured: async () => ({ model: 'opencode-go/deepseek-v4-pro', variant: 'high' }),
     });
@@ -2118,7 +2174,6 @@ describe('OpenCode session selection', () => {
     const measuredStarted = Promise.withResolvers<void>();
     const pendingMeasured = Promise.withResolvers<OpenCodeSessionSnapshot | undefined>();
     const { service, closeTab } = openCodeLocalLaunch({
-      variantsFor: async () => ['high'],
       apply: async () => true,
       measured: () => { measuredStarted.resolve(); return pendingMeasured.promise; },
     });
@@ -2141,8 +2196,7 @@ describe('OpenCode session selection', () => {
 
   it('settles the child as failed and closes its tab when session selection rejects', async () => {
     const { service, closeTab } = openCodeLocalLaunch({
-      variantsFor: async () => { throw new Error('session provider unavailable'); },
-      apply: async () => true,
+      apply: async () => { throw new Error('session provider unavailable'); },
       measured: async () => {},
     });
     await flush();
@@ -2156,20 +2210,19 @@ describe('OpenCode session selection', () => {
   });
 
   it('ignores a selection rejection that arrives after the run was cancelled', async () => {
-    const variantsStarted = Promise.withResolvers<void>();
-    const pendingVariants = Promise.withResolvers<readonly string[] | undefined>();
+    const applyStarted = Promise.withResolvers<void>();
+    const pendingApply = Promise.withResolvers<boolean>();
     const { service, closeTab } = openCodeLocalLaunch({
-      variantsFor: () => { variantsStarted.resolve(); return pendingVariants.promise; },
-      apply: async () => true,
+      apply: () => { applyStarted.resolve(); return pendingApply.promise; },
       measured: async () => {},
     });
-    await variantsStarted.promise;
+    await applyStarted.promise;
     expect(service.cancel('run-opencode')).toBe('cancelled');
     const settled = service.get('run-opencode')!;
     const outcome = { status: settled.status, reason: settled.reason };
     const closes = closeTab.mock.calls.length;
 
-    pendingVariants.reject(new Error('late failure'));
+    pendingApply.reject(new Error('late failure'));
     await flush();
 
     expect({ status: settled.status, reason: settled.reason }).toEqual(outcome);
