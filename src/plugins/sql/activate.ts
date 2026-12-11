@@ -39,7 +39,6 @@ export function activate(): TabPluginActivation {
     },
     notify: (event, capabilities) => {
       if (event.topic !== 'databases') return;
-      tabs.prune(event.tabs);
       const data = databasesFrom(capabilities);
       for (const key of event.tabs) {
         const payload = tabs.read(key);
@@ -47,6 +46,9 @@ export function activate(): TabPluginActivation {
       }
     },
     intent: intentsFor(tabs),
+    tabClosed(instanceKey) {
+      tabs.forget(instanceKey);
+    },
     dispose: () => { tabs.dispose(); },
     opener: {
       inline: openFile,

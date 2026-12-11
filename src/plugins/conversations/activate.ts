@@ -73,6 +73,9 @@ export function activate(): TabPluginActivation {
       tabs.update(event.data, event.tabs, capabilities);
     },
     intent: defineIntents('conversations', isConversationsPayload, intentTable(tabs)),
+    tabClosed(instanceKey) {
+      tabs.forget(instanceKey);
+    },
     dispose: () => { tabs.dispose(); },
     opener: noFileOpener('conversations'),
   };

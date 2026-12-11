@@ -235,6 +235,7 @@ describe('initial conversation draft lifetime', () => {
     const value = draftFixture();
     const first = value.create('selection');
     value.live.delete(first.key);
+    value.plugin.tabClosed?.(first.key);
     if (via === 'list') {
       value.run('open', { id: first.key }, { kind: 'list', entries: [] });
     } else {
@@ -255,11 +256,12 @@ describe('initial conversation draft lifetime', () => {
     expect(value.updated.at(-1)?.value.payload).toHaveProperty('draftQuery', 'selection');
   });
 
-  it('prunes closed instance drafts when another conversation notification arrives', () => {
+  it('drops a closed conversation draft on tabClosed and keeps an open one', () => {
     const value = draftFixture();
     const first = value.create('closed selection');
     const second = value.create('open selection');
     value.live.delete(first.key);
+    value.plugin.tabClosed?.(first.key);
     value.notify();
     value.live.set(first.key, first.value);
     value.notify();
