@@ -2,13 +2,12 @@ import { realpathSync } from 'node:fs';
 import path from 'node:path';
 import { acpLaunchFor, MARKDOWN_INSTRUCTION } from '../acp/launch.js';
 import { connectAcp } from '../acp/index.js';
-import { createRemoteAcpSession, type RemoteAcpSession } from '../remote/acp-session.js';
+import { createRemoteAcpSession } from '../remote/acp-session.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import { runToolLoop } from '../acp/drive-loop.js';
-import type { AcpLoopSession } from '../acp/types.js';
 import { readWorkspaceCommand } from '../file-read/read.js';
 import { selectedModel } from './model.js';
-import { guardAcpHandlers } from '../acp/guard-handlers.js';
+import { guardAcpHandlers, guardAcpSession } from '../acp/guard-handlers.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import type { Managers } from '../managers.js';
 import { errorText } from '../error-text.js';
@@ -126,16 +125,7 @@ export async function executeAgentRun(
     const active = () => !run.outcome && !run.abortController.signal.aborted;
     const tagged = (text: string, workspace: boolean | undefined) =>
       remote !== undefined && workspace === true ? `[${remote.host}] ${text}` : text;
-    const loopSession: AcpLoopSession | RemoteAcpSession = 'remote' in session ? session : {
-      prompt: (text, handlers) => {
-        if (!active()) return;
-        session.prompt(text, {
-          onChunk: (chunk) => { if (active()) handlers.onChunk(chunk); },
-          onEnd: (reason) => { if (active()) handlers.onEnd(reason); },
-          onError: (message) => { if (active()) handlers.onError(message); },
-        });
-      },
-    };
+    const loopSession = 'remote' in session ? session : guardAcpSession(session, active);
     runToolLoop(loopSession, prompt, {
       kind: 'agent', grants: run.snapshot.grants,
       askUser: run.snapshot.skills.some(({ name }) => name === 'ask-user'),

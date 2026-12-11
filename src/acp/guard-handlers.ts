@@ -1,4 +1,4 @@
-import type { AcpLoopHandlers } from './types.js';
+import type { AcpLoopHandlers, AcpLoopSession, AcpSession } from './types.js';
 
 // Late callbacks from a reset or closed session must not rewrite its successor's response.
 export function guardAcpHandlers(handlers: AcpLoopHandlers, active: () => boolean): AcpLoopHandlers {
@@ -11,4 +11,32 @@ export function guardAcpHandlers(handlers: AcpLoopHandlers, active: () => boolea
     finished: (reason, steps) => { if (active()) handlers.finished(reason, steps); },
     error: (message) => { if (active()) handlers.error(message); },
   };
+}
+
+export function guardAcpSession(session: AcpSession, active: () => boolean): AcpLoopSession {
+  return {
+    prompt: (text, handlers) => {
+      if (!active()) return;
+      session.prompt(text, {
+        onChunk: (chunk) => { if (active()) handlers.onChunk(chunk); },
+        onEnd: (reason) => { if (active()) handlers.onEnd(reason); },
+        onError: (message) => { if (active()) handlers.onError(message); },
+      });
+    },
+  };
+}
+
+type NativeDispatchResult = {
+  dispatched: boolean;
+  output: string;
+  coreResponse?: boolean;
+  result?: unknown;
+};
+
+export function mapNativeToolResult(result: NativeDispatchResult, command: string): string {
+  if (!result.dispatched) throw new Error(`No ACP tool matched command: ${command}`);
+  if (typeof result.result === 'string') return result.result;
+  if (result.coreResponse) return result.output;
+  if (result.result === undefined) return result.output;
+  return JSON.stringify(result.result) ?? String(result.result);
 }

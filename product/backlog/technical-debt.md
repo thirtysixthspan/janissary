@@ -4,17 +4,6 @@
 
 
 
-* Consolidate the duplicated local ACP session activity guard and native caller-result mapper across the core prompt, subagent, and agent runners.
-
-Existing Debt: `src/acp/run-prompt.ts`, `src/subagent/attempt.ts`, and `src/agent/execute.ts` each define their own `guardedSession` wrapper around `AcpSession.prompt` beside their shared import of `guardAcpHandlers` from `src/acp/guard-handlers.ts`, while `src/acp/run-prompt.ts` and `src/subagent/attempt-host.ts` duplicate the five-branch conversion from a `dispatchNativeLine` result to a tool output string. Severity: 4/10
-
-Existing Risk: 4/10 - Changing how `AcpSession.prompt` callbacks are gated on cancellation or how `dispatchNativeLine` results (`coreResponse`, string `result`, JSON-serialized objects, and undispatched errors) are formatted requires coordinated edits across three runners, and a missed copy lets late chunks or malformed tool outputs leak through one execution path.
-
-Proposal Risk: 1/10 - The session wrapper and result formatter are pure functions with existing unit tests in `src/acp/guard-handlers.test.ts` and `src/subagent/attempt-host.test.ts` that pin every branch.
-
-Proposal: In `src/acp/guard-handlers.ts`, export `guardAcpSession(session: AcpSession, active: () => boolean): AcpLoopSession` that gates `prompt`, `onChunk`, `onEnd`, and `onError` on `active()`, and replace the local `guardedSession` functions in `src/acp/run-prompt.ts` and `src/subagent/attempt.ts` as well as the inline `loopSession` object in `src/agent/execute.ts` with calls to `guardAcpSession`. Also export `mapNativeToolResult(result: { dispatched: boolean; output: string; coreResponse?: boolean; result?: unknown }, command: string): string` (in `src/acp/guard-handlers.ts` or `src/command/invocation.ts`) and call it from both `dispatchNative` in `src/acp/run-prompt.ts` and `createSubagentAttemptHost` in `src/subagent/attempt-host.ts`, deleting `mapCallerResult`. Add unit tests for `guardAcpSession` and `mapNativeToolResult` in `src/acp/guard-handlers.test.ts` and keep `src/subagent/attempt-host.test.ts`, `src/subagent/attempt.test.ts`, and `src/acp/run-prompt.test.ts` green.
-
-
 * Share one mounted tab-body frame across the harness, editor, and plugin view layers on the web client.
 
 Existing Debt: `web/src/MountedViewLayers.tsx`, `web/src/harness/HarnessTabLayer.tsx`, and `web/src/plugins/PluginTabLayer.tsx` each hand-roll the persistent `<div className="tab-body">` container with slightly different visibility checks, inline styles, and split-action gating. Severity: 4/10
