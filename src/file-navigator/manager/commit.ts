@@ -3,6 +3,7 @@ import { commitLeftStagingInPlace } from '../../git/commit.js';
 import { writeGitFailureOutput } from '../../git/failure-output.js';
 import { notify } from '../../notifications/index.js';
 import { armFlash, commitFlashDescriptor, restFlash, stillRooted } from './flash.js';
+import { filesStateOf } from './state.js';
 import type { MutationContext } from './mutations.js';
 
 // The manager internals a commit needs: the mutating operations' own context, plus the git-metadata
@@ -21,7 +22,7 @@ export type CommitContext = MutationContext & { refreshGit: (label: string) => v
 // reports nothing because nothing happened — and the same is true of a click while a pull is in
 // flight, since a pull collides on the same lockfiles a commit would.
 export function runCommit(context: CommitContext, label: string, message: string, paths: string[]): void {
-  const state = context.tabs.get(label);
+  const state = filesStateOf(context.managers, label);
   if (!state || state.commit === 'committing' || state.pull === 'pulling') return;
   armFlash(context, label, commitFlashDescriptor, 'committing');
   void state.filesystem.commit(state.root, message, paths).then((result) => {

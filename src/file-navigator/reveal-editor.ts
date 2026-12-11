@@ -61,7 +61,7 @@ export function revealEditorFile(port: RevealPort, editorLabel: string, requestO
   if (!target) return;
   const { label, relPath } = target;
   revealPath(port, label, relPath);
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   state.restore = {
     revision: nextRestoreRevision(),
@@ -78,7 +78,7 @@ export function revealEditorFile(port: RevealPort, editorLabel: string, requestO
 }
 
 export function clearRevealFocus(port: RevealPort, navigatorLabel: string, revision: number): void {
-  const state = port.states.get(navigatorLabel);
+  const state = port.stateOf(navigatorLabel);
   if (!state?.restore || state.restore.revision !== revision || !state.restore.focus) return;
   delete state.restore.focus;
   port.rebuild(navigatorLabel);
@@ -87,7 +87,7 @@ export function clearRevealFocus(port: RevealPort, navigatorLabel: string, revis
 function remoteReveal(port: RevealPort, file: string): { label: string; relPath: string } | undefined {
   const record = remoteFileFor(file);
   if (!record) return;
-  const state = port.states.get(record.label);
+  const state = port.stateOf(record.label);
   if (!state) return;
   const target = path.posix.join(record.root, record.relPath);
   if (containedAbsolute(state.root, target)) {

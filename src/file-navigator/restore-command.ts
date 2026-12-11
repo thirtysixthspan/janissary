@@ -60,7 +60,7 @@ function restoreHint(selection: CommandSelection): FileNavigatorRestoreHint {
 }
 
 export function applyViewSteps(port: NavPort, label: string, steps: ViewStep[]): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   const onReady = () => port.rebuild(label);
   let selection: CommandSelection = {

@@ -22,7 +22,8 @@ function remoteState(root: string): FilesTabState {
 
 function navigationPort(state: FilesTabState) {
   return {
-    states: new Map([['files', state]]),
+    stateOf: (label: string) => (label === 'files' ? state : undefined),
+    attachState: vi.fn(),
     watchDir: vi.fn(),
     unwatchDir: vi.fn(),
     rebuild: vi.fn(),

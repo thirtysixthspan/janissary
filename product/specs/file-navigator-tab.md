@@ -526,6 +526,8 @@ move made in that tab, reversing it back to where the moved item came from; `Cmd
 (`Ctrl+Shift+Z`) redoes, re-applying whatever undo just reversed. Each tab keeps its own stack of
 past moves and a separate stack of undone moves, in memory only — both start empty when the tab
 opens and are discarded when it closes; reopening a tree on the same root does not restore them.
+The same holds for the tree's watchers, listings, stats and git results: they belong to the open
+tab, so a tree opened later under a label a closed tree held starts with none of them.
 
 One bulk move is one history step. Undo replays its successful pairs in reverse order and redo
 replays them in forward order. Making a new forward move clears the redo stack. If there is

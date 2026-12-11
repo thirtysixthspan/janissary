@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { openFilesCommand } from './open-command.js';
+import { attachFilesState, filesStateOf } from './manager/state.js';
 import { parseFileNavigatorArgs } from './args.js';
 import { unwatchDir } from './watch.js';
 import type { FilesTabState } from './state.js';
@@ -14,7 +15,6 @@ const REMOTE: RemoteTarget = { host: 'devbox', address: 'devbox:/srv/project' };
 
 type Harness = {
   managers: Managers;
-  tabs: Map<string, FilesTabState>;
   opened: Tab[];
   docks: { index: number; dock: 'left' | 'right' | null }[];
   cwds: { label: string; cwd: string }[];
@@ -43,7 +43,6 @@ function harness(options: { channel?: unknown; attach?: boolean; existing?: Tab;
   const opened: Tab[] = [];
   const docks: { index: number; dock: 'left' | 'right' | null }[] = [];
   const cwds: { label: string; cwd: string }[] = [];
-  const tabs = new Map<string, FilesTabState>();
   ready = Promise.withResolvers<string>();
   sourceTab = { label: 'other', remote: REMOTE, view: options.view ?? 'agent' } as unknown as Tab;
   const allTabs: Tab[] = options.existing ? [sourceTab, options.existing] : [sourceTab];
@@ -80,7 +79,6 @@ function harness(options: { channel?: unknown; attach?: boolean; existing?: Tab;
 
   return {
     managers,
-    tabs,
     opened,
     docks,
     cwds,
@@ -98,7 +96,8 @@ function run(h: Harness, command: string, label = 'janus'): string | undefined {
   return openFilesCommand(
     {
       managers: h.managers,
-      states: h.tabs,
+      stateOf: (label: string) => filesStateOf(h.managers, label),
+      attachState: (label: string, state: FilesTabState) => attachFilesState(h.managers, label, state),
       watchDir: h.watchDir,
       unwatchDir,
       refreshGit: h.refreshGit,
@@ -109,6 +108,10 @@ function run(h: Harness, command: string, label = 'janus'): string | undefined {
     label,
     (text) => h.managers.tab.append(label, { input: command, output: text }),
   );
+}
+
+function stateOf(h: Harness, label: string): FilesTabState | undefined {
+  return h.managers.tab.byLabel(label)?.runtime?.filesState;
 }
 
 beforeEach(() => {
@@ -144,7 +147,7 @@ describe('openFilesCommand over a remote label', () => {
     expect(h.opened[0].files?.remote).toEqual(REMOTE);
     ready.resolve('/remote/ws');
     await ready.promise;
-    expect(h.tabs.get('navigator1')?.root).toBe('/remote/ws/src');
+    expect(stateOf(h, 'navigator1')?.root).toBe('/remote/ws/src');
   });
 
   it('refuses to open while the remote workspace is provisioning', () => {
@@ -173,7 +176,7 @@ describe('openFilesCommand over a remote label', () => {
 
     expect(run(h, 'files in other')).toBeUndefined();
     expect(h.opened).toEqual([]);
-    expect(h.tabs.size).toBe(0);
+    expect(h.managers.tab.tabs.some((tab) => tab.runtime?.filesState)).toBe(false);
   });
 
   it('resolves a relative path before the in clause on the remote workspace', () => {
@@ -200,7 +203,7 @@ describe('openFilesCommand over a remote label', () => {
     expect(run(h, 'files in other')).toBeUndefined();
     expect(h.opened).toHaveLength(1);
     expect(h.managers.tab.tabs).toEqual([sourceTab]);
-    expect(h.tabs.size).toBe(0);
+    expect(h.managers.tab.tabs.some((tab) => tab.runtime?.filesState)).toBe(false);
   });
 
   it('docks the new tree where the command asked', () => {
@@ -215,14 +218,14 @@ describe('openFilesCommand over a remote label', () => {
   it('focuses a tree already open on the same remote root instead of opening a second', () => {
     const existing = { label: 'navigator9', files: { root: '/remote/ws', remote: REMOTE } } as unknown as Tab;
     const h = harness({ existing });
-    h.tabs.set('navigator9', { root: '/remote/ws', details: 'name' } as unknown as FilesTabState);
+    attachFilesState(h.managers, 'navigator9', { root: '/remote/ws', details: 'name' } as unknown as FilesTabState);
 
     const label = run(h, 'files in other with size');
 
     expect(label).toBe('navigator9');
     expect(h.opened).toEqual([]);
     expect(h.docks).toEqual([{ index: 1, dock: null }]);
-    expect(h.tabs.get('navigator9')?.details).toBe('size');
+    expect(stateOf(h, 'navigator9')?.details).toBe('size');
     expect(h.rebuild).toHaveBeenCalledWith('navigator9');
   });
 
@@ -232,22 +235,22 @@ describe('openFilesCommand over a remote label', () => {
     const label = run(h, 'files in other sub')!;
     // Staged the way production holds it: an expanded directory beside its watcher, which is what
     // the re-root sequence drops.
-    h.tabs.get(label)!.expanded.add('sub');
-    h.tabs.get(label)!.watchers.set('sub', { stop });
+    stateOf(h, label)!.expanded.add('sub');
+    stateOf(h, label)!.watchers.set('sub', { stop });
     h.watchDir.mockClear();
 
     ready.resolve('/remote/elsewhere');
 
     await vi.waitFor(() => expect(h.cwds.at(-1)).toEqual({ label, cwd: '/remote/elsewhere/sub' }));
-    expect(h.tabs.get(label)!.root).toBe('/remote/elsewhere/sub');
+    expect(stateOf(h, label)!.root).toBe('/remote/elsewhere/sub');
     expect(stop).toHaveBeenCalledOnce();
-    expect(h.tabs.get(label)!.watchers.size).toBe(0);
+    expect(stateOf(h, label)!.watchers.size).toBe(0);
     expect(h.watchDir).toHaveBeenCalledWith(label, '/remote/elsewhere/sub', '');
     expect(h.rebuild).toHaveBeenCalledWith(label);
     // The git half: the workspace's own branch and statuses are read, not the fallback root's.
-    expect(h.tabs.get(label)!.gitStatuses?.size).toBe(0);
-    expect(h.tabs.get(label)!.branch).toBeUndefined();
-    expect(h.tabs.get(label)!.gitMetadataLoaded).toBe(false);
+    expect(stateOf(h, label)!.gitStatuses?.size).toBe(0);
+    expect(stateOf(h, label)!.branch).toBeUndefined();
+    expect(stateOf(h, label)!.gitMetadataLoaded).toBe(false);
     expect(h.refreshGit).toHaveBeenCalledWith(label);
   });
 
@@ -259,7 +262,7 @@ describe('openFilesCommand over a remote label', () => {
     ready.resolve('/remote/ws');
 
     await vi.waitFor(() => expect(h.rebuild).toHaveBeenCalledWith(label));
-    expect(h.tabs.get(label)!.root).toBe('/remote/ws');
+    expect(stateOf(h, label)!.root).toBe('/remote/ws');
     expect(h.cwds).toEqual([{ label, cwd: '/remote/ws' }]);
     expect(h.watchDir).not.toHaveBeenCalled();
   });
@@ -267,13 +270,13 @@ describe('openFilesCommand over a remote label', () => {
   it('leaves a tree alone once another command has replaced its state', async () => {
     const h = harness();
     const label = run(h, 'files in other')!;
-    const replacement = { ...h.tabs.get(label)!, root: '/somewhere/else' } as FilesTabState;
-    h.tabs.set(label, replacement);
+    const replacement = { ...stateOf(h, label)!, root: '/somewhere/else' } as FilesTabState;
+    attachFilesState(h.managers, label, replacement);
 
     ready.resolve('/remote/elsewhere');
 
     await vi.waitFor(() => expect(h.rebuild).not.toHaveBeenCalled());
-    expect(h.tabs.get(label)).toBe(replacement);
+    expect(stateOf(h, label)).toBe(replacement);
     expect(replacement.root).toBe('/somewhere/else');
   });
 });

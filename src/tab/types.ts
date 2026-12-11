@@ -1,5 +1,5 @@
-// The tab's own shapes. A leaf module on purpose: it imports nothing but this one type, which the
-// tab's in-flight ACP prompt settles with.
+// The tab's own shapes. A leaf module on purpose: it imports only types other modules define,
+// never runtime code, so those definitions cannot cycle back into this file at runtime.
 import type { AcpRole } from '../acp/role.js';
 import type { AcpRoleRuntime } from '../acp/role-state.js';
 import type { AgentRunView } from '../agent/types.js';
@@ -8,6 +8,7 @@ import type { ReceiptRecord } from '../command-queue/receipts.js';
 import type { RemoteTargetView } from '../protocol/tab.js';
 import type { EntryHooks, ScheduleEntry } from '../schedule/types.js';
 import type { MonitorSuggestion } from '../monitor/suggestion.js';
+import type { FilesTabState } from '../file-navigator/state.js';
 
 // The fields a stored transcript entry and its rendered buffer line both carry. Declared once so a
 // new renderable field becomes a compile error in `renderablePayload` until it is forwarded.
@@ -343,6 +344,10 @@ export type TabRuntime = {
   // entries or hooks behind. In-memory only; never sent to any client.
   scheduleEntries?: ScheduleEntry[];
   scheduleHooks?: Map<string, EntryHooks>;
+  // This tab's file navigator state (watchers, caches, undo stacks and git results), held here
+  // rather than in a manager-side label map, so closing the tab (or reusing its label for a new
+  // tab) can never resurrect a previous tree's state. In-memory only; never sent to any client.
+  filesState?: FilesTabState;
 };
 
 export type Tab = {

@@ -1,5 +1,5 @@
+import { attachFilesState, filesStateOf } from './state.js';
 import type { Managers } from '../../managers.js';
-import type { FilesTabState } from '../state.js';
 import type { PortClosures } from '../port.js';
 import type { NavPort } from '../navigation.js';
 import type { OpenPort } from '../open.js';
@@ -18,11 +18,12 @@ function navigateTarget(managers: Managers, label: string, target: string): stri
 
 export function makeNavigationPort(
   managers: Managers,
-  states: Map<string, FilesTabState>,
   closures: PortClosures,
 ): NavPort {
   return {
-    states, ...closures,
+    stateOf: (label) => filesStateOf(managers, label),
+    attachState: (label, state) => attachFilesState(managers, label, state),
+    ...closures,
     setCwd: (label, dir) => managers.tab.setCwd(label, dir),
     hasTab: (label) => managers.tab.tabs.some((t) => t.label === label),
     reportFailure: (label, target, error) => {
@@ -34,8 +35,12 @@ export function makeNavigationPort(
 
 export function makeOpenPort(
   managers: Managers,
-  states: Map<string, FilesTabState>,
   closures: PortClosures & Pick<OpenPort, 'pollForCreation'>,
 ): OpenPort {
-  return { managers, states, ...closures };
+  return {
+    managers,
+    stateOf: (label) => filesStateOf(managers, label),
+    attachState: (label, state) => attachFilesState(managers, label, state),
+    ...closures,
+  };
 }

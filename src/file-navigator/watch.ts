@@ -1,3 +1,5 @@
+import { filesStateOf } from './manager/state.js';
+import type { Managers } from '../managers.js';
 import type { FilesTabState } from './state.js';
 
 // The narrow slice of a files-tab's state this module touches — just its watcher map, so this
@@ -8,8 +10,8 @@ type WatchableState = Pick<FilesTabState, 'root' | 'filesystem' | 'watchers' | '
 // invoking `onChange` on every event. A no-op if the tab is unknown or already watching that path.
 // Exotic filesystems, fd limits, and races are swallowed — the tree still works, just refreshes on
 // toggle instead of live.
-export function watchDir(states: Map<string, WatchableState>, label: string, _absDir: string, relPath: string, onChange: () => void): void {
-  const state = states.get(label);
+export function watchDir(managers: Managers, label: string, _absDir: string, relPath: string, onChange: () => void): void {
+  const state = filesStateOf(managers, label);
   if (!state || state.watchers.has(relPath) || state.pendingWatchers.has(relPath)) return;
   const root = state.root;
   const request = Symbol(relPath);
@@ -25,7 +27,7 @@ export function watchDir(states: Map<string, WatchableState>, label: string, _ab
     void result.then((handle) => {
       const ownsRequest = state.pendingWatchers.get(relPath) === request;
       if (ownsRequest) state.pendingWatchers.delete(relPath);
-      if (ownsRequest && states.get(label) === state && state.root === root && !state.watchers.has(relPath)) {
+      if (ownsRequest && filesStateOf(managers, label) === state && state.root === root && !state.watchers.has(relPath)) {
         state.watchers.set(relPath, handle);
       } else handle.stop();
     }, () => {

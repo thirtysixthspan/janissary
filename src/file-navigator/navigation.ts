@@ -8,7 +8,7 @@ import type { FileNavigatorEntry } from './index.js';
 import { clearFilesystemCache } from './filesystem-cache.js';
 
 // The narrow slice of `FileNavigatorManager` internals this module needs, handed over as bound closures
-// so the tab-state map and watcher plumbing stay private to the manager (see `navPort()` there).
+// so the tab's own state slot and watcher plumbing stay private to the manager (see `navPort()` there).
 export type NavPort = NavigationPort;
 
 // The member set the re-root sequence needs. Both the navigation port and the open port satisfy it
@@ -24,7 +24,7 @@ function isPromise<T>(value: T | Promise<T>): value is Promise<T> {
 
 // Expand/collapse one directory row.
 export function toggleDir(port: NavPort, label: string, relPath: string): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   const absolute = containedPathOrRoot(state.root, relPath);
   if (!absolute) return;
@@ -77,7 +77,7 @@ export function reRootTree(
 
 // Collapse every expanded directory back to just the root.
 export function collapseAllDirs(port: NavPort, label: string): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   dropExpandedWatchers(port, state);
   port.rebuild(label);
@@ -100,7 +100,7 @@ export function collapseTree(port: NavPort, state: FilesTabState, relPath: strin
 // Resolves the target and runs the remote escape check here; the sequence itself is `reRootTree`,
 // which the remote paths share.
 export function rerootTree(port: NavPort, label: string, relPath?: string): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   const previousRoot = state.root;
   const target = relPath === undefined
@@ -146,7 +146,7 @@ export function expandAndWatch(port: NavPort, label: string, state: FilesTabStat
 // watching each newly-expanded one), then rebuild — the search pop-up's Enter action, so the
 // target row exists in the client's next `rows` update for it to select and scroll to.
 export function revealPath(port: NavPort, label: string, relPath: string): void {
-  const state = port.states.get(label);
+  const state = port.stateOf(label);
   if (!state) return;
   const dir = parentPath(relPath);
   const segments = dir ? dir.split('/') : [];

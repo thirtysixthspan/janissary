@@ -1,3 +1,4 @@
+import { filesStateOf } from './state.js';
 import type { MutationContext } from './mutations.js';
 import type { FilesTabState } from '../state.js';
 import type { FileNavigatorCommitStatus, FileNavigatorPullStatus } from '../../tab/types.js';
@@ -32,8 +33,8 @@ export const commitFlashDescriptor: FlashDescriptor<FileNavigatorCommitStatus> =
 };
 
 // The manager internals the machine needs: the mutating operations' own context is enough — it
-// already carries the tab map and the manager's private `rebuild`.
-export type FlashContext = Pick<MutationContext, 'tabs' | 'rebuild'>;
+// already carries the managers (whose tabs hold the state) and the manager's private `rebuild`.
+export type FlashContext = Pick<MutationContext, 'managers' | 'rebuild'>;
 
 // Show a status on the button, redraw once, and arm the timer that returns it to rest. A tab that
 // closed mid-action has nothing left to show it on. Any timer the button was holding from a
@@ -41,7 +42,7 @@ export type FlashContext = Pick<MutationContext, 'tabs' | 'rebuild'>;
 export function armFlash<Status>(
   context: FlashContext, label: string, descriptor: FlashDescriptor<Status>, status: Status,
 ): void {
-  const state = context.tabs.get(label);
+  const state = filesStateOf(context.managers, label);
   if (!state) return;
   const previous = descriptor.flash(state);
   if (previous) clearTimeout(previous);
@@ -54,7 +55,7 @@ export function armFlash<Status>(
 export function restFlash<Status>(
   context: FlashContext, label: string, descriptor: FlashDescriptor<Status>,
 ): void {
-  const state = context.tabs.get(label);
+  const state = filesStateOf(context.managers, label);
   if (!state) return;
   const flash = descriptor.flash(state);
   if (flash) clearTimeout(flash);
@@ -66,7 +67,7 @@ export function restFlash<Status>(
 // Whether the tab is still the one that started the action — a tree closed or re-rooted mid-flight
 // keeps whatever it holds now rather than having another root's outcome applied to it.
 export function stillRooted(context: FlashContext, label: string, root: string): boolean {
-  const current = context.tabs.get(label);
+  const current = filesStateOf(context.managers, label);
   return current !== undefined && current.root === root;
 }
 

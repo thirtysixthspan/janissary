@@ -22,8 +22,16 @@ function setup(isWriting = false): {
   const retarget = vi.fn();
   const state = freshFileNavigatorState(root, undefined as never);
   state.filesystem = undefined;
-  const managers = { tab: { retargetEditorTab: retarget }, shellTranscript: { isWriting: () => isWriting } };
-  const context = { managers, tabs: new Map([['files', state]]), rebuild: vi.fn() } as unknown as MutationContext;
+  const tab = { label: 'files', runtime: { busy: false, context: [], queue: [], filesState: state } };
+  const managers = {
+    tab: {
+      tabs: [tab],
+      byLabel: (label: string) => (label === 'files' ? tab : undefined),
+      retargetEditorTab: retarget,
+    },
+    shellTranscript: { isWriting: () => isWriting },
+  };
+  const context = { managers, rebuild: vi.fn() } as unknown as MutationContext;
   return { context, root, retarget, push: (stack, step) => { state[stack].push(step); } };
 }
 
