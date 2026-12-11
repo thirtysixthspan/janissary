@@ -152,7 +152,7 @@ function fakeRolesSource(initialText: string) {
 
 describe('static roles catalog resource', () => {
   it('lists the static roles resource with the Roles title and no-notification description', async () => {
-    const { source } = fakeRolesSource('roles text');
+    const { source } = fakeRolesSource('{"roles":[]}');
     const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
 
     expect(await rpc(handler, 'resources/list')).toEqual({ resources: [{
@@ -211,5 +211,163 @@ describe('static roles catalog resource', () => {
     const toolNames = async (handler: McpHttpHandler) =>
       ((await rpc(handler, 'tools/list')) as { tools: { name: string }[] }).tools.map((tool) => tool.name);
     expect(await toolNames(withoutSource)).toEqual(await toolNames(withSource));
+  });
+});
+
+const ROLE_TEMPLATE_DESCRIPTION = 'One role from roles://catalog, in the same shape.';
+
+const NOT_CONNECTED_MESSAGE = 'Janissary is not connected.';
+
+const CODE_REVIEW_ROLE = {
+  name: 'code review',
+  description: 'Reviews the code',
+  models: [],
+  commands: [],
+};
+
+const PLANNING_ROLE = {
+  name: 'planning',
+  description: '',
+  models: [],
+  commands: [],
+};
+
+const TWO_ROLE_LISTING_TEXT = `{
+  "roles": [
+    {
+      "name": "code review",
+      "description": "Reviews the code",
+      "models": [],
+      "commands": []
+    },
+    {
+      "name": "planning",
+      "description": "",
+      "models": [],
+      "commands": []
+    }
+  ]
+}`;
+
+const ROLE_TEMPLATE_METADATA = {
+  title: 'Role',
+  description: ROLE_TEMPLATE_DESCRIPTION,
+  mimeType: 'application/json',
+};
+
+const STATIC_ROLES_ENTRY = {
+  uri: ROLES_URI,
+  name: 'roles',
+  title: 'Roles',
+  description: ROLES_DESCRIPTION,
+  mimeType: 'application/json',
+};
+
+const TWO_ROLE_RESOURCES = [
+  STATIC_ROLES_ENTRY,
+  {
+    uri: 'roles://catalog/code%20review',
+    name: 'code review',
+    description: 'Reviews the code',
+    title: 'Role',
+    mimeType: 'application/json',
+  },
+  {
+    uri: 'roles://catalog/planning',
+    name: 'planning',
+    ...ROLE_TEMPLATE_METADATA,
+  },
+];
+
+const ROLE_TEMPLATE_LISTING = {
+  resourceTemplates: [{
+    name: 'role',
+    uriTemplate: 'roles://catalog/{role}',
+    ...ROLE_TEMPLATE_METADATA,
+  }],
+};
+
+describe('per-role roles resource template', () => {
+  it('lists one entry per role and advertises the Role template', async () => {
+    const { source } = fakeRolesSource(TWO_ROLE_LISTING_TEXT);
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+
+    expect(await rpc(handler, 'resources/list')).toEqual({ resources: TWO_ROLE_RESOURCES });
+    expect(await rpc(handler, 'resources/templates/list')).toEqual(ROLE_TEMPLATE_LISTING);
+  });
+
+  it('serves one role in the roles list wrapper', async () => {
+    const { source } = fakeRolesSource(TWO_ROLE_LISTING_TEXT);
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+    const cases = [
+      ['roles://catalog/planning', PLANNING_ROLE],
+      ['roles://catalog/PLANNING', PLANNING_ROLE],
+      ['roles://catalog/%20planning', PLANNING_ROLE],
+      ['roles://catalog/code%20review', CODE_REVIEW_ROLE],
+    ] as const;
+
+    for (const [uri, role] of cases) {
+      expect(await rpc(handler, 'resources/read', { uri })).toEqual({
+        contents: [{
+          uri,
+          mimeType: 'application/json',
+          text: JSON.stringify({ roles: [role] }, null, 2),
+        }],
+      });
+    }
+  });
+
+  it('refuses an unknown or malformed role with the resource-not-found error', async () => {
+    const { source } = fakeRolesSource(TWO_ROLE_LISTING_TEXT);
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+
+    for (const uri of ['roles://catalog/reviewer', 'roles://catalog/%ZZ', 'roles://catalog/research']) {
+      const reply = await rpcEnvelope(handler, 'resources/read', { uri });
+      expect(reply).not.toHaveProperty('result');
+      expect(reply.error).toMatchObject({ code: -32_602, data: { uri } });
+      expect(reply.error?.data).toEqual({ uri });
+    }
+  });
+
+  it('fails reads but lists the last known roles when the reader rejects', async () => {
+    const read = vi.fn<RolesSource['read']>(async () => {
+      throw new Error(NOT_CONNECTED_MESSAGE);
+    });
+    const lastKnown = vi.fn(() => TWO_ROLE_LISTING_TEXT);
+    const source: RolesSource = { read, lastKnown };
+    const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+
+    for (const uri of [ROLES_URI, 'roles://catalog/planning', 'roles://catalog/code%20review']) {
+      const reply = await rpcEnvelope(handler, 'resources/read', { uri });
+      expect(reply).not.toHaveProperty('result');
+      expect(reply.error).toMatchObject({ code: -32_603, message: NOT_CONNECTED_MESSAGE });
+    }
+    expect(read).toHaveBeenCalledTimes(3);
+    expect(lastKnown).not.toHaveBeenCalled();
+
+    expect(await rpc(handler, 'resources/list')).toEqual({ resources: TWO_ROLE_RESOURCES });
+    expect(lastKnown).toHaveBeenCalled();
+  });
+
+  it('lists no per-role entries when the reader rejects and nothing is known', async () => {
+    const failingRead = vi.fn<RolesSource['read']>(async () => {
+      throw new Error(NOT_CONNECTED_MESSAGE);
+    });
+    const sources: RolesSource[] = [
+      { read: failingRead },
+      {
+        read: failingRead,
+        lastKnown: () => {
+          return;
+        },
+      },
+      { read: failingRead, lastKnown: () => 'roles text' },
+    ];
+
+    for (const source of sources) {
+      const handler = createHandler(vi.fn<ToolExecutor>(), undefined, undefined, undefined, source);
+      expect(await rpc(handler, 'resources/list')).toEqual({ resources: [STATIC_ROLES_ENTRY] });
+      expect(await rpc(handler, 'resources/templates/list')).toEqual(ROLE_TEMPLATE_LISTING);
+    }
   });
 });

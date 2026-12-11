@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/server';
+import { ResourceNotFoundError, ResourceTemplate, type McpServer } from '@modelcontextprotocol/server';
 import { decodeResourceSegment, encodeResourceSegment } from './catalog-resource.js';
 
 export const ROLES_RESOURCE_URI = 'roles://catalog';
@@ -70,6 +70,16 @@ export function findRoleText(roles: readonly ParsedRole[], segment: string): str
   return JSON.stringify({ roles: [role] }, null, 2);
 }
 
+function lastKnownEntries(roles: RolesSource): RoleListEntry[] {
+  const known = roles.lastKnown?.();
+  if (known === undefined) return [];
+  try {
+    return roleListEntries(parseRolesListing(known));
+  } catch {
+    return [];
+  }
+}
+
 export function registerRolesResources(server: McpServer, roles: RolesSource): void {
   const mimeType = 'application/json';
   server.registerResource(
@@ -83,5 +93,34 @@ export function registerRolesResources(server: McpServer, roles: RolesSource): v
     async (uri, ctx) => ({
       contents: [{ uri: uri.href, mimeType, text: await roles.read(ctx.mcpReq.signal) }],
     }),
+  );
+
+  const template = new ResourceTemplate(ROLE_RESOURCE_TEMPLATE, {
+    list: async (ctx) => {
+      let text: string;
+      try {
+        text = await roles.read(ctx.mcpReq.signal);
+      } catch {
+        return { resources: lastKnownEntries(roles) };
+      }
+      return { resources: roleListEntries(parseRolesListing(text)) };
+    },
+  });
+  server.registerResource(
+    'role',
+    template,
+    {
+      title: 'Role',
+      description: 'One role from roles://catalog, in the same shape.',
+      mimeType,
+    },
+    async (uri, variables, ctx) => {
+      const text = await roles.read(ctx.mcpReq.signal);
+      const parsedRoles = parseRolesListing(text);
+      const segment = variables.role;
+      const roleText = typeof segment === 'string' ? findRoleText(parsedRoles, segment) : undefined;
+      if (roleText === undefined) throw new ResourceNotFoundError(uri.href);
+      return { contents: [{ uri: uri.href, mimeType, text: roleText }] };
+    },
   );
 }
