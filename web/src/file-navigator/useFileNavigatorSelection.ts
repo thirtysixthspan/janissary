@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FileNavigatorRestoreHint, FileNavigatorRow } from '@shared/protocol';
 import { nextInteractionOrder } from '../shared/interaction-order';
-import { clearNavigatorSelection, publishNavigatorSelection } from './file/navigator-selection-registry';
+import { publishNavigatorSelection } from './file/navigator-selection-registry';
 import { siblingSelection } from './file/navigator-siblings';
 import {
   EMPTY_SELECTION,
@@ -107,14 +107,16 @@ export function useFileNavigatorSelection(
 
   // Publish into the registry `ws.ts` answers a `collect-tree-state` request from, and drop this
   // navigator's entry when it unmounts.
+  const unregisterSelection = useRef<(() => void) | undefined>(undefined);
+
   useEffect(() => {
     if (label === undefined) return;
-    publishNavigatorSelection(label, state);
+    unregisterSelection.current = publishNavigatorSelection(label, state);
   }, [label, state]);
 
   useEffect(() => {
     if (label === undefined) return;
-    return () => { clearNavigatorSelection(label); };
+    return () => { unregisterSelection.current?.(); };
   }, [label]);
 
   const focusHint = restore?.focus === true && recordedFocus?.revision === restore.revision

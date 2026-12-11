@@ -2,16 +2,6 @@
 
 ## ready
 
-* Give the remaining hand-rolled publish registries the shared identity-guarded unregister so a stale teardown cannot delete a successor's live registration.
-
-Existing Debt: `createKeyedRegistry` in `web/src/shared/keyed-registry.ts` exists because a remount's delayed cleanup must not unregister a successor under the same key, and the drop and terminal-selection registries already use it, but `createPluginChordRegistry` in `web/src/plugins/PluginChords.tsx` still deletes its space-joined claim key unconditionally and finds claims by suffix-scanning those keys in `run()`, and the navigator selection registry in `web/src/file-navigator/file/navigator-selection-registry.ts` clears by label unconditionally while its publish effect republishes on every selection change. Severity: 5/10
-
-Existing Risk: 4/10 - A visible plugin tab whose previous owner cleans up after its successor registered loses its chord claims (keys fall through to app actions) or its published selection (so `files print`'s `collect-tree-state` answer silently omits that navigator), with the failure depending on remount ordering nothing currently tests.
-
-Proposal Risk: 1/10 - Identity-guarded removal on the shared registry makes a stale teardown a no-op by construction, leaving only the key-shape choice: plugin chords are keyed by plugin, tab and chord together, so the composite key has to be one a label or id containing a space cannot forge.
-
-Proposal: Rebuild `createPluginChordRegistry` in `web/src/plugins/PluginChords.tsx` on `createKeyedRegistry` from `web/src/shared/keyed-registry.ts` — either with a separator that cannot appear in plugin ids or tab labels or with nested registries keyed by tab label then chord — preserving the `run(chordId, focusedTabLabel)` contract (no claim means the app keeps the chord, and a chord pressed in no plugin tab never falls through to a docked claim) and the wrapper-handler identity that `usePluginChordClaims` registers. Route `publishNavigatorSelection`/`clearNavigatorSelection` in `web/src/file-navigator/file/navigator-selection-registry.ts` through the same registry: publish returns the registered selection's unregister, `useFileNavigatorSelection` in `web/src/file-navigator/useFileNavigatorSelection.ts` keeps the latest unregister in a ref (its publish effect runs on every selection change) and the unmount cleanup calls that latest unregister instead of clearing by label. Add `web/src/plugins/PluginChords.test.ts` with the register-twice-then-stale-release regression case (mirroring `web/src/shared/terminal/terminal/selection.test.ts`) plus a label-containing-a-space case, and a unit test for the navigator registry's stale-clear case. Leave the app's dirty-handle registration in `web/src/App.tsx` alone: its handle-or-null shape is part of the published plugin API and cannot carry identity.
-
 ## development
 
 ## deferred
