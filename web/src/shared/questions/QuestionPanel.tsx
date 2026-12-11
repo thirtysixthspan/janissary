@@ -9,6 +9,7 @@ import { ChoiceQuestionForm } from './ChoiceQuestionForm';
 import { FreeTextQuestionForm } from './FreeTextQuestionForm';
 import { PickQuestionForm } from './PickQuestionForm';
 import type { QuestionPanelHandle } from '../tab/handles';
+import { useQuestionActions } from './useQuestionActions';
 import { useQuestionPanelFit } from './useQuestionPanelFit';
 
 export const QuestionPanel = forwardRef<QuestionPanelHandle, {
@@ -22,6 +23,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
   const layerRef = useRef<HTMLDivElement>(null);
   const optionCount = (question && question.kind !== 'batch' ? question.options?.length ?? 0 : 0) + 1;
   const options = useAnswerButtons(optionCount);
+  const { answer, answerBatch, updateDraft } = useQuestionActions(client);
   const [reportedStep, setReportedStep] = useState<{ batchId: string; step: number } | null>(null);
   const reportedBatchStep = question?.kind === 'batch' && reportedStep?.batchId === question.id ? reportedStep.step : undefined;
   const fitKey = question?.kind === 'batch' ? `${question.id}:${reportedBatchStep ?? question.draft?.step ?? 0}` : question?.id ?? '';
@@ -52,18 +54,12 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
 
   const respond = (value: string | string[] | null) => {
     if (!question || question.kind === 'batch') return;
-    client.send({
-      method: 'answerQuestion',
-      params: { tab: question.tab, id: question.id, answer: value },
-    });
+    answer(question.tab, question.id, value);
   };
 
   const cancelBatch = () => {
     if (question?.kind !== 'batch') return;
-    client.send({
-      method: 'answerQuestion',
-      params: { tab: question.tab, id: question.id, answer: null },
-    });
+    answer(question.tab, question.id, null);
   };
 
   const onCancel = question.kind === 'batch' ? cancelBatch : () => respond(null);
@@ -89,7 +85,8 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
           <BatchQuestionForm
             key={question.id}
             batch={question}
-            client={client}
+            onDraft={(step, answers) => updateDraft(question.tab, question.id, step, answers)}
+            onAnswer={(answers) => answerBatch(question.tab, question.id, answers)}
             onCancel={cancelBatch}
             onStepChange={(step) => setReportedStep({ batchId: question.id, step })}
             onKeyDown={onContentKeyDown}
