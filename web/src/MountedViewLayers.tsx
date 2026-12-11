@@ -9,7 +9,7 @@ import { TaskPicker } from './pickers/TaskPicker';
 import { TabNavPicker } from './pickers/TabNavPicker';
 import { QuestionPanel } from './shared/questions/QuestionPanel';
 import type { QuestionPanelHandle } from './shared/tab/handles';
-import { tabBodyBorder } from './shared/tab/body-border';
+import { MountedTabBody, mountedTabBodyState } from './shared/tab/MountedTabBody';
 import { PluginTabLayer } from './plugins/PluginTabLayer';
 import { hostsCommandBar } from './shared/command-bar/hosts-command-bar';
 import { indexedTabs, isHarnessTabView, isEditorTabView, isPluginTabView } from './shared/tab/view-guards';
@@ -43,28 +43,6 @@ type Properties = {
   // contributes; those are the pickers/choosers those chords ever let bubble there, so this renders
   // just those overlays rather than the full `PickerOverlays` stack the agent-tab body uses.
 } & PickerOverlayProps;
-
-function TabBodyDiv({
-  tab, index, current, visibleLabels, children,
-}: { tab: TabView; index: number; current?: TabView; visibleLabels: string[]; children: React.ReactNode }) {
-  return (
-    <div
-      className="tab-body"
-      data-tab-label={tab.label}
-      data-pane-index={index}
-      inert={!visibleLabels.includes(tab.label)}
-      style={{
-        borderLeft: tabBodyBorder(tab.dotColor, tab.label === current?.label),
-        position: 'relative',
-        display: visibleLabels.includes(tab.label) ? 'flex' : 'none',
-        gridColumn: tab.pane === 'right' ? 2 : 1,
-        gridRow: 2,
-      }}
-    >
-      {children}
-    </div>
-  );
-}
 
 // Harness, editor, and plugin tabs stay mounted (hidden when inactive) so terminal/xterm state,
 // editor buffers, undo stacks, cursor/scroll position, embedded-page navigation, and video playback
@@ -114,17 +92,20 @@ export function MountedViewLayers({
         />
       ))}
 
-      {indexedTabs(tabs, isEditorTabView).map(({ t, index }) => (
-        <TabBodyDiv key={t.label} tab={t} index={index} current={current} visibleLabels={visibleLabels}>
-          <EditorTab editor={t.editor} tab={t} client={client} active={visibleLabels.includes(t.label) && t.label === current?.label}
-            visible={visibleLabels.includes(t.label)}
-            overlayOpen={overlayOpen}
-            onSplit={onSplit ? () => onSplit(index) : undefined}
-            pluginHost={editorPluginHost} pluginReports={editorPluginReports}
-            ref={(h) => { if (h) tabHandles.current.set(t.label, h); else tabHandles.current.delete(t.label); }} />
-          {visibleLabels.includes(t.label) && (pickerSourceTab ? pickerSourceTab === t.label : t.label === current?.label) && pickerOverlays}
-        </TabBodyDiv>
-      ))}
+      {indexedTabs(tabs, isEditorTabView).map(({ t, index }) => {
+        const state = mountedTabBodyState(t, visibleLabels.includes(t.label), current);
+        const ownsOverlay = pickerSourceTab ? pickerSourceTab === t.label : state.isActive;
+        return (
+          <MountedTabBody key={t.label} tab={t} index={index} state={state} overlay={ownsOverlay && pickerOverlays}>
+            <EditorTab editor={t.editor} tab={t} client={client} active={state.isActive}
+              visible={state.isVisible}
+              overlayOpen={overlayOpen}
+              onSplit={state.isVisible && onSplit ? () => onSplit(index) : undefined}
+              pluginHost={editorPluginHost} pluginReports={editorPluginReports}
+              ref={(h) => { if (h) tabHandles.current.set(t.label, h); else tabHandles.current.delete(t.label); }} />
+          </MountedTabBody>
+        );
+      })}
 
       {indexedTabs(tabs, isPluginTabView)
         .filter(({ t }) => !t.dock)

@@ -210,6 +210,7 @@ describe('MountedViewLayers', () => {
     );
     const hidden = container.querySelector('.tab-body') as HTMLElement;
     expect(hidden.style.display).toBe('none');
+    expect(hidden).toHaveAttribute('inert');
     expect(hidden.querySelector<HTMLElement>('[data-testid="editor"]')?.dataset.visible).toBe('false');
   });
 
@@ -541,6 +542,27 @@ describe('MountedViewLayers', () => {
     expect(bodies[0].style.position).toBe('relative');
     const editors = [...container.querySelectorAll<HTMLElement>('[data-testid="editor"]')];
     expect(editors.map((editor) => editor.dataset.overlayOpen)).toEqual(['true', 'true']);
+  });
+
+  it('keeps a sourced picker inside the visible editor in the unfocused right pane', () => {
+    const focused = makeEditorTab('focused', '/focused.ts');
+    const source: TabView = { ...makeEditorTab('source', '/source.ts'), pane: 'right' };
+    const { container } = render(
+      <MountedViewLayers
+        tabs={[focused, source]} current={focused} client={{ send: vi.fn() } as never} closeTab={vi.fn()}
+        harnessHandles={makeHarnessHandles()} tabHandles={makeEditorHandles()}
+        visibleLabels={[focused.label, source.label]} pickerSourceTab={source.label} overlayOpen
+        pickerOverlays={<div className="picker" />}
+      />,
+    );
+
+    const frame = container.querySelector<HTMLElement>('[data-tab-label="source"]');
+    expect(frame).toHaveAttribute('data-pane-index', '1');
+    expect(frame).not.toHaveAttribute('inert');
+    expect(frame?.style.gridColumn).toBe('2');
+    expect(frame?.style.borderLeft).toBe('4px solid var(--muted)');
+    expect(frame?.querySelector('.picker')).toBeTruthy();
+    expect(container.querySelector(':scope [data-tab-label="focused"] .picker')).toBeNull();
   });
 
   it('does not load a plugin chunk when no plugin tab exists', () => {

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
-import { tabBodyBorder } from '../shared/tab/body-border';
+import { MountedTabBody, mountedTabBodyState } from '../shared/tab/MountedTabBody';
 import type { TabDirtyHandle, TabPluginState } from './api';
 import { PluginBody } from './PluginBody';
 
@@ -31,21 +31,10 @@ export function PluginTabLayer({
   getPluginTabState?: (label: string) => TabPluginState;
   overlay?: ReactNode;
 }) {
-  const isVisible = visible && !tab.hidden && !tab.dock;
-  const isActive = isVisible && tab.label === current?.label;
+  const state = mountedTabBodyState(tab, visible, current);
+  const { isVisible, isActive } = state;
   return (
-    <div
-      className="tab-body"
-      data-pane-index={index}
-      data-tab-label={tab.label}
-      inert={!isVisible}
-      style={{
-        borderLeft: tabBodyBorder(tab.dotColor, isActive),
-        display: isVisible ? 'flex' : 'none',
-        gridColumn: tab.pane === 'right' ? 2 : 1,
-        gridRow: 2,
-      }}
-    >
+    <MountedTabBody tab={tab} index={index} state={state} overlay={isActive && overlay}>
       {tab.plugin && (
         <PluginBody
           plugin={tab.plugin} label={tab.label} client={client}
@@ -57,7 +46,6 @@ export function PluginTabLayer({
           getPluginTabState={getPluginTabState}
         />
       )}
-      {isActive && overlay}
-    </div>
+    </MountedTabBody>
   );
 }

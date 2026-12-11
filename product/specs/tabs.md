@@ -46,6 +46,8 @@ the current tab right and leaves the most recently focused eligible tab on the l
 one selected tab, while exactly one of those two selected tabs has keyboard focus. Pressing anywhere
 in the other pane focuses its selected tab before the interaction continues. The focused pane's selected tab keeps its tab-colored left body border; the visible tab in the other pane uses the application theme's muted neutral border, making keyboard focus clear without dimming the pane's content.
 
+Either visible editor can offer Split, including the editor in the pane without keyboard focus. Editor, harness, and plugin tabs that are out of view keep their text, terminal, or playback state but cannot receive focus or act on their Split controls.
+
 Each visible shell tab keeps its command line, including the shell tab in the pane without keyboard focus. The unfocused command line does not take focus when it mounts; interacting with it first focuses its pane through the normal pane-focus handoff, after which command submission targets that tab. A shell tab's metadata row shows the same working directory, flags, status buttons, file navigator, new-shell and Split actions in either pane regardless of which pane has keyboard focus. Focused-only overlays such as pickers and dialogs remain attached only to the pane with keyboard focus.
 
 Tab selection, creation, and reordering are pane-aware. A tab created from an action tab inherits
