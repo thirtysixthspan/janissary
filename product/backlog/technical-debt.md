@@ -2,17 +2,6 @@
 
 ## ready
 
-* Extract the shell command bar's keyboard precedence chain into a plain decision module with its own unit tests, leaving the component to supply collaborators and execute.
-
-Existing Debt: `onBarKeyDown` in `web/src/plugins/shell/ShellTab.tsx` interleaves about ten precedence decisions — blocking overlay, Shift+Tab focus, queue key, overlay-owns-bar, history popup, completion picker, bare Escape, terminal copy, shell control keys, Tab completion, then the baseline handler — inside the component, so the rule order can only be exercised by rendering the whole tab. Severity: 5/10
-
-Existing Risk: 4/10 - Reordering two branches during an unrelated edit silently changes who owns a key — ArrowUp recalled in the bar while the history popup also moves, or Escape clearing the draft beneath an open completion picker — in ways the monolithic tab suite may not isolate to the branch that moved.
-
-Proposal Risk: 2/10 - The extracted function would still invoke the same effectful collaborators in the same short-circuit order, so the residual risk is a collaborator being captured stale in the deps object rather than the precedence itself changing.
-
-Proposal: Create `web/src/plugins/shell/shell-bar-keys.ts` exporting `handleShellBarKeyDown(deps, event)` holding the current `onBarKeyDown` body verbatim, where `deps` carries the collaborators it already closes over (`appBar` fields and callbacks, `bar.onKeyDown`, `completion`, `queueOpen`/`draft`/`historyOpen` state, `handleQueueKey`, `handleTerminalCopyKey`, `handleShellControlKey`, `focusTerminal`, `setDraft`, `setMatches`, `inputReference`, `terminalSelection`, `write`, `capabilities.copyText`); `ShellTab.tsx` keeps its `useCallback` as a one-line delegation with the same dependency array. Add `web/src/plugins/shell/shell-bar-keys.test.ts` driving the function with fake deps and fake events: one case per precedence branch, plus short-circuit cases asserting later probes are not called once an earlier branch returns (history popup open ⇒ completion and baseline untouched; bare Escape with empty draft falls through). `web/src/plugins/shell/ShellTab.test.tsx` must pass unchanged, which pins that no branch's visible effect moved.
-
-
 * Move question answering and draft sends out of the question components into a feature hook, so the components take callbacks like their sibling forms do.
 
 Existing Debt: `QuestionPanel` and `BatchQuestionForm` in `web/src/shared/questions/` take the whole `JanusClient` and construct `answerQuestion` and `updateQuestionDraft` sends inline at three sites, while sibling `ChoiceQuestionForm` takes a narrow `onSubmit` callback and the app shell elsewhere wraps protocol sends in encapsulated hooks. Severity: 5/10
