@@ -222,6 +222,20 @@ describe('the overlay-plugin host', () => {
     expect(await host.activate('healthy')).toBe(true);
   });
 
+  it('disables a plugin whose chunk load exceeds its budget', async () => {
+    const onDisabled = noopReporter();
+    const host = hostWith(onDisabled, {
+      declarations: [declaration()] as never,
+      loaders: { fixture: () => new Promise(() => { /* never settles */ }) },
+      timeoutMs: 5,
+    });
+
+    expect(await host.activate('fixture')).toBe(false);
+    expect(onDisabled).toHaveBeenCalledOnce();
+    expect(onDisabled.mock.calls[0][1]).toContain('timed out');
+    expect(overlayClaimedByCommand('clip')).toBe(false);
+  });
+
   it('disables a plugin whose module exports no overlay', async () => {
     const onDisabled = noopReporter();
     const host = hostWith(onDisabled, {

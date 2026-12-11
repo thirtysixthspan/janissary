@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { guardPluginCall } from './guard.js';
+import { deferred } from '../deferred.js';
+import { createDisabledPlugins, createLazyPluginLoader, guardPluginCall } from './guard.js';
 
 // The deadline a plugin handler runs under, and the one way out of it: work the host does on the
 // plugin's behalf, which is the host's time rather than the plugin's.
@@ -48,5 +49,101 @@ describe('guardPluginCall', () => {
     const settled = expect(guarded).rejects.toThrow('handler timed out after 50 ms');
     await vi.advanceTimersByTimeAsync(30 + 500 + 20);
     await settled;
+  });
+});
+
+describe('createLazyPluginLoader', () => {
+  it('loads once across concurrent and later calls', async () => {
+    const load = vi.fn(async () => ({ default: 'module' }));
+    const pluginLoader = createLazyPluginLoader({ fixture: load }, (loaded) => loaded.default, 50);
+
+    const [first, second] = await Promise.all([
+      pluginLoader.load('fixture'), pluginLoader.load('fixture'),
+    ]);
+    const third = await pluginLoader.load('fixture');
+
+    expect([first, second, third]).toEqual(['module', 'module', 'module']);
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(pluginLoader.cached('fixture')).toBe('module');
+    expect(pluginLoader.loadedPlugins()).toEqual(['fixture']);
+  });
+
+  it('rejects a missing loader and a module the validator refuses', async () => {
+    const pluginLoader = createLazyPluginLoader(
+      { fixture: async () => ({ default: 1 }) },
+      (loaded) => {
+        if (typeof loaded.default !== 'string') throw new Error('exports no handler');
+        return loaded.default;
+      },
+      50,
+    );
+
+    await expect(pluginLoader.load('missing')).rejects.toThrow('has no loader');
+    await expect(pluginLoader.load('fixture')).rejects.toThrow('exports no handler');
+  });
+
+  it('times out a load that never settles', async () => {
+    const pluginLoader = createLazyPluginLoader(
+      { fixture: () => new Promise(() => { /* never settles */ }) },
+      (loaded) => loaded,
+      5,
+    );
+
+    await expect(pluginLoader.load('fixture')).rejects.toThrow('handler timed out after 5 ms');
+  });
+
+  it('reloads after forget instead of serving the forgotten module', async () => {
+    let next = 0;
+    const pluginLoader = createLazyPluginLoader(
+      { fixture: async () => ({ default: ++next }) },
+      (loaded) => loaded.default,
+      50,
+    );
+
+    expect(await pluginLoader.load('fixture')).toBe(1);
+    expect(await pluginLoader.load('fixture')).toBe(1);
+    expect(pluginLoader.forget('fixture')).toBe(1);
+    expect(pluginLoader.cached('fixture')).toBeUndefined();
+    expect(await pluginLoader.load('fixture')).toBe(2);
+  });
+
+  it('does not cache a load that finishes after forget', async () => {
+    const gate = deferred<void>();
+    const pluginLoader = createLazyPluginLoader(
+      { fixture: async () => { await gate.promise; return { default: 'late' }; } },
+      (loaded) => loaded.default,
+      50,
+    );
+
+    const pending = pluginLoader.load('fixture');
+    pluginLoader.forget('fixture');
+    gate.resolve();
+
+    await expect(pending).resolves.toBe('late');
+    expect(pluginLoader.cached('fixture')).toBeUndefined();
+  });
+});
+
+describe('createDisabledPlugins', () => {
+  it('disables each plugin once, keeping the first reason', () => {
+    const onDisabled = vi.fn();
+    const disabled = createDisabledPlugins(onDisabled);
+
+    disabled.disable('a', 'first');
+    disabled.disable('a', 'second');
+    disabled.disable('b', 'other');
+
+    expect(onDisabled).toHaveBeenCalledTimes(2);
+    expect(onDisabled).toHaveBeenCalledWith('a', 'first');
+    expect(onDisabled).toHaveBeenCalledWith('b', 'other');
+    expect(disabled.has('a')).toBe(true);
+    expect(disabled.reason('a')).toBe('first');
+    expect(disabled.disabled()).toEqual(['a', 'b']);
+
+    disabled.clear();
+    expect(disabled.has('a')).toBe(false);
+    expect(disabled.disabled()).toEqual([]);
+    disabled.disable('a', 'again');
+    expect(onDisabled).toHaveBeenCalledTimes(3);
   });
 });

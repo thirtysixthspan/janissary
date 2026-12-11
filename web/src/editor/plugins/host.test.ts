@@ -111,6 +111,20 @@ describe('createEditorPluginHost', () => {
     expect(onDisabled.mock.calls[0][1]).toContain('timed out');
   });
 
+  it('disables a plugin whose chunk load exceeds its budget', async () => {
+    const onDisabled = vi.fn();
+    const host = createEditorPluginHost(onDisabled, {
+      declarations: [declaration()] as never,
+      loaders: { fixture: () => new Promise(() => { /* never settles */ }) },
+      timeoutMs: 5,
+    });
+    const outcome = await host.run(host.bindings()[0], REQUEST);
+    expect(outcome.status).toBe('failed');
+    expect(onDisabled).toHaveBeenCalledOnce();
+    expect(onDisabled.mock.calls[0][1]).toContain('timed out');
+    expect(host.bindings()).toEqual([]);
+  });
+
   it('disables a plugin whose chunk fails to fetch', async () => {
     const onDisabled = vi.fn();
     const host = createEditorPluginHost(onDisabled, {
