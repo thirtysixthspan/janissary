@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createController } from '../../controller.js';
 import { messageBus } from '../../bus.js';
 import { makeTab } from '../../tab/index.js';
+import { seedRootTab } from '../../tab/root-tab-test-fixture.js';
 import { SystemScheduleStore } from './store.js';
 import * as firing from './firing.js';
 import { notifySystemShellStartFailure } from './notices.js';
@@ -57,6 +58,7 @@ describe('SystemScheduleManager mutations', () => {
     const system = controller.managers.systemSchedule;
     const added = system.add(schedule('build', 'unused'));
     if (!added.ok || !added.entry) throw new Error('system schedule was not added');
+    seedRootTab(controller.managers.tab);
     controller.managers.schedule.set('janus', [{
       id: 'timer', command: 'help', spec: 'at 9am', nextRun: Date.now() + 60_000, recurring: false,
     }]);

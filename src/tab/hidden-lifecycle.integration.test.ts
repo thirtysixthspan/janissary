@@ -82,7 +82,7 @@ describe('hidden lifecycle through real controller and RPC dispatch', () => {
     expect(tab.runtime?.queue).toEqual(['echo retained']);
     expect(manager.openFilePath(reference)).toBe('/fixture/system.txt');
     expect(controller.managers.pty.isRunningFor(ptyId, ['system'])).toBe(true);
-    expect(controller.managers.schedule.get('system')).toBe(schedule);
+    expect(controller.managers.schedule.get('system')).toEqual(schedule);
     rpc({ method: 'closeTab', params: { label: 'system' } });
     expect(snapshots).toHaveLength(1);
     for (const spy of release) expect(spy).not.toHaveBeenCalled();

@@ -433,6 +433,7 @@ describe('ScheduleManager one-shot prompt injection into a harness', () => {
       harness: { name: 'codex', program: 'codex', ptyId: 'p2', status: 'running' },
     });
     first.managers.tab.allLabels = () => ['janus', 'second'];
+    first.managers.tab.tabs.push(tab2);
     (first.managers.tab as unknown as { byLabel: (label: string) => Tab | undefined }).byLabel =
       (label: string) => (label === 'janus' ? first.tab : tab2);
     (managers2.pty as unknown as { input: ReturnType<typeof vi.fn> }).input = first.managers.pty.input;
@@ -489,9 +490,12 @@ describe('ScheduleManager add', () => {
     const { managers } = harness();
     const second = { label: 'codex team 2', view: 'harness', harness: { name: 'codex', program: 'codex', ptyId: 'p2', status: 'running' } };
     const input = vi.fn();
-    const tab = managers.tab as unknown as { allLabels: () => string[]; byLabel: (l: string) => unknown };
+    const tab = managers.tab as unknown as {
+      allLabels: () => string[]; byLabel: (l: string) => unknown; tabs: unknown[];
+    };
     tab.allLabels = () => ['codex team', 'codex team 2'];
     const first = { label: 'codex team', view: 'harness', harness: { name: 'codex', program: 'codex', ptyId: 'p1', status: 'running' } };
+    tab.tabs = [first, second];
     tab.byLabel = (label: string) => (label === 'codex team' ? first : label === 'codex team 2' ? second : undefined);
     (managers.pty as unknown as { input: typeof input }).input = input;
     return { managers, input };
@@ -515,6 +519,18 @@ describe('ScheduleManager add', () => {
     const mgr = new ScheduleManager(managers);
     mgr.add('janus', resume(Date.now() + 60_000));
     expect(mgr.get('janus')).toHaveLength(1);
+  });
+
+  it('hands out copies, so mutating the array given to set or returned by get changes nothing stored', () => {
+    const { managers } = harness();
+    const mgr = new ScheduleManager(managers);
+    const entries = [resume(Date.now() + 60_000)];
+    mgr.set('janus', entries);
+    entries.push({ id: 'phantom', command: 'echo phantom', spec: 'once', nextRun: Date.now() + 60_000, recurring: false });
+    const handedOut = mgr.get('janus')!;
+    handedOut.push({ id: 'sneaked', command: 'echo sneaked', spec: 'once', nextRun: Date.now() + 60_000, recurring: false });
+    handedOut.shift();
+    expect(mgr.get('janus')?.map((e) => e.id)).toEqual(['auto-resume']);
   });
 
   it('replaces an entry carrying the same id rather than adding a second row under it', () => {
@@ -605,8 +621,28 @@ describe('ScheduleManager add', () => {
     expect(hooks.removed).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps one tab hooks separate from a longer tab label sharing its prefix', () => {
+  it('starts a reopened tab under the same label with no entries and no stale hooks', () => {
     const { managers } = harness();
+    const mgr = new ScheduleManager(managers);
+    const hooks = { fired: vi.fn(), removed: vi.fn() };
+    mgr.add('janus', resume(Date.now() + 60_000), hooks);
+    mgr.closeTab('janus');
+    expect(hooks.removed).toHaveBeenCalledTimes(1);
+    expect(mgr.get('janus')).toBeUndefined();
+
+    // A new tab incarnation reusing the label replaces the closed one in the tab list.
+    (managers.tab as unknown as { tabs: Tab[] }).tabs[0] = makeTab('janus', '#aaa');
+    expect(mgr.get('janus')).toBeUndefined();
+    expect(mgr.view('janus')).toEqual([]);
+    mgr.add('janus', resume(Date.now() + 60_000));
+    mgr.cancel('janus', 'auto-resume');
+    mgr.clearAll();
+    expect(hooks.removed).toHaveBeenCalledTimes(1);
+    expect(hooks.fired).not.toHaveBeenCalled();
+  });
+
+  it('keeps one tab hooks separate from a longer tab label sharing its prefix', () => {
+    const { managers } = twoHarnessTabs();
     const mgr = new ScheduleManager(managers);
     const shorter = { fired: vi.fn(), removed: vi.fn() };
     const longer = { fired: vi.fn(), removed: vi.fn() };
@@ -837,10 +873,11 @@ describe('ScheduleManager lifecycle hooks', () => {
 
 describe('ScheduleManager aggregatedView', () => {
   function makeMgr(labels: string[]): ScheduleManager {
+    const tabs = labels.map((label) => ({ label }));
     const managers = {
       tab: {
-        tabs: labels.map((label) => ({ label })),
-        byLabel: (label: string) => ({ label }),
+        tabs,
+        byLabel: (label: string) => tabs.find((t) => t.label === label),
       },
       systemSchedule: { list: () => [] },
     } as unknown as Managers;

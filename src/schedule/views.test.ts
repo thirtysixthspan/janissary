@@ -13,14 +13,13 @@ const systemEntry = (id: string, key: string, nextRun: number): SystemScheduleEn
 
 describe('aggregatedScheduleView', () => {
   it('merges tab and system rows by raw time while keeping equal-time source order', () => {
-    const tabRows = new Map([
-      ['agent', [entry('same', 'build', 20), entry('tie-tab', 'test', 10)]],
-      ['system', [entry('system', 'in system', 10)]],
-    ]);
+    const tabs = [
+      { label: 'agent', runtime: { scheduleEntries: [entry('same', 'build', 20), entry('tie-tab', 'test', 10)] } },
+      { label: 'system', runtime: { scheduleEntries: [entry('system', 'in system', 10)] } },
+    ];
 
     const rows = aggregatedScheduleView(
-      tabRows,
-      [{ label: 'agent' }, { label: 'system' }] as never,
+      tabs as never,
       [systemEntry('same', 'schedule-key', 10)],
     );
 
@@ -36,7 +35,7 @@ describe('aggregatedScheduleView', () => {
   });
 
   it('includes system rows when the managed system tab is absent', () => {
-    expect(aggregatedScheduleView(new Map(), [], [systemEntry('build', 'key', 1)])).toMatchObject([
+    expect(aggregatedScheduleView([], [systemEntry('build', 'key', 1)])).toMatchObject([
       { tab: 'system', id: 'build', command: 'script build', owner: 'system', key: 'key' },
     ]);
   });
@@ -44,8 +43,7 @@ describe('aggregatedScheduleView', () => {
   it('marks a paused system row without moving it from its stored-time position', () => {
     const paused = { ...systemEntry('build', 'build-key', 5), paused: true as const };
     const rows = aggregatedScheduleView(
-      new Map([['agent', [entry('fetch', 'echo hi', 10)]]]),
-      [{ label: 'agent' }] as never,
+      [{ label: 'agent', runtime: { scheduleEntries: [entry('fetch', 'echo hi', 10)] } }] as never,
       [paused, systemEntry('early', 'early-key', 20)],
     );
 

@@ -4,7 +4,8 @@ import { findSuggestion, removeSuggestion, runSuggestion } from './suggestions.j
 import { makeTab } from '../tab/index.js';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
-import type { MonitorSuggestion, Tab } from '../tab/types.js';
+import type { Tab } from '../tab/types.js';
+import type { MonitorSuggestion } from './suggestion.js';
 import { monitorTab } from '../tab/lookup.js';
 
 function makeSuggestion(id: string): MonitorSuggestion {

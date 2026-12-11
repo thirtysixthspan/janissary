@@ -1,4 +1,4 @@
-import type { MonitorSuggestion } from '../tab/types.js';
+import type { MonitorSuggestion } from './suggestion.js';
 import { makeTab } from '../tab/index.js';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
