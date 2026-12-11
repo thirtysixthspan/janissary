@@ -2,17 +2,6 @@
 
 ## ready
 
-* Hide the remote filesystem dispatch's one unavoidable type erasure inside operation-table helpers so call sites stop casting arguments to never.
-
-Existing Debt: The operation table in `src/remote/filesystem/operations.ts` is checked as `Record<string, AnyOperationDescriptor>` with `any`-erased callbacks in `src/remote/filesystem/operation-types.ts`, which forces `frame.args as never` at the serve dispatch and at both refusal sites and a whole-frame cast in `src/remote/frame/decode-filesystem.ts`, severing the operation-to-arguments-to-result compile link that `descriptorFor` preserves at definition time. Severity: 5/10
-
-Existing Risk: 4/10 - A descriptor whose `decode` or `paths` extractor mismatches its operation compiles today and is caught only if per-operation tests cover it; on the far side a wrong `paths` extractor means the containment refusal in `refusedPaths` never examines the path the operation actually acts on.
-
-Proposal Risk: 2/10 - Heterogeneous dispatch still needs one existential cast somewhere because the callbacks are contravariant in their decoded arguments, and the proposal states that openly; the gain is confining that cast to one auditable helper instead of spreading it across call sites.
-
-Proposal: Add operation-keyed helpers to `src/remote/filesystem/operations.ts` — `runFilesystemOperation(operation, context, args)`, `filesystemPaths(operation, args)` and `filesystemRefusal(operation, args, attempted, reason)` — each generic over `RemoteFilesystemOperation` and taking arguments typed by `RemoteFilesystemArgumentsByOperation` (or the discriminated request type from `src/remote/protocol-frames.ts`), implemented over the existing `descriptorFor`-preserved table with the single internal cast per helper that the contravariance requires. Replace the `as never` calls in `RemoteFileNavigator.dispatch` (`src/remote/serve-file-navigator.ts`) and in `refusedPaths`/`refusalValueFor` (`src/remote/filesystem/refusal.ts`) with the helpers, keeping the `rootDestination` short-circuit and the classified-refusal shapes identical. In `src/remote/frame/decode-filesystem.ts`, replace the whole-frame cast with explicit construction of the decoded request from the validated arguments. `src/remote/filesystem/operations.test.ts`, `src/remote/filesystem/grep-files-arguments.test.ts`, `src/remote/serve-file-navigator.test.ts` and `src/remote/file-navigator-refusal-contract.test.ts` must pass unchanged, pinning that containment refusals and per-operation decoding did not move.
-
-
 * Give the terminal-selection registry the same identity-guarded unregister lifecycle the drop registry already has, so a stale teardown cannot unregister a successor.
 
 Existing Debt: The selection registry in `web/src/shared/terminal/terminal/selection.ts` is module state whose `registerTerminalSelection` returns `void` and whose `unregisterTerminalSelection(container)` deletes unconditionally, while `web/src/shared/drop-registry.ts` and `web/src/shared/contributed-overlays.ts` return identity-guarded unsubscribes for the same concept — four hand-rolled registry variants in the shared layer, each deciding stale-teardown semantics separately. Severity: 4/10
