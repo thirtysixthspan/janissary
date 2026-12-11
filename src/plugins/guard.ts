@@ -52,3 +52,77 @@ export async function guardPluginCall<Result>(
     clearTimeout(timer);
   }
 }
+
+export type LazyPluginLoader<PluginModule> = {
+  load(plugin: string): Promise<PluginModule>;
+  cached(plugin: string): PluginModule | undefined;
+  forget(plugin: string): PluginModule | undefined;
+  loadedPlugins(): readonly string[];
+};
+
+// The lazy-load half of the client plugin hosts: one guarded load per plugin, shared while in
+// flight and cached afterwards, so a hung chunk fetch times out instead of hanging the host that
+// asked for it. `validateModule` turns a loaded chunk into the host's usable shape or throws the
+// host's refusal reason; what the host does with the module stays with the host.
+export function createLazyPluginLoader<LoadedModule, PluginModule>(
+  loaders: Record<string, () => Promise<LoadedModule>>,
+  validateModule: (loaded: LoadedModule) => PluginModule,
+  timeoutMs: number,
+): LazyPluginLoader<PluginModule> {
+  const modules = new Map<string, PluginModule>();
+  const loading = new Map<string, { ticket: object; promise: Promise<PluginModule> }>();
+  return {
+    load: (plugin) => {
+      const cached = modules.get(plugin);
+      if (cached) return Promise.resolve(cached);
+      const inFlight = loading.get(plugin);
+      if (inFlight) return inFlight.promise;
+      const ticket = {};
+      const pending = (async () => {
+        const loader = loaders[plugin];
+        if (!loader) throw new Error('has no loader');
+        const loaded = await guardPluginCall(() => loader(), timeoutMs);
+        const pluginModule = validateModule(loaded);
+        if (loading.get(plugin)?.ticket === ticket) modules.set(plugin, pluginModule);
+        return pluginModule;
+      })();
+      loading.set(plugin, { ticket, promise: pending });
+      return pending;
+    },
+    cached: (plugin) => modules.get(plugin),
+    forget: (plugin) => {
+      const cached = modules.get(plugin);
+      modules.delete(plugin);
+      loading.delete(plugin);
+      return cached;
+    },
+    loadedPlugins: () => [...modules.keys()],
+  };
+}
+
+export type DisabledPlugins = {
+  disable(plugin: string, reason: string): void;
+  has(plugin: string): boolean;
+  reason(plugin: string): string | undefined;
+  disabled(): readonly string[];
+  clear(): void;
+};
+
+// The disable-once half of the client plugin hosts: the first disable records the reason and
+// runs the host's cleanup and reporting, and every later disable of the same plugin is a no-op.
+export function createDisabledPlugins(
+  onDisabled: (plugin: string, reason: string) => void,
+): DisabledPlugins {
+  const reasons = new Map<string, string>();
+  return {
+    disable: (plugin, reason) => {
+      if (reasons.has(plugin)) return;
+      reasons.set(plugin, reason);
+      onDisabled(plugin, reason);
+    },
+    has: (plugin) => reasons.has(plugin),
+    reason: (plugin) => reasons.get(plugin),
+    disabled: () => [...reasons.keys()],
+    clear: () => { reasons.clear(); },
+  };
+}

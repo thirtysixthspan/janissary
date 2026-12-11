@@ -48,7 +48,7 @@ An answer is checked against the buffer before any of it is applied. An answer n
 
 ### Failure
 
-A plugin that fails to load, whose command fails, whose command takes too long, or whose answer is refused is disabled for the rest of the session. Its chords stop resolving and the editor behaves exactly as it did before that plugin existed; every other plugin keeps working. One line naming the plugin and the reason appears in the notifications tab, attributed to the editor tab the chord was pressed in, and repeat failures from an already-disabled plugin add nothing further.
+A plugin that fails to load — including a load that takes too long — whose command fails, whose command takes too long, or whose answer is refused is disabled for the rest of the session. Its chords stop resolving and the editor behaves exactly as it did before that plugin existed; every other plugin keeps working. One line naming the plugin and the reason appears in the notifications tab, attributed to the editor tab the chord was pressed in, and repeat failures from an already-disabled plugin add nothing further.
 
 A command that answers within its deadline is bounded; one that blocks outright is not, because a bundled plugin runs with the same trust as the rest of the application. Editor plugins are trusted code shipped in the build, not sandboxed third-party code.
 

@@ -2,17 +2,6 @@
 
 ## ready
 
-* Guard the editor plugin host's chunk load with the same budget the overlay host applies, and share the duplicated lazy-load and disable-once skeleton between the two hosts.
-
-Existing Debt: The editor host in `web/src/editor/plugins/host.ts` and the overlay host in `web/src/overlay-plugins/host.ts` each implement the same session lifecycle — accepted declarations, a `disabledPlugins` map that disables once and reports, and a lazy-load cache of `handlers`/`loading` or `modules`/`loading` maps — and the copies have diverged in the one load-bearing place: the overlay load wraps its loader in `guardPluginCall(() => loader(), timeoutMs)` while the editor load awaits `loader()` bare, despite the editor host's own header comment claiming load and call are individually guarded. Severity: 6/10
-
-Existing Risk: 4/10 - A hung or very slow editor-plugin chunk fetch hangs `run()` forever, so the editor feature awaiting that binding never settles and the plugin is never disabled, while the identical hang in an overlay plugin times out and disables cleanly.
-
-Proposal Risk: 2/10 - The load cache and disable-once set would be one tested substrate beside the guard both hosts already import, but the two families' activation shapes (a handler function versus a `{ start }` module with registration side effects) stay local, so the extraction has to stop at load and disable rather than swallowing activation.
-
-Proposal: Extract the lazy-load cache and disable-once bookkeeping from `web/src/editor/plugins/host.ts` and `web/src/overlay-plugins/host.ts` into a shared module both already reach — `src/plugins/guard.ts` is imported by both as `@shared/plugins/guard`, so add the substrate beside it there (for example a `createLazyPluginLoader(loaders, validateModule, timeoutMs)` returning a guarded `load(plugin)` plus a disabled-set with `disable`/`reason`) and consume it from both hosts, keeping each host's declaration validation, claimed-by-core rejection loop and activation/registration local. In the editor host, apply `guardPluginCall` to `loader()` with its existing `timeoutMs` (the shared substrate should do this for both), so a never-settling loader disables the plugin with a timed-out reason exactly as a handler overrun does today. `web/src/editor/plugins/host.test.ts` pins load-once, the load race, chunk-404 disable and the handler-budget timeout — add the hung-loader case there mirroring the handler-timeout case, using the existing `loaderFor` wrapper pattern — and `web/src/overlay-plugins/host.test.ts` must keep passing through the shared cache.
-
-
 * Give fire-and-forget plugin intents one failure policy instead of letting each plugin tab invent its own, so a dropped connection stops producing silent no-ops and unhandled rejections.
 
 Existing Debt: `capabilities.intent` in `web/src/plugins/plugin-client-capabilities.ts` throws on any non-ok reply, but the contract documents no failure policy for fire-and-forget calls, so about seventeen call sites fire `void capabilities.intent(...)` with no rejection handler — across the diff, scripts, conversations, sessions, search, models, commands, video and schedules tabs, plus `useDiffRefresh`'s one-second interval — while sibling sites each invent a different policy: `fireIntent` in `web/src/plugins/fire-intent.ts` warns to the console, three sites catch into a local refusal line, the shell routes to `reportFailure` and disables its plugin, and the connections controller sets error state. Severity: 6/10

@@ -5,11 +5,11 @@
 
 import { errorFirstLine } from '@shared/error-text';
 import type {
-  BoundBinding, EditorPluginHandler, EditorPluginLoader, EditorPluginRequest, EditorPluginResult,
+  BoundBinding, EditorPluginLoader, EditorPluginRequest, EditorPluginResult,
 } from './api';
 import { claimedByCore } from './chords';
 import { editorPluginDeclarations, editorPluginLoaders, validateDeclarations } from './registry';
-import { guardPluginCall } from '@shared/plugins/guard';
+import { createDisabledPlugins, createLazyPluginLoader, guardPluginCall } from '@shared/plugins/guard';
 
 const HANDLER_TIMEOUT_MS = 1000;
 
@@ -40,16 +40,17 @@ export function createEditorPluginHost(
   const loaders: Record<string, EditorPluginLoader> = options.loaders ?? editorPluginLoaders;
   const timeoutMs = options.timeoutMs ?? HANDLER_TIMEOUT_MS;
 
-  const disabledPlugins = new Map<string, string>();
-  const handlers = new Map<string, EditorPluginHandler>();
-  const loading = new Map<string, Promise<EditorPluginHandler>>();
+  const pluginLoader = createLazyPluginLoader(loaders, (loaded) => {
+    if (typeof loaded?.default !== 'function') throw new Error('exports no handler');
+    return loaded.default;
+  }, timeoutMs);
+  const disabledPlugins = createDisabledPlugins((plugin, reason) => {
+    pluginLoader.forget(plugin);
+    onDisabled(plugin, reason);
+  });
 
   const disable = (plugin: string, reason: string): void => {
-    if (disabledPlugins.has(plugin)) return;
-    disabledPlugins.set(plugin, reason);
-    handlers.delete(plugin);
-    loading.delete(plugin);
-    onDisabled(plugin, reason);
+    disabledPlugins.disable(plugin, reason);
   };
 
   for (const rejection of rejections) disable(rejection.id, rejection.reason);
@@ -65,31 +66,16 @@ export function createEditorPluginHost(
     }
   }
 
-  const load = async (plugin: string): Promise<EditorPluginHandler> => {
-    const cached = handlers.get(plugin);
-    if (cached) return cached;
-    const pending = loading.get(plugin) ?? (async () => {
-      const loader = loaders[plugin];
-      if (!loader) throw new Error('has no loader');
-      const module = await loader();
-      if (typeof module.default !== 'function') throw new Error('exports no handler');
-      handlers.set(plugin, module.default);
-      return module.default;
-    })();
-    loading.set(plugin, pending);
-    return pending;
-  };
-
   return {
     bindings: () => table.filter((binding) => !disabledPlugins.has(binding.plugin)),
-    disabled: () => [...disabledPlugins.keys()],
+    disabled: () => disabledPlugins.disabled(),
     disable,
     run: async (binding, request) => {
       if (disabledPlugins.has(binding.plugin)) {
-        return { status: 'failed', reason: disabledPlugins.get(binding.plugin) ?? 'disabled' };
+        return { status: 'failed', reason: disabledPlugins.reason(binding.plugin) ?? 'disabled' };
       }
       try {
-        const handler = await load(binding.plugin);
+        const handler = await pluginLoader.load(binding.plugin);
         const result = await guardPluginCall(() => handler(request), timeoutMs);
         return { status: 'ok', result: result ?? null };
       } catch (error) {

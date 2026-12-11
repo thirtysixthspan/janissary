@@ -11,9 +11,9 @@
 // window has mounted.
 
 import { errorFirstLine } from '@shared/error-text';
-import { guardPluginCall } from '@shared/plugins/guard';
+import { createDisabledPlugins, createLazyPluginLoader } from '@shared/plugins/guard';
 import type {
-  OverlayPluginCapabilities, OverlayPluginGrants, OverlayPluginLoader, OverlayPluginModule,
+  OverlayPluginCapabilities, OverlayPluginGrants, OverlayPluginLoader,
 } from './api';
 import { claimedByCore, declarationChords, overlayChordId } from './chords';
 import { guardOverlay } from './guarded-overlay';
@@ -49,12 +49,19 @@ export function createOverlayPluginHost(
   const loaders: Record<string, OverlayPluginLoader> = options.loaders ?? overlayPluginLoaders;
   const timeoutMs = options.timeoutMs ?? LOAD_TIMEOUT_MS;
 
-  const disabledPlugins = new Map<string, string>();
-  const modules = new Map<string, OverlayPluginModule>();
-  const loading = new Map<string, Promise<OverlayPluginModule>>();
+  const pluginLoader = createLazyPluginLoader(loaders, (loaded) => {
+    if (typeof loaded?.default?.start !== 'function') throw new Error('exports no overlay');
+    return loaded.default;
+  }, timeoutMs);
   const unregisters = new Map<string, () => void>();
   const claimWithdrawals = new Map<string, () => void>();
   const activating = new Map<string, Promise<boolean>>();
+  const disabledPlugins = createDisabledPlugins((plugin, reason) => {
+    withdrawClaims(plugin);
+    disposePlugin(plugin);
+    activating.delete(plugin);
+    onDisabled(plugin, reason);
+  });
 
   // Each plugin's own close, bound to its name. Handed to the plugin as a capability so choosing an
   // entry and pressing Escape both put the overlay away without the plugin importing the seam.
@@ -93,25 +100,16 @@ export function createOverlayPluginHost(
     unregisters.get(plugin)?.();
     unregisters.delete(plugin);
     try {
-      modules.get(plugin)?.dispose();
+      pluginLoader.forget(plugin)?.dispose();
     } catch {
       // A dispose that throws has already cost the plugin; the failure is not worth a second report.
     }
-    modules.delete(plugin);
   };
 
+  // A plugin the host has given up on stops answering its chord and its command word in the same
+  // breath (in the disabled callback above), so nothing routes to a plugin that can no longer be opened.
   const disable = (plugin: string, reason: string): void => {
-    if (disabledPlugins.has(plugin)) return;
-    disabledPlugins.set(plugin, reason);
-    // A plugin the host has given up on stops answering its chord and its command word in the same
-    // breath, so nothing routes to a plugin that can no longer be opened.
-    withdrawClaims(plugin);
-    disposePlugin(plugin);
-    // Both caches are dropped, not just the load: a plugin disabled while its chunk was still in flight
-    // must not be resurrected by an attempt that is already running, and must not keep one queued.
-    loading.delete(plugin);
-    activating.delete(plugin);
-    onDisabled(plugin, reason);
+    disabledPlugins.disable(plugin, reason);
   };
 
   for (const rejection of rejections) disable(rejection.id, rejection.reason);
@@ -129,21 +127,6 @@ export function createOverlayPluginHost(
   // Last, so a plugin refused above never publishes a claim.
   for (const declaration of enabled) publishClaims(declaration.id);
 
-  const load = async (plugin: string): Promise<OverlayPluginModule> => {
-    const cached = modules.get(plugin);
-    if (cached) return cached;
-    const pending = loading.get(plugin) ?? (async () => {
-      const loader = loaders[plugin];
-      if (!loader) throw new Error('has no loader');
-      const loaded = await guardPluginCall(() => loader(), timeoutMs);
-      if (typeof loaded?.default?.start !== 'function') throw new Error('exports no overlay');
-      modules.set(plugin, loaded.default);
-      return loaded.default;
-    })();
-    loading.set(plugin, pending);
-    return pending;
-  };
-
   const host: OverlayPluginHost = {
     activate: (plugin) => {
       if (disabledPlugins.has(plugin)) return Promise.resolve(false);
@@ -157,7 +140,7 @@ export function createOverlayPluginHost(
       const startedIn = generation;
       const attempt = (async () => {
         try {
-          const loaded = await load(plugin);
+          const loaded = await pluginLoader.load(plugin);
           if (startedIn !== generation) return false;
           if (!byId.get(plugin)) throw new Error('has no declaration');
           // The plugin hands back what it wants published; the host stores the unsubscription so a
@@ -184,7 +167,7 @@ export function createOverlayPluginHost(
     },
     dispose: () => {
       generation += 1;
-      for (const plugin of modules.keys()) disposePlugin(plugin);
+      for (const plugin of pluginLoader.loadedPlugins()) disposePlugin(plugin);
       // Each withdrawal deletes itself from the map, so the map is emptied rather than iterated.
       for (const withdraw of claimWithdrawals.values()) withdraw();
       claimWithdrawals.clear();
