@@ -3,19 +3,16 @@ import { closeSync, fchmodSync, fstatSync, mkdirSync, openSync, readFileSync } f
 import path from 'node:path';
 import { atomicWritePrivateFile, OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
 import type { Subscription } from '../bus.js';
-import { reservePort, reserveReachablePort } from '../browser/e2e-ports.js';
-import { readRolesListing } from '../commands/roles.js';
 import { getConfig } from '../config.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
-import { tabIncarnation } from '../tab/runtime.js';
 import { forwardCatalogChanges } from './catalog-updates.js';
-import { createLocalExecutor, createRunResourceReader, discardDelegationCaller } from './executor.js';
-import type { ScopedBearer, ScopedBearers } from './guard.js';
-import { createHandler } from './handler.js';
-import { createMcpServer, MCP_HOST, mcpUrl } from './listener.js';
+import { discardDelegationCaller } from './executor.js';
+import type { ScopedBearer } from './guard.js';
+import { mcpUrl } from './listener.js';
 import { releaseRemoteFileToolPortOnClose } from './remote-file-port.js';
+import { startListener } from './start-listener.js';
 
 const SYSTEM_LABEL = 'janus';
 const STATE_REMEDY = 'delete it and restart Janissary to replace it';
@@ -80,40 +77,6 @@ function stateToSave(
 ): State | undefined {
   if (override !== undefined) return state ? undefined : { token };
   return state?.port === undefined ? { port: bound, token } : undefined;
-}
-
-// The ingress identity is the scoped bearer's own live tab incarnation, resolved once here from the
-// label the bearer was registered with. A label with no live tab resolves to no incarnation, so the
-// delegation handler refuses it rather than falling back to the label.
-function incarnationOf(managers: Managers): (label: string) => string | undefined {
-  return (label) => {
-    const tab = managers.tab.byLabel(label);
-    return tab === undefined ? undefined : tabIncarnation(tab);
-  };
-}
-
-async function listen(port: number, token: string, managers: Managers, scoped: ScopedBearers) {
-  const readCatalog = () => managers.models.snapshot();
-  const handler = createHandler(
-    createLocalExecutor(managers),
-    incarnationOf(managers),
-    createRunResourceReader(managers),
-    readCatalog,
-    { read: async () => readRolesListing(managers) },
-  );
-  const server = createMcpServer(handler, token, scoped);
-  await new Promise<void>((resolve, reject) => {
-    const onError = (error: Error) => { server.off('error', onError); reject(error); };
-    server.once('error', onError);
-    server.listen(port, MCP_HOST, () => { server.off('error', onError); resolve(); });
-  });
-  const address = server.address();
-  if (address === null || typeof address === 'string') {
-    server.close();
-    void handler.close();
-    throw new Error('MCP listener has no address');
-  }
-  return { server, handler, port: address.port, readCatalog };
 }
 
 export class McpManager {
@@ -189,35 +152,30 @@ export class McpManager {
       const token = state?.token ?? makeToken();
       const override = getConfig().mcpPort;
       const configured = override ?? state?.port;
-      const chosen = configured === undefined
-        ? reserveReachablePort()
-        : reservePort(configured);
-      try {
-        const listener = await listen(chosen.port, token, managers, this.scoped);
-        if (this.disposed) {
-          listener.server.close();
-          await listener.handler.close();
-          chosen.release();
-          return;
-        }
-        try {
-          const next = stateToSave(state, override, listener.port, token);
-          if (next) saveState(this.stateFile, next);
-        } catch (error_) {
-          listener.server.close();
-          await listener.handler.close();
-          throw error_;
-        }
-        this.server = listener.server;
-        this.handler = listener.handler;
-        this.port = listener.port;
-        this.releasePort = chosen.release;
-        this.launch = { url: mcpUrl(listener.port), token };
-        this.catalogSubscription = forwardCatalogChanges(listener.handler.notify, listener.readCatalog);
-      } catch (error) {
-        chosen.release();
-        throw error;
+      const listener = await startListener({
+        token, managers, scoped: this.scoped, configuredPort: configured,
+      });
+      if (this.disposed) {
+        listener.server.close();
+        await listener.handler.close();
+        listener.releasePort();
+        return;
       }
+      try {
+        const next = stateToSave(state, override, listener.port, token);
+        if (next) saveState(this.stateFile, next);
+      } catch (error_) {
+        listener.server.close();
+        await listener.handler.close();
+        listener.releasePort();
+        throw error_;
+      }
+      this.server = listener.server;
+      this.handler = listener.handler;
+      this.port = listener.port;
+      this.releasePort = listener.releasePort;
+      this.launch = { url: mcpUrl(listener.port), token };
+      this.catalogSubscription = forwardCatalogChanges(listener.handler.notify, listener.readCatalog);
     } catch (error) {
       this.failure = reasonOf(error);
       this.recordFailure(managers);
