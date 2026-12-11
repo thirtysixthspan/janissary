@@ -28,6 +28,10 @@ Canvas encoding is stubbed the same way: `toDataURL()` returns a minimal PNG dat
 
 Every pull request against `master` runs four checks in `.github/workflows/ci.yml`, each a separate job that installs dependencies with `npm ci` first. `typescript` runs `npm run typecheck`, `lint` runs `npm run lint`, `tests` runs `npm run test`, and `build` runs `npm run build`, the production server and web build. The build job catches a broken Vite config, asset plugin, or alias that typecheck and tests don't exercise. `scripts/ci-workflow.test.mjs` fails when any of the four jobs or its command goes missing.
 
+### agent-lint package lint
+
+The `agent-lint` package lint ignores its generated build output, so its results are the same whether or not a build ran first. The root lint skips the `agent-lint` package entirely.
+
 ### Type tests
 
 Ordinary server tests are not typechecked, so a compile-time rule, such as a field that must stay readonly, is pinned in a type test instead. A type test is a `*.test-d.ts` file beside the code it covers. `npm run typecheck` and the diff-scoped `npm run typecheck:diff` compile every type test, so an expected type error that stops occurring fails the typecheck. Vitest does not run type tests, coverage does not count them, and the production build does not emit them.

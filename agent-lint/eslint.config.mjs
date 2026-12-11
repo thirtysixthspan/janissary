@@ -46,4 +46,7 @@ export default ts.config(
     files: ['**/*.test.ts'],
     rules: { 'max-lines': 'off' },
   },
+  {
+    ignores: ['dist/'],
+  },
 );
