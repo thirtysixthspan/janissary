@@ -9,6 +9,10 @@ import { janissaryRoot } from '../janissary-root.js';
 import { sandboxSpawn } from './index.js';
 import { sandboxAvailable, shouldConfineWorkspace } from './confinement.js';
 import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE } from './profile.js';
+import {
+  HOME_READ_CARVEINS, HOME_READ_LISTING_DIRS, HOME_WRITE_CARVEOUTS, HOME_WRITE_PREFIX_CARVEOUTS, SECRET_DENY_PATHS,
+  LISTING_DIR_PARAMS, READ_CARVEIN_PARAMS, SECRET_DENY_PARAMS, WRITE_CARVEOUT_PARAMS, WRITE_PREFIX_PARAMS,
+} from './paths.js';
 import { initWorkspaceDir } from '../workspace/index.js';
 
 // A project whose config turns workspace isolation off — the same unconfined path a non-darwin
@@ -37,6 +41,14 @@ function parenDepth(text: string): number {
   return depth;
 }
 
+function countOccurrences(text: string, clause: string): number {
+  return text.split(clause).length - 1;
+}
+
+const subpathClause = (param: string): string => `(subpath (param "${param}"))`;
+const literalClause = (param: string): string => `(literal (param "${param}"))`;
+const prefixClause = (param: string): string => `(prefix (param "${param}"))`;
+
 describe('sandbox-profile constants', () => {
   it('all harness profiles have balanced parentheses', () => {
     for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) expect(parenDepth(profile)).toBe(0);
@@ -51,6 +63,91 @@ describe('sandbox-profile constants', () => {
   it('allows only UUID-shaped temporary siblings for atomic Claude configuration writes', () => {
     expect(SANDBOX_PROFILE).toContain(String.raw`(regex #"/\.claude\.json\.[0-9a-f-]+\.tmp$")`);
     expect(SANDBOX_PROFILE).not.toContain('(prefix (param "W');
+  });
+
+  it('pairs every path table entry with exactly one literal and one real param', () => {
+    const tables: { paths: readonly string[]; params: { literal: string[]; real: string[] } }[] = [
+      { paths: HOME_WRITE_CARVEOUTS, params: WRITE_CARVEOUT_PARAMS },
+      { paths: HOME_READ_CARVEINS, params: READ_CARVEIN_PARAMS },
+      { paths: SECRET_DENY_PATHS, params: SECRET_DENY_PARAMS },
+      { paths: HOME_READ_LISTING_DIRS, params: LISTING_DIR_PARAMS },
+      { paths: HOME_WRITE_PREFIX_CARVEOUTS, params: WRITE_PREFIX_PARAMS },
+    ];
+    for (const { paths, params } of tables) {
+      expect(params.literal).toHaveLength(paths.length);
+      expect(params.real).toHaveLength(paths.length);
+      expect(new Set([...params.literal, ...params.real]).size).toBe(2 * paths.length);
+    }
+  });
+
+  it('emits each table param with its clause shape over both profiles', () => {
+    const shapes: { params: { literal: string[]; real: string[] }; clause: (param: string) => string; times: number }[] = [
+      { params: WRITE_CARVEOUT_PARAMS, clause: subpathClause, times: 1 },
+      { params: READ_CARVEIN_PARAMS, clause: subpathClause, times: 1 },
+      { params: SECRET_DENY_PARAMS, clause: subpathClause, times: 2 },
+      { params: LISTING_DIR_PARAMS, clause: literalClause, times: 1 },
+      { params: WRITE_PREFIX_PARAMS, clause: prefixClause, times: 1 },
+    ];
+    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) {
+      for (const { params, clause, times } of shapes) {
+        for (const param of [...params.literal, ...params.real]) {
+          expect(countOccurrences(profile, clause(param))).toBe(times);
+        }
+      }
+      for (const param of [...WRITE_PREFIX_PARAMS.literal, ...WRITE_PREFIX_PARAMS.real]) {
+        expect(profile).not.toContain(subpathClause(param));
+      }
+    }
+  });
+
+  it('uses literal, never subpath, clauses for listing directories', () => {
+    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) {
+      for (const param of [...LISTING_DIR_PARAMS.literal, ...LISTING_DIR_PARAMS.real]) {
+        expect(profile).toContain(literalClause(param));
+        expect(profile).not.toContain(subpathClause(param));
+      }
+    }
+  });
+
+  // The secret clause text appears in both the write deny and the read deny, so ordering is pinned
+  // per family: the write deny after the write carve-outs, the read deny after the read carve-ins.
+  it('keeps secret denies after their carve-ins and the $HOME deny before the read carve-ins', () => {
+    const lastIndexOfAny = (profile: string, clause: (param: string) => string, params: { literal: string[]; real: string[] }): number =>
+      Math.max(...[...params.literal, ...params.real].map((param) => profile.lastIndexOf(clause(param))));
+
+    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) {
+      const writeSecretDeny = profile.indexOf('(deny file-write*');
+      const readSecretDeny = profile.indexOf('(deny file-read-data file-read-xattr\n  (with errno ENOENT)');
+      const homeReadDeny = profile.indexOf('(deny file-read-data file-read-xattr (subpath (param "HOME")))');
+      const broadReadAllow = profile.indexOf('(allow file-read*)');
+      const lastWriteCarve = lastIndexOfAny(profile, subpathClause, WRITE_CARVEOUT_PARAMS);
+      const lastWritePrefix = lastIndexOfAny(profile, prefixClause, WRITE_PREFIX_PARAMS);
+      const lastReadCarve = lastIndexOfAny(profile, subpathClause, READ_CARVEIN_PARAMS);
+      const lastListing = lastIndexOfAny(profile, literalClause, LISTING_DIR_PARAMS);
+      const firstReadCarve = Math.min(...READ_CARVEIN_PARAMS.literal.map((param) => profile.indexOf(subpathClause(param))));
+
+      for (const index of [writeSecretDeny, readSecretDeny, homeReadDeny, broadReadAllow]) {
+        expect(index).toBeGreaterThanOrEqual(0);
+      }
+      expect(writeSecretDeny).toBeGreaterThan(lastWriteCarve);
+      expect(writeSecretDeny).toBeGreaterThan(lastWritePrefix);
+      expect(readSecretDeny).toBeGreaterThan(lastReadCarve);
+      expect(readSecretDeny).toBeGreaterThan(lastListing);
+      expect(homeReadDeny).toBeGreaterThan(broadReadAllow);
+      expect(readSecretDeny).toBeGreaterThan(homeReadDeny);
+      expect(homeReadDeny).toBeLessThan(firstReadCarve);
+
+      for (const param of [...SECRET_DENY_PARAMS.literal, ...SECRET_DENY_PARAMS.real]) {
+        const clause = subpathClause(param);
+        const first = profile.indexOf(clause);
+        const last = profile.lastIndexOf(clause);
+        expect(first).toBeGreaterThanOrEqual(0);
+        expect(first).toBeGreaterThan(lastWriteCarve);
+        expect(first).toBeGreaterThan(lastWritePrefix);
+        expect(last).toBeGreaterThan(lastReadCarve);
+        expect(last).toBeGreaterThan(lastWriteCarve);
+      }
+    }
   });
 });
 

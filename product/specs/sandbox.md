@@ -61,6 +61,10 @@ carve-in allows → secret denies last (so a secret path stays denied even insid
   path but a `read`/`open` that follows it against the resolved target, so every carve-in/deny table
   entry is expanded into **both** a literal and a fully realpath-resolved `-D` param
   (`dualParams` in `sandbox-profile.ts`) — carving in only one leaves the other operation denied.
+- **Listable directories**: a directory named only so it can be listed (for example `~/.claude`)
+  is carved in with an exact-path (`literal`) clause rather than a subtree (`subpath`) clause, so
+  the directory node itself is listable while files inside it stay gated by their own carve-ins
+  or remain denied.
 - **Secrets** (`SECRET_DENY_PATHS`) are denied last, for writes as well as reads, even inside a
   carve-in: `.claude/.credentials.json`, `.local/share/opencode/auth.json`, `.ssh`, `.aws`,
   `.gnupg`, `.kube`, `.netrc`, `.config/gh/hosts.yml`, `.docker`, `.config/gcloud`, `.azure`,
