@@ -1,0 +1,4 @@
+{
+  "files": ["*.md"],
+  "rules": { "stub-rule": "warn" }
+}
