@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DefaultContextMenu } from './DefaultContextMenu';
 import type { RequestResult } from '../shared/ws/ws';
 import type { DefaultMenuEntry } from '@shared/protocol';
-import { registerTerminalSelection, unregisterTerminalSelection } from '../shared/terminal/terminal/selection';
+import { registerTerminalSelection } from '../shared/terminal/terminal/selection';
 
 function stubSelection(text: string) {
   vi.spyOn(globalThis, 'getSelection').mockReturnValue({ toString: () => text } as Selection);
@@ -337,7 +337,7 @@ describe('DefaultContextMenu', () => {
     terminal.append(focusTarget);
     document.body.append(terminal);
     focusTarget.focus();
-    registerTerminalSelection(terminal, {
+    const unregister = registerTerminalSelection(terminal, {
       hasSelection: () => true,
       getSelection: () => 'terminal text',
       clear,
@@ -350,7 +350,7 @@ describe('DefaultContextMenu', () => {
       expect(writeText).toHaveBeenCalledWith('terminal text');
       expect(clear).toHaveBeenCalledOnce();
     } finally {
-      unregisterTerminalSelection(terminal);
+      unregister();
     }
   });
 

@@ -13,7 +13,7 @@ vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit = vi.fn(); } }));
 vi.mock('./useSelectionLayer', () => ({
   useSelectionLayer: () => ({ holds: () => false, text: () => '', clear: vi.fn(), view: null, screen: null }),
 }));
-vi.mock('./selection', () => ({ registerTerminalSelection: vi.fn(), unregisterTerminalSelection: vi.fn() }));
+vi.mock('./terminal/selection', () => ({ registerTerminalSelection: vi.fn(() => vi.fn()) }));
 vi.mock('../system-clipboard', () => ({ copyText: vi.fn() }));
 
 vi.stubGlobal('ResizeObserver', class {

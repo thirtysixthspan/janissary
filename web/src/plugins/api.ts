@@ -129,7 +129,6 @@ export { statusButton,  } from '../shared/status-windows/status-button';
 // rather than shipping a menu of its own. Additive, so `TAB_PLUGIN_API_VERSION` does not move.
 export {
   registerTerminalSelection,
-  unregisterTerminalSelection,
 } from '../shared/terminal/terminal/selection';
 
 // The seam a plugin tab claims a keyboard chord through while it is the visible one. The declaration
