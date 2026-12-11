@@ -1,5 +1,6 @@
 import { refusalValueFor } from '../../remote/filesystem/refusal.js';
 import { decodeFilesystemResult, type RemoteFilesystemOperationResult } from '../../remote/filesystem/operations.js';
+import { PendingRequests, type Settlement } from '../../remote/channel/pending-requests.js';
 import type {
   RemoteFilesystemArguments, RemoteFilesystemOperation, RemoteFilesystemOperationRequest,
   RemoteFilesystemOperationRequestFor,
@@ -44,63 +45,39 @@ export function requestDeadline(operation: RemoteFilesystemOperation): number {
   return LONG_RUNNING.has(operation) ? LONG_REQUEST_DEADLINE_MS : REQUEST_DEADLINE_MS;
 }
 
-// The operation and arguments travel with the callbacks because that is what naming a failure shape
+// The operation and arguments travel with the settlement because that is what naming a failure shape
 // requires; the request id alone cannot say which shape an unanswered request needs.
-type Pending = RemoteFilesystemOperationRequest & {
-  resolve: (value: unknown) => void;
-  reject: (error: Error) => void;
-};
-
-type PendingFor<K extends RemoteFilesystemOperation> = RemoteFilesystemOperationRequestFor<K> & {
-  resolve: (value: unknown) => void;
-  reject: (error: Error) => void;
-};
-
-type Waiting = { pending: Pending; timer: ReturnType<typeof setTimeout> };
-
 export class RemotePortRequests {
-  private waiting = new Map<string, Waiting>();
+  private pending = new PendingRequests<unknown, RemoteFilesystemOperationRequest>();
 
   constructor(private deadline: (operation: RemoteFilesystemOperation) => number = requestDeadline) {}
 
-  add<K extends RemoteFilesystemOperation>(request: string, pending: PendingFor<K>): void {
-    const timer = setTimeout(() => { this.expire(request); }, this.deadline(pending.operation));
-    timer.unref?.();
-    this.waiting.set(request, { pending: pending as Pending, timer });
+  add<K extends RemoteFilesystemOperation>(request: string, operationRequest: RemoteFilesystemOperationRequestFor<K>): Promise<unknown> {
+    return this.pending.open(request, operationRequest as RemoteFilesystemOperationRequest, {
+      deadlineMs: this.deadline(operationRequest.operation),
+      onTimeout: (id, meta) => { this.settleRefusal(id, meta, TIMED_OUT_REASON); },
+    });
   }
 
   // A reply arrived. `undefined` error means success; anything else is a far-side failure, which for
   // a value-returning operation is still a value rather than a transport error. A reply to a request
   // already settled — expired, or failed by a close — finds nothing and is dropped.
   answer(request: string, result: unknown, error: string | undefined): void {
-    const pending = this.take(request);
-    if (!pending) return;
-    if (error === undefined) { pending.resolve(result); return; }
-    settle(pending, error);
+    if (error === undefined) { this.pending.settle(request, result); return; }
+    const meta = this.pending.meta(request);
+    if (meta) this.settleRefusal(request, meta, error);
   }
 
-  // Settle everything still waiting. The map is emptied before any callback runs, so a second close
-  // or a `dispose` after one finds nothing left to settle twice.
+  // Settle everything still waiting. The primitive empties its map before any settlement runs, so a
+  // second close or a `dispose` after one finds nothing left to settle twice.
   failAll(reason: string): void {
-    const outstanding = [...this.waiting.values()];
-    this.waiting.clear();
-    for (const { pending, timer } of outstanding) {
-      clearTimeout(timer);
-      settle(pending, reason);
-    }
+    this.pending.settleAll((_id, meta) => refusalSettlement(meta, reason));
   }
 
-  private expire(request: string): void {
-    const pending = this.take(request);
-    if (pending) settle(pending, TIMED_OUT_REASON);
-  }
-
-  private take(request: string): Pending | undefined {
-    const waiting = this.waiting.get(request);
-    if (!waiting) return undefined;
-    this.waiting.delete(request);
-    clearTimeout(waiting.timer);
-    return waiting.pending;
+  private settleRefusal(id: string, meta: RemoteFilesystemOperationRequest, reason: string): void {
+    const settlement = refusalSettlement(meta, reason);
+    if ('reason' in settlement) this.pending.fail(id, settlement.reason);
+    else this.pending.settle(id, settlement.value);
   }
 }
 
@@ -115,11 +92,9 @@ export function unavailableResult<K extends RemoteFilesystemOperation>(
   return decodeFilesystemResult(operation, refusal.value);
 }
 
-function settle(pending: Pending, reason: string): void {
-  const refusal = refusalValueFor(pending, reason);
-  if (refusal.classified) {
-    try { pending.resolve(decodeFilesystemResult(pending.operation, refusal.value)); }
-    catch (error) { pending.reject(error instanceof Error ? error : new Error(String(error))); }
-  }
-  else pending.reject(new Error(reason));
+function refusalSettlement(meta: RemoteFilesystemOperationRequest, reason: string): Settlement<unknown> {
+  const refusal = refusalValueFor(meta, reason);
+  if (!refusal.classified) return { reason: new Error(reason) };
+  try { return { value: decodeFilesystemResult(meta.operation, refusal.value) }; }
+  catch (error) { return { reason: error instanceof Error ? error : new Error(String(error)) }; }
 }

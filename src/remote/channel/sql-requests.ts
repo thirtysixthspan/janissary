@@ -19,13 +19,15 @@ export type SqlTarget = { session: string; process: string; request?: string };
 
 type Send = (frame: RemoteSqlRequestFrame | RemoteSqlArtifactRequestFrame | RemoteSqlArtifactAckFrame) => void;
 
+// The per-request state the shared primitive carries beside the settlement: where the request went,
+// how its artifact transfer is staged, and how to talk back. `result` and `staging` fill in as the
+// reply and its chunks arrive.
 type Entry = {
   target: SqlTarget;
   operation: RemoteSqlOperation;
   send: Send;
   result?: DatabaseResultView;
   staging?: SqlArtifactStaging;
-  timer?: ReturnType<typeof setTimeout>;
 };
 
 type Completed = { target: SqlTarget; staging: SqlArtifactStaging };
@@ -51,24 +53,24 @@ function withArtifactPath(result: DatabaseResultView, file: string): DatabaseRes
 }
 
 export class RemoteSqlRequests {
-  private pending = new PendingRequests<SqlReply>();
-  private entries = new Map<string, Entry>();
+  private pending = new PendingRequests<SqlReply, Entry>();
   private completed = new Map<string, Completed>();
 
   request(target: SqlTarget, database: string, operation: RemoteSqlOperation, send: Send): Promise<SqlReply> {
     const request = target.request ?? randomUUID();
-    this.entries.set(request, { target, operation, send });
-    const result = this.pending.open(request);
+    const result = this.pending.open(request, { target, operation, send }, {
+      deadlineMs: CAPTURE_REPLY_TIMEOUT_MS,
+      onTimeout: (id) => { this.failArtifact(id, 'Remote SQL request timed out.'); },
+    });
     const frame: RemoteSqlRequestFrame = {
       type: 'sql-request', session: target.session, id: target.process, request, database, operation,
     };
     send(frame);
-    this.rearm(request);
     return result;
   }
 
   resolve(frame: RemoteSqlReplyFrame): boolean {
-    const entry = this.entries.get(frame.request);
+    const entry = this.pending.meta(frame.request);
     if (entry === undefined) return false;
     if (frame.result !== undefined) {
       const artifact = artifactFor(frame.result, entry.operation);
@@ -79,18 +81,18 @@ export class RemoteSqlRequests {
           type: 'sql-artifact-request', session: entry.target.session, id: entry.target.process,
           request: frame.request, kind: artifact.kind, name: artifact.name,
         });
-        this.rearm(frame.request);
+        this.pending.rearm(frame.request);
         return true;
       }
     }
-    this.finish(frame.request);
+    this.discardStaging(frame.request);
     if (frame.result !== undefined) return this.pending.settle(frame.request, { result: frame.result });
     if (frame.error !== undefined) return this.pending.settle(frame.request, { error: frame.error });
     return this.pending.settle(frame.request, {});
   }
 
   acceptChunk(frame: RemoteSqlArtifactChunkFrame): boolean {
-    const entry = this.entries.get(frame.request);
+    const entry = this.pending.meta(frame.request);
     if (entry?.staging === undefined || frame.id !== entry.target.process) return false;
     const outcome = entry.staging.accept(frame);
     if (outcome === 'invalid') {
@@ -101,9 +103,9 @@ export class RemoteSqlRequests {
       type: 'sql-artifact-ack', session: entry.target.session, id: entry.target.process,
       request: frame.request, index: frame.index,
     });
-    if (outcome === 'accepted') { this.rearm(frame.request); return true; }
+    if (outcome === 'accepted') { this.pending.rearm(frame.request); return true; }
     const result = withArtifactPath(entry.result!, entry.staging.completedPath());
-    this.finish(frame.request, true);
+    this.discardStaging(frame.request, true);
     this.pending.settle(frame.request, { result, stagedPath: true });
     return true;
   }
@@ -119,7 +121,7 @@ export class RemoteSqlRequests {
   }
 
   discard(process?: string): void {
-    for (const [request, entry] of this.entries) {
+    for (const [request, entry] of this.pending.snapshot()) {
       if (process !== undefined && entry.target.process !== process) continue;
       this.failArtifact(request, 'Remote connection lost.');
     }
@@ -134,33 +136,28 @@ export class RemoteSqlRequests {
   }
 
   settleAll(): void {
-    for (const request of this.entries.keys()) this.finish(request);
     this.discardArtifacts();
-    this.pending.settleAll(() => ({ value: { error: 'Remote connection lost.' } }));
-  }
-
-  private rearm(request: string): void {
-    const entry = this.entries.get(request);
-    if (entry === undefined) return;
-    clearTimeout(entry.timer);
-    entry.timer = setTimeout(() => this.failArtifact(request, 'Remote SQL request timed out.'), CAPTURE_REPLY_TIMEOUT_MS);
-    entry.timer.unref?.();
+    this.pending.settleAll((_id, entry) => {
+      entry.staging?.discard();
+      return { value: { error: 'Remote connection lost.' } };
+    });
   }
 
   private failArtifact(request: string, message: string): void {
-    this.finish(request);
+    this.discardStaging(request);
     this.pending.settle(request, { error: message });
   }
 
-  private finish(request: string, keepArtifact = false): void {
-    const entry = this.entries.get(request);
+  // Settle a request's staged bytes without removing the request itself: the settlement that
+  // follows immediately is what removes it from the primitive. A completed transfer's staging
+  // moves to `completed` instead of being discarded.
+  private discardStaging(request: string, keepArtifact = false): void {
+    const entry = this.pending.meta(request);
     if (entry === undefined) return;
-    clearTimeout(entry.timer);
     if (keepArtifact && entry.staging !== undefined) {
       this.completed.set(stagingKey(entry.target, request), { target: entry.target, staging: entry.staging });
     } else {
       entry.staging?.discard();
     }
-    this.entries.delete(request);
   }
 }
