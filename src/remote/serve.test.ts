@@ -145,6 +145,10 @@ let originlessDir: string;
 // An empty stand-in for the home directory `loadProjectTokens` falls back to, so what the remote
 // resolves is the remote project's own file and never the credentials of whoever runs the suite.
 let homeDir: string;
+// Darwin's sockaddr_un holds 104 bytes, and listen fails with EINVAL past that: a TMPDIR deep
+// enough that the peer socket path reaches the limit cannot bind one at all, so the cases that
+// start a real DetachedPeer skip there and run everywhere the path fits.
+const peerSocketPathTooLong = Buffer.byteLength(path.join(tmpdir(), 'jp-XXXXXX', 'peer.sock')) >= 104;
 
 beforeAll(() => {
   tmpDir = realpathSync(mkdtempSync(path.join(tmpdir(), 'remote-serve-test-')));
@@ -575,7 +579,7 @@ describe('RemoteServer', () => {
     server.shutdown(0);
   });
 
-  it('delegates its link state to a real peer once one exists', async () => {
+  it.skipIf(peerSocketPathTooLong)('delegates its link state to a real peer once one exists', async () => {
     const { server } = makeServer();
     const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
     await peer.start(vi.fn());
@@ -1231,7 +1235,7 @@ describe('RemoteServer — settling the root', () => {
 
   // A home-directory launch roots its session at `<home>/<repo-name>` (`origin` here, after the
   // suite's `origin.git`), and the relay reaches it only by classifying with the frame's origin.
-  describe('relaying into a session rooted at <home>/<repo-name>', () => {
+  describe.skipIf(peerSocketPathTooLong)('relaying into a session rooted at <home>/<repo-name>', () => {
     const relayHome = () => path.join(tmpDir, 'relay-home');
     const homeServer = () => {
       const frames: ServerFrame[] = [];
@@ -1322,7 +1326,7 @@ describe('RemoteServer — settling the root', () => {
   });
 });
 
-describe('detached peer rendezvous', () => {
+describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', () => {
   it('reports its link state across start, attach, detach, and dispose', async () => {
     const linkChanged = vi.fn();
     const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn(), undefined, undefined, linkChanged);
