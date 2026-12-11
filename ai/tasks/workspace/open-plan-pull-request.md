@@ -36,19 +36,7 @@ Prints the working-tree status and any commits ahead of `master`, and **exits no
 
 ---
 
-## Step 1 — Make the check gate pass
-
-Run the full check:
-
-```bash
-$janissary/scripts/run.mjs pr-check-gate --quiet
-```
-
-The hard checks **must pass**. If they fail because of the changes, fix the offending files and re-run until green. Search the reported log path with `rg -n` or read the original log instead of quoting a tool excerpt. If you cannot get them green, **STOP** — do not open a PR on a red gate — and report exactly what failed. Never weaken a test or lint rule to make a hard check pass.
-
----
-
-## Step 2 — Create a feature branch
+## Step 1 — Create a feature branch
 
 Pick a short, **descriptive** `kebab-case` name that reflects the plan, ideally prefixed by the change area. **Choose the name yourself — do not ask the user.**
 
@@ -60,7 +48,7 @@ Any uncommitted changes carry over onto the new branch.
 
 ---
 
-## Step 3 — Commit the plan (conventional commits message, **no co-authors**)
+## Step 2 — Commit the plan (conventional commits message, **no co-authors**)
 
 Write **one** commit. The subject line must follow the [Conventional Commits 1.0.0](../../guidelines/conventional-commits.md) specification: `<type>[optional scope]: <description>`. Include a body explaining *what* plan is being published and *why*. `pr-commit` stages everything (`git add -A`) and commits with a **single author**:
 
@@ -75,7 +63,7 @@ Hard rule for the commit:
 
 ---
 
-## Step 4 — Resolve the GitHub remote and push the branch
+## Step 3 — Resolve the GitHub remote and push the branch
 
 `origin` always points at GitHub — the workspace is an independent `git clone` of the root repo's `origin` remote. `pr-resolve-remote` reads it and prints the values later steps need:
 
@@ -91,15 +79,15 @@ $janissary/scripts/run.mjs pr-push-branch origin my-branch-name
 
 ---
 
-## Step 5 — Write the PR body
+## Step 4 — Write the PR body
 
 Write the short plan summary described under "The PR body" to `./temp/pr-body.md`. It carries `### What`, a `Plan:` line and an optional `Subplans:` line, and nothing else. Do not write Behavior examples, Screenshots or How to verify.
 
 ---
 
-## Step 6 — Open the PR against `master`
+## Step 5 — Open the PR against `master`
 
-Use the commit subject (which follows Conventional Commits format) as `<title>`. The PR title must match the commit subject and therefore also follows the Conventional Commits specification. That title is provisional: once implementation lands, [`update-pull-request.md`](../feature/update-pull-request.md) replaces it with a Conventional Commit subject describing the delivered work. Substitute the actual `OWNER_REPO` and `BRANCH` values you read in Step 4, and pass the body file:
+Use the commit subject (which follows Conventional Commits format) as `<title>`. The PR title must match the commit subject and therefore also follows the Conventional Commits specification. That title is provisional: once implementation lands, [`update-pull-request.md`](../feature/update-pull-request.md) replaces it with a Conventional Commit subject describing the delivered work. Substitute the actual `OWNER_REPO` and `BRANCH` values you read in Step 3, and pass the body file:
 
 ```bash
 $janissary/scripts/run.mjs pr-create-pr owner/repo my-branch-name "<title>" ./temp/pr-body.md
@@ -109,14 +97,13 @@ Record the PR number and URL that the command prints. There is no screenshot ste
 
 ---
 
-## Step 7 — Report
+## Step 6 — Report
 
 Give the user a short report in this exact shape:
 
 ```
 Branch:         <branch>
 PR:             <url> (#<number>)
-Check gate:     pass (warnings allowed) | see errors above
 Body:           short plan summary — What, Plan, optional Subplans
 Status:         open
 ```
