@@ -40,6 +40,9 @@ export interface SpawnTabOptions {
   memoryId?: string;
   model?: string;
   effort?: string;
+  // The OpenCode session created for a delegated launch before its TUI spawns, attached to
+  // that TUI with `-s` so selection can address it before any prompt is submitted.
+  openCodeSessionId?: string;
   // Set only for a workspace clone still in flight: the PTY spawn waits on it.
   ready?: Promise<void>;
   // Set for an `on <address>` launch: the harness runs on another host, `workspaceDir` stays
@@ -72,7 +75,7 @@ export interface SpawnTabOptions {
 // terminal edge, so a close after settlement changes nothing.
 export type HarnessLaunchOutcome =
   | Readonly<{ type: 'tab'; label: string }>
-  | Readonly<{ type: 'started'; label: string; ptyId: string }>
+  | Readonly<{ type: 'started'; label: string; ptyId: string; sessionId?: string }>
   | Readonly<{ type: 'provisioning-failed'; label: string; message: string; error: unknown }>
   | Readonly<{ type: 'refused'; message: string }>
   | Readonly<{ type: 'closed'; label: string }>

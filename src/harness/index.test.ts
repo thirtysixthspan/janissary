@@ -333,6 +333,12 @@ describe('buildHarnessCommand', () => {
     expect(command).not.toContain('--model');
   });
 
+  it('attaches a delegated opencode launch to its created session', () => {
+    expect(buildHarnessCommand('opencode', 'opencode/big-pickle', 'high', { session: 'ses-created-1' })).toBe(
+      `OPENCODE_CONFIG_CONTENT='{"model":"opencode/big-pickle#high"}' opencode ${OPENCODE_STANDALONE_PROBE} -s 'ses-created-1'`,
+    );
+  });
+
   it('drops an opencode effort that names no model, which no config can express', () => {
     expect(buildHarnessCommand('opencode', undefined, 'high')).toBe(`opencode ${OPENCODE_STANDALONE_PROBE}`);
   });

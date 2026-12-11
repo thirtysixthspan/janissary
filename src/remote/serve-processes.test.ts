@@ -1026,7 +1026,6 @@ describe('RemoteProcesses run-host leases', () => {
       if (args[0] === 'session.list') {
         return { ok: true, data: { data: [{ id: 'ses-1', location: { directory: clone }, time: { created: Date.now() } }] } };
       }
-      if (args[0] === 'model.list') return { ok: true, data: { data: [{ id: 'glm-5.2', providerID: 'opencode-go', variants: [] }] } };
       if (args[0] === 'session.get') return { ok: true, data: { data: { model: { id: 'glm-5.2', providerID: 'opencode-go' } } } };
       return { ok: true };
     };

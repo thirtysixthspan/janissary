@@ -6,7 +6,7 @@ import { delegatedHarnessLabel } from '../harness/delegation/child-label.js';
 import { EventDelivery } from '../harness/delegation/events.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/local-launch.js';
 import { runOpenCodeApi, type OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
-import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSessionHost } from '../harness/delegation/opencode-session.js';
+import { createOpenCodeSessionIf, openCodeSessionFor, selectOpenCodeSession, type OpenCodeSessionHost } from '../harness/delegation/opencode-session.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { attachRunChild, settleRun, transitionRun } from '../harness/delegation/run-settlement.js';
@@ -116,9 +116,17 @@ export class RemoteRunLaunch {
       harnessName: launch.harness,
       now: () => new Date(this.now()),
     });
+    // The child's session is created before it spawns and its TUI adopts it with `-s`, because
+    // the TUI persists a session only once a first prompt is submitted and selection must
+    // succeed before that prompt. A creation that answers no id spawns without one and
+    // selection discovers as before.
+    const sessionId = await createOpenCodeSessionIf(
+      this.options.openCodeApi ?? runOpenCodeApi, directory,
+      launch.harness === 'opencode' && launch.model !== undefined, record.abortController.signal,
+    );
     const frame: SpawnFrame = {
       type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
-      command: buildHarnessCommand(launch.harness, launch.model, launch.effort, { mcp: true, delegated: true }),
+      command: buildHarnessCommand(launch.harness, launch.model, launch.effort, { mcp: true, delegated: true, session: sessionId }),
       mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
       ...optionalModelAndEffort(launch.model, launch.effort),
       autoApprove: supportsHarnessAutoApprove(launch.harness),
@@ -149,13 +157,13 @@ export class RemoteRunLaunch {
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
     this.announce(record, processId, launch.harness, label);
-    this.startDeliveryAfterSelection(record, processId, launch);
+    this.startDeliveryAfterSelection(record, processId, launch, sessionId);
   }
 
   // Delivery starts only after the OpenCode private session has applied and measured the
   // requested model, so the first prompt can never reach the child before its model does.
-  private startDeliveryAfterSelection(record: RunRecord, processId: string, launch: NormalizedLaunch): void {
-    void this.selectSession(record, launch)
+  private startDeliveryAfterSelection(record: RunRecord, processId: string, launch: NormalizedLaunch, sessionId?: string): void {
+    void this.selectSession(record, launch, sessionId)
       .then(() => {
         startRemoteDelivery(record, this.options.processes, processId, (reason) => { this.failStartup(record, processId, reason); });
       })
@@ -175,7 +183,7 @@ export class RemoteRunLaunch {
   // OpenCode has no effort flag, so its model variant is applied to the private session the
   // child's own standalone server owns, before any first prompt, exactly as the local launch
   // does. A result that arrives after the run settled changes nothing.
-  private async selectSession(record: RunRecord, launch: NormalizedLaunch): Promise<void> {
+  private async selectSession(record: RunRecord, launch: NormalizedLaunch, sessionId?: string): Promise<void> {
     const model = launch.model;
     if (launch.harness !== 'opencode' || model === undefined) return;
     const processId = record.runId;
@@ -183,6 +191,7 @@ export class RemoteRunLaunch {
       signal: record.abortController.signal,
       settled: () => record.terminalStatus !== undefined,
       since: Date.parse(record.updatedAt),
+      ...(sessionId !== undefined && { sessionId }),
     });
     if (record.terminalStatus !== undefined) return;
     if (session === undefined) {

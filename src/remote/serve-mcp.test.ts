@@ -2220,10 +2220,6 @@ describe('delegation on the far host', () => {
     return { ok: true, data: { data: [{ id: 'ses-1', location: { directory: cwd }, time: { created: SESSION_CREATED } }] } };
   }
 
-  function modelList(): OpenCodeApiResult {
-    return { ok: true, data: { data: [{ id: 'deepseek-v4-pro', providerID: 'opencode-go', variants: [{ id: 'high' }] }] } };
-  }
-
   function measuredModel(id: string): OpenCodeApiResult {
     return { ok: true, data: { data: { model: { id, providerID: 'opencode-go' } } } };
   }
@@ -2242,8 +2238,8 @@ describe('delegation on the far host', () => {
     const f = fixture(undefined, async (args, cwd) => {
       calls.push(args[0] ?? '');
       switch (args[0]) {
+        case 'session.create': { return { ok: true, data: { data: { id: 'ses-1' } } }; }
         case 'session.list': { return sessionList(cwd); }
-        case 'model.list': { return modelList(); }
         case 'session.switchModel': { return { ok: true }; }
         case 'session.get': { return measured.promise; }
         default: { return { ok: true }; }
@@ -2255,7 +2251,7 @@ describe('delegation on the far host', () => {
 
     await launchOpenCode(f);
 
-    expect(calls).toEqual(['session.list', 'model.list', 'session.switchModel', 'session.get']);
+    expect(calls).toEqual(['session.create', 'session.switchModel', 'session.get']);
     await vi.advanceTimersByTimeAsync(1000);
     expect(childWrite).not.toHaveBeenCalled();
 
@@ -2269,7 +2265,6 @@ describe('delegation on the far host', () => {
     const f = fixture(undefined, async (args, cwd) => {
       switch (args[0]) {
         case 'session.list': { return sessionList(cwd); }
-        case 'model.list': { return modelList(); }
         case 'session.switchModel': { return { ok: true }; }
         case 'session.get': { return measuredModel('glm-5.2'); }
         default: { return { ok: true }; }
@@ -2290,11 +2285,11 @@ describe('delegation on the far host', () => {
   });
 
   it('changes nothing when an OpenCode selection rejects after the run was cancelled', async () => {
-    const variants = Promise.withResolvers<OpenCodeApiResult>();
+    const applied = Promise.withResolvers<OpenCodeApiResult>();
     const f = fixture(undefined, async (args, cwd) => {
       switch (args[0]) {
         case 'session.list': { return sessionList(cwd); }
-        case 'model.list': { return variants.promise; }
+        case 'session.switchModel': { return applied.promise; }
         default: { return { ok: true }; }
       }
     });
@@ -2302,7 +2297,7 @@ describe('delegation on the far host', () => {
 
     await launchOpenCode(f);
     await farSideExecutor()('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
-    variants.reject(new Error('late failure'));
+    applied.reject(new Error('late failure'));
     await vi.advanceTimersByTimeAsync(0);
 
     const status = await farSideExecutor()('harness', { action: 'status', runId: 'run-1' }, signal(), CALLER);

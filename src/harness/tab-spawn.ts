@@ -16,6 +16,9 @@ import { getConfig } from '../config.js';
 import { sandboxNotice } from '../sandbox/index.js';
 import { wireProvisioning } from '../workspace/provision-wire.js';
 import { failHarnessSpawn, startRemoteTab } from './remote-launch.js';
+import { createOpenCodeSessionIf } from './delegation/opencode-session.js';
+import { runOpenCodeApi } from './delegation/opencode-api.js';
+import { errorText } from '../error-text.js';
 import type { Managers } from '../managers.js';
 import type { McpLaunch } from '../mcp/manager.js';
 import type { RemoteAddress } from '../remote/address.js';
@@ -110,7 +113,13 @@ export class HarnessTabSpawn {
       label,
       ready,
       (l) => this.managers.tab.tabs.some((t) => t.label === l),
-      () => this.finishSpawn(options, mcp),
+      () => {
+        if (options.background === undefined || options.name !== 'opencode' || options.model === undefined) {
+          this.finishSpawn(options, mcp);
+          return;
+        }
+        void this.createSessionAndFinish(options, mcp);
+      },
       (message, error) => { this.failSpawn(options, label, message, error); },
     );
   }
@@ -125,6 +134,26 @@ export class HarnessTabSpawn {
     startRemoteTab(this.managers, options, remote, (remoteCwd, notice) => this.finishSpawn({ ...options, cwd: remoteCwd }, mcp, notice));
   }
 
+  // A delegated OpenCode child naming a model gets its session created in its clone before the
+  // TUI spawns, because the TUI persists a session only once a first prompt is submitted and
+  // selection must succeed before that prompt. The TUI then adopts the created session with
+  // `-s`, and the started edge reports its id for selection. A creation that answers no id
+  // spawns without one and selection discovers as before.
+  private async createSessionAndFinish(options: SpawnTabOptions, mcp: McpDecision): Promise<void> {
+    try {
+      const sessionId = await this.createdSessionId(options);
+      if (this.managers.tab.tabs.every((tab) => tab.label !== options.label)) return;
+      this.finishSpawn(sessionId === undefined ? options : { ...options, openCodeSessionId: sessionId }, mcp);
+    } catch (error) {
+      this.failSpawn(options, options.label, errorText(error), error);
+    }
+  }
+
+  private async createdSessionId(options: SpawnTabOptions): Promise<string | undefined> {
+    const needed = options.background !== undefined && options.name === 'opencode' && options.model !== undefined;
+    return createOpenCodeSessionIf(runOpenCodeApi, options.cwd, needed);
+  }
+
   // Spawn the PTY and wire up its screen reader/recorder — the part of tab creation that actually
   // depends on `cwd` existing on disk, so it can't run until a `-w` launch's clone has finished.
   // For a remote tab the PTY is a session on the other host and `remoteNotice` is that host's own
@@ -137,7 +166,7 @@ export class HarnessTabSpawn {
     const { name, label, cwd, workspaceDir, offline, autoApprove, autoResume, browser, model, effort, remote } = options;
     const program = HARNESS_COMMANDS[name];
     const command = buildHarnessCommand(name, model, effort, {
-      mcp: mcp.enabled, delegated: options.background !== undefined,
+      mcp: mcp.enabled, delegated: options.background !== undefined, session: options.openCodeSessionId,
     });
     const channel = options.projection?.channel ?? (remote ? this.managers.remote.get(label) : undefined);
     // A remote tab starts nothing locally: the remote builds its own guard, child, and workspace on
@@ -217,6 +246,9 @@ export class HarnessTabSpawn {
 
   private reportStarted(options: SpawnTabOptions, label: string, ptyId: string | undefined): void {
     if (ptyId === undefined) return;
-    options.background?.report({ type: 'started', label, ptyId });
+    options.background?.report({
+      type: 'started', label, ptyId,
+      ...(options.openCodeSessionId !== undefined && { sessionId: options.openCodeSessionId }),
+    });
   }
 }
