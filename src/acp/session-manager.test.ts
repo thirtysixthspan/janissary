@@ -76,7 +76,7 @@ function setup() {
   };
   const managers = {
     acpRecords: records,
-    tab: { byLabel: (label: string) => tabs.find((tab) => tab.label === label) },
+    tab: { tabs, byLabel: (label: string) => tabs.find((tab) => tab.label === label) },
     remote: { get: () => ({}) },
   } as unknown as Managers;
   const options: AcpOptions[] = [];
@@ -143,6 +143,47 @@ describe('AcpSessionManager.session handshake', () => {
     expect(f.records.begin).not.toHaveBeenCalled();
     expect(f.hooks.onConnect).not.toHaveBeenCalled();
     expect(f.hooks.onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('AcpSessionManager holder storage', () => {
+  it('stores the holder on the tab role runtime and clears it on close', () => {
+    const fixture = setup();
+    fixture.manager.session('owner', '/cwd', ENTRY, fixture.hooks);
+
+    const holder = tabRuntime(fixture.tabs[0]!).acpRoles?.ask?.sessionHolder;
+    expect(holder?.identity).toBe(fixture.manager.sessionIdentity('owner'));
+    expect(holder?.entry).toBe(ENTRY);
+
+    fixture.manager.close('owner');
+    expect(tabRuntime(fixture.tabs[0]!).acpRoles?.ask?.sessionHolder).toBeUndefined();
+    expect(fixture.manager.has('owner')).toBe(false);
+  });
+
+  it('does not let a tab replaced under the same label inherit the previous holder', () => {
+    const fixture = setup();
+    fixture.manager.session('owner', '/cwd', ENTRY, fixture.hooks);
+    fixture.options[0]!.onSessionStarted?.('provider-abc');
+    expect(fixture.manager.sessionIdentity('owner')).toMatch(/^acp-\d+$/);
+
+    fixture.tabs[0] = makeTab('owner', '#abc');
+
+    expect(fixture.manager.has('owner')).toBe(false);
+    expect(fixture.manager.sessionIdentity('owner')).toBeUndefined();
+    expect(fixture.manager.providerSessionId('owner')).toBeUndefined();
+  });
+
+  it('closeAll closes the holders held on the tab manager tabs', () => {
+    const fixture = setup();
+    fixture.manager.session('owner', '/cwd', ENTRY, fixture.hooks);
+    fixture.manager.session('owner', '/cwd', ENTRY, fixture.hooks, 'tell');
+
+    fixture.manager.closeAll();
+
+    expect(fixture.manager.has('owner')).toBe(false);
+    expect(fixture.manager.has('owner', 'tell')).toBe(false);
+    expect(tabRuntime(fixture.tabs[0]!).acpRoles?.ask?.sessionHolder).toBeUndefined();
+    expect(tabRuntime(fixture.tabs[0]!).acpRoles?.tell?.sessionHolder).toBeUndefined();
   });
 });
 

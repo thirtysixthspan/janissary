@@ -11,39 +11,34 @@ import type { TabRuntime } from '../tab/types.js';
 import { acpActivity, type AcpActivityKind } from './activity.js';
 import { beginCoreRecord, closeCoreRecord, coreActivity } from './record-feed.js';
 import { DEFAULT_ACP_ROLE, type AcpRole } from './role.js';
+import { acpRoleRuntime, existingAcpRoleRuntime, type AcpSessionHolder } from './role-state.js';
 
 type ConnectHooks = { onError: (message: string) => void; onConnect: () => void };
 type Handshake = 'connecting' | 'idle' | 'published' | 'failed';
 type Session = AcpSession | RemoteAcpSession;
-type CoreSession = {
-  session?: Session; runtime: TabRuntime; identity: string; entry: RoleEntry; model?: string; providerId?: string;
-  closing?: boolean;
-};
-type RoleSessions = Map<AcpRole, CoreSession>;
 
 export class AcpSessionManager {
-  private sessions = new Map<string, RoleSessions>();
   private sessionCounter = 0;
   private remoteCounter = 0;
 
   constructor(protected managers: Managers) {}
 
-  has(label: string, role: AcpRole = DEFAULT_ACP_ROLE): boolean { return this.sessions.get(label)?.has(role) === true; }
+  has(label: string, role: AcpRole = DEFAULT_ACP_ROLE): boolean { return this.holderOf(label, role) !== undefined; }
 
   label(label: string, role: AcpRole = DEFAULT_ACP_ROLE): string | undefined {
-    return this.sessions.get(label)?.get(role)?.model;
+    return this.holderOf(label, role)?.model;
   }
 
   sessionIdentity(label: string, role: AcpRole = DEFAULT_ACP_ROLE): string | undefined {
-    const holder = this.sessions.get(label)?.get(role);
+    const holder = this.holderOf(label, role);
     return holder?.closing ? undefined : holder?.identity;
   }
 
   providerSessionId(label: string, role: AcpRole = DEFAULT_ACP_ROLE): string | undefined {
-    const holder = this.sessions.get(label)?.get(role);
+    const holder = this.holderOf(label, role);
     if (holder?.providerId === undefined) return undefined;
     const runtime = this.managers.tab.byLabel(label)?.runtime;
-    return holder.runtime === runtime && !holder.runtime.closing ? holder.providerId : undefined;
+    return runtime && !runtime.closing ? holder.providerId : undefined;
   }
 
   session(
@@ -52,19 +47,20 @@ export class AcpSessionManager {
     const tab = this.managers.tab.byLabel(label);
     if (!tab) throw new Error('Tab not found');
     const runtime = tabRuntime(tab);
-    const existing = this.sessions.get(label)?.get(role);
-    if (existing?.runtime === runtime && existing.session) return existing.session;
+    const roleRuntime = acpRoleRuntime(runtime, role);
+    const existing = roleRuntime.sessionHolder;
+    if (existing?.session) return existing.session;
     const launch = acpLaunchForEntry(entry);
     if (!launch) throw new Error(`no ACP adapter for harness "${entry.harness}".`);
     const { model } = entry;
-    const holder: CoreSession = { runtime, identity: `acp-${++this.sessionCounter}`, entry };
-    this.sessionsFor(label, true)!.set(role, holder);
+    const holder: AcpSessionHolder = { identity: `acp-${++this.sessionCounter}`, entry };
+    roleRuntime.sessionHolder = holder;
     const source = {
       kind: 'acp' as const, role, model, ownerLabel: label, ownerName: tab.title ?? label,
       ...(tab.remote && { host: tab.remote.host }),
     };
-    const current = () => this.sessions.get(label)?.get(role) === holder
-      && this.managers.tab.byLabel(label)?.runtime === runtime && !runtime.closing && !holder.closing;
+    const current = () => existingAcpRoleRuntime(runtime, role)?.sessionHolder === holder
+      && !runtime.closing && !holder.closing;
     const onSessionStarted = (providerId: string) => {
       if (current()) holder.providerId = providerId;
     };
@@ -129,7 +125,7 @@ export class AcpSessionManager {
       }
       return holder.session;
     } catch (error) {
-      this.deleteSession(label, role, holder);
+      this.deleteSession(runtime, role, holder);
       holder.session?.kill();
       throw error;
     }
@@ -141,59 +137,56 @@ export class AcpSessionManager {
     const settled = typeof output === 'string'
       ? { answered: false as const, error: output }
       : output ?? { answered: false as const, error: 'ACP session closed.' };
-    const holder = this.sessions.get(label)?.get(role);
-    const runtime = holder?.runtime ?? this.managers.tab.byLabel(label)?.runtime;
+    const holder = this.holderOf(label, role);
+    const runtime = this.managers.tab.byLabel(label)?.runtime;
     if (holder) holder.closing = true;
     closeSubagentSession(this.managers, label, role, runtime, holder?.identity);
     settleAcpPrompt(this.managers, label, settled, () => {
       if (runtime) closeCoreRecord(this.managers.acpRecords, runtime, role);
-      this.deleteSession(label, role, holder);
+      this.deleteSession(runtime, role, holder);
       holder?.session?.kill();
     }, role);
     return holder !== undefined;
   }
 
   closeTab(label: string, output?: AcpPromptResult | string): void {
-    const roles = [...(this.sessions.get(label)?.keys() ?? [])];
+    const runtime = this.managers.tab.byLabel(label)?.runtime;
+    const roles = Object.entries(runtime?.acpRoles ?? {})
+      .filter(([, state]) => state?.sessionHolder !== undefined)
+      .map(([role]) => role);
     for (const role of roles) this.close(label, output, role);
   }
 
   closeAll(): void {
-    for (const label of this.sessions.keys()) this.closeTab(label);
+    for (const tab of this.managers.tab.tabs) this.closeTab(tab.label);
   }
 
   dispose(): void { this.closeAll(); }
 
   protected currentSession(label: string, role: AcpRole = DEFAULT_ACP_ROLE): Session | undefined {
-    return this.sessions.get(label)?.get(role)?.session;
+    return this.holderOf(label, role)?.session;
   }
 
   // The role entry the tab's open session was launched from, while that session is still the tab's.
   protected entryOf(label: string, role: AcpRole = DEFAULT_ACP_ROLE): RoleEntry | undefined {
-    const holder = this.sessions.get(label)?.get(role);
-    const current = holder?.session !== undefined && !holder.closing
-      && holder.runtime === this.managers.tab.byLabel(label)?.runtime;
+    const holder = this.holderOf(label, role);
+    const current = holder?.session !== undefined && !holder.closing;
     return current ? holder.entry : undefined;
   }
 
   protected isCurrent(label: string, session: Session, role: AcpRole = DEFAULT_ACP_ROLE): boolean {
-    const holder = this.sessions.get(label)?.get(role);
-    return holder?.session === session && !holder.closing
-      && holder.runtime === this.managers.tab.byLabel(label)?.runtime;
+    const holder = this.holderOf(label, role);
+    return holder?.session === session && !holder.closing;
   }
 
-  private sessionsFor(label: string, create = false): RoleSessions | undefined {
-    let sessions = this.sessions.get(label);
-    if (!sessions && create) {
-      sessions = new Map();
-      this.sessions.set(label, sessions);
-    }
-    return sessions;
+  private holderOf(label: string, role: AcpRole): AcpSessionHolder | undefined {
+    const runtime = this.managers.tab.byLabel(label)?.runtime;
+    return runtime ? existingAcpRoleRuntime(runtime, role)?.sessionHolder : undefined;
   }
 
-  private deleteSession(label: string, role: AcpRole, holder?: CoreSession): void {
-    const sessions = this.sessions.get(label);
-    if (holder && sessions?.get(role) === holder) sessions.delete(role);
-    if (sessions?.size === 0) this.sessions.delete(label);
+  private deleteSession(runtime: TabRuntime | undefined, role: AcpRole, holder?: AcpSessionHolder): void {
+    if (!runtime || !holder) return;
+    const state = existingAcpRoleRuntime(runtime, role);
+    if (state?.sessionHolder === holder) delete state.sessionHolder;
   }
 }
