@@ -1,0 +1,79 @@
+import { describe, expect, it } from 'vitest';
+import { maskCode } from './mask-code.js';
+
+describe('maskCode', () => {
+  it('masks a backtick fence with an info string whole', () => {
+    const input = 'before\n```ts\n[link](x.md)\n```\nafter\n';
+    expect(maskCode(input)).toBe(
+      `before\n${' '.repeat(5)}\n${' '.repeat(12)}\n${' '.repeat(3)}\nafter\n`,
+    );
+  });
+
+  it('masks a tilde fence', () => {
+    const input = '~~~\n[a](b)\n~~~\n[x](y)\n';
+    expect(maskCode(input)).toBe(`${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(3)}\n[x](y)\n`);
+  });
+
+  it('does not close a 4-backtick fence on a 3-backtick line', () => {
+    const input = '````\n```\n[a](b)\n````\n[c](d)\n';
+    expect(maskCode(input)).toBe(
+      `${' '.repeat(4)}\n${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(4)}\n[c](d)\n`,
+    );
+  });
+
+  it('closes on a closing fence followed only by trailing spaces', () => {
+    const input = '```\n[a](b)\n```   \n[c](d)\n';
+    expect(maskCode(input)).toBe(`${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(6)}\n[c](d)\n`);
+  });
+
+  it('does not close on a closing line with extra text', () => {
+    const input = '```\n[a](b)\n``` nope\n[c](d)\n```\n[e](f)\n';
+    expect(maskCode(input)).toBe(
+      `${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(8)}\n${' '.repeat(6)}\n${' '.repeat(3)}\n[e](f)\n`,
+    );
+  });
+
+  it('masks to end of file for an unclosed fence', () => {
+    const input = '```\n[a](b)\n[c](d)';
+    expect(maskCode(input)).toBe(`${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(6)}`);
+  });
+
+  it('does not treat a fence-like line indented 4 spaces as a fence', () => {
+    const input = '    ```\n[a](b)\n';
+    expect(maskCode(input)).toBe(input);
+  });
+
+  it('opens a fence indented 3 spaces', () => {
+    const input = '   ```\n[a](b)\n   ```\n[c](d)\n';
+    expect(maskCode(input)).toBe(
+      `${' '.repeat(6)}\n${' '.repeat(6)}\n${' '.repeat(6)}\n[c](d)\n`,
+    );
+  });
+
+  it('masks a length-2 code span containing a single backtick', () => {
+    const input = '``a ` b``\n[x](y)\n';
+    expect(maskCode(input)).toBe(`${' '.repeat(9)}\n[x](y)\n`);
+  });
+
+  it('leaves an unmatched run unmasked and masks a later matched pair', () => {
+    const input = '`a [x](y) ``b`` [z](w)\n';
+    expect(maskCode(input)).toBe(`\`a [x](y) ${' '.repeat(5)} [z](w)\n`);
+  });
+
+  it('masks a code span crossing a newline and keeps the newline', () => {
+    const input = '`a\nb` [x](y)\n';
+    expect(maskCode(input)).toBe('  \n   [x](y)\n');
+  });
+
+  it('keeps a link whose text is a code span checkable', () => {
+    expect(maskCode('[`x`](../y.md)\n')).toBe('[   ](../y.md)\n');
+  });
+
+  it('preserves length and line positions and turns a tab inside code into one space', () => {
+    const input = '\t`a\tb`\nnext\n';
+    const masked = maskCode(input);
+    expect(masked).toBe(`\t${' '.repeat(5)}\nnext\n`);
+    expect(masked.length).toBe(input.length);
+    expect(masked.split('\n').map((line) => line.length)).toEqual(input.split('\n').map((line) => line.length));
+  });
+});
