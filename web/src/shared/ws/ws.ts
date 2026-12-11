@@ -1,5 +1,6 @@
-import type { ServerEvent, RpcCall, StateEvent, LayoutEvent, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
+import type { ServerEvent, RpcCall, StateEvent, LayoutUpdate, NativeNotificationEvent } from '@shared/protocol';
 import { mergePartialState } from './tab-view-merge';
+import { dispatchServerEvent, type ServerEventClient } from './server-event-dispatch';
 import type { ClientStateCollectors } from './client-state-collectors';
 import { PtyOutputBuffer, type PtyOutputBufferOptions } from './pty-output-buffer';
 import { resourceUrl } from './session-url';
@@ -13,7 +14,6 @@ export type { RequestOptions, RequestResult } from './rpc-exchange';
 export type StateListener = (snapshot: StateEvent) => void;
 type ExitListener = (id: string, exitCode: number) => void;
 export type LayoutListener = (event: LayoutUpdate) => void;
-const layoutUpdateOf = ({ t: _t, ...update }: LayoutEvent): LayoutUpdate => update;
 
 // How long a wake's liveness probe waits for `init`'s reply before treating an `OPEN`-but-silent
 // socket as dead. Generous enough that a server answering slowly under load is not mistaken for a
@@ -39,6 +39,26 @@ export class JanusClient {
   private ptyHandlers = new Map<string, (data: string) => void>();
   private ptyOutput: PtyOutputBuffer;
   private stateCollectors: Partial<ClientStateCollectors> = {};
+  // The dispatch module's view of this client: each method reaches the field or listener set that
+  // owns the effect, so dispatching never has to.
+  private readonly serverEventClient: ServerEventClient = {
+    publishState: (snapshot) => this.publishMerged(snapshot),
+    publishPartialState: (event) => { this.publishMerged(this.latestState && mergePartialState(this.latestState, event)); },
+    deliverPtyData: (id, data) => this.deliverPtyData(id, data),
+    ptyExited: (id, exitCode) => {
+      this.ptyOutput.markExited(id);
+      for (const l of this.exitListeners) l(id, exitCode);
+    },
+    layoutUpdated: (update) => { for (const l of this.layoutListeners) l(update); },
+    fileNavigatorSelections: () => this.stateCollectors.fileNavigatorSelections?.() ?? [],
+    send: (call) => this.send(call),
+    toast: (event) => this.notificationEvents.toast(event),
+    clearToasts: () => this.notificationEvents.clear(),
+    revealNotifications: (dock) => this.notificationEvents.reveal(dock),
+    nativeNotification: (event) => { for (const listener of this.nativeNotificationListeners) listener(event); },
+    closeWindow: () => { window.close(); },
+    settleRpcReply: (id, result, error) => this.rpc.settle(id, result, error),
+  };
 
   constructor(ptyOutputOptions: PtyOutputBufferOptions = {}) {
     this.ptyOutput = new PtyOutputBuffer(ptyOutputOptions);
@@ -88,81 +108,7 @@ export class JanusClient {
     for (const listener of this.stateListeners) listener(merged);
   }
 
-  private onEvent(event: ServerEvent): void {
-    switch (event.t) {
-    case 'state': {
-      const snapshot: StateEvent = {
-        ...event,
-        harnessLaunch: event.harnessLaunch ?? null, scheduleLaunch: event.scheduleLaunch ?? null,
-      };
-      this.latestState = snapshot;
-      for (const listener of this.stateListeners) listener(snapshot);
-      break;
-    }
-    case 'tab-view-updated':
-    case 'agent-run-updated': {
-      this.publishMerged(this.latestState && mergePartialState(this.latestState, event));
-      break;
-    }
-    case 'pty': {
-      this.deliverPtyData(event.id, event.data);
-      break;
-    }
-    case 'pty-exit': {
-      this.ptyOutput.markExited(event.id);
-      for (const l of this.exitListeners) l(event.id, event.exitCode);
-      break;
-    }
-    case 'layout': {
-      const update = layoutUpdateOf(event);
-      for (const l of this.layoutListeners) l(update);
-
-    break;
-    }
-    case 'collect-tree-state': {
-      // `files print` is asking for the tree selections only this client knows about. Answer with
-      // whatever the registered collector reports, or an empty list when nothing has registered one.
-      this.send({
-        method: 'reportFileNavigatorSelection',
-        params: { id: event.id, navigators: this.stateCollectors.fileNavigatorSelections?.() ?? [] },
-      });
-
-    break;
-    }
-    case 'toast': {
-      this.notificationEvents.toast({ from: event.from, message: event.message, color: event.color });
-
-    break;
-    }
-    case 'toast-clear': {
-      this.notificationEvents.clear();
-
-    break;
-    }
-    case 'notifications-reveal': {
-      this.notificationEvents.reveal(event.dock);
-
-    break;
-    }
-    case 'native-notification': {
-      for (const listener of this.nativeNotificationListeners) listener(event);
-
-    break;
-    }
-    case 'bye': {
-      // The server is shutting down (quit/exit); close this window.
-      window.close();
-
-    break;
-    }
-    case 'rpc-reply': {
-      this.rpc.settle(event.id, event.result, event.error);
-
-    break;
-    }
-    // No default
-    }
-  }
+  private onEvent(event: ServerEvent): void { dispatchServerEvent(this.serverEventClient, event); }
 
   private deliverPtyData(id: string, data: string): void {
     const h = this.ptyHandlers.get(id);
