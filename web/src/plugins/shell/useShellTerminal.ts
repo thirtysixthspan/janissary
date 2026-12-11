@@ -4,7 +4,7 @@ import { FitAddon } from '@xterm/addon-fit';
 import type { ShellAcpReceipt, ShellConnectionRow } from '@shared/plugins/shell/shared';
 import {
   copySelectionChord, createAppTerminal, isMacPlatform, registerTerminalSelection, terminalColors,
-  unregisterTerminalSelection, type PluginTerminal, type TerminalColors,
+  type PluginTerminal, type TerminalColors,
 } from '../api';
 import { shellTerminalTheme } from './shell-terminal-theme';
 import { registerShellMarkerHandlers } from './shell-marker-handlers';
@@ -183,7 +183,7 @@ export function useShellTerminal({
     // The bridge the application's context menu reads to learn what a right-click landed on: a
     // terminal's selection is emulator state, so nothing else can tell it. Registering here is what
     // makes a native drag over the screen offer **Copy**.
-    registerTerminalSelection(container, {
+    const unregisterSelection = registerTerminalSelection(container, {
       hasSelection: () => selectedText() !== '',
       getSelection: selectedText,
       clear: clearSelections,
@@ -228,7 +228,7 @@ export function useShellTerminal({
       handleRef.current?.detach();
       handleRef.current = null;
       terminalRef.current = null;
-      unregisterTerminalSelection(container);
+      unregisterSelection();
       promptMask?.dispose();
       app.dispose();
     };

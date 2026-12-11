@@ -4,13 +4,15 @@
 // finds nothing and the menu cannot know what the right-click landed on without help. A surface
 // running a terminal registers the terminal against the element it renders into, and resolution
 // answers that terminal's selection when the click falls inside it.
+import { createKeyedRegistry } from '../../keyed-registry';
+
 type TerminalAccess = {
   hasSelection: () => boolean;
   getSelection: () => string;
   clear: () => void;
 };
 
-const terminals = new Map<HTMLDivElement, TerminalAccess>();
+const terminals = createKeyedRegistry<HTMLDivElement, TerminalAccess>();
 
 // The innermost registered terminal containing the target, or nothing when the target falls
 // outside every registration. Shared by every resolver below, so "closest container wins" is
@@ -18,7 +20,7 @@ const terminals = new Map<HTMLDivElement, TerminalAccess>();
 function resolveTerminal(target: Element | null): { node: HTMLDivElement; access: TerminalAccess } | undefined {
   if (!target) return undefined;
   let holding: { node: HTMLDivElement; access: TerminalAccess } | undefined;
-  for (const [node, access] of terminals) {
+  for (const [node, access] of terminals.entries()) {
     if (!node.contains(target)) continue;
     if (holding && node.contains(holding.node)) continue;
     holding = { node, access };
@@ -27,13 +29,10 @@ function resolveTerminal(target: Element | null): { node: HTMLDivElement; access
 }
 
 // Registration is one terminal per surface: every terminal mounts through `useXterm`, which
-// registers exactly once and removes it on teardown.
-export function registerTerminalSelection(container: HTMLDivElement, access: TerminalAccess): void {
-  terminals.set(container, access);
-}
-
-export function unregisterTerminalSelection(container: HTMLDivElement): void {
-  terminals.delete(container);
+// registers exactly once and removes it on teardown through the returned function, so a delayed
+// cleanup from a previous owner cannot unregister the terminal that succeeded it.
+export function registerTerminalSelection(container: HTMLDivElement, access: TerminalAccess): () => void {
+  return terminals.register(container, access);
 }
 
 // Whether the target falls inside a registered terminal. A terminal's hidden input is a textarea, but

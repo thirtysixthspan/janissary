@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  clearTerminalSelection, isInsideTerminal, registerTerminalSelection, terminalSelectionText, unregisterTerminalSelection,
+  clearTerminalSelection, isInsideTerminal, registerTerminalSelection, terminalSelectionText,
 } from './selection';
 
 function container(): HTMLDivElement {
@@ -51,15 +51,39 @@ describe('terminal selection', () => {
 
   it('stops answering after the terminal unregisters', () => {
     const start = container();
-    registerTerminalSelection(start, {
+    const unregister = registerTerminalSelection(start, {
       hasSelection: () => true,
       getSelection: () => 'batch run',
       clear: () => {},
     });
 
-    unregisterTerminalSelection(start);
+    unregister();
 
     expect(terminalSelectionText(start)).toBe('');
+  });
+
+  it('leaves a successor in place when a previous owner unregisters', () => {
+    const start = container();
+    const unregisterFirst = registerTerminalSelection(start, {
+      hasSelection: () => true,
+      getSelection: () => 'first selection',
+      clear: () => {},
+    });
+    const unregisterSecond = registerTerminalSelection(start, {
+      hasSelection: () => true,
+      getSelection: () => 'second selection',
+      clear: () => {},
+    });
+
+    unregisterFirst();
+
+    expect(terminalSelectionText(start)).toBe('second selection');
+    expect(isInsideTerminal(start)).toBe(true);
+
+    unregisterSecond();
+
+    expect(terminalSelectionText(start)).toBe('');
+    expect(isInsideTerminal(start)).toBe(false);
   });
 
   it('passes the click target itself through, closest-container first', () => {
@@ -129,12 +153,12 @@ describe('terminal selection', () => {
     const hidden = document.createElement('textarea');
     start.append(hidden);
     const outside = container();
-    registerTerminalSelection(start, { hasSelection: () => false, getSelection: () => '', clear: () => {} });
+    const unregister = registerTerminalSelection(start, { hasSelection: () => false, getSelection: () => '', clear: () => {} });
 
     expect(isInsideTerminal(hidden)).toBe(true);
     expect(isInsideTerminal(outside)).toBe(false);
     expect(isInsideTerminal(null)).toBe(false);
-    unregisterTerminalSelection(start);
+    unregister();
     expect(isInsideTerminal(hidden)).toBe(false);
   });
 });

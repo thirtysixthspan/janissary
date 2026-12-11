@@ -6,7 +6,7 @@ import { createClipboardHistoryStore } from './store';
 import { createPasteCapability } from '../../paste-into-surface';
 import { closeContributedOverlay, isContributedOverlayOpen, openContributedOverlay, registerContributedOverlay } from '../../shared/contributed-overlays';
 import { registerEditorDrop } from '../../shared/drop-registry';
-import { registerTerminalSelection, unregisterTerminalSelection } from '../../shared/terminal/terminal/selection';
+import { registerTerminalSelection } from '../../shared/terminal/terminal/selection';
 import type { JanusClient } from '../../shared/ws/ws';
 
 // The whole route from a chosen row to the surface the user was typing in: the plugin's module, the
@@ -115,8 +115,7 @@ describe('pasting into a harness terminal', () => {
     const input = document.createElement('textarea');
     container.append(input);
     document.body.append(container);
-    registerTerminalSelection(container, { hasSelection: () => false, getSelection: () => '', clear: () => {} });
-    teardown.push(() => { unregisterTerminalSelection(container); });
+    teardown.push(registerTerminalSelection(container, { hasSelection: () => false, getSelection: () => '', clear: () => {} }));
     return input;
   }
 

@@ -5,7 +5,7 @@ import type { PtyActions } from './pty-actions';
 import { altArrowSequence, copySelectionChord, isMacPlatform, shiftEnterSequence } from './terminal/keys';
 import { copyText } from '../system-clipboard';
 import { createAppTerminal } from './app-terminal';
-import { registerTerminalSelection, unregisterTerminalSelection } from './terminal/selection';
+import { registerTerminalSelection } from './terminal/selection';
 import { terminalColors } from './colors';
 import { useSelectionLayer } from './useSelectionLayer';
 
@@ -58,13 +58,13 @@ export function useXterm({ ptyId, actions, containerRef, keyFilter, onMount, act
     const term = app.terminal;
     termRef.current = term;
     const container = containerRef.current;
-    if (container) registerTerminalSelection(container, {
+    const unregisterSelection = container ? registerTerminalSelection(container, {
       // The layer answers first; with nothing held the emulator's own selection is still
       // readable, which is what keeps native drags on surfaces that never take the mouse working.
       hasSelection: () => selectionRef.current.holds() || term.hasSelection(),
       getSelection: () => (selectionRef.current.holds() ? selectionRef.current.text() : term.getSelection()),
       clear: () => selectionRef.current.clear(),
-    });
+    }) : undefined;
     const fit = new FitAddon();
     term.loadAddon(fit);
     try { fit.fit(); } catch { /* not laid out yet */ }
@@ -120,7 +120,7 @@ export function useXterm({ ptyId, actions, containerRef, keyFilter, onMount, act
 
     return () => {
       termRef.current = null; detach(); onInput.dispose(); ro.disconnect(); stopReconnect(); app.dispose();
-      if (container) unregisterTerminalSelection(container);
+      unregisterSelection?.();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- keyFilterRef carries the latest filter and selectionRef the latest selection layer; setup callbacks apply per PTY/client
   }, [ptyId, actions]);

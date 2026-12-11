@@ -5,7 +5,7 @@ import { editorDropHandle, registerEditorDrop } from './shared/drop-registry';
 import type { CommandInputDropHandle } from './shared/drop-handles';
 import type { JanusClient } from './shared/ws/ws';
 import { openContributedOverlay, registerContributedOverlay } from './shared/contributed-overlays';
-import { registerTerminalSelection, unregisterTerminalSelection } from './shared/terminal/terminal/selection';
+import { registerTerminalSelection } from './shared/terminal/terminal/selection';
 
 function commandBar(): { bar: HTMLElement; textarea: HTMLTextAreaElement; handle: CommandInputDropHandle } {
   const bar = document.createElement('div');
@@ -156,14 +156,14 @@ describe('paste into whatever holds the caret', () => {
     const hidden = document.createElement('textarea');
     container.append(hidden);
     document.body.append(container);
-    registerTerminalSelection(container, { hasSelection: () => false, getSelection: () => '', clear: () => {} });
+    const unregister = registerTerminalSelection(container, { hasSelection: () => false, getSelection: () => '', clear: () => {} });
     const { client, paste } = setup(() => harnessTab('pty-3'), { current: null });
     hidden.focus();
 
     paste('for the terminal', null);
 
     expect(client.send).toHaveBeenCalledWith({ method: 'ptyInput', params: { id: 'pty-3', data: 'for the terminal' } });
-    unregisterTerminalSelection(container);
+    unregister();
   });
 
   it('ignores an editor with no published handle, which is one no longer visible', () => {

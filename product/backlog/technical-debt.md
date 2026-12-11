@@ -2,17 +2,6 @@
 
 ## ready
 
-* Give the terminal-selection registry the same identity-guarded unregister lifecycle the drop registry already has, so a stale teardown cannot unregister a successor.
-
-Existing Debt: The selection registry in `web/src/shared/terminal/terminal/selection.ts` is module state whose `registerTerminalSelection` returns `void` and whose `unregisterTerminalSelection(container)` deletes unconditionally, while `web/src/shared/drop-registry.ts` and `web/src/shared/contributed-overlays.ts` return identity-guarded unsubscribes for the same concept — four hand-rolled registry variants in the shared layer, each deciding stale-teardown semantics separately. Severity: 4/10
-
-Existing Risk: 4/10 - A terminal that remounts and re-registers the same container can have its live registration deleted by the previous owner's delayed cleanup, after which the context menu and copy chord find no selection for that terminal until the next mount.
-
-Proposal Risk: 2/10 - Sharing the storage helper removes the stale-delete hazard, but the registry remains import-time module state shared across tests and app instances, so cross-test leakage is reduced by the existing per-suite cleanup discipline rather than eliminated.
-
-Proposal: Extract the generic keyed registry that `createRegistry` in `web/src/shared/drop-registry.ts` already implements (identity-guarded unregister returned from `register`, plus `lookup`) into `web/src/shared/keyed-registry.ts`, and rebuild both `drop-registry.ts` (harness, editor and command-bar registries, public API unchanged) and the terminals map in `web/src/shared/terminal/terminal/selection.ts` on it, keeping the innermost-container resolution logic in `selection.ts`. `registerTerminalSelection` returns the identity-guarded unregister function; update its two call sites (`web/src/shared/terminal/useXterm.ts`, `web/src/plugins/shell/useShellTerminal.ts`) to call the returned function on teardown, and update the re-export in `web/src/plugins/api.ts` to match (the bundled shell plugin is the only consumer of that path). Add a stale-teardown case to `web/src/shared/terminal/terminal/selection.test.ts` — register A, register B on the same container, run A's unregister, assert B still resolves — while `web/src/shared/drop-registry.test.ts`, `useXterm.test.tsx` and `useShellTerminal.test.ts` pass unchanged.
-
-
 * Replace unsafe errno casts and their private copies with one shared error-code guard beside the other error helpers.
 
 Existing Debt: Three idioms coexist for reading an error's `code`: a safe exported `hasErrorCode` in `src/models/providers/result.ts` with no external importers, a private `hasCode` copy in `src/file-write/target.ts`, guarded inline checks elsewhere, and about twenty production `(error as NodeJS.ErrnoException).code` casts that throw a fresh `TypeError` when the thrown value is not an object, masking the original failure. Severity: 4/10
