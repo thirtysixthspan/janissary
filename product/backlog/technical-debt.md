@@ -2,17 +2,6 @@
 
 ## ready
 
-* Pin the Seatbelt profile's rule ordering and table-to-parameter parity with plain string assertions so a reorder is caught by the normal gate instead of only by host-only live sandbox runs.
-
-Existing Debt: `src/sandbox/profile.ts` states that Seatbelt's last-matching-rule-wins ordering — broad allows, then the `$HOME` read-deny, then carve-ins, then secret denies last — is load-bearing, and `src/sandbox/paths.ts` generates the clauses from the `SECRET_DENY_PATHS`, `HOME_WRITE_CARVEOUTS`, `HOME_READ_CARVEINS` and `HOME_READ_LISTING_DIRS` tables, but `src/sandbox/index.test.ts` asserts only parenthesis balance, the network variants and one regex clause, so nothing in the normal gate pins that order or the table-to-parameter pairing. Severity: 7/10
-
-Existing Risk: 5/10 - Moving the secret-deny clauses above a carve-in, switching a listing directory from `(literal …)` to `(subpath …)`, or dropping an entry from a table passes every unit check and surfaces only as a live sandbox silently exposing a credential path or a whole directory tree the profile meant to keep denied.
-
-Proposal Risk: 1/10 - String assertions over the exported `SANDBOX_PROFILE` and `SANDBOX_PROFILE_OFFLINE` pin the generated text's ordering and shapes, but they cannot prove Seatbelt's own matching semantics, which the existing host-only live sandbox tests still have to demonstrate.
-
-Proposal: Add a case group to `src/sandbox/index.test.ts` (or a new `src/sandbox/paths.test.ts`) asserting, over both exported profiles: every secret-deny clause (`SECRET_DENY_PARAMS` literal and real params from `src/sandbox/paths.ts`) appears after the last carve-in clause (`READ_CARVEIN_PARAMS`/`WRITE_CARVEOUT_PARAMS`); every `LISTING_DIR_PARAMS` clause uses `(literal (param "…"))` and none uses `subpath`; and each table (`SECRET_DENY_PATHS`, `HOME_WRITE_CARVEOUTS`, `HOME_READ_CARVEINS`, `HOME_READ_LISTING_DIRS`, `HOME_WRITE_PREFIX_CARVEOUTS`) produces exactly as many dual params as it has entries, matching the pairing `homeDParams` in `src/sandbox/harness-spawn.ts` relies on. Derive the expected param names from the exported `dualParams` tables rather than hard-coding counts, keep the existing parenthesis, network and clause assertions, and leave `src/sandbox/live.sandbox.test.ts` and `src/sandbox/keychain.sandbox.test.ts` as the semantic proof they are today.
-
-
 * Move MCP argument validation into the shared tool dispatch so executors are only ever reached with validated arguments, and delete the casts that stand in for that guarantee today.
 
 Existing Debt: The MCP handler in `src/mcp/handler.ts` validates each call with its tool definition's `validate` before dispatch, but the executors themselves accept raw `Record<string, unknown>` and cast — `args as unknown as HarnessRequest` in `src/harness/delegation/tool.ts`, `args as MemoryRequest` in `src/mcp/dispatch.ts`, `args as QuestionArgs` in `src/remote/serve-delegation.ts` — so the invariant that validation already happened lives only in a comment in `src/remote/serve-mcp-executor.ts` and in each entry point's memory. Severity: 6/10
