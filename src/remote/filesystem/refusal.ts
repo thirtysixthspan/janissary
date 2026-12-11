@@ -2,6 +2,7 @@ import path from 'node:path';
 import { containedPath } from '../../path-containment.js';
 import { OUTSIDE_ROOT_REASON } from '../../file-navigator/file-operation-result.js';
 import { operationDescriptor } from './operations.js';
+import { filesystemPaths, filesystemRefusal } from './operation-dispatch.js';
 import type { ClientFrame, RemoteFilesystemOperation, RemoteFilesystemOperationRequestFor } from '../protocol-frames.js';
 import { physicallyContainedPath } from './path-containment.js';
 
@@ -16,7 +17,7 @@ type RequestFrame = Extract<ClientFrame, { type: 'filesystem-request' }>;
 // survive the trip.
 export function refusedPaths(frame: RequestFrame, root: string): string[] {
   const descriptor = operationDescriptor(frame.operation);
-  return descriptor.paths(frame.args as never).filter((candidate) => {
+  return filesystemPaths(frame.operation, frame.args).filter((candidate) => {
     if (candidate === '' && descriptor.rootDestination) return false;
     const relative = path.isAbsolute(candidate) ? path.relative(root, candidate) : candidate;
     return !containedPath(root, relative) || !physicallyContainedPath(root, relative);
@@ -37,12 +38,9 @@ export type Refusal = { classified: true; value: unknown } | { classified: false
 export function refusalValueFor<K extends RemoteFilesystemOperation>(
   request: RemoteFilesystemOperationRequestFor<K>, reason: string,
 ): Refusal {
-  const descriptor = operationDescriptor(request.operation);
-  if (!descriptor.refusal) return { classified: false };
-  return {
-    classified: true,
-    value: descriptor.refusal(request.args as never, descriptor.paths(request.args as never), reason),
-  };
+  return filesystemRefusal(
+    request.operation, request.args, filesystemPaths(request.operation, request.args), reason,
+  );
 }
 
 // A containment refusal: the request named a path outside the workspace root and ran nothing.

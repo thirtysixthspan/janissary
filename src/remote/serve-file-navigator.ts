@@ -10,7 +10,8 @@ import {
 import type { MaybePromise } from '../maybe-promise.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { refusalFor, refusedPaths } from './filesystem/refusal.js';
-import { operationDescriptor, type AnyRemoteFilesystemOperationResult } from './filesystem/operations.js';
+import { runFilesystemOperation } from './filesystem/operation-dispatch.js';
+import { type AnyRemoteFilesystemOperationResult } from './filesystem/operations.js';
 import type { OperationContext } from './filesystem/operation-types.js';
 import { OUTSIDE_ROOT_REASON } from '../file-navigator/file-operation-result.js';
 import type { ClientFrame, RemoteFilesystemArgumentsByOperation, ServerFrame } from './protocol-frames.js';
@@ -60,7 +61,7 @@ export class RemoteFileNavigators {
   }
 
   private dispatch(frame: RequestFrame): MaybePromise<unknown> {
-    return operationDescriptor(frame.operation).run(this.context(frame.session), frame.args as never);
+    return runFilesystemOperation(frame.operation, this.context(frame.session), frame.args);
   }
 
   // The session-scoped half of what an operation runs against, bound per request: the watcher map
