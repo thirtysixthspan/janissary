@@ -4,17 +4,6 @@
 
 
 
-* Drive the agent-side ACP command gate from the same file-command predicates the tool table lists, instead of a second hand-copied denylist.
-
-Existing Debt: `gateAgentCommand` in `src/acp/tool-table.ts` refuses workspace commands by naming eight file predicates plus the web one one by one, while `createAcpToolTable` builds the file tool's `isCommandLine` from those same eight predicates in a separate expression and `nativeCommandTool` decides tool ownership from a third, prefix-based chain. Severity: 5/10
-
-Existing Risk: 5/10 - A file subcommand added to the tool table and to `NATIVE_ACP_COMMANDS` but not to the gate is not refused: it falls through to the caller side, so a subagent granted a workspace runs it against the caller's machine and can read or mutate files the workspace was supposed to confine it to.
-
-Proposal Risk: 2/10 - One predicate list now drives both the tool's ownership test and the gate's refusal, but the gate must keep allowing plain non-file lines on the caller side, so its default stays permissive for everything no predicate claims.
-
-Proposal: In `src/acp/tool-table.ts`, declare `const WORKSPACE_FILE_PREDICATES: ReadonlyArray<(line: string) => boolean> = [isFileReadCommandLine, isFileGlobCommandLine, isFileGrepCommandLine, isFileMutationCommandLine, isFileListCommandLine, isFileStatCommandLine, isFileExistsCommandLine, isFileHeadTailCommandLine]` with a `workspaceFileCommand(line)` helper, use it for the file tool's `isCommandLine`, and rewrite `gateAgentCommand` to refuse any line it claims unless it is `isFileReadCommandLine`, keeping the existing `file` grant check and workspace routing for the read; leave the web pair as its own two predicates (`isWebCommandLine` for the gate, `isWebSearchReplyLine`/`isWebFetchReplyLine` for the tool) because the command and reply grammars differ there. In `src/acp/tool-table.test.ts`, add cases that every entry in `WORKSPACE_FILE_PREDICATES` is refused for an agent snapshot with a representative line, that `file read` still routes to the workspace with a `file` grant and is refused without one, and that an ordinary line no predicate claims still runs on the caller.
-
-
 * Derive the conversation harness set from one declared tuple instead of restating the same two names across the protocol, guards, views, and pickers.
 
 Existing Debt: `ConversationHarness` in `src/protocol.ts`, `ConversationModelPair` in `src/plugins/conversations/shared.ts` and `src/plugins/api-topics.ts`, `isModelPair` in `src/value-guards.ts`, `availableConversationModels` in `src/conversations/view.ts`, `modelGroups` in `web/src/plugins/conversations/model-pairs.ts`, and `PersonaHarness` in `src/acp/launch.ts` each spell out the same two-harness subset by hand, while the application knows three harnesses and `acpLaunchFor` treats anything that is not opencode as Claude. Severity: 4/10
