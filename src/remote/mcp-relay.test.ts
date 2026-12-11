@@ -24,10 +24,21 @@ import { createMcpRelay } from './mcp-relay.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
 vi.mock('../mcp/remote-file-port.js', () => ({ remoteFileToolPort: vi.fn() }));
-const rolesListingMock = vi.hoisted(() => ({ text: '{"roles":[]}' }));
+const rolesListingMock = vi.hoisted(() => ({
+  text: '{"roles":[]}',
+  error: undefined as Error | undefined,
+  calls: [] as unknown[],
+}));
 vi.mock('../commands/roles.js', async (importOriginal) => {
   const actual = await importOriginal<typeof RolesModule>();
-  return { ...actual, readRolesListing: () => rolesListingMock.text };
+  return {
+    ...actual,
+    readRolesListing: (managers: Managers) => {
+      rolesListingMock.calls.push(managers);
+      if (rolesListingMock.error !== undefined) throw rolesListingMock.error;
+      return rolesListingMock.text;
+    },
+  };
 });
 
 function fixture() {
@@ -83,6 +94,8 @@ beforeEach(() => {
   vi.mocked(deliverNotification).mockClear();
   vi.mocked(remoteFileToolPort).mockReset();
   rolesListingMock.text = '{"roles":[]}';
+  rolesListingMock.error = undefined;
+  rolesListingMock.calls.length = 0;
 });
 
 function remoteFileFixture(size?: number) {
@@ -181,6 +194,27 @@ describe('createMcpRelay', () => {
       type: 'mcp-result', call: 'roles-1', text: 'first listing', isError: false,
     });
     expect(register).not.toHaveBeenCalled();
+  });
+
+  it('settles a thrown roles listing read as an error and replays it without reading again', () => {
+    const { relay, register, send, managers } = fixture();
+    rolesListingMock.error = new Error('roles file could not be read');
+
+    relay.handle({ type: 'mcp-call', call: 'roles-1', tool: 'roles', args: '{}' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'mcp-result', call: 'roles-1', text: 'roles file could not be read', isError: true,
+    });
+    expect(register).not.toHaveBeenCalled();
+    expect(rolesListingMock.calls).toEqual([managers]);
+
+    send.mockClear();
+    relay.handle({ type: 'mcp-call', call: 'roles-1', tool: 'roles', args: '{}' });
+
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'mcp-result', call: 'roles-1', text: 'roles file could not be read', isError: true,
+    });
+    expect(rolesListingMock.calls).toEqual([managers]);
   });
 
   it('releases an acknowledged result without cancelling a still-pending question', async () => {

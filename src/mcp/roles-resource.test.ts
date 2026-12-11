@@ -396,4 +396,19 @@ describe('relayed roles source', () => {
     expect(relay).toHaveBeenCalledTimes(2);
     expect(relay).toHaveBeenCalledWith(ROLES_RELAY, {}, signal, undefined);
   });
+
+  it('keeps the last successful listing when the relay rejects', async () => {
+    const relay = vi.fn<ToolExecutor>(async () => ({ text: LISTING_TEXT, isError: false }));
+    const source = relayedRolesSource(relay);
+    const signal = new AbortController().signal;
+
+    await expect(source.read(signal)).resolves.toBe(LISTING_TEXT);
+    expect(source.lastKnown?.()).toBe(LISTING_TEXT);
+
+    relay.mockRejectedValueOnce(new Error('relay unavailable'));
+    await expect(source.read(signal)).rejects.toThrow('relay unavailable');
+    expect(source.lastKnown?.()).toBe(LISTING_TEXT);
+    expect(relay).toHaveBeenCalledTimes(2);
+    expect(relay).toHaveBeenLastCalledWith(ROLES_RELAY, {}, signal, undefined);
+  });
 });
