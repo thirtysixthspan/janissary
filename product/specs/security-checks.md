@@ -11,3 +11,7 @@ When gitleaks is not installed, the command does not fail. It prints a warning t
 ### Dependency audit
 
 `npm run security:deps` audits the locked production dependencies for known vulnerabilities.
+
+### agent-lint dependency pins
+
+The `agent-lint` package installs separately from the root package. Its install pins the same older cache-related transitive dependency versions as the root install, so a fresh agent-lint install cannot resolve the compromised cache families' newer releases, and neither install's lockfile contains a known-malicious version.
