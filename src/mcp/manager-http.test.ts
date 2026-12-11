@@ -12,6 +12,7 @@ import { OpenFileManager } from '../open/file-manager.js';
 import { QUESTION_CANCELLED, Questions } from '../questions.js';
 import { makeToken } from '../security.js';
 import { command as mcpCommand } from '../commands/mcp.js';
+import { readRolesListing } from '../commands/roles.js';
 import type { Tab } from '../tab/types.js';
 import type * as FetchModule from '../web/fetch/fetch.js';
 import type * as SearchModule from '../web/search/search.js';
@@ -24,6 +25,7 @@ import { ModelCatalogManager, type ModelCatalogManagerOptions } from '../models/
 import { CATALOG_RESOURCE_URI, harnessCatalogUri } from './catalog-resource.js';
 import { MODERN_PROTOCOL_VERSION, modernMeta } from './http.test.fixture.js';
 import { McpManager, type McpLaunch } from './manager.js';
+import { parseRolesListing, roleListEntries, ROLES_RESOURCE_URI } from './roles-resource.js';
 
 vi.mock('../notifications/deliver.js', () => ({ deliverNotification: vi.fn() }));
 
@@ -90,6 +92,12 @@ function seedCatalog(root: string, catalog: ModelCatalog): void {
   const file = path.join(root, '.janissary', 'known-models.json');
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(file, encodeModelCatalog(catalog));
+}
+
+function writeProjectRoles(root: string, roles: Record<string, unknown>): void {
+  const file = path.join(root, '.janissary', 'roles.json');
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(roles));
 }
 
 const HARNESS_LIST = { action: 'list' } as const;
@@ -185,6 +193,29 @@ async function readResource(
   return JSON.parse(data.slice('data: '.length));
 }
 
+async function listResources(
+  launch: McpLaunch,
+  id: number,
+  signal: AbortSignal,
+): Promise<unknown> {
+  const response = await fetch(launch.url, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${launch.token}`,
+      accept: 'application/json, text/event-stream',
+      connection: 'close',
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id, method: 'resources/list', params: {} }),
+    signal,
+  });
+  expect(response.status).toBe(200);
+  const body = await response.text();
+  const data = body.split('\n').find((line) => line.startsWith('data: '));
+  if (!data) throw new Error('expected a JSON-RPC response');
+  return JSON.parse(data.slice('data: '.length));
+}
+
 type SseFrame = {
   method?: string;
   params?: { uri?: string; notifications?: Record<string, unknown> };
@@ -256,6 +287,12 @@ type HarnessReply = {
 type ResourceReply = {
   result: {
     contents: { uri: string; mimeType?: string; text: string }[];
+  };
+};
+
+type ResourcesReply = {
+  result: {
+    resources: { uri: string; name: string; description?: string }[];
   };
 };
 
@@ -912,6 +949,100 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
         }]);
       }
     }
+  });
+
+  it('applies the existing bearer and origin rules to the roles resources', async () => {
+    const scope = makeToken();
+    manager.registerScope(TAB, scope);
+    writeProjectRoles(root, {
+      review: { description: 'Second pair of eyes.', entries: [], commands: ['file read'] },
+    });
+    const expected = readRolesListing(managers);
+    const [role] = parseRolesListing(expected);
+    const [entry] = roleListEntries(parseRolesListing(expected));
+    expect(role).toBeDefined();
+    expect(entry).toBeDefined();
+
+    expect(await resourceStatus(launch.url, {}, ROLES_RESOURCE_URI)).toBe(401);
+    expect(await resourceStatus(launch.url, { authorization: 'Bearer wrong' }, ROLES_RESOURCE_URI)).toBe(401);
+    expect(await resourceStatus(launch.url, {
+      authorization: `Bearer ${scope}`,
+      origin: 'https://evil.com',
+    }, ROLES_RESOURCE_URI)).toBe(403);
+
+    for (const [index, bearer] of [launch, { ...launch, token: scope }].entries()) {
+      const reply = await readResource(bearer, 76 + index, ROLES_RESOURCE_URI, new AbortController().signal) as ResourceReply;
+      expect(reply.result.contents).toEqual([{
+        uri: ROLES_RESOURCE_URI, mimeType: 'application/json', text: expected,
+      }]);
+
+      const listed = await listResources(bearer, 78 + index, new AbortController().signal) as ResourcesReply;
+      expect(listed.result.resources).toContainEqual(expect.objectContaining({
+        uri: ROLES_RESOURCE_URI, name: 'roles',
+      }));
+      expect(listed.result.resources).toContainEqual(expect.objectContaining({
+        uri: entry!.uri, name: role!.name, description: role!.description,
+      }));
+    }
+
+    const perRole = await readResource(
+      launch, 80, entry!.uri, new AbortController().signal,
+    ) as ResourceReply;
+    expect(perRole.result.contents).toEqual([{
+      uri: entry!.uri,
+      mimeType: 'application/json',
+      text: JSON.stringify({ roles: [role] }, null, 2),
+    }]);
+  });
+
+  it('serves a fresh roles listing after the project roles file changes, and an empty listing for an empty file', async () => {
+    writeProjectRoles(root, {
+      reviewer: { description: 'First description.', entries: [], commands: ['file read'] },
+    });
+
+    const first = await readResource(
+      launch, 81, ROLES_RESOURCE_URI, new AbortController().signal,
+    ) as ResourceReply;
+    expect(first.result.contents).toEqual([{
+      uri: ROLES_RESOURCE_URI,
+      mimeType: 'application/json',
+      text: readRolesListing(managers),
+    }]);
+    expect(JSON.parse(first.result.contents[0]!.text)).toEqual({
+      roles: [{
+        name: 'reviewer', description: 'First description.', models: [], commands: ['file read'],
+      }],
+    });
+
+    const listed = await listResources(launch, 82, new AbortController().signal) as ResourcesReply;
+    expect(listed.result.resources).toContainEqual(expect.objectContaining({
+      uri: `${ROLES_RESOURCE_URI}/reviewer`, name: 'reviewer', description: 'First description.',
+    }));
+
+    writeProjectRoles(root, {});
+
+    const empty = await readResource(
+      launch, 83, ROLES_RESOURCE_URI, new AbortController().signal,
+    ) as ResourceReply;
+    expect(empty.result.contents[0]!.text).toBe(JSON.stringify({ roles: [] }, null, 2));
+    expect(JSON.parse(empty.result.contents[0]!.text)).toEqual({ roles: [] });
+
+    const emptyListed = await listResources(launch, 84, new AbortController().signal) as ResourcesReply;
+    expect(emptyListed.result.resources.filter((resource) => resource.uri.startsWith(`${ROLES_RESOURCE_URI}/`)))
+      .toEqual([]);
+
+    writeProjectRoles(root, {
+      reviewer: { description: 'Changed description.', entries: [], commands: ['file read'] },
+    });
+
+    const changed = await readResource(
+      launch, 85, ROLES_RESOURCE_URI, new AbortController().signal,
+    ) as ResourceReply;
+    expect(JSON.parse(changed.result.contents[0]!.text)).toEqual({
+      roles: [{
+        name: 'reviewer', description: 'Changed description.', models: [], commands: ['file read'],
+      }],
+    });
   });
 
   it('serves a Delete through the catalog resource and refuses the deleted model at launch', async () => {
