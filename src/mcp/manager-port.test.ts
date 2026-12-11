@@ -118,6 +118,37 @@ describe.skipIf(!canReachLoopback)('McpManager first-start port selection', () =
     }
   });
 
+  it('picks another free port when the first drawn port is already occupied', async () => {
+    const occupied = await freeBandDraw();
+    const free = await freeBandDraw();
+    const blocker = createServer();
+    await new Promise<void>((resolve) => { blocker.listen(occupied.port, '127.0.0.1', resolve); });
+    try {
+      vi.mocked(randomInt)
+        .mockReturnValueOnce(occupied.drawn as never)
+        .mockReturnValue(free.drawn as never);
+      const manager = new McpManager(fixtureManagers(), root);
+      try {
+        await manager.ready;
+        const status = manager.status();
+        expect(status.status).toBe('running');
+        if (status.status !== 'running') throw new Error('expected a running server');
+        expect(status.port).toBe(free.port);
+        expect(manager.localLaunch()?.url).toBe(`http://127.0.0.1:${free.port}/mcp`);
+
+        const saved = JSON.parse(readFileSync(path.join(root, '.janissary', 'mcp.json'), 'utf8')) as {
+          port: number; token: string;
+        };
+        expect(saved.port).toBe(free.port);
+        expect(guardPortFor(occupied.drawn)).toBe(occupied.port);
+      } finally {
+        manager.dispose();
+      }
+    } finally {
+      await new Promise<void>((resolve) => { blocker.close(() => resolve()); });
+    }
+  });
+
   it('releases the reservation when the drawn port is already occupied', async () => {
     const { drawn, port } = await freeBandDraw();
     vi.mocked(randomInt).mockReturnValue(drawn as never);
