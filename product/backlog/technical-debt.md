@@ -4,17 +4,6 @@
 
 
 
-* Route the Claude configuration trust writes through the shared atomic-write helper instead of a private copy.
-
-Existing Debt: `writeJsonAtomically` in `src/workspace/index.ts` reimplements the temp-file-plus-rename sequence that `src/atomic-write.ts` already owns, with its own permission handling and cleanup, so the codebase has two atomic JSON writers whose guarantees can drift apart. Severity: 3/10
-
-Existing Risk: 3/10 - A fix to the shared writer's crash cleanup or its preservation of an existing file's mode does not reach the Claude configuration path, and the local copy's unconditional owner-only mode is stated nowhere the other private writes state theirs.
-
-Proposal Risk: 1/10 - The private shared writer is exactly the behavior this path wants, and the existing trust and untrust suites already cover the round trip.
-
-Proposal: In `src/workspace/index.ts`, delete the local `writeJsonAtomically` and replace its two call sites (the trust write in `trustWorkspace` and the untrust write in `untrustWorkspace`) with `atomicWritePrivateFile(claudeJson, `${JSON.stringify(data, null, 2)}\n`)` imported from `src/atomic-write.ts`, keeping the read-modify-write and the parse and shape errors exactly as they are. `src/workspace/index.test.ts`'s `trustWorkspace` and `untrustWorkspace` suites pin the behavior; add an assertion that the written file is owner-only and that a failed rename leaves no temporary sibling behind.
-
-
 * Make the web client's server-event dispatch exhaustive so a new wire event cannot be silently ignored.
 
 Existing Debt: `JanusClient.onEvent` in `web/src/shared/ws/ws.ts` switches over the server event union with a `// No default` tail and no `never` guard, while two of the codebase's other wire dispatchers end in one (`unhandledClientMethod` in `src/client-message.ts` and `unhandledRemoteFrame` in `src/remote/frame/decode.ts`). Severity: 3/10

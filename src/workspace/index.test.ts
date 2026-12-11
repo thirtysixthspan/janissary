@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
-import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import type * as Fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -8,6 +9,11 @@ import { toHttpsUrl } from '../git/repository-url.js';
 import { loadOpencodeOauth } from '../project/opencode-oauth.js';
 import * as scratch from './scratch.js';
 import { OPENCODE_OAUTH_FAILURE_NOTICE } from '../sandbox/opencode-data.js';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const actual = await importOriginal<typeof Fs>();
+  return { ...actual, renameSync: vi.fn(actual.renameSync) };
+});
 
 let tmpDir: string;
 let repoDir: string;
@@ -105,6 +111,31 @@ describe('trustWorkspace', () => {
       theme: 'dark',
       projects: { '/workspace/new': { model: 'opus', hasTrustDialogAccepted: true } },
     });
+  });
+
+  it('writes the configuration owner-only even when the existing file is wider', () => {
+    const config = path.join(tmpDir, 'owner-only-claude.json');
+    writeFileSync(config, JSON.stringify({ projects: {} }));
+    chmodSync(config, 0o644);
+    trustWorkspace('/workspace/new', config);
+    expect(statSync(config).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(config, 'utf8'))).toEqual({
+      projects: { '/workspace/new': { hasTrustDialogAccepted: true } },
+    });
+  });
+
+  it('leaves the configuration unchanged and no temporary sibling when the rename fails', () => {
+    const config = path.join(tmpDir, 'rename-failure-claude.json');
+    const original = `${JSON.stringify({ projects: {} })}\n`;
+    writeFileSync(config, original);
+    vi.mocked(renameSync).mockImplementationOnce(() => {
+      throw Object.assign(new Error('forced replacement failure'), { code: 'EIO' });
+    });
+
+    expect(() => trustWorkspace('/workspace/new', config)).toThrow('forced replacement failure');
+
+    expect(readFileSync(config, 'utf8')).toBe(original);
+    expect(readdirSync(tmpDir).filter((entry) => entry.startsWith('rename-failure-claude.json.') && entry.endsWith('.tmp'))).toEqual([]);
   });
 
   it('leaves malformed JSON byte-for-byte unchanged', () => {

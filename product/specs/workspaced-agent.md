@@ -16,7 +16,8 @@ Provisioning records the clone as trusted in Claude's user configuration. A miss
 created, and a valid configuration keeps all unrelated fields and per-project settings. If the file
 cannot be read, contains malformed JSON, or has an invalid root, projects, or matching-project
 shape, provisioning fails without changing the file. Successful updates replace the configuration
-atomically so an interrupted write cannot leave a partial document.
+atomically so an interrupted write cannot leave a partial document, and the replaced file is
+owner-only.
 
 Removing a workspace drops its trust entry from that same configuration file: the one
 `initWorkspaceDir` was given, which is also the file provisioning trusted the clone in. This applies
