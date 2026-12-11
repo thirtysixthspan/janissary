@@ -2,9 +2,6 @@
 
 ## ready
 
-## development
-
-
 * Hold each file-navigator tab's state on the tab record instead of in the navigator manager's label-keyed map, following the schedule and ACP sessions that already moved.
 
 Existing Debt: `WatchedFilesTabs` in `src/file-navigator/watched-tabs.ts` keys every tree's `FilesTabState` — watchers, listing caches, undo stacks, git status — by tab label in a manager-side map, while the same tab's wire view lives on the tab record, so the two records must be kept in agreement by helpers such as `findOpenFilesTab` that re-check `tab?.files` before anything acts. Severity: 7/10
@@ -114,6 +111,7 @@ Proposal Risk: 1/10 - Identity-guarded removal on the shared registry makes a st
 
 Proposal: Rebuild `createPluginChordRegistry` in `web/src/plugins/PluginChords.tsx` on `createKeyedRegistry` from `web/src/shared/keyed-registry.ts` — either with a separator that cannot appear in plugin ids or tab labels or with nested registries keyed by tab label then chord — preserving the `run(chordId, focusedTabLabel)` contract (no claim means the app keeps the chord, and a chord pressed in no plugin tab never falls through to a docked claim) and the wrapper-handler identity that `usePluginChordClaims` registers. Route `publishNavigatorSelection`/`clearNavigatorSelection` in `web/src/file-navigator/file/navigator-selection-registry.ts` through the same registry: publish returns the registered selection's unregister, `useFileNavigatorSelection` in `web/src/file-navigator/useFileNavigatorSelection.ts` keeps the latest unregister in a ref (its publish effect runs on every selection change) and the unmount cleanup calls that latest unregister instead of clearing by label. Add `web/src/plugins/PluginChords.test.ts` with the register-twice-then-stale-release regression case (mirroring `web/src/shared/terminal/terminal/selection.test.ts`) plus a label-containing-a-space case, and a unit test for the navigator registry's stale-clear case. Leave the app's dirty-handle registration in `web/src/App.tsx` alone: its handle-or-null shape is part of the published plugin API and cannot carry identity.
 
+## development
 
 ## deferred
 
