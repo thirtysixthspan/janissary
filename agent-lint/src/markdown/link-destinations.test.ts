@@ -59,6 +59,19 @@ describe('linkDestinations', () => {
     expect(linkDestinations('[a]:\n  b.md\n')).toEqual([{ line: 1, column: 1, destination: 'b.md' }]);
   });
 
+  it('yields no inline destination when a blank line is crossed', () => {
+    expect(linkDestinations('[a](\n\nb.md)')).toEqual([]);
+    expect(linkDestinations('[a](b.md\n\n"the title")')).toEqual([]);
+    expect(linkDestinations('[a](b.md\n\n)')).toEqual([]);
+    expect(linkDestinations('[a](b.md "the title"\n\n)')).toEqual([]);
+    expect(linkDestinations('[a](\n \t\nb.md)')).toEqual([]);
+  });
+
+  it('yields no reference destination when a blank line follows the colon', () => {
+    expect(linkDestinations('[a]:\n\nb.md\n')).toEqual([]);
+    expect(linkDestinations('[a]:\r\n\r\nb.md\n')).toEqual([]);
+  });
+
   it('yields empty angle and bare destinations as empty strings', () => {
     expect(linkDestinations('[a](<>)\n[b]()')).toEqual([
       { line: 1, column: 1, destination: '' },

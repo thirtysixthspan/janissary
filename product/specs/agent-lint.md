@@ -7,3 +7,7 @@ Link checking ignores text inside fenced code blocks and inline code spans, so e
 A fenced code block opens with at least three backticks or at least three tildes, indented by at most three spaces, and closes only on a fence of the same character at least as long with nothing after it but spaces. An unclosed fence covers the rest of the file. A tilde fence may contain backticks in the rest of its opening line.
 
 A backtick fence does not open when the rest of the opening line after the backtick run contains another backtick. Such a line is ordinary text for inline-code handling, so a link on a following line is still checked, and a one-line example that opens and closes with three backticks around a link is handled as inline code rather than as a fence covering the lines that follow.
+
+### Link destinations
+
+A link or reference definition destination may be separated from the opening parenthesis, a following title or closing parenthesis, or a reference colon by spaces and at most one line break. A blank line at any of those positions ends the candidate instead, so shaped text separated by a blank line is not checked as a link or definition and produces no broken-link report. A single line break at those positions still checks the destination as before.

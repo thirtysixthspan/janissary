@@ -25,6 +25,13 @@ function skipWhile(text: string, from: number, accept: (char: string) => boolean
   return index;
 }
 
+function skipLimitedWhitespace(text: string, from: number): number {
+  const afterFirstRun = skipWhile(text, from, isSpaceOrTab);
+  const afterLineEnding = text[afterFirstRun] === '\n' ? afterFirstRun + 1 : afterFirstRun;
+  const index = skipWhile(text, afterLineEnding, isSpaceOrTab);
+  return text[index] === '\n' ? -1 : index;
+}
+
 function findMatchingBracket(text: string, open: number): number {
   let depth = 1;
   let index = open + 1;
@@ -123,12 +130,12 @@ function isTitleStart(char: string): boolean {
 }
 
 function parseInlineDestination(text: string, close: number): string | null {
-  const start = skipWhile(text, close + 2, isWhitespace);
-  const parsed = parseDestinationAt(text, start, true);
+  const start = skipLimitedWhitespace(text, close + 2);
+  const parsed = start === -1 ? null : parseDestinationAt(text, start, true);
   if (parsed === null) {
     return null;
   }
-  let index = skipWhile(text, parsed.end, isWhitespace);
+  let index = skipLimitedWhitespace(text, parsed.end);
   if (text[index] === ')') {
     return parsed.destination;
   }
@@ -136,8 +143,8 @@ function parseInlineDestination(text: string, close: number): string | null {
     return null;
   }
   const titleEnd = parseTitle(text, index);
-  index = skipWhile(text, titleEnd, isWhitespace);
-  return titleEnd !== -1 && text[index] === ')' ? parsed.destination : null;
+  index = skipLimitedWhitespace(text, titleEnd);
+  return titleEnd !== -1 && index !== -1 && text[index] === ')' ? parsed.destination : null;
 }
 
 function endsReferenceDefinition(text: string, afterDestination: number): boolean {
@@ -157,8 +164,8 @@ function parseReferenceDestination(text: string, open: number, close: number): s
   if (close === open + 1) {
     return null;
   }
-  const start = skipWhile(text, close + 2, isWhitespace);
-  const parsed = parseDestinationAt(text, start, false);
+  const start = skipLimitedWhitespace(text, close + 2);
+  const parsed = start === -1 ? null : parseDestinationAt(text, start, false);
   if (parsed === null || (parsed.destination === '' && text[start] !== '<')) {
     return null;
   }
