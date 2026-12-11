@@ -2,17 +2,6 @@
 
 ## ready
 
-* Give tab plugins a per-tab close notification from the host so stateful plugins stop reconstructing open-tab sets to prune superseded sessions.
-
-Existing Debt: `TabPluginActivation` in `src/plugins/api.ts` offers only plugin-lifetime `dispose`, and `TabPluginHost.closeTab` in `src/plugins/host.ts` releases only the host's own remote resources, so the diff, SQL and conversations plugins each hand-roll a prune-against-open-tabs against `ownTabKeys()` or topic tab lists at unrelated open and notify moments, in divergent implementations. Severity: 6/10
-
-Existing Risk: 4/10 - A closed tab's session state — in-flight git reads, remembered payloads, paths and drafts — lingers until the plugin's next invocation and can be refocused or rejoined as if still open, with the delay depending on which plugin's ad-hoc prune happens to run first.
-
-Proposal Risk: 2/10 - The hook is additive and optional, but the host must map the closing label to the right activation and instance key and guard the call so throwing cleanup can neither abort the tab-close walk nor leak the closing failure into other managers' releases.
-
-Proposal: Add an optional `tabClosed?(instanceKey: string): void | Promise<void>` to `TabPluginActivation` in `src/plugins/api.ts` beside `dispose` (additive, so `TAB_PLUGIN_API_VERSION` does not move under `ai/guidelines/plugins-tabs.md`), and update any host validation that enumerates activation members. In `src/plugins/host.ts` `closeTab(label)`, resolve the closing tab's plugin record (`plugin.id` and `plugin.instanceKey` on the tab) and invoke that activation's hook through the same guarded-invoke failure boundary as other activation calls, so a throw disables only that plugin; the per-manager `attempt()` isolation in `src/tab/cleanup.ts` already keeps the close walk going. Migrate the diff plugin first as the proving consumer: `DiffSession` in `src/plugins/diff/session.ts` gains a `tabClosed` that disposes the `DiffTab` for that instance key (cancelling its in-flight reads), wired in `src/plugins/diff/activate.ts`, and the three `prune(capabilities)` calls in its `open`/`openWorkspace`/`openRemoteWorkspace` methods and the `prune` method itself are deleted. Leave SQL (`src/plugins/sql/activate.ts`, `src/plugins/sql/open-tab.ts`, `src/plugins/sql/tabs.ts`) and conversations (`src/plugins/conversations/tabs.ts`) on their existing prunes as explicit follow-ups. Pin the routing, the unknown-label no-op and the throwing-hook containment in `src/plugins/host.test.ts`, and the close-disposes-then-rejoins behavior in `src/plugins/diff/activate.test.ts` and `src/plugins/diff/tab-state.test.ts`; the frozen fixture plugins need no change because the hook is optional.
-
-
 * Check every declared command form against the command's own matcher instead of against the inventory built from those same declarations.
 
 Existing Debt: `COMMAND_FORMS` in `src/commands/forms.ts` restates each core command's name, forms, aliases and parents that the command's own `match()` and `samples` in `src/commands/<name>.ts` already encode, and the inventory in `src/application-commands.ts` is built from `COMMAND_FORMS`, so `src/application-commands.parity.test.ts`'s central case — every declared form resolves to a row carrying it — proves the shadow table agrees with itself rather than with dispatch. Severity: 5/10

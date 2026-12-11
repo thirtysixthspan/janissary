@@ -26,6 +26,7 @@ import { openPluginSibling, runPluginCommand } from './sibling.js';
 import { reattachPlugin } from './reattach.js';
 import { authorizeRestartIntent } from './restart-intent-authorization.js';
 import { PluginRemoteResources } from './remote-resources.js';
+import { deliverTabClosed } from './tab-closed.js';
 
 export type TabPluginHostOptions = {
   activationTimeoutMs?: number;
@@ -131,6 +132,10 @@ export class TabPluginHost {
   closeTab(label: string): void {
     this.releaseRemoteFilesystem(label);
     this.disabledTabPlugins.delete(label);
+    deliverTabClosed(this.managers, (id) => this.records.get(id),
+      (record, activation, origin, call, timeoutMs) => this.invoke(record, activation, origin, call, { timeoutMs }),
+      (record, error, origin) => { this.disable(record, error, origin); },
+      this.handlerTimeoutMs, label);
   }
 
   dispose(): void {

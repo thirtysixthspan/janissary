@@ -418,6 +418,10 @@ export type TabPluginActivation = {
   openSibling?(capabilities: TabPluginServerCapabilities): void | Promise<void>;
   reattach?(record: TabPluginReattachRecord, capabilities: TabPluginServerCapabilities): void | Promise<void>;
   isPayload(value: unknown): boolean;
+  // Called when one of this plugin's tabs closes, with that tab's instance key, so state kept for a
+  // tab can be dropped as it closes rather than when the plugin next runs. Only a plugin that has
+  // already activated is told, and a failure here disables the plugin like any guarded call.
+  tabClosed?(instanceKey: string): void | Promise<void>;
   dispose?(): void | Promise<void>;
 };
 
