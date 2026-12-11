@@ -9,6 +9,11 @@ import { FILE_READ_MAX_BYTES, readWorkspaceCommand, readWorkspaceLines } from '.
 let root: string;
 let outside: string;
 
+// Darwin's sockaddr_un holds 104 bytes, and listen fails with EINVAL past that: a TMPDIR deep
+// enough that the socket path reaches the limit cannot bind one at all, so the case that binds a
+// real socket skips there and runs everywhere the path fits.
+const socketPathTooLong = Buffer.byteLength(path.join(tmpdir(), 'janus-file-read-XXXXXX', 's.sock')) >= 104;
+
 beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'janus-file-read-'));
   outside = mkdtempSync(path.join(tmpdir(), 'janus-file-read-outside-'));
@@ -129,7 +134,7 @@ describe('readWorkspaceLines socket', () => {
     server = undefined;
   });
 
-  it('refuses a Unix socket', async () => {
+  it.skipIf(socketPathTooLong)('refuses a Unix socket', async () => {
     const socketPath = path.join(root, 's.sock');
     server = createServer();
     await new Promise<void>((resolve) => server?.listen(socketPath, resolve));

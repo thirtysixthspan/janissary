@@ -1,5 +1,6 @@
 import { once } from 'node:events';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { fileExistsInTab } from '../../file-exists/tab-exists.js';
@@ -8,6 +9,11 @@ import { createWorkspace } from './descriptor-test-workspace.js';
 import { pathExistsOperation } from './path-exists-operation.js';
 
 let workspace: TestWorkspace;
+
+// Darwin's sockaddr_un holds 104 bytes, and listen fails with EINVAL past that: a TMPDIR deep
+// enough that the socket path reaches the limit cannot bind one at all, so the case that binds a
+// real socket skips there and runs everywhere the path fits.
+const socketPathTooLong = Buffer.byteLength(path.join(tmpdir(), 'janus-typed-read-XXXXXX', 'socket')) >= 104;
 
 beforeEach(() => { workspace = createWorkspace(); });
 afterEach(() => workspace.cleanup());
@@ -47,7 +53,7 @@ describe('pathExistsOperation', () => {
     expect(local).not.toContain(path);
   });
 
-  it('answers file for a non-regular file type, matching the local command', async () => {
+  it.skipIf(socketPathTooLong)('answers file for a non-regular file type, matching the local command', async () => {
     const socketPath = path.join(workspace.root, 'socket');
     const server = createServer();
     server.listen(socketPath);
