@@ -1,4 +1,5 @@
 import { reapHarnessCaptures } from './harness/capture/file.js';
+import { settleInBackground } from './background.js';
 import { reapHarnessRecordings } from './harness/recording-file.js';
 import { reapHarnessTranscripts } from './harness/transcript-file.js';
 import { reapShellTranscripts } from './shell/transcript/transcript-file.js';
@@ -41,5 +42,6 @@ export function initSweptDirectories(options: StateDirectoryOptions): void {
 }
 
 export function startLaunchSweeps(launchedAt: number, days: number): void {
-  for (const { reap } of SWEEPS) void reap(launchedAt, days).catch(() => {});
+  // Retention cleanup is best effort and does not delay startup.
+  for (const { reap } of SWEEPS) settleInBackground(reap(launchedAt, days), () => {});
 }

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { settleInBackground } from '../background.js';
 import type { Managers } from '../managers.js';
 import type { CommandInvocationContext } from '../commands/types.js';
 import type { AcpRoleSettings } from '../acp/ask-role.js';
@@ -161,14 +162,15 @@ export function launchSubagent(options: SubagentLaunchOptions, managers: Manager
   });
 
   queueMicrotask(() => {
-    void continueLaunch({
+    // The settlement path owns the completion reply for this launch receipt.
+    settleInBackground(continueLaunch({
       run, managers, invocation, settings: copiedSettings, entries: copiedEntries, task, context,
       workspace, remote, channel, host, offline, sink,
       onStarted: (id) => { firstId ??= id; sink.started(id); },
       firstProviderId: () => firstId,
       executionReached: () => reached,
       markReached: () => { reached = true; },
-    }).catch(() => {});
+    }), () => {});
   });
   return receipt;
 }

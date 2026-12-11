@@ -1,4 +1,5 @@
 import { messageBus } from '../bus.js';
+import { settleInBackground } from '../background.js';
 import { deferred as createDeferred } from '../deferred.js';
 import { getGitIdentity } from '../git/identity.js';
 import { withoutCredentials } from '../git/repository-url.js';
@@ -71,7 +72,8 @@ export function createRemoteEntry({
   const state = { resuming: resume !== undefined };
   const transcript = createRemoteTranscriptSource();
   const { promise: ready, resolve: resolveReady, reject: rejectReady } = createDeferred<string>();
-  void ready.catch(() => {});
+  // Readiness may reject before a consumer attaches. Consumers still await the original promise.
+  settleInBackground(ready, () => {});
   const deferred: { channel?: RemoteChannel; session?: PtySession } = {};
   const restoredMcpTab = resume?.mcpPtyId === undefined
     ? undefined

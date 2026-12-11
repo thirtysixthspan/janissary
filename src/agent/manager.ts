@@ -3,6 +3,7 @@ import type { Tab } from '../tab/types.js';
 import { tabRuntime } from '../tab/runtime.js';
 import type { Managers } from '../managers.js';
 import { messageBus } from '../bus.js';
+import { settleInBackground } from '../background.js';
 import { AgentRun, copyAgentCaller, type AgentRunOptions } from './run.js';
 import type { AgentOutcome } from './outcome.js';
 import type { AgentRunView } from './types.js';
@@ -80,7 +81,8 @@ export class AgentRunManager {
     if (!incarnation) return;
     for (const run of this.runs.values()) {
       if (run.caller.label === tab.label && run.caller.incarnation === incarnation) {
-        void this.finish(run.id, 'terminated').catch(() => {});
+        // The caller is closing, so termination cleanup is best effort here.
+        settleInBackground(this.finish(run.id, 'terminated'), () => {});
       }
     }
   }

@@ -3,6 +3,9 @@ import { closeQuitsApp } from '../tab/placement.js';
 import { armHarnessIdleEscalation, cancelHarnessIdleEscalation } from '../harness/idle-notification.js';
 import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
 import { ownedPluginTabs } from '../tab/lookup.js';
+import { settleInBackground } from '../background.js';
+import { errorFirstLine } from '../error-text.js';
+import { notify } from '../notifications/index.js';
 
 // The capabilities that act on one of this plugin's own tabs, each addressed by instance key the way
 // `updateTab` is: the badge, the busy dot, where the tab sits, the server-only snapshot a monitor
@@ -56,7 +59,11 @@ export function ownTabCapabilities(input: {
       if (!isEnabled()) return;
       const [owned] = ownedPluginTabs(managers.tab.tabs, declaration.id, instanceKey);
       if (!owned || closeQuitsApp(managers.tab.tabs, owned.index)) return;
-      void managers.tab.closeTab(owned.index);
+      const { label } = owned.tab;
+      const closing = managers.tab.closeTab(owned.index);
+      if (closing) settleInBackground(closing, (error) => {
+        notify(managers, 'tab', label, `${errorFirstLine(error)}.`);
+      });
     },
     // Every instance key the shared ownership helper finds, so a plugin learns only what is open of its own.
     ownTabKeys: () => {

@@ -1,4 +1,5 @@
 import type { AgentRun } from '../agent/run.js';
+import { settleInBackground } from '../background.js';
 import type { SubagentAttemptLease } from './attempt-session.js';
 
 export type SubagentSessionSlot = Readonly<{
@@ -25,7 +26,8 @@ export function createSubagentSessionSlot(run: AgentRun): SubagentSessionSlot {
     get closed() { return closed; },
     adoptSession: (lease) => {
       if (closed || run.outcome !== undefined || run.abortController.signal.aborted) {
-        void lease.dispose().catch(() => {});
+        // The run can no longer adopt this session, so releasing it is best effort.
+        settleInBackground(lease.dispose(), () => {});
         return;
       }
       current = lease;

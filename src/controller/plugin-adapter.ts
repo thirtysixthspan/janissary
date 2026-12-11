@@ -1,4 +1,5 @@
 import type { Managers } from '../managers.js';
+import { settleInBackground } from '../background.js';
 import { defaultMenuActionsFor } from '../plugins/default-menu.js';
 import type { DefaultMenuEntry } from '../protocol.js';
 
@@ -36,7 +37,7 @@ export function createPluginControllerAdapter(managers: Managers): PluginControl
     runDefaultMenuSelectionAction: (selection, action, tab) => {
       const match = eligibleActions().find((entry) => entry.label === action);
       if (!match) return;
-      void managers.plugins.runDefaultMenuAction(match.plugin, action, selection, originOf(managers, tab));
+      settleInBackground(managers.plugins.runDefaultMenuAction(match.plugin, action, selection, originOf(managers, tab)));
     },
     pluginIntent: (tab, intent, payload) => managers.plugins.intent(tab, intent, payload),
     pluginFailed: (tab, reason) => managers.plugins.clientFailed(tab, reason),

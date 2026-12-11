@@ -1,4 +1,5 @@
 import type { Managers } from '../managers.js';
+import { settleInBackground } from '../background.js';
 import { messageBus, type Subscription } from '../bus.js';
 import type { ConnectionView, ScheduleView } from '../protocol.js';
 import { tabRuntime } from '../tab/runtime.js';
@@ -82,7 +83,7 @@ function dispatch(port: TabPluginHostStatePort): void {
       // emitting. And a handler that throws must not leave the tab looking stale and retrying on every
       // subsequent mutation for the rest of the session.
       runtime.hostStatePushed = print;
-      void deliverBackground(port, record, record.activation?.hostState, slice);
+      settleInBackground(deliverBackground(port, record, record.activation?.hostState, slice));
     }
   }
 }

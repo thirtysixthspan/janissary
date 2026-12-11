@@ -39,7 +39,7 @@ function fixture(modelCatalog: ModelCatalog = BUNDLED_MODEL_CATALOG) {
   const tabs: Tab[] = [];
   const setCwd = vi.fn();
   const openOrRetarget = vi.fn();
-  const openSibling = vi.fn();
+  const openSibling = vi.fn(async () => {});
   const modelsFor = (harness: string) => (modelCatalog[harness] ?? [])
     .filter((record) => record.disabled !== true)
     .map((record) => record.id);

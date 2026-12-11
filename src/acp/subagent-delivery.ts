@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { settleInBackground } from '../background.js';
 import type { Managers } from '../managers.js';
 import type { AcpRole } from './role.js';
 import type { AcpPromptResult } from './types.js';
@@ -77,7 +78,7 @@ function dispatchSubagentMessage(
       }
     }
   };
-  void prompt(label, serializeSubagentMessage(delivery.message), role, {
+  const promptResult = prompt(label, serializeSubagentMessage(delivery.message), role, {
     appendRefusalToTranscript: false,
     replyId,
     echo,
@@ -85,7 +86,14 @@ function dispatchSubagentMessage(
       isCurrent: () => isCurrentSubagentCaller(managers, label, role, runtime, delivery),
       onDrop: () => { dropped = true; },
     },
-  }).then(settle, (error: unknown) => settle({ answered: false, error: `ACP error: ${errorText(error)}` }));
+  });
+  async function settlePrompt(): Promise<void> {
+    let result: AcpPromptResult;
+    try { result = await promptResult; }
+    catch (error) { result = { answered: false, error: `ACP error: ${errorText(error)}` }; }
+    settle(result);
+  }
+  settleInBackground(settlePrompt());
 }
 
 export function scheduleSubagentDrain(
@@ -123,7 +131,8 @@ export function closeSubagentSession(
     const caller = run.acpCaller;
     if (caller?.role === role && caller.sessionIdentity === identity
       && run.caller.label === label && run.caller.incarnation === runtime.incarnation) {
-      void agent.finish(run.id, 'terminated').catch(() => {});
+      // The owning ACP session is closing and cannot receive a cleanup reply.
+      settleInBackground(agent.finish(run.id, 'terminated'), () => {});
     }
   }
 }

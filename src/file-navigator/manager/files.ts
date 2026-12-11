@@ -1,6 +1,7 @@
 import path from 'node:path';
 import type { Managers } from '../../managers.js';
 import { notify } from '../../notifications/index.js';
+import { settleInBackground } from '../../background.js';
 import type { FileOpenerChoice } from '../../protocol.js';
 import { mapMaybe, type MaybePromise } from '../../maybe-promise.js';
 import { materializeRemoteFile, remoteCacheFilePath } from '../remote/file-cache.js';
@@ -89,7 +90,10 @@ export function createNavigatorFile(
   const owner = entry && remoteCacheOwner(entry);
   return mapMaybe(filesystem.createFile(root, destination), (result) => {
     if (!result.ok) { notify(managers, 'file-operation', label, result.reason); return; }
-    if (!remote) { void openNavigatorFile(managers, state, label, result.value.path, 'edit'); return; }
+    if (!remote) {
+      settleInBackground(Promise.resolve(openNavigatorFile(managers, state, label, result.value.path, 'edit')));
+      return;
+    }
     if (!owner) throw new Error('The remote workspace is not ready yet.');
     const file = materializeRemoteFile(
       owner, result.value.path, new Uint8Array(),
@@ -116,5 +120,5 @@ function openMaterialized(
 ): void {
   if (command === 'edit') { managers.openFile.edit(`edit ${file}`, file, label); return; }
   if (command === 'edit text') { managers.openFile.editAsText(file, label); return; }
-  void managers.openFile.run(`${command} ${file}`, label);
+  settleInBackground(managers.openFile.run(`${command} ${file}`, label));
 }

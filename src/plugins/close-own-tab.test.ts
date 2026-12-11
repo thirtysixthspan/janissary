@@ -10,6 +10,7 @@ import {
 import { TabPluginHost } from './host.js';
 import { ownTabCapabilities } from './own-tab-capabilities.js';
 import { seedRootTab } from '../tab/root-tab-test-fixture.js';
+import { NotificationQueue } from '../notifications/queue.js';
 
 function manifest(
   id: string,
@@ -24,6 +25,7 @@ function manifest(
 function makeManagers(): Managers {
   const managers = {} as Managers;
   managers.tab = new TabManager(managers);
+  managers.notifications = new NotificationQueue();
   seedRootTab(managers.tab);
   const releasers = Object.fromEntries(MANAGER_TAB_RELEASE.map((name) => [name, { closeTab: vi.fn() }]));
   Object.assign(managers, releasers, {
@@ -91,6 +93,22 @@ describe('closeOwnTab', () => {
     await settle();
 
     expect(managers.pty.closeTab).toHaveBeenCalledWith(tab.label);
+  });
+
+  it('reports a failed resource release under the closed tab label', async () => {
+    const managers = makeManagers();
+    const host = hostFor(managers);
+    const tab = await openTab(host, managers);
+    vi.mocked(managers.pty.closeTab).mockImplementationOnce(() => { throw new Error('release failed'); });
+
+    await expect(host.intent(tab.label, 'close', '/tmp/a.fixture')).resolves.toBeNull();
+    await settle();
+
+    expect(managers.tab.byLabel(tab.label)).toBeUndefined();
+    expect(managers.notifications.all).toMatchObject([{
+      event: 'tab', tabLabel: tab.label, message: `Closing tab "${tab.label}" failed.`,
+    }]);
+    expect(host.statusFor('fixture')?.state).toBe('active');
   });
 
   it('does nothing for an unknown instance key', async () => {

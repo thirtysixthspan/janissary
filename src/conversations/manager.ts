@@ -1,5 +1,6 @@
 import { messageBus, type Subscription } from '../bus.js';
 import type { Managers } from '../managers.js';
+import { settleInBackground } from '../background.js';
 import { notify } from '../notifications/index.js';
 import type { ConversationModelPair, ConversationsView } from '../protocol.js';
 import { ConversationResponder } from './responder.js';
@@ -163,7 +164,7 @@ export class ConversationsManager {
     const tab = this.managers.tab.byLabel(target.label);
     if (!tab) return false;
     tab.workspaceDir = target.workspace;
-    void this.managers.plugins.openSibling('shell', { label: target.label, command: 'shell' });
+    settleInBackground(this.managers.plugins.openSibling('shell', { label: target.label, command: 'shell' }));
     return true;
   }
 

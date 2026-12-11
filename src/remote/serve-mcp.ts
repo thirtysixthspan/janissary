@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { McpHttpHandler } from '@modelcontextprotocol/server';
+import { settleInBackground } from '../background.js';
 import { reserveReachablePort, type ReservedPort } from '../browser/e2e-ports.js';
 import { REMOTE_RECONNECT_WINDOW_MS } from '../harness/delegation/run-link.js';
 import { EDIT_TOOL, OPEN_TOOL } from '../mcp/file-tools.js';
@@ -81,7 +82,8 @@ export class FarSideMcp {
       });
       this.server.on('listening', () => { bound = true; resolve(); });
     });
-    void this.ready.catch(() => {});
+    // Launch reports a listener failure when it awaits readiness.
+    settleInBackground(this.ready, () => {});
     this.server.listen(this.port, MCP_HOST);
     this.linkChanged(disconnectedAt);
   }
@@ -145,7 +147,7 @@ export class FarSideMcp {
     this.releaseReservation();
     if (this.server.listening) this.server.close();
     this.stopGrace();
-    void this.handler.close();
+    settleInBackground(this.handler.close());
   }
 
   private releaseReservation(): void {
