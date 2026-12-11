@@ -1,5 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { hasErrorCode } from '../error-text.js';
 
 // The on-disk record a `DetachedPeer` keeps at `.janissary/remote/<session>.json` under its root:
 // the pid that owns it, the Unix socket a relay connects to, and — once the peer is provisioning
@@ -37,7 +38,7 @@ export function readPeerRecord(file: string): PeerRecord | 'missing' | 'invalid'
   try {
     raw = readFileSync(file, 'utf8');
   } catch (error) {
-    return (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'missing' : 'invalid';
+    return hasErrorCode(error, 'ENOENT') ? 'missing' : 'invalid';
   }
   try {
     const parsed: unknown = JSON.parse(raw);

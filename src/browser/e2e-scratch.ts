@@ -1,5 +1,6 @@
 import { mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
+import { hasErrorCode } from '../error-text.js';
 import { makeToken } from '../security.js';
 import { ensureWorkspaceDir, workspacePath } from '../workspace/index.js';
 
@@ -46,7 +47,7 @@ function claim(dir: string, tempDir: string): boolean {
   try {
     mkdirSync(dir);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    if (hasErrorCode(error, 'EEXIST')) return false;
     throw error;
   }
   try {
@@ -54,7 +55,7 @@ function claim(dir: string, tempDir: string): boolean {
     return true;
   } catch (error) {
     rmSync(dir, { recursive: true, force: true });
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    if (hasErrorCode(error, 'EEXIST')) return false;
     throw error;
   }
 }

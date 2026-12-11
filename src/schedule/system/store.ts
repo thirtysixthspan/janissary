@@ -1,6 +1,7 @@
 import { lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../../atomic-write.js';
+import { hasErrorCode } from '../../error-text.js';
 import { ensureSystemScheduleExcluded } from './local-exclude.js';
 import { decodeSystemScheduleSnapshot } from './store-decode.js';
 import type { StoreLoadResult, StoreSaveResult, SystemScheduleSnapshot } from './types.js';
@@ -10,7 +11,7 @@ function pathExists(file: string): boolean {
     lstatSync(file);
     return true;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    if (hasErrorCode(error, 'ENOENT')) return false;
     throw error;
   }
 }
@@ -21,7 +22,7 @@ function validatePath(directory: string, file: string): void {
     try {
       stat = lstatSync(candidate);
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+      if (hasErrorCode(error, 'ENOENT')) continue;
       throw error;
     }
     if (candidate === directory) {

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { hasErrorCode } from '../../error-text.js';
 import { locateUserCommand } from '../../shell/user-path.js';
 
 export const PROVIDER_TIMEOUT_MS = 30_000;
@@ -64,6 +65,3 @@ function isKilledChildProcess(error: Error): boolean {
   return 'killed' in error && error.killed === true;
 }
 
-export function hasErrorCode(error: unknown, code: string): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
-}

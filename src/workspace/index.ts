@@ -5,6 +5,7 @@ import { homedir } from 'node:os';
 import { execSync, execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { atomicWritePrivateFile } from '../atomic-write.js';
+import { hasErrorCode } from '../error-text.js';
 import { isRecord } from '../value-guards.js';
 import { toHttpsUrl } from '../git/repository-url.js';
 import { startGitClone, type GitCloneOptions } from '../git/clone.js';
@@ -60,7 +61,7 @@ function readClaudeConfig(claudeJson: string): Record<string, unknown> {
   try {
     raw = readFileSync(claudeJson, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    if (hasErrorCode(error, 'ENOENT')) return {};
     throw error;
   }
   let parsed: unknown;

@@ -2,6 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { atomicWriteFile } from '../../atomic-write.js';
+import { hasErrorCode } from '../../error-text.js';
 
 const ensuredRoots = new Set<string>();
 
@@ -38,7 +39,7 @@ function readExcludeFile(absoluteExclude: string): string {
     if (excludeStat.isSymbolicLink() || !excludeStat.isFile()) throw new Error(`Unsafe Git exclude file: ${absoluteExclude}`);
     return readFileSync(absoluteExclude, 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if (!hasErrorCode(error, 'ENOENT')) throw error;
     return '';
   }
 }
@@ -51,7 +52,7 @@ export function ensureSystemScheduleExcluded(projectRoot: string): void {
     const stateStat = lstatSync(stateDirectory);
     if (stateStat.isSymbolicLink() || !stateStat.isDirectory()) throw new Error(`Unsafe .janissary path: ${stateDirectory}`);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    if (!hasErrorCode(error, 'ENOENT')) throw error;
   }
   let worktree: string;
   try {

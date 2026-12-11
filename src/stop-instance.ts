@@ -1,3 +1,4 @@
+import { hasErrorCode } from './error-text.js';
 import { readLockPid, isOwnInstanceAlive } from './instance-lock.js';
 import { writeStopRequest } from './stop-request.js';
 
@@ -13,7 +14,7 @@ export function stopInstance(projectDir: string): void {
     try {
       process.kill(pid, 'SIGTERM');
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EPERM') throw error;
+      if (!hasErrorCode(error, 'EPERM')) throw error;
       writeStopRequest(projectDir, pid);
     }
     return;

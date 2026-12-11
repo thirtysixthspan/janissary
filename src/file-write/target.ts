@@ -3,6 +3,7 @@ import path from 'node:path';
 import { canonicalPath } from '../file-read/canonical.js';
 import { checkLexicalPath, checkProtectedPath, checkRealTarget, type FilePolicyFailure } from '../file-read/policy.js';
 import { failureResult, fileOperationReason, runFileOperation, type FileOperationResult } from '../file-navigator/file-operation-result.js';
+import { hasErrorCode } from '../error-text.js';
 
 export type WriteTarget = {
   realRoot: string;
@@ -17,10 +18,6 @@ type ExistingCheck = { exists: false } | { exists: true; realPath: string };
 
 const NOT_A_DIRECTORY_REASON = fileOperationReason({ code: 'ENOTDIR' });
 
-function hasCode(error: unknown, code: string): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === code;
-}
-
 function checkMutablePath(realRoot: string, realPath: string): FilePolicyFailure | undefined {
   return checkRealTarget(realRoot, realPath) ?? checkProtectedPath(path.relative(realRoot, realPath));
 }
@@ -29,7 +26,7 @@ function danglingEntryRefusal(realRoot: string, candidate: string): string | und
   try {
     lstatSync(candidate);
   } catch (error) {
-    return hasCode(error, 'ENOENT') ? undefined : fileOperationReason(error);
+    return hasErrorCode(error, 'ENOENT') ? undefined : fileOperationReason(error);
   }
   const linkTarget = runFileOperation(() => path.resolve(canonicalPath(path.dirname(candidate)), readlinkSync(candidate)));
   if (!linkTarget.ok) return linkTarget.reason;
@@ -41,7 +38,7 @@ function findAncestor(realRoot: string, candidate: string, missingSegments: stri
     return { ok: true, value: { realAncestor: canonicalPath(candidate), missingSegments } };
   } catch (error) {
     const parent = path.dirname(candidate);
-    if (!hasCode(error, 'ENOENT') || parent === candidate) return failureResult(fileOperationReason(error));
+    if (!hasErrorCode(error, 'ENOENT') || parent === candidate) return failureResult(fileOperationReason(error));
     const dangling = danglingEntryRefusal(realRoot, candidate);
     if (dangling !== undefined) return failureResult(dangling);
     return findAncestor(realRoot, parent, [path.basename(candidate), ...missingSegments]);
@@ -70,7 +67,7 @@ function checkExisting(realRoot: string, location: string): FileOperationResult<
   try {
     isSymlink = lstatSync(location).isSymbolicLink();
   } catch (error) {
-    return hasCode(error, 'ENOENT') ? { ok: true, value: { exists: false } } : failureResult(fileOperationReason(error));
+    return hasErrorCode(error, 'ENOENT') ? { ok: true, value: { exists: false } } : failureResult(fileOperationReason(error));
   }
   const followed = isSymlink ? followSymlink(realRoot, location) : { ok: true as const, value: location };
   if (!followed.ok) return followed;
