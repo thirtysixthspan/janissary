@@ -205,7 +205,7 @@ export class ModelCatalogManager {
     messageBus.emit('models', { type: 'changed' });
   }
 
-  private report(message: string): void {
+  report(message: string): void {
     const label = this.managers.tab.tabs.find((tab) => tab.plugin?.id === 'models')?.label ?? 'models';
     notify(this.managers, 'models-refresh', label, message);
   }

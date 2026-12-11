@@ -9,6 +9,7 @@ import {
 import { RUN_RESOURCE_TEMPLATE } from '../harness/delegation/run-status.js';
 import { registerCatalogResources, type CatalogReader } from './catalog-resource.js';
 import { MCP_INSTRUCTIONS } from './instructions.js';
+import { registerRolesResources, type RolesSource } from './roles-resource.js';
 import { TOOLS, type ToolExecutor, type ToolIdentity, type ToolResult } from './tools.js';
 
 function toolResult(text: string, isError: boolean, structuredContent?: Record<string, unknown>): CallToolResult {
@@ -62,6 +63,7 @@ export function createHandler(
   incarnationOf?: IncarnationResolver,
   readRun?: RunResourceReader,
   readCatalog?: CatalogReader,
+  roles?: RolesSource,
 ): McpHttpHandler {
   return createMcpHandler((ctx) => {
     const identity = identityOf(ctx.authInfo, incarnationOf);
@@ -87,6 +89,7 @@ export function createHandler(
     }
     if (readRun !== undefined) registerRunResource(server, readRun, identity);
     if (readCatalog !== undefined) registerCatalogResources(server, readCatalog);
+    if (roles !== undefined) registerRolesResources(server, roles);
     return server;
   });
 }

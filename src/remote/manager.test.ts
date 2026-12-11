@@ -103,6 +103,7 @@ function managerHarness(
       spawnTransport,
       reassignTransports,
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     sessions: { dropSession },
     tab: {
       findIndex: vi.fn(() => -1),
@@ -534,6 +535,7 @@ function browserHarness(tabs: Tab[]) {
       }),
       reassignTransports: vi.fn(),
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     tab: {
       findIndex: vi.fn(() => -1),
       closeTab,
@@ -680,6 +682,7 @@ describe('RemoteManager attach from a record', () => {
         }),
         reassignTransports: vi.fn(),
       },
+      models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
       workspace: { origin: () => origin },
       tab: { findIndex: vi.fn(() => -1), closeTab: vi.fn(), tabs: [], byLabel: vi.fn(), cur: () => ({ label: 'creator' }) },
     } as unknown as Managers;
@@ -761,6 +764,36 @@ describe('RemoteManager attach from a record', () => {
 
     expect(h.onResult).toHaveBeenCalledTimes(1);
     h.remote.dispose();
+  });
+
+  it('sends the current catalog after an accepted attach and after workspace-ready', () => {
+    const fixture = { claude: [{ id: 'fixture-model' }] };
+
+    const h = resumeHarness();
+    h.transport()?.onData(`${encodeHandshake(RECORDED_SESSION)}\n`);
+    h.write.mockClear();
+    h.transport()?.onData(`${encodeFrame({ type: 'attach-result', accepted: true })}\n`);
+    const sentAfterAttach = h.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string; catalog?: unknown });
+    expect(sentAfterAttach).toEqual([{ type: 'models-catalog', catalog: fixture }]);
+
+    const refused = resumeHarness();
+    refused.transport()?.onData(`${encodeHandshake(RECORDED_SESSION)}\n`);
+    refused.write.mockClear();
+    refused.transport()?.onData(`${encodeFrame({ type: 'attach-result', accepted: false })}\n`);
+    const sentAfterRefusal = refused.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string });
+    expect(sentAfterRefusal.map((frame) => frame.type)).not.toContain('models-catalog');
+
+    const provision = managerHarness(false);
+    provision.write.mockClear();
+    provision.transport()?.onData(`${encodeFrame({ type: 'workspace-ready', dir: '/remote/ws' })}\n`);
+    const sentAfterReady = provision.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string; catalog?: unknown });
+    expect(sentAfterReady).toEqual([{ type: 'models-catalog', catalog: fixture }]);
+
+    expect(notify).not.toHaveBeenCalledWith(expect.anything(), 'models-refresh', expect.anything(), expect.anything());
+
+    h.remote.dispose();
+    refused.remote.dispose();
+    provision.remote.dispose();
   });
 
   it('asks for a clone when no record is supplied, exactly as before', () => {
@@ -889,6 +922,7 @@ function rootHarness(origin: string | undefined, options?: { depth?: number }) {
       }),
       reassignTransports: vi.fn(),
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     sessions: { dropSession: vi.fn() },
     workspace: { origin: () => origin },
     tab: { findIndex: vi.fn(() => -1), closeTab: vi.fn(), tabs: [], byLabel: vi.fn(), cur: () => ({ label: 'creator' }) },
@@ -931,6 +965,17 @@ describe('RemoteManager — settling the remote root', () => {
     const h = rootHarness(undefined, { depth: 10 });
     h.transport().onData(`${encodeHandshake()}\n`);
     expect(h.sent()).toContain('"depth":10');
+    h.dispose();
+  });
+
+  it('sends the models snapshot on provision', () => {
+    const h = rootHarness(undefined);
+    h.transport().onData(`${encodeHandshake()}\n`);
+    const sent = h.write.mock.calls.map(([data]: [string]) => JSON.parse(String(data).trim()) as { type: string; catalog?: unknown });
+    expect(sent).toEqual([expect.objectContaining({
+      type: 'provision',
+      catalog: { claude: [{ id: 'fixture-model' }] },
+    })]);
     h.dispose();
   });
 
@@ -1043,6 +1088,7 @@ function mcpHarness(launch?: McpHarnessLaunch, session?: string) {
       }),
       reassignTransports: vi.fn(),
     },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
     sessions: { dropSession: vi.fn() },
     tab: {
       findIndex: vi.fn(() => -1), closeTab: vi.fn(), tabs, byLabel: vi.fn(), cur: () => ({ label: 'creator' }),

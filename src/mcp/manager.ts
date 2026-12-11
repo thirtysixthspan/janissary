@@ -4,6 +4,7 @@ import path from 'node:path';
 import { atomicWritePrivateFile, OWNER_ONLY_FILE_MODE } from '../atomic-write.js';
 import type { Subscription } from '../bus.js';
 import { reservePort, reserveReachablePort } from '../browser/e2e-ports.js';
+import { readRolesListing } from '../commands/roles.js';
 import { getConfig } from '../config.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
@@ -98,6 +99,7 @@ async function listen(port: number, token: string, managers: Managers, scoped: S
     incarnationOf(managers),
     createRunResourceReader(managers),
     readCatalog,
+    { read: async () => readRolesListing(managers) },
   );
   const server = createMcpServer(handler, token, scoped);
   await new Promise<void>((resolve, reject) => {

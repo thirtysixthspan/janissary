@@ -81,6 +81,7 @@ function setup() {
       }),
     },
     terminalRuntime: { install: vi.fn() },
+    models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
   } as unknown as Managers;
   (managers as unknown as { harness: HarnessManager }).harness = new HarnessManager(managers);
   const remote = new RemoteManager(managers);
@@ -235,6 +236,7 @@ describe('remote attachment', () => {
         transports.push(handlers);
         return { id: 'ssh1', write: vi.fn(), kill: vi.fn() };
       }) },
+      models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
       tab: {
         tabs: [tab, joined],
         byLabel: (label: string) => [tab, joined].find((t) => t.label === label),

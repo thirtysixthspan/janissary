@@ -3,6 +3,7 @@ import type { Command } from './types.js';
 import { appendCommandOutput } from '../command/append.js';
 import { EFFORT_LEVELS } from '../harness/effort-levels.js';
 import { HARNESS_NAMES } from '../harness/index.js';
+import type { Managers } from '../managers.js';
 import { readRolesFile } from '../plugins/roles/roles-file.js';
 import type { LaunchCatalog, Role } from '../plugins/roles/shared.js';
 
@@ -28,6 +29,16 @@ export function rolesListing(roles: readonly Role[], catalog: LaunchCatalog): { 
   };
 }
 
+export function readRolesListing(managers: Managers): string {
+  managers.models.reload();
+  const catalog: LaunchCatalog = {
+    models: Object.fromEntries(HARNESS_NAMES.map((name) => [name, managers.models.modelsFor(name)])),
+    efforts: [...EFFORT_LEVELS],
+  };
+  const read = readRolesFile(homedir(), managers.tab.launchDir, { create: false });
+  return JSON.stringify(rolesListing(read.roles, catalog), null, 2);
+}
+
 export const command: Command = {
   name: 'roles',
   match: (input) => /^roles\s+list\b/i.test(input),
@@ -36,12 +47,6 @@ export const command: Command = {
     const append = (output: string) => appendCommandOutput(managers, tab.label, { input, output }, invocation);
     const argument = input.replace(/^roles\s+list\b\s*/i, '').trim();
     if (argument) { append(ROLES_LIST_USAGE); return; }
-    managers.models.reload();
-    const catalog: LaunchCatalog = {
-      models: Object.fromEntries(HARNESS_NAMES.map((name) => [name, managers.models.modelsFor(name)])),
-      efforts: [...EFFORT_LEVELS],
-    };
-    const read = readRolesFile(homedir(), managers.tab.launchDir, { create: false });
-    append(JSON.stringify(rolesListing(read.roles, catalog), null, 2));
+    append(readRolesListing(managers));
   },
 };

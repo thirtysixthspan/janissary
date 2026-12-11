@@ -22,7 +22,7 @@ import {
 import {
   decodeAcpOpen, decodeAcpText, decodeAcpAddressed, decodeAcpError, decodeAcpActivity, decodeAcpClosed,
 } from './decode-acp.js';
-import { decodeProvision } from './decode-provision.js';
+import { decodeModelsCatalog, decodeProvision } from './decode-provision.js';
 import {
   decodeAddressedData, decodeAttach, decodeAttachResult, decodeBrowserExited, decodeBrowserStarted, decodeExit, decodeKill, decodeNameInUse,
   decodeResize, decodeSpawn, decodeTranscript, decodeWorkspaceFailed, decodeWorkspaceReady,
@@ -49,6 +49,7 @@ export function decodeKnownFrame(type: RemoteFrame['type'], record: Record<strin
   case 'child-closed': { return decodeChildClosed(record); }
   case 'shutdown': { return { type }; }
   case 'provision': { return decodeProvision(record); }
+  case 'models-catalog': { return decodeModelsCatalog(record); }
   case 'clone-answer': { return decodeCloneAnswer(record); }
   case 'clone-offer': { return decodeCloneOffer(record); }
   case 'root-refused': { return decodeRootRefused(record); }

@@ -107,13 +107,13 @@ vi.mock('./serve-provision.js', async (importOriginal) => {
     ...actual,
     provisionRemoteWorkspace: (
       context: ProvisionArgs[0], label: ProvisionArgs[1], forwarded: ProvisionArgs[2],
-      identity: ProvisionArgs[3], cloned?: ProvisionArgs[4], depth?: ProvisionArgs[5],
+      identity: ProvisionArgs[3], cloned?: ProvisionArgs[4], depth?: ProvisionArgs[5], catalog?: ProvisionArgs[6],
     ) => {
       const observed = context.provisioned;
       return actual.provisionRemoteWorkspace({
         ...context,
         provisioned: (workspace) => { provisionSpy.workspaces.push(workspace); observed(workspace); },
-      }, label, forwarded, identity, cloned, depth);
+      }, label, forwarded, identity, cloned, depth, catalog);
     },
   };
 });
@@ -145,6 +145,10 @@ let originlessDir: string;
 // An empty stand-in for the home directory `loadProjectTokens` falls back to, so what the remote
 // resolves is the remote project's own file and never the credentials of whoever runs the suite.
 let homeDir: string;
+// Darwin's sockaddr_un holds 104 bytes, and listen fails with EINVAL past that: a TMPDIR deep
+// enough that the peer socket path reaches the limit cannot bind one at all, so the cases that
+// start a real DetachedPeer skip there and run everywhere the path fits.
+const peerSocketPathTooLong = Buffer.byteLength(path.join(tmpdir(), 'jp-XXXXXX', 'peer.sock')) >= 104;
 
 beforeAll(() => {
   tmpDir = realpathSync(mkdtempSync(path.join(tmpdir(), 'remote-serve-test-')));
@@ -304,6 +308,33 @@ describe('RemoteServer', () => {
   // fails, so the provisioning answer says when it is not the forwarded one. Both assertions look
   // for the clause rather than the whole notice, since the isolation half depends on the machine
   // running the test.
+  it('applies a models-catalog frame to the provisioned run host and ignores one before provisioning', async () => {
+    const { server, frames } = makeServer();
+    const provisionCatalog = { claude: [{ id: 'provisioned-model' }] };
+    const updatedCatalog = { claude: [{ id: 'updated-model' }] };
+    server.receive(`${encodeFrame({ type: 'models-catalog', catalog: updatedCatalog })}\n`);
+    server.receive(`${encodeFrame({ type: 'provision', label: 'catalog-apply', catalog: provisionCatalog })}\n`);
+    await waitForWorkspaceReady(frames);
+
+    const owner = provisionSpy.workspaces.at(-1) as ProvisionedWorkspace;
+    expect(owner.delegation.readCatalog()).toEqual(provisionCatalog);
+    const launch = (model: string) => owner.delegation.harness(
+      'harness',
+      { action: 'launch', launch: { harness: 'claude', command: 'fix it', model } },
+      new AbortController().signal,
+      { sourceId: 'r1', incarnation: 'r1' },
+    );
+    const refused = {
+      text: 'Invalid harness request. Unknown model for harness "claude".', isError: true,
+    };
+    expect(await launch('updated-model')).toEqual(refused);
+
+    server.receive(`${encodeFrame({ type: 'models-catalog', catalog: updatedCatalog })}\n`);
+    expect(owner.delegation.readCatalog()).toEqual(updatedCatalog);
+    expect(await launch('provisioned-model')).toEqual(refused);
+    server.shutdown(0);
+  });
+
   it('says nothing about the token when the forwarded one is in use', async () => {
     const { server, frames } = makeServer();
     server.receive(`${encodeFrame({ type: 'provision', label: 'claude-forwarded', tokens: { github: 'github_pat_forwarded' } })}\n`);
@@ -575,7 +606,7 @@ describe('RemoteServer', () => {
     server.shutdown(0);
   });
 
-  it('delegates its link state to a real peer once one exists', async () => {
+  it.skipIf(peerSocketPathTooLong)('delegates its link state to a real peer once one exists', async () => {
     const { server } = makeServer();
     const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
     await peer.start(vi.fn());
@@ -1231,7 +1262,7 @@ describe('RemoteServer — settling the root', () => {
 
   // A home-directory launch roots its session at `<home>/<repo-name>` (`origin` here, after the
   // suite's `origin.git`), and the relay reaches it only by classifying with the frame's origin.
-  describe('relaying into a session rooted at <home>/<repo-name>', () => {
+  describe.skipIf(peerSocketPathTooLong)('relaying into a session rooted at <home>/<repo-name>', () => {
     const relayHome = () => path.join(tmpDir, 'relay-home');
     const homeServer = () => {
       const frames: ServerFrame[] = [];
@@ -1322,7 +1353,7 @@ describe('RemoteServer — settling the root', () => {
   });
 });
 
-describe('detached peer rendezvous', () => {
+describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', () => {
   it('reports its link state across start, attach, detach, and dispose', async () => {
     const linkChanged = vi.fn();
     const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn(), undefined, undefined, linkChanged);
@@ -1345,6 +1376,31 @@ describe('detached peer rendezvous', () => {
       } finally { socket.destroy(); }
     } finally { peer.dispose(); }
     expect(peer.linked()).toBe(false);
+  });
+
+  it('applies a models-catalog relayed after an accepted attach to the parked peer\'s run host', async () => {
+    const { server, frames } = makeServer();
+    const provisionCatalog = { claude: [{ id: 'provisioned-model' }] };
+    server.receive(`${encodeFrame({ type: 'provision', label: 'catalog-relay', catalog: provisionCatalog })}\n`);
+    await waitForWorkspaceReady(frames);
+    const owner = provisionSpy.workspaces.at(-1) as ProvisionedWorkspace;
+    expect(owner.delegation.readCatalog()).toEqual(provisionCatalog);
+
+    const peer = new DetachedPeer(repoDir, randomUUID(), (data) => { server.receive(data); }, vi.fn());
+    await peer.start(vi.fn());
+    peer.detach();
+    const output: string[] = [];
+    const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
+    try {
+      await vi.waitFor(() => expect(output.join('')).toContain('"accepted":true'));
+      const updatedCatalog = { claude: [{ id: 'relayed-model' }] };
+      socket.write(`${encodeFrame({ type: 'models-catalog', catalog: updatedCatalog })}\n`);
+      await vi.waitFor(() => expect(owner.delegation.readCatalog()).toEqual(updatedCatalog));
+    } finally {
+      socket.destroy();
+      peer.dispose();
+      server.shutdown(0);
+    }
   });
 
   it('delivers the pending MCP ids on the accepted attach before replaying frames', async () => {

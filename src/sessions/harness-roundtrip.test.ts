@@ -113,6 +113,7 @@ function harness() {
   });
   managers = Object.fromEntries(MANAGER_TAB_RELEASE.map((key) => [key, { closeTab: vi.fn() }])) as unknown as Managers;
   managers.mcp = { closeTab: vi.fn(), registerScope: vi.fn(), localLaunch: vi.fn() } as unknown as Managers['mcp'];
+  managers.models = { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) } as unknown as Managers['models'];
   managers.database.closeAll = vi.fn();
   managers.schedule.get = vi.fn(() => []);
   managers.tab = new TabManager(managers, process.cwd());

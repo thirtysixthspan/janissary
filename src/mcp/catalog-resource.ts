@@ -11,14 +11,18 @@ export const HARNESS_CATALOG_TEMPLATE = harnessLink('{harness}');
 
 export type CatalogReader = () => ModelCatalog;
 
-export function harnessCatalogUri(harness: string): string {
-  if (harness === '') return harnessLink('%7E');
-  if (harness === '.') return harnessLink('%7E.');
-  if (harness === '..') return harnessLink('%7E..');
-  return harnessLink(encodeURIComponent(harness));
+export function encodeResourceSegment(name: string): string {
+  if (name === '') return '%7E';
+  if (name === '.') return '%7E.';
+  if (name === '..') return '%7E..';
+  return encodeURIComponent(name);
 }
 
-function decodeHarness(segment: string): string | undefined {
+export function harnessCatalogUri(harness: string): string {
+  return harnessLink(encodeResourceSegment(harness));
+}
+
+export function decodeResourceSegment(segment: string): string | undefined {
   if (segment === '%7E') return '';
   if (segment === '%7E.') return '.';
   if (segment === '%7E..') return '..';
@@ -57,7 +61,7 @@ export function registerCatalogResources(server: McpServer, readCatalog: Catalog
     },
     (uri, variables) => {
       const segment = variables.harness;
-      const harness = typeof segment === 'string' ? decodeHarness(segment) : undefined;
+      const harness = typeof segment === 'string' ? decodeResourceSegment(segment) : undefined;
       const catalog = readCatalog();
       if (harness === undefined || !Object.hasOwn(catalog, harness)) throw new ResourceNotFoundError(uri.href);
       return {

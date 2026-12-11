@@ -298,7 +298,10 @@
 // they carry nothing else — progress, questions, and the run's answer stay on the execution host.
 // A version-52 peer would refuse all three as unknown after the handshake had passed, so the
 // exact-version handshake refuses that pairing first.
-export const REMOTE_PROTOCOL_VERSION = 53;
+// Version 54 adds the optional catalog on the `provision` frame and the `models-catalog`
+// client frame carrying the local model catalog as plain JSON. A version-53 peer would drop
+// them after the handshake had passed, so the exact-version handshake refuses that pairing first.
+export const REMOTE_PROTOCOL_VERSION = 54;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.

@@ -1,5 +1,6 @@
 import { PROJECT_TOKENS, type ProjectTokens } from '../../project/tokens.js';
 import type { GitIdentity } from '../../git/identity.js';
+import { decodeModelCatalog, type ModelCatalog } from '../../models/catalog-file.js';
 import { decodeOrigin } from './decode-root.js';
 import { malformed, nonEmptyString, positiveInteger, type DecodeResult } from './decode-shared.js';
 
@@ -35,13 +36,20 @@ function decodeIdentity(value: unknown): GitIdentity | undefined {
   return identity;
 }
 
+function decodeCatalogField(value: unknown): ModelCatalog | undefined {
+  return decodeModelCatalog(value);
+}
+
 export function decodeProvision(record: Record<string, unknown>): DecodeResult {
   const tokens = decodeTokens(record.tokens);
   const identity = decodeIdentity(record.identity);
   const origin = decodeOrigin(record.origin);
   const { depth } = record;
+  const hasCatalog = Object.hasOwn(record, 'catalog');
+  const catalog = hasCatalog ? decodeCatalogField(record.catalog) : undefined;
   if (!nonEmptyString(record.label) || tokens === undefined || identity === undefined || origin === false) return malformed('provision');
   if (depth !== undefined && !positiveInteger(depth)) return malformed('provision');
+  if (hasCatalog && catalog === undefined) return malformed('provision');
   return {
     type: 'provision',
     label: record.label,
@@ -49,5 +57,12 @@ export function decodeProvision(record: Record<string, unknown>): DecodeResult {
     ...(Object.hasOwn(record, 'identity') && { identity }),
     ...(origin !== undefined && { origin }),
     ...(depth !== undefined && { depth }),
+    ...(catalog !== undefined && { catalog }),
   };
+}
+
+export function decodeModelsCatalog(record: Record<string, unknown>): DecodeResult {
+  const catalog = decodeCatalogField(record.catalog);
+  if (catalog === undefined) return malformed('models-catalog');
+  return { type: 'models-catalog', catalog };
 }

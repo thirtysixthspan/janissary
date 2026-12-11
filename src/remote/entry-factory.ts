@@ -1,13 +1,11 @@
 import { messageBus } from '../bus.js';
 import { settleInBackground } from '../background.js';
 import { deferred as createDeferred } from '../deferred.js';
-import { getGitIdentity } from '../git/identity.js';
 import { withoutCredentials } from '../git/repository-url.js';
 import { rootRefusalMessage } from '../launch-name/messages.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import type { PtySession } from '../pty.js';
-import { getProjectTokens } from '../project/tokens.js';
 import type { RemoteAddress } from './address.js';
 import { Attach, settleEntryReady, terminateRemoteProcess, type RemoteEntry } from './attach.js';
 import { RemoteChannel } from './channel/index.js';
@@ -21,8 +19,10 @@ import {
 import type { RemoteLaunchHandlers } from './manager.js';
 import { answerSessionState, handleAttachResult, type RemoteResume } from './resume.js';
 import { createMcpRelay } from './mcp-relay.js';
+import { createCatalogSink } from './catalog-push.js';
 import { createRemoteTranscriptSource } from './transcript-source.js';
 import { restoreReadiness, storeReady } from './memory-tabs.js';
+import { openingFrame } from './opening-frame.js';
 
 export type RemoteEntryFactoryOptions = {
   managers: Managers;
@@ -101,17 +101,11 @@ export function createRemoteEntry({
     {
       onTerminalData: terminal,
       onAttached: () => {
-        if ((entry.attach.active || state.resuming) && channel.sessionId) {
-          channel.send({
-            type: 'attach', session: channel.sessionId, ...(state.resuming && { restore: true }), ...provisionOrigin(managers),
-            ...(resume?.terminate && { terminate: true }),
-          });
-        } else {
-          channel.send({
-            type: 'provision', label, tokens: getProjectTokens(), identity: getGitIdentity(), ...provisionOrigin(managers),
-            ...(depth !== undefined && { depth }),
-          });
-        }
+        const session = (entry.attach.active || state.resuming) ? channel.sessionId : undefined;
+        channel.send(openingFrame({
+          session, restore: state.resuming, terminate: resume?.terminate, label, depth,
+          origin: provisionOrigin(managers), catalog: catalogSink.opened(),
+        }));
       },
       onChildFrame: (frame) => managers.remote.childFrame(entry, frame),
       onFrame: (frame) => {
@@ -120,6 +114,7 @@ export function createRemoteEntry({
           if (frame.accepted && frame.mcpPending !== undefined) mcpRelay.reconcile(frame.mcpPending);
           handleAttachResult(managers, entry, frame, label, resume, state,
             () => reportTruncatedReplay(managers, entry));
+          if (frame.accepted) catalogSink.accepted();
           break;
         }
         case 'workspace-ready': {
@@ -129,6 +124,7 @@ export function createRemoteEntry({
           else onReady?.(frame.dir, frame.notice, frame.cleaned, frame.cloned, frame.home);
           reportRemoteWorkspaceReady(managers, label, address.host, frame.dir, frame.elapsedMs);
           sessionsChanged();
+          catalogSink.accepted();
           break;
         }
         case 'clone-offer': { offer = frame; terminal(clonePromptText(frame)); break; }
@@ -178,7 +174,7 @@ export function createRemoteEntry({
         if (frame.type === 'store-ready') storeReady(managers, entry, frame);
         else if (frame.type === 'sql-artifact-chunk') channel.requests.sqlArtifactChunk(frame);
       },
-      onFinalClose: () => mcpRelay.clear(),
+      onFinalClose: () => { mcpRelay.clear(); catalogSink.close(); },
       onProcesses: sessionsChanged,
       onSessionExit: (id, owner, harness) => {
         const session = entry.channel.sessionId;
@@ -190,6 +186,7 @@ export function createRemoteEntry({
       },
     }, resume?.mcpPtyId,
   );
+  const catalogSink = createCatalogSink(managers, address.host, channel);
   deferred.channel = channel;
   if (resume) channel.sessionId = resume.session;
 
