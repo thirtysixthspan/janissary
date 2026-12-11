@@ -18,7 +18,7 @@ vi.mock('node:child_process', () => ({
 }));
 
 const { pullRoot, pullSummary } = await import('./pull.js');
-const { GIT_COMMAND_TIMEOUT_MS } = await import('./run.js');
+const { GIT_COMMAND_TIMEOUT_MS } = await import('./timeouts.js');
 
 beforeEach(() => {
   calls = [];

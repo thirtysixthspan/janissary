@@ -247,7 +247,10 @@ open file navigator or the app's own working directory — each navigator's colo
 status` run at its own root. The coloring refreshes together with the tree itself (on open and on
 every automatic or interactive refresh), never on a timer of its own, and is computed without
 blocking the interface. A tree rooted in a directory that is not part of a git repository, or where
-git status cannot be determined, shows no coloring and no error.
+git status cannot be determined, shows no coloring and no error. The branch and status reads behind
+the header branch text and the coloring have a 60-second deadline; a read that exceeds it counts as
+undeterminable for that refresh, so the tree renders without branch text or coloring rather than
+waiting on it indefinitely.
 
 ### Row detail modes
 
