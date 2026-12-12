@@ -16,6 +16,13 @@
   5. Empty or malformed link URL — research/lint-rules.md:1237
   Closes a hole in the one shipped rule: broken-relative-link deliberately skips destinations that are empty after stripping and those starting with # (agent-lint/src/rules/broken-relative-link.ts:146, :27), so [x](), [x](#) and [x](TODO) currently pass clean while looking finished in review. Near-zero new code: linkDestinations(maskCode(text)) already yields '' and '#' destinations; flag the empty/placeholder set, exempting the [//]: # comment idiom already documented in agent-lint/README.md. Zero hits in the current tree.
 
+
+* add 5 agent-lint rules:
+Duplicate instruction within a file (research/lint-rules.md:450) — exact repeats after case/marker/emphasis normalization. The fuzzy Jaccard variants also work without deps but need threshold tuning; exact-only is the safe v1.
+Filler phrases and padded prose (research/lint-rules.md:71) — fixed phrase-list regex ("it's important to note…", throat-clearing, recap closers). Directly deletable tokens; cost is maintaining the list.
+Redundant generic or default-restating instruction (research/lint-rules.md:527) — "write clean code", "follow best practices", "read this carefully": phrase dictionary, with project-specific qualified variants excluded.
+Low information density (research/lint-rules.md:92) — unique-word/stop-word ratios per section. Pure arithmetic, but it flags sections, not lines, so it's less actionable than the three above.
+
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
 * show tabs spawned by a harness in a new nested drop down menu
