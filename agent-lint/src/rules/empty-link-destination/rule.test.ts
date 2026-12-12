@@ -1,19 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
-import { emptyLinkDestination } from './empty-link-destination.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
+import { emptyLinkDestination } from './rule.js';
 
-const fixtureDir = path.resolve(
-  import.meta.dirname,
-  '..',
-  '..',
-  'test-fixtures',
-  'empty-link-destination',
-);
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation = 'A Markdown link must have a real destination.';
 
 interface Violation {

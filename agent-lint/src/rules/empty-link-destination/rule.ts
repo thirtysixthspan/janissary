@@ -1,6 +1,6 @@
-import { linkDestinations } from '../markdown/link-destinations.js';
-import { maskCode } from '../markdown/mask-code.js';
-import type { Rule } from '../rule.js';
+import { linkDestinations } from '../../markdown/link-destinations.js';
+import { maskCode } from '../../markdown/mask-code.js';
+import type { Rule } from '../../rule.js';
 
 const PLACEHOLDERS = new Set(['TODO', 'TBD', 'FIXME', 'XXX', 'PLACEHOLDER', '.']);
 

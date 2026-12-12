@@ -6,9 +6,9 @@ import {
   isHeadingLine,
   isTableRow,
   keyWords,
-} from '../markdown/line-normalization.js';
-import { maskCode } from '../markdown/mask-code.js';
-import type { Rule } from '../rule.js';
+} from '../../markdown/line-normalization.js';
+import { maskCode } from '../../markdown/mask-code.js';
+import type { Rule } from '../../rule.js';
 
 function isComparedLine(rawLine: string, maskedLine: string): boolean {
   if (isBlankLine(maskedLine)) {

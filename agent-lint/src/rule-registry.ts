@@ -1,13 +1,13 @@
-import { brokenRelativeLink } from './rules/broken-relative-link.js';
+import { brokenRelativeLink } from './rules/broken-relative-link/rule.js';
 import { duplicateBlockAcrossFiles } from './rules/duplicate-block-across-files/rule.js';
-import { duplicateInstruction } from './rules/duplicate-instruction.js';
-import { emptyLinkDestination } from './rules/empty-link-destination.js';
-import { fillerPhrase } from './rules/filler-phrase.js';
-import { genericInstruction } from './rules/generic-instruction.js';
+import { duplicateInstruction } from './rules/duplicate-instruction/rule.js';
+import { emptyLinkDestination } from './rules/empty-link-destination/rule.js';
+import { fillerPhrase } from './rules/filler-phrase/rule.js';
+import { genericInstruction } from './rules/generic-instruction/rule.js';
 import { hardcodedSecret } from './rules/hardcoded-secret/rule.js';
 import { invisibleUnicode } from './rules/invisible-unicode.js';
-import { placeholderMarker } from './rules/placeholder-marker.js';
-import { unclosedCodeFence } from './rules/unclosed-code-fence.js';
+import { placeholderMarker } from './rules/placeholder-marker/rule.js';
+import { unclosedCodeFence } from './rules/unclosed-code-fence/rule.js';
 import type { Rule, Severity } from './rule.js';
 
 export const ruleRegistry: Record<string, Rule> = {

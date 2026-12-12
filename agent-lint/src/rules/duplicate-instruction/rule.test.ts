@@ -1,19 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
-import { duplicateInstruction } from './duplicate-instruction.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
+import { duplicateInstruction } from './rule.js';
 
-const fixtureDir = path.resolve(
-  import.meta.dirname,
-  '..',
-  '..',
-  'test-fixtures',
-  'duplicate-instruction',
-);
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation = 'An instruction should appear only once in a file.';
 const base = 'Run the tests first always before pushing.';
 

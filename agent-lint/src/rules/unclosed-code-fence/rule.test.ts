@@ -1,19 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
-import { unclosedCodeFence } from './unclosed-code-fence.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
+import { unclosedCodeFence } from './rule.js';
 
-const fixtureDir = path.resolve(
-  import.meta.dirname,
-  '..',
-  '..',
-  'test-fixtures',
-  'unclosed-code-fence',
-);
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation = 'Every fenced code block must be closed.';
 const message = 'Code fence is never closed; the rest of the file is treated as code';
 

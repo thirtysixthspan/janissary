@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
-import { brokenRelativeLink } from './broken-relative-link.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
+import { brokenRelativeLink } from './rule.js';
 
-const fixtureDir = path.resolve(import.meta.dirname, '..', '..', 'test-fixtures', 'broken-relative-link');
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation = 'A relative Markdown link must point at a file or directory that exists.';
 
 interface Violation {

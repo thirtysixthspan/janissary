@@ -1,7 +1,7 @@
-import { maskCode } from '../markdown/mask-code.js';
-import { phraseMatches } from '../markdown/phrase-matches.js';
-import { positionAt } from '../markdown/position.js';
-import type { Rule } from '../rule.js';
+import { maskCode } from '../../markdown/mask-code.js';
+import { phraseMatches } from '../../markdown/phrase-matches.js';
+import { positionAt } from '../../markdown/position.js';
+import type { Rule } from '../../rule.js';
 
 const FILLER_PHRASES: readonly string[] = [
   "it's worth noting",

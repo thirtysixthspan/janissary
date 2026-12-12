@@ -8,14 +8,7 @@ import { runCli } from '../../run-cli.js';
 import type { CliIo } from '../../run-cli.js';
 import { duplicateBlockAcrossFiles } from './rule.js';
 
-const fixtureDir = path.resolve(
-  import.meta.dirname,
-  '..',
-  '..',
-  '..',
-  'test-fixtures',
-  'duplicate-block-across-files',
-);
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation = 'Guidance duplicated across files should be extracted into shared guidance.';
 const extractionInstruction =
   'Extract the common guidance to a shared guidance file, replace each occurrence with a reference a standalone task execution will follow (the existing "execute X in full" pattern), and preserve sentences unique to each variant rather than blind-replacing.';

@@ -1,7 +1,7 @@
-import { maskCode } from '../markdown/mask-code.js';
-import { isWhitespaceGap, phraseMatches, wordSegments, type WordSegment } from '../markdown/phrase-matches.js';
-import { positionAt } from '../markdown/position.js';
-import type { Rule } from '../rule.js';
+import { maskCode } from '../../markdown/mask-code.js';
+import { isWhitespaceGap, phraseMatches, wordSegments, type WordSegment } from '../../markdown/phrase-matches.js';
+import { positionAt } from '../../markdown/position.js';
+import type { Rule } from '../../rule.js';
 
 interface GenericEntry {
   phrase: string;

@@ -1,6 +1,6 @@
-import { unclosedFenceOffset } from '../markdown/mask-code.js';
-import { positionAt } from '../markdown/position.js';
-import type { Rule } from '../rule.js';
+import { unclosedFenceOffset } from '../../markdown/mask-code.js';
+import { positionAt } from '../../markdown/position.js';
+import type { Rule } from '../../rule.js';
 
 export const unclosedCodeFence: Rule = {
   id: 'unclosed-code-fence',

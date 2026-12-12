@@ -1,8 +1,8 @@
 import path from 'node:path';
-import { checkExactPath } from '../fs/exact-path.js';
-import { linkDestinations } from '../markdown/link-destinations.js';
-import { maskCode } from '../markdown/mask-code.js';
-import type { LintFile, Report, Rule } from '../rule.js';
+import { checkExactPath } from '../../fs/exact-path.js';
+import { linkDestinations } from '../../markdown/link-destinations.js';
+import { maskCode } from '../../markdown/mask-code.js';
+import type { LintFile, Report, Rule } from '../../rule.js';
 
 const SCHEME = /^[A-Za-z][A-Za-z0-9+.-]{1,31}:/;
 

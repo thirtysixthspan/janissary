@@ -1,6 +1,6 @@
-import { maskCode } from '../markdown/mask-code.js';
-import { positionAt } from '../markdown/position.js';
-import type { Rule } from '../rule.js';
+import { maskCode } from '../../markdown/mask-code.js';
+import { positionAt } from '../../markdown/position.js';
+import type { Rule } from '../../rule.js';
 
 const UPPERCASE_WORDS = ['PLACEHOLDER', 'FIXME', 'TODO', 'TBD', 'XXX'];
 const COLON_WORDS = ['FIXME', 'TODO', 'TBD', 'XXX'];

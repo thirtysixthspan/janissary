@@ -1,13 +1,13 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
-import { fillerPhrase } from './filler-phrase.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
+import { fillerPhrase } from './rule.js';
 
-const fixtureDir = path.resolve(import.meta.dirname, '..', '..', 'test-fixtures', 'filler-phrase');
+const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation =
   'Instruction files should not contain filler phrases that add tokens without information.';
 
