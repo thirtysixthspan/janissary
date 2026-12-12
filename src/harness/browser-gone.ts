@@ -3,13 +3,12 @@ import { notify } from '../notifications/index.js';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 
-// The tab's browser is gone, delivered twice. The notifications tab carries it as before, and the
-// tab itself now carries it too, above its terminal, the way a failed workspace clone does. A
-// notification is worth nothing to a user who keeps that feed closed, and the agent that was driving
-// the browser is working in this tab.
+// The tab's browser is gone. The notifications tab carries the report; the tab itself carries
+// nothing, apart from losing the running mark that lit its metadata-row browser flag green, so
+// the flag falls back to plain on the same update.
 //
-// Everything the browser said is kept beside those two reports, in a file the notification line
-// links, because the reports themselves are bounded to a readable tail and a crash trace is
+// Everything the browser said is kept beside that report, in a file the notification line
+// links, because the report itself is bounded to a readable tail and a crash trace is
 // longer than that bound. Written whether or not the feed is open — unlike an auto-approve
 // capture, which is written per approval and would otherwise pile up unread. A death is rare and
 // its evidence is the point, the same reasoning that keeps the dead browser's scratch directory.
@@ -21,7 +20,6 @@ export function reportBrowserGone(managers: Managers, label: string, message: st
   notify(managers, 'e2e-browser-gone', label, message, { openFile: logFile });
   const tab = managers.tab.harnessTab(label);
   if (tab) {
-    tab.harness.browserError = message;
     delete tab.harness.browserRunning;
   }
   messageBus.emit('state', { type: 'dirty' });

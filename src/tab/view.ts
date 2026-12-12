@@ -235,7 +235,7 @@ function autoResumeFlag(tab: Tab): string[] {
 // The metadata row's browser flag. `browserInUse` while a browser is running behind the tab's
 // endpoint, whichever start brought it up — a fresh one after a death included. Otherwise it reports
 // the tab's launch: `tab.browser` is set from `-b` at spawn and left set afterwards, so a `-b` tab
-// shows `browser` before any browser exists and again once a browser is reported gone — the band, not the flag, carries the death. See the Metadata row in
+// shows `browser` before any browser exists and again once a browser is reported gone — the notification, not the flag, carries the death. See the Metadata row in
 // `product/specs/tabs.md`.
 function browserFlag(tab: Tab): string[] {
   if (!tab.browser) return [];

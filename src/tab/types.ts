@@ -83,11 +83,6 @@ export type HarnessView = {
   sshOptions?: string[];
   // Set only when a `-w` launch's workspace clone fails; the tab closes shortly after.
   provisionError?: string;
-  // Set only when a `-b` tab's browser is gone, carrying whatever the browser said on its way out.
-  // It rides the view rather than the tab's log because a harness tab's body is its PTY and nothing
-  // renders that log — and a line written into the terminal would be painted over by the harness's
-  // next repaint. The tab stays open: the harness is unaffected, only its browser is gone.
-  browserError?: string;
   // Set while a browser is running behind a `-b` tab's endpoint: raised when one comes up and
   // listens, cleared when one is reported gone. It is what tells a browser in use apart from an
   // endpoint nothing has connected to yet, which the metadata row's browser flag reads.
@@ -104,8 +99,9 @@ export type HarnessView = {
   // `Auto-resuming` in between.
   autoResumeState?: 'scheduled' | 'resumed';
   // Set when the remote session behind this tab has ended, carrying the line that says so. It rides
-  // the view for `browserError`'s reason — a harness tab's body is its PTY, so a line written into
-  // the transcript would never be seen and one written into the terminal would be painted over.
+  // the view rather than the tab's log or terminal — a harness tab's body is its PTY, so a line
+  // written into the transcript would never be seen and one written into the terminal would be
+  // painted over by the harness's next repaint.
   // Two readers: `HarnessTab` in `web/src/harness/HarnessTab.tsx` shows it in place of the ordinary
   // `exited` status, and `wireControllerEvents` in `src/controller/events.ts` keeps the tab open
   // when its PTY exits rather than closing it, so the transcript survives to explain what happened.
