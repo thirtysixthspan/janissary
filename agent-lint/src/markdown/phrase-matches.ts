@@ -5,7 +5,7 @@ export interface PhraseMatch {
   text: string;
 }
 
-interface WordSegment {
+export interface WordSegment {
   normalized: string;
   index: number;
   end: number;
@@ -20,7 +20,7 @@ function normalizeWord(word: string): string {
   return word.replaceAll("'", '’').toLowerCase();
 }
 
-function wordSegments(text: string): WordSegment[] {
+export function wordSegments(text: string): WordSegment[] {
   const segments: WordSegment[] = [];
   for (const part of wordSegmenter.segment(text)) {
     if (part.isWordLike) {
@@ -60,7 +60,7 @@ function phrasePattern(phrase: string): PhrasePattern | null {
   return { words: segments.map((segment) => segment.normalized), gaps };
 }
 
-function isWhitespaceGap(gap: string, requireWhitespace: boolean): boolean {
+export function isWhitespaceGap(gap: string, requireWhitespace: boolean): boolean {
   let lineBreaks = 0;
   let sawWhitespace = false;
   let index = 0;

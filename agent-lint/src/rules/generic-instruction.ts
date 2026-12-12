@@ -1,5 +1,5 @@
 import { maskCode } from '../markdown/mask-code.js';
-import { phraseMatches } from '../markdown/phrase-matches.js';
+import { isWhitespaceGap, phraseMatches, wordSegments, type WordSegment } from '../markdown/phrase-matches.js';
 import { positionAt } from '../markdown/position.js';
 import type { Rule } from '../rule.js';
 
@@ -8,10 +8,17 @@ interface GenericEntry {
   qualifiers: readonly string[];
   allowInterveningWord: boolean;
   allowPunctuationQualifier: boolean;
+  wordCount: number;
 }
 
 function alwaysEntry(phrase: string): GenericEntry {
-  return { phrase, qualifiers: [], allowInterveningWord: false, allowPunctuationQualifier: false };
+  return {
+    phrase,
+    qualifiers: [],
+    allowInterveningWord: false,
+    allowPunctuationQualifier: false,
+    wordCount: wordSegments(phrase).length,
+  };
 }
 
 function qualifiedEntry(
@@ -20,7 +27,13 @@ function qualifiedEntry(
   allowInterveningWord = false,
   allowPunctuationQualifier = false,
 ): GenericEntry {
-  return { phrase, qualifiers, allowInterveningWord, allowPunctuationQualifier };
+  return {
+    phrase,
+    qualifiers,
+    allowInterveningWord,
+    allowPunctuationQualifier,
+    wordCount: wordSegments(phrase).length,
+  };
 }
 
 const GENERIC_ENTRIES: readonly GenericEntry[] = [
@@ -52,18 +65,6 @@ const GENERIC_ENTRIES: readonly GenericEntry[] = [
 
 const GENERIC_PHRASES: readonly string[] = GENERIC_ENTRIES.map((entry) => entry.phrase);
 
-const wordSegmenter = new Intl.Segmenter(undefined, { granularity: 'word' });
-
-interface WordSegmentInfo {
-  normalized: string;
-  index: number;
-  end: number;
-}
-
-function normalizeWord(word: string): string {
-  return word.replaceAll("'", '’').toLowerCase();
-}
-
 function canonicalPhrase(text: string): string {
   let result = '';
   let inWhitespace = false;
@@ -84,40 +85,6 @@ function canonicalPhrase(text: string): string {
 const ENTRY_BY_CANONICAL_PHRASE = new Map<string, GenericEntry>(
   GENERIC_ENTRIES.map((entry) => [canonicalPhrase(entry.phrase), entry]),
 );
-
-function wordSegments(text: string): WordSegmentInfo[] {
-  const segments: WordSegmentInfo[] = [];
-  for (const part of wordSegmenter.segment(text)) {
-    if (part.isWordLike) {
-      segments.push({
-        normalized: normalizeWord(part.segment),
-        index: part.index,
-        end: part.index + part.segment.length,
-      });
-    }
-  }
-  return segments;
-}
-
-function isValidGap(gap: string): boolean {
-  let lineBreaks = 0;
-  let index = 0;
-  while (index < gap.length) {
-    const character = gap[index];
-    if (character === ' ' || character === '\t') {
-      index += 1;
-    } else if (character === '\r') {
-      lineBreaks += 1;
-      index += gap[index + 1] === '\n' ? 2 : 1;
-    } else if (character === '\n') {
-      lineBreaks += 1;
-      index += 1;
-    } else {
-      return false;
-    }
-  }
-  return lineBreaks <= 1;
-}
 
 function followsPunctuationQualifier(masked: string, start: number): boolean {
   let lineBreaks = 0;
@@ -143,17 +110,20 @@ function followsPunctuationQualifier(masked: string, start: number): boolean {
   return character === ':' || character === '(' || character === '[';
 }
 
-function isSparedByQualifier(entry: GenericEntry, masked: string, matchText: string, matchOffset: number): boolean {
+function isSparedByQualifier(
+  entry: GenericEntry,
+  masked: string,
+  words: readonly WordSegment[],
+  matchOffset: number,
+): boolean {
   if (entry.qualifiers.length === 0 && !entry.allowPunctuationQualifier) {
     return false;
   }
-  const words = wordSegments(masked);
-  const matchedWordCount = wordSegments(matchText).length;
   const firstIndex = words.findIndex((segment) => segment.index === matchOffset);
-  if (firstIndex < 0 || matchedWordCount === 0) {
+  if (firstIndex < 0 || entry.wordCount === 0) {
     return false;
   }
-  const lastIndex = firstIndex + matchedWordCount - 1;
+  const lastIndex = firstIndex + entry.wordCount - 1;
   const last = words[lastIndex];
   if (last === undefined) {
     return false;
@@ -162,7 +132,7 @@ function isSparedByQualifier(entry: GenericEntry, masked: string, matchText: str
     return true;
   }
   const next = words[lastIndex + 1];
-  if (next === undefined || !isValidGap(masked.slice(last.end, next.index))) {
+  if (next === undefined || !isWhitespaceGap(masked.slice(last.end, next.index), false)) {
     return false;
   }
   if (entry.qualifiers.includes(next.normalized)) {
@@ -172,7 +142,7 @@ function isSparedByQualifier(entry: GenericEntry, masked: string, matchText: str
     return false;
   }
   const following = words[lastIndex + 2];
-  if (following === undefined || !isValidGap(masked.slice(next.end, following.index))) {
+  if (following === undefined || !isWhitespaceGap(masked.slice(next.end, following.index), false)) {
     return false;
   }
   return entry.qualifiers.includes(following.normalized);
@@ -183,9 +153,10 @@ export const genericInstruction: Rule = {
   explanation: 'Instruction files should not restate generic advice the agent already follows.',
   check: (file, report) => {
     const masked = maskCode(file.text);
+    const words = wordSegments(masked);
     for (const match of phraseMatches(masked, GENERIC_PHRASES)) {
       const entry = ENTRY_BY_CANONICAL_PHRASE.get(canonicalPhrase(match.text));
-      if (entry !== undefined && isSparedByQualifier(entry, masked, match.text, match.offset)) {
+      if (entry !== undefined && isSparedByQualifier(entry, masked, words, match.offset)) {
         continue;
       }
       const { line, column } = positionAt(masked, match.offset);
