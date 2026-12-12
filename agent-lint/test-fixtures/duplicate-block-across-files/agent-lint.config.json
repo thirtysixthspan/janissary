@@ -1,0 +1,4 @@
+{
+  "files": ["main.md", "other.md"],
+  "rules": { "duplicate-block-across-files": "warn" }
+}

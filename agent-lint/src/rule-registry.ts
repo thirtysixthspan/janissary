@@ -1,4 +1,5 @@
 import { brokenRelativeLink } from './rules/broken-relative-link.js';
+import { duplicateBlockAcrossFiles } from './rules/duplicate-block-across-files.js';
 import { duplicateInstruction } from './rules/duplicate-instruction.js';
 import { emptyLinkDestination } from './rules/empty-link-destination.js';
 import { fillerPhrase } from './rules/filler-phrase.js';
@@ -17,6 +18,7 @@ export const ruleRegistry: Record<string, Rule> = {
   'invisible-unicode': invisibleUnicode,
   'hardcoded-secret': hardcodedSecret,
   'duplicate-instruction': duplicateInstruction,
+  'duplicate-block-across-files': duplicateBlockAcrossFiles,
   'filler-phrase': fillerPhrase,
   'generic-instruction': genericInstruction,
 };
@@ -33,6 +35,7 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'invisible-unicode': 'error',
   'hardcoded-secret': 'error',
   'duplicate-instruction': 'warn',
+  'duplicate-block-across-files': 'warn',
   'filler-phrase': 'warn',
   'generic-instruction': 'warn',
 };

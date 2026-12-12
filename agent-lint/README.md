@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,11 +11,11 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to `"warn"`, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
+Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` to `"warn"`, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
 
 ## Use it stand-alone
 
-The package is self-contained and uses only Node.js built-ins at runtime. Inside `agent-lint/`:
+The package is self-contained and uses Node.js built-ins plus talisman, its one runtime dependency, at runtime. Inside `agent-lint/`:
 
 ```bash
 npm ci
@@ -23,7 +23,7 @@ npm run build
 node dist/cli.js --config ../agent-lint.config.json
 ```
 
-The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes only `duplicate-instruction`, `filler-phrase`, and `generic-instruction` warn lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
+The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes only `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
 
 With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
 
@@ -51,7 +51,7 @@ Three kinds of argument are accepted: `--config <path>`, `--file <pattern>`, and
 
 - **No `--file`.** The linter reads `agent-lint.config.json` in the current working directory, or the file `--config` names, resolved against the current working directory. It lints the config's `files` patterns minus its `ignores`, at the config's rule severities.
 - **`--file` with `--config`.** The config supplies the rules, and the `--file` patterns replace the config's `files` list for this run. Patterns resolve against the config file's directory, and config `ignores` do not remove files named with `--file`. The config file itself is still read and validated as usual.
-- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
+- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
 
 **`--rule` selection.** Naming one or more `--rule` values limits the run to those rules among the ones the run already enables — by its config when one is in play (named or found in the current directory), otherwise by the built-in defaults — in the order that config or default list enables them, with a repeated name counting once. An id this release does not know is a config error naming it. A named rule a config omits or sets to `off` does not run; naming it changes nothing there. `--rule` alone names no files: the file source still comes from `--file` patterns, or from a config — the default `agent-lint.config.json` in the current working directory when neither `--file` nor `--config` appears.
 
@@ -75,6 +75,7 @@ A config file is JSON with these keys:
     "invisible-unicode": "error",
     "hardcoded-secret": "error",
     "duplicate-instruction": "warn",
+    "duplicate-block-across-files": "warn",
     "filler-phrase": "warn",
     "generic-instruction": "warn"
   }
@@ -91,12 +92,12 @@ Unknown top-level keys in the config file are ignored.
 
 ### Standard output
 
-Each violation is written as it is found, before the next file is read, as one NDJSON JSON object per line. The fields, in order, are exactly `ruleId`, `explanation`, `file`, `line`, `column`, `severity`, and `message`.
+Each per-file violation is written as it is found, before the next file is read, as one NDJSON JSON object per line. Cross-file findings from `duplicate-block-across-files` print after that per-file loop, once every selected file has been read. The fields, in order, are exactly `ruleId`, `explanation`, `file`, `line`, `column`, `severity`, and `message`.
 
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, or to the current working directory in a no-config `--file` run, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first character of a filler phrase, or the first character of a generic instruction.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, or the first character of a generic instruction.
 - `severity` is the severity the rule runs at in this run, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -124,7 +125,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has nine rules.
+This release has ten rules.
 
 ### `broken-relative-link`
 
@@ -252,6 +253,22 @@ It does not report:
 - A repeated line inside a fenced code block, or a line consisting only of a code span: the masked text is used to skip such lines, while comparison keys come from the raw text.
 - The same line in a different file. Lines are compared only within one file.
 - A line that repeats an instruction only inexactly, with different wording or a wrapped line break in different places, because matching is exact-only and single-line.
+
+### `duplicate-block-across-files`
+
+Explanation: Guidance duplicated across files should be extracted into shared guidance.
+
+It reports:
+
+- A guidance block of at least 30 words that appears in two or more of the files selected for a run, once per merged cluster, at the representative occurrence's first non-blank character, after all per-file findings. The message names the number of distinct files and occurrences in the cluster (`Near-duplicate guidance block in <F> files (<O> occurrences)`), the representative's `file:line` and its text with whitespace collapsed to single spaces, and every merged occurrence as `file:line` grouped by variant with each variant's similarity to the representative to two decimal places, ending with an instruction to extract the common guidance to a shared guidance file, replace each occurrence with a reference a standalone task execution will follow (the existing "execute X in full" pattern), and preserve sentences unique to each variant rather than blind-replacing.
+- Exact copies merge at similarity 1.00. Near copies merge at a similarity of at least 0.55 to the representative variant, subject to sharing at least 10 word 3-grams. Variants scoring from 0.35 up to but not including 0.55 with at least 10 shared 3-grams are listed in a `Possibly related:` sentence instead of being merged, and do not count toward the file or occurrence totals.
+- Clusters print in representative-occurrence order (the order files were linted in, then line), deterministically on every run with identical input.
+
+It does not report:
+
+- A block of fewer than 30 words, a block repeated only within one file, or a cluster confined to one file, so a run selecting a single file reports nothing for this rule.
+- A heavily paraphrased copy scoring below 0.35 to the representative variant, or sharing fewer than 10 word 3-grams with it, because detection is lexical rather than semantic.
+- Headings, table rows, and fenced-code content, which never form blocks, and any file the run's configuration ignores.
 
 ### `filler-phrase`
 
