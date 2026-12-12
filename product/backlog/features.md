@@ -4,6 +4,8 @@
 
 ## development
 
+* create a product/backlog/research.md backlog and an ai/tasks/research-a-product-question.md task that conducts and online research, conducts relevant repository research, and puts together a research document that includes the following sections: question - restate the question asked, high level answer - at most 1-3 paragraph high level executive summary of the document, proposals - multiple alternative implementation proposals on how the product could be improved using what has been learned each with value prop / implementation complexity / pros / cons / risks, references with hyper and code links. 
+
 * need a way to prevent tabs using delegation from throwing the unread flag and triggering a notification if they are just waiting on agent responses and not completely done. 
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
