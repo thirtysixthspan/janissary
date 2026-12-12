@@ -183,6 +183,13 @@ describe('segmentBlocks', () => {
     expect(segmentBlocks(` ${phrase(30)}\n`)).toHaveLength(1);
   });
 
+  it('returns a 29-word block when the minimum-words floor is lowered to 29', () => {
+    expect(segmentBlocks(`${phrase(29)}\n`)).toEqual([]);
+    const blocks = segmentBlocks(`${phrase(29)}\n`, 29);
+    expect(blocks).toHaveLength(1);
+    expect(blocks[0]?.words).toEqual(tokens(29));
+  });
+
   it('returns no blocks for empty text or text of only headings or fences', () => {
     expect(segmentBlocks('')).toEqual([]);
     expect(segmentBlocks('\n\n')).toEqual([]);

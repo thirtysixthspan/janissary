@@ -30,14 +30,14 @@ function collapsedText(pieces: string[]): string {
   return pieces.join(' ').replaceAll(/\s+/g, ' ').trim();
 }
 
-export function segmentBlocks(text: string): SegmentedBlock[] {
+export function segmentBlocks(text: string, minimumWords: number = MINIMUM_WORDS): SegmentedBlock[] {
   const rawLines = text.split('\n');
   const maskedLines = maskCode(text).split('\n');
   const blocks: SegmentedBlock[] = [];
   let open: OpenBlock | null = null;
 
   const closeBlock = (): void => {
-    if (open !== null && open.words.length >= MINIMUM_WORDS) {
+    if (open !== null && open.words.length >= minimumWords) {
       blocks.push({
         firstLine: open.firstLine,
         firstNonBlankColumn: open.firstNonBlankColumn,

@@ -475,4 +475,67 @@ describe('clusterBlocks', () => {
       ),
     ).toHaveLength(1);
   });
+
+  it('honours minimumWords below and above the default 30', () => {
+    const words29 = seg('w', 29);
+    const input29 = occs(words29, [
+      ['a.md', 0],
+      ['b.md', 1],
+    ]);
+    expect(clusterBlocks(input29, { minimumFiles: 2 })).toEqual([]);
+    expect(clusterBlocks(input29, { minimumFiles: 2, minimumWords: 29 })).toHaveLength(1);
+    const words32 = seg('w', 32);
+    const input32 = occs(words32, [
+      ['a.md', 0],
+      ['b.md', 1],
+    ]);
+    expect(clusterBlocks(input32, { minimumFiles: 2, minimumWords: 33 })).toEqual([]);
+  });
+
+  it('merges the cyclic pair scoring 1.0 when minimumSharedTrigrams is lowered to its 9 shared trigrams', () => {
+    const pattern = seg('p', 9);
+    const cyclic = (offset: number): string[] =>
+      Array.from({ length: 32 }, (_, index) => pattern[(index + offset) % 9] ?? '');
+    const firstOccs = occs(cyclic(0), [
+      ['a1.md', 0],
+      ['a2.md', 1],
+    ]);
+    const secondOccs = occs(cyclic(1), [['b1.md', 2]]);
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, minimumSharedTrigrams: 9 });
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0]?.variants.map((variant) => variant.occurrences)).toEqual([firstOccs, secondOccs]);
+    expect(clusters[0]?.variants[1]?.similarity).toBeCloseTo(1);
+  });
+
+  it('merges a pair scoring exactly 0.35 when mergeThreshold is lowered to 0.35', () => {
+    const shared = seg('sh', 16);
+    const firstOccs = occs(concat(shared, seg('fa', 26)), [
+      ['a1.md', 0],
+      ['a2.md', 1],
+    ]);
+    const secondOccs = occs(concat(shared, seg('fb', 26)), [
+      ['b1.md', 2],
+      ['b2.md', 3],
+    ]);
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, mergeThreshold: 0.35 });
+    expect(clusters).toHaveLength(1);
+    expect(clusters[0]?.variants.map((variant) => variant.occurrences)).toEqual([firstOccs, secondOccs]);
+    expect(clusters[0]?.variants[1]?.similarity).toBeCloseTo(0.35);
+    expect(clusters[0]?.possiblyRelated).toEqual([]);
+  });
+
+  it('does not list a pair scoring exactly 0.35 as possibly related when relatedThreshold is raised to 0.36', () => {
+    const shared = seg('sh', 16);
+    const firstOccs = occs(concat(shared, seg('fa', 26)), [
+      ['a1.md', 0],
+      ['a2.md', 1],
+    ]);
+    const secondOccs = occs(concat(shared, seg('fb', 26)), [
+      ['b1.md', 2],
+      ['b2.md', 3],
+    ]);
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, relatedThreshold: 0.36 });
+    expect(clusters).toHaveLength(2);
+    expect(clusters.every((cluster) => cluster.possiblyRelated.length === 0)).toBe(true);
+  });
 });

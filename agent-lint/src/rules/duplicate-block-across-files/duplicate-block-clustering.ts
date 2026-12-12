@@ -26,14 +26,17 @@ export interface BlockCluster {
   possiblyRelated: PossiblyRelatedBlock[];
 }
 
-const MINIMUM_WORDS = 30;
-const MINIMUM_SHARED_TRIGRAMS = 10;
-const MERGE_THRESHOLD = 0.55;
-const RELATED_THRESHOLD = 0.35;
-
+export const DEFAULT_MINIMUM_WORDS = 30;
+export const DEFAULT_MINIMUM_SHARED_TRIGRAMS = 10;
+export const DEFAULT_MERGE_THRESHOLD = 0.55;
+export const DEFAULT_RELATED_THRESHOLD = 0.35;
 export const DEFAULT_MINIMUM_FILES = 3;
 
 export interface ClusterBlocksOptions {
+  minimumWords?: number;
+  minimumSharedTrigrams?: number;
+  mergeThreshold?: number;
+  relatedThreshold?: number;
   minimumFiles?: number;
 }
 
@@ -93,11 +96,11 @@ function compareVariants(first: Variant, second: Variant): number {
   return first.firstIndex - second.firstIndex;
 }
 
-function groupVariants(input: BlockOccurrence[]): Variant[] {
+function groupVariants(input: BlockOccurrence[], minimumWords: number): Variant[] {
   const byHash = new Map<string, Variant>();
   for (let index = 0; index < input.length; index += 1) {
     const occurrence = input[index];
-    if (occurrence === undefined || occurrence.words.length < MINIMUM_WORDS) {
+    if (occurrence === undefined || occurrence.words.length < minimumWords) {
       continue;
     }
     const hash = createHash('sha256').update(occurrence.words.join(' ')).digest('hex');
@@ -145,7 +148,7 @@ interface Placement {
   firstBandSimilarity: number;
 }
 
-function findPlacement(variant: Variant, clusters: ClusterState[]): Placement {
+function findPlacement(variant: Variant, clusters: ClusterState[], minimumSharedTrigrams: number, mergeThreshold: number, relatedThreshold: number): Placement {
   const placement: Placement = {
     bestCluster: undefined,
     bestSimilarity: 0,
@@ -154,15 +157,15 @@ function findPlacement(variant: Variant, clusters: ClusterState[]): Placement {
   };
   for (const cluster of clusters) {
     const score = scorePair(variant, cluster.representative);
-    if (score.sharedTrigrams < MINIMUM_SHARED_TRIGRAMS) {
+    if (score.sharedTrigrams < minimumSharedTrigrams) {
       continue;
     }
-    if (score.similarity >= MERGE_THRESHOLD) {
+    if (score.similarity >= mergeThreshold) {
       if (placement.bestCluster === undefined || score.similarity > placement.bestSimilarity) {
         placement.bestCluster = cluster;
         placement.bestSimilarity = score.similarity;
       }
-    } else if (score.similarity >= RELATED_THRESHOLD && placement.firstBandCluster === undefined) {
+    } else if (score.similarity >= relatedThreshold && placement.firstBandCluster === undefined) {
       placement.firstBandCluster = cluster;
       placement.firstBandSimilarity = score.similarity;
     }
@@ -171,10 +174,14 @@ function findPlacement(variant: Variant, clusters: ClusterState[]): Placement {
 }
 
 export function clusterBlocks(input: BlockOccurrence[], options?: ClusterBlocksOptions): BlockCluster[] {
+  const minimumWords = options?.minimumWords ?? DEFAULT_MINIMUM_WORDS;
+  const minimumSharedTrigrams = options?.minimumSharedTrigrams ?? DEFAULT_MINIMUM_SHARED_TRIGRAMS;
+  const mergeThreshold = options?.mergeThreshold ?? DEFAULT_MERGE_THRESHOLD;
+  const relatedThreshold = options?.relatedThreshold ?? DEFAULT_RELATED_THRESHOLD;
   const minimumFiles = options?.minimumFiles ?? DEFAULT_MINIMUM_FILES;
   const clusters: ClusterState[] = [];
-  for (const variant of groupVariants(input)) {
-    const placement = findPlacement(variant, clusters);
+  for (const variant of groupVariants(input, minimumWords)) {
+    const placement = findPlacement(variant, clusters, minimumSharedTrigrams, mergeThreshold, relatedThreshold);
     if (placement.firstBandCluster !== undefined) {
       placement.firstBandCluster.possiblyRelated.push({
         representativeOccurrence: variant.occurrences[0],
