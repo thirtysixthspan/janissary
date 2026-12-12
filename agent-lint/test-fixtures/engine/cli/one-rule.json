@@ -1,0 +1,4 @@
+{
+  "files": ["*.md"],
+  "rules": { "rule-a": "warn" }
+}
