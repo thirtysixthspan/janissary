@@ -1,10 +1,10 @@
 import { brokenRelativeLink } from './rules/broken-relative-link.js';
-import { duplicateBlockAcrossFiles } from './rules/duplicate-block-across-files/duplicate-block-across-files.js';
+import { duplicateBlockAcrossFiles } from './rules/duplicate-block-across-files/duplicate-block-rule.js';
 import { duplicateInstruction } from './rules/duplicate-instruction.js';
 import { emptyLinkDestination } from './rules/empty-link-destination.js';
 import { fillerPhrase } from './rules/filler-phrase.js';
 import { genericInstruction } from './rules/generic-instruction.js';
-import { hardcodedSecret } from './rules/hardcoded-secret/hardcoded-secret.js';
+import { hardcodedSecret } from './rules/hardcoded-secret/hardcoded-secret-rule.js';
 import { invisibleUnicode } from './rules/invisible-unicode.js';
 import { placeholderMarker } from './rules/placeholder-marker.js';
 import { unclosedCodeFence } from './rules/unclosed-code-fence.js';

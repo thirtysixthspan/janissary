@@ -6,7 +6,7 @@ import { ruleRegistry } from '../../rule-registry.js';
 import type { LintFile, RuleOptions, WholeRunReport } from '../../rule.js';
 import { runCli } from '../../run-cli.js';
 import type { CliIo } from '../../run-cli.js';
-import { duplicateBlockAcrossFiles } from './duplicate-block-across-files.js';
+import { duplicateBlockAcrossFiles } from './duplicate-block-rule.js';
 
 const fixtureDir = path.resolve(
   import.meta.dirname,

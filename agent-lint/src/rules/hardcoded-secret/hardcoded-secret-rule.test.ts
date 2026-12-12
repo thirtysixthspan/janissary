@@ -6,7 +6,7 @@ import { ruleRegistry } from '../../rule-registry.js';
 import type { LintFile } from '../../rule.js';
 import { runCli } from '../../run-cli.js';
 import type { CliIo } from '../../run-cli.js';
-import { hardcodedSecret } from './hardcoded-secret.js';
+import { hardcodedSecret } from './hardcoded-secret-rule.js';
 
 const configDir = path.resolve(import.meta.dirname, '..', '..', '..');
 const explanation = 'Instruction files must not contain API keys, tokens, or private keys.';
