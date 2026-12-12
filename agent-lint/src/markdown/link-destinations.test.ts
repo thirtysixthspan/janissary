@@ -14,13 +14,33 @@ describe('linkDestinations', () => {
 
   it('yields a reference definition once and not its uses', () => {
     const text = '[text][label] and [label]\n\n[label]: dest.md\n[text][label]\n';
-    expect(linkDestinations(text)).toEqual([{ line: 3, column: 1, destination: 'dest.md' }]);
+    expect(linkDestinations(text)).toEqual([
+      { line: 3, column: 1, destination: 'dest.md', label: 'label' },
+    ]);
   });
 
   it('yields a reference definition whether or not anything uses it', () => {
     expect(linkDestinations('[unused]: dest.md\n')).toEqual([
-      { line: 1, column: 1, destination: 'dest.md' },
+      { line: 1, column: 1, destination: 'dest.md', label: 'unused' },
     ]);
+  });
+
+  it('carries the raw label on a reference definition, including //', () => {
+    expect(linkDestinations('[//]: # (comment)\n[docs]: #\n')).toEqual([
+      { line: 1, column: 1, destination: '#', label: '//' },
+      { line: 2, column: 1, destination: '#', label: 'docs' },
+    ]);
+  });
+
+  it('leaves label unset on inline links and images', () => {
+    const entries = linkDestinations('[a](b.md) ![c](d.png)\n');
+    expect(entries).toEqual([
+      { line: 1, column: 1, destination: 'b.md' },
+      { line: 1, column: 12, destination: 'd.png' },
+    ]);
+    for (const entry of entries) {
+      expect(entry).not.toHaveProperty('label');
+    }
   });
 
   it('keeps spaces inside an angle destination and excludes the brackets', () => {
@@ -56,7 +76,9 @@ describe('linkDestinations', () => {
   });
 
   it('allows whitespace and newlines between a reference colon and its destination', () => {
-    expect(linkDestinations('[a]:\n  b.md\n')).toEqual([{ line: 1, column: 1, destination: 'b.md' }]);
+    expect(linkDestinations('[a]:\n  b.md\n')).toEqual([
+      { line: 1, column: 1, destination: 'b.md', label: 'a' },
+    ]);
   });
 
   it('yields no inline destination when a blank line is crossed', () => {

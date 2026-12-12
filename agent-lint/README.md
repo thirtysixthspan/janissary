@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist and fenced code blocks that are never closed, so broken references and swallowing fences in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, and links with empty or placeholder destinations, so broken references, swallowing fences, and unfinished links in agent instruction files are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link` and `unclosed-code-fence` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, and `empty-link-destination` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -52,7 +52,8 @@ A config file is JSON with these keys:
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
     "broken-relative-link": "error",
-    "unclosed-code-fence": "error"
+    "unclosed-code-fence": "error",
+    "empty-link-destination": "error"
   }
 }
 ```
@@ -100,7 +101,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has two rules.
+This release has three rules.
 
 ### `broken-relative-link`
 
@@ -139,6 +140,22 @@ It does not report:
 
 - A closed fence, including one whose closing fence is followed only by spaces or tabs.
 - A three-backtick one-line code span, which is inline code rather than a fence.
+
+### `empty-link-destination`
+
+Explanation: A Markdown link must have a real destination.
+
+It reports:
+
+- An inline link, image, or `[label]: destination` reference definition whose destination, after trimming whitespace, is empty — including a whitespace-only destination and an empty `<>` destination — is `#`, or is case-sensitively exactly one of `TODO`, `TBD`, `FIXME`, `XXX`, `PLACEHOLDER`, or `.`.
+- The report is at the opening `[` of the link, image, or reference definition; for an image, that is the `[` after the `!`, not the `!` itself.
+- The message is `Link destination is empty or a placeholder: <destination>`, with `<destination>` exactly as parsed, without trimming. An empty destination therefore leaves nothing after the colon and space.
+
+It does not report:
+
+- A destination with a real fragment, such as `#setup`, or a lowercase spelling of a placeholder word, such as `todo`.
+- A reference definition whose label is exactly `//`, so the `[//]: # (comment)` idiom passes. A reference definition with any other label is reported, as is an inline link whose link text is `//`, such as `[//](#)`.
+- Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked, because only the code span's characters are ignored.
 
 ## Sources
 

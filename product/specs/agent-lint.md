@@ -32,6 +32,12 @@ A destination containing a `<...>`, `{{...}}`, or `${...}` placeholder is not re
 
 A destination starting with a single `/` resolves from the directory being checked rather than from the containing file's directory. Any other relative destination resolves against the containing file's directory. A path that resolves outside the directory being checked is reported as missing without a case hint, as described above.
 
+### Empty link destinations
+
+An inline link, image, or reference definition whose destination is empty, `#`, or a placeholder is reported at the opening bracket of the link — for an image, the bracket after the `!`. The destination counts as empty, `#`, or a placeholder after trimming whitespace, so a whitespace-only destination and an empty `<>` destination count as empty. The placeholder set is case-sensitive and is exactly `TODO`, `TBD`, `FIXME`, `XXX`, `PLACEHOLDER`, and `.`. The report message carries the destination as written, without trimming, so an empty destination's message ends after the colon and space.
+
+A destination with a real fragment, such as `#setup`, is not reported, and neither is a lowercase spelling of a placeholder word. A reference definition whose label is exactly `//` is not reported, so the `[//]: #` comment idiom passes; a reference definition with any other label is reported for such a destination, as is an inline link whose link text is `//`. Links inside fenced code blocks and inline code spans are not reported, as described under Code in checked files.
+
 ### Unclosed code fences
 
 A fenced code block that is still open at the end of the file is reported once, at the line and column of its first backtick or tilde, past any indent of up to three spaces. A closed fence is not reported, including one whose closing fence is followed only by spaces or tabs, and a one-line code span is not a fence. Text after an unclosed fence is treated as code, as described under Code in checked files.

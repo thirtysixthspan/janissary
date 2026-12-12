@@ -3,6 +3,7 @@
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
     "broken-relative-link": "error",
-    "unclosed-code-fence": "error"
+    "unclosed-code-fence": "error",
+    "empty-link-destination": "error"
   }
 }
