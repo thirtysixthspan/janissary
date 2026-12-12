@@ -28,14 +28,14 @@
 
 ## Assumptions
 
-1. `leadingSpaces` in `agent-lint/src/markdown/mask-code.ts:66` counts leading `' '` characters and returns the count, and the fence walk already uses it for the unclosed offset (`leadingSpaces` in `agent-lint/src/markdown/mask-code.ts`; `offset = start + leadingSpaces(line)` in `walkFences`).
-2. The two remaining copies are the inline loop at the head of `fenceRun` in `agent-lint/src/markdown/mask-code.ts:15` and the inline loop at the head of `isClosingFence` in `agent-lint/src/markdown/mask-code.ts:45`, each counting the same leading spaces the helper counts.
-3. `agent-lint/src/markdown/mask-code.ts` has 159 counted non-blank, non-comment lines at this head, under the 200-line limit in `agent-lint/eslint.config.mjs:9` (`max-lines`), so replacing the two inline loops with helper calls needs no new module.
+1. `leadingSpaces` in `agent-lint/src/markdown/mask-code.ts` counts leading `' '` characters and returns the count, and the fence walk already uses it for the unclosed offset (`leadingSpaces` in `agent-lint/src/markdown/mask-code.ts`; `offset = start + leadingSpaces(line)` in `walkFences`).
+2. The two remaining copies are the inline loop at the head of `fenceRun` in `agent-lint/src/markdown/mask-code.ts` and the inline loop at the head of `isClosingFence` in `agent-lint/src/markdown/mask-code.ts`, each counting the same leading spaces the helper counts.
+3. `agent-lint/src/markdown/mask-code.ts` has 152 counted non-blank, non-comment lines at this head, under the 200-line limit in `agent-lint/eslint.config.mjs:9` (`max-lines`), so replacing the two inline loops with helper calls needs no new module.
 
 ## Existing functionality
 
-1. Leading-space helper: `leadingSpaces` in `agent-lint/src/markdown/mask-code.ts:66` already implements the count for `walkFences`; reused by `fenceRun` and `isClosingFence` instead of their inline loops, it becomes the module's only indent loop.
-2. Fence opening and closing: `fenceRun` in `agent-lint/src/markdown/mask-code.ts:14` decides the at-most-three-spaces opening indent and `isClosingFence` in `agent-lint/src/markdown/mask-code.ts:40` skips the indent plus the fence run before checking trailing characters; both keep their decisions and only change how the indent count is obtained.
+1. Leading-space helper: `leadingSpaces` in `agent-lint/src/markdown/mask-code.ts` already implements the count for `walkFences`; reused by `fenceRun` and `isClosingFence` instead of their inline loops, it becomes the module's only indent loop.
+2. Fence opening and closing: `fenceRun` in `agent-lint/src/markdown/mask-code.ts` decides the at-most-three-spaces opening indent and `isClosingFence` in `agent-lint/src/markdown/mask-code.ts` skips the indent plus the fence run before checking trailing characters; both keep their decisions and only change how the indent count is obtained.
 3. Unclosed-fence reporting: `unclosedCodeFence` in `agent-lint/src/rules/unclosed-code-fence.ts:5` imports `unclosedFenceOffset` from `agent-lint/src/markdown/mask-code.ts:1` and reports at its first fence character; reused unchanged, its indented-fence case keeps pinning the shared counting.
 
 ## Implementation steps

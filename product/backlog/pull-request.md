@@ -7,12 +7,3 @@
 
 
 
-* Deliver the completed plans' stale masking-module anchors and counted-lines figure, which the final fence refactor moved.
-
-Existing Issue: The completed own plan and the share-fence fix plan anchor several masking helpers to lines that now hold different code, and the fix plan restates its pre-edit counted-lines figure for that module, so a reader following those anchors or trusting that figure is sent to the wrong code or wrong headroom. Severity: 3/10
-
-Existing Risk: 3/10 - A maintainer following a stale anchor edits or reviews the wrong function, and trusting the overstated counted-lines figure misjudges how close the masking module sits to its file-size limit.
-
-Proposal Risk: 1/10 - The change is wording only in completed plans, and the shipped fence behaviour stays pinned by the existing masking and unclosed-fence tests, so no runtime behaviour moves; path-and-function anchors can still drift in name if a helper is renamed.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2524 "correct stale masking-module anchors in the completed plans". In `product/plans/complete/5-new-agent-lint-rules.md`, correct or remove the line anchors for `fenceRun`, `isClosingFence`, `walkFences`, `maskFencedBlocks`, `unclosedFenceOffset`, and `maskCode` in `agent-lint/src/markdown/mask-code.ts`, following the path-and-function-only style already used there for the corrected closing-fence and counted-lines assumptions, and in `product/plans/complete/share-fence-leading-space-counting.md` do the same for `leadingSpaces`, `fenceRun`, and `isClosingFence` in that module and restate its counted-lines figure by recounting that module's non-blank, non-comment lines at the current head (152 at this head, to be recounted before editing). Change no code, test, spec, or README wording. Verify by searching `agent-lint/src/markdown/mask-code.ts` for each named helper, confirming no corrected anchor points at different code, confirming the own plan's counted-lines figure for `agent-lint/src/markdown/link-destinations.ts` still recounts to 198, and confirming the pinning cases in `agent-lint/src/markdown/mask-code.test.ts` and `agent-lint/src/rules/unclosed-code-fence.test.ts` still describe the shipped behaviour untouched.
