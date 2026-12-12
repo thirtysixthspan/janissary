@@ -81,6 +81,27 @@ describe('spawnJanus', () => {
     expect(message).not.toContain('\nstderr line 10\n');
   });
 
+  it('keeps stderr lines separate when they arrive in separate chunks', async () => {
+    const lines = Array.from({ length: 30 }, (_, index) => `stderr line ${index + 1}`);
+    lines[29] = "Error: EPERM: operation not permitted, open '/install/dist/main.js'";
+    // One write every 10ms, so the parent receives the lines in separate chunks instead of
+    // one coalesced chunk. A chunk that ends at a newline must not join the next chunk's
+    // first line onto the previous line when the retained tail is bounded.
+    const writes = lines
+      .map((line, index) => `setTimeout(() => process.stderr.write(${JSON.stringify(`${line}\n`)}), ${index * 10});`)
+      .join('\n');
+    const source = `${writes}\nsetTimeout(() => process.exit(1), 400);`;
+    const { repoRoot, scratch } = fakeServer(source);
+
+    const { url } = spawnJanus(repoRoot, scratch);
+
+    const message = await rejectionMessage(url);
+    expect(message).toContain('EPERM');
+    expect(message).toContain('\nstderr line 11\n');
+    expect(message).toContain('\nstderr line 22\n');
+    expect(message).not.toContain('\nstderr line 10\n');
+  });
+
   it('resolves the printed URL and does not report the later exit', async () => {
     const source = [
       writeLines('stdout', ['__JANUS_URL__ http://127.0.0.1:41234/?token=test']),

@@ -74,7 +74,7 @@ State your pick in one sentence: the task playbook, the target file/function, an
 
 ## Step 3 — Execute the chosen playbook yourself
 
-Follow [`ai/tasks/hygiene/<task>.md`](.) for the task you picked in Step 2, in full — and when you were given a target (see "The work item" above), run the playbook against that target, skipping its own candidate-selection step.
+Follow [`ai/tasks/hygiene/<task>.md`](./) for the task you picked in Step 2, in full — and when you were given a target (see "The work item" above), run the playbook against that target, skipping its own candidate-selection step.
 
 ## Final report
 

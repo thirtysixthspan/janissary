@@ -1,12 +1,16 @@
+import { positionAt } from './position.js';
+
 export interface LinkDestination {
   line: number;
   column: number;
   destination: string;
+  label?: string;
 }
 
 interface ParsedDestination {
   destination: string;
   end: number;
+  label?: string;
 }
 
 function isWhitespace(char: string): boolean {
@@ -129,7 +133,7 @@ function isTitleStart(char: string): boolean {
   return char === '"' || char === "'" || char === '(';
 }
 
-function parseInlineDestination(text: string, close: number): string | null {
+function parseInlineDestination(text: string, close: number): ParsedDestination | null {
   const start = skipLimitedWhitespace(text, close + 2);
   const parsed = start === -1 ? null : parseDestinationAt(text, start, true);
   if (parsed === null) {
@@ -137,14 +141,14 @@ function parseInlineDestination(text: string, close: number): string | null {
   }
   let index = skipLimitedWhitespace(text, parsed.end);
   if (text[index] === ')') {
-    return parsed.destination;
+    return parsed;
   }
   if (!isTitleStart(text[index] ?? '')) {
     return null;
   }
   const titleEnd = parseTitle(text, index);
   index = skipLimitedWhitespace(text, titleEnd);
-  return titleEnd !== -1 && index !== -1 && text[index] === ')' ? parsed.destination : null;
+  return titleEnd !== -1 && index !== -1 && text[index] === ')' ? parsed : null;
 }
 
 function endsReferenceDefinition(text: string, afterDestination: number): boolean {
@@ -160,7 +164,7 @@ function endsReferenceDefinition(text: string, afterDestination: number): boolea
   return titleEnd !== -1 && (end >= text.length || text[end] === '\n');
 }
 
-function parseReferenceDestination(text: string, open: number, close: number): string | null {
+function parseReferenceDestination(text: string, open: number, close: number): ParsedDestination | null {
   if (close === open + 1) {
     return null;
   }
@@ -169,10 +173,12 @@ function parseReferenceDestination(text: string, open: number, close: number): s
   if (parsed === null || (parsed.destination === '' && text[start] !== '<')) {
     return null;
   }
-  return endsReferenceDefinition(text, parsed.end) ? parsed.destination : null;
+  return endsReferenceDefinition(text, parsed.end)
+    ? { ...parsed, label: text.slice(open + 1, close) }
+    : null;
 }
 
-function destinationAt(text: string, open: number): string | null {
+function destinationAt(text: string, open: number): ParsedDestination | null {
   const close = findMatchingBracket(text, open);
   if (close === -1) {
     return null;
@@ -191,20 +197,19 @@ function isEscaped(text: string, index: number): boolean {
   return run.length % 2 === 1;
 }
 
-function positionAt(text: string, index: number): { line: number; column: number } {
-  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
-  return { line: text.slice(0, lineStart).split('\n').length, column: index - lineStart + 1 };
-}
-
 export function linkDestinations(maskedText: string): LinkDestination[] {
   const destinations: LinkDestination[] = [];
   for (let index = 0; index < maskedText.length; index += 1) {
     if (maskedText[index] !== '[' || isEscaped(maskedText, index)) {
       continue;
     }
-    const destination = destinationAt(maskedText, index);
-    if (destination !== null) {
-      destinations.push({ ...positionAt(maskedText, index), destination });
+    const parsed = destinationAt(maskedText, index);
+    if (parsed !== null) {
+      destinations.push({
+        ...positionAt(maskedText, index),
+        destination: parsed.destination,
+        ...(parsed.label === undefined ? {} : { label: parsed.label }),
+      });
     }
   }
   return destinations;

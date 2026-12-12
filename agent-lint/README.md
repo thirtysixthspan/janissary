@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, so broken references in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, and hardcoded secrets, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, and secrets committed in agent instruction files are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -51,7 +51,12 @@ A config file is JSON with these keys:
   "files": ["ai/**/*.md", "AGENTS.md"],
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
-    "broken-relative-link": "error"
+    "broken-relative-link": "error",
+    "unclosed-code-fence": "error",
+    "empty-link-destination": "error",
+    "placeholder-marker": "error",
+    "invisible-unicode": "error",
+    "hardcoded-secret": "error"
   }
 }
 ```
@@ -71,7 +76,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the opening `[` of the link, image, or reference definition.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, or the first character of a possible secret.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -99,7 +104,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has exactly one rule.
+This release has six rules.
 
 ### `broken-relative-link`
 
@@ -123,6 +128,93 @@ It does not report:
 - Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked.
 - Links inside indented code blocks and HTML blocks are still checked, because only fenced code blocks and inline code spans are ignored.
 - Paths in prose or backticks are not checked.
+
+### `unclosed-code-fence`
+
+Explanation: Every fenced code block must be closed.
+
+It reports:
+
+- A top-level fenced code block that is still open at the end of the file, once, at the line and column of its first backtick or tilde, past any indent of up to three spaces.
+- The message is `Code fence is never closed; the rest of the file is treated as code`.
+- Text after an unclosed fence is treated as code by the other rules, so fixing the fence also restores checking of that text.
+
+It does not report:
+
+- A closed fence, including one whose closing fence is followed only by spaces or tabs.
+- A three-backtick one-line code span, which is inline code rather than a fence.
+
+### `empty-link-destination`
+
+Explanation: A Markdown link must have a real destination.
+
+It reports:
+
+- An inline link, image, or `[label]: destination` reference definition whose destination, after trimming whitespace, is empty — including a whitespace-only destination and an empty `<>` destination — is `#`, or is case-sensitively exactly one of `TODO`, `TBD`, `FIXME`, `XXX`, `PLACEHOLDER`, or `.`.
+- The report is at the opening `[` of the link, image, or reference definition; for an image, that is the `[` after the `!`, not the `!` itself.
+- The message is `Link destination is empty or a placeholder: <destination>`, with `<destination>` exactly as parsed, without trimming. An empty destination therefore leaves nothing after the colon and space.
+
+It does not report:
+
+- A destination with a real fragment, such as `#setup`, or a lowercase spelling of a placeholder word, such as `todo`.
+- A reference definition whose label is exactly `//`, so the `[//]: # (comment)` idiom passes. A reference definition with any other label is reported, as is an inline link whose link text is `//`, such as `[//](#)`.
+- Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked, because only the code span's characters are ignored.
+
+### `placeholder-marker`
+
+Explanation: Instruction files must not contain unresolved placeholder markers.
+
+It reports:
+
+- The uppercase words `TODO`, `TBD`, `FIXME`, `XXX`, and `PLACEHOLDER` as whole tokens; a bracketed insertion `[INSERT ...]` or `<INSERT ...>` whose closing bracket is on the same line; and a `{{...}}` template variable with non-empty content on one line, where whitespace-only content counts as non-empty.
+- `TODO`, `TBD`, `FIXME`, or `XXX` in any letter case as a whole token immediately followed by `:`, such as `todo:` or `Todo:`. `PLACEHOLDER` has no colon form, so only its uppercase form is reported.
+- Each occurrence once, in text order, at the line and column of its first character, with the message `Unresolved placeholder: <marker>`. The marker is as written, without a trailing colon; for a bracketed or template marker it is the whole bracketed or templated text, brackets included. A marker word inside a bracketed insertion or template variable is not reported separately — only the outer marker is.
+
+It does not report:
+
+- A lowercase or mixed-case word with no following colon, such as `a todo list` or `Todo`, or a lowercase `placeholder:`.
+- A marker word inside a longer token, such as `TODOS`, `XXXL`, `TODO_LIST`, or `mytodo`, where a token neighbour is a letter, digit, or underscore. The same boundary applies on both sides for the uppercase and colon forms.
+- A bracketed insertion other than the literal uppercase `INSERT` form, such as `[insert ...]` or `[INSERTING ...]`, an empty `{{}}`, or a bracketed or template form with no closing bracket on its line as such, although a whole-token marker word inside it can still be reported on its own.
+- Markers inside fenced code blocks and inline code spans.
+
+### `invisible-unicode`
+
+Explanation: Instruction files must not contain invisible or bidirectional control characters.
+
+It reports:
+
+- An invisible or bidirectional Unicode character anywhere in the raw file text, including inside fenced code blocks and inline code spans. This covers bidirectional controls such as U+202E, zero-width characters such as U+200B, U+200C, and U+200D, the word joiner, the soft hyphen, Hangul fillers, the byte-order mark U+FEFF, variation selectors such as U+FE0F, and the Unicode Tags block U+E0000 to U+E007F.
+- Adjacent invisible characters as one run, once, at the line and column of the run's first character, with columns counted in UTF-16 code units. The message is `<N> invisible character: <code points>` for a run of one and `<N> invisible characters: <code points>` otherwise, where `N` counts code points and each code point is written `U+` followed by at least four uppercase hex digits, separated by single spaces, as in `1 invisible character: U+202E`. A run continues across grapheme-cluster boundaries, and an astral character counts as one code point.
+
+It does not report:
+
+- A byte-order mark U+FEFF at the very start of the file. The same character at any later position, including immediately after a leading one, is reported.
+- The invisible characters that form part of these emoji sequences: a presentation selector U+FE0E or U+FE0F immediately following an extended pictographic character, or between a keycap base (a digit, `#`, or `*`) and its combining keycap mark U+20E3; a zero-width joiner U+200D with an extended pictographic character before and after it in the same cluster; tag characters that decode to a recognised subdivision identifier (`gbeng`, `gbsct`, or `gbwls`) following the black flag U+1F3F4 and ending with the cancel tag U+E007F; and the combining keycap mark U+20E3 after a digit, `#`, or `*`, with an optional presentation selector between them. ZWJ emoji sequences, U+FE0F emoji presentation, keycaps, and recognised subdivision flags therefore pass. Any other invisible character is reported even beside an emoji, including tag characters after a general emoji or a regional indicator, an unrecognised tag sequence after the black flag, and variation-supplement selectors after an emoji, as are a zero-width joiner or a variation selector after a letter.
+
+### `hardcoded-secret`
+
+Explanation: Instruction files must not contain API keys, tokens, or private keys.
+
+It reports:
+
+- A hardcoded secret of an unambiguous provider shape anywhere in the raw file text, including inside fenced code blocks and inline code spans, once per match, in text order, at the line and column of the match's first character. The message is exactly `Possible secret found`; it never contains the matched text or a provider name.
+- AWS access key identifiers: `AKIA` or `ASIA` followed by exactly 16 characters drawn from uppercase letters and the digits 2 to 7.
+- Anthropic API keys: `sk-ant-api03-` or `sk-ant-admin01-` followed by exactly 93 characters of letters, digits, underscore, or hyphen and then the two characters `AA`.
+- OpenAI API keys: `sk-proj-`, `sk-svcacct-`, or `sk-admin-` followed by at least 40 characters of letters, digits, underscore, or hyphen.
+- GitHub tokens: `ghp_` followed by exactly 36 alphanumeric characters, or `github_pat_` followed by exactly 82 characters of letters, digits, or underscore.
+- Slack tokens: `xoxb-` followed by 10 to 13 digits, a hyphen, 10 to 13 digits, and zero or more further characters of letters, digits, or hyphen; or `xoxp` or `xoxe` followed by three groups of a hyphen and 10 to 13 digits, then a hyphen and 28 to 34 characters of letters, digits, or hyphen.
+- Google API keys: `AIza` followed by exactly 35 characters of letters, digits, underscore, or hyphen.
+- npm access tokens: `npm_` followed by exactly 36 alphanumeric characters.
+- Stripe live secret keys: `sk_live_` followed by 10 to 99 alphanumeric characters.
+- PEM private-key headers: five hyphens and the word `BEGIN`, then at most 100 characters of uppercase letters, digits, underscore, hyphen, or space, then the words `PRIVATE KEY`. Only the header is matched.
+- JSON Web Tokens by shape only: an opening segment beginning `eyJ` and continuing with one or more base64url characters, a dot, a second segment beginning `eyJ` and continuing with one or more base64url characters, a dot, and a third segment of one or more base64url characters. No segment is decoded.
+- A shape whose prefix starts with a letter (every shape except the PEM header) only when the character before it is not a letter, digit, underscore, or hyphen; start of text counts. For the fixed-length shapes — AWS, Anthropic, GitHub, Google, and npm — the character after the match must also not be a character of the shape's body alphabet, so a key embedded in a longer run of key characters is not reported. Variable-length shapes have no following bound beyond the body their pattern consumes.
+- Documented example keys and a bare PEM private-key header inside a fence, because there is no example exemption.
+
+It does not report:
+
+- A placeholder interrupting a prefix or body, such as an angle-bracketed variable name or a dollar-brace environment reference in place of the key characters, because every shape needs its full body of key characters and none of those placeholder characters is a key character. Write such a placeholder instead of a secret.
+- A shorter body than the shape requires, or a fixed-length shape embedded in a longer run of its body characters.
 
 ## Sources
 
