@@ -9,6 +9,7 @@
     "invisible-unicode": "error",
     "hardcoded-secret": "error",
     "duplicate-instruction": "warn",
-    "filler-phrase": "warn"
+    "filler-phrase": "warn",
+    "generic-instruction": "warn"
   }
 }
