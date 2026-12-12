@@ -97,27 +97,27 @@ export const placeholderMarker: Rule = {
   explanation: 'Instruction files must not contain unresolved placeholder markers.',
   check: (file, report) => {
     const text = maskCode(file.text);
-    const emit = (start: number, marker: string): void => {
+    const emit = (start: number, end: number): void => {
       const { line, column } = positionAt(text, start);
-      report(line, column, `Unresolved placeholder: ${marker}`);
+      report(line, column, `Unresolved placeholder: ${file.text.slice(start, end)}`);
     };
     let index = 0;
     while (index < text.length) {
       const outer = outerEnd(text, index);
       if (outer !== null) {
-        emit(index, text.slice(index, outer));
+        emit(index, outer);
         index = outer;
         continue;
       }
       const colonLength = colonWordLengthAt(text, index);
       if (colonLength !== null) {
-        emit(index, text.slice(index, index + colonLength));
+        emit(index, index + colonLength);
         index += colonLength + 1;
         continue;
       }
       const uppercaseLength = uppercaseWordLengthAt(text, index);
       if (uppercaseLength !== null) {
-        emit(index, text.slice(index, index + uppercaseLength));
+        emit(index, index + uppercaseLength);
         index += uppercaseLength;
         continue;
       }

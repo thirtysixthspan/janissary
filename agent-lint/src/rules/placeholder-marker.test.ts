@@ -156,6 +156,18 @@ describe('placeholder-marker rule', () => {
     ]);
   });
 
+  it('reports a marker containing a code span as written through a direct check', () => {
+    expect(runRuleDirectly('[INSERT `name`]\n')).toEqual([
+      { line: 1, column: 1, message: 'Unresolved placeholder: [INSERT `name`]' },
+    ]);
+    expect(runRuleDirectly('{{`name`}}\n')).toEqual([
+      { line: 1, column: 1, message: 'Unresolved placeholder: {{`name`}}' },
+    ]);
+    expect(runRuleDirectly('[INSERT `]` name]\n')).toEqual([
+      { line: 1, column: 1, message: 'Unresolved placeholder: [INSERT `]` name]' },
+    ]);
+  });
+
   it('does not report a lowercase insertion or a lowercase word without a colon through a direct check', () => {
     expect(runRuleDirectly('[insert name] a todo list\n')).toEqual([]);
   });
