@@ -1,3 +1,13 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Handle a trailing lone backslash in a link destination so it is checked as written instead of being dropped.
+
+Existing Issue: The new backslash-unescaping step treats a backslash at the very end of a destination as an escape because the empty next character satisfies its punctuation membership check, so a destination ending in a lone backslash, such as one yielded by a reference definition at end of file, is checked with that backslash dropped rather than as written. Severity: 2/10
+
+Existing Risk: 3/10 - A destination ending in a lone backslash is silently checked against a different path, so the rule can pass a broken link or report a good one with no hint that the checked spelling differed from the written one.
+
+Proposal Risk: 1/10 - The guard is local to the unescape loop, but the extractor's own end-of-file destination shapes remain unchanged and still decide which trailing-backslash destinations reach the rule at all.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2522 "handle a trailing lone backslash in a link destination so it is checked as written". In agent-lint/src/rules/broken-relative-link.ts, guard resolveBackslashEscapes so a backslash is consumed only when a following character exists and is ASCII punctuation, retaining a lone trailing backslash in the stripped path, and keep the existing processing order, the decodeURIComponent fallback, raw-destination reporting and case-hint behaviour unchanged; do not change the extractor in agent-lint/src/markdown/link-destinations.ts, whose end-of-file shapes are pre-existing. Add a colocated test in agent-lint/src/rules/broken-relative-link.test.ts that runs the rule directly on a LintFile whose text ends, with no trailing newline, in a reference definition naming the fixture's existing.md followed by a lone backslash, asserting the raw-spelling report that the dropped backslash currently suppresses by finding existing.md, and pin that a doubled trailing backslash still collapses to one literal backslash in the checked path; keep every existing fixture test in that file passing, including the escaped-parentheses, percent-encoded reserved-character, malformed-escape and query/fragment cases, and verify with the agent-lint package test, typecheck and lint scripts. The Broken relative links section of product/specs/agent-lint.md already limits resolution to a backslash before a punctuation character, so it needs no change.
