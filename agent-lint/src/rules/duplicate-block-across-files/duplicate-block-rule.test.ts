@@ -338,6 +338,40 @@ describe('duplicate-block-across-files rule', () => {
     }
   });
 
+  it('exits 2 with a config error when the configuration gives the rule a bare severity', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'agent-lint-duplicate-block-'));
+    try {
+      writeFileSync(path.join(dir, 'main.md'), `${textOf(seg('w', 32))}\n`);
+      writeFileSync(path.join(dir, 'other.md'), `${textOf(seg('w', 32))}\n`);
+      writeFileSync(
+        path.join(dir, 'agent-lint.config.json'),
+        JSON.stringify({
+          files: ['main.md', 'other.md'],
+          rules: { 'duplicate-block-across-files': 'warn' },
+        }),
+      );
+      const out: string[] = [];
+      const err: string[] = [];
+      const io: CliIo = {
+        readFile: (absolutePath) => readFileSync(absolutePath, 'utf8'),
+        writeOut: (line) => out.push(line),
+        writeErr: (line) => err.push(line),
+      };
+      const code = runCli(['--config', 'agent-lint.config.json'], dir, ruleRegistry, io);
+      expect(code).toBe(2);
+      expect(out).toEqual([]);
+      expect(err).toEqual([
+        `${JSON.stringify({
+          error: 'config',
+          message:
+            'rule "duplicate-block-across-files" must be configured as an object with a "severity" key, not a bare severity',
+        })}\n`,
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('honours minimum_words in checkAll at non-default values', () => {
     const words29 = seg('w', 29);
     const files29 = filesWithBlocks([

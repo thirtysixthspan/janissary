@@ -9,7 +9,14 @@
     "invisible-unicode": "error",
     "hardcoded-secret": "error",
     "duplicate-instruction": "warn",
-    "duplicate-block-across-files": "warn",
+    "duplicate-block-across-files": {
+      "severity": "warn",
+      "minimum_files": 3,
+      "minimum_words": 30,
+      "minimum_shared_trigrams": 10,
+      "merge_threshold": 0.55,
+      "related_threshold": 0.35
+    },
     "filler-phrase": "warn",
     "generic-instruction": "warn"
   }

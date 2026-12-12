@@ -236,4 +236,50 @@ describe('loadConfig', () => {
       'invalid option for rule "stub-rule": allowed is required',
     );
   });
+
+  it.each(['error', 'warn', 'off'] as const)(
+    'rejects a bare %s severity for a rule that accepts options',
+    (severity) => {
+      registry = {
+        'stub-rule': {
+          id: 'stub-rule',
+          explanation: 'Stub rule explanation.',
+          check: () => {},
+          validateOptions: () => undefined,
+        },
+      };
+      expectConfigError(
+        () => loadObject({ files: ['a.md'], rules: { 'stub-rule': severity } }),
+        'rule "stub-rule" must be configured as an object with a "severity" key, not a bare severity',
+      );
+    },
+  );
+
+  it('reports an invalid bare severity for a rule that accepts options as an invalid severity', () => {
+    registry = {
+      'stub-rule': {
+        id: 'stub-rule',
+        explanation: 'Stub rule explanation.',
+        check: () => {},
+        validateOptions: () => undefined,
+      },
+    };
+    expectConfigError(
+      () => loadObject({ files: ['a.md'], rules: { 'stub-rule': 'nope' } }),
+      'invalid severity for rule "stub-rule": "nope"',
+    );
+  });
+
+  it('loads an object entry with only severity for a rule that accepts options', () => {
+    registry = {
+      'stub-rule': {
+        id: 'stub-rule',
+        explanation: 'Stub rule explanation.',
+        check: () => {},
+        validateOptions: () => undefined,
+      },
+    };
+    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'warn' } } });
+    expect(loaded.config.rules).toEqual({ 'stub-rule': { severity: 'warn', options: {} } });
+  });
 });

@@ -95,6 +95,11 @@ function parseRuleSetting(id: string, rule: Rule, value: unknown): RuleSetting {
   if (value !== 'error' && value !== 'warn' && value !== 'off') {
     throw invalidSeverity(id, value);
   }
+  if (rule.validateOptions !== undefined) {
+    throw new ConfigError(
+      `rule "${id}" must be configured as an object with a "severity" key, not a bare severity`,
+    );
+  }
   return { severity: value, options: {} };
 }
 
