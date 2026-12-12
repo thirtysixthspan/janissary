@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the spec and README wording that possibly-related variants are not merged, which the pinned band-then-join case contradicts.
-
-Existing Issue: The spec's Duplicate blocks across files section and the README's duplicate-block-across-files entry each say a variant scoring in the 0.35 band is listed as possibly related rather than merged, while the clustering code records that entry on the first band cluster and still merges the same variant into the best qualifying cluster when it also scores at or above 0.55 against that cluster's representative. Severity: 3/10
-
-Existing Risk: 4/10 - An agent extracting a reported cluster reads the docs as forbidding the double listing, treats the merged occurrence as unmerged and re-extracts or edits it a second time, or changes the pinned clustering behavior to match the prose.
-
-Proposal Risk: 2/10 - The corrected sentences still describe an inherently two-list outcome in prose, so a hurried reader can still misread which cluster the variant joined, even though the existing tests pin the behavior itself.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2531 "correct possibly-related wording to allow band-then-join merging". In the Duplicate blocks across files section of product/specs/agent-lint.md and the duplicate-block-across-files entry of agent-lint/README.md, reword the band sentences to say the variant is not merged into that first band cluster (and counts in neither of that cluster's totals) while it may still merge into the best qualifying cluster by its representative score, matching the placement logic in agent-lint/src/rules/duplicate-block-clustering.ts and the band-then-join case in agent-lint/src/rules/duplicate-block-clustering.test.ts. Change no code, thresholds, or tests, and verify under the work invocation that the clustering and rule tests pass unchanged and the docs diff touches only those sentences.
-
-
 * Correct the README's shared-trigram gate wording to say distinct trigrams, matching the spec and the clustering gate.
 
 Existing Issue: The README's duplicate-block-across-files entry states the merge, band, and not-reported conditions as sharing at least or fewer than 10 word 3-grams without saying distinct, while the spec section and the clustering code count distinct shared 3-grams, so a repeated-word pair sharing 10 trigram occurrences but fewer than 10 distinct trigrams reads as merging under the README and correctly does not merge or list under the code. Severity: 2/10
