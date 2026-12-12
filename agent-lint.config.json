@@ -7,6 +7,9 @@
     "empty-link-destination": "error",
     "placeholder-marker": "error",
     "invisible-unicode": "error",
-    "hardcoded-secret": "error"
+    "hardcoded-secret": "error",
+    "duplicate-instruction": "warn",
+    "filler-phrase": "warn",
+    "generic-instruction": "warn"
   }
 }

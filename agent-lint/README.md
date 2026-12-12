@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, and hardcoded secrets, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, and secrets committed in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to `"warn"`, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
 
 ## Use it stand-alone
 
@@ -23,7 +23,7 @@ npm run build
 node dist/cli.js --config ../agent-lint.config.json
 ```
 
-The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes no violation lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
+The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes only `duplicate-instruction`, `filler-phrase`, and `generic-instruction` warn lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
 
 With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
 
@@ -56,7 +56,10 @@ A config file is JSON with these keys:
     "empty-link-destination": "error",
     "placeholder-marker": "error",
     "invisible-unicode": "error",
-    "hardcoded-secret": "error"
+    "hardcoded-secret": "error",
+    "duplicate-instruction": "warn",
+    "filler-phrase": "warn",
+    "generic-instruction": "warn"
   }
 }
 ```
@@ -76,7 +79,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, or the first character of a possible secret.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first character of a filler phrase, or the first character of a generic instruction.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -104,7 +107,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has six rules.
+This release has nine rules.
 
 ### `broken-relative-link`
 
@@ -215,6 +218,66 @@ It does not report:
 
 - A placeholder interrupting a prefix or body, such as an angle-bracketed variable name or a dollar-brace environment reference in place of the key characters, because every shape needs its full body of key characters and none of those placeholder characters is a key character. Write such a placeholder instead of a secret.
 - A shorter body than the shape requires, or a fixed-length shape embedded in a longer run of its body characters.
+
+### `duplicate-instruction`
+
+Explanation: An instruction should appear only once in a file.
+
+It reports:
+
+- A prose line of five or more words that exactly repeats an earlier line in the same file, once per repeated copy, at the line's first non-blank character. The message is `Duplicate of line <N>`, where `<N>` is the 1-based line number of the first line with that text, so a third copy also names the first line. The first line is not reported.
+- Matching is exact after normalization: letter case, emphasis, punctuation, and a trailing carriage return are ignored, as are blockquote markers (`>`), one list marker (`-`, `*`, or `+`, or one to nine digits followed by `.` or `)`, each followed by a space), and one task checkbox (`[ ]`, `[x]`, or `[X]`) at the start of the line. For example, `- **Run the tests** first, always.`, `1. run the tests first always`, and `> Run *the* tests first, always!` are the same line. Marker stripping happens at the very start of the line, in that order, with no leading whitespace skipped, so an indented numbered marker or checkbox keeps its digits or `x` in the comparison.
+- A line's comparison text is built from the raw line, so the contents of a code span on the line count: `` Run `npm test` before every push. `` and `` Run `npm run lint` before every push. `` are different lines and are not duplicates.
+
+It does not report:
+
+- A line of fewer than five words, a heading line (up to three spaces, then one to six `#`, then a space, tab, or the end of the line), a table row (whose first non-blank character is `|`), or a line whose last non-blank character is `:`, even when such a line repeats.
+- A repeated line inside a fenced code block, or a line consisting only of a code span: the masked text is used to skip such lines, while comparison keys come from the raw text.
+- The same line in a different file. Lines are compared only within one file.
+- A line that repeats an instruction only inexactly, with different wording or a wrapped line break in different places, because matching is exact-only and single-line.
+
+### `filler-phrase`
+
+Explanation: Instruction files should not contain filler phrases that add tokens without information.
+
+It reports:
+
+- A listed filler phrase in prose, once per match, at the line and column of its first character. The message is `Filler phrase: <phrase>`, where `<phrase>` is the matched text as written, with any line break in it shown as one space.
+- Noting preambles: `it's worth noting`, `it is worth noting`, `it's important to note`, `it is important to note`, `it's important to remember`, `it is important to remember`, `it should be noted that`, `please note that`, and `keep in mind that`.
+- Throat-clearing phrases: `it goes without saying`, `needless to say`, `let me be clear`, `here's the thing`, and `as we can see`.
+- Recap closers: `in conclusion`, `in summary`, `to summarize`, and `to sum up`.
+- Back-references: `as previously mentioned`, `as mentioned above`, and `as noted above`.
+- Wordy connectors: `in order to`, `for the purpose of`, `in the event that`, `with respect to`, `in terms of`, `on a regular basis`, and `at the end of the day`; and the phrase `note that`.
+- Matching is case-insensitive and whole-word, a straight apostrophe matches a curly one, and the words of a phrase may be separated only by spaces, tabs, and at most one line break, where a carriage-return and line-feed pair or a lone carriage return each count as that one line break. Where listed phrases overlap, only the longest match at the earliest position is reported, so `Please note that` is reported once, as `please note that`, and not again as `note that`.
+- A phrase inside quotation marks, like any other phrase in prose.
+
+It does not report:
+
+- A phrase inside a fenced code block or a code span. Authors who want an example phrase to pass write it as a code span.
+- A would-be phrase whose words are separated by punctuation or a blank line, by more than one line break, or that sits inside a longer word.
+- Single filler words such as `just` and `simply`, which are not in the list.
+
+### `generic-instruction`
+
+Explanation: Instruction files should not restate generic advice the agent already follows.
+
+It reports:
+
+- A listed generic instruction in prose, once per match, at the line and column of its first character. The message is `Generic instruction: <phrase>`, where `<phrase>` is the matched text as written, with any line break in it shown as one space.
+- Code-quality platitudes: `write clean code`, `write clean and maintainable code`, `write clean, maintainable code`, `follow best practices`, `keep it simple`, `be consistent`, `use proper indentation`, and `document your code`.
+- Assistant-behavior defaults: `be helpful`, `be accurate`, `be thorough`, `do your best`, `use proper syntax`, and `write valid code`.
+- Meta-instructions: `read this carefully`, `read these instructions carefully`, `follow these instructions`, and `follow the instructions`.
+- Qualified-only phrases when no qualifier follows: `handle errors`, `write tests`, `follow the style guide`, `use descriptive names`, `use descriptive naming`, and `use descriptive variable names`.
+- Matching is case-insensitive and whole-word, and the words of a phrase may be separated only by spaces, tabs, and at most one line break, where a carriage-return and line-feed pair or a lone carriage return each count as that one line break. Punctuation inside a phrase, such as the comma in `write clean, maintainable code`, must appear in the text, followed by whitespace. Where listed phrases overlap, only the longest match at the earliest position is reported.
+- A phrase inside quotation marks, like any other phrase in prose.
+- A qualified-only phrase is spared when a qualifier follows it across a gap holding only spaces, tabs, and at most one line break: after `handle errors`, the word `with`, `using`, `via`, or `by`, either next or after one other word with the same gap rule before the qualifier; after `write tests`, the next word `for`, `that`, `using`, `with`, or `in`; after `follow the style guide`, the next word `at`, `in`, or `from`, or a following `:`, `(`, or `[` preceded only by optional spaces, tabs, and at most one line break. The `use descriptive` phrases have no qualifier and are always reported. So `Write tests that cover the parser.` passes, and `Write tests.` is reported.
+
+It does not report:
+
+- A phrase inside a fenced code block or a code span. Authors who want an example phrase to pass write it as a code span.
+- A would-be phrase whose words are separated by punctuation other than the punctuation inside the phrase itself, or by a blank line or more than one line break, or that sits inside a longer word.
+- A qualified-only phrase spared by a qualifier as above, including one whose phrase words or qualifier are separated by a carriage-return and line-feed pair, a lone carriage return, or another single line break.
+- A qualified variant beyond the qualifier sets above, such as a qualifier for `write tests` that is not the next word; such a phrase is still reported.
 
 ## Sources
 
