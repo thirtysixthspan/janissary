@@ -35,7 +35,7 @@ function resolveBackslashEscapes(destination: string): string {
   for (let index = 0; index < destination.length; index += 1) {
     const character = destination[index] ?? '';
     const next = destination[index + 1] ?? '';
-    if (character === '\\' && ASCII_PUNCTUATION.includes(next)) {
+    if (character === '\\' && next !== '' && ASCII_PUNCTUATION.includes(next)) {
       resolved += next;
       index += 1;
     } else {

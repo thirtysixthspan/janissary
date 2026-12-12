@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ruleRegistry } from '../rule-registry.js';
+import type { LintFile } from '../rule.js';
 import { runCli } from '../run-cli.js';
 import type { CliIo } from '../run-cli.js';
+import { brokenRelativeLink } from './broken-relative-link.js';
 
 const fixtureDir = path.resolve(import.meta.dirname, '..', '..', 'test-fixtures', 'broken-relative-link');
 const explanation = 'A relative Markdown link must point at a file or directory that exists.';
@@ -43,6 +45,20 @@ function violation(
 
 function atLine(violations: Violation[], file: string, line: number): Violation[] {
   return violations.filter((entry) => entry.file === file && entry.line === line);
+}
+
+function runRuleDirectly(text: string) {
+  const reports: { line: number; column: number; message: string }[] = [];
+  const file: LintFile = {
+    path: 'main.md',
+    absolutePath: path.join(fixtureDir, 'main.md'),
+    text,
+    configDir: fixtureDir,
+  };
+  brokenRelativeLink.check(file, (line, column, message) => {
+    reports.push({ line, column, message });
+  });
+  return reports;
 }
 
 describe('broken-relative-link rule', () => {
@@ -172,6 +188,18 @@ describe('broken-relative-link rule', () => {
     const { violations } = runFixture();
     expect(atLine(violations, 'main.md', 33)).toEqual([
       violation('main.md', 33, 1, 'Link target not found: missing\\(gone\\).md'),
+    ]);
+  });
+
+  it('checks a trailing lone backslash at end of file as written instead of dropping it', () => {
+    expect(runRuleDirectly('[ref]: existing.md\\')).toEqual([
+      { line: 1, column: 1, message: 'Link target not found: existing.md\\' },
+    ]);
+  });
+
+  it('collapses a doubled trailing backslash to one literal backslash in the checked path', () => {
+    expect(runRuleDirectly('[ref]: existing.md\\\\')).toEqual([
+      { line: 1, column: 1, message: 'Link target not found: existing.md\\\\' },
     ]);
   });
 });
