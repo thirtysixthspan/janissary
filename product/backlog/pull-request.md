@@ -7,17 +7,6 @@
 
 
 
-* Correct the pull request description's stale fence-walk anchors, which the final fence refactor moved.
-
-Existing Issue: The description's opening summary anchors the shared fence walk and the unclosed-fence helper in the masking module to specific lines, but the final leading-space sharing refactor moved those helpers, so the cited lines now hold different code and no longer prove the shared-walk claim. Severity: 2/10
-
-Existing Risk: 3/10 - A reviewer following those anchors lands on unrelated code and may discount the claim that masking and unclosed-fence reporting use one walk, weakening the evidence for a core design point of the change.
-
-Proposal Risk: 1/10 - Replacing the anchors with current lines can rot again on the next edit to that module, while path-and-function anchors remain findable by search even though they are less precise.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2524 "correct the description's stale fence-walk anchors". In the pull request description's "What" section, replace the line anchors for `walkFences` and `unclosedFenceOffset` in `agent-lint/src/markdown/mask-code.ts` with path-and-function anchors, or with current lines verified by searching for those function names in that file, keeping the claim that masking and the unclosed-fence rule use the one shared walk. Change no code or behavior. Verify by searching `agent-lint/src/markdown/mask-code.ts` for both function names and confirming every anchor in the edited description still names the code that proves its claim, and confirm the description of the other rules is untouched.
-
-
 * Deliver the completed plans' stale masking-module anchors and counted-lines figure, which the final fence refactor moved.
 
 Existing Issue: The completed own plan and the share-fence fix plan anchor several masking helpers to lines that now hold different code, and the fix plan restates its pre-edit counted-lines figure for that module, so a reader following those anchors or trusting that figure is sent to the wrong code or wrong headroom. Severity: 3/10
