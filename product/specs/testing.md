@@ -26,7 +26,7 @@ Canvas encoding is stubbed the same way: `toDataURL()` returns a minimal PNG dat
 
 ### Pull request CI
 
-Every pull request against `master` runs four checks in `.github/workflows/ci.yml`, each a separate job that installs dependencies with `npm ci` first. `typescript` runs `npm run typecheck`, `lint` runs `npm run lint`, `tests` runs `npm run test`, and `build` runs `npm run build`, the production server and web build. The build job catches a broken Vite config, asset plugin, or alias that typecheck and tests don't exercise. `scripts/ci-workflow.test.mjs` fails when any of the four jobs or its command goes missing.
+Every pull request against `master` runs five checks in `.github/workflows/ci.yml`, each a separate job. Four install dependencies with `npm ci` first: `typescript` runs `npm run typecheck`, `lint` runs `npm run lint`, `tests` runs `npm run test`, and `build` runs `npm run build`, the production server and web build. The fifth, `agent-lint`, installs the linter package's dependencies with `npm ci --prefix agent-lint` and runs `npm run lint:agents`. The build job catches a broken Vite config, asset plugin, or alias that typecheck and tests don't exercise. `scripts/ci-workflow.test.mjs` fails when any of the five jobs or its command goes missing.
 
 ### agent-lint package lint
 

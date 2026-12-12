@@ -57,3 +57,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+
+  agent-lint:
+    name: agent-lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: agent-lint/package-lock.json
+      - run: npm ci --prefix agent-lint
+      - run: npm run lint:agents
