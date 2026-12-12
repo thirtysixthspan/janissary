@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Correct the pull request description's mislabeled before-and-after CLI transcripts so each example runs in the config mode it claims.
-
-Existing Issue: The description's before transcript runs the new `--file` flag on the old CLI to show a config error the old binary could not produce with that command, and its after transcript labeled as no config present runs from the repository root where the implicit root config is in play, so the examples do not demonstrate the two config modes they claim to distinguish. Severity: 4/10
-
-Existing Risk: 4/10 - A reviewer approves the implicit-config design believing the transcripts proved the no-config default path, when that path is actually proven only by tests and the verification steps, leaving the central mode distinction in the change resting on mislabeled evidence.
-
-Proposal Risk: 2/10 - The correction is description-only and cannot change behavior, but the rewritten transcripts are snapshots that can go stale if messages or line numbers change, so they must be regenerated from live runs rather than edited by hand.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2529 "correct the mislabeled CLI transcripts in the pull request description". Rewrite the Behavior examples section of the pull request description (the body file used to open the pull request) so the before transcript shows the old behavior with commands the old CLI accepted — a bare invocation in a directory without `agent-lint.config.json` failing with the config-read error and exit 2 — and remove the claim that a scratch config was the only route to linting one file. Relabel the after transcript that runs from the repository root as the implicit root-config path it actually exercises, and add or point to a genuine no-config run from a scratch directory without a config for the default-severity claim, keeping the verified `How to verify` steps as the reproducible script. In the same pass, fix the verification step titled as repeated `--file` and `--rule` accumulation if its command repeats only `--rule`, and clarify the standalone README lead-in in `agent-lint/README.md` so “needs no config at all” cannot be read as “no config is used” when a config sits in the current directory. Verify by executing every corrected command from the states its transcript describes and comparing the NDJSON lines and exit codes exactly; the CLI behavior, severities, and `agent-lint/src/run-cli.test.ts` expectations must not change.

@@ -27,7 +27,7 @@ The `--config` form is the working one in this repository. It passes the reposit
 
 With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
 
-Naming files or globs with `--file` needs no config at all. From the repository root, after a build:
+Naming files or globs with `--file` never requires a config file. From the repository root, after a build:
 
 ```bash
 node agent-lint/dist/cli.js --file ai/tasks/example.md
