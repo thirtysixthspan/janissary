@@ -15,7 +15,6 @@ When the parent label is clicked, the parent tab is shown in place of the child.
 
 * update rate-plan-complexity based on recent planning outcomes.
 
-* Persist the orchestrator's recorded state to a file. build-a-complex-feature.md Step 6.2 asks the orchestrator to keep the full text of every backlog entry and the head SHA in context before repairs. Across dozens of fresh subagents that is fragile. Have the task write them to ./temp/ (entry text, head SHA, classification) and read from there.
 
 * Run a project setup script when a new workspace is provisioned. Conductor runs a repository-specific setup script after checkout to install dependencies or generate files. Janissary provisions a clean clone for a workspaced shell or harness, and profiles can launch a sequence of application commands (`product/specs/workspaced-agent.md`, `product/specs/profiles.md`). Let a project opt into a setup script that runs inside each new workspace before its first shell or harness starts, and show setup progress and failures alongside clone progress. Estimated complexity is high because setup has to participate in readiness and cancellation on both local and remote hosts. [Conductor workspace setup scripts](https://www.conductor.build/docs/reference/scripts#setup-scripts)
 
