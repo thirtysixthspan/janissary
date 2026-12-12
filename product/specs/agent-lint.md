@@ -1,5 +1,9 @@
 # Agent lint
 
+### Configuration file lookup
+
+With no argument, the configuration is read from `agent-lint.config.json` in the current working directory. Naming a file with `--config` reads that file instead, resolved against the current working directory, and the files it names stay relative to the configuration file's own directory. A missing configuration file is a config error. The package directory ships no configuration file of its own, so a run with no argument from inside the package directory in this repository fails that way, while the same run from the repository root finds the repository's configuration. Configuration may be omitted only when the current working directory contains an `agent-lint.config.json`.
+
 ### Code in checked files
 
 Link checking ignores text inside fenced code blocks and inline code spans, so example links shown in code are not checked as links. A link whose own text is an inline code span is still checked, because only the code span's characters are ignored and the surrounding link syntax remains. Ignoring code does not move later text: links after code keep their original line and column positions.
