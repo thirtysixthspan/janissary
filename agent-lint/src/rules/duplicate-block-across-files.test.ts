@@ -177,6 +177,18 @@ describe('duplicate-block-across-files rule', () => {
     expect(runCheckAll([lintFile('only.md', text)])).toEqual([]);
   });
 
+  it('counts distinct files and total occurrences when one file repeats a block also in another file', () => {
+    const words = seg('w', 32);
+    const message =
+      `Near-duplicate guidance block in 2 files (3 occurrences). Representative at first.md:1: "${textOf(words)}". ` +
+      `Occurrences: first.md:1 (similarity 1.00), first.md:3 (similarity 1.00), second.md:1 (similarity 1.00). ${extractionInstruction}`;
+    const files = [
+      lintFile('first.md', `${textOf(words)}\n\n${textOf(words)}\n`),
+      lintFile('second.md', `${textOf(words)}\n`),
+    ];
+    expect(runCheckAll(files)).toEqual([{ file: 'first.md', line: 1, column: 1, message }]);
+  });
+
   it('reports nothing for a one-file run', () => {
     expect(runCheckAll([lintFile('only.md', `${textOf(seg('w', 32))}\n`)])).toEqual([]);
   });
