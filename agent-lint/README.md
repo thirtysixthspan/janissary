@@ -112,6 +112,7 @@ It reports:
 - A percent-encoded destination is checked as its decoded path, falling back to the raw path when decoding fails.
 - The message for a missing destination is `Link target not found: <target>`, with `<target>` exactly as written. The message for a case-only mismatch is `Link target not found: <target> (case differs from <on-disk>)`, with each mismatched segment rewritten in the case found on disk.
 - A destination that exists as a directory, with or without a trailing slash, is valid and is not reported.
+- A destination whose resolved path lies outside the config file's directory is reported with the plain `Link target not found: <target>` message, with no case-differing hint, even when a file or directory exists there. A `../` destination that re-enters the config file's directory is checked normally, and one that stays outside is not.
 
 It does not report:
 
