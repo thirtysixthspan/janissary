@@ -13,8 +13,9 @@ const URL_TIMEOUT_MS = 20_000;
 // bounds both the retained buffer and the message a whole run would otherwise drown in.
 const STDERR_TAIL_LINES = 20;
 
-// The last lines of a stderr capture, trailing blank lines dropped. Applied on every chunk so
-// the retained buffer never grows past the tail a failure message would keep.
+// The last lines of a stderr capture, trailing blank lines dropped. Applied when a failure
+// message is built, not per chunk: trimming a chunk's trailing newline would merge lines
+// across chunk boundaries.
 export function stderrTail(text) {
   const trimmed = text.trimEnd();
   if (!trimmed) return '';
@@ -57,7 +58,17 @@ export function spawnJanus(repoRoot, scratch) {
     // its URL, that stderr is the only account of why — the exit code alone sent a capture
     // failure hunting through ports and locks for an EPERM it never named.
     child.stderr.on('data', (chunk) => {
-      stderr = stderrTail(stderr + String(chunk));
+      stderr += String(chunk);
+      // Retention must stay lossless across chunk boundaries: applying stderrTail here would
+      // trim the trailing newline of a chunk that ends at one, so the next chunk's first line
+      // would join onto the previous line. Splitting and rejoining on '\n' preserves every
+      // character; the last element is the partial line (or '' after a final newline), so
+      // keeping the last STDERR_TAIL_LINES elements plus that one bounds the buffer without
+      // merging lines. withStderrTail still applies the tail when the message is built.
+      const lines = stderr.split('\n');
+      if (lines.length > STDERR_TAIL_LINES + 1) {
+        stderr = lines.slice(-(STDERR_TAIL_LINES + 1)).join('\n');
+      }
     });
     child.on('exit', (code) => {
       clearTimeout(timer);
