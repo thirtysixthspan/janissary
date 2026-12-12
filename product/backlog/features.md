@@ -4,15 +4,11 @@
 
 ## development
 
-* build a custom linter for ai/ markdown files, take rules from other similar linters.
-
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
 * show tabs spawned by a harness in a new nested drop down menu
 
 * update rate-plan-complexity based on recent planning outcomes.
-
-* add roles as mcp resoource 
 
 * Persist the orchestrator's recorded state to a file. build-a-complex-feature.md Step 6.2 asks the orchestrator to keep the full text of every backlog entry and the head SHA in context before repairs. Across dozens of fresh subagents that is fragile. Have the task write them to ./temp/ (entry text, head SHA, classification) and read from there.
 
