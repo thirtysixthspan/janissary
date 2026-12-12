@@ -11,3 +11,7 @@ A backtick fence does not open when the rest of the opening line after the backt
 ### Link destinations
 
 A link or reference definition destination may be separated from the opening parenthesis, a following title or closing parenthesis, or a reference colon by spaces and at most one line break. A blank line at any of those positions ends the candidate instead, so shaped text separated by a blank line is not checked as a link or definition and produces no broken-link report. A single line break at those positions still checks the destination as before.
+
+### Checked paths outside the directory being checked
+
+A checked path that resolves outside the directory being checked is treated as missing, even when a file with that name exists beside that directory, and it is never given a case hint for a file outside that directory. The directory being checked itself is not outside it, so a path resolving to that directory is checked as before.

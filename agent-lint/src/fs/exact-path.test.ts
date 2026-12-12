@@ -66,4 +66,21 @@ describe('checkExactPath', () => {
     expect(() => checkExactPath(configDir, at('Top.md', 'child.md'))).not.toThrow();
     expect(checkExactPath(configDir, at('Top.md', 'child.md'))).toEqual({ status: 'missing' });
   });
+
+  it('reports missing for the config directory parent itself', () => {
+    expect(checkExactPath(configDir, path.dirname(configDir))).toEqual({ status: 'missing' });
+  });
+
+  it('reports missing for an existing sibling file reached only by a parent segment', () => {
+    const sibling = path.join(path.dirname(configDir), `${path.basename(configDir)}-outside.md`);
+    writeFileSync(sibling, 'content');
+    try {
+      expect(checkExactPath(configDir, path.join(configDir, '..', path.basename(sibling)))).toEqual({
+        status: 'missing',
+      });
+      expect(checkExactPath(configDir, sibling)).toEqual({ status: 'missing' });
+    } finally {
+      rmSync(sibling, { force: true });
+    }
+  });
 });
