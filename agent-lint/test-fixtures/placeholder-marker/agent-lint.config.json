@@ -1,0 +1,4 @@
+{
+  "files": ["main.md"],
+  "rules": { "placeholder-marker": "error" }
+}

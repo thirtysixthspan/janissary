@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, and links with empty or placeholder destinations, so broken references, swallowing fences, and unfinished links in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, and unresolved placeholder markers, so broken references, swallowing fences, unfinished links, and leftover markers in agent instruction files are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, and `empty-link-destination` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, and `placeholder-marker` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -53,7 +53,8 @@ A config file is JSON with these keys:
   "rules": {
     "broken-relative-link": "error",
     "unclosed-code-fence": "error",
-    "empty-link-destination": "error"
+    "empty-link-destination": "error",
+    "placeholder-marker": "error"
   }
 }
 ```
@@ -73,7 +74,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, or the first backtick or tilde of an unclosed fence.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, or the first character of a placeholder marker.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -101,7 +102,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has three rules.
+This release has four rules.
 
 ### `broken-relative-link`
 
@@ -156,6 +157,23 @@ It does not report:
 - A destination with a real fragment, such as `#setup`, or a lowercase spelling of a placeholder word, such as `todo`.
 - A reference definition whose label is exactly `//`, so the `[//]: # (comment)` idiom passes. A reference definition with any other label is reported, as is an inline link whose link text is `//`, such as `[//](#)`.
 - Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked, because only the code span's characters are ignored.
+
+### `placeholder-marker`
+
+Explanation: Instruction files must not contain unresolved placeholder markers.
+
+It reports:
+
+- The uppercase words `TODO`, `TBD`, `FIXME`, `XXX`, and `PLACEHOLDER` as whole tokens; a bracketed insertion `[INSERT ...]` or `<INSERT ...>` whose closing bracket is on the same line; and a `{{...}}` template variable with non-empty content on one line, where whitespace-only content counts as non-empty.
+- `TODO`, `TBD`, `FIXME`, or `XXX` in any letter case as a whole token immediately followed by `:`, such as `todo:` or `Todo:`. `PLACEHOLDER` has no colon form, so only its uppercase form is reported.
+- Each occurrence once, in text order, at the line and column of its first character, with the message `Unresolved placeholder: <marker>`. The marker is as written, without a trailing colon; for a bracketed or template marker it is the whole bracketed or templated text, brackets included. A marker word inside a bracketed insertion or template variable is not reported separately — only the outer marker is.
+
+It does not report:
+
+- A lowercase or mixed-case word with no following colon, such as `a todo list` or `Todo`, or a lowercase `placeholder:`.
+- A marker word inside a longer token, such as `TODOS`, `XXXL`, `TODO_LIST`, or `mytodo`, where a token neighbour is a letter, digit, or underscore. The same boundary applies on both sides for the uppercase and colon forms.
+- A bracketed insertion other than the literal uppercase `INSERT` form, such as `[insert ...]` or `[INSERTING ...]`, an empty `{{}}`, or a bracketed or template form with no closing bracket on its line as such, although a whole-token marker word inside it can still be reported on its own.
+- Markers inside fenced code blocks and inline code spans.
 
 ## Sources
 
