@@ -4,24 +4,7 @@
 
 ## development
 
-* add five lint rules to agent-lint as described in research/lint-rules.md
-  1. Invisible and bidirectional Unicode characters — research/lint-rules.md:1065
-  The strongest value-per-line in the catalogue. These characters are invisible in diffs and rendered GitHub views, so human review cannot catch them — a lint scan is the only defence (Trojan Source bidi overrides, zero-width carriers). It's one code-point range scan over the raw text, report U+XXXX + position, exempt ZWJ inside emoji sequences per the catalogue strategy. Zero hits in the current tree.
-  2. Hardcoded secrets, API keys, tokens and private keys — research/lint-rules.md:1021
-  Instruction files get committed and pasted into agent contexts, and a leaked key is irreversible. Restrict v1 to unambiguous provider shapes (AKIA…, sk-ant-, sk-proj-, ghp_/github_pat_, xox…, AIza…, PEM private-key headers) over raw text including code fences, suppress ${…}/<…> placeholders, and never echo the match in the NDJSON message — type and location only. Skip generic password= assignments and entropy heuristics in v1; that's where false positives live. Zero hits in the current tree.
-  3. Unclosed / invalid code fence — research/lint-rules.md:1489
-  One unclosed fence silently swallows the rest of the rendered file — and it also defeats agent-lint itself: maskCode treats everything after an unclosed fence as code (agent-lint/src/markdown/mask-code.ts:71), so broken-relative-link quietly stops checking the remainder. The CommonMark fence-matching logic already exists unexported in that module (fenceRun/isClosingFence, agent-lint/src/markdown/mask-code.ts:14); a rule reusing it is a short line scan. Zero hits in the current tree.
-  4. Unresolved placeholder marker — research/lint-rules.md:534
-  Agent-specific harm: a leftover TODO/TBD/[INSERT …]/{{var}} in shipped instructions is read by an agent as a task or as content. ~10 tools implement this. Implementation is a word-boundary dictionary scan over maskCode(text) prose (fences and code spans masked, per the catalogue's shared mechanism); template files are already handled by the existing ignores mechanism. In the current tree the only hits are backticked mentions (ai/tasks/research/find-technical-debt.md:59), which masking suppresses — zero prose hits.
-  5. Empty or malformed link URL — research/lint-rules.md:1237
-  Closes a hole in the one shipped rule: broken-relative-link deliberately skips destinations that are empty after stripping and those starting with # (agent-lint/src/rules/broken-relative-link.ts:146, :27), so [x](), [x](#) and [x](TODO) currently pass clean while looking finished in review. Near-zero new code: linkDestinations(maskCode(text)) already yields '' and '#' destinations; flag the empty/placeholder set, exempting the [//]: # comment idiom already documented in agent-lint/README.md. Zero hits in the current tree.
-
-
-* add 5 agent-lint rules:
-Duplicate instruction within a file (research/lint-rules.md:450) — exact repeats after case/marker/emphasis normalization. The fuzzy Jaccard variants also work without deps but need threshold tuning; exact-only is the safe v1.
-Filler phrases and padded prose (research/lint-rules.md:71) — fixed phrase-list regex ("it's important to note…", throat-clearing, recap closers). Directly deletable tokens; cost is maintaining the list.
-Redundant generic or default-restating instruction (research/lint-rules.md:527) — "write clean code", "follow best practices", "read this carefully": phrase dictionary, with project-specific qualified variants excluded.
-Low information density (research/lint-rules.md:92) — unique-word/stop-word ratios per section. Pure arithmetic, but it flags sections, not lines, so it's less actionable than the three above.
+* need a way to prevent tabs using delegation from throwing the unread flag and triggering a notification if they are just waiting on agent responses and not completely done. 
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
