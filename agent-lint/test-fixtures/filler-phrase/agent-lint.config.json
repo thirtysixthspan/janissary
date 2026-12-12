@@ -1,0 +1,4 @@
+{
+  "files": ["main.md"],
+  "rules": { "filler-phrase": "warn" }
+}

@@ -65,3 +65,9 @@ A shape that begins with a letter prefix is not reported when the character imme
 A prose line that exactly repeats an earlier line in the same file is reported at the line's first non-blank character, with the message `Duplicate of line <N>` naming the first line with that text; a third copy also names the first line, which is not itself reported. Matching ignores letter case, emphasis, punctuation, and blockquote, list, numbered-list, and task-checkbox markers at the start of the line, and a trailing carriage return. The contents of a code span on the line are part of the line, so two lines that differ only inside a code span are not duplicates.
 
 Only lines of five or more words are compared. Headings, table rows, lines ending in a colon, and lines inside fenced code blocks or consisting only of a code span are not compared or reported. The same line in different files is never reported, because lines are compared only within one file.
+
+### Filler phrases
+
+A listed filler phrase in prose is reported at its first character, with the message `Filler phrase: <phrase>`, where `<phrase>` is the matched text as written, with any line break shown as one space. The list covers noting preambles, throat-clearing phrases, recap closers, back-references, wordy connectors, and `note that`. Matching is case-insensitive and whole-word, a straight apostrophe matches a curly one, and the words of a phrase may be separated only by spaces, tabs, and at most one line break; any other character between them, or a blank line, prevents a match. Where listed phrases overlap, only the longest match at the earliest position is reported, once.
+
+A phrase inside quotation marks is reported like any other, and a phrase inside a fenced code block or a code span is not reported. Single filler words are not in the list. The root configuration enables this rule at warn, so its hits print without failing the run.

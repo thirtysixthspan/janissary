@@ -8,6 +8,7 @@
     "placeholder-marker": "error",
     "invisible-unicode": "error",
     "hardcoded-secret": "error",
-    "duplicate-instruction": "warn"
+    "duplicate-instruction": "warn",
+    "filler-phrase": "warn"
   }
 }

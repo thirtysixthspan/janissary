@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, and instructions repeated in the same file, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, and tokens spent re-reading an instruction the same file already gave are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, and filler phrases in instruction files, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, and tokens spent on phrases that add no information are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction` to `"warn"`, so its hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction` and `filler-phrase` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction` and `filler-phrase` to `"warn"`, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
 
 ## Use it stand-alone
 
@@ -23,7 +23,7 @@ npm run build
 node dist/cli.js --config ../agent-lint.config.json
 ```
 
-The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes no violation lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
+The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes only `duplicate-instruction` and `filler-phrase` warn lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
 
 With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
 
@@ -57,7 +57,8 @@ A config file is JSON with these keys:
     "placeholder-marker": "error",
     "invisible-unicode": "error",
     "hardcoded-secret": "error",
-    "duplicate-instruction": "warn"
+    "duplicate-instruction": "warn",
+    "filler-phrase": "warn"
   }
 }
 ```
@@ -77,7 +78,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, or the first non-blank character of a repeated instruction line.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, or the first character of a filler phrase.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -105,7 +106,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has seven rules.
+This release has eight rules.
 
 ### `broken-relative-link`
 
@@ -233,6 +234,27 @@ It does not report:
 - A repeated line inside a fenced code block, or a line consisting only of a code span: the masked text is used to skip such lines, while comparison keys come from the raw text.
 - The same line in a different file. Lines are compared only within one file.
 - A line that repeats an instruction only inexactly, with different wording or a wrapped line break in different places, because matching is exact-only and single-line.
+
+### `filler-phrase`
+
+Explanation: Instruction files should not contain filler phrases that add tokens without information.
+
+It reports:
+
+- A listed filler phrase in prose, once per match, at the line and column of its first character. The message is `Filler phrase: <phrase>`, where `<phrase>` is the matched text as written, with any line break in it shown as one space.
+- Noting preambles: `it's worth noting`, `it is worth noting`, `it's important to note`, `it is important to note`, `it's important to remember`, `it is important to remember`, `it should be noted that`, `please note that`, and `keep in mind that`.
+- Throat-clearing phrases: `it goes without saying`, `needless to say`, `let me be clear`, `here's the thing`, and `as we can see`.
+- Recap closers: `in conclusion`, `in summary`, `to summarize`, and `to sum up`.
+- Back-references: `as previously mentioned`, `as mentioned above`, and `as noted above`.
+- Wordy connectors: `in order to`, `for the purpose of`, `in the event that`, `with respect to`, `in terms of`, `on a regular basis`, and `at the end of the day`; and the phrase `note that`.
+- Matching is case-insensitive and whole-word, a straight apostrophe matches a curly one, and the words of a phrase may be separated only by spaces, tabs, and at most one line break, where a carriage-return and line-feed pair or a lone carriage return each count as that one line break. Where listed phrases overlap, only the longest match at the earliest position is reported, so `Please note that` is reported once, as `please note that`, and not again as `note that`.
+- A phrase inside quotation marks, like any other phrase in prose.
+
+It does not report:
+
+- A phrase inside a fenced code block or a code span. Authors who want an example phrase to pass write it as a code span.
+- A would-be phrase whose words are separated by punctuation or a blank line, by more than one line break, or that sits inside a longer word.
+- Single filler words such as `just` and `simply`, which are not in the list.
 
 ## Sources
 
