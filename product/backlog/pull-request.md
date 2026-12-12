@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle whole-run duplicate-block warnings in the agent-linter warning-fix playbook, whose single-file rerun cannot verify a cross-file fix.
-
-Existing Issue: The warning-fix playbook still states that three rules run at warn severity and verifies every fix by rerunning the violated rule on the single target file, while the new cross-file rule is whole-run, reports nothing on a one-file run by design, and prescribes a remedy that edits every occurrence across files. Severity: 4/10
-
-Existing Risk: 4/10 - An agent following the playbook can record a cross-file warning as fixed from a rerun that is empty for any single file, then churn through occurrence files one at a time without the shared-file extraction the warning message prescribes.
-
-Proposal Risk: 1/10 - The playbook change is prose-only and leaves the leave-alone defaults intact, so a mishandled cross-file warning stays unresolved and visible rather than being edited wrongly, though a future whole-run rule with a different remedy shape would still need its own carve-out.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2531 "handle whole-run duplicate-block-across-files warnings in the warning-fix playbook". In ai/tasks/fix-agent-linter-warnings.md, correct the warn-rule count from three to four, add a recipe for this rule under the by-rule recipes stating that it is a whole-run rule whose message lists every occurrence across files and whose extraction remedy therefore falls under this playbook's leave-alone rule for fixes touching more than one file, and carve whole-run rules out of the rerun-just-the-violated-rule-on-just-the-target-file verification so confirmation runs the rule over every file the message names (each occurrence file passed together, or the full configured run) and checks the cluster message itself rather than an always-empty single-file result, while leaving the existing per-rule recipes and severity handling untouched. Verify by demonstrating with the fixture files in agent-lint/test-fixtures/duplicate-block-across-files/ that a single-file run reports nothing for this rule while a run naming both fixture files reports the cluster, and confirm the unchanged rule tests in agent-lint/src/rules/duplicate-block-across-files.test.ts still pass.
-
-
 * Test the duplicate-block message counts when one file repeats a block that also appears in another file.
 
 Existing Issue: Every exact-message test for the new rule expects the distinct-file count to equal the occurrence count, so the formatter's distinct-path counting is never observed taking a different value from its flattened occurrence counting. Severity: 3/10
