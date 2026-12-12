@@ -2,6 +2,7 @@
   "files": ["ai/**/*.md", "AGENTS.md"],
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
-    "broken-relative-link": "error"
+    "broken-relative-link": "error",
+    "unclosed-code-fence": "error"
   }
 }

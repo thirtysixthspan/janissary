@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, so broken references in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist and fenced code blocks that are never closed, so broken references and swallowing fences in agent instruction files are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link` and `unclosed-code-fence` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -51,7 +51,8 @@ A config file is JSON with these keys:
   "files": ["ai/**/*.md", "AGENTS.md"],
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
-    "broken-relative-link": "error"
+    "broken-relative-link": "error",
+    "unclosed-code-fence": "error"
   }
 }
 ```
@@ -71,7 +72,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the opening `[` of the link, image, or reference definition.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, or the first backtick or tilde of an unclosed fence.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -99,7 +100,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has exactly one rule.
+This release has two rules.
 
 ### `broken-relative-link`
 
@@ -123,6 +124,21 @@ It does not report:
 - Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked.
 - Links inside indented code blocks and HTML blocks are still checked, because only fenced code blocks and inline code spans are ignored.
 - Paths in prose or backticks are not checked.
+
+### `unclosed-code-fence`
+
+Explanation: Every fenced code block must be closed.
+
+It reports:
+
+- A top-level fenced code block that is still open at the end of the file, once, at the line and column of its first backtick or tilde, past any indent of up to three spaces.
+- The message is `Code fence is never closed; the rest of the file is treated as code`.
+- Text after an unclosed fence is treated as code by the other rules, so fixing the fence also restores checking of that text.
+
+It does not report:
+
+- A closed fence, including one whose closing fence is followed only by spaces or tabs.
+- A three-backtick one-line code span, which is inline code rather than a fence.
 
 ## Sources
 
