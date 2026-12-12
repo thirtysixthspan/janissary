@@ -1,6 +1,6 @@
-import { segmentBlocks } from '../markdown/segment-blocks.js';
-import type { SegmentedBlock } from '../markdown/segment-blocks.js';
-import type { LintFile, Rule, WholeRunReport } from '../rule.js';
+import { segmentBlocks } from '../../markdown/segment-blocks.js';
+import type { SegmentedBlock } from '../../markdown/segment-blocks.js';
+import type { LintFile, Rule, WholeRunReport } from '../../rule.js';
 import { clusterBlocks } from './duplicate-block-clustering.js';
 import type {
   BlockCluster,

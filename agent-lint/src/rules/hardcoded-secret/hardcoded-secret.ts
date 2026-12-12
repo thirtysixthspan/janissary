@@ -1,5 +1,5 @@
-import { positionAt } from '../markdown/position.js';
-import type { Rule } from '../rule.js';
+import { positionAt } from '../../markdown/position.js';
+import type { Rule } from '../../rule.js';
 import { hardcodedSecretPatterns } from './hardcoded-secret-patterns.js';
 
 export const hardcodedSecret: Rule = {

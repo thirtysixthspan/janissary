@@ -1,14 +1,15 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile, WholeRunReport } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile, WholeRunReport } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
 import { duplicateBlockAcrossFiles } from './duplicate-block-across-files.js';
 
 const fixtureDir = path.resolve(
   import.meta.dirname,
+  '..',
   '..',
   '..',
   'test-fixtures',

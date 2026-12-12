@@ -2,13 +2,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ruleRegistry } from '../rule-registry.js';
-import type { LintFile } from '../rule.js';
-import { runCli } from '../run-cli.js';
-import type { CliIo } from '../run-cli.js';
+import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
+import { runCli } from '../../run-cli.js';
+import type { CliIo } from '../../run-cli.js';
 import { hardcodedSecret } from './hardcoded-secret.js';
 
-const configDir = path.resolve(import.meta.dirname, '..', '..');
+const configDir = path.resolve(import.meta.dirname, '..', '..', '..');
 const explanation = 'Instruction files must not contain API keys, tokens, or private keys.';
 const message = 'Possible secret found';
 

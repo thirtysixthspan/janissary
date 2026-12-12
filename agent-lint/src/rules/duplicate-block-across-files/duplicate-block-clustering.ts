@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { talismanOverlap } from '../talisman-overlap.js';
+import { talismanOverlap } from '../../talisman-overlap.js';
 
 export interface BlockOccurrence {
   path: string;

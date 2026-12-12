@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { talismanOverlap } from '../talisman-overlap.js';
+import { talismanOverlap } from '../../talisman-overlap.js';
 import { clusterBlocks } from './duplicate-block-clustering.js';
 import type { BlockOccurrence } from './duplicate-block-clustering.js';
 
