@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, and invisible or bidirectional Unicode characters, so broken references, swallowing fences, unfinished links, leftover markers, and characters no reader can see in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, and hardcoded secrets, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, and secrets committed in agent instruction files are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, and `invisible-unicode` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -55,7 +55,8 @@ A config file is JSON with these keys:
     "unclosed-code-fence": "error",
     "empty-link-destination": "error",
     "placeholder-marker": "error",
-    "invisible-unicode": "error"
+    "invisible-unicode": "error",
+    "hardcoded-secret": "error"
   }
 }
 ```
@@ -75,7 +76,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, or the first character of a run of invisible characters.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, or the first character of a possible secret.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -103,7 +104,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has five rules.
+This release has six rules.
 
 ### `broken-relative-link`
 
@@ -189,6 +190,31 @@ It does not report:
 
 - A byte-order mark U+FEFF at the very start of the file. The same character at any later position, including immediately after a leading one, is reported.
 - The invisible characters that form part of these emoji sequences: a presentation selector U+FE0E or U+FE0F immediately following an extended pictographic character, or between a keycap base (a digit, `#`, or `*`) and its combining keycap mark U+20E3; a zero-width joiner U+200D with an extended pictographic character before and after it in the same cluster; tag characters that decode to a recognised subdivision identifier (`gbeng`, `gbsct`, or `gbwls`) following the black flag U+1F3F4 and ending with the cancel tag U+E007F; and the combining keycap mark U+20E3 after a digit, `#`, or `*`, with an optional presentation selector between them. ZWJ emoji sequences, U+FE0F emoji presentation, keycaps, and recognised subdivision flags therefore pass. Any other invisible character is reported even beside an emoji, including tag characters after a general emoji or a regional indicator, an unrecognised tag sequence after the black flag, and variation-supplement selectors after an emoji, as are a zero-width joiner or a variation selector after a letter.
+
+### `hardcoded-secret`
+
+Explanation: Instruction files must not contain API keys, tokens, or private keys.
+
+It reports:
+
+- A hardcoded secret of an unambiguous provider shape anywhere in the raw file text, including inside fenced code blocks and inline code spans, once per match, in text order, at the line and column of the match's first character. The message is exactly `Possible secret found`; it never contains the matched text or a provider name.
+- AWS access key identifiers: `AKIA` or `ASIA` followed by exactly 16 characters drawn from uppercase letters and the digits 2 to 7.
+- Anthropic API keys: `sk-ant-api03-` or `sk-ant-admin01-` followed by exactly 93 characters of letters, digits, underscore, or hyphen and then the two characters `AA`.
+- OpenAI API keys: `sk-proj-`, `sk-svcacct-`, or `sk-admin-` followed by at least 40 characters of letters, digits, underscore, or hyphen.
+- GitHub tokens: `ghp_` followed by exactly 36 alphanumeric characters, or `github_pat_` followed by exactly 82 characters of letters, digits, or underscore.
+- Slack tokens: `xoxb-` followed by 10 to 13 digits, a hyphen, 10 to 13 digits, and zero or more further characters of letters, digits, or hyphen; or `xoxp` or `xoxe` followed by three groups of a hyphen and 10 to 13 digits, then a hyphen and 28 to 34 characters of letters, digits, or hyphen.
+- Google API keys: `AIza` followed by exactly 35 characters of letters, digits, underscore, or hyphen.
+- npm access tokens: `npm_` followed by exactly 36 alphanumeric characters.
+- Stripe live secret keys: `sk_live_` followed by 10 to 99 alphanumeric characters.
+- PEM private-key headers: five hyphens and the word `BEGIN`, then at most 100 characters of uppercase letters, digits, underscore, hyphen, or space, then the words `PRIVATE KEY`. Only the header is matched.
+- JSON Web Tokens by shape only: an opening segment beginning `eyJ` and continuing with one or more base64url characters, a dot, a second segment beginning `eyJ` and continuing with one or more base64url characters, a dot, and a third segment of one or more base64url characters. No segment is decoded.
+- A shape whose prefix starts with a letter (every shape except the PEM header) only when the character before it is not a letter, digit, underscore, or hyphen; start of text counts. For the fixed-length shapes — AWS, Anthropic, GitHub, Google, and npm — the character after the match must also not be a character of the shape's body alphabet, so a key embedded in a longer run of key characters is not reported. Variable-length shapes have no following bound beyond the body their pattern consumes.
+- Documented example keys and a bare PEM private-key header inside a fence, because there is no example exemption.
+
+It does not report:
+
+- A placeholder interrupting a prefix or body, such as an angle-bracketed variable name or a dollar-brace environment reference in place of the key characters, because every shape needs its full body of key characters and none of those placeholder characters is a key character. Write such a placeholder instead of a secret.
+- A shorter body than the shape requires, or a fixed-length shape embedded in a longer run of its body characters.
 
 ## Sources
 

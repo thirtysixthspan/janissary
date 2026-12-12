@@ -6,6 +6,7 @@
     "unclosed-code-fence": "error",
     "empty-link-destination": "error",
     "placeholder-marker": "error",
-    "invisible-unicode": "error"
+    "invisible-unicode": "error",
+    "hardcoded-secret": "error"
   }
 }
