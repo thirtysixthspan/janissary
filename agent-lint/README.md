@@ -27,6 +27,17 @@ The `--config` form is the working one in this repository. It passes the reposit
 
 With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
 
+Naming files or globs with `--file` needs no config at all. From the repository root, after a build:
+
+```bash
+node agent-lint/dist/cli.js --file ai/tasks/example.md
+node agent-lint/dist/cli.js --file 'ai/tasks/**/*.md'
+node agent-lint/dist/cli.js --config ./agent-lint.config.json --file ai/tasks/example.md
+node agent-lint/dist/cli.js --file ai/tasks/example.md --rule filler-phrase
+```
+
+From the repository root, each form runs with that root config's rules — the first two find `agent-lint.config.json` in the current directory, the third names it — with `--file` replacing its file list for the run. See Arguments below for resolution rules and the severities used when no config is present.
+
 The package scripts are:
 
 - `build` runs `tsc -p tsconfig.json` and compiles the sources to `dist/`.
@@ -34,13 +45,19 @@ The package scripts are:
 - `test` runs `vitest run` and executes the package test suite.
 - `lint` runs `eslint .` with the package's own ESLint configuration.
 
-## The `--config` argument
+## Arguments
 
-`--config` is the only option. With no argument, the linter reads `agent-lint.config.json` in the current working directory. `--config <path>` reads that file instead, resolved against the current working directory.
+Three kinds of argument are accepted: `--config <path>`, `--file <pattern>`, and `--rule <rule-id>`. Any other flag or a positional argument is a config error, and the error `message` names the bad argument. `--config` without a path, `--file` without a pattern, and `--rule` without a rule id — each including its empty `=` form — are config errors. Given `--config` more than once, the last value wins; `--file` and `--rule` may each be given any number of times and every value accumulates, each `--file` value being a file path or a glob pattern and each `--rule` value a rule id.
 
-`--config` without a path, any other flag, and any positional argument are config errors. The error `message` names the bad argument.
+- **No `--file`.** The linter reads `agent-lint.config.json` in the current working directory, or the file `--config` names, resolved against the current working directory. It lints the config's `files` patterns minus its `ignores`, at the config's rule severities.
+- **`--file` with `--config`.** The config supplies the rules, and the `--file` patterns replace the config's `files` list for this run. Patterns resolve against the config file's directory, and config `ignores` do not remove files named with `--file`. The config file itself is still read and validated as usual.
+- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
 
-The `files` and `ignores` globs, destinations starting with `/`, and every reported `file` path resolve against the config file's directory.
+**`--rule` selection.** Naming one or more `--rule` values limits the run to those rules among the ones the run already enables — by its config when one is in play (named or found in the current directory), otherwise by the built-in defaults — in the order that config or default list enables them, with a repeated name counting once. An id this release does not know is a config error naming it. A named rule a config omits or sets to `off` does not run; naming it changes nothing there. `--rule` alone names no files: the file source still comes from `--file` patterns, or from a config — the default `agent-lint.config.json` in the current working directory when neither `--file` nor `--config` appears.
+
+In every form, a `files` or `--file` pattern that matches no regular file is a config error naming the pattern, overlapping patterns lint a matched file once, and results are in sorted order. A pattern starting with `-` uses the `--file=<pattern>` form, as in `node dist/cli.js --file=-draft.md`.
+
+The `files` and `ignores` globs, destinations starting with `/`, and every reported `file` path resolve against the config file's directory. In a no-config `--file` run, the current working directory takes that directory's place.
 
 ## Configuration
 
@@ -78,9 +95,9 @@ Each violation is written as it is found, before the next file is read, as one N
 
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
-- `file` is the path relative to the config file's directory, with `/` separators.
+- `file` is the path relative to the config file's directory, or to the current working directory in a no-config `--file` run, with `/` separators.
 - `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first character of a filler phrase, or the first character of a generic instruction.
-- `severity` is the severity configured for the rule, `"error"` or `"warn"`.
+- `severity` is the severity the rule runs at in this run, `"error"` or `"warn"`.
 - `message` describes the violation.
 
 Nothing else is written to standard output. There is no summary line, no array brackets, and no banner. One violation line looks like this:

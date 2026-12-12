@@ -1,0 +1,5 @@
+{
+  "files": ["*.md"],
+  "ignores": ["b.md"],
+  "rules": { "stub-rule": "error" }
+}

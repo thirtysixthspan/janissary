@@ -1,10 +1,12 @@
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ConfigError, loadConfig } from './config.js';
+import { ConfigError, loadConfig, type LoadedConfig } from './config.js';
 import { expandFiles } from './files.js';
 import { lintFiles } from './lint.js';
 import type { EnabledRule } from './lint.js';
-import type { Rule } from './rule.js';
+import type { Rule, Severity } from './rule.js';
+import { defaultRuleSeverities } from './rule-registry.js';
 
 export interface CliIo {
   readFile: (absolutePath: string) => string;
@@ -22,25 +24,81 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-function parseConfigPath(args: string[]): string | undefined {
-  let values: Record<string, string | boolean | string[] | undefined>;
+interface CliArgs {
+  configPath: string | undefined;
+  files: string[];
+  rules: string[];
+}
+
+function parseCliArgs(args: string[]): CliArgs {
+  let config: string | undefined;
+  let files: string[];
+  let rules: string[];
   try {
-    ({ values } = parseArgs({
+    const parsed = parseArgs({
       args,
-      options: { config: { type: 'string' } },
+      options: {
+        config: { type: 'string' },
+        file: { type: 'string', multiple: true },
+        rule: { type: 'string', multiple: true },
+      },
       strict: true,
-    }));
+    });
+    config = parsed.values.config;
+    files = parsed.values.file ?? [];
+    rules = parsed.values.rule ?? [];
   } catch (error) {
     if (errorCode(error)?.startsWith('ERR_PARSE_ARGS')) {
-      throw new ConfigError(errorText(error).replace(/^TypeError \[[^\]]+]: /, ''));
+      const detail = errorText(error).replace(/^TypeError \[[^\]]+]: /, '');
+      throw new ConfigError(detail.split('. To specify a positional argument')[0]);
     }
     throw error;
   }
-  const config = values['config'];
   if (config === '') {
     throw new ConfigError('--config requires a non-empty path');
   }
-  return typeof config === 'string' ? config : undefined;
+  if (files.some((pattern) => pattern === '')) {
+    throw new ConfigError('--file requires a non-empty pattern');
+  }
+  if (rules.some((ruleId) => ruleId === '')) {
+    throw new ConfigError('--rule requires a non-empty rule id');
+  }
+  return { configPath: config, files, rules };
+}
+
+function enabledFromRules(rules: Record<string, Severity>, registry: Record<string, Rule>): EnabledRule[] {
+  const enabled: EnabledRule[] = [];
+  for (const [id, severity] of Object.entries(rules)) {
+    if (severity !== 'off') {
+      enabled.push({ rule: registry[id], severity });
+    }
+  }
+  return enabled;
+}
+
+function enabledByDefault(registry: Record<string, Rule>): EnabledRule[] {
+  return Object.values(registry).map((rule) => ({
+    rule,
+    severity: defaultRuleSeverities[rule.id] ?? 'warn',
+  }));
+}
+
+function resolveEnabled(
+  selected: string[],
+  configured: Record<string, Severity> | undefined,
+  registry: Record<string, Rule>,
+): EnabledRule[] {
+  for (const id of selected) {
+    if (!Object.hasOwn(registry, id)) {
+      throw new ConfigError(`unknown rule id "${id}"`);
+    }
+  }
+  const base = configured ? enabledFromRules(configured, registry) : enabledByDefault(registry);
+  if (selected.length === 0) {
+    return base;
+  }
+  const wanted = new Set(selected);
+  return base.filter(({ rule }) => wanted.has(rule.id));
 }
 
 export function runCli(
@@ -50,16 +108,33 @@ export function runCli(
   io: CliIo,
 ): number {
   try {
-    const configPath = path.resolve(workingDirectory, parseConfigPath(args) ?? 'agent-lint.config.json');
-    const { config, configDir } = loadConfig(configPath, registry);
-    const files = expandFiles(configDir, config.files, config.ignores);
-    const enabled: EnabledRule[] = [];
-    for (const [id, severity] of Object.entries(config.rules)) {
-      if (severity !== 'off') {
-        enabled.push({ rule: registry[id], severity });
+    const { configPath: configArg, files: filePatterns, rules: selectedRules } = parseCliArgs(args);
+    const hasFiles = filePatterns.length > 0;
+    let baseDir: string;
+    let files: string[];
+    let enabled: EnabledRule[];
+    // --file overrides only the file list: a config in the working directory
+    // still supplies rules when present, and stays required when no --file
+    // names files. With --file and no config present, defaults apply.
+    let loaded: LoadedConfig | undefined;
+    if (configArg !== undefined) {
+      loaded = loadConfig(path.resolve(workingDirectory, configArg), registry);
+    } else {
+      const defaultConfigPath = path.resolve(workingDirectory, 'agent-lint.config.json');
+      if (!hasFiles || existsSync(defaultConfigPath)) {
+        loaded = loadConfig(defaultConfigPath, registry);
       }
     }
-    const sawError = lintFiles(files, configDir, enabled, io.readFile, io.writeOut);
+    if (loaded) {
+      baseDir = loaded.configDir;
+      enabled = resolveEnabled(selectedRules, loaded.config.rules, registry);
+      files = expandFiles(baseDir, hasFiles ? filePatterns : loaded.config.files, hasFiles ? [] : loaded.config.ignores);
+    } else {
+      baseDir = path.resolve(workingDirectory);
+      enabled = resolveEnabled(selectedRules, undefined, registry);
+      files = expandFiles(baseDir, filePatterns, []);
+    }
+    const sawError = lintFiles(files, baseDir, enabled, io.readFile, io.writeOut);
     return sawError ? 1 : 0;
   } catch (error) {
     if (error instanceof ConfigError) {
