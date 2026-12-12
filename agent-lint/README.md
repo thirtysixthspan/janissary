@@ -56,9 +56,11 @@ A config file is JSON with these keys:
 }
 ```
 
-- `files` is required. It is a list of glob patterns naming the files to lint. A file matched by more than one pattern is linted once, and results are in sorted order. A pattern that matches no file is a config error.
-- `ignores` is optional. It is a list of glob patterns whose matches are removed from the files to lint.
-- `rules` maps a rule id to `"error"`, `"warn"`, or `"off"`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. Each violation carries its rule's configured severity.
+- `files` is required and must be a non-empty list of strings. It is a list of glob patterns naming the files to lint. A file matched by more than one pattern is linted once, and results are in sorted order. A pattern that matches no file is a config error.
+- `ignores` is optional. It is a list of glob patterns whose matches are removed from the files to lint. When `ignores` is absent, no files are removed.
+- `rules` is required. It is an object mapping a rule id to `"error"`, `"warn"`, or `"off"`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. An empty `rules` object is valid and runs no rule, so a run with an empty `rules` object lints the matched files with nothing checked and exits 0 when nothing else goes wrong. A rule absent from `rules` does not run, even when the rule exists in this release; only a rule id listed in `rules` can run. An id listed in `rules` that this release does not know is a config error. Each violation carries its rule's configured severity.
+
+Unknown top-level keys in the config file are ignored.
 
 ## Output format
 
