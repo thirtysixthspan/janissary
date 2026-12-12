@@ -122,6 +122,24 @@ describe('invisible-unicode rule', () => {
     ]);
   });
 
+  it('reports an incomplete tag sequence after the black flag as one run at the first tag character', () => {
+    expect(
+      runRuleDirectly('\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\n'),
+    ).toEqual([
+      {
+        line: 1,
+        column: 3,
+        message: '5 invisible characters: U+E0067 U+E0062 U+E0065 U+E006E U+E0067',
+      },
+    ]);
+  });
+
+  it('reports the cancel tag immediately after the black flag on its own', () => {
+    expect(runRuleDirectly('\u{1F3F4}\u{E007F}\n')).toEqual([
+      { line: 1, column: 3, message: '1 invisible character: U+E007F' },
+    ]);
+  });
+
   it('reports tag characters after a general emoji as one run at the first tag character', () => {
     expect(runRuleDirectly('\u{1F600}\u{E0067}\u{E0062}\u{E007F}\n')).toEqual([
       { line: 1, column: 3, message: '3 invisible characters: U+E0067 U+E0062 U+E007F' },
@@ -153,6 +171,18 @@ describe('invisible-unicode rule', () => {
       { line: 1, column: 2, message: '1 invisible character: U+200D' },
     ]);
     expect(runRuleDirectly('a\uFE0F\n')).toEqual([
+      { line: 1, column: 2, message: '1 invisible character: U+FE0F' },
+    ]);
+  });
+
+  it('reports a joiner after an extended pictographic character when only a letter follows it', () => {
+    expect(runRuleDirectly('\u{1F600}\u200Da\n')).toEqual([
+      { line: 1, column: 3, message: '1 invisible character: U+200D' },
+    ]);
+  });
+
+  it('reports a presentation selector after a digit with no following keycap mark', () => {
+    expect(runRuleDirectly('1\uFE0F\n')).toEqual([
       { line: 1, column: 2, message: '1 invisible character: U+FE0F' },
     ]);
   });
