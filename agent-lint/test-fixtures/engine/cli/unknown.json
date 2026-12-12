@@ -1,4 +1,4 @@
 {
   "files": ["*.md"],
-  "rules": { "nope": "error" }
+  "rules": { "nope": { "severity": "error" } }
 }

@@ -1,4 +1,0 @@
-{
-  "files": ["main.md"],
-  "rules": { "empty-link-destination": "error" }
-}

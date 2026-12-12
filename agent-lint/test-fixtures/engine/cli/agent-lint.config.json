@@ -1,4 +1,4 @@
 {
   "files": ["*.md"],
-  "rules": { "stub-rule": "error" }
+  "rules": { "stub-rule": { "severity": "error" } }
 }

@@ -264,6 +264,7 @@ describe('runCli', () => {
       'invisible-unicode': 'error',
       'hardcoded-secret': 'error',
       'duplicate-instruction': 'warn',
+      'duplicate-block-across-files': 'warn',
       'filler-phrase': 'warn',
       'generic-instruction': 'warn',
     });
