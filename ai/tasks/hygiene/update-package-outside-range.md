@@ -85,7 +85,7 @@ If research shows the upgrade requires changes this task is not allowed to make 
 Before the version changes, write down what must still be true afterwards. This is what "retain the existing product specification behavior" means in practice, and it has to be concrete.
 
 1. **Read the relevant specs.** Find the `product/specs/` file(s) describing behavior this package produces or shapes — rendering, parsing, sanitization, terminal emulation, scheduling, storage, network. Read them and list the specific, checkable statements they make about behavior the package is responsible for.
-2. **Find the tests that already pin that behavior.** For each spec statement, note the test(s) that cover it, or note that none do. A spec statement with no test behind it is exactly where a silent change lands unnoticed — those are the ones you verify by hand in Step 6, and the ones you add tests for in Step 7.
+2. **Find the tests that already pin that behavior.** For each spec statement, note the test(s) that cover it, or note none do. A spec statement with no test behind it is exactly where a silent change lands unnoticed — those are the ones you verify by hand in Step 6, and the ones you add tests for in Step 7.
 3. **Note the user-visible surfaces involved** — which tab, which command, which output — so Step 6 knows where to look.
 
 Keep this contract list. Steps 6, 7, and 8 all work from it.

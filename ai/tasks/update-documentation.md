@@ -57,7 +57,7 @@ npm run docs:build 2>&1
 
 This must finish with **no errors**. If it already fails before you touch anything, STOP and tell the user — do not start doc work on a broken site.
 
-The build is slow — run it exactly twice in a normal run: once here, once in Step 5. Read the result from the tool output; do not re-run it to filter differently. Note that the build fails on dead links (that's your Step 5 safety net for link typos), but it does **not** fail on a page missing from the sidebar — that check is manual (Step 5).
+The build is slow — run it exactly twice in a normal run: once here, once in Step 5. Read the result from the tool output; do not re-run it to filter differently. Note the build fails on dead links (that's your Step 5 safety net for link typos), but it does **not** fail on a page missing from the sidebar — that check is manual (Step 5).
 
 ---
 

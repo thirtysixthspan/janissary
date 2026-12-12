@@ -191,7 +191,7 @@ If either gate is unchecked, finish that task before continuing. If a task canno
 
 ### 2i. Final question phase — resolve remaining and new questions
 
-**After the plan is complete, another questioning phase occurs in order to resolve any open questions.** Read the improved plan and check this list:
+**After the plan is complete, another questioning phase occurs to resolve any open questions.** Read the improved plan and check this list:
 
 - [ ] You can state the primary user flow in one or two sentences.
 - [ ] You know the behavior for every edge case you identified.

@@ -97,7 +97,7 @@ Key rules during implementation:
 
 - **Match existing conventions.** Use the same libraries, patterns, and naming the surrounding code uses. Check `package.json` or the file's existing imports before assuming a library is available.
 - **Import extensions.** Relative imports in `src/` must carry `.js` (NodeNext). Relative imports in `web/src/` stay extensionless.
-- **No comments unless the plan specifies them.** Write clean code; let it speak for itself.
+- **No comments unless the plan specifies them.**
 
 ---
 
@@ -106,7 +106,7 @@ Key rules during implementation:
 1. Run `npm --silent run check:diff -- --quiet`. It must pass clean, including the new regression test.
 2. Re-run the reproduction from Step 1 and confirm the faulty behavior is gone — the scenario that used to fail now behaves correctly.
 3. Verify the fix end to end in a live instance of the app, if possible. The procedure is below.
-4. If the plan's Verification section describes other manual steps, perform them. If manual verification is not possible in this environment, note that in the report.
+4. If the plan's Verification section describes other manual steps, perform them. If manual verification is not possible in this environment, note in the report.
 
 ### Live end-to-end verification
 

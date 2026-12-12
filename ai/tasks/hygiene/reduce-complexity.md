@@ -108,7 +108,7 @@ src/foo.ts
                  from 30 to the 15 allowed  sonarjs/cognitive-complexity
 ```
 
-It tells you the **file** and the **function line** that is carrying too much branching/nesting. Note that lint reports a line, not a name — if your work item named a function and the line has drifted since the item was written, trust the name and find it in the file.
+It tells you the **file** and the **function line** that is carrying too much branching/nesting. Note lint reports a line, not a name — if your work item named a function and the line has drifted since the item was written, trust the name and find it in the file.
 
 ---
 

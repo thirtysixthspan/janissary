@@ -94,7 +94,7 @@ Key rules during implementation:
 
 - **Match existing conventions.** Use the same libraries, patterns, and naming the surrounding code uses. Check `package.json` or the file's existing imports before assuming a library is available.
 - **Import extensions.** Relative imports in `src/` must carry `.js` (NodeNext). Relative imports in `web/src/` stay extensionless.
-- **No comments unless the plan specifies them.** Write clean code; let it speak for itself.
+- **No comments unless the plan specifies them.**
 - **Every file the plan names, touch.** Every file the plan does not name, leave alone.
 
 ---
