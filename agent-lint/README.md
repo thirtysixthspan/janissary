@@ -261,13 +261,13 @@ Explanation: Guidance duplicated across files should be extracted into shared gu
 It reports:
 
 - A guidance block of at least 30 words that appears in two or more of the files selected for a run, once per merged cluster, at the representative occurrence's first non-blank character, after all per-file findings. The message names the number of distinct files and occurrences in the cluster (`Near-duplicate guidance block in <F> files (<O> occurrences)`), the representative's `file:line` and its text with whitespace collapsed to single spaces, and every merged occurrence as `file:line` grouped by variant with each variant's similarity to the representative to two decimal places, ending with an instruction to extract the common guidance to a shared guidance file, replace each occurrence with a reference a standalone task execution will follow (the existing "execute X in full" pattern), and preserve sentences unique to each variant rather than blind-replacing.
-- Exact copies merge at similarity 1.00. Near copies merge at a similarity of at least 0.55 to the representative variant, subject to sharing at least 10 word 3-grams. Variants scoring from 0.35 up to but not including 0.55 against a cluster's representative variant, with at least 10 shared 3-grams, are listed in a `Possibly related:` sentence on the first cluster against whose representative they score in that band instead of being merged into that cluster, and do not count toward that cluster's file or occurrence totals, although they may still merge into the best qualifying cluster whose representative they score at least 0.55 against.
+- Exact copies merge at similarity 1.00. Near copies merge at a similarity of at least 0.55 to the representative variant, subject to sharing at least 10 distinct shared word 3-grams. Variants scoring from 0.35 up to but not including 0.55 against a cluster's representative variant, with at least 10 distinct shared word 3-grams, are listed in a `Possibly related:` sentence on the first cluster against whose representative they score in that band instead of being merged into that cluster, and do not count toward that cluster's file or occurrence totals, although they may still merge into the best qualifying cluster whose representative they score at least 0.55 against.
 - Clusters print in representative-occurrence order (the order files were linted in, then line), deterministically on every run with identical input.
 
 It does not report:
 
 - A block of fewer than 30 words, a block repeated only within one file, or a cluster confined to one file, so a run selecting a single file reports nothing for this rule.
-- A heavily paraphrased copy scoring below 0.35 to the representative variant, or sharing fewer than 10 word 3-grams with it, because detection is lexical rather than semantic.
+- A heavily paraphrased copy scoring below 0.35 to the representative variant, or sharing fewer than 10 distinct shared word 3-grams with it, because detection is lexical rather than semantic.
 - Headings, table rows, and fenced-code content, which never form blocks, and any file the run's configuration ignores.
 
 ### `filler-phrase`
