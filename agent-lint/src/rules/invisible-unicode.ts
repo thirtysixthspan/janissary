@@ -7,6 +7,8 @@ const KEYCAP = 0x20e3;
 const BOM = 0xfeff;
 const BLACK_FLAG = 0x1f3f4;
 const CANCEL_TAG = 0xe007f;
+const TAG_OFFSET = 0xe0000;
+const RECOGNISED_SUBDIVISION_IDENTIFIERS = new Set(['gbeng', 'gbsct', 'gbwls']);
 const ZERO_WIDTH_JOINER = 0x200d;
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
@@ -28,10 +30,22 @@ function isKeycapBase(codePoint: number): boolean {
 }
 
 function isTagCharacter(codePoint: number): boolean {
-  return codePoint >= 0xe0000 && codePoint <= 0xe007f;
+  return codePoint >= TAG_OFFSET && codePoint <= CANCEL_TAG;
 }
 
-function completeTagSequenceExemptions(codePoints: number[]): boolean[] {
+function isRecognisedSubdivisionIdentifier(
+  codePoints: number[],
+  start: number,
+  end: number,
+): boolean {
+  const identifier = codePoints
+    .slice(start, end)
+    .map((codePoint) => String.fromCodePoint(codePoint - TAG_OFFSET))
+    .join('');
+  return RECOGNISED_SUBDIVISION_IDENTIFIERS.has(identifier);
+}
+
+function recognisedSubdivisionFlagExemptions(codePoints: number[]): boolean[] {
   const exemptions = codePoints.map(() => false);
   for (let index = 0; index < codePoints.length; index += 1) {
     if (codePoints[index] !== BLACK_FLAG) {
@@ -45,7 +59,11 @@ function completeTagSequenceExemptions(codePoints: number[]): boolean[] {
     ) {
       end += 1;
     }
-    if (end > index + 1 && codePoints[end] === CANCEL_TAG) {
+    if (
+      end > index + 1 &&
+      codePoints[end] === CANCEL_TAG &&
+      isRecognisedSubdivisionIdentifier(codePoints, index + 1, end)
+    ) {
       for (let tag = index + 1; tag <= end; tag += 1) {
         exemptions[tag] = true;
       }
@@ -102,7 +120,7 @@ function reportableHits(text: string): Hit[] {
   for (const part of segmenter.segment(text)) {
     const characters = [...part.segment];
     const codePoints = characters.map((character) => character.codePointAt(0) ?? 0);
-    const tagExemptions = completeTagSequenceExemptions(codePoints);
+    const tagExemptions = recognisedSubdivisionFlagExemptions(codePoints);
     let index = part.index;
     for (let characterIndex = 0; characterIndex < characters.length; characterIndex += 1) {
       const character = characters[characterIndex] ?? '';

@@ -80,6 +80,46 @@ describe('invisible-unicode rule', () => {
         '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\n',
       ),
     ).toEqual([]);
+    expect(
+      runRuleDirectly(
+        '\u{1F3F4}\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}\n',
+      ),
+    ).toEqual([]);
+    expect(
+      runRuleDirectly(
+        '\u{1F3F4}\u{E0067}\u{E0062}\u{E0077}\u{E006C}\u{E0073}\u{E007F}\n',
+      ),
+    ).toEqual([]);
+  });
+
+  it('reports a terminated tag sequence spelling an ordinary word after the black flag', () => {
+    expect(
+      runRuleDirectly(
+        '\u{1F3F4}\u{E0073}\u{E0065}\u{E0063}\u{E0072}\u{E0065}\u{E0074}\u{E007F}\n',
+      ),
+    ).toEqual([
+      {
+        line: 1,
+        column: 3,
+        message:
+          '7 invisible characters: U+E0073 U+E0065 U+E0063 U+E0072 U+E0065 U+E0074 U+E007F',
+      },
+    ]);
+  });
+
+  it('reports a recognised subdivision identifier with an extra tag character after the black flag', () => {
+    expect(
+      runRuleDirectly(
+        '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E0078}\u{E007F}\n',
+      ),
+    ).toEqual([
+      {
+        line: 1,
+        column: 3,
+        message:
+          '7 invisible characters: U+E0067 U+E0062 U+E0065 U+E006E U+E0067 U+E0078 U+E007F',
+      },
+    ]);
   });
 
   it('reports tag characters after a general emoji as one run at the first tag character', () => {
