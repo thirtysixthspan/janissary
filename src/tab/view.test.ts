@@ -365,14 +365,16 @@ describe('buildTabView', () => {
     expect(view.flags).toContain('browser');
   });
 
-  // The flag stands for the tab's `-b` launch, so a gone-browser report, which the band carries,
-  // leaves it lit. See the Metadata row in `tabs.md`.
+  // The flag stands for the tab's `-b` launch, so a gone-browser report, which the notification
+  // carries, leaves it lit. See the Metadata row in `tabs.md`.
   it('keeps \'browser\' in flags once the harness reports a browser gone', () => {
     const tab = makeTab('claude', '#fff');
     tab.browser = true;
     tab.harness = { name: 'claude', program: 'claude', ptyId: 'pty-1', status: 'running' };
     expect(buildTabView(tab, defaultContext).flags).toContain('browser');
-    tab.harness.browserError = 'e2e browser exited';
+    tab.harness.browserRunning = true;
+    expect(buildTabView(tab, defaultContext).flags).toEqual(['browserInUse']);
+    delete tab.harness.browserRunning;
     expect(buildTabView(tab, defaultContext).flags).toEqual(['browser']);
   });
 
@@ -395,15 +397,13 @@ describe('buildTabView', () => {
     it('returns to the plain \'browser\' flag when that browser is reported gone', () => {
       const tab = browserTab();
       tab.harness!.browserRunning = true;
-      tab.harness!.browserError = 'e2e browser exited';
       delete tab.harness!.browserRunning;
       expect(flagsOf(tab)).toEqual(['browser']);
     });
 
-    // The band keeps the earlier death on record, but a browser is in use again.
+    // The notification keeps the earlier death on record, but a browser is in use again.
     it('reports \'browserInUse\' for a fresh browser a later connect started after a death', () => {
       const tab = browserTab();
-      tab.harness!.browserError = 'e2e browser exited';
       tab.harness!.browserRunning = true;
       expect(flagsOf(tab)).toEqual(['browserInUse']);
     });

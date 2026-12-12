@@ -604,26 +604,25 @@ describe('RemoteManager browser-exited frames', () => {
     );
   });
 
-  // A harness tab's body is its PTY and nothing renders its log, so the report rides the harness
-  // view the way a failed workspace clone does — not the transcript the notifications feed uses.
-  it('puts the report on the tab itself, not only in the notifications feed', () => {
+  it('does not put the report on the tab itself', () => {
     const tab = harnessTab('creator', 'rpty1');
     const h = browserHarness([tab]);
     h.send('rpty1', 'e2e browser exited\nlaunch failed');
-    expect(tab.harness?.browserError).toBe('e2e browser exited\nlaunch failed');
+    expect(tab.harness).not.toHaveProperty('browserError');
     expect(h.append).not.toHaveBeenCalled();
   });
 
   it('falls back to naming the remote when the frame carries no message', () => {
     const tab = harnessTab('creator', 'rpty1');
-    browserHarness([tab]).send('rpty1');
-    expect(tab.harness?.browserError).toBe('e2e browser stopped on the remote host');
+    const h = browserHarness([tab]);
+    h.send('rpty1');
+    expect(notify).toHaveBeenCalledWith(h.managers, 'e2e-browser-gone', 'creator', 'e2e browser stopped on the remote host');
   });
 
   it('reports nothing on a tab the frame does not name', () => {
     const tab = harnessTab('creator', 'rpty1');
     browserHarness([tab]).send('gone-session', 'e2e browser exited');
-    expect(tab.harness?.browserError).toBeUndefined();
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it('clears the browser-in-use mark a started browser left', () => {

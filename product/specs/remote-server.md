@@ -203,8 +203,8 @@ connect from one of its own clients — a fact it
 acts on rather than an endpoint computed here and shipped over, since the endpoint names ports on
 the machine the browser actually runs on. In the other direction a new frame reports that the
 remote's browser is gone, which the local side surfaces the same way a local browser's death is
-surfaced — a notifications line and a band on the tab above its terminal — named against the tab that
-owns that session rather than the channel, since joined tabs share one. That frame carries the
+surfaced — a notifications line — named against the tab that owns that session rather than the
+channel, since joined tabs share one. That frame carries the
 message the remote composed, the confined browser's own output included: only that host saw it, and
 the tab that needs it is on this side of the channel. The message is optional, and a frame without
 one is reported as `e2e browser stopped on the remote host` and nothing more. A remote session that
