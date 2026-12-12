@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { lintFiles } from './lint.js';
-import type { LintFile, Rule, WholeRunReport } from './rule.js';
+import type { LintFile, Rule, RuleOptions, WholeRunReport } from './rule.js';
 
 const configDir = '/config';
 const at = (...parts: string[]) => path.join(configDir, ...parts);
@@ -21,7 +21,7 @@ function makeWholeRunStub(overrides: {
   id?: string;
   seen?: LintFile[];
   reportsPerFile?: boolean;
-  checkAll?: (files: LintFile[], report: WholeRunReport) => void;
+  checkAll?: (files: LintFile[], report: WholeRunReport, options?: RuleOptions) => void;
 } = {}): Rule {
   const rule: Rule = {
     id: overrides.id ?? 'whole-run-stub',
@@ -236,6 +236,31 @@ describe('lintFiles', () => {
     expect(received[0]?.map((file) => file.path)).toEqual(['a.md', 'b.md']);
     expect(received[0]?.[0]).toBe(seen[0]);
     expect(received[0]?.[1]).toBe(seen[1]);
+  });
+
+  it('hands the enabled rule options record to the whole-run hook', () => {
+    const received: Array<RuleOptions | undefined> = [];
+    const options = { minimum_files: 2 };
+    lintFiles(
+      ['a.md'],
+      configDir,
+      [
+        {
+          rule: makeWholeRunStub({
+            reportsPerFile: false,
+            checkAll: (_files, _report, ruleOptions) => {
+              received.push(ruleOptions);
+            },
+          }),
+          severity: 'warn',
+          options,
+        },
+      ],
+      () => 'text',
+      () => undefined,
+    );
+    expect(received).toEqual([options]);
+    expect(received[0]).toBe(options);
   });
 
   it('returns true and writes the exact NDJSON line for an error whole-run report, path verbatim', () => {

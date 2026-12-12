@@ -152,14 +152,14 @@ describe('loadConfig', () => {
 
   it.each(['error', 'warn', 'off'] as const)('returns stub-rule at %s unchanged and never calls check', (severity) => {
     const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': severity } });
-    expect(loaded.config.rules).toEqual({ 'stub-rule': severity });
+    expect(loaded.config.rules).toEqual({ 'stub-rule': { severity, options: {} } });
     expect(checkCalls).toBe(0);
   });
 
   it('returns the validated config with the absolute config directory', () => {
     const loaded = loadObject({ files: ['a.md'], ignores: ['b.md'], rules: { 'stub-rule': 'warn' } });
     expect(loaded).toEqual({
-      config: { files: ['a.md'], ignores: ['b.md'], rules: { 'stub-rule': 'warn' } },
+      config: { files: ['a.md'], ignores: ['b.md'], rules: { 'stub-rule': { severity: 'warn', options: {} } } },
       configDir: dir,
     });
     expect(path.isAbsolute(loaded.configDir)).toBe(true);
@@ -168,7 +168,11 @@ describe('loadConfig', () => {
 
   it('ignores an unrelated extra top-level key', () => {
     const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': 'off' }, extra: true });
-    expect(loaded.config).toEqual({ files: ['a.md'], ignores: [], rules: { 'stub-rule': 'off' } });
+    expect(loaded.config).toEqual({
+      files: ['a.md'],
+      ignores: [],
+      rules: { 'stub-rule': { severity: 'off', options: {} } },
+    });
   });
 
   it('fails on files before rules', () => {
@@ -186,6 +190,50 @@ describe('loadConfig', () => {
     expectConfigError(
       () => loadObject({ files: ['a.md'], rules: { nope: 'bogus' } }),
       'unknown rule id "nope"',
+    );
+  });
+
+  it('loads an object entry with only severity like the string form', () => {
+    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'warn' } } });
+    expect(loaded.config.rules).toEqual({ 'stub-rule': { severity: 'warn', options: {} } });
+  });
+
+  it('reports a missing severity in an object entry as an invalid severity', () => {
+    expectConfigError(
+      () => loadObject({ files: ['a.md'], rules: { 'stub-rule': {} } }),
+      'invalid severity for rule "stub-rule": undefined',
+    );
+  });
+
+  it('reports an invalid severity in an object entry as an invalid severity', () => {
+    expectConfigError(
+      () => loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'nope' } } }),
+      'invalid severity for rule "stub-rule": "nope"',
+    );
+  });
+
+  it('reports an option for a rule without an options hook as unknown', () => {
+    expectConfigError(
+      () => loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'warn', bogus: 1 } } }),
+      'invalid option for rule "stub-rule": unknown option "bogus"',
+    );
+  });
+
+  it('preserves options accepted by the rule hook and wraps its error detail', () => {
+    registry = {
+      'stub-rule': {
+        id: 'stub-rule',
+        explanation: 'Stub rule explanation.',
+        check: () => {},
+        validateOptions: (options) =>
+          Object.hasOwn(options, 'allowed') ? undefined : 'allowed is required',
+      },
+    };
+    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'warn', allowed: true } } });
+    expect(loaded.config.rules).toEqual({ 'stub-rule': { severity: 'warn', options: { allowed: true } } });
+    expectConfigError(
+      () => loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'warn', other: 1 } } }),
+      'invalid option for rule "stub-rule": allowed is required',
     );
   });
 });

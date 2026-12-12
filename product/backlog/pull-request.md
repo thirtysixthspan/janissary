@@ -2,8 +2,6 @@
 
 # pull-request
 
-* add a minimum_files configuration that requires there to be at least n number of files containing the matching text to fail the rule. set the default to 3
-
 * the following parameters should be configurable by passing an object to the rule in the config:
 MINIMUM_WORDS = 30
 MINIMUM_SHARED_TRIGRAMS = 10

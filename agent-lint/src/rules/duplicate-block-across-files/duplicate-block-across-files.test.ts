@@ -1,8 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ruleRegistry } from '../../rule-registry.js';
-import type { LintFile, WholeRunReport } from '../../rule.js';
+import type { LintFile, RuleOptions, WholeRunReport } from '../../rule.js';
 import { runCli } from '../../run-cli.js';
 import type { CliIo } from '../../run-cli.js';
 import { duplicateBlockAcrossFiles } from './duplicate-block-across-files.js';
@@ -72,7 +73,7 @@ function lintFile(pathname: string, text: string): LintFile {
   };
 }
 
-function runCheckAll(files: LintFile[]): WholeRunFinding[] {
+function runCheckAll(files: LintFile[], options?: RuleOptions): WholeRunFinding[] {
   const reports: WholeRunFinding[] = [];
   const checkAll = duplicateBlockAcrossFiles.checkAll;
   if (checkAll === undefined) {
@@ -81,7 +82,7 @@ function runCheckAll(files: LintFile[]): WholeRunFinding[] {
   const report: WholeRunReport = (filePath, line, column, message) => {
     reports.push({ file: filePath, line, column, message });
   };
-  checkAll(files, report);
+  checkAll(files, report, options);
   return reports;
 }
 
@@ -153,7 +154,7 @@ describe('duplicate-block-across-files rule', () => {
       `Near-duplicate guidance block in 2 files (2 occurrences). Representative at a1.md:1: "${textOf(main)}". ` +
       `Occurrences: a1.md:1 (similarity 1.00), a2.md:1 (similarity 1.00). ` +
       `Possibly related: b1.md:3 (similarity 0.35). ${extractionInstruction}`;
-    expect(runCheckAll(files)).toEqual([{ file: 'a1.md', line: 1, column: 1, message }]);
+    expect(runCheckAll(files, { minimum_files: 2 })).toEqual([{ file: 'a1.md', line: 1, column: 1, message }]);
   });
 
   it('reports clusters in representative-occurrence order, overriding clustering creation order', () => {
@@ -166,7 +167,7 @@ describe('duplicate-block-across-files rule', () => {
       ['x3.md', xWords],
       ['y2.md', yWords],
     ]);
-    const reports = runCheckAll(files);
+    const reports = runCheckAll(files, { minimum_files: 2 });
     expect(reports.map((report) => report.file)).toEqual(['y1.md', 'x1.md']);
     expect(reports[0]?.message).toContain('Representative at y1.md:1:');
     expect(reports[1]?.message).toContain('Representative at x1.md:1:');
@@ -187,7 +188,7 @@ describe('duplicate-block-across-files rule', () => {
       lintFile('first.md', `${textOf(words)}\n\n${textOf(words)}\n`),
       lintFile('second.md', `${textOf(words)}\n`),
     ];
-    expect(runCheckAll(files)).toEqual([{ file: 'first.md', line: 1, column: 1, message }]);
+    expect(runCheckAll(files, { minimum_files: 2 })).toEqual([{ file: 'first.md', line: 1, column: 1, message }]);
   });
 
   it('reports nothing for a one-file run', () => {
@@ -204,6 +205,86 @@ describe('duplicate-block-across-files rule', () => {
         ]),
       ),
     ).toEqual([]);
+  });
+
+  it('reports nothing by default for a block in two files and reports it in three files', () => {
+    const words = seg('w', 32);
+    const twoFiles = filesWithBlocks([
+      ['a.md', words],
+      ['b.md', words],
+    ]);
+    expect(runCheckAll(twoFiles)).toEqual([]);
+    const threeFiles = filesWithBlocks([
+      ['a.md', words],
+      ['b.md', words],
+      ['c.md', words],
+    ]);
+    const reports = runCheckAll(threeFiles);
+    expect(reports).toHaveLength(1);
+    expect(reports[0]?.file).toBe('a.md');
+    expect(reports[0]?.message).toContain('Near-duplicate guidance block in 3 files (3 occurrences)');
+  });
+
+  it('reports nothing for three files when minimum_files is 4', () => {
+    const words = seg('w', 32);
+    const files = filesWithBlocks([
+      ['a.md', words],
+      ['b.md', words],
+      ['c.md', words],
+    ]);
+    expect(runCheckAll(files, { minimum_files: 4 })).toEqual([]);
+  });
+
+  it.each([0, 1, -1, 2.5, '3'] as const)('rejects minimum_files value %j in validateOptions', (value) => {
+    const validateOptions = duplicateBlockAcrossFiles.validateOptions;
+    if (validateOptions === undefined) {
+      throw new Error('duplicate-block-across-files must implement validateOptions');
+    }
+    expect(validateOptions({ minimum_files: value })).toBe('minimum_files must be an integer of at least 2');
+  });
+
+  it('accepts minimum_files 2 and 3 and rejects unknown options in validateOptions', () => {
+    const validateOptions = duplicateBlockAcrossFiles.validateOptions;
+    if (validateOptions === undefined) {
+      throw new Error('duplicate-block-across-files must implement validateOptions');
+    }
+    expect(validateOptions({})).toBeUndefined();
+    expect(validateOptions({ minimum_files: 2 })).toBeUndefined();
+    expect(validateOptions({ minimum_files: 3 })).toBeUndefined();
+    expect(validateOptions({ minimum_words: 30 })).toBe('unknown option "minimum_words"');
+  });
+
+  it('exits 2 with a config error when the configuration sets minimum_files to 1', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'agent-lint-duplicate-block-'));
+    try {
+      writeFileSync(path.join(dir, 'main.md'), `${textOf(seg('w', 32))}\n`);
+      writeFileSync(path.join(dir, 'other.md'), `${textOf(seg('w', 32))}\n`);
+      writeFileSync(
+        path.join(dir, 'agent-lint.config.json'),
+        JSON.stringify({
+          files: ['main.md', 'other.md'],
+          rules: { 'duplicate-block-across-files': { severity: 'warn', minimum_files: 1 } },
+        }),
+      );
+      const out: string[] = [];
+      const err: string[] = [];
+      const io: CliIo = {
+        readFile: (absolutePath) => readFileSync(absolutePath, 'utf8'),
+        writeOut: (line) => out.push(line),
+        writeErr: (line) => err.push(line),
+      };
+      const code = runCli(['--config', 'agent-lint.config.json'], dir, ruleRegistry, io);
+      expect(code).toBe(2);
+      expect(out).toEqual([]);
+      expect(err).toEqual([
+        `${JSON.stringify({
+          error: 'config',
+          message: 'invalid option for rule "duplicate-block-across-files": minimum_files must be an integer of at least 2',
+        })}\n`,
+      ]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('per-file check reports nothing even for repeated block text', () => {

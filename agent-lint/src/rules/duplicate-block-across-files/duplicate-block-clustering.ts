@@ -31,6 +31,12 @@ const MINIMUM_SHARED_TRIGRAMS = 10;
 const MERGE_THRESHOLD = 0.55;
 const RELATED_THRESHOLD = 0.35;
 
+export const DEFAULT_MINIMUM_FILES = 3;
+
+export interface ClusterBlocksOptions {
+  minimumFiles?: number;
+}
+
 interface Variant {
   occurrences: BlockOccurrence[];
   firstIndex: number;
@@ -111,14 +117,14 @@ function groupVariants(input: BlockOccurrence[]): Variant[] {
   return [...byHash.values()].sort(compareVariants);
 }
 
-function isReportable(cluster: ClusterState): boolean {
+function isReportable(cluster: ClusterState, minimumFiles: number): boolean {
   const paths = new Set<string>();
   for (const { variant } of cluster.variants) {
     for (const occurrence of variant.occurrences) {
       paths.add(occurrence.path);
     }
   }
-  return paths.size >= 2;
+  return paths.size >= minimumFiles;
 }
 
 function toBlockCluster(cluster: ClusterState): BlockCluster {
@@ -164,7 +170,8 @@ function findPlacement(variant: Variant, clusters: ClusterState[]): Placement {
   return placement;
 }
 
-export function clusterBlocks(input: BlockOccurrence[]): BlockCluster[] {
+export function clusterBlocks(input: BlockOccurrence[], options?: ClusterBlocksOptions): BlockCluster[] {
+  const minimumFiles = options?.minimumFiles ?? DEFAULT_MINIMUM_FILES;
   const clusters: ClusterState[] = [];
   for (const variant of groupVariants(input)) {
     const placement = findPlacement(variant, clusters);
@@ -184,5 +191,5 @@ export function clusterBlocks(input: BlockOccurrence[]): BlockCluster[] {
       });
     }
   }
-  return clusters.filter(isReportable).map(toBlockCluster);
+  return clusters.filter((cluster) => isReportable(cluster, minimumFiles)).map(toBlockCluster);
 }

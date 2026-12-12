@@ -11,9 +11,12 @@ export type WholeRunReport = (filePath: string, line: number, column: number, me
 
 export type Severity = 'error' | 'warn' | 'off';
 
+export type RuleOptions = Record<string, unknown>;
+
 export interface Rule {
   id: string;
   explanation: string;
   check: (file: LintFile, report: Report) => void;
-  checkAll?: (files: LintFile[], report: WholeRunReport) => void;
+  checkAll?: (files: LintFile[], report: WholeRunReport, options?: RuleOptions) => void;
+  validateOptions?: (options: RuleOptions) => string | undefined;
 }

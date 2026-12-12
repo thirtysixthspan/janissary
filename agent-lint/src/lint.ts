@@ -1,9 +1,10 @@
 import path from 'node:path';
-import type { LintFile, Rule, Severity, WholeRunReport } from './rule.js';
+import type { LintFile, Rule, RuleOptions, Severity, WholeRunReport } from './rule.js';
 
 export interface EnabledRule {
   rule: Rule;
   severity: Exclude<Severity, 'off'>;
+  options?: RuleOptions;
 }
 
 function errorDetail(error: unknown): string {
@@ -66,13 +67,13 @@ export function lintFiles(
       rule.check(file, report);
     }
   }
-  for (const { rule, severity } of enabled) {
+  for (const { rule, severity, options } of enabled) {
     const checkAll = rule.checkAll;
     if (checkAll !== undefined) {
       const report: WholeRunReport = (filePath, line, column, message): void => {
         writeFinding(rule, severity, filePath, line, column, message);
       };
-      checkAll(collected, report);
+      checkAll(collected, report, options);
     }
   }
   return sawError;

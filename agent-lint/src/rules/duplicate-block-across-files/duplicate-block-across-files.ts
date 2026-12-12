@@ -1,6 +1,6 @@
 import { segmentBlocks } from '../../markdown/segment-blocks.js';
 import type { SegmentedBlock } from '../../markdown/segment-blocks.js';
-import type { LintFile, Rule, WholeRunReport } from '../../rule.js';
+import type { LintFile, Rule, RuleOptions, WholeRunReport } from '../../rule.js';
 import { clusterBlocks } from './duplicate-block-clustering.js';
 import type {
   BlockCluster,
@@ -76,12 +76,36 @@ function formatMessage(cluster: BlockCluster): string {
   );
 }
 
+function validateDuplicateBlockOptions(options: RuleOptions): string | undefined {
+  for (const key of Object.keys(options)) {
+    if (key !== 'minimum_files') {
+      return `unknown option "${key}"`;
+    }
+  }
+  const minimumFiles = options['minimum_files'];
+  if (
+    minimumFiles !== undefined &&
+    (typeof minimumFiles !== 'number' || !Number.isInteger(minimumFiles) || minimumFiles < 2)
+  ) {
+    return 'minimum_files must be an integer of at least 2';
+  }
+  return undefined;
+}
+
+function minimumFilesFromOptions(options: RuleOptions | undefined): number | undefined {
+  const minimumFiles = options?.['minimum_files'];
+  return typeof minimumFiles === 'number' ? minimumFiles : undefined;
+}
+
 export const duplicateBlockAcrossFiles: Rule = {
   id: 'duplicate-block-across-files',
   explanation: 'Guidance duplicated across files should be extracted into shared guidance.',
   check: () => {},
-  checkAll: (files: LintFile[], report: WholeRunReport) => {
-    const clusters = [...clusterBlocks(collectOccurrences(files))].sort(compareClusters);
+  validateOptions: validateDuplicateBlockOptions,
+  checkAll: (files: LintFile[], report: WholeRunReport, options?: RuleOptions) => {
+    const clusters = [...clusterBlocks(collectOccurrences(files), { minimumFiles: minimumFilesFromOptions(options) })].sort(
+      compareClusters,
+    );
     for (const cluster of clusters) {
       const representative = cluster.representativeOccurrence;
       report(representative.path, representative.line, representative.column, formatMessage(cluster));

@@ -1,13 +1,18 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import type { Rule, Severity } from './rule.js';
+import type { Rule, RuleOptions, Severity } from './rule.js';
 
 export class ConfigError extends Error {}
+
+export interface RuleSetting {
+  severity: Severity;
+  options: RuleOptions;
+}
 
 export interface ValidatedConfig {
   files: string[];
   ignores: string[];
-  rules: Record<string, Severity>;
+  rules: Record<string, RuleSetting>;
 }
 
 export interface LoadedConfig {
@@ -59,20 +64,58 @@ function validateIgnores(record: Record<string, unknown>): string[] {
   return ignores;
 }
 
-function validateRules(record: Record<string, unknown>, registry: Record<string, Rule>): Record<string, Severity> {
+function invalidSeverity(id: string, severity: unknown): ConfigError {
+  return new ConfigError(`invalid severity for rule "${id}": ${JSON.stringify(severity) ?? String(severity)}`);
+}
+
+function validateRuleOptions(id: string, rule: Rule, options: RuleOptions): void {
+  const validateOptions = rule.validateOptions;
+  if (validateOptions !== undefined) {
+    const detail = validateOptions(options);
+    if (detail !== undefined) {
+      throw new ConfigError(`invalid option for rule "${id}": ${detail}`);
+    }
+    return;
+  }
+  const unknown = Object.keys(options)[0];
+  if (unknown !== undefined) {
+    throw new ConfigError(`invalid option for rule "${id}": unknown option "${unknown}"`);
+  }
+}
+
+function parseRuleSetting(id: string, rule: Rule, value: unknown): RuleSetting {
+  if (isRecord(value)) {
+    const { severity, ...options } = value;
+    if (severity !== 'error' && severity !== 'warn' && severity !== 'off') {
+      throw invalidSeverity(id, severity);
+    }
+    validateRuleOptions(id, rule, options);
+    return { severity, options };
+  }
+  if (value !== 'error' && value !== 'warn' && value !== 'off') {
+    throw invalidSeverity(id, value);
+  }
+  return { severity: value, options: {} };
+}
+
+function validateRules(
+  record: Record<string, unknown>,
+  registry: Record<string, Rule>,
+): Record<string, RuleSetting> {
   const rules = record['rules'];
   if (!isRecord(rules)) {
     throw new ConfigError('rules must be an object mapping rule ids to severities');
   }
-  const validated: [string, Severity][] = [];
-  for (const [id, severity] of Object.entries(rules)) {
+  const validated: [string, RuleSetting][] = [];
+  for (const [id, value] of Object.entries(rules)) {
     if (!Object.hasOwn(registry, id)) {
       throw new ConfigError(`unknown rule id "${id}"`);
     }
-    if (severity !== 'error' && severity !== 'warn' && severity !== 'off') {
-      throw new ConfigError(`invalid severity for rule "${id}": ${JSON.stringify(severity) ?? String(severity)}`);
+    const rule = registry[id];
+    if (rule === undefined) {
+      throw new ConfigError(`unknown rule id "${id}"`);
     }
-    validated.push([id, severity]);
+    validated.push([id, parseRuleSetting(id, rule, value)]);
   }
   return Object.fromEntries(validated);
 }

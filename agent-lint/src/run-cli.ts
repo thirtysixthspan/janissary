@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { ConfigError, loadConfig, type LoadedConfig } from './config.js';
+import { ConfigError, loadConfig, type LoadedConfig, type RuleSetting } from './config.js';
 import { expandFiles } from './files.js';
 import { lintFiles } from './lint.js';
 import type { EnabledRule } from './lint.js';
-import type { Rule, Severity } from './rule.js';
+import type { Rule } from './rule.js';
 import { defaultRuleSeverities } from './rule-registry.js';
 
 export interface CliIo {
@@ -66,11 +66,14 @@ function parseCliArgs(args: string[]): CliArgs {
   return { configPath: config, files, rules };
 }
 
-function enabledFromRules(rules: Record<string, Severity>, registry: Record<string, Rule>): EnabledRule[] {
+function enabledFromRules(rules: Record<string, RuleSetting>, registry: Record<string, Rule>): EnabledRule[] {
   const enabled: EnabledRule[] = [];
-  for (const [id, severity] of Object.entries(rules)) {
-    if (severity !== 'off') {
-      enabled.push({ rule: registry[id], severity });
+  for (const [id, setting] of Object.entries(rules)) {
+    if (setting.severity !== 'off') {
+      const rule = registry[id];
+      if (rule !== undefined) {
+        enabled.push({ rule, severity: setting.severity, options: setting.options });
+      }
     }
   }
   return enabled;
@@ -80,12 +83,13 @@ function enabledByDefault(registry: Record<string, Rule>): EnabledRule[] {
   return Object.values(registry).map((rule) => ({
     rule,
     severity: defaultRuleSeverities[rule.id] ?? 'warn',
+    options: {},
   }));
 }
 
 function resolveEnabled(
   selected: string[],
-  configured: Record<string, Severity> | undefined,
+  configured: Record<string, RuleSetting> | undefined,
   registry: Record<string, Rule>,
 ): EnabledRule[] {
   for (const id of selected) {
