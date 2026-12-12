@@ -268,7 +268,7 @@ It does not report:
 
 - A block of fewer than 30 words, a block repeated only within one file, or a cluster confined to one file, so a run selecting a single file reports nothing for this rule.
 - A heavily paraphrased copy scoring below 0.35 to the representative variant, or sharing fewer than 10 distinct shared word 3-grams with it, because detection is lexical rather than semantic.
-- Headings, table rows, and fenced-code content, which never form blocks, and any file the run's configuration ignores.
+- Headings, table rows, and fenced-code content, which never form blocks, and any file removed from the configuration-selected list by the run's configuration ignores. A file named with `--file` is linted even when it matches those ignores, so a block in it can be indexed and reported in a cross-file cluster.
 
 ### `filler-phrase`
 
