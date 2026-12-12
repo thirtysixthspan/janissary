@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, and hardcoded secrets, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, and secrets committed in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, and instructions repeated in the same file, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, and tokens spent re-reading an instruction the same file already gave are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction` to `"warn"`, so its hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -56,7 +56,8 @@ A config file is JSON with these keys:
     "empty-link-destination": "error",
     "placeholder-marker": "error",
     "invisible-unicode": "error",
-    "hardcoded-secret": "error"
+    "hardcoded-secret": "error",
+    "duplicate-instruction": "warn"
   }
 }
 ```
@@ -76,7 +77,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, or the first character of a possible secret.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, or the first non-blank character of a repeated instruction line.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -104,7 +105,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has six rules.
+This release has seven rules.
 
 ### `broken-relative-link`
 
@@ -215,6 +216,23 @@ It does not report:
 
 - A placeholder interrupting a prefix or body, such as an angle-bracketed variable name or a dollar-brace environment reference in place of the key characters, because every shape needs its full body of key characters and none of those placeholder characters is a key character. Write such a placeholder instead of a secret.
 - A shorter body than the shape requires, or a fixed-length shape embedded in a longer run of its body characters.
+
+### `duplicate-instruction`
+
+Explanation: An instruction should appear only once in a file.
+
+It reports:
+
+- A prose line of five or more words that exactly repeats an earlier line in the same file, once per repeated copy, at the line's first non-blank character. The message is `Duplicate of line <N>`, where `<N>` is the 1-based line number of the first line with that text, so a third copy also names the first line. The first line is not reported.
+- Matching is exact after normalization: letter case, emphasis, punctuation, and a trailing carriage return are ignored, as are blockquote markers (`>`), one list marker (`-`, `*`, or `+`, or one to nine digits followed by `.` or `)`, each followed by a space), and one task checkbox (`[ ]`, `[x]`, or `[X]`) at the start of the line. For example, `- **Run the tests** first, always.`, `1. run the tests first always`, and `> Run *the* tests first, always!` are the same line. Marker stripping happens at the very start of the line, in that order, with no leading whitespace skipped, so an indented numbered marker or checkbox keeps its digits or `x` in the comparison.
+- A line's comparison text is built from the raw line, so the contents of a code span on the line count: `` Run `npm test` before every push. `` and `` Run `npm run lint` before every push. `` are different lines and are not duplicates.
+
+It does not report:
+
+- A line of fewer than five words, a heading line (up to three spaces, then one to six `#`, then a space, tab, or the end of the line), a table row (whose first non-blank character is `|`), or a line whose last non-blank character is `:`, even when such a line repeats.
+- A repeated line inside a fenced code block, or a line consisting only of a code span: the masked text is used to skip such lines, while comparison keys come from the raw text.
+- The same line in a different file. Lines are compared only within one file.
+- A line that repeats an instruction only inexactly, with different wording or a wrapped line break in different places, because matching is exact-only and single-line.
 
 ## Sources
 
