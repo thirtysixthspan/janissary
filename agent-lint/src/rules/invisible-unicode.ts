@@ -3,9 +3,11 @@ import type { Rule } from '../rule.js';
 
 const INVISIBLE = /[\p{Default_Ignorable_Code_Point}\p{Bidi_Control}]/u;
 const EXTENDED_PICTOGRAPHIC = /\p{Extended_Pictographic}/u;
-const REGIONAL_INDICATOR = /\p{Regional_Indicator}/u;
 const KEYCAP = 0x20e3;
 const BOM = 0xfeff;
+const BLACK_FLAG = 0x1f3f4;
+const CANCEL_TAG = 0xe007f;
+const ZERO_WIDTH_JOINER = 0x200d;
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 interface Hit {
@@ -13,34 +15,103 @@ interface Hit {
   codePoint: number;
 }
 
-function hasEmoji(cluster: string): boolean {
-  for (const character of cluster) {
-    const codePoint = character.codePointAt(0) ?? 0;
-    if (
-      codePoint === KEYCAP ||
-      EXTENDED_PICTOGRAPHIC.test(character) ||
-      REGIONAL_INDICATOR.test(character)
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
 function formatCodePoint(codePoint: number): string {
   return `U+${codePoint.toString(16).toUpperCase().padStart(4, '0')}`;
+}
+
+function isPresentationSelector(codePoint: number): boolean {
+  return codePoint === 0xfe0e || codePoint === 0xfe0f;
+}
+
+function isKeycapBase(codePoint: number): boolean {
+  return codePoint === 0x23 || codePoint === 0x2a || (codePoint >= 0x30 && codePoint <= 0x39);
+}
+
+function isTagCharacter(codePoint: number): boolean {
+  return codePoint >= 0xe0000 && codePoint <= 0xe007f;
+}
+
+function completeTagSequenceExemptions(codePoints: number[]): boolean[] {
+  const exemptions = codePoints.map(() => false);
+  for (let index = 0; index < codePoints.length; index += 1) {
+    if (codePoints[index] !== BLACK_FLAG) {
+      continue;
+    }
+    let end = index + 1;
+    while (
+      end < codePoints.length &&
+      isTagCharacter(codePoints[end] ?? 0) &&
+      codePoints[end] !== CANCEL_TAG
+    ) {
+      end += 1;
+    }
+    if (end > index + 1 && codePoints[end] === CANCEL_TAG) {
+      for (let tag = index + 1; tag <= end; tag += 1) {
+        exemptions[tag] = true;
+      }
+    }
+  }
+  return exemptions;
+}
+
+function isExemptCharacter(
+  index: number,
+  characters: string[],
+  codePoints: number[],
+  tagExemptions: boolean[],
+): boolean {
+  if (tagExemptions[index] === true) {
+    return true;
+  }
+  const codePoint = codePoints[index] ?? 0;
+  const previous = codePoints[index - 1];
+  if (isPresentationSelector(codePoint)) {
+    const previousCharacter = characters[index - 1];
+    return (
+      (previousCharacter !== undefined && EXTENDED_PICTOGRAPHIC.test(previousCharacter)) ||
+      (previous !== undefined &&
+        isKeycapBase(previous) &&
+        codePoints[index + 1] === KEYCAP)
+    );
+  }
+  if (codePoint === ZERO_WIDTH_JOINER) {
+    return (
+      characters.slice(0, index).some((character) => EXTENDED_PICTOGRAPHIC.test(character)) &&
+      characters
+        .slice(index + 1)
+        .some((character) => EXTENDED_PICTOGRAPHIC.test(character))
+    );
+  }
+  if (codePoint === KEYCAP) {
+    if (previous !== undefined && isKeycapBase(previous)) {
+      return true;
+    }
+    const beforePrevious = codePoints[index - 2];
+    return (
+      previous !== undefined &&
+      isPresentationSelector(previous) &&
+      beforePrevious !== undefined &&
+      isKeycapBase(beforePrevious)
+    );
+  }
+  return false;
 }
 
 function reportableHits(text: string): Hit[] {
   const hits: Hit[] = [];
   for (const part of segmenter.segment(text)) {
-    if (hasEmoji(part.segment)) {
-      continue;
-    }
+    const characters = [...part.segment];
+    const codePoints = characters.map((character) => character.codePointAt(0) ?? 0);
+    const tagExemptions = completeTagSequenceExemptions(codePoints);
     let index = part.index;
-    for (const character of part.segment) {
-      const codePoint = character.codePointAt(0) ?? 0;
-      if (INVISIBLE.test(character) && !(codePoint === BOM && index === 0)) {
+    for (let characterIndex = 0; characterIndex < characters.length; characterIndex += 1) {
+      const character = characters[characterIndex] ?? '';
+      const codePoint = codePoints[characterIndex] ?? 0;
+      if (
+        INVISIBLE.test(character) &&
+        !(codePoint === BOM && index === 0) &&
+        !isExemptCharacter(characterIndex, characters, codePoints, tagExemptions)
+      ) {
         hits.push({ index, codePoint });
       }
       index += character.length;

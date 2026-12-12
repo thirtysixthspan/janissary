@@ -77,9 +77,35 @@ describe('invisible-unicode rule', () => {
     expect(runRuleDirectly('1\uFE0F\u20E3\n')).toEqual([]);
     expect(
       runRuleDirectly(
-        '\u{1F1FA}\u{1F1F8}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\n',
+        '\u{1F3F4}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\n',
       ),
     ).toEqual([]);
+  });
+
+  it('reports tag characters after a general emoji as one run at the first tag character', () => {
+    expect(runRuleDirectly('\u{1F600}\u{E0067}\u{E0062}\u{E007F}\n')).toEqual([
+      { line: 1, column: 3, message: '3 invisible characters: U+E0067 U+E0062 U+E007F' },
+    ]);
+  });
+
+  it('reports tag characters after a regional indicator as one run at the first tag character', () => {
+    expect(
+      runRuleDirectly(
+        '\u{1F1FA}\u{1F1F8}\u{E0067}\u{E0062}\u{E0065}\u{E006E}\u{E0067}\u{E007F}\n',
+      ),
+    ).toEqual([
+      {
+        line: 1,
+        column: 5,
+        message: '6 invisible characters: U+E0067 U+E0062 U+E0065 U+E006E U+E0067 U+E007F',
+      },
+    ]);
+  });
+
+  it('reports a variation-supplement selector after an emoji', () => {
+    expect(runRuleDirectly('\u{1F600}\u{E0100}\n')).toEqual([
+      { line: 1, column: 3, message: '1 invisible character: U+E0100' },
+    ]);
   });
 
   it('reports a ZWJ and a variation selector after a letter', () => {

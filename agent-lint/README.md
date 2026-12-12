@@ -188,7 +188,7 @@ It reports:
 It does not report:
 
 - A byte-order mark U+FEFF at the very start of the file. The same character at any later position, including immediately after a leading one, is reported.
-- An invisible character in a grapheme cluster that contains an emoji: an extended pictographic character, a regional indicator, or the combining keycap U+20E3. ZWJ emoji sequences, U+FE0F emoji presentation, keycaps, and tag-sequence flags therefore pass. An invisible character in a cluster with no emoji, such as a zero-width joiner or a variation selector after a letter, is reported.
+- The invisible characters that form part of these emoji sequences: a presentation selector U+FE0E or U+FE0F immediately following an extended pictographic character, or between a keycap base (a digit, `#`, or `*`) and its combining keycap mark U+20E3; a zero-width joiner U+200D with an extended pictographic character before and after it in the same cluster; tag characters in a complete tag sequence following the black flag U+1F3F4 and ending with the cancel tag U+E007F; and the combining keycap mark U+20E3 after a digit, `#`, or `*`, with an optional presentation selector between them. ZWJ emoji sequences, U+FE0F emoji presentation, keycaps, and tag-sequence flags therefore pass. Any other invisible character is reported even beside an emoji, including tag characters after a general emoji or a regional indicator and variation-supplement selectors after an emoji, as are a zero-width joiner or a variation selector after a letter.
 
 ## Sources
 
