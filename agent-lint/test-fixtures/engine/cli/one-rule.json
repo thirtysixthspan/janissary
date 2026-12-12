@@ -1,4 +1,4 @@
 {
   "files": ["*.md"],
-  "rules": { "rule-a": "warn" }
+  "rules": { "rule-a": { "severity": "warn" } }
 }

@@ -1,4 +1,4 @@
 {
   "files": ["main.md", "other.md"],
-  "rules": { "duplicate-instruction": "warn" }
+  "rules": { "duplicate-instruction": { "severity": "warn" } }
 }

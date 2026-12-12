@@ -1,4 +1,4 @@
 {
   "files": ["main.md"],
-  "rules": { "unclosed-code-fence": "error" }
+  "rules": { "unclosed-code-fence": { "severity": "error" } }
 }

@@ -1,4 +1,4 @@
 {
   "files": ["main.md", "sub/page.md"],
-  "rules": { "broken-relative-link": "warn" }
+  "rules": { "broken-relative-link": { "severity": "warn" } }
 }

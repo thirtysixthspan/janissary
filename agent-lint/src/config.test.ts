@@ -151,13 +151,20 @@ describe('loadConfig', () => {
   });
 
   it.each(['error', 'warn', 'off'] as const)('returns stub-rule at %s unchanged and never calls check', (severity) => {
-    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': severity } });
+    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity } } });
     expect(loaded.config.rules).toEqual({ 'stub-rule': { severity, options: {} } });
     expect(checkCalls).toBe(0);
   });
 
+  it.each(['error', 'warn', 'off'] as const)('rejects a bare %s severity for a rule without options', (severity) => {
+    expectConfigError(
+      () => loadObject({ files: ['a.md'], rules: { 'stub-rule': severity } }),
+      'rule "stub-rule" must be configured as an object with a "severity" key, not a bare severity',
+    );
+  });
+
   it('returns the validated config with the absolute config directory', () => {
-    const loaded = loadObject({ files: ['a.md'], ignores: ['b.md'], rules: { 'stub-rule': 'warn' } });
+    const loaded = loadObject({ files: ['a.md'], ignores: ['b.md'], rules: { 'stub-rule': { severity: 'warn' } } });
     expect(loaded).toEqual({
       config: { files: ['a.md'], ignores: ['b.md'], rules: { 'stub-rule': { severity: 'warn', options: {} } } },
       configDir: dir,
@@ -167,7 +174,7 @@ describe('loadConfig', () => {
   });
 
   it('ignores an unrelated extra top-level key', () => {
-    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': 'off' }, extra: true });
+    const loaded = loadObject({ files: ['a.md'], rules: { 'stub-rule': { severity: 'off' } }, extra: true });
     expect(loaded.config).toEqual({
       files: ['a.md'],
       ignores: [],

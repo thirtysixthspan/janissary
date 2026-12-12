@@ -2,13 +2,13 @@
   "files": ["ai/**/*.md", "AGENTS.md"],
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
-    "broken-relative-link": "error",
-    "unclosed-code-fence": "error",
-    "empty-link-destination": "error",
-    "placeholder-marker": "error",
-    "invisible-unicode": "error",
-    "hardcoded-secret": "error",
-    "duplicate-instruction": "warn",
+    "broken-relative-link": { "severity": "error" },
+    "unclosed-code-fence": { "severity": "error" },
+    "empty-link-destination": { "severity": "error" },
+    "placeholder-marker": { "severity": "error" },
+    "invisible-unicode": { "severity": "error" },
+    "hardcoded-secret": { "severity": "error" },
+    "duplicate-instruction": { "severity": "warn" },
     "duplicate-block-across-files": {
       "severity": "warn",
       "minimum_files": 3,
@@ -17,7 +17,7 @@
       "merge_threshold": 0.55,
       "related_threshold": 0.35
     },
-    "filler-phrase": "warn",
-    "generic-instruction": "warn"
+    "filler-phrase": { "severity": "warn" },
+    "generic-instruction": { "severity": "warn" }
   }
 }

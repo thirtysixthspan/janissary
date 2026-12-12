@@ -1,4 +1,4 @@
 {
   "files": ["main.md"],
-  "rules": { "generic-instruction": "warn" }
+  "rules": { "generic-instruction": { "severity": "warn" } }
 }

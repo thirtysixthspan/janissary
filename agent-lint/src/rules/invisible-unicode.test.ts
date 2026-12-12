@@ -222,7 +222,7 @@ describe('invisible-unicode rule', () => {
       writeFileSync(path.join(dir, 'main.md'), '\u202E\n');
       writeFileSync(
         path.join(dir, 'agent-lint.config.json'),
-        JSON.stringify({ files: ['main.md'], rules: { 'invisible-unicode': 'error' } }),
+        JSON.stringify({ files: ['main.md'], rules: { 'invisible-unicode': { severity: 'error' } } }),
       );
       const out: string[] = [];
       const err: string[] = [];

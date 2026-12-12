@@ -1,4 +1,4 @@
 {
   "files": ["*.md"],
-  "rules": { "stub-rule": "off" }
+  "rules": { "stub-rule": { "severity": "off" } }
 }

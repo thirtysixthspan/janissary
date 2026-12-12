@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
+Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to objects with severity `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to objects with severity `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
 
 ## Use it stand-alone
 
@@ -68,13 +68,13 @@ A config file is JSON with these keys:
   "files": ["ai/**/*.md", "AGENTS.md"],
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
-    "broken-relative-link": "error",
-    "unclosed-code-fence": "error",
-    "empty-link-destination": "error",
-    "placeholder-marker": "error",
-    "invisible-unicode": "error",
-    "hardcoded-secret": "error",
-    "duplicate-instruction": "warn",
+    "broken-relative-link": { "severity": "error" },
+    "unclosed-code-fence": { "severity": "error" },
+    "empty-link-destination": { "severity": "error" },
+    "placeholder-marker": { "severity": "error" },
+    "invisible-unicode": { "severity": "error" },
+    "hardcoded-secret": { "severity": "error" },
+    "duplicate-instruction": { "severity": "warn" },
     "duplicate-block-across-files": {
       "severity": "warn",
       "minimum_files": 3,
@@ -83,15 +83,15 @@ A config file is JSON with these keys:
       "merge_threshold": 0.55,
       "related_threshold": 0.35
     },
-    "filler-phrase": "warn",
-    "generic-instruction": "warn"
+    "filler-phrase": { "severity": "warn" },
+    "generic-instruction": { "severity": "warn" }
   }
 }
 ```
 
 - `files` is required and must be a non-empty list of strings. It is a list of glob patterns naming the files to lint. A file matched by more than one pattern is linted once, and results are in sorted order. A pattern that matches no file is a config error.
 - `ignores` is optional. It is a list of glob patterns whose matches are removed from the files to lint. When `ignores` is absent, no files are removed.
-- `rules` is required. It is an object mapping a rule id to `"error"`, `"warn"`, or `"off"`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. An empty `rules` object is valid and runs no rule, so a run with an empty `rules` object lints the matched files with nothing checked and exits 0 when nothing else goes wrong. A rule absent from `rules` does not run, even when the rule exists in this release; only a rule id listed in `rules` can run. An id listed in `rules` that this release does not know is a config error. Each violation carries its rule's configured severity. A rule entry may instead be an object with a required `severity` key (`"error"`, `"warn"`, or `"off"`) plus any options the rule accepts, for example `{ "severity": "warn", "minimum_files": 2 }`; an object with only `severity` means the same as the string form, a missing or invalid `severity` is a config error, and an option a rule does not accept is a config error of the form `invalid option for rule "<id>": unknown option "<key>"`. A rule that accepts options must be configured as an object: a bare severity string for such a rule is a config error of the form `rule "<id>" must be configured as an object with a "severity" key, not a bare severity`, while an object with only `severity` still runs it at its defaults. Only `duplicate-block-across-files` accepts options in this release: `minimum_files`, an integer of at least 2 giving the smallest number of distinct files a cluster must span to be reported, defaulting to 3; `minimum_words`, an integer of at least 3 giving the fewest words a block must contain to be considered, defaulting to 30; `minimum_shared_trigrams`, an integer of at least 1 giving the fewest distinct shared word 3-grams a variant must share with a cluster's representative to merge into it or be listed as possibly related on it, defaulting to 10; and `merge_threshold` and `related_threshold`, numbers between 0 and 1 giving the similarity at which variants merge and the similarity at which they begin to be listed as possibly related, defaulting to 0.55 and 0.35. The effective `related_threshold` must not exceed the effective `merge_threshold` (each defaulting as above when not configured), though equal values are accepted and leave the possibly-related band empty; any other value is a config error.
+- `rules` is required. It is an object mapping a rule id to an object with a required `severity` key (`"error"`, `"warn"`, or `"off"`) plus any options the rule accepts, for example `{ "severity": "warn", "minimum_files": 2 }`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. An empty `rules` object is valid and runs no rule, so a run with an empty `rules` object lints the matched files with nothing checked and exits 0 when nothing else goes wrong. A rule absent from `rules` does not run, even when the rule exists in this release; only a rule id listed in `rules` can run. An id listed in `rules` that this release does not know is a config error. Each violation carries its rule's configured severity. A missing or invalid `severity` is a config error, an option a rule does not accept is a config error of the form `invalid option for rule "<id>": unknown option "<key>"`, and a bare severity string for any rule is a config error of the form `rule "<id>" must be configured as an object with a "severity" key, not a bare severity`. An object with only `severity` runs the rule at its defaults. Only `duplicate-block-across-files` accepts options in this release: `minimum_files`, an integer of at least 2 giving the smallest number of distinct files a cluster must span to be reported, defaulting to 3; `minimum_words`, an integer of at least 3 giving the fewest words a block must contain to be considered, defaulting to 30; `minimum_shared_trigrams`, an integer of at least 1 giving the fewest distinct shared word 3-grams a variant must share with a cluster's representative to merge into it or be listed as possibly related on it, defaulting to 10; and `merge_threshold` and `related_threshold`, numbers between 0 and 1 giving the similarity at which variants merge and the similarity at which they begin to be listed as possibly related, defaulting to 0.55 and 0.35. The effective `related_threshold` must not exceed the effective `merge_threshold` (each defaulting as above when not configured), though equal values are accepted and leave the possibly-related band empty; any other value is a config error.
 
 Unknown top-level keys in the config file are ignored.
 
