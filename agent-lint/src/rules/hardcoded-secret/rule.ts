@@ -1,6 +1,6 @@
 import { positionAt } from '../../markdown/position.js';
 import type { Rule } from '../../rule.js';
-import { hardcodedSecretPatterns } from './hardcoded-secret-patterns.js';
+import { hardcodedSecretPatterns } from './patterns.js';
 
 export const hardcodedSecret: Rule = {
   id: 'hardcoded-secret',

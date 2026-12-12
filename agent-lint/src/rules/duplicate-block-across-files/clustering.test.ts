@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { talismanOverlap } from '../../talisman-overlap.js';
-import { clusterBlocks } from './duplicate-block-clustering.js';
-import type { BlockCluster, BlockOccurrence } from './duplicate-block-clustering.js';
+import { clusterBlocks } from './clustering.js';
+import type { BlockCluster, BlockOccurrence } from './clustering.js';
 
 function seg(prefix: string, count: number): string[] {
   return Array.from({ length: count }, (_, index) => `${prefix}${index}`);

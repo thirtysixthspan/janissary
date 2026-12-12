@@ -6,13 +6,13 @@ import {
   DEFAULT_MERGE_THRESHOLD,
   DEFAULT_MINIMUM_WORDS,
   DEFAULT_RELATED_THRESHOLD,
-} from './duplicate-block-clustering.js';
+} from './clustering.js';
 import type {
   BlockCluster,
   BlockClusterVariant,
   BlockOccurrence,
   PossiblyRelatedBlock,
-} from './duplicate-block-clustering.js';
+} from './clustering.js';
 
 const EXTRACTION_INSTRUCTION =
   'Extract the common guidance to a shared guidance file, replace each occurrence with a reference a standalone task execution will follow (the existing "execute X in full" pattern), and preserve sentences unique to each variant rather than blind-replacing.';
