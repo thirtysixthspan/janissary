@@ -11,11 +11,16 @@ function blankRange(chars: string[], start: number, end: number): void {
   }
 }
 
-function fenceRun(line: string): Fence | null {
+function leadingSpaces(line: string): number {
   let index = 0;
   while (line[index] === ' ') {
     index += 1;
   }
+  return index;
+}
+
+function fenceRun(line: string): Fence | null {
+  let index = leadingSpaces(line);
   if (index > 3) {
     return null;
   }
@@ -42,11 +47,7 @@ function isClosingFence(line: string, fence: Fence): boolean {
   if (run === null || run.marker !== fence.marker || run.length < fence.length) {
     return false;
   }
-  let index = 0;
-  while (line[index] === ' ') {
-    index += 1;
-  }
-  index += run.length;
+  let index = leadingSpaces(line) + run.length;
   while (index < line.length) {
     if (line[index] !== ' ' && line[index] !== '\t') {
       return false;
@@ -61,14 +62,6 @@ function nextFence(line: string, fence: Fence | null): Fence | null {
     return fenceRun(line);
   }
   return isClosingFence(line, fence) ? null : fence;
-}
-
-function leadingSpaces(line: string): number {
-  let index = 0;
-  while (line[index] === ' ') {
-    index += 1;
-  }
-  return index;
 }
 
 interface FenceLine {
