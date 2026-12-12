@@ -31,9 +31,11 @@ async function stabilize(page, kind) {
 
 // The region to capture: the target element's box, optionally narrowed to its children (a tab
 // strip is viewport-wide but its tabs occupy the left edge) and/or cut below `clipHeight` (tall
-// bodies whose content sits at the top would otherwise be mostly empty space).
+// bodies whose content sits at the top would otherwise be mostly empty space). Tabs stay mounted
+// while hidden, so a shell tab behind the active one carries a shell view and a command bar of
+// its own. The visible match is the one on screen; the first match in the page may be hidden.
 async function elementClip(page, entry) {
-  const container = page.locator(`[data-doc-shot="${entry.target}"]`).first();
+  const container = page.locator(`[data-doc-shot="${entry.target}"]:visible`).first();
   await container.waitFor({ state: 'visible' });
   const box = await container.boundingBox();
   let { width, height } = box;
