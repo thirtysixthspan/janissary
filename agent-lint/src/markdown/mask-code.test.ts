@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskCode } from './mask-code.js';
+import { maskCode, unclosedFenceOffset } from './mask-code.js';
 
 describe('maskCode', () => {
   it('masks a backtick fence with an info string whole', () => {
@@ -34,6 +34,11 @@ describe('maskCode', () => {
   it('closes on a closing fence followed only by trailing spaces', () => {
     const input = '```\n[a](b)\n```   \n[c](d)\n';
     expect(maskCode(input)).toBe(`${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(6)}\n[c](d)\n`);
+  });
+
+  it('closes on a closing fence followed by a tab', () => {
+    const input = '```\n[a](b)\n```\t\n[c](d)\n';
+    expect(maskCode(input)).toBe(`${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(4)}\n[c](d)\n`);
   });
 
   it('does not close on a closing line with extra text', () => {
@@ -85,5 +90,23 @@ describe('maskCode', () => {
     expect(masked).toBe(`\t${' '.repeat(5)}\nnext\n`);
     expect(masked.length).toBe(input.length);
     expect(masked.split('\n').map((line) => line.length)).toEqual(input.split('\n').map((line) => line.length));
+  });
+});
+
+describe('unclosedFenceOffset', () => {
+  it('returns the offset of the first backtick of an unclosed backtick fence', () => {
+    expect(unclosedFenceOffset('before\n```\ncode\n')).toBe(7);
+  });
+
+  it('returns the offset of the first tilde of an unclosed tilde fence indented three spaces', () => {
+    expect(unclosedFenceOffset('ab\n   ~~~\ncode\n')).toBe(6);
+  });
+
+  it('returns the offset of the opening fence of a 4-backtick fence followed only by a 3-backtick line', () => {
+    expect(unclosedFenceOffset('````\n```\ncode\n')).toBe(0);
+  });
+
+  it('returns null for a closed fence', () => {
+    expect(unclosedFenceOffset('```\ncode\n```\nafter\n')).toBeNull();
   });
 });

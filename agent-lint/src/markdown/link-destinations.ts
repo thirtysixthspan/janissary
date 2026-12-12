@@ -1,3 +1,5 @@
+import { positionAt } from './position.js';
+
 export interface LinkDestination {
   line: number;
   column: number;
@@ -189,11 +191,6 @@ function destinationAt(text: string, open: number): string | null {
 function isEscaped(text: string, index: number): boolean {
   const run = /\\+$/.exec(text.slice(0, index))?.[0] ?? '';
   return run.length % 2 === 1;
-}
-
-function positionAt(text: string, index: number): { line: number; column: number } {
-  const lineStart = text.lastIndexOf('\n', index - 1) + 1;
-  return { line: text.slice(0, lineStart).split('\n').length, column: index - lineStart + 1 };
 }
 
 export function linkDestinations(maskedText: string): LinkDestination[] {

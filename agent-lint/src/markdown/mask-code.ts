@@ -48,7 +48,7 @@ function isClosingFence(line: string, fence: Fence): boolean {
   }
   index += run.length;
   while (index < line.length) {
-    if (line[index] !== ' ') {
+    if (line[index] !== ' ' && line[index] !== '\t') {
       return false;
     }
     index += 1;
@@ -56,20 +56,35 @@ function isClosingFence(line: string, fence: Fence): boolean {
   return true;
 }
 
-function applyFenceLine(line: string, start: number, end: number, fence: Fence | null, chars: string[]): Fence | null {
+function nextFence(line: string, fence: Fence | null): Fence | null {
   if (fence === null) {
-    const opened = fenceRun(line);
-    if (opened !== null) {
-      blankRange(chars, start, end);
-    }
-    return opened;
+    return fenceRun(line);
   }
-  blankRange(chars, start, end);
   return isClosingFence(line, fence) ? null : fence;
 }
 
-function maskFencedBlocks(text: string, chars: string[]): void {
+function leadingSpaces(line: string): number {
+  let index = 0;
+  while (line[index] === ' ') {
+    index += 1;
+  }
+  return index;
+}
+
+interface FenceLine {
+  line: string;
+  start: number;
+  end: number;
+}
+
+interface FenceWalkResult {
+  fence: Fence | null;
+  offset: number | null;
+}
+
+function walkFences(text: string, visit: (info: FenceLine, fence: Fence | null) => Fence | null): FenceWalkResult {
   let fence: Fence | null = null;
+  let offset: number | null = null;
   let start = 0;
   while (start <= text.length) {
     const newline = text.indexOf('\n', start);
@@ -78,12 +93,36 @@ function maskFencedBlocks(text: string, chars: string[]): void {
     if (line.endsWith('\r')) {
       line = line.slice(0, -1);
     }
-    fence = applyFenceLine(line, start, end, fence, chars);
+    const opened = fence === null;
+    fence = visit({ line, start, end }, fence);
+    if (opened && fence !== null) {
+      offset = start + leadingSpaces(line);
+    } else if (fence === null) {
+      offset = null;
+    }
     if (newline === -1) {
       break;
     }
     start = newline + 1;
   }
+  return { fence, offset };
+}
+
+function applyFenceLine(line: string, start: number, end: number, fence: Fence | null, chars: string[]): Fence | null {
+  const next = nextFence(line, fence);
+  if (fence !== null || next !== null) {
+    blankRange(chars, start, end);
+  }
+  return next;
+}
+
+function maskFencedBlocks(text: string, chars: string[]): void {
+  walkFences(text, ({ line, start, end }, fence) => applyFenceLine(line, start, end, fence, chars));
+}
+
+export function unclosedFenceOffset(text: string): number | null {
+  const result = walkFences(text, ({ line }, fence) => nextFence(line, fence));
+  return result.fence === null ? null : result.offset;
 }
 
 function findClosingRun(text: string, from: number, length: number): number {
