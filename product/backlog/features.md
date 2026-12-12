@@ -8,7 +8,8 @@
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
-* show tabs spawned by a harness in a new nested drop down menu
+* Tabs should support nesting. Each tab may have a single parent tab and multiple child tabs. When a tab has a parent or children, the tab should render a new tab strip within the tab body at the top, above the metadata bar. The leftmost tab label will be the parent tab, if the tab has a parent. The remaining tab labels will be the child tab labels. When a nested tab label is clicked, the nested tab is shown in place of the parent.
+When the parent label is clicked, the parent tab is shown in place of the child. When a nested tab is shown, but is then closed, the parent tab is shown in its place. Closing a parent tab will close all child tabs. the only way, for now, to nest tabs is when one harness launches another via MCP. 
 
 * update rate-plan-complexity based on recent planning outcomes.
 
