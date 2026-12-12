@@ -1,0 +1,4 @@
+{
+  "files": ["main.md", "sub/page.md"],
+  "rules": { "broken-relative-link": "error" }
+}

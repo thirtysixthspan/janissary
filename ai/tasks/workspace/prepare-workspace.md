@@ -11,7 +11,7 @@ A workspace clone that Janissary makes for a shell, a harness, or an agent run i
 
 ## Step 2 — Install dependencies
 
-**Audit the lockfile before installing.** Exit `0` permits installation of the locked dependency tree, including versions reported as quarantined; the audit reports those versions but only fails for an exact known-malicious release (`2`). Exit `1` means the check failed and is never permission to proceed. Exit `3` applies when checking a proposed package update, not when auditing an existing lockfile: do not update a quarantined package, and report the refused update. [`AGENTS.md`](../../AGENTS.md) carries the full policy.
+**Audit the lockfile before installing.** Exit `0` permits installation of the locked dependency tree, including versions reported as quarantined; the audit reports those versions but only fails for an exact known-malicious release (`2`). Exit `1` means the check failed and is never permission to proceed. Exit `3` applies when checking a proposed package update, not when auditing an existing lockfile: do not update a quarantined package, and report the refused update. [`AGENTS.md`](../../../AGENTS.md) carries the full policy.
 
 In a Janissary checkout — recognized by `bin/janus.mjs` at its root, and carrying the gate, the blocklist, and the lockfile itself — run it from the project directory:
 

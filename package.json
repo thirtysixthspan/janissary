@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "tsc && npm run build:web",
+    "build:agent-lint": "npm --prefix agent-lint run build",
     "build:quiet": "node scripts/quiet-npm.mjs build",
     "build:server": "tsc",
     "build:web": "vite build -c web/vite.config.ts",
@@ -24,6 +25,7 @@
     "test:sandbox": "vitest run --project sandbox",
     "test:unsandboxed": "vitest run --project unsandboxed",
     "lint": "eslint . --cache --concurrency=auto",
+    "lint:agents": "npm run build:agent-lint && node agent-lint/dist/cli.js",
     "lint:fix": "eslint . --fix",
     "lint:all": "npm run lint && npm run typecheck",
     "check": "npm run typecheck && npm run lint && npm run test",

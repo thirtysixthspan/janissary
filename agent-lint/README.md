@@ -1,0 +1,138 @@
+# agent-lint
+
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, so broken references in agent instruction files are caught before they reach readers.
+
+## Run it in this repository
+
+From the repository root:
+
+```bash
+npm ci --prefix agent-lint
+npm run lint:agents
+```
+
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+
+## Use it stand-alone
+
+The package is self-contained and uses only Node.js built-ins at runtime. Inside `agent-lint/`:
+
+```bash
+npm ci
+npm run build
+node dist/cli.js --config ../agent-lint.config.json
+```
+
+The `--config` form is the working one in this repository. It passes the repository-root config one level up, so the run writes no violation lines and exits 0 on the current tree. `build` compiles the TypeScript sources under `src/` into `dist/`, and `dist/cli.js` is the entry point.
+
+With no argument, the linter reads `agent-lint.config.json` in the current working directory, and the package directory ships no such file. The bare `node dist/cli.js` form therefore fails inside `agent-lint/` in this repository with a config error and exit code 2 before any file is linted. `--config` is optional only when the current working directory contains an `agent-lint.config.json`, as the preceding section's repository-root run does, or when you place your own config there. For a config elsewhere, pass `--config <path>` instead; the path resolves against the current working directory.
+
+The package scripts are:
+
+- `build` runs `tsc -p tsconfig.json` and compiles the sources to `dist/`.
+- `typecheck` runs `tsc --noEmit -p tsconfig.json` and checks the types without emitting files.
+- `test` runs `vitest run` and executes the package test suite.
+- `lint` runs `eslint .` with the package's own ESLint configuration.
+
+## The `--config` argument
+
+`--config` is the only option. With no argument, the linter reads `agent-lint.config.json` in the current working directory. `--config <path>` reads that file instead, resolved against the current working directory.
+
+`--config` without a path, any other flag, and any positional argument are config errors. The error `message` names the bad argument.
+
+The `files` and `ignores` globs, destinations starting with `/`, and every reported `file` path resolve against the config file's directory.
+
+## Configuration
+
+A config file is JSON with these keys:
+
+```json
+{
+  "files": ["ai/**/*.md", "AGENTS.md"],
+  "ignores": ["ai/AGENTS_TEMPLATE.md"],
+  "rules": {
+    "broken-relative-link": "error"
+  }
+}
+```
+
+- `files` is required and must be a non-empty list of strings. It is a list of glob patterns naming the files to lint. A file matched by more than one pattern is linted once, and results are in sorted order. A pattern that matches no file is a config error.
+- `ignores` is optional. It is a list of glob patterns whose matches are removed from the files to lint. When `ignores` is absent, no files are removed.
+- `rules` is required. It is an object mapping a rule id to `"error"`, `"warn"`, or `"off"`. Only `"error"` and `"warn"` run the rule, and `"off"` never runs it. An empty `rules` object is valid and runs no rule, so a run with an empty `rules` object lints the matched files with nothing checked and exits 0 when nothing else goes wrong. A rule absent from `rules` does not run, even when the rule exists in this release; only a rule id listed in `rules` can run. An id listed in `rules` that this release does not know is a config error. Each violation carries its rule's configured severity.
+
+Unknown top-level keys in the config file are ignored.
+
+## Output format
+
+### Standard output
+
+Each violation is written as it is found, before the next file is read, as one NDJSON JSON object per line. The fields, in order, are exactly `ruleId`, `explanation`, `file`, `line`, `column`, `severity`, and `message`.
+
+- `ruleId` is the id of the rule that reported the violation.
+- `explanation` is that rule's explanation text.
+- `file` is the path relative to the config file's directory, with `/` separators.
+- `line` and `column` are 1-based and point at the opening `[` of the link, image, or reference definition.
+- `severity` is the severity configured for the rule, `"error"` or `"warn"`.
+- `message` describes the violation.
+
+Nothing else is written to standard output. There is no summary line, no array brackets, and no banner. One violation line looks like this:
+
+```json
+{"ruleId":"broken-relative-link","explanation":"A relative Markdown link must point at a file or directory that exists.","file":"main.md","line":3,"column":1,"severity":"error","message":"Link target not found: missing.md"}
+```
+
+### Standard error
+
+A config error or an internal failure is written to standard error as one JSON object on one line, with the fields `error` and `message`. The `error` field is `"config"` or `"internal"`. One config error looks like this:
+
+```json
+{"error":"config","message":"unknown rule id \"nope\""}
+```
+
+When a matched file cannot be read, an `internal` error naming the file and the system error code is written, no further files are linted, and violations already written stay written.
+
+## Exit codes
+
+- `0`: no error-severity violation was found. This includes runs with warnings only.
+- `1`: at least one error-severity violation was found.
+- `2`: a config error or an internal failure.
+
+## Rules
+
+This release has exactly one rule.
+
+### `broken-relative-link`
+
+Explanation: A relative Markdown link must point at a file or directory that exists.
+
+It reports:
+
+- An inline link, image, or `[label]: destination` reference definition whose relative destination names no existing file or directory.
+- A missing destination on every platform when letter case differs. Letter case is checked exactly, including on case-insensitive filesystems.
+- A destination starting with `/` resolves from the config file's directory. Any other relative destination resolves against the containing file's directory.
+- A `?query` or `#fragment` is stripped before the existence check, and the fragment itself is not validated.
+- A percent-encoded destination is checked as its decoded path, falling back to the raw path when decoding fails.
+- The message for a missing destination is `Link target not found: <target>`, with `<target>` exactly as written. The message for a case-only mismatch is `Link target not found: <target> (case differs from <on-disk>)`, with each mismatched segment rewritten in the case found on disk.
+- A destination that exists as a directory, with or without a trailing slash, is valid and is not reported.
+- A destination whose resolved path lies outside the config file's directory is reported with the plain `Link target not found: <target>` message, with no case-differing hint, even when a file or directory exists there. A `../` destination that re-enters the config file's directory is checked normally, and one that stays outside is not.
+
+It does not report:
+
+- Destinations with a URI scheme of 2–32 characters starting with a letter, such as `https:` or `mailto:`, destinations starting with `//`, and destinations starting with `#`. This includes the `[//]: #` comment idiom.
+- A destination containing a `<...>`, `{{...}}`, or `${...}` placeholder.
+- Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked.
+- Links inside indented code blocks and HTML blocks are still checked, because only fenced code blocks and inline code spans are ignored.
+- Paths in prose or backticks are not checked.
+
+## Sources
+
+The sources for `broken-relative-link` are the catalogue entry's sources, grouped by tool:
+
+- agnix: https://agent-sh.github.io/agnix/docs/rules/generated/ref-002 ; https://agent-sh.github.io/agnix/docs/rules ; https://github.com/agent-sh/agnix/blob/main/knowledge-base/VALIDATION-RULES.md ; https://spec.commonmark.org/
+- agenteval: https://github.com/lukasmetzler/agenteval/blob/main/docs/lint.md ; https://raw.githubusercontent.com/lukasmetzler/agenteval/main/docs/lint.md
+- agentfile-lint: https://github.com/Will413028/agentfile-lint/blob/dev/docs/rules.md ; https://raw.githubusercontent.com/Will413028/agentfile-lint/dev/docs/rules.md ; https://github.com/Will413028/agentfile-lint/blob/dev/README.md
+- AsItIs: https://asitis.app/rules/broken-link ; https://code.claude.com/docs/en/skills
+- ctxlint (celaldrg): https://github.com/celaldrg/ctxlint/blob/main/README.md
+- isolint: https://www.npmjs.com/package/@razroo/isolint
+- prompt-lint (YusufBeratZengin): https://raw.githubusercontent.com/YusufBeratZengin/prompt-lint/main/docs/rules.md
+- remark-lint: https://github.com/remarkjs/remark-lint/blob/main/readme.md
