@@ -28,19 +28,37 @@ function isSkipped(destination: string): boolean {
   );
 }
 
+const ASCII_PUNCTUATION = '!"#$%&\'()*+,-./:;<=>?@[\\]^_`{|}~';
+
+function resolveBackslashEscapes(destination: string): string {
+  let resolved = '';
+  for (let index = 0; index < destination.length; index += 1) {
+    const character = destination[index] ?? '';
+    const next = destination[index + 1] ?? '';
+    if (character === '\\' && ASCII_PUNCTUATION.includes(next)) {
+      resolved += next;
+      index += 1;
+    } else {
+      resolved += character;
+    }
+  }
+  return resolved;
+}
+
 function strippedPath(destination: string): string {
-  let end = destination.length;
-  const query = destination.indexOf('?');
+  const unescaped = resolveBackslashEscapes(destination);
+  let end = unescaped.length;
+  const query = unescaped.indexOf('?');
   if (query !== -1) {
     end = Math.min(end, query);
   }
-  const fragment = destination.indexOf('#');
+  const fragment = unescaped.indexOf('#');
   if (fragment !== -1) {
     end = Math.min(end, fragment);
   }
-  const stripped = destination.slice(0, end);
+  const stripped = unescaped.slice(0, end);
   try {
-    return decodeURI(stripped);
+    return decodeURIComponent(stripped);
   } catch {
     return stripped;
   }

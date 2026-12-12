@@ -27,3 +27,7 @@
 [empty]()
 [query only](?query=1)
 [outside](../outside-the-config.md)
+[escaped parens](foo\(bar\).md)
+[encoded ampersand](Q%26A.md)
+[encoded hash](a%23b.md)
+[missing escaped parens](missing\(gone\).md)

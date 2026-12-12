@@ -160,4 +160,18 @@ describe('broken-relative-link rule', () => {
     expect(off.out).toEqual([]);
     expect(off.err).toEqual([]);
   });
+
+  it('resolves backslash-escaped parentheses and percent-encoded reserved characters to existing files', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 30)).toEqual([]);
+    expect(atLine(violations, 'main.md', 31)).toEqual([]);
+    expect(atLine(violations, 'main.md', 32)).toEqual([]);
+  });
+
+  it('reports a missing backslash-escaped destination with its raw spelling', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 33)).toEqual([
+      violation('main.md', 33, 1, 'Link target not found: missing\\(gone\\).md'),
+    ]);
+  });
 });
