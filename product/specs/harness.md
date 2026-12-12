@@ -320,7 +320,7 @@ already listening behind it, but the Chromium itself starts the first time the A
 endpoint — that connect is the request, and the guard holds it while the browser comes up rather
 than refusing it, so the connect takes noticeably longer than an ordinary handshake and then succeeds
 (or is closed with a reason saying the browser did not start, with the account of which failure it was
-left to the user's notifications and the band rather than to a client inside the sandbox). A `-b` tab
+left to the user's notifications rather than to a client inside the sandbox). A `-b` tab
 whose AI never drives a browser therefore never starts
 one, which is what makes the browser cheap enough to be on by default. A tab launched with
 `--no-browser` has no endpoint at all, so the request has nowhere to arrive.
@@ -343,7 +343,7 @@ starts listening in time — counts against the tab, as does a browser that dies
 of coming up; a browser that was up for longer than that is treated as one that ran, and the count
 starts again. After a hundred such starts the tab is
 given no further browser: the next connect is closed with a reason saying the browser will not be
-restarted, one last report says so on the notifications line and the band, and the guard keeps
+restarted, one last report says so on the notifications line, and the guard keeps
 listening, so the tab keeps running and keeps its endpoint. The bound sits well above what a bad run of
 launches on a busy host produces, so ordinary flakiness costs a tab nothing: a tab that has failed a
 hundred times in a row is not one that would have been given a browser at the hundred-and-first
@@ -369,13 +369,8 @@ is rejected, and `--offline` does not turn the browser off. Because the browser 
 bare `--offline` launch gets this combination; `--offline --no-browser` leaves the browser out.
 
 When the browser is gone — a launch that failed, a browser that exited, or a guard that died — the
-report is delivered twice: a line in the notifications tab naming the tab it belonged to, and the
-same text on the `-b` tab itself, in a band above its terminal where a failed workspace clone already
-reports itself. The notifications tab is opt-in, and the agent that was driving the browser is working
-in the `-b` tab, so neither delivery covers the other. The band rather than the
-tab's transcript, because a harness tab's body is its terminal and nothing renders that transcript;
-and rather than a line written into the terminal, because the harness's next repaint would paint over
-it. The tab keeps running — only its browser is gone. Closing a `-b` tab whose browser is still
+report is a line in the notifications tab naming the tab it belonged to. Nothing is shown on the
+`-b` tab itself. The tab keeps running — only its browser is gone. Closing a `-b` tab whose browser is still
 running stops it and removes its scratch directory — only that browser's own directory, which no tab
 and no other browser shares.
 
@@ -409,7 +404,7 @@ browser exited`.
 
 That process in turn reports Chromium's own status in the same form, and that line is kept out of
 the message. It restates a death the message has already announced, one process further down, so on
-a notification line and in the band above the terminal it reads as the same news twice. It is kept
+a notification line it reads as the same news twice. It is kept
 in the log file instead, on the line below the report the log opens with — Chromium's status is the
 half of the account janissary cannot observe for itself, which is exactly what the file is read for.
 Everything else the browser said stays on the message as before; only the browser's restatement of
@@ -435,9 +430,9 @@ workspaced and auto-permitting ones, with "E2E browser" as its tooltip (see Meta
 `tabs.md`). It is lit from launch, before any browser has been started. When the agent's first connect
 brings a browser up and it is listening, the globe turns green and its tooltip reads "E2E browser in
 use"; a remote harness's browser does the same, reported from the far side. The icon returns to the
-plain globe and its "E2E browser" tooltip on the same update that raises the gone-browser band above
-the terminal. A later connect's fresh browser turns it green again, since a browser is in use again,
-while the band and the notification line keep the earlier death on record. Starting a browser notifies nothing: it is what the agent asked for.
+plain globe and its "E2E browser" tooltip on the same update that reports the browser gone. A later
+connect's fresh browser turns it green again, since a browser is in use again, while the notification
+line keeps the earlier death on record. Starting a browser notifies nothing: it is what the agent asked for.
 
 The flag is available from both launch surfaces: the `harness` command and the **E2E browser**
 checkbox in the New harness dialog.

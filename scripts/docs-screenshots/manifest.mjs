@@ -28,7 +28,7 @@ export default [
     // Three shells: the hidden `bilal` is badged by a command finishing in it, and `janus` blinks
     // while it runs one. Each is aliased so the strip reads the same on every run.
     name: 'tabs-overview',
-    setup: ['zsh --no-workspace', 'rename bilal', 'zsh --no-workspace', 'rename cavus', 'send bilal sleep 1', 'send janus sleep 30'],
+    setup: ['shell --no-workspace', 'rename bilal', 'shell --no-workspace', 'rename cavus', 'send bilal sleep 1', 'send janus sleep 30'],
     settle: 1200,
     stabilize: 'busy-dot',
     target: 'tab-strip',
@@ -36,7 +36,7 @@ export default [
   },
   {
     name: 'tabs-groups',
-    setup: ['zsh bilal', 'profile launch demo'],
+    setup: ['shell bilal --no-workspace', 'profile launch demo'],
     settle: 1500,
     target: 'tab-strip',
     cropToChildren: '.tab',
@@ -56,7 +56,7 @@ export default [
       'db sqlite create shop',
       'db sqlite query shop CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, status TEXT, total REAL)',
       "db sqlite query shop INSERT INTO orders (customer, status, total) VALUES ('Ayla', 'paid', 42.5), ('Bora', 'pending', 18), ('Cem', 'paid', 7.25), ('Deniz', NULL, 99)",
-      'sql shop',
+      'sql database shop',
     ],
     settle: 1500,
     target: 'sql-tab',

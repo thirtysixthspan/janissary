@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 // Captures the screenshots referenced by documentation/user-documentation/ pages, by driving the
 // real app against fixture data with Playwright. Run via `./scripts/run.mjs docs-screenshots`
-// (optionally passing shot names to capture a subset). The browser comes from browser.mjs: the one
+// (optionally passing shot names to capture a subset), or via the installation's runner
+// (`$janissary/scripts/run.mjs docs-screenshots`) from the checkout being captured — either
+// way the project root resolves from the working directory (see project-root.mjs). The
+// browser comes from browser.mjs: the one
 // janissary attached to this tab inside a workspace, or a locally launched Chromium on a host.
 //
 // One janissary instance and one browser page serve every shot in the run, and both are torn down
@@ -18,8 +21,15 @@ import { captureShot } from './docs-screenshots/capture.mjs';
 import { resetApp } from './docs-screenshots/reset.mjs';
 import { openSession } from './docs-screenshots/session.mjs';
 import { createScratch, destroyScratch, startPageServer } from './docs-screenshots/scratch.mjs';
+import { resolveProjectRoot } from './docs-screenshots/project-root.mjs';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+// The checkout being captured is the working directory's, not this script's own tree: the
+// unattended playbook reaches this file as `$janissary/scripts/run.mjs docs-screenshots`, and
+// the installation tree it then roots at is one a sandboxed workspace cannot read (its app
+// entry spawns under EPERM). `scriptRoot` remains only the fallback for a working directory
+// with no checkout of its own above it.
+const scriptRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const repoRoot = resolveProjectRoot(process.cwd(), scriptRoot);
 const fixturesDirectory = path.join(repoRoot, 'scripts', 'docs-screenshots', 'fixtures');
 const outputDirectory = path.join(repoRoot, 'documentation', 'public', 'screenshots');
 

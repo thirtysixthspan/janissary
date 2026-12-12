@@ -206,10 +206,10 @@ is the plain globe with the "E2E browser" tooltip: it reports the tab's launch, 
 moment the tab opens. Once a browser comes up and is listening, the globe turns green and its tooltip
 reads "E2E browser in use". It stays green while that browser runs, for a local tab and for a remote
 one alike. When a browser is reported gone, the flag returns to the plain globe with the "E2E
-browser" tooltip on the same update that brings the gone-browser band described in `harness.md`: the
-tab is still a `-b` tab, and the band, not the flag, records the death. A later connect that starts a
-fresh browser behind the same endpoint turns it green again, because a browser is in use again; the
-band stays up as the record of the earlier death.
+browser" tooltip on the same update that reports it gone: the tab is still a `-b` tab, and the
+notification, not the flag, records the death. A later connect that starts a fresh browser behind
+the same endpoint turns it green again, because a browser is in use again; the notification line
+keeps the earlier death on record.
 
 A remote tab rebuilt by attaching from a new local session learns of a browser only when one starts,
 so a browser already running on the far side before that attach leaves the flag plain until the next

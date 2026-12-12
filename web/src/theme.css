@@ -800,12 +800,10 @@ button.tab-memory { cursor: pointer; }
 .terminal-selection-highlight {
   position: absolute; background: var(--editor-selection); pointer-events: none;
 }
-.harness-exited, .harness-browser-gone, .files-waiting {
+.harness-exited, .files-waiting {
   padding: 4px 10px; background: var(--bg-soft); font-size: 12px; color: var(--faint);
   border-bottom: 1px solid var(--border);
 }
-/* Carries the browser's own output, which arrives with its line breaks already in it. */
-.harness-browser-gone { white-space: pre-wrap; }
 
 /* Terminal cards */
 .terminal-card { border: 1px solid var(--border); border-radius: 6px; margin: 6px 0; overflow: hidden; }

@@ -8,6 +8,23 @@ import path from 'node:path';
 
 const URL_MARKER = '__JANUS_URL__ ';
 const URL_TIMEOUT_MS = 20_000;
+// How much of janissary's stderr a failed start reports. A startup crash (a refused port, an
+// unreadable entry point) explains itself on stderr and nowhere else; keeping only the tail
+// bounds both the retained buffer and the message a whole run would otherwise drown in.
+const STDERR_TAIL_LINES = 20;
+
+// The last lines of a stderr capture, trailing blank lines dropped. Applied on every chunk so
+// the retained buffer never grows past the tail a failure message would keep.
+export function stderrTail(text) {
+  const trimmed = text.trimEnd();
+  if (!trimmed) return '';
+  return trimmed.split('\n').slice(-STDERR_TAIL_LINES).join('\n');
+}
+
+export function withStderrTail(message, stderrText) {
+  const tail = stderrTail(stderrText);
+  return tail ? `${message}\n${tail}` : message;
+}
 
 function serverCommand(repoRoot) {
   const compiled = path.join(repoRoot, 'dist', 'main.js');
@@ -23,7 +40,11 @@ export function spawnJanus(repoRoot, scratch) {
   });
   const url = new Promise((resolve, reject) => {
     let buffered = '';
-    const timer = setTimeout(() => reject(new Error(`no URL from janus within ${URL_TIMEOUT_MS}ms`)), URL_TIMEOUT_MS);
+    let stderr = '';
+    const timer = setTimeout(
+      () => reject(new Error(withStderrTail(`no URL from janus within ${URL_TIMEOUT_MS}ms`, stderr))),
+      URL_TIMEOUT_MS,
+    );
     child.stdout.on('data', (chunk) => {
       buffered += String(chunk);
       const line = buffered.split('\n').find((candidate) => candidate.startsWith(URL_MARKER));
@@ -32,10 +53,15 @@ export function spawnJanus(repoRoot, scratch) {
         resolve(line.slice(URL_MARKER.length).trim());
       }
     });
-    child.stderr.on('data', () => {});
+    // Retained (bounded to the tail) instead of discarded: when janus exits before printing
+    // its URL, that stderr is the only account of why — the exit code alone sent a capture
+    // failure hunting through ports and locks for an EPERM it never named.
+    child.stderr.on('data', (chunk) => {
+      stderr = stderrTail(stderr + String(chunk));
+    });
     child.on('exit', (code) => {
       clearTimeout(timer);
-      reject(new Error(`janus exited before printing its URL (code ${code})`));
+      reject(new Error(withStderrTail(`janus exited before printing its URL (code ${code})`, stderr)));
     });
   });
   return { child, url };

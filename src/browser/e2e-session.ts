@@ -76,8 +76,8 @@ function release(session: E2ESession, keepScratch: boolean): void {
  * everything the browser managed to say rather than everything it said before the kill.
  *
  * It is read out twice, into the two things a death is worth reporting as. The message keeps a
- * bounded tail — it has to stay readable on a notification line and in the band above the tab's
- * terminal — with the child's own end report dropped from it, since `message` already carries the
+ * bounded tail — it has to stay readable on a notification line — with the child's own end report
+ * dropped from it, since `message` already carries the
  * status of the process that wrote that line. The log beside it is the same account with nothing
  * dropped, that report included, for a caller that can put it somewhere a stack trace fits (see
  * `src/browser/browser-log.ts`). A browser that said nothing has no log, so a silent death is

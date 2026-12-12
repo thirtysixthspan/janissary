@@ -53,6 +53,7 @@ describe('reportBrowserGone', () => {
     reportBrowserStarted(managers, 'bot');
     reportBrowserGone(managers, 'bot', 'e2e browser exited');
     expect(tab.harness?.browserRunning).toBeUndefined();
-    expect(tab.harness?.browserError).toBe('e2e browser exited');
+    expect(tab.harness).not.toHaveProperty('browserError');
+    expect(notify).toHaveBeenCalledWith(managers, 'e2e-browser-gone', 'bot', 'e2e browser exited', { openFile: undefined });
   });
 });

@@ -101,17 +101,14 @@ describe('HarnessManager e2e browser', () => {
     expect(notify).toHaveBeenCalledWith(managers, 'e2e-browser-gone', 'claude', 'e2e browser exited', { openFile: undefined });
   });
 
-  // The notifications tab is opt-in, and a user who keeps it closed saw nothing at all. A harness
-  // tab's body is its PTY and nothing renders its log, so the report rides the harness view — where
-  // a failed workspace clone already reports itself — rather than being appended to that log.
-  it('puts the report on the tab itself as well', () => {
+  it('does not put the report on the tab itself', () => {
     const { managers, tabs } = makeBrowserManagers();
     const manager = createHarnessManager(managers);
     expect(manager.run('harness claude --no-workspace -b')).toBeUndefined();
 
     browserMock.onGone[0]('e2e browser exited\nlaunch failed: no such executable');
 
-    expect(tabs.at(-1)?.harness?.browserError).toBe('e2e browser exited\nlaunch failed: no such executable');
+    expect(tabs.at(-1)?.harness).not.toHaveProperty('browserError');
     expect(managers.tab.append).not.toHaveBeenCalledWith(
       'claude', { input: '', output: 'e2e browser exited\nlaunch failed: no such executable' },
     );
@@ -169,13 +166,6 @@ describe('HarnessManager e2e browser', () => {
 
     expect(tabs.at(-1)?.harness?.status).toBe('running');
     expect(managers.tab.closeTab).not.toHaveBeenCalled();
-  });
-
-  it('says nothing on the tab until the browser is actually gone', () => {
-    const { managers, tabs } = makeBrowserManagers();
-    expect(createHarnessManager(managers).run('harness claude --no-workspace -b')).toBeUndefined();
-
-    expect(tabs.at(-1)?.harness?.browserError).toBeUndefined();
   });
 
   it('closes the browser when PTY spawn throws before runtime ownership', () => {

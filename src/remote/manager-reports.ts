@@ -13,16 +13,14 @@ import type { RemoteEntry } from './attach.js';
  * from the channel's label, because joined tabs share a channel and the channel label would name the
  * wrong one. A frame for an already-closed tab is dropped.
  *
- * Delivered onto the tab as well as into the notifications tab, for the same reason the local path
- * does it: the agent that was driving the browser is working in that tab, and a notification is
- * worth nothing to a user who keeps the feed closed.
+ * The notification is the only delivery, as on the local path; onto the tab itself this clears
+ * the running mark its browser flag was lit from, so the flag falls back to plain.
  */
 export function notifyBrowserGone(managers: Managers, sessionId: string, message?: string): void {
   const tab = managers.tab.harnessTabByPtyId(sessionId);
   if (!tab?.harness) return;
   const text = message ?? 'e2e browser stopped on the remote host';
   notify(managers, 'e2e-browser-gone', tab.label, text);
-  tab.harness.browserError = text;
   delete tab.harness.browserRunning;
   messageBus.emit('state', { type: 'dirty' });
 }
