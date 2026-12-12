@@ -1,5 +1,6 @@
 import { brokenRelativeLink } from './rules/broken-relative-link.js';
 import { emptyLinkDestination } from './rules/empty-link-destination.js';
+import { invisibleUnicode } from './rules/invisible-unicode.js';
 import { placeholderMarker } from './rules/placeholder-marker.js';
 import { unclosedCodeFence } from './rules/unclosed-code-fence.js';
 import type { Rule } from './rule.js';
@@ -9,4 +10,5 @@ export const ruleRegistry: Record<string, Rule> = {
   'unclosed-code-fence': unclosedCodeFence,
   'empty-link-destination': emptyLinkDestination,
   'placeholder-marker': placeholderMarker,
+  'invisible-unicode': invisibleUnicode,
 };

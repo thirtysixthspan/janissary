@@ -5,6 +5,7 @@
     "broken-relative-link": "error",
     "unclosed-code-fence": "error",
     "empty-link-destination": "error",
-    "placeholder-marker": "error"
+    "placeholder-marker": "error",
+    "invisible-unicode": "error"
   }
 }

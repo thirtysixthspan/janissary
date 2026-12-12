@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, and unresolved placeholder markers, so broken references, swallowing fences, unfinished links, and leftover markers in agent instruction files are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, and invisible or bidirectional Unicode characters, so broken references, swallowing fences, unfinished links, leftover markers, and characters no reader can see in agent instruction files are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, and `placeholder-marker` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
+Expect no violation lines and exit code 0 on the current tree. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, and sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, and `invisible-unicode` to `"error"`; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners. The linter itself writes nothing on a clean run.
 
 ## Use it stand-alone
 
@@ -54,7 +54,8 @@ A config file is JSON with these keys:
     "broken-relative-link": "error",
     "unclosed-code-fence": "error",
     "empty-link-destination": "error",
-    "placeholder-marker": "error"
+    "placeholder-marker": "error",
+    "invisible-unicode": "error"
   }
 }
 ```
@@ -74,7 +75,7 @@ Each violation is written as it is found, before the next file is read, as one N
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, or the first character of a placeholder marker.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, or the first character of a run of invisible characters.
 - `severity` is the severity configured for the rule, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -102,7 +103,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has four rules.
+This release has five rules.
 
 ### `broken-relative-link`
 
@@ -174,6 +175,20 @@ It does not report:
 - A marker word inside a longer token, such as `TODOS`, `XXXL`, `TODO_LIST`, or `mytodo`, where a token neighbour is a letter, digit, or underscore. The same boundary applies on both sides for the uppercase and colon forms.
 - A bracketed insertion other than the literal uppercase `INSERT` form, such as `[insert ...]` or `[INSERTING ...]`, an empty `{{}}`, or a bracketed or template form with no closing bracket on its line as such, although a whole-token marker word inside it can still be reported on its own.
 - Markers inside fenced code blocks and inline code spans.
+
+### `invisible-unicode`
+
+Explanation: Instruction files must not contain invisible or bidirectional control characters.
+
+It reports:
+
+- An invisible or bidirectional Unicode character anywhere in the raw file text, including inside fenced code blocks and inline code spans. This covers bidirectional controls such as U+202E, zero-width characters such as U+200B, U+200C, and U+200D, the word joiner, the soft hyphen, Hangul fillers, the byte-order mark U+FEFF, variation selectors such as U+FE0F, and the Unicode Tags block U+E0000 to U+E007F.
+- Adjacent invisible characters as one run, once, at the line and column of the run's first character, with columns counted in UTF-16 code units. The message is `<N> invisible character: <code points>` for a run of one and `<N> invisible characters: <code points>` otherwise, where `N` counts code points and each code point is written `U+` followed by at least four uppercase hex digits, separated by single spaces, as in `1 invisible character: U+202E`. A run continues across grapheme-cluster boundaries, and an astral character counts as one code point.
+
+It does not report:
+
+- A byte-order mark U+FEFF at the very start of the file. The same character at any later position, including immediately after a leading one, is reported.
+- An invisible character in a grapheme cluster that contains an emoji: an extended pictographic character, a regional indicator, or the combining keycap U+20E3. ZWJ emoji sequences, U+FE0F emoji presentation, keycaps, and tag-sequence flags therefore pass. An invisible character in a cluster with no emoji, such as a zero-width joiner or a variation selector after a letter, is reported.
 
 ## Sources
 
