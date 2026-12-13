@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep the research evidence phase read-only even when a source presents commands as verification steps.
-
-Existing Issue: The new playbook filters instructions by whether they appear to change the workflow, expand access, or publish other changes, leaving ordinary-looking source commands outside that explicit prohibition. Severity: 7/10
-
-Existing Risk: 7/10 - A command embedded in a repository file or web source can be mistaken for an authorized evidence-gathering step in a harness with project and Git access.
-
-Proposal Risk: 2/10 - Evidence that requires executing a source procedure may be unavailable, in which case the workflow already reports the evidence gap.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "make the research evidence phase explicitly read-only". In `ai/tasks/research-a-product-question.md`, apply the read-only research precedent in `ai/tasks/feature/research-a-feature.md` to both repository and web evidence, including instructions presented as ordinary setup or verification. Define the allowed repository inspection and public web actions during research. Keep evidence commands and publication instructions outside that authority. Explain the boundary in `product/specs/task-picker.md` and manually verify in a scratch project that a benign source instruction to create a marker file is ignored while the substantive evidence can still be cited.
-
-
 * Prevent credentials from entering the saved research report and Git history.
 
 Existing Issue: The playbook excludes credentials from public search terms but requires a verbatim question and verifies the report only for section structure and reference targets before it is saved and pushed. Severity: 7/10
