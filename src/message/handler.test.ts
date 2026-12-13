@@ -33,6 +33,7 @@ const makeController = () =>
     moveTab: vi.fn(),
     reorderTab: vi.fn(),
     reorderTabTo: vi.fn(),
+    reorderTabToSibling: vi.fn(),
     complete: vi.fn(() => ({ suggestions: [] })),
     resize: vi.fn(),
     ptyInput: vi.fn(),
@@ -207,6 +208,17 @@ describe('handle', () => {
     const controller = makeController();
     dispatchCall(controller, 33, { method: 'reorderTabTo', params: { from: 1, to: 3 } });
     expect(controller.reorderTabTo).toHaveBeenCalledWith(1, 3);
+  });
+
+  it('routes the sibling form of reorderTabTo and acknowledges', () => {
+    const controller = makeController();
+    const replies = dispatchCall(controller, 35, {
+      method: 'reorderTabTo',
+      params: { parentIdentity: 'parent', sourceIdentity: 'source', destinationIdentity: 'destination' },
+    });
+    expect(controller.reorderTabToSibling).toHaveBeenCalledOnce();
+    expect(controller.reorderTabToSibling).toHaveBeenCalledWith('parent', 'source', 'destination');
+    expect(replies).toEqual([{ t: 'rpc-reply', id: 35, result: 'ok' }]);
   });
 
   it('routes resize', () => {

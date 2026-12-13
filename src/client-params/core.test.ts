@@ -125,6 +125,29 @@ describe('core RPC params decoders', () => {
     expect(CORE_PARAMS.openAcpTranscript({ acpRef: { scope: 'monitor', name: 'watch' } })).toBe(true);
   });
 
+  it('accepts the sibling form of reorderTabTo params', () => {
+    expect(CORE_PARAMS.reorderTabTo({
+      parentIdentity: 'parent', sourceIdentity: 'source', destinationIdentity: 'destination',
+    })).toBe(true);
+  });
+
+  it('refuses a sibling reorderTabTo params object missing an identity', () => {
+    expect(CORE_PARAMS.reorderTabTo({ parentIdentity: 'parent', sourceIdentity: 'source' })).toBe(false);
+    expect(CORE_PARAMS.reorderTabTo({ sourceIdentity: 'source', destinationIdentity: 'destination' })).toBe(false);
+  });
+
+  it('refuses a sibling reorderTabTo params object with a non-string identity', () => {
+    expect(CORE_PARAMS.reorderTabTo({
+      parentIdentity: 'parent', sourceIdentity: 7, destinationIdentity: 'destination',
+    })).toBe(false);
+  });
+
+  it('refuses a hybrid reorderTabTo params object carrying both forms', () => {
+    expect(CORE_PARAMS.reorderTabTo({
+      from: 0, to: 3, parentIdentity: 'parent', sourceIdentity: 'source', destinationIdentity: 'destination',
+    })).toBe(false);
+  });
+
   it('accepts a tab-scoped ACP target that names the popup-owning tab', () => {
     expect(CORE_PARAMS.openConnectionRecord({ tab: 'one', acpRef: { scope: 'tab', label: 'one', role: 'ask' } })).toBe(true);
     expect(CORE_PARAMS.openConnectionRecord({ tab: 'one', acpRef: { scope: 'tab', label: 'one', role: 'tell' } })).toBe(true);

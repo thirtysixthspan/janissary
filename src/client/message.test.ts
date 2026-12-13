@@ -94,6 +94,7 @@ describe('clientParamsProblem', () => {
     ['a command params with no text', 'command', {}],
     ['a missing terminal color', 'reportTerminalColors', { id: 'pty-1', fg: '#fff' }],
     ['a non-string terminal color', 'reportTerminalColors', { id: 'pty-1', fg: 0, bg: '#17181b' }],
+    ['a hybrid sibling reorderTabTo request', 'reorderTabTo', { from: 0, to: 3, parentIdentity: 'parent', sourceIdentity: 'source', destinationIdentity: 'destination' }],
   ])('names the method for %s', (_case, method, params) => {
     expect(clientParamsProblem(message(method, params))).toBe(`Invalid ${method} params`);
   });

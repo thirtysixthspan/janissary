@@ -83,6 +83,39 @@ describe('TabManager.arrangeTab move', () => {
     expect(monitorManager.tabs.map((entry) => entry.label)).toEqual(['janus', 'report', 'monitor']);
   });
 
+  it('moves a named child among its direct siblings without moving its parent or unrelated roots', () => {
+    const manager = setup([
+      nested('parent', 'parent-incarnation'),
+      nested('child-one', 'child-one-incarnation', 'parent-incarnation'),
+      nested('child-two', 'child-two-incarnation', 'parent-incarnation'),
+      nested('child-three', 'child-three-incarnation', 'parent-incarnation'),
+      nested('other-root', 'other-root-incarnation'),
+    ], 'other-root');
+    const siblingLabels = () => manager.tabs
+      .filter((entry) => entry.parentIncarnation === 'parent-incarnation')
+      .map((entry) => entry.label);
+    const rootLabels = () => manager.tabs
+      .filter((entry) => entry.parentIncarnation === undefined)
+      .map((entry) => entry.label);
+
+    expect(manager.arrangeTab('child-three', { kind: 'move', position: 1 })).toBe(true);
+    expect(siblingLabels()).toEqual(['child-three', 'child-one', 'child-two']);
+    expect(manager.tabs[manager.activeTab]?.label).toBe('other-root');
+
+    expect(manager.arrangeTab('child-three', { kind: 'move', position: 2 })).toBe(true);
+    expect(siblingLabels()).toEqual(['child-one', 'child-three', 'child-two']);
+
+    expect(manager.arrangeTab('child-one', { kind: 'move', position: 99 })).toBe(true);
+    expect(siblingLabels()).toEqual(['child-three', 'child-two', 'child-one']);
+    expect(rootLabels()).toEqual(['parent', 'other-root']);
+
+    const { dirty, result } = arrangeWithDirty(manager, 'child-one', { kind: 'move', position: 3 });
+    expect(result).toBe(true);
+    expect(siblingLabels()).toEqual(['child-three', 'child-two', 'child-one']);
+    expect(dirty).not.toHaveBeenCalled();
+    expect(manager.tabs[manager.activeTab]?.label).toBe('other-root');
+  });
+
   it('moves a hidden docked system tab among center mates without changing sidebar order', () => {
     const manager = setup([
       tab('center-one'),

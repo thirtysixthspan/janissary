@@ -10,7 +10,9 @@ import { selectSurvivor } from './survivor.js';
 import { applyBranchGroup, branchMembersOf, oppositePane } from './branch-placement.js';
 import { removeTabAt } from './reorder.js';
 import { renumberTabs } from './utils.js';
-import { setDock } from './operations.js';
+import { reorderTabToSibling, setDock } from './operations.js';
+import { directChildrenOf, parentTabOf } from './hierarchy.js';
+import { tabIdentityOf } from './view.js';
 
 export type TabArrangement =
   | { kind: 'move'; position: number }
@@ -37,6 +39,14 @@ export function arrangeTab(port: TabOperationsPort, label: string, change: TabAr
 }
 
 function moveTab(port: TabOperationsPort, tab: Tab, position: number): boolean {
+  const parent = parentTabOf(port.tabs, tab);
+  if (parent) {
+    const siblings = directChildrenOf(port.tabs, parent);
+    const destination = siblings[Math.min(position, siblings.length) - 1];
+    if (!destination || destination.label === tab.label) return true;
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(tab), tabIdentityOf(destination));
+    return true;
+  }
   const mates = port.tabs.filter((candidate) => {
     if (candidate.label === tab.label) return true;
     if (tab.hidden) return isCenterActionTab(candidate) && candidate.group === tab.group && centerPane(candidate) === centerPane(tab);

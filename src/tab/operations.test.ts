@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
-import { closeTab, insertTab, moveTab, moveTabToOtherPane, reorderTab, reorderTabTo, setActiveTab, setDock } from './operations.js';
+import { closeTab, insertTab, moveTab, moveTabToOtherPane, reorderTab, reorderTabTo, reorderTabToSibling, setActiveTab, setDock } from './operations.js';
 import { MANAGER_TAB_RELEASE } from '../managers.js';
 import type { TabOperationsPort } from './operations.js';
 import type { CenterPane, Tab } from './types.js';
 import { beginDwell, UNREAD_DWELL_MS } from './dwell.js';
 import { repairSelections, recordLeavingActiveTab, popFocusHistory } from './selection-operations.js';
 import { tabRuntime } from './runtime.js';
+import { tabIdentityOf } from './view.js';
+import { messageBus } from '../bus.js';
 
 function tab(label: string, pane?: CenterPane, dock?: 'left' | 'right'): Tab {
   return { label, pane, dock, view: 'agent', hasUnread: true } as unknown as Tab;
@@ -620,5 +622,111 @@ describe('the unread dwell follows the tab an operation leaves active', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('reorderTabToSibling', () => {
+  const family = () => {
+    const parent = nestedTab('parent', 'parent-incarnation');
+    const first = nestedTab('first', 'first-incarnation', 'parent-incarnation');
+    const second = nestedTab('second', 'second-incarnation', 'parent-incarnation');
+    const third = nestedTab('third', 'third-incarnation', 'parent-incarnation');
+    const unrelated = nestedTab('unrelated', 'unrelated-incarnation');
+    return { parent, first, second, third, unrelated, tabs: [parent, first, second, third, unrelated] };
+  };
+  const labelsOf = (port: TabOperationsPort) => port.tabs.map((entry) => entry.label);
+  const expectRefused = (port: TabOperationsPort, parentIdentity: string, sourceIdentity: string, destinationIdentity: string) => {
+    const before = labelsOf(port);
+    const dirty = vi.fn();
+    const subscription = messageBus.on('state', 'dirty', dirty);
+    reorderTabToSibling(port, parentIdentity, sourceIdentity, destinationIdentity);
+    subscription.unsubscribe();
+    expect(labelsOf(port)).toEqual(before);
+    expect(port.repairSelections).not.toHaveBeenCalled();
+    expect(dirty).not.toHaveBeenCalled();
+  };
+
+  it('moves a child forward into the destination sibling’s prior position', () => {
+    const { parent, first, third, tabs } = family();
+    const port = makePort(tabs);
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+    expect(labelsOf(port)).toEqual(['parent', 'second', 'third', 'first', 'unrelated']);
+  });
+
+  it('moves a child backward into the destination sibling’s prior position', () => {
+    const { parent, first, third, tabs } = family();
+    const port = makePort(tabs);
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(third), tabIdentityOf(first));
+    expect(labelsOf(port)).toEqual(['parent', 'third', 'first', 'second', 'unrelated']);
+  });
+
+  it('retains the active tab when an inactive child moves and starts no dwell for the moved child', () => {
+    vi.useFakeTimers();
+    try {
+      const { parent, first, third, tabs } = family();
+      const port = makePort(tabs, 4);
+      reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+      expect(port.tabs[port.activeTab]?.label).toBe('unrelated');
+      vi.advanceTimersByTime(UNREAD_DWELL_MS);
+      expect(port.tabs.find((entry) => entry.label === 'first')?.hasUnread).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retains the active tab when the active child itself moves', () => {
+    const { parent, first, second, tabs } = family();
+    const port = makePort(tabs, 2);
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(second), tabIdentityOf(first));
+    expect(labelsOf(port)).toEqual(['parent', 'second', 'first', 'third', 'unrelated']);
+    expect(port.tabs[port.activeTab]?.label).toBe('second');
+  });
+
+  it('refuses an unknown parent identity without moving, repairing, or emitting', () => {
+    const { first, second, tabs } = family();
+    const port = makePort(tabs);
+    const stale = nestedTab('stale-parent', 'stale-parent-incarnation');
+    expectRefused(port, tabIdentityOf(stale), tabIdentityOf(first), tabIdentityOf(second));
+  });
+
+  it('refuses an unknown source identity without moving, repairing, or emitting', () => {
+    const { parent, second, tabs } = family();
+    const port = makePort(tabs);
+    const stale = nestedTab('stale-source', 'stale-source-incarnation', 'parent-incarnation');
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(stale), tabIdentityOf(second));
+  });
+
+  it('refuses an unknown destination identity without moving, repairing, or emitting', () => {
+    const { parent, first, tabs } = family();
+    const port = makePort(tabs);
+    const stale = nestedTab('stale-destination', 'stale-destination-incarnation', 'parent-incarnation');
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(stale));
+  });
+
+  it('refuses a label played as an identity', () => {
+    const { parent, first, second, tabs } = family();
+    const port = makePort(tabs);
+    expectRefused(port, parent.label, first.label, second.label);
+  });
+
+  it('refuses a destination that belongs to another parent', () => {
+    const { parent, first, tabs } = family();
+    const otherParent = nestedTab('other-parent', 'other-parent-incarnation');
+    const otherChild = nestedTab('other-child', 'other-child-incarnation', 'other-parent-incarnation');
+    const port = makePort([...tabs, otherParent, otherChild]);
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(otherChild));
+  });
+
+  it('refuses a source equal to the destination', () => {
+    const { parent, second, tabs } = family();
+    const port = makePort(tabs);
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(second), tabIdentityOf(second));
+  });
+
+  it('refuses a named tab that is closing', () => {
+    const { parent, first, second, tabs } = family();
+    tabRuntime(first).closing = true;
+    const port = makePort(tabs);
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(second));
   });
 });

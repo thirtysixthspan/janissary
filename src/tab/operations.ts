@@ -13,8 +13,10 @@ import { centerPane, isCenterActionTab } from './placement.js';
 import { hasSplit, moveToOtherPane } from './split.js';
 import { focusedPane, recentLabel } from './split-selection.js';
 import { revealTab } from './visibility.js';
-import { ancestorsOf, directChildrenOf } from './hierarchy.js';
+import { ancestorsOf, directChildrenOf, parentTabOf } from './hierarchy.js';
 import { selectSurvivor } from './survivor.js';
+import { computeReorderTo } from './reorder.js';
+import { tabIdentityOf } from './view.js';
 
 export type TabOperationsPort = {
   tabs: Tab[];
@@ -86,6 +88,26 @@ export function reorderTab(port: TabOperationsPort, dir: -1 | 1): void {
 
 export function reorderTabTo(port: TabOperationsPort, from: number, to: number): void {
   reorderTabToOp(port.tabs, port.activeTab, from, to, (tabs, activeTab) => { port.tabs = tabs; port.activeTab = activeTab; }, () => port.tabs);
+}
+
+export function reorderTabToSibling(
+  port: TabOperationsPort, parentIdentity: string, sourceIdentity: string, destinationIdentity: string,
+): void {
+  const byIdentity = (identity: string) => port.tabs.find((tab) => tabIdentityOf(tab) === identity);
+  const parent = byIdentity(parentIdentity);
+  const source = byIdentity(sourceIdentity);
+  const destination = byIdentity(destinationIdentity);
+  if (!parent || !source || !destination) return;
+  if (parent.runtime?.closing || source.runtime?.closing || destination.runtime?.closing) return;
+  if (source === destination) return;
+  if (parentTabOf(port.tabs, source) !== parent || parentTabOf(port.tabs, destination) !== parent) return;
+  const result = computeReorderTo(port.tabs, port.tabs.indexOf(source), port.tabs.indexOf(destination));
+  if (!result) return;
+  const activeLabel = port.tabs[port.activeTab]?.label;
+  port.tabs = result.tabs;
+  port.activeTab = activeLabel === undefined ? -1 : port.findIndex(activeLabel);
+  port.repairSelections();
+  messageBus.emit('state', { type: 'dirty' });
 }
 
 function subtreeMembersOf(tabs: Tab[], target: Tab): Tab[] {
