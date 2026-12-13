@@ -195,7 +195,10 @@ function makeServer(pathArgument: string | undefined = repoDir, home = homeDir) 
 }
 
 // Provisioning runs a real `git clone` and its follow-up git setup, which CI can take past the
-// one-second `vi.waitFor` default; every wait for `workspace-ready` shares this budget.
+// one-second `vi.waitFor` default; every wait for `workspace-ready` shares this budget. The suites
+// below set a 30s test timeout so this budget is reachable: the default 5s test timeout made a
+// slow clone fail the test before the wait could pass, and the timed-out test's late spawn then
+// landed in the next test's mock history.
 const WORKSPACE_READY_TIMEOUT_MS = 10_000;
 
 function waitForWorkspaceReady(frames: ServerFrame[]): Promise<void> {
@@ -205,7 +208,7 @@ function waitForWorkspaceReady(frames: ServerFrame[]): Promise<void> {
   );
 }
 
-describe('RemoteServer', () => {
+describe('RemoteServer', { timeout: 30_000 }, () => {
   it.each(['SIGTERM', 'SIGINT'])('preserves work on SIGHUP, then cleans up on %s', async (signal) => {
     const { server, frames, exit } = makeServer();
     server.receive(`${encodeFrame({ type: 'provision', label: `sleep-${signal}` })}\n`);
@@ -760,7 +763,7 @@ describe('RemoteServer', () => {
   });
 });
 
-describe('RemoteServer — run clone frames', () => {
+describe('RemoteServer — run clone frames', { timeout: 30_000 }, () => {
   function resultFor(frames: ServerFrame[], id: string) {
     return frames.find((frame) => frame.type === 'run-clone-result' && frame.id === id);
   }
@@ -825,7 +828,7 @@ describe('RemoteServer — run clone frames', () => {
   });
 });
 
-describe('RemoteServer — workspace selectors', () => {
+describe('RemoteServer — workspace selectors', { timeout: 30_000 }, () => {
   it('selects a ready clone for resolution and ACP file work, defaults to main, then refuses a released clone', async () => {
     const { server, frames } = makeServer();
     server.receive(`${encodeFrame({ type: 'provision', label: 'selector-main' })}\n`);
@@ -899,7 +902,7 @@ describe('RemoteServer — workspace selectors', () => {
   });
 });
 
-describe('RemoteServer — run clone ownership', () => {
+describe('RemoteServer — run clone ownership', { timeout: 30_000 }, () => {
   const createdDirs: string[] = [];
   type ManagedClone = { dir: string; ready: PromiseWithResolvers<void>; cancel: ReturnType<typeof vi.fn> };
 
@@ -1033,7 +1036,7 @@ describe('RemoteServer — run clone ownership', () => {
   });
 });
 
-describe('RemoteServer provision — label check', () => {
+describe('RemoteServer provision — label check', { timeout: 30_000 }, () => {
   const workspaceBase = () => path.join(repoDir, '.janissary', 'workspace');
   const peerRecords = () => path.join(repoDir, '.janissary', 'remote');
 
@@ -1160,7 +1163,7 @@ describe('RemoteServer provision — label check', () => {
   });
 });
 
-describe('RemoteServer — settling the root', () => {
+describe('RemoteServer — settling the root', { timeout: 30_000 }, () => {
   const origin = () => path.join(tmpDir, 'origin.git');
   // Settles the way `settleRoot` does for the workspace base, but against the suite's own Claude
   // config, and puts the base back on the shared repository afterwards.
@@ -1353,7 +1356,7 @@ describe('RemoteServer — settling the root', () => {
   });
 });
 
-describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', () => {
+describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30_000 }, () => {
   it('reports its link state across start, attach, detach, and dispose', async () => {
     const linkChanged = vi.fn();
     const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn(), undefined, undefined, linkChanged);

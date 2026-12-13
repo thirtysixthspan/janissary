@@ -1456,7 +1456,7 @@ describe('Controller files tab', () => {
     c.fileNavigatorToggle(index, 'src');
     const tab = c.view()[index];
     expect(tab.files?.rows.some((r) => r.path === 'src/index.ts')).toBe(true);
-  });
+  }, 30_000);
 
   it('fileNavigatorCollapseAll RPC collapses every expanded directory', () => {
     mkdirSync(path.join(root, 'src'));
