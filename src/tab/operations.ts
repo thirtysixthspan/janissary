@@ -16,7 +16,7 @@ import { revealTab } from './visibility.js';
 import { ancestorsOf, directChildrenOf, parentTabOf } from './hierarchy.js';
 import { selectSurvivor } from './survivor.js';
 import { computeReorderTo } from './reorder.js';
-import { tabIdentityOf } from './view.js';
+import { tabIdentityOf } from './runtime.js';
 
 export type TabOperationsPort = {
   tabs: Tab[];

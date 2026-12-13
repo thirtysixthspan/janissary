@@ -1,6 +1,5 @@
-import { createHash } from 'node:crypto';
 import { queueProjection } from '../command-queue/support.js';
-import { tabIncarnation } from './runtime.js';
+import { incarnationIdentity, tabIdentityOf } from './runtime.js';
 import type { Tab } from './types.js';
 import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../protocol.js';
 import type { TabPluginDeclaration } from '../plugins/api.js';
@@ -27,14 +26,6 @@ function declaredFields(
     ...(claimed && claimed.length > 0 && { chords: claimed }),
     ...(declaration?.hostsCommandBar === true && { hostsCommandBar: true }),
   };
-}
-
-function incarnationIdentity(incarnation: string): string {
-  return createHash('sha256').update(incarnation).digest('hex');
-}
-
-export function tabIdentityOf(tab: Tab): string {
-  return incarnationIdentity(tabIncarnation(tab));
 }
 
 function pendingReplyNameFields(tab: Tab): Pick<TabView, 'pendingAcpReplyNames'> {

@@ -5,8 +5,7 @@ import type { TabOperationsPort } from './operations.js';
 import type { CenterPane, Tab } from './types.js';
 import { beginDwell, UNREAD_DWELL_MS } from './dwell.js';
 import { repairSelections, recordLeavingActiveTab, popFocusHistory } from './selection-operations.js';
-import { tabRuntime } from './runtime.js';
-import { tabIdentityOf } from './view.js';
+import { tabIdentityOf, tabRuntime } from './runtime.js';
 import { messageBus } from '../bus.js';
 
 function tab(label: string, pane?: CenterPane, dock?: 'left' | 'right'): Tab {

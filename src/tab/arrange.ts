@@ -12,7 +12,7 @@ import { removeTabAt } from './reorder.js';
 import { renumberTabs } from './utils.js';
 import { reorderTabToSibling, setDock } from './operations.js';
 import { directChildrenOf, parentTabOf } from './hierarchy.js';
-import { tabIdentityOf } from './view.js';
+import { tabIdentityOf } from './runtime.js';
 
 export type TabArrangement =
   | { kind: 'move'; position: number }
