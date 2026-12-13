@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request’s rejected-push verification so it reaches publication.
-
-Existing Issue: The rejected-push example replaces origin with a nonexistent repository, allowing preflight to stop before Quick Commit creates or pushes a commit. Severity: 4/10
-
-Existing Risk: 4/10 - A verifier can accept a preflight error as proof that the workflow correctly reports a failure after a local commit was written.
-
-Proposal Risk: 2/10 - The disposable remote depends on its rejection fixture remaining active, which the verification can confirm before the run.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "verify a rejected research push after the publication preflight". In the PR description, keep the unreachable-origin case as a preflight check and add a separate disposable remote case whose head can be read and whose writes are refused. Use the preflight in `ai/tasks/research-a-product-question.md` and the outcomes in `ai/tasks/workspace/quick-commit.md` as the expected transitions. Verify that the intended commit exists locally, the remote head is unchanged, and the conversation reports the rejected push.
-
-
 * Clarify that the pull request’s scratch commands belong to a separate verification run.
 
 Existing Issue: The PR body addresses the verifier with imperative commands to write and stage fixture files, change branches and remotes, and push, without identifying those commands as evidence during a static PR review. Severity: 5/10
