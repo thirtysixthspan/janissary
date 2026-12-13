@@ -2,13 +2,13 @@
 
 Your job: take **one** plan and break it into ordered subplans initially rated **1–5**, then improve each subplan and promote it to `./product/plans/ready/`. Every plan you are given is decomposed once, whatever its own rating, and whether or not it has one. A plan with no smaller coherent pieces becomes a single subplan. You write every subplan as a new plan in `./product/plans/draft/`, improve it, and retain its final rating. Never resplit a subplan. Move the original plan to `./product/plans/complete/`, where it stays as the unchanged canonical record of the whole feature. You write plans only; you change no source code, make no commits, and open no pull request.
 
-**Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory, which is the project being worked on. It never refers to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
+Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point.
 
 **Called by another task.** When another task opens this one, execute every step in order except `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`: the caller has already prepared the workspace and chosen the plan, and that plan is your target. Give the caller the contents of the Step 7 report, including the improved subplans' exact ready paths, in place of the standalone report. The caller owns publication and implementation.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
-**Run autonomously.** This task runs unattended. Do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Stop early only for the selection conditions in Step 1, or a child task that cannot complete. Preserve the work and report the concrete blocker.
+Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. Stop early only for the selection conditions in Step 1, or a child task that cannot complete. Preserve the work and report the concrete blocker.
 
 ## What you may and may not do
 

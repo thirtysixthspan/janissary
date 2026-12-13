@@ -6,13 +6,13 @@ Your job: get the project's app built, started, and reachable on this machine, i
 
 **Use the project's own copy of this task when it has one.** If the project has `ai/tasks/workspace/start-application.md`, read that and follow it instead of this file. A project that ships its own start task knows things about running its app that no generic task can; the project copy wins for the same reason the task picker offers it in preference to the built-in task at the same path.
 
-**Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary installation's own `product/`, even when this task was launched as `execute $janissary/ai/tasks/workspace/start-application.md`. Project commands run in this project; Janissary's workflow scripts are reached through `$janissary/scripts/run.mjs`.
+Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point. Project commands run in this project; Janissary's workflow scripts are reached through `$janissary/scripts/run.mjs`.
 
 **No AI attribution anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming an AI, no generated-by lines or badges, and no authorship notes in files, commit messages, or reports. The commit's configured git author is the only authorship recorded.
 
 **Run autonomously.** Do not ask the user questions or wait for feedback. Follow the steps in order, make judgment calls within these rules, and stop only for the conditions named here. A stop leaves the scratch root as it found it — nothing was started, so there is nothing to stop — and says so.
 
-**Command hygiene for the whole run.** Run commands plainly and read their output from the tool result. No output-filtering pipes into `grep`, `tail`, or `head`, no `>`/`>>` redirects, and no `$(...)` capture. Use the file-editing tool for anything you write. Commands shown with placeholders need the literal values read from earlier output; shell variables do not persist between calls.
+Read `ai/shared/agents.md` in full and follow the “Command hygiene for the whole run” section at this point. Use the file-editing tool for anything you write. Commands shown with placeholders need the literal values read from earlier output; shell variables do not persist between calls.
 
 ## What you may and may not do
 

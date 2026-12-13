@@ -6,7 +6,7 @@ The backlog is a general documentation work queue, not a single-source gap list.
 
 This task edits **documentation files only**. You will never touch application source code, specs, or tests, with one narrow exception: adding a `data-doc-shot` attribute to an existing JSX element in `web/src/` so a screenshot has something to crop to (see Step 4b) — nothing else in source ever changes. The only non-markdown files you may edit are the docs sidebar (and, if a new sprite facing is needed, the `FACINGS` array) in `documentation/.vitepress/config.mts`, the screenshot manifest `scripts/docs-screenshots/manifest.mjs` when a page needs a new or updated screenshot (see Step 4b), and that one-attribute `data-doc-shot` addition in `web/src/`. There is no test suite to run for this task.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
@@ -45,7 +45,7 @@ A skipped-as-blocked item (case 1) keeps its backlog entry in `ready` — only w
 
 Execute `ai/tasks/workspace/prepare-workspace.md` in full before doing anything else. Then confirm a clean starting point with `git status` — no modified *and no untracked* files (an install can rewrite `package-lock.json`; if it did and you did not change dependencies, revert it with `git checkout -- package-lock.json`). If the tree still is not clean, STOP and report what is there — a dirty tree makes the Step 5 ownership check meaningless, because you can no longer tell your changes from pre-existing ones.
 
-**Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time. If you need to filter a slow command's output (the docs build, a long git log) more than once, save the output with the **Write tool** to `./temp/` and grep that file.
+Read `ai/shared/agents.md` in full and follow the “Run each command plainly” section at this point. If you need to filter a slow command's output (the docs build, a long git log) more than once, save the output with the **Write tool** to `./temp/` and grep that file.
 
 ---
 

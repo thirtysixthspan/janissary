@@ -2,13 +2,13 @@
 
 Your job: take the workspace the project's own preparation task leaves ready, build and run the project's app from it, exercise selected functional specs end to end, research every observed divergence, and record bugs under `## development` in `./product/backlog/bugs.md`. Web apps are driven through the browser Janissary attached to this tab; tools without a web UI are run directly, using a pseudo-terminal for interactive behavior. This task finds and records bugs. It never fixes them. A human reviews and promotes findings to `## ready` before [`fix-a-bug.md`](../fix-a-bug.md) takes them on.
 
-**Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory, never to the Janissary installation's own `product/`, even when this task was launched as `execute $janissary/ai/tasks/research/find-bugs.md`. Project commands run in this project; Janissary's workflow scripts are reached through `$janissary/scripts/run.mjs`.
+Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point. Project commands run in this project; Janissary's workflow scripts are reached through `$janissary/scripts/run.mjs`.
 
 **No AI attribution anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming an AI, no generated-by lines or badges, and no authorship notes in files, commit messages, or reports. The commit's configured git author is the only authorship recorded.
 
 **Run autonomously.** Do not ask the user questions or wait for feedback. Follow the steps in order, make judgment calls within these rules, and stop only for the conditions named here. Every stop follows the recovery rules below.
 
-**Command hygiene for the whole run.** Run commands plainly and read their output from the tool result. No output-filtering pipes into `grep`, `tail`, or `head`, no `>`/`>>` redirects, and no `$(...)` capture. Use the file-editing tool for scratch drivers and backlog changes. Supplying piped input to the tool under test is allowed when it is the behavior being tested. Commands shown with placeholders need the literal values read from earlier output; shell variables do not persist between calls. This overrides the repository's output-capture convention for this task.
+Read `ai/shared/agents.md` in full and follow the “Command hygiene for the whole run” section at this point. Use the file-editing tool for scratch drivers and backlog changes. Supplying piped input to the tool under test is allowed when it is the behavior being tested. Commands shown with placeholders need the literal values read from earlier output; shell variables do not persist between calls. This overrides the repository's output-capture convention for this task.
 
 ## What you may and may not do
 
@@ -124,7 +124,7 @@ Proposal Risk: <N>/10 - <one sentence>
 Proposal: <the evidence and the fix, with code references an agent can act on>
 ```
 
-An entry begins at its `*` bullet and runs through its `Proposal` paragraph, and the next `*` bullet begins the next entry. Separate one entry from the next with **two** blank lines, not one. A single blank line separates an entry's own parts, so the wider gap is what makes the boundary between entries visible when scanning a long section.
+An entry begins at its `*` bullet and runs through its `Proposal` paragraph, and the next `*` bullet begins the next entry. Read `ai/shared/documentation.md` in full and follow the “Separate backlog entries with two blank lines” section at this point.
 
 This format is copied from [`find-technical-debt.md`](find-technical-debt.md) Step 4. It differs on purpose in three places. The first labeled paragraph is `Existing Bug` rather than `Existing Debt`. The severity scale is reworded for a runtime divergence from a spec. And the `Proposal` opens with the evidence this run gathered, because the agent that fixes the bug has to replicate it first. The risk scale is identical in both files.
 

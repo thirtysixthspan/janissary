@@ -6,7 +6,7 @@ The description arrives in one of two forms. A human caller usually passes a sho
 
 **Improve the implementation, not the feature.** The feature as described is fixed. Research how to build it better: simpler, smaller, safer, more reliable, or easier to maintain. Never suggest changing what the feature does, adding user-visible capabilities it didn't ask for, dropping behavior it promises, or significantly widening its scope. A small supporting change the implementation needs, such as a new stored field or a guard against a known failure, is in bounds. A new mode, option, command, or screen is not.
 
-**Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory, which is the project being worked on. It never refers to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
+Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point.
 
 **No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines, no AI authorship notes in the returned list.
 

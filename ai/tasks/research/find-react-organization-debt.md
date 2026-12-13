@@ -8,7 +8,7 @@ The guideline is the spec for this task. It defines feature-based organization o
 
 This task edits **one file only**: `product/backlog/technical-debt.md`, and only its `## development` section. You will never touch application source code, tests, specs, documentation, or config, and you will never modify the `## ready`, `## deferred`, or `## declined` sections.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
@@ -38,7 +38,7 @@ This task only reads files and runs git — it never builds, tests, lints, or ru
 2. Skip `npm install` entirely.
 3. Confirm a clean starting point with `git status`.
 
-The working tree **must be clean** — no modified *and no untracked* files. This matters more than usual here: the quick-commit step at the end stages everything with `git add -A`, so any stray file would be silently swept into this task's commit. If the tree is not clean, STOP and report what is there — do not start on top of changes you did not make.
+Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
 
 **Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 
@@ -146,7 +146,7 @@ Do not pad the list to hit the cap. Finding zero candidates is a valid outcome �
 
 ## Step 5 — Write each entry
 
-Every entry is one `*` bullet carrying a one-sentence summary, followed by four labeled paragraphs — `Existing Debt`, `Existing Risk`, `Proposal Risk`, `Proposal`, in that order and no other. Nothing is indented and nothing is bolded: every part sits flush at the left margin with a plain-text label, and a blank line separates it from the part before. No IDs, no extra parts beyond these five, and no scores beyond the three the template names:
+Read `ai/shared/specs.md` in full and follow the “Backlog entry format” section at this point.
 
 ```
 * <one sentence, glanceable>
@@ -162,14 +162,14 @@ Proposal: <the detailed plan, with the files, the action, and the blast radius>
 
 The `*` bullet is the entry's identity line — it is what a reader scans, and what other tasks quote when they list, defer, or resolve the item — so it has to stand on its own without the paragraphs beneath it. Those paragraphs belong to it: an entry begins at its `*` bullet and runs through its `Proposal` paragraph, and the next `*` bullet begins the next entry.
 
-Separate one entry from the next with **two** blank lines, not one. A single blank line separates an entry's own parts, so the wider gap is what makes the boundary between entries visible when scanning a long section — without it, a `Proposal` paragraph and the `*` bullet that follows it read as one run of text.
+Read `ai/shared/documentation.md` in full and follow the “Separate backlog entries with two blank lines” section at this point.
 
 ### The five parts
 
 - **The summary bullet.** One sentence summarizing the whole proposal, readable at a glance: what would be done and roughly how much of the app it reaches. It carries no label. Write it as a change, not as a complaint. Keep it free of paths — the scope belongs in words ("out of the tab-navigator components", "across the picker feature's hooks") and the file references belong in the `Proposal` paragraph.
 - **Existing Debt.** One sentence naming the violation that exists today: cite the guideline section by number and name, e.g. "§3 (no cross-feature imports)", and state what you actually read that confirms it — the specific import, the specific logic in the component body, the specific missing teardown. Not the rule, the evidence. Then a **debt severity** score from the scale below, written as a trailing `Severity: <N>/10` after that sentence's full stop. Describe what *is*, not what should be done about it; the fix is the `Proposal` paragraph's job.
 - **Existing Risk.** An **existing risk** score, then ` - `, then one sentence on what the violation risks if it is never resolved: the bug the missing seam invites, the change it will make dangerous later, the coupling every new file in the area will inherit.
-- **Proposal Risk.** A **proposed risk** score, then ` - `, then one sentence on the risk the code still carries once the move has landed. Both risk paragraphs come before the plan they judge, so write each to stand on its own for a reader who has not reached the `Proposal` paragraph yet — name the hazard rather than pointing back at a step they have not read.
+- Read `ai/shared/specs.md` in full and follow the “Proposal Risk” section at this point.
 - **Proposal.** The detailed plan, and the only long part. Write it for the audience that will actually use it: an AI agent that has not read the code, opening this entry cold and expected to execute the work successfully from what it says. Name the exact files, directories, components, hooks, and imports involved, each by path; say what changes in each one and what the resulting shape should be, concretely enough that whoever picks it up does not re-survey the tree. Give the blast radius — roughly how many files import the code and would be affected — and name the existing tests that pin the behavior which must not move. Reference files by path only, never by line number: the files move, the facts don't. Per Background, scope it as a single unit of work an agent could finish and verify in one sitting. When the finding routes to a playbook, the trigger sentence below is this paragraph's **final** sentence. Multiple sentences are expected; keep it to one paragraph.
 
 "Low risk" is not a risk. If you genuinely see none in either risk paragraph, say what would make it visible if you were wrong.
@@ -192,7 +192,7 @@ Score both **risk** values on one scale — likelihood times blast radius, judge
 | **4–7** | Plausible failure in normal use with real user-visible consequences — a broken interaction, a stale view, data that has to be re-entered — but recoverable and contained to one area. |
 | **8–10** | Likely, or catastrophic when it happens: data loss, silent corruption, a security or sandbox weakness, or a failure that takes out a core path for every user. |
 
-**The two risk scores are the case for the work.** `Proposal Risk` should come in materially below `Existing Risk`; if it does not, the proposal is not buying enough to be worth logging — either sharpen it or drop the candidate. Never close the gap by scoring optimistically: if the move relocates the coupling rather than removing it, say so in the `Proposal Risk` sentence and let the two numbers sit close together.
+Read `ai/shared/specs.md` in full and follow the “The two risk scores are the case for the work” section at this point.
 
 ### Routing — which entries name a playbook
 

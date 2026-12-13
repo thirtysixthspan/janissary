@@ -2,7 +2,7 @@
 
 Your job: take the uncommitted work in this repository, package it into a well-described pull request against `master` on GitHub, and open it. **Do not merge the PR** — just open it with a thorough description so reviewers understand exactly what changed and why.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 **Do not ask the user for input at any point.** Make all decisions autonomously — branch name, commit message, PR title and body. The only valid reason to stop is "No changes to open a PR for" (Step 0) or an unresolvable error.
 
@@ -10,7 +10,7 @@ Your job: take the uncommitted work in this repository, package it into a well-d
 
 The PR body is the deliverable. It must be **thorough and self-contained** — a reviewer should understand the feature without reading the code. Write it to `./temp/pr-body.md`, then pass that file to the create-PR script.
 
-**Leave change-set statistics out of the description.** This is a guideline, not a hard rule. Don't state how many commits, files, or lines the pull request changes, don't cite commit SHAs, and don't list the changed files or restate anything else a reader can read straight off the change set. GitHub already shows all of it beside the description, and a copy in the prose goes stale with the next push. Say what changed and why instead. The screenshot links in Step 7 pin a commit SHA so the images still resolve after the branch is deleted; those are links, not claims, and they stay.
+Read `ai/shared/git.md` in full and follow the “Leave change-set statistics out of the description” section at this point. Say what changed and why instead. The screenshot links in Step 7 pin a commit SHA so the images still resolve after the branch is deleted; those are links, not claims, and they stay.
 
 The body must include **every section below**, in this order:
 
@@ -129,7 +129,7 @@ If earlier commits already exist on the branch, consolidate so the **final** sta
 $janissary/scripts/run.mjs pr-resolve-remote
 ```
 
-This prints a single space-separated line: `OWNER_REPO BRANCH GH_URL`. Read those three values directly from the command's stdout output. Each Bash command runs in its own fresh shell with no state persisted from the previous one, so do not reference them as shell variables in later commands — substitute the actual literal values you read into each subsequent command:
+Read `ai/shared/git.md` in full and follow the “Read `OWNER_REPO BRANCH GH_URL` from the output” section at this point.
 
 ```bash
 $janissary/scripts/run.mjs pr-push-branch origin my-branch-name
