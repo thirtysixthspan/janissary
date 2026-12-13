@@ -27,7 +27,7 @@ function occs(words: string[], places: ReadonlyArray<readonly [string, number]>)
 }
 
 function clusterWithMinimumFiles(input: BlockOccurrence[], minimumFiles: number): BlockCluster[] {
-  return clusterBlocks(input, { minimumFiles });
+  return clusterBlocks(input, { minimumFiles, minimumWords: 30 });
 }
 
 function overlapOf(first: string[], second: string[]): number {
@@ -65,7 +65,7 @@ describe('clusterBlocks', () => {
       ['m2.md', 4],
     ]);
     const shortOccs = occs(short, [['s1.md', 5]]);
-    const clusters = clusterBlocks([...canonicalOccs, ...mediumOccs, ...shortOccs]);
+    const clusters = clusterBlocks([...canonicalOccs, ...mediumOccs, ...shortOccs], { minimumWords: 30 });
     expect(clusters).toHaveLength(1);
     expect(clusters[0]?.representativeOccurrence).toEqual(canonicalOccs[0]);
     expect(clusters[0]?.variants.map((variant) => variant.occurrences)).toEqual([
@@ -86,7 +86,7 @@ describe('clusterBlocks', () => {
       ['a2.md', 1],
     ]);
     const secondOccs = occs(second, [['b1.md', 2]]);
-    const clusters = clusterBlocks([...firstOccs, ...secondOccs]);
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumWords: 30 });
     expect(clusters).toHaveLength(1);
     expect(clusters[0]?.variants).toHaveLength(2);
     expect(clusters[0]?.variants[1]?.occurrences).toEqual(secondOccs);
@@ -131,7 +131,7 @@ describe('clusterBlocks', () => {
       ['b2.md', 4],
     ]);
     const candidateOccs = occs(candidate, [['c1.md', 5]]);
-    const clusters = clusterBlocks([...firstOccs, ...secondOccs, ...candidateOccs]);
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs, ...candidateOccs], { minimumWords: 30 });
     expect(clusters).toHaveLength(2);
     expect(clusters[0]?.variants).toHaveLength(1);
     expect(clusters[0]?.possiblyRelated).toHaveLength(1);
@@ -269,7 +269,7 @@ describe('clusterBlocks', () => {
       ['a2.md', 1],
     ]);
     const oneOffOccs = occs(oneOff, [['only.md', 2]]);
-    const clusters = clusterBlocks([...mainOccs, ...oneOffOccs]);
+    const clusters = clusterBlocks([...mainOccs, ...oneOffOccs], { minimumWords: 30 });
     expect(clusters).toHaveLength(1);
     expect(clusters[0]?.variants.map((variant) => variant.occurrences)).toEqual([
       mainOccs,
@@ -281,27 +281,27 @@ describe('clusterBlocks', () => {
   it('yields nothing for a block repeated only within one file', () => {
     const words = seg('w', 32);
     expect(
-      clusterBlocks([occ(words, 'only.md', 0, 1), occ(words, 'only.md', 0, 20)]),
+      clusterBlocks([occ(words, 'only.md', 0, 1), occ(words, 'only.md', 0, 20)], { minimumWords: 30 }),
     ).toEqual([]);
   });
 
   it('yields nothing for a single-occurrence block', () => {
-    expect(clusterBlocks([occ(seg('w', 32), 'only.md', 0)])).toEqual([]);
+    expect(clusterBlocks([occ(seg('w', 32), 'only.md', 0)], { minimumWords: 30 })).toEqual([]);
   });
 
   it('yields nothing for a single-file input', () => {
     const first = seg('a', 32);
     const second = seg('b', 32);
-    expect(clusterBlocks([occ(first, 'only.md', 0), occ(second, 'only.md', 0)])).toEqual([]);
+    expect(clusterBlocks([occ(first, 'only.md', 0), occ(second, 'only.md', 0)], { minimumWords: 30 })).toEqual([]);
   });
 
   it('yields nothing for empty input', () => {
     expect(clusterBlocks([])).toEqual([]);
   });
 
-  it('yields nothing for a supplied block under 30 words', () => {
-    const words = seg('w', 29);
-    expect(clusterBlocks([...occs(words, [['a.md', 0], ['b.md', 1]])] )).toEqual([]);
+  it('yields nothing for a supplied block under the default 50 words', () => {
+    const words = seg('w', 49);
+    expect(clusterBlocks([...occs(words, [['a.md', 0], ['b.md', 1]])], { minimumFiles: 2 })).toEqual([]);
   });
 
   it('discards a possibly-related entry on a single-file cluster without retargeting it', () => {
@@ -376,7 +376,7 @@ describe('clusterBlocks', () => {
         ['b2.md', 4],
       ]),
       ...occs(candidate, [['c1.md', 5]]),
-    ]);
+    ], { minimumWords: 30 });
     expect(clusters).toHaveLength(2);
     expect(clusters[0]?.variants).toHaveLength(1);
     expect(clusters[1]?.variants).toHaveLength(2);
@@ -435,7 +435,7 @@ describe('clusterBlocks', () => {
   });
 
   it('yields nothing by default for a block in two files and one cluster for three files', () => {
-    const words = seg('w', 32);
+    const words = seg('w', 52);
     expect(
       clusterBlocks([
         occ(words, 'one.md', 0),
@@ -476,20 +476,26 @@ describe('clusterBlocks', () => {
     ).toHaveLength(1);
   });
 
-  it('honours minimumWords below and above the default 30', () => {
-    const words29 = seg('w', 29);
-    const input29 = occs(words29, [
+  it('honours minimumWords below and above the default 50', () => {
+    const words49 = seg('w', 49);
+    const input49 = occs(words49, [
       ['a.md', 0],
       ['b.md', 1],
     ]);
-    expect(clusterBlocks(input29, { minimumFiles: 2 })).toEqual([]);
-    expect(clusterBlocks(input29, { minimumFiles: 2, minimumWords: 29 })).toHaveLength(1);
-    const words32 = seg('w', 32);
-    const input32 = occs(words32, [
+    expect(clusterBlocks(input49, { minimumFiles: 2 })).toEqual([]);
+    expect(clusterBlocks(input49, { minimumFiles: 2, minimumWords: 49 })).toHaveLength(1);
+    const words50 = seg('w', 50);
+    const input50 = occs(words50, [
       ['a.md', 0],
       ['b.md', 1],
     ]);
-    expect(clusterBlocks(input32, { minimumFiles: 2, minimumWords: 33 })).toEqual([]);
+    expect(clusterBlocks(input50, { minimumFiles: 2 })).toHaveLength(1);
+    const words52 = seg('w', 52);
+    const input52 = occs(words52, [
+      ['a.md', 0],
+      ['b.md', 1],
+    ]);
+    expect(clusterBlocks(input52, { minimumFiles: 2, minimumWords: 53 })).toEqual([]);
   });
 
   it('merges the cyclic pair scoring 1.0 when minimumSharedTrigrams is lowered to its 9 shared trigrams', () => {
@@ -501,7 +507,7 @@ describe('clusterBlocks', () => {
       ['a2.md', 1],
     ]);
     const secondOccs = occs(cyclic(1), [['b1.md', 2]]);
-    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, minimumSharedTrigrams: 9 });
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, minimumWords: 30, minimumSharedTrigrams: 9 });
     expect(clusters).toHaveLength(1);
     expect(clusters[0]?.variants.map((variant) => variant.occurrences)).toEqual([firstOccs, secondOccs]);
     expect(clusters[0]?.variants[1]?.similarity).toBeCloseTo(1);
@@ -517,7 +523,7 @@ describe('clusterBlocks', () => {
       ['b1.md', 2],
       ['b2.md', 3],
     ]);
-    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, mergeThreshold: 0.35 });
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, minimumWords: 30, mergeThreshold: 0.35 });
     expect(clusters).toHaveLength(1);
     expect(clusters[0]?.variants.map((variant) => variant.occurrences)).toEqual([firstOccs, secondOccs]);
     expect(clusters[0]?.variants[1]?.similarity).toBeCloseTo(0.35);
@@ -534,7 +540,7 @@ describe('clusterBlocks', () => {
       ['b1.md', 2],
       ['b2.md', 3],
     ]);
-    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, relatedThreshold: 0.36 });
+    const clusters = clusterBlocks([...firstOccs, ...secondOccs], { minimumFiles: 2, minimumWords: 30, relatedThreshold: 0.36 });
     expect(clusters).toHaveLength(2);
     expect(clusters.every((cluster) => cluster.possiblyRelated.length === 0)).toBe(true);
   });

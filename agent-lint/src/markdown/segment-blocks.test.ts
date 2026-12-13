@@ -9,9 +9,13 @@ function phrase(count: number, prefix = 'token', start = 1): string {
   return tokens(count, prefix, start).join(' ');
 }
 
+function blocks30(text: string) {
+  return segmentBlocks(text, 30);
+}
+
 describe('segmentBlocks', () => {
   it('segments a multi-line paragraph as one block anchored at its first line and first non-blank column', () => {
-    const blocks = segmentBlocks(`  ${phrase(15)}\n${phrase(15, 'token', 16)}\n`);
+    const blocks = blocks30(`  ${phrase(15)}\n${phrase(15, 'token', 16)}\n`);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.firstLine).toBe(1);
     expect(blocks[0]?.firstNonBlankColumn).toBe(3);
@@ -27,7 +31,7 @@ describe('segmentBlocks', () => {
         phrase(7, 'token', 24),
         `${marker}${phrase(30, 'other')}`,
       ].join('\n');
-      const blocks = segmentBlocks(text);
+      const blocks = blocks30(text);
       expect(blocks.map((block) => block.firstLine)).toEqual([1, 4]);
       expect(blocks[0]?.words).toEqual(tokens(30));
       expect(blocks[1]?.words).toEqual(tokens(30, 'other'));
@@ -43,7 +47,7 @@ describe('segmentBlocks', () => {
       `  7. ${phrase(7, 'token', 18)}`,
       `\t+ ${phrase(6, 'token', 25)}`,
     ].join('\n');
-    const blocks = segmentBlocks(text);
+    const blocks = blocks30(text);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.firstLine).toBe(1);
     expect(blocks[0]?.words).toContain('7');
@@ -63,23 +67,23 @@ describe('segmentBlocks', () => {
       `-${phrase(1, 'token', 11)} ${phrase(19, 'token', 12)}`,
       `1234567890. ${phrase(20, 'token', 11)}`,
     ]) {
-      const blocks = segmentBlocks(`${phrase(10)}\n${continuation}\n`);
+      const blocks = blocks30(`${phrase(10)}\n${continuation}\n`);
       expect(blocks).toHaveLength(1);
       expect(blocks[0]?.words.length).toBeGreaterThanOrEqual(30);
     }
-    const tenDigit = segmentBlocks(`${phrase(10)}\n1234567890. ${phrase(20, 'token', 11)}\n`);
+    const tenDigit = blocks30(`${phrase(10)}\n1234567890. ${phrase(20, 'token', 11)}\n`);
     expect(tenDigit[0]?.words).toContain('1234567890');
   });
 
   it('segments blockquoted prose like ordinary prose and never starts a list block for it', () => {
-    const prose = segmentBlocks(`> ${phrase(15)}\n> ${phrase(15, 'token', 16)}\n`);
+    const prose = blocks30(`> ${phrase(15)}\n> ${phrase(15, 'token', 16)}\n`);
     expect(prose).toHaveLength(1);
     expect(prose[0]?.firstLine).toBe(1);
     expect(prose[0]?.firstNonBlankColumn).toBe(1);
     expect(prose[0]?.words).toEqual(tokens(30));
     expect(prose[0]?.text).toBe(phrase(30));
 
-    const opening = segmentBlocks(`> ${phrase(30)}\n`);
+    const opening = blocks30(`> ${phrase(30)}\n`);
     expect(opening).toHaveLength(1);
     expect(opening[0]?.firstLine).toBe(1);
   });
@@ -87,7 +91,7 @@ describe('segmentBlocks', () => {
   it('starts a new block at a blockquoted list item', () => {
     for (const marker of ['> - ', '>- ', '> 1. ', '>> - ', '> > 12) ', '>\t- ', '> - [x] ']) {
       const text = [`> ${phrase(30)}`, `${marker}${phrase(30, 'other')}`].join('\n');
-      const blocks = segmentBlocks(text);
+      const blocks = blocks30(text);
       expect(blocks.map((block) => block.firstLine)).toEqual([1, 2]);
       expect(blocks[1]?.words).toEqual(tokens(30, 'other'));
       expect(blocks[1]?.text).toBe(phrase(30, 'other'));
@@ -97,17 +101,17 @@ describe('segmentBlocks', () => {
   it('ends a block at a heading line, flush or indented by up to three spaces, and never joins it', () => {
     for (const heading of ['# Heading words here', '   ## Heading words here']) {
       const text = [phrase(30), heading, phrase(30, 'other')].join('\n');
-      const blocks = segmentBlocks(text);
+      const blocks = blocks30(text);
       expect(blocks.map((block) => block.firstLine)).toEqual([1, 3]);
       expect(blocks[0]?.words).toEqual(tokens(30));
       expect(blocks[1]?.words).toEqual(tokens(30, 'other'));
     }
-    const onlyHeadingFirst = segmentBlocks(`# ${phrase(30)}\n${phrase(30, 'other')}\n`);
+    const onlyHeadingFirst = blocks30(`# ${phrase(30)}\n${phrase(30, 'other')}\n`);
     expect(onlyHeadingFirst.map((block) => block.firstLine)).toEqual([2]);
   });
 
   it('treats a heading-looking line indented four spaces as ordinary prose', () => {
-    const blocks = segmentBlocks(`${phrase(15)}\n    # ${phrase(15, 'token', 16)}\n`);
+    const blocks = blocks30(`${phrase(15)}\n    # ${phrase(15, 'token', 16)}\n`);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.words).toEqual(tokens(30));
   });
@@ -115,7 +119,7 @@ describe('segmentBlocks', () => {
   it('ends a block at a table row, including an indented one, and never joins it', () => {
     for (const row of ['| token31 | token32 |', '  | token31 | token32 |', '\t| token31 |']) {
       const text = [phrase(30), row, phrase(30, 'other')].join('\n');
-      const blocks = segmentBlocks(text);
+      const blocks = blocks30(text);
       expect(blocks.map((block) => block.firstLine)).toEqual([1, 3]);
       expect(blocks[0]?.words).toEqual(tokens(30));
     }
@@ -129,7 +133,7 @@ describe('segmentBlocks', () => {
       '```',
       phrase(30, 'other'),
     ].join('\n');
-    const blocks = segmentBlocks(text);
+    const blocks = blocks30(text);
     expect(blocks.map((block) => block.firstLine)).toEqual([1, 5]);
     expect(blocks[0]?.words).toEqual(tokens(30));
     expect(blocks[1]?.words).toEqual(tokens(30, 'other'));
@@ -137,7 +141,7 @@ describe('segmentBlocks', () => {
 
   it('ends a block at a line consisting only of a code span and never joins it', () => {
     const text = [phrase(30), `\`${phrase(10, 'code')}\``, phrase(30, 'other')].join('\n');
-    const blocks = segmentBlocks(text);
+    const blocks = blocks30(text);
     expect(blocks.map((block) => block.firstLine)).toEqual([1, 3]);
     expect(blocks[0]?.words).toEqual(tokens(30));
     expect(blocks[1]?.words).toEqual(tokens(30, 'other'));
@@ -159,28 +163,28 @@ describe('segmentBlocks', () => {
       `> ${phrase(30)}`,
     ];
     for (const variant of variants) {
-      const blocks = segmentBlocks(`${variant}\n`);
+      const blocks = blocks30(`${variant}\n`);
       expect(blocks).toHaveLength(1);
       expect(blocks[0]?.words).toEqual(expected);
     }
   });
 
   it('excludes a flush ordered number and a checkbox from both words and collapsed text', () => {
-    const ordered = segmentBlocks(`7.  ${phrase(15)}\n   ${phrase(15, 'token', 16)}\n`);
+    const ordered = blocks30(`7.  ${phrase(15)}\n   ${phrase(15, 'token', 16)}\n`);
     expect(ordered[0]?.words).toEqual(tokens(30));
     expect(ordered[0]?.text).toBe(phrase(30));
 
-    const checkbox = segmentBlocks(`- [X] ${phrase(15)}\n${phrase(15, 'token', 16)}\n`);
+    const checkbox = blocks30(`- [X] ${phrase(15)}\n${phrase(15, 'token', 16)}\n`);
     expect(checkbox[0]?.words).toEqual(tokens(30));
     expect(checkbox[0]?.text).toBe(phrase(30));
   });
 
-  it('returns no 29-word block and returns a 30-word block', () => {
-    expect(segmentBlocks(`${phrase(29)}\n`)).toEqual([]);
-    const blocks = segmentBlocks(`${phrase(29)}\n# Heading\n${phrase(30, 'other')}\n`);
+  it('returns no 49-word block and returns a 50-word block by default', () => {
+    expect(segmentBlocks(`${phrase(49)}\n`)).toEqual([]);
+    const blocks = segmentBlocks(`${phrase(49)}\n# Heading\n${phrase(50, 'other')}\n`);
     expect(blocks).toHaveLength(1);
-    expect(blocks[0]?.words).toEqual(tokens(30, 'other'));
-    expect(segmentBlocks(` ${phrase(30)}\n`)).toHaveLength(1);
+    expect(blocks[0]?.words).toEqual(tokens(50, 'other'));
+    expect(segmentBlocks(` ${phrase(50)}\n`)).toHaveLength(1);
   });
 
   it('returns a 29-word block when the minimum-words floor is lowered to 29', () => {
@@ -191,32 +195,32 @@ describe('segmentBlocks', () => {
   });
 
   it('returns no blocks for empty text or text of only headings or fences', () => {
-    expect(segmentBlocks('')).toEqual([]);
-    expect(segmentBlocks('\n\n')).toEqual([]);
-    expect(segmentBlocks(`# ${phrase(30)}\n## ${phrase(30, 'other')}\n`)).toEqual([]);
-    expect(segmentBlocks('```\ncode words here\n```\n')).toEqual([]);
-    expect(segmentBlocks('~~~\ncode\n~~~\n')).toEqual([]);
+    expect(blocks30('')).toEqual([]);
+    expect(blocks30('\n\n')).toEqual([]);
+    expect(blocks30(`# ${phrase(30)}\n## ${phrase(30, 'other')}\n`)).toEqual([]);
+    expect(blocks30('```\ncode words here\n```\n')).toEqual([]);
+    expect(blocks30('~~~\ncode\n~~~\n')).toEqual([]);
   });
 
   it('does not change words, text, or anchors for a trailing carriage return', () => {
     const text = `  ${phrase(15)}\n${phrase(15, 'token', 16)}\n`;
     const crlf = text.replaceAll('\n', '\r\n');
-    expect(segmentBlocks(crlf)).toEqual(segmentBlocks(text));
+    expect(blocks30(crlf)).toEqual(blocks30(text));
   });
 
   it('treats a blockquoted heading-looking line as ordinary prose that continues or opens a block', () => {
-    const continuing = segmentBlocks(`${phrase(15)}\n> # ${phrase(15, 'token', 16)}\n`);
+    const continuing = blocks30(`${phrase(15)}\n> # ${phrase(15, 'token', 16)}\n`);
     expect(continuing).toHaveLength(1);
     expect(continuing[0]?.words).toEqual(tokens(30));
 
-    const opening = segmentBlocks(`> # ${phrase(30)}\n`);
+    const opening = blocks30(`> # ${phrase(30)}\n`);
     expect(opening).toHaveLength(1);
     expect(opening[0]?.firstLine).toBe(1);
     expect(opening[0]?.words).toEqual(tokens(30));
   });
 
   it('treats a blockquoted table-looking line as ordinary prose', () => {
-    const blocks = segmentBlocks(`${phrase(15)}\n> | ${phrase(15, 'token', 16)}\n`);
+    const blocks = blocks30(`${phrase(15)}\n> | ${phrase(15, 'token', 16)}\n`);
     expect(blocks).toHaveLength(1);
     expect(blocks[0]?.words).toEqual(tokens(30));
   });
