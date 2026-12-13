@@ -137,6 +137,30 @@ describe('pr-commit guarded research publication', () => {
     expect(git(remote, ['show', `master:${backlog}`])).toBe(backlogText);
   });
 
+  it('retries a rejected publication with the same verified commit once the remote accepts writes', () => {
+    const hook = path.join(remote, 'hooks', 'pre-receive');
+    writeFile(remote, 'hooks/pre-receive', '#!/bin/sh\nexit 1\n');
+    chmodSync(hook, 0o755);
+    const committed = commitResearch();
+    expect(committed.status, committed.stderr).toBe(0);
+    const commit = localHead();
+
+    const rejected = publishResearch(commit);
+    expect(rejected.status).toBe(1);
+    expect(localHead()).toBe(commit);
+    expect(publishedHead()).toBe(base);
+
+    rmSync(hook);
+    const pushed = publishResearch(commit);
+    expect(pushed.status, pushed.stderr).toBe(0);
+    expect(pushed.stdout).toContain('Push: pushed');
+    expect(publishedHead()).toBe(commit);
+    expect(git(remote, ['rev-parse', 'master^']).trim()).toBe(base);
+    expect(git(remote, ['diff', '--name-only', base, 'master']).trim().split('\n')).toEqual([backlog, report]);
+    expect(git(remote, ['show', `master:${report}`])).toBe(reportText);
+    expect(git(remote, ['show', `master:${backlog}`])).toBe(backlogText);
+  });
+
   it('publishes only the report when the run did not remove an entry', () => {
     writeFile(repo, backlog, git(repo, ['show', `HEAD:${backlog}`]));
     approvals[3] = '-';

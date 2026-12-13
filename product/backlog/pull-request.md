@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Give users a recovery path when research commits locally and its push fails.
-
-Existing Issue: The task reports where a failed publication remains, but a rerun skips a no-change refresh or treats the previous research commit as an earlier outgoing commit. Severity: 5/10
-
-Existing Risk: 5/10 - A user can rerun research after the remote recovers and still leave the report unpublished, or begin the next queued question while an earlier result remains local.
-
-Proposal Risk: 2/10 - A retry still needs the remote to accept the exact intended commit, with divergence or unrelated outgoing commits remaining visible blockers.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "report how to recover a research commit after a failed push". In `ai/tasks/research-a-product-question.md`, distinguish failure before a commit from a confirmed local commit followed by push failure. Include the commit and branch and explain how to retry publication of that verified research commit after the remote is available, with a check for unrelated outgoing commits. Define in `product/specs/task-picker.md` how subsequent invocations report that pending result. Verify with a disposable remote that rejects the first publication and accepts an explicitly verified retry with the same report and backlog removal in one commit.
-
-
 * Supply the shared workflow files required by the pull request’s scratch verification setup.
 
 Existing Issue: The description copies the research playbook and backlog into a scratch project, leaving the Project playbook’s relative shared-agent guidance and Quick Commit links unresolved. Severity: 5/10
