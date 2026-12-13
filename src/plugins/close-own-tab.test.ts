@@ -9,7 +9,8 @@ import {
 } from './api.js';
 import { TabPluginHost } from './host.js';
 import { ownTabCapabilities } from './own-tab-capabilities.js';
-import { seedRootTab } from '../tab/root-tab-test-fixture.js';
+import { seedRootTab, seedTestTab } from '../tab/root-tab-test-fixture.js';
+import { tabRuntime } from '../tab/runtime.js';
 import { NotificationQueue } from '../notifications/queue.js';
 
 function manifest(
@@ -148,5 +149,46 @@ describe('closeOwnTab', () => {
 
     expect(managers.tab.tabs).toContain(tab);
     expect(emit).not.toHaveBeenCalledWith('app', { type: 'exit' });
+  });
+
+  it('does not close a plugin tab that is the last qualifying root with an open descendant', async () => {
+    const managers = makeManagers();
+    const host = hostFor(managers);
+    const tab = await openTab(host, managers);
+    tabRuntime(tab).incarnation = 'plugin-incarnation';
+    const child = seedTestTab(managers.tab, 'plugin-child');
+    child.parentIncarnation = 'plugin-incarnation';
+    tabRuntime(child).incarnation = 'child-incarnation';
+    for (const other of managers.tab.tabs) {
+      if (other.label !== tab.label && other.label !== child.label) other.dock = 'left';
+    }
+    const emit = vi.spyOn(messageBus, 'emit');
+
+    await host.intent(tab.label, 'close', '/tmp/a.fixture');
+    await settle();
+
+    const labels = managers.tab.tabs.map((entry) => entry.label);
+    expect(labels).toContain(tab.label);
+    expect(labels).toContain(child.label);
+    expect(emit).not.toHaveBeenCalledWith('app', { type: 'exit' });
+  });
+
+  it('closes a plugin tab subtree when another qualifying root remains', async () => {
+    const managers = makeManagers();
+    const host = hostFor(managers);
+    const tab = await openTab(host, managers);
+    tabRuntime(tab).incarnation = 'plugin-incarnation';
+    const child = seedTestTab(managers.tab, 'plugin-child');
+    child.parentIncarnation = 'plugin-incarnation';
+    tabRuntime(child).incarnation = 'child-incarnation';
+
+    await host.intent(tab.label, 'close', '/tmp/a.fixture');
+    await settle();
+    await settle();
+
+    const labels = managers.tab.tabs.map((entry) => entry.label);
+    expect(labels).not.toContain(tab.label);
+    expect(labels).not.toContain(child.label);
+    expect(labels).toContain('janus');
   });
 });

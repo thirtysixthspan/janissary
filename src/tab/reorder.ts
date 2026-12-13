@@ -43,3 +43,8 @@ export function computeReorderTo(
 export function removeTabAt(tabs: Tab[], index: number): Tab[] {
   return tabs.filter((_, i) => i !== index).map((t, i) => ({ ...t, number: i + 1 }));
 }
+
+export function removeTabs(tabs: Tab[], members: Iterable<Tab>): Tab[] {
+  const memberSet = new Set(members);
+  return tabs.filter((tab) => !memberSet.has(tab)).map((t, i) => ({ ...t, number: i + 1 }));
+}

@@ -2,10 +2,12 @@ import type { TabView } from '../protocol/tab.js';
 import type { CenterPane } from './types.js';
 
 // Where a tab sits and what closing it does, shared by the server and the web client through the
-// `@shared` alias so the two cannot drift. Typed over the three fields both the server `Tab` and the
-// wire `TabView` carry, and free of runtime imports so the client bundle can load it.
+// `@shared` alias so the two cannot drift. The server parent spelling is declared structurally here
+// and the wire spelling comes from `TabView`, so the module stays free of runtime imports.
 
-export type PlacedTab = Pick<TabView, 'dock' | 'view' | 'pane' | 'hidden' | 'systemShell'>;
+export type PlacedTab = Pick<TabView, 'dock' | 'view' | 'pane' | 'hidden' | 'systemShell' | 'parentIdentity'> & {
+  parentIncarnation?: string;
+};
 
 export function isVisibleTab(tab: PlacedTab): boolean {
   return !tab.hidden;
@@ -38,5 +40,6 @@ export function closeQuitsApp(tabs: PlacedTab[], index: number): boolean {
 }
 
 export function countsForQuit(tab: PlacedTab): boolean {
-  return isVisibleTab(tab) && !tab.dock && !tab.systemShell;
+  return isVisibleTab(tab) && !tab.dock && !tab.systemShell
+    && tab.parentIdentity === undefined && tab.parentIncarnation === undefined;
 }

@@ -254,6 +254,60 @@ describe('App closing a tab from its button', () => {
     expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'closeTab' }));
   }, 15_000);
 
+  it('offers the quit confirm for the last root even with open descendants', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    act(() => {
+      stateListener!([
+        makeTab({ label: 'root' }),
+        makeTab({ label: 'child', parentIdentity: 'root-digest' }),
+        makeTab({ label: 'grandchild', parentIdentity: 'child-digest' }),
+      ], 0, 16, [], 'github-dark', 'dark', []);
+    });
+
+    fireEvent.click(screen.getAllByTitle(/close/i)[0]!);
+
+    expect(screen.getByText('Are you sure you want to quit?')).toBeInTheDocument();
+    expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'closeTab' }));
+  }, 15_000);
+
+  it('sends a descendant close without the quit confirm when its root is the last qualifying tab', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    act(() => {
+      stateListener!([
+        makeTab({ label: 'root' }),
+        makeTab({ label: 'child', parentIdentity: 'root-digest' }),
+        makeTab({ label: 'grandchild', parentIdentity: 'child-digest' }),
+      ], 0, 16, [], 'github-dark', 'dark', []);
+    });
+
+    fireEvent.click(screen.getAllByTitle(/close/i)[1]!);
+
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'child' } });
+    expect(screen.queryByText('Are you sure you want to quit?')).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('leaves the whole branch open when the quit confirm for its root is cancelled', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    act(() => {
+      stateListener!([
+        makeTab({ label: 'root' }),
+        makeTab({ label: 'child', parentIdentity: 'root-digest' }),
+        makeTab({ label: 'grandchild', parentIdentity: 'child-digest' }),
+      ], 0, 16, [], 'github-dark', 'dark', []);
+    });
+
+    fireEvent.click(screen.getAllByTitle(/close/i)[0]!);
+    expect(screen.getByText('Are you sure you want to quit?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel (n)' }));
+
+    expect(screen.queryByText('Are you sure you want to quit?')).not.toBeInTheDocument();
+    expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'closeTab' }));
+    expect(screen.getByText('grandchild')).toBeTruthy();
+  }, 15_000);
+
   it('sends a system tab close directly without quit or unsaved confirmation', async () => {
     const { App } = await import('./App');
     const { container } = render(<App client={client} />);

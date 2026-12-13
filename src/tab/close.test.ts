@@ -4,6 +4,7 @@ import { makeTab } from './index.js';
 import type { Tab } from './types.js';
 import { messageBus } from '../bus.js';
 import { MANAGER_TAB_RELEASE, type Managers } from '../managers.js';
+import { tabRuntime } from './runtime.js';
 
 function makeManagers(): Managers {
   const managers: Record<string, unknown> = {
@@ -16,11 +17,16 @@ function makeManagers(): Managers {
   return managers as unknown as Managers;
 }
 
-function close(tabs: Tab[], index: number, managers: Managers): { applied: boolean } {
-  const result = { applied: false };
-  closeTabOp(
+function close(
+  tabs: Tab[], index: number, managers: Managers, members?: Tab[],
+): { applied: boolean; nextTabs: Tab[] | undefined; promise: Promise<void> | undefined } {
+  const result: { applied: boolean; nextTabs: Tab[] | undefined; promise: Promise<void> | undefined } = {
+    applied: false, nextTabs: undefined, promise: undefined,
+  };
+  result.promise = closeTabOp(
     tabs, 0, index, managers, new Map(), () => {}, vi.fn<() => number | undefined>(),
-    () => { result.applied = true; },
+    (nextTabs) => { result.applied = true; result.nextTabs = nextTabs; },
+    undefined, members,
   );
   return result;
 }
@@ -91,5 +97,143 @@ describe('closeTabOp', () => {
     expect(applied).toBe(true);
     expect(managers.database.closeAll).not.toHaveBeenCalled();
     expect(managers.fileNavigator.closeTab).toHaveBeenCalledWith('files');
+  });
+
+  it('closes every member passed in, in member order, and leaves siblings alone', async () => {
+    const managers = makeManagers();
+    const root = makeTab('root', 'red');
+    const child: Tab = { ...makeTab('child', 'blue'), parentIncarnation: 'root-incarnation' };
+    const grandchild: Tab = {
+      ...makeTab('grandchild', 'green'), parentIncarnation: 'child-incarnation', view: 'monitor',
+    };
+    const sibling = makeTab('sibling', 'yellow');
+    const tabs = [root, child, grandchild, sibling];
+
+    const { applied, nextTabs, promise } = close(tabs, 1, managers, [child, grandchild]);
+    await promise;
+
+    expect(applied).toBe(true);
+    expect(nextTabs?.map((tab) => tab.label)).toEqual(['root', 'sibling']);
+    expect(managers.agent.closeCaller.mock.calls.map((call) => call[0].label)).toEqual(['child', 'grandchild']);
+    expect(managers.agent.closeMonitor).toHaveBeenCalledWith('grandchild');
+    expect(managers.shell.closeTab.mock.calls.map((call) => call[0])).toEqual(['child', 'grandchild']);
+    expect(managers.pty.closeTab.mock.calls.map((call) => call[0])).toEqual(['child', 'grandchild']);
+  });
+
+  it('releases every member and applies the removal before rejecting with one flattened aggregate', async () => {
+    const managers = makeManagers();
+    const root = makeTab('root', 'red');
+    const child: Tab = { ...makeTab('child', 'blue'), parentIncarnation: 'root-incarnation' };
+    const grandchild: Tab = { ...makeTab('grandchild', 'green'), parentIncarnation: 'child-incarnation' };
+    const sibling = makeTab('sibling', 'yellow');
+    const tabs = [root, child, grandchild, sibling];
+    vi.mocked(managers.shell.closeTab).mockImplementation((label) => {
+      if (label === 'child') throw new Error('child shell failed');
+    });
+    vi.mocked(managers.pty.closeTab).mockImplementation((label) => {
+      if (label === 'grandchild') throw new Error('grandchild pty failed');
+    });
+
+    const { applied, nextTabs, promise } = close(tabs, 1, managers, [child, grandchild]);
+
+    expect(applied).toBe(true);
+    expect(nextTabs?.map((tab) => tab.label)).toEqual(['root', 'sibling']);
+    let failure: unknown;
+    try {
+      await promise;
+    } catch (error) {
+      failure = error;
+    }
+    expect(failure).toBeInstanceOf(AggregateError);
+    expect((failure as AggregateError).errors.map((error) => (error as Error).message))
+      .toEqual(['child shell failed', 'grandchild pty failed']);
+    expect(managers.shell.closeTab).toHaveBeenCalledWith('grandchild');
+    expect(managers.pty.closeTab).toHaveBeenCalledWith('child');
+  });
+
+  it('does not call agents or release an already-claimed member, but still removes it', async () => {
+    const managers = makeManagers();
+    const root = makeTab('root', 'red');
+    const child: Tab = { ...makeTab('child', 'blue'), parentIncarnation: 'root-incarnation' };
+    const grandchild: Tab = { ...makeTab('grandchild', 'green'), parentIncarnation: 'child-incarnation' };
+    tabRuntime(grandchild).closing = true;
+    const sibling = makeTab('sibling', 'yellow');
+    const tabs = [root, child, grandchild, sibling];
+
+    const { nextTabs, promise } = close(tabs, 1, managers, [child, grandchild]);
+    await promise;
+
+    expect(managers.agent.closeCaller.mock.calls.map((call) => call[0].label)).toEqual(['child']);
+    expect(managers.shell.closeTab.mock.calls.map((call) => call[0])).toEqual(['child']);
+    expect(nextTabs?.map((tab) => tab.label)).toEqual(['root', 'sibling']);
+  });
+
+  it('does not release a member twice when a release walk reentrantly closes it', async () => {
+    const managers = makeManagers();
+    const root = makeTab('root', 'red');
+    const child: Tab = { ...makeTab('child', 'blue'), parentIncarnation: 'root-incarnation' };
+    const grandchild: Tab = { ...makeTab('grandchild', 'green'), parentIncarnation: 'child-incarnation' };
+    const sibling = makeTab('sibling', 'yellow');
+    const tabs = [root, child, grandchild, sibling];
+    let innerApplied = false;
+    let innerResult: Promise<void> | undefined;
+    let innerAttempted = false;
+    vi.mocked(managers.shell.closeTab).mockImplementation((label) => {
+      if (label !== 'child' || innerAttempted) return;
+      innerAttempted = true;
+      innerResult = closeTabOp(
+        tabs, 0, tabs.findIndex((tab) => tab.label === 'grandchild'), managers, new Map(),
+        () => {}, vi.fn<() => number | undefined>(), () => { innerApplied = true; }, undefined, [grandchild],
+      );
+    });
+
+    const { applied, nextTabs, promise } = close(tabs, 1, managers, [child, grandchild]);
+    await promise;
+
+    expect(innerResult).toBeUndefined();
+    expect(innerApplied).toBe(false);
+    expect(applied).toBe(true);
+    expect(nextTabs?.map((tab) => tab.label)).toEqual(['root', 'sibling']);
+    expect(managers.agent.closeCaller.mock.calls.map((call) => call[0].label)).toEqual(['child', 'grandchild']);
+    expect(managers.shell.closeTab.mock.calls.map((call) => call[0])).toEqual(['child', 'grandchild']);
+  });
+
+  it('runs agent calls for the whole subtree, then exits on the last qualifying root without releasing', () => {
+    const managers = makeManagers();
+    const root = makeTab('root', 'red');
+    const child: Tab = { ...makeTab('child', 'blue'), parentIncarnation: 'root-incarnation' };
+    const grandchild: Tab = { ...makeTab('grandchild', 'green'), parentIncarnation: 'child-incarnation' };
+    const tabs = [root, child, grandchild];
+
+    const { applied, promise } = close(tabs, 0, managers, [root, child, grandchild]);
+
+    expect(promise).toBeUndefined();
+    expect(managers.agent.closeCaller.mock.calls.map((call) => call[0].label))
+      .toEqual(['root', 'child', 'grandchild']);
+    expect(emit).toHaveBeenCalledWith('app', { type: 'exit' });
+    expect(applied).toBe(false);
+    for (const name of MANAGER_TAB_RELEASE) expect(managers[name].closeTab).not.toHaveBeenCalled();
+  });
+
+  it('cancels a provisioning descendant workspace once when its ancestor closes', async () => {
+    const managers = makeManagers();
+    const root = makeTab('root', 'red');
+    const child: Tab = {
+      ...makeTab('child', 'blue'),
+      parentIncarnation: 'root-incarnation',
+      workspaceDir: '/tmp/child-clone',
+      workspaceCancel: vi.fn(),
+    };
+    const sibling = makeTab('sibling', 'yellow');
+    const tabs = [root, child, sibling];
+
+    const { nextTabs, promise } = close(tabs, 0, managers, [root, child]);
+    await promise;
+
+    expect(child.workspaceCancel).toHaveBeenCalledTimes(1);
+    expect(managers.workspace.cancel).not.toHaveBeenCalledWith('child');
+    expect(managers.workspace.release).toHaveBeenCalledTimes(1);
+    expect(managers.workspace.release).toHaveBeenCalledWith('/tmp/child-clone');
+    expect(nextTabs?.map((tab) => tab.label)).toEqual(['sibling']);
   });
 });

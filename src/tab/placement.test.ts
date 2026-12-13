@@ -88,4 +88,46 @@ describe('closeQuitsApp', () => {
     expect(isReportingTab({ view: 'monitor', hidden: true })).toBe(true);
     expect(closeQuitsApp([{}, { hidden: true }], 0)).toBe(true);
   });
+
+  it('quits for the last qualifying root even with open descendants carrying parentIncarnation', () => {
+    const tabs: PlacedTab[] = [
+      {},
+      { parentIncarnation: 'root-incarnation' },
+      { parentIncarnation: 'child-incarnation' },
+    ];
+    expect(closeQuitsApp(tabs, 0)).toBe(true);
+    expect(closeQuitsApp(tabs, 1)).toBe(false);
+    expect(closeQuitsApp(tabs, 2)).toBe(false);
+  });
+
+  it('quits for the last qualifying root even with open descendants carrying parentIdentity', () => {
+    const tabs: PlacedTab[] = [
+      {},
+      { parentIdentity: 'root-digest' },
+      { parentIdentity: 'child-digest' },
+    ];
+    expect(closeQuitsApp(tabs, 0)).toBe(true);
+    expect(closeQuitsApp(tabs, 1)).toBe(false);
+    expect(closeQuitsApp(tabs, 2)).toBe(false);
+  });
+
+  it('still counts a tab carrying only its own tabIdentity as a root', () => {
+    const withIdentity = { tabIdentity: 'own-digest' } as PlacedTab;
+    expect(closeQuitsApp([withIdentity], 0)).toBe(true);
+    expect(closeQuitsApp([{}, withIdentity], 0)).toBe(false);
+    expect(closeQuitsApp([{}, withIdentity], 1)).toBe(false);
+  });
+
+  it('does not quit for a root while another qualifying root remains', () => {
+    const tabs: PlacedTab[] = [{}, { parentIncarnation: 'elsewhere' }, {}];
+    expect(closeQuitsApp(tabs, 0)).toBe(false);
+    expect(closeQuitsApp(tabs, 2)).toBe(false);
+  });
+
+  it('never quits for a non-root target whose parent reference no longer resolves', () => {
+    const tabs: PlacedTab[] = [{}, { parentIncarnation: 'missing-incarnation' }];
+    expect(closeQuitsApp(tabs, 1)).toBe(false);
+    const wireTabs: PlacedTab[] = [{}, { parentIdentity: 'missing-digest' }];
+    expect(closeQuitsApp(wireTabs, 1)).toBe(false);
+  });
 });
