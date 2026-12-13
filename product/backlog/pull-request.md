@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan’s one-report-per-question rule when research runs overlap.
-
-Existing Issue: Report lookup and title-based filename allocation occur separately from saving, so two overlapping runs can both find no match and create reports for the same question under different filenames. Severity: 6/10
-
-Existing Risk: 6/10 - Duplicate reports make the next refresh stop on ambiguity and force the user to reconcile the copies.
-
-Proposal Risk: 2/10 - Two simultaneous saves can briefly contend for the same project, while each completed draft remains available for the final save decision.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "serialize final report lookup and creation for the same question". In `ai/tasks/research-a-product-question.md`, make the final scan for an exact question and the save one protected operation across runs sharing the checkout. Re-evaluate a collision under that protection and create only at a path that is still free. Release the protection on failure and preserve independently edited files. Update `product/specs/task-picker.md` with the conflict behavior. Manually pause two scratch runs for the same question with different report titles before saving, then verify one report identity. Also exercise two different questions with the same derived filename and preserve the first-free-suffix rule.
-
-
 * Deliver the plan’s targeted backlog removal without losing intervening edits.
 
 Existing Issue: The backlog section tells the agent to reread and identify the selected entry before editing, but gives no conflict protection for changes made between that read and the write. Severity: 6/10
