@@ -1,6 +1,6 @@
 ### close
 
-Close the current tab, or name a tab to close it. Closing the last tab exits the application, after confirmation. Docked tabs and the `system` shell tab don't count as tabs for this. `/exit` is an alias of `/close`. When `close` is disabled in the Commands tab, `close` lines are refused: no tab closes and no save prompt opens. Closing the last tab from `Cmd+W`/`Ctrl+W` or the tab strip still opens the quit confirmation first; confirming dispatches `quit`, which the server refuses when `quit` is disabled.
+Close the current tab, or name a tab to close it. Closing the last qualifying root itself exits the application, after confirmation, even when that root has open descendants. Descendants, docked tabs, and the `system` shell tab don't count for this, so closing a descendant never exits the application; a tab counts as a root only when it has no parent, and its own tab identity alone does not make it a child. `/exit` is an alias of `/close`. When `close` is disabled in the Commands tab, `close` lines are refused: no tab closes and no save prompt opens. Closing the last qualifying root itself from `Cmd+W`/`Ctrl+W` or the tab strip still opens the quit confirmation first; confirming dispatches `quit`, which the server refuses when `quit` is disabled.
 
 **Usage**
 

@@ -8,13 +8,13 @@ Typing `quit` or `/quit` at a command bar does not immediately exit. It opens a 
 
 This is the rule for every command bar, whichever kind of tab it belongs to: typing `quit` in a shell tab, a harness tab, or any other plugin tab's bar asks the same question, and none of them exits without it.
 
-Typing `close` or its alias `exit` when only a single tab is open triggers the same dialog, because closing the last tab quits the app (see `tabs.md`). A single leading slash is also accepted, so `/close` and `/exit` receive the same confirmation. A named close such as `/close <name>` receives the same save or quit guard as `close <name>`. Cancelling leaves the tab open. Every other way of closing the last tab shows the same dialog too — the tab strip's × button, Cmd+W/Ctrl+W, and a page-view tab's own × button all behave identically. Only the tab's underlying process exiting on its own (not a user-initiated close) quits directly without the dialog.
+Typing `close` or its alias `exit` to close the last qualifying root itself triggers the same dialog, even when that root still has open descendants, because closing it quits the app (see `tabs.md`). Descendants do not count toward quit: a tab counts as a root only when neither parent spelling is present — neither `parentIdentity` nor `parentIncarnation` — while carrying only its own `tabIdentity` still counts as a root. Closing a descendant never triggers this dialog and never quits, even when its root is the only qualifying tab. A single leading slash is also accepted, so `/close` and `/exit` receive the same confirmation. A named close such as `/close <name>` receives the same save or quit guard as `close <name>`. Cancelling leaves the whole branch open. Every other way of closing the last qualifying root itself shows the same dialog too — the tab strip's × button, Cmd+W/Ctrl+W, and a page-view tab's own × button all behave identically. Only the tab's underlying process exiting on its own (not a user-initiated close) quits directly without the dialog.
 
-A tab marked as the managed system shell is excluded from last-tab quit counting, even when it is the only remaining visible record. A user close of that tab hides it instead; the close does not open this dialog or an unsaved-changes dialog, and it does not exit the app. Closing the last ordinary user tab still opens the appropriate confirmation even if a revealed system tab remains.
+A tab marked as the managed system shell is excluded from qualifying-root quit counting, even when it is the only remaining visible record. A user close of that tab hides it instead; the close does not open this dialog or an unsaved-changes dialog, and it does not exit the app. Closing the last qualifying root still opens the appropriate confirmation even if a revealed system tab remains.
 
 ### `exit` is not `quit`
 
-`exit` is an alias of `close` (closes the current tab, or `exit <name>` for a named one) — while more than one tab is open it does not exit the application and does not show this dialog. Only `quit`, or closing the last remaining tab, exits the app.
+`exit` is an alias of `close` (closes the current tab, or `exit <name>` for a named one) — while another qualifying root remains it does not exit the application and does not show this dialog, and closing a descendant never does either, even when its root is the only qualifying tab. Only `quit`, or closing the last qualifying root itself, exits the app.
 
 ### Selection and confirming/cancelling
 
@@ -25,7 +25,7 @@ A tab marked as the managed system shell is excluded from last-tab quit counting
 
 ### Unsaved changes
 
-When a user-triggered quit finds at least one tab with unsaved work, the first such tab's save-changes dialog opens at once; there is no summary step. The walk starts for `quit` or `/quit` typed at any command bar, and for closing the last remaining tab with `close` or `exit` (bare, slashed, or named), the tab strip's ×, Cmd+W / Ctrl+W, or a page-view tab's ×. A tab's process exiting on its own still quits directly, closing the managed system shell still hides it without asking, and a `quit` sent by a schedule or another tab still exits without asking.
+When a user-triggered quit finds at least one tab with unsaved work, the first such tab's save-changes dialog opens at once; there is no summary step. The walk starts for `quit` or `/quit` typed at any command bar, and for closing the last qualifying root itself with `close` or `exit` (bare, slashed, or named), the tab strip's ×, Cmd+W / Ctrl+W, or a page-view tab's ×. A tab's process exiting on its own still quits directly, closing the managed system shell still hides it without asking, and a `quit` sent by a schedule or another tab still exits without asking.
 
 The app asks about tabs in tab-strip order, left to right, regardless of which tab is current. Tabs in the other half of a split center or docked in a sidebar are asked about in that same order. A docked tab is shown in its sidebar without switching the center pane. A hidden tab is not brought on screen, and its name appears in the dialog title. The title is `Do you want to save changes to <name>?`, where `<name>` is the name shown in the tab strip: an editor's file name, otherwise the tab's title, otherwise its label. If the tab disappears while its dialog is open, the title uses its label.
 
@@ -41,7 +41,7 @@ After every tab with unsaved work has been answered with a successful **Save** o
 
 "Unsaved changes" here means any tab that has registered unsaved work with the application: an editor tab holding an unwritten buffer, or an image tab holding edits that have not been saved to its original file (see [[image-tab]]). Both kinds of tab are asked about in the walk.
 
-When no tab has unsaved changes, `quit` and last-tab-close behave exactly as described above.
+When no tab has unsaved changes, `quit` and closing the last qualifying root itself behave exactly as described above.
 
 Closing one tab while others remain still shows its unchanged per-tab prompt, "Do you want to save changes to this file?", and closes that tab after the answer (see `editor-tab.md`). The quit walk uses the same dialog with a different title and never closes a tab.
 
