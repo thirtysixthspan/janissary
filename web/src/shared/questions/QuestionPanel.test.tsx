@@ -654,6 +654,36 @@ describe('QuestionPanel', () => {
     expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
   });
 
+  it('exposes focusCancel via the imperative handle for a choose question', () => {
+    const { value } = client();
+    const ref = createRef<QuestionPanelHandle>();
+    render(<QuestionPanel ref={ref} question={chooseQuestion()} client={value} />);
+
+    expect(screen.getByRole('radio', { name: 'First' })).toHaveFocus();
+    ref.current?.focusCancel();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
+  it('exposes focusCancel via the imperative handle for a pick question', () => {
+    const { value } = client();
+    const ref = createRef<QuestionPanelHandle>();
+    render(<QuestionPanel ref={ref} question={pickQuestion()} client={value} />);
+
+    expect(screen.getByRole('checkbox', { name: /Intro/ })).toHaveFocus();
+    ref.current?.focusCancel();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
+  it('exposes focusCancel via the imperative handle for a batch question', () => {
+    const { value } = client();
+    const ref = createRef<QuestionPanelHandle>();
+    render(<QuestionPanel ref={ref} question={batchView()} client={value} />);
+
+    expect(screen.getByRole('radio', { name: 'stable' })).toHaveFocus();
+    ref.current?.focusCancel();
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+  });
+
   it('preselects the default choice, enables Submit, and submits the listed label verbatim', async () => {
     const { value, send } = client();
     render(<QuestionPanel question={chooseQuestion({ defaultOption: 'First' })} client={value} />);

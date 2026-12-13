@@ -1226,6 +1226,28 @@ describe('App nested harness strip', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   }, 15_000);
 
+  it('returns focus to the pending pick question Cancel after a focused child close', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const pendingRoot = makeHarnessTab({
+      label: 'root-a', tabIdentity: 'id-a',
+      pendingQuestion: {
+        id: 'q-a', tab: 'root-a', kind: 'pick', question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Conclusion' }],
+      },
+    });
+    emit([pendingRoot, childB()], 0);
+
+    const close = screen.getByRole('button', { name: 'Close child-b' });
+    close.focus();
+    fireEvent.click(close);
+
+    terminalFocusMock.mockClear();
+    emit([pendingRoot], 0);
+    expect(terminalFocusMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+  }, 15_000);
+
   it('keeps the main-strip root close and Cmd+W on their existing paths', async () => {
     const { App } = await import('./App');
     render(<App client={client} />);

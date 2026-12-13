@@ -18,6 +18,7 @@ import { isPickSelectAllVisible } from './pick-selection';
 
 type Properties = {
   batch: PendingBatchView;
+  cancelRef?: React.RefObject<HTMLButtonElement | null>;
   onDraft: (step: number, answers: Record<string, string | string[]>) => void;
   onAnswer: (answers: Record<string, string | string[]>) => void;
   onCancel: () => void;
@@ -25,10 +26,12 @@ type Properties = {
   onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function BatchQuestionForm({ batch, onDraft, onAnswer, onCancel, onStepChange, onKeyDown }: Properties) {
+export function BatchQuestionForm({ batch, cancelRef: externalCancelRef, onDraft, onAnswer, onCancel, onStepChange, onKeyDown }: Properties) {
   const [state, setState] = useState(() => seedFormState(batch));
   const formRef = useRef<HTMLFormElement>(null);
   const advanceRef = useRef<HTMLButtonElement>(null);
+  const ownCancelRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = externalCancelRef ?? ownCancelRef;
   const customFieldRef = useRef<HTMLInputElement>(null);
   const focusedForRef = useRef<string | null>(null);
   const hintId = React.useId();
@@ -142,7 +145,7 @@ export function BatchQuestionForm({ batch, onDraft, onAnswer, onCancel, onStepCh
           )}
           <button className="modal-button" type="button" disabled={state.step === 0} onClick={() => { advance(-1); }}>Back</button>
           <button className="modal-button" type="submit" disabled={!enabled} ref={advanceRef}>{isLast ? 'Submit' : 'Next'}</button>
-          <button className="modal-button" type="button" onClick={onCancel}>Cancel</button>
+          <button className="modal-button" type="button" ref={cancelRef} onClick={onCancel}>Cancel</button>
         </div>
       </div>
     </form>

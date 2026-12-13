@@ -91,11 +91,8 @@ export function MountedViewLayers({
     if (document.activeElement !== document.body) return;
     const displayed = tabs.find((tab) => tab.label === pending.displayedLabel);
     if (!displayed || displayed.hidden || displayed.dock) return;
-    const pendingQuestion = displayed.pendingQuestion;
-    if (pendingQuestion) {
-      if (pendingQuestion.kind !== 'choose' && pendingQuestion.kind !== 'pick' && pendingQuestion.kind !== 'batch') {
-        questionPanelRef?.current?.focusCancel();
-      }
+    if (displayed.pendingQuestion) {
+      questionPanelRef?.current?.focusCancel();
       return;
     }
     if (displayed.view === 'harness') harnessHandles.current.get(displayed.harness.ptyId)?.focus();

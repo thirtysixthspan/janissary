@@ -19,6 +19,7 @@ type Properties = {
   choices?: PendingQuestionView['choices'];
   defaultOptions?: string[];
   max?: number;
+  cancelRef?: React.RefObject<HTMLButtonElement | null>;
   onSubmit: (answer: string | string[]) => void;
   onCancel: () => void;
   onKeyDown: React.KeyboardEventHandler<HTMLElement>;
@@ -29,6 +30,7 @@ export function PickQuestionForm({
   choices,
   defaultOptions,
   max,
+  cancelRef: externalCancelRef,
   onSubmit,
   onCancel,
   onKeyDown,
@@ -38,7 +40,8 @@ export function PickQuestionForm({
   const formRef = useRef<HTMLFormElement>(null);
   const customFieldRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const ownCancelRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = externalCancelRef ?? ownCancelRef;
   const focusedForRef = useRef<string | null>(null);
   const hintId = React.useId();
   const submitEnabled = isPickSubmitEnabled(selection, pending);

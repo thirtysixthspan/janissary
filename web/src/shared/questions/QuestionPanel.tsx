@@ -85,6 +85,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
           <BatchQuestionForm
             key={question.id}
             batch={question}
+            cancelRef={cancelRef}
             onDraft={(step, answers) => updateDraft(question.tab, question.id, step, answers)}
             onAnswer={(answers) => answerBatch(question.tab, question.id, answers)}
             onCancel={cancelBatch}
@@ -95,6 +96,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
           <ChoiceQuestionForm
             key={question.id}
             question={question}
+            cancelRef={cancelRef}
             onSubmit={(answer) => respond(answer)}
             onCancel={() => respond(null)}
             onKeyDown={onContentKeyDown}
@@ -103,6 +105,7 @@ export const QuestionPanel = forwardRef<QuestionPanelHandle, {
           <PickQuestionForm
             key={question.id}
             question={question.question}
+            cancelRef={cancelRef}
             choices={question.choices}
             defaultOptions={question.defaultOptions}
             max={question.max}
