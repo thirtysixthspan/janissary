@@ -1,7 +1,7 @@
 import React, { useCallback, useRef } from 'react';
 import { TabStrip } from './TabStrip';
 import { ResizeButton } from './ResizeButton';
-import { beginResizeDrag } from './drag-resize';
+import { beginResizeDrag } from './shared/drag-resize';
 import type { TabEntry } from './tab-entries';
 import { currentEntryForPane, entriesInPane, rootEntriesInPane, rootEntryOf, selectedIndexForPane } from './center-panes';
 import type { BaseCenterActionAreaProps } from './CenterActionAreaProps';

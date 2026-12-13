@@ -450,6 +450,20 @@ describe('useWindowKeys', () => {
     expect(client.send).toHaveBeenCalledWith({ method: 'moveTab', params: { dir } });
   });
 
+  it('sends reorderTab dir -1 for Ctrl+Left outside any nested strip', () => {
+    const client = { send: vi.fn() };
+    render(React.createElement(TestComponent, { client }));
+    dispatchKey('ArrowLeft', { ctrlKey: true });
+    expect(client.send).toHaveBeenCalledExactlyOnceWith({ method: 'reorderTab', params: { dir: -1 } });
+  });
+
+  it('sends reorderTab dir 1 for Ctrl+Right outside any nested strip', () => {
+    const client = { send: vi.fn() };
+    render(React.createElement(TestComponent, { client }));
+    dispatchKey('ArrowRight', { ctrlKey: true });
+    expect(client.send).toHaveBeenCalledExactlyOnceWith({ method: 'reorderTab', params: { dir: 1 } });
+  });
+
   it('does nothing when state is null', () => {
     const client = { send: vi.fn() };
     const stateRef = { current: null } as never;

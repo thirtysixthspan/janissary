@@ -41,7 +41,7 @@ describe('nestedStripEntries', () => {
     const entries = nestedStripEntries(chain(), 'a');
     expect(entries.children.map((child) => child.label)).toEqual(['b', 'd']);
     expect(entries.children.find((child) => child.label === 'd')).toEqual({
-      label: 'd', displayName: 'd', busy: true, hasUnread: true, groupColor: '#abc', dotColor: '#def',
+      label: 'd', tabIdentity: 'id-d', parentIdentity: 'id-a', displayName: 'd', busy: true, hasUnread: true, groupColor: '#abc', dotColor: '#def',
     });
   });
 

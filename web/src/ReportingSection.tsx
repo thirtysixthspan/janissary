@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { MonitorTab } from './MonitorTab';
 import { ResizeButton } from './ResizeButton';
-import { beginResizeDrag } from './drag-resize';
+import { beginResizeDrag } from './shared/drag-resize';
 import { TabStrip } from './TabStrip';
 import type { TabEntry } from './tab-entries';
 import { DEFAULT_REPORTING_PCT } from './layout-defaults';

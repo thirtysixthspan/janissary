@@ -3,6 +3,8 @@ import { tabFullName } from '../shared/tab/tab-name';
 
 export type NestedStripEntry = {
   label: string;
+  tabIdentity?: string;
+  parentIdentity?: string;
   displayName: string;
   busy: boolean;
   hasUnread: boolean;
@@ -25,6 +27,8 @@ export type NestedStripEntriesView = {
 function toEntry(tab: TabView): NestedStripEntry {
   return {
     label: tab.label,
+    tabIdentity: tab.tabIdentity,
+    parentIdentity: tab.parentIdentity,
     displayName: tabFullName(tab),
     busy: tab.busy,
     hasUnread: tab.hasUnread,

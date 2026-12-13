@@ -58,7 +58,17 @@ export function HarnessTabLayer({
         scheduleButton={statusButton(t.schedule.length > 0, statusWindows.schedule)}
         onSplit={isVisible ? onSplit : undefined}
         nestedStrip={isVisible && nestedEntries && onOpenNested && onCloseNested ? (
-          <NestedHarnessStrip entries={nestedEntries} onOpen={onOpenNested} onClose={onCloseNested} />
+          <NestedHarnessStrip
+            entries={nestedEntries}
+            onOpen={onOpenNested}
+            onClose={onCloseNested}
+            onReorderSibling={(parentIdentity, sourceIdentity, destinationIdentity) => {
+              client.send({
+                method: 'reorderTabTo',
+                params: { parentIdentity, sourceIdentity, destinationIdentity },
+              });
+            }}
+          />
         ) : undefined}
         ref={(h) => { if (h) harnessHandles.current.set(t.harness.ptyId, h); else harnessHandles.current.delete(t.harness.ptyId); }} />
       <StatusPanels

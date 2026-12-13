@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { TabView } from '@shared/protocol';
-import { startDrag } from './drag-resize';
-import { allowedRange, dragMatchesStrip, measuredTabs, nearestSlot, previewOrder, type Drag, type Point } from './tab-reorder';
-
-const DRAG_THRESHOLD_PX = 5;
+import { startDrag } from './shared/drag-resize';
+import { allowedRange, DRAG_THRESHOLD_PX, dragMatchesStrip, measuredTabs, nearestSlot, previewOrder, type Drag, type Point } from './shared/tab/tab-reorder';
 
 export type TabDragTransform = Point & { dragged: boolean };
 

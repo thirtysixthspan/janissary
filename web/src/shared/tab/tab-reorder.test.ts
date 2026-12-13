@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { TabView } from '@shared/protocol';
-import { allowedRange, dragMatchesStrip, measuredTabs, nearestSlot, previewOrder, type Drag, type Rect } from './tab-reorder';
+import { allowedRange, dragMatchesStrip, measuredTabs, nearestSlot, orderedIdentitiesMatch, previewOrder, type Drag, type Rect } from './tab-reorder';
 
 function makeTab(label: string, overrides: Partial<TabView> = {}): TabView {
   return { label, group: 0, ...overrides } as TabView;
@@ -171,5 +171,44 @@ describe('measuredTabs', () => {
     strip.append(document.createElement('span'));
 
     expect(measuredTabs(strip)).toEqual([]);
+  });
+
+  it('measures only the entries the selector picks, excluding the parent and non-entry children', () => {
+    const strip = document.createElement('nav');
+    const parent = document.createElement('button');
+    parent.className = 'nested-open';
+    const first = document.createElement('button');
+    first.dataset.nestedChildOpen = '';
+    const spacer = document.createElement('span');
+    const second = document.createElement('button');
+    second.dataset.nestedChildOpen = '';
+    const close = document.createElement('button');
+    close.className = 'tab-close';
+    strip.append(parent, first, spacer, second, close);
+    mockRect(parent, 0, 0, 80, 30);
+    mockRect(first, 100, 0, 80, 30);
+    mockRect(second, 200, 0, 80, 30);
+    mockRect(close, 300, 0, 20, 30);
+
+    expect(measuredTabs(strip, '[data-nested-child-open]')).toEqual([
+      { x: 100, y: 0, centerX: 140, centerY: 15 },
+      { x: 200, y: 0, centerX: 240, centerY: 15 },
+    ]);
+  });
+});
+
+describe('orderedIdentitiesMatch', () => {
+  it('matches when every position keeps its identity', () => {
+    expect(orderedIdentitiesMatch(['a', 'b', 'c'], ['a', 'b', 'c'])).toBe(true);
+  });
+
+  it('rejects a list differing at a non-source position', () => {
+    expect(orderedIdentitiesMatch(['a', 'b', 'c'], ['a', 'b', 'x'])).toBe(false);
+    expect(orderedIdentitiesMatch(['a', 'b', 'c'], ['x', 'b', 'c'])).toBe(false);
+  });
+
+  it('rejects a list with a different length even when the shared prefix matches', () => {
+    expect(orderedIdentitiesMatch(['a', 'b'], ['a', 'b', 'c'])).toBe(false);
+    expect(orderedIdentitiesMatch(['a', 'b'], ['a'])).toBe(false);
   });
 });

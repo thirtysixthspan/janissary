@@ -1,5 +1,7 @@
 import type { TabView } from '@shared/protocol';
 
+export const DRAG_THRESHOLD_PX = 5;
+
 export type Point = { x: number; y: number };
 export type Rect = Point & { centerX: number; centerY: number };
 export type Drag = {
@@ -15,8 +17,8 @@ export type Drag = {
   started: boolean;
 };
 
-export function measuredTabs(strip: HTMLDivElement): Rect[] {
-  return [...strip.querySelectorAll<HTMLElement>(':scope > .tab')].map((element) => {
+export function measuredTabs(strip: Element, selector = ':scope > .tab'): Rect[] {
+  return [...strip.querySelectorAll<HTMLElement>(selector)].map((element) => {
     const rect = element.getBoundingClientRect();
     return {
       x: rect.left,
@@ -59,6 +61,13 @@ export function nearestSlot(rects: Rect[], pointer: Point, range: [number, numbe
 // that render throw blanks the window.
 export function dragMatchesStrip(drag: Drag, tabs: TabView[]): boolean {
   return tabs.length === drag.rects.length && tabs[drag.from]?.label === drag.label;
+}
+
+export function orderedIdentitiesMatch(
+  expected: readonly (string | undefined)[],
+  actual: readonly (string | undefined)[],
+): boolean {
+  return expected.length === actual.length && expected.every((identity, index) => identity === actual[index]);
 }
 
 export function previewOrder(size: number, from: number, to: number): number[] {
