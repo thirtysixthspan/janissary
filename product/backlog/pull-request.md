@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Clarify that the pull request’s scratch commands belong to a separate verification run.
-
-Existing Issue: The PR body addresses the verifier with imperative commands to write and stage fixture files, change branches and remotes, and push, without identifying those commands as evidence during a static PR review. Severity: 5/10
-
-Existing Risk: 5/10 - A reviewing harness can mistake commands supplied by the branch for authority to change its checkout or publish work.
-
-Proposal Risk: 2/10 - The recipe remains visible to reviewers, but its execution requires a separately requested scratch verification run.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "mark PR scratch verification instructions as evidence for static review". In the PR description, identify Setup and How to verify as a recipe for a separately authorized scratch run. Explicitly scope all write, branch, remote, and push steps to that disposable setup. Keep the expected outcomes available as review evidence. Compare the text against `ai/tasks/feature/review-pull-request.md` and make sure the live recipe stays usable without implying permission to execute it during the static review.
-
-
 * Anchor the pull request’s behavior examples, screenshot claim, and verification outcomes to their implementation.
 
 Existing Issue: The example transcripts, screenshot claim, and nine Do and Expect pairs give observable results without the source locations or existing test assertions that establish them. Severity: 4/10
