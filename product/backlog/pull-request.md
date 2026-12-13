@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Supply the shared workflow files required by the pull request’s scratch verification setup.
-
-Existing Issue: The description copies the research playbook and backlog into a scratch project, leaving the Project playbook’s relative shared-agent guidance and Quick Commit links unresolved. Severity: 5/10
-
-Existing Risk: 5/10 - A verifier following the documented setup can stop before question selection or publication because the required linked files are absent.
-
-Proposal Risk: 2/10 - The fixture can become stale if a future playbook adds a new mandatory link, which a fresh scratch walkthrough can catch.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "make the PR scratch setup include all required workflow files". Correct the description’s Setup recipe so the Project task in `ai/tasks/research-a-product-question.md` can resolve `ai/shared/agents.md`, `ai/tasks/workspace/quick-commit.md`, and the latter’s conventions under `ai/guidelines/`. In a fresh scratch directory, verify all mandatory linked inputs resolve, the picker lists the Project task, and the shared script runner targets the disposable checkout and remote.
-
-
 * Correct the pull request’s rejected-push verification so it reaches publication.
 
 Existing Issue: The rejected-push example replaces origin with a nonexistent repository, allowing preflight to stop before Quick Commit creates or pushes a commit. Severity: 4/10
