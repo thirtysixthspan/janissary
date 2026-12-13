@@ -11,6 +11,10 @@ function tab(label: string, pane?: CenterPane, dock?: 'left' | 'right'): Tab {
   return { label, pane, dock, view: 'agent', hasUnread: true } as unknown as Tab;
 }
 
+function centerPaneOf(tabs: Tab[], label: string): string {
+  return tabs.find((candidate) => candidate.label === label)?.pane ?? 'left';
+}
+
 function nestedTab(label: string, incarnation: string, parentIncarnation?: string, pane?: CenterPane): Tab {
   const nested = tab(label, pane);
   tabRuntime(nested).incarnation = incarnation;
@@ -196,6 +200,28 @@ describe('moveTabToOtherPane', () => {
     expect(port.tabs[1].pane).toBe('left');
     expect(port.activeTab).toBe(port.findIndex('left-1'));
     expect(port.secondaryTabLabel).toBe('left-2');
+  });
+
+  it('moves the whole branch through the split route and keeps a displayed descendant active', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const other = nestedTab('other', 'other-incarnation', undefined, 'left');
+    const port = makePort([root, child, other], 1);
+    moveTabToOtherPane(port, 0);
+    expect(port.tabs.find((candidate) => candidate.label === 'root')?.pane).toBe('right');
+    expect(port.tabs[port.activeTab]?.label).toBe('child');
+    expect(centerPaneOf(port.tabs, 'child')).toBe('right');
+    expect(port.secondaryTabLabel).toBe('other');
+  });
+
+  it('refuses a split for a lone hierarchy through the split route', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const port = makePort([root, child], 0);
+    moveTabToOtherPane(port, 1);
+    expect(port.tabs.every((candidate) => candidate.pane === undefined || candidate.pane === 'left')).toBe(true);
+    expect(port.tabs[port.activeTab]?.label).toBe('root');
+    expect(port.repairSelections).not.toHaveBeenCalled();
   });
 });
 

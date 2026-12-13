@@ -2,11 +2,13 @@ import { messageBus } from '../bus.js';
 import type { SpawnTabOptions } from '../harness/spawn-options.js';
 import type { Managers } from '../managers.js';
 import { distinctColor } from '../tab/colors.js';
+import { centerPane, isCenterActionTab } from '../tab/placement.js';
 import type { Tab } from '../tab/types.js';
 import { uniqueLabel } from '../tab/utils.js';
 import type { RemoteEntry } from './attach.js';
+import { placeBranchUnderCaller } from '../tab/branch-placement.js';
 import {
-  RemoteChildParentage, frameOfRetained, retainedChildOf, resolveVerifiedCaller, type RetainedChild,
+  RemoteChildParentage, frameOfRetained, retainedChildOf, resolveVerifiedCaller, type RetainedChild, type VerifiedCaller,
 } from './child-parentage.js';
 import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteProcessState } from './protocol-frames.js';
@@ -122,18 +124,21 @@ export class RemoteChildTabs {
       resolveVerified: (record) => resolveVerifiedCaller(this.managers, entry, record),
       fallbackTab: () => this.launchFallbackTab(entry),
       project: (record, placement, parentIncarnation) => this.project(entry, record, placement, parentIncarnation),
-      assignParent: (record, incarnation) => this.assignParent(record, incarnation),
+      assignParent: (record, verified) => this.assignParent(record, verified),
       isClosedRun: (runId) => this.closedRuns.get(entry)?.has(runId) === true,
       isRunning: (processId) => this.managers.pty.isRunning(processId),
     });
   }
 
-  private assignParent(record: RetainedChild, incarnation: string): void {
+  private assignParent(record: RetainedChild, verified: VerifiedCaller): void {
     if (record.label === undefined) return;
+    if (!placeBranchUnderCaller(this.managers.tab, record.label, verified.tab.label, verified.incarnation)) return;
     const tab = this.managers.tab.byLabel(record.label);
-    if (tab === undefined) return;
-    tab.parentIncarnation = incarnation;
-    this.refresh(record.label, frameOfRetained(record));
+    if (tab?.harness !== undefined) {
+      tab.harness.name = frameOfRetained(record).harness;
+      tab.harness.status = 'running';
+    }
+    messageBus.emit('state', { type: 'dirty' });
   }
 
   private refresh(label: string, frame: ChildCreatedFrame): void {
@@ -198,6 +203,7 @@ export class RemoteChildTabs {
       autoApprove: false, autoResume: false, browser: false,
       remote: entry.address,
       ...(parentIncarnation !== undefined && { parentIncarnation }),
+      ...(parentIncarnation !== undefined && isCenterActionTab(caller) && { pane: centerPane(caller) }),
       projection: { channel: entry.channel, processId: frame.id },
       background: { report: () => {} },
     };

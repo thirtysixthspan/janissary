@@ -2,6 +2,7 @@ import type { RemoteAddress } from '../remote/address.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
 import type { RemoteResume } from '../remote/resume.js';
 import type { RemoteNameRetry } from '../launch-name/fail-remote.js';
+import type { CenterPane } from '../tab/types.js';
 
 // The full set of decisions a harness tab is created from, grouped into one object so
 // `HarnessManager`'s launch paths (`open` and `attachRemote`) name every field instead of
@@ -63,6 +64,7 @@ export interface SpawnTabOptions {
   // terminal edges to the run that owns it instead.
   background?: BackgroundLaunch;
   parentIncarnation?: string;
+  pane?: CenterPane;
   // Set for the caller-side projection of a delegated child already running on the peer: the tab
   // adopts that process id as its PTY through this existing channel, so no second SSH connection
   // is opened and no workspace is provisioned again.

@@ -21,7 +21,7 @@ export type ParentageActions = {
   resolveVerified: (record: RetainedChild) => VerifiedCaller | 'rejected' | undefined;
   fallbackTab: () => Tab | undefined;
   project: (record: RetainedChild, placement: Tab, parentIncarnation: string | undefined) => string | undefined;
-  assignParent: (record: RetainedChild, incarnation: string) => void;
+  assignParent: (record: RetainedChild, verified: VerifiedCaller) => void;
   isClosedRun: (runId: string) => boolean;
   isRunning: (processId: string) => boolean;
 };
@@ -119,7 +119,7 @@ export class RemoteChildParentage {
     verified: VerifiedCaller | 'rejected' | undefined, actions: ParentageActions,
   ): boolean {
     if (verified === undefined) return false;
-    if (verified !== 'rejected') actions.assignParent(record, verified.incarnation);
+    if (verified !== 'rejected') actions.assignParent(record, verified);
     this.clear(entry, record.runId);
     return true;
   }

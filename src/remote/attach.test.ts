@@ -7,6 +7,8 @@ import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { clearRemoteFileCacheForWorkspace } from '../file-navigator/remote/file-cache.js';
 import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
+import { repairSelections as repairSelectionsOp, type TabSelectionPort } from '../tab/selection-operations.js';
+import { placeBranchUnderCaller } from '../tab/branch-placement.js';
 import { addBusy, clearBusy, deleteBusy } from '../tab/runtime-operations.js';
 import type { Managers } from '../managers.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
@@ -84,6 +86,11 @@ function setup() {
     terminalRuntime: { install: vi.fn() },
     models: { snapshot: () => ({ claude: [{ id: 'fixture-model' }] }) },
   } as unknown as Managers;
+  const tabPort = managers.tab as unknown as TabSelectionPort & { repairSelections: () => void };
+  tabPort.activeTab = 0;
+  tabPort.focusHistory = [];
+  tabPort.secondaryTabLabel = undefined;
+  tabPort.repairSelections = () => repairSelectionsOp(tabPort);
   (managers as unknown as { harness: HarnessManager }).harness = new HarnessManager(managers);
   const remote = new RemoteManager(managers);
   (managers as unknown as { remote: RemoteManager }).remote = remote;
@@ -633,7 +640,7 @@ describe('delegated child projection', () => {
     const nested = h.tabs.find((candidate) => candidate.label === created.title);
     expect(nested?.label).toBe(child?.label);
     expect(nested?.parentIncarnation).toBe(tabIncarnation(callerTab!));
-    expect(nested?.group).toBe(h.tab.group);
+    expect(nested?.group).toBe(callerTab!.group);
     expect(h.managers.pty.registerRemotePty).toHaveBeenCalledTimes(2);
     expect(h.tabs).toHaveLength(4);
     h.remote.dispose();
@@ -831,6 +838,145 @@ describe('delegated child projection', () => {
     expect(h.tabs.find((candidate) => candidate.label === 'descendant-tab')?.parentIncarnation).toBe(tabIncarnation(child!));
     h.frame({ ...created, caller: 'descendant1' });
     expect(h.tabs.find((candidate) => candidate.label === created.title)?.parentIncarnation).toBeUndefined();
+    h.remote.dispose();
+  });
+
+  it('borns a child with a verified owner in the right pane in that pane and group', () => {
+    const h = setup();
+    const joined = makeTab('notes', 'blue', 2, [], [], undefined, 2, 'blue');
+    joined.pane = 'right';
+    h.tabs.push(joined);
+    expect(h.remote.attach(joined.label, h.tab.label)).toBe(true);
+    h.ptys.set('r2', joined.label);
+    h.frame({ ...created, caller: 'r2' });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child).toMatchObject({ pane: 'right', group: 2 });
+    expect(child?.parentIncarnation).toBe(tabIncarnation(joined));
+    expect(h.managers.tab.activeTab).toBe(0);
+    expect(h.managers.tab.setActiveTab).not.toHaveBeenCalled();
+    h.remote.dispose();
+  });
+
+  it('does not take pane from the launch fallback for an unverified child', () => {
+    const h = setup();
+    h.tab.pane = 'right';
+    h.frame({ ...created, caller: 'missing-pid' });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.parentIncarnation).toBeUndefined();
+    expect(child?.group).toBe(h.tab.group);
+    expect(child?.pane).toBeUndefined();
+    h.remote.dispose();
+  });
+
+  it('shows the immediate parent in the destination and moves the branch when a displayed child becomes nested across panes', () => {
+    const h = setup();
+    const joined = makeTab('notes', 'blue', 2, [], [], undefined, 2, 'blue');
+    joined.pane = 'right';
+    h.tabs.push(joined);
+    expect(h.remote.attach(joined.label, h.tab.label)).toBe(true);
+    h.ptys.set('r2', joined.label);
+    h.frame({ ...created, caller: 'caller-pid' });
+    h.frame({ type: 'child-created', id: 'grandchild1', runId: 'run-grandchild', title: 'grandchild-tab', harness: 'opencode', caller: 'child1' });
+    const leftOther = makeTab('left-other', 'green', 3, [], [], undefined, 1, 'green');
+    h.tabs.push(leftOther);
+    h.managers.tab.activeTab = h.tabs.findIndex((candidate) => candidate.label === created.title);
+    h.managers.tab.focusHistory = ['left-other'];
+    h.frame({ type: 'child-created', id: 'caller-pid', runId: 'run-caller', title: 'caller-tab', harness: 'claude', caller: 'r2' });
+    const callerTab = h.tabs.find((candidate) => candidate.label === 'caller-tab')!;
+    const child = h.tabs.find((candidate) => candidate.label === created.title)!;
+    const grandchild = h.tabs.find((candidate) => candidate.label === 'grandchild-tab')!;
+    expect(child.parentIncarnation).toBe(tabIncarnation(callerTab));
+    expect(child).toMatchObject({ pane: 'right', group: callerTab.group });
+    expect(grandchild).toMatchObject({ pane: 'right', group: callerTab.group });
+    expect(grandchild.parentIncarnation).toBe(tabIncarnation(child));
+    expect(h.tabs[h.managers.tab.activeTab]?.label).toBe('left-other');
+    expect(h.managers.tab.secondaryTabLabel).toBe('caller-tab');
+    h.remote.dispose();
+  });
+
+  it('keeps a displayed child displayed in the same pane when it becomes nested there, adopting the caller group', () => {
+    const h = setup();
+    const joined = makeTab('notes', 'blue', 2, [], [], undefined, 2, 'blue');
+    h.tabs.push(joined);
+    expect(h.remote.attach(joined.label, h.tab.label)).toBe(true);
+    h.ptys.set('r2', joined.label);
+    h.frame({ ...created, caller: 'caller-pid' });
+    h.managers.tab.activeTab = h.tabs.findIndex((candidate) => candidate.label === created.title);
+    h.frame({ type: 'child-created', id: 'caller-pid', runId: 'run-caller', title: 'caller-tab', harness: 'claude', caller: 'r2' });
+    const callerTab = h.tabs.find((candidate) => candidate.label === 'caller-tab')!;
+    const child = h.tabs.find((candidate) => candidate.label === created.title)!;
+    expect(child.parentIncarnation).toBe(tabIncarnation(callerTab));
+    expect(child).toMatchObject({ group: callerTab.group });
+    expect(child.pane).toBeUndefined();
+    expect(h.tabs[h.managers.tab.activeTab]?.label).toBe(created.title);
+    expect(h.managers.tab.secondaryTabLabel).toBeUndefined();
+    h.remote.dispose();
+  });
+
+  it('leaves both displayed harnesses unchanged for a background late attachment while moving its branch', () => {
+    const h = setup();
+    const joined = makeTab('notes', 'blue', 2, [], [], undefined, 2, 'blue');
+    joined.pane = 'right';
+    h.tabs.push(joined);
+    expect(h.remote.attach(joined.label, h.tab.label)).toBe(true);
+    h.ptys.set('r2', joined.label);
+    const otherRight = makeTab('other-right', 'green', 3, [], [], undefined, 1, 'green');
+    otherRight.pane = 'right';
+    h.tabs.push(otherRight);
+    h.managers.tab.secondaryTabLabel = 'other-right';
+    h.frame({ ...created, caller: 'caller-pid' });
+    h.frame({ type: 'child-created', id: 'caller-pid', runId: 'run-caller', title: 'caller-tab', harness: 'claude', caller: 'r2' });
+    const callerTab = h.tabs.find((candidate) => candidate.label === 'caller-tab')!;
+    const child = h.tabs.find((candidate) => candidate.label === created.title)!;
+    expect(child.parentIncarnation).toBe(tabIncarnation(callerTab));
+    expect(child).toMatchObject({ pane: 'right', group: callerTab.group });
+    expect(h.tabs[h.managers.tab.activeTab]?.label).toBe(h.tab.label);
+    expect(h.managers.tab.secondaryTabLabel).toBe('other-right');
+    h.remote.dispose();
+  });
+
+  it('shows the immediate parent as active when a displayed secondary child becomes nested into the focused pane', () => {
+    const h = setup();
+    const caller = makeTab('caller', 'blue', 2, [], [], undefined, 2, 'blue');
+    h.tabs.push(caller);
+    const child = makeTab('late-child', 'green', 3, [], [], undefined, 1, 'green');
+    child.pane = 'right';
+    h.tabs.push(child);
+    const otherRight = makeTab('other-right', 'green', 4, [], [], undefined, 1, 'green');
+    otherRight.pane = 'right';
+    h.tabs.push(otherRight);
+    h.managers.tab.activeTab = 0;
+    h.managers.tab.secondaryTabLabel = 'late-child';
+    h.managers.tab.focusHistory = [];
+    expect(placeBranchUnderCaller(h.managers.tab, 'late-child', 'caller', tabIncarnation(caller))).toBe(true);
+    const attached = h.tabs.find((candidate) => candidate.label === 'late-child')!;
+    expect(attached.parentIncarnation).toBe(tabIncarnation(caller));
+    expect(attached).toMatchObject({ group: 2 });
+    expect(attached.pane).toBeUndefined();
+    expect(h.tabs[h.managers.tab.activeTab]?.label).toBe('caller');
+    expect(h.managers.tab.secondaryTabLabel).toBe('other-right');
+    h.remote.dispose();
+  });
+
+  it('moves only the group when the late caller is not a center-action tab', () => {
+    const h = setup();
+    const caller = makeTab('docked-caller', 'blue', 2, [], [], undefined, 2, 'blue');
+    caller.dock = 'left';
+    caller.view = 'files';
+    h.tabs.push(caller);
+    const child = makeTab('late-child', 'green', 3, [], [], undefined, 1, 'green');
+    child.pane = 'right';
+    h.tabs.push(child);
+    h.managers.tab.activeTab = 0;
+    h.managers.tab.secondaryTabLabel = 'late-child';
+    h.managers.tab.focusHistory = [];
+    expect(placeBranchUnderCaller(h.managers.tab, 'late-child', 'docked-caller', tabIncarnation(caller))).toBe(true);
+    const attached = h.tabs.find((candidate) => candidate.label === 'late-child')!;
+    expect(attached.parentIncarnation).toBe(tabIncarnation(caller));
+    expect(attached.group).toBe(2);
+    expect(attached.pane).toBe('right');
+    expect(h.tabs[h.managers.tab.activeTab]?.label).toBe(h.tab.label);
+    expect(h.managers.tab.secondaryTabLabel).toBe('late-child');
     h.remote.dispose();
   });
 });

@@ -4,6 +4,7 @@ import { messageBus } from '../bus.js';
 import { makeTab } from './index.js';
 import { moveToOtherPane } from './split.js';
 import { TabManager } from './manager.js';
+import { tabRuntime } from './runtime.js';
 import type { Tab } from './types.js';
 
 const managers: TabManager[] = [];
@@ -15,6 +16,15 @@ afterEach(() => {
 
 function tab(label: string, group = 1, fields: Partial<Tab> = {}): Tab {
   return { ...makeTab(label, '#123456', 1, [], [], undefined, group, `#${String(group).padStart(6, '0')}`), ...fields };
+}
+
+function nested(
+  label: string, incarnation: string, parentIncarnation?: string, group = 1, fields: Partial<Tab> = {},
+): Tab {
+  const created = tab(label, group, fields);
+  tabRuntime(created).incarnation = incarnation;
+  if (parentIncarnation !== undefined) created.parentIncarnation = parentIncarnation;
+  return created;
 }
 
 function setup(tabs: Tab[] = [tab('janus')], activeLabel = tabs[0]?.label ?? ''): TabManager {
@@ -167,6 +177,120 @@ describe('TabManager.arrangeTab pane and split', () => {
     }
     const only = setup([tab('only')]);
     expect(only.arrangeTab('only', { kind: 'pane', side: 'right' })).toBe(false);
+  });
+});
+
+describe('TabManager.arrangeTab branch placement', () => {
+  it('moves the whole branch for a pane or split request naming a descendant', () => {
+    const paneManager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+    ], 'other');
+    expect(paneManager.arrangeTab('child', { kind: 'pane', side: 'right' })).toBe(true);
+    expect(paneManager.byLabel('root')?.pane).toBe('right');
+    expect(paneManager.byLabel('child')?.pane).toBe('right');
+    expect(paneManager.tabs[paneManager.activeTab]?.label).toBe('other');
+    expect(paneManager.secondaryTabLabel).toBe('child');
+
+    const splitManager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+    ], 'other');
+    expect(splitManager.arrangeTab('child', { kind: 'split' })).toBe(true);
+    expect(splitManager.byLabel('root')?.pane).toBe('right');
+    expect(splitManager.byLabel('child')?.pane).toBe('right');
+    expect(splitManager.tabs[splitManager.activeTab]?.label).toBe('other');
+  });
+
+  it('keeps a displayed descendant active in the destination when another member is named', () => {
+    const manager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+    ], 'child');
+    expect(manager.arrangeTab('root', { kind: 'split' })).toBe(true);
+    expect(manager.byLabel('root')?.pane).toBe('right');
+    expect(manager.byLabel('child')?.pane).toBe('right');
+    expect(manager.tabs[manager.activeTab]?.label).toBe('child');
+    expect(manager.secondaryTabLabel).toBe('other');
+  });
+
+  it('keeps a displayed descendant as the secondary selection in the destination pane', () => {
+    const manager = setup([
+      tab('active'),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 1, { pane: 'right' }),
+      tab('other-right', 1, { pane: 'right' }),
+    ], 'active');
+    manager.secondaryTabLabel = 'child';
+    expect(manager.arrangeTab('root', { kind: 'pane', side: 'right' })).toBe(true);
+    expect(manager.byLabel('root')?.pane).toBe('right');
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+    expect(manager.secondaryTabLabel).toBe('child');
+  });
+
+  it('keeps the focused tab shown when a branch consolidates into its pane', () => {
+    const manager = setup([
+      tab('active'),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 1, { pane: 'right' }),
+      tab('other-right', 1, { pane: 'right' }),
+    ], 'active');
+    manager.secondaryTabLabel = 'child';
+    expect(manager.arrangeTab('root', { kind: 'pane', side: 'left' })).toBe(true);
+    expect(manager.byLabel('root')?.pane).toBeUndefined();
+    expect(manager.byLabel('child')?.pane).toBeUndefined();
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+    expect(manager.secondaryTabLabel).toBe('other-right');
+  });
+
+  it('moves a named descendant branch into a group as one contiguous run', () => {
+    const manager = setup([
+      tab('active'),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+      tab('dest-a', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+      tab('dest-b', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+    ]);
+    expect(manager.arrangeTab('child', { kind: 'group', selector: 'review' })).toBe(true);
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['active', 'other', 'dest-a', 'dest-b', 'root', 'child']);
+    expect(manager.byLabel('root')).toMatchObject({ group: 2, groupName: 'Review', groupColor: '#aabbcc' });
+    expect(manager.byLabel('child')).toMatchObject({ group: 2, groupName: 'Review', groupColor: '#aabbcc' });
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+  });
+
+  it('lands the branch after existing group members when the named member is already in the group', () => {
+    const manager = setup([
+      tab('active'),
+      tab('dest-a', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+      tab('other'),
+      tab('dest-b', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+    ]);
+    expect(manager.arrangeTab('child', { kind: 'group', selector: 'review' })).toBe(true);
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['active', 'dest-a', 'other', 'dest-b', 'root', 'child']);
+    expect(manager.byLabel('root')?.group).toBe(2);
+    expect(manager.byLabel('child')?.group).toBe(2);
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+  });
+
+  it('refuses a pane move naming an ineligible descendant with the branch unchanged', () => {
+    const manager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 1, { dock: 'left', view: 'files' }),
+      tab('other'),
+    ]);
+    expect(manager.arrangeTab('child', { kind: 'pane', side: 'right' })).toBe(false);
+    expect(manager.arrangeTab('child', { kind: 'split' })).toBe(false);
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['root', 'child', 'other']);
+    expect(manager.byLabel('root')?.pane).toBeUndefined();
+    expect(manager.byLabel('child')?.dock).toBe('left');
+    expect(manager.byLabel('child')?.pane).toBeUndefined();
+    expect(manager.tabs[manager.activeTab]?.label).toBe('root');
   });
 });
 

@@ -910,6 +910,22 @@ describe('HarnessTabSpawn background launch', () => {
       .toBe(buildTabView(caller, viewContext).tabIdentity);
   });
 
+  it('publishes a delegated child in its caller pane and group without focusing it', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    caller.pane = 'right';
+    caller.group = 3;
+    tabRuntime(caller).incarnation = 'caller-incarnation';
+    openBackground(managers, { incarnation: 'caller-incarnation' });
+
+    const child = tabs.at(-1)!;
+    expect(child).toMatchObject({
+      pane: 'right', group: 3, parentIncarnation: tabIncarnation(caller),
+    });
+    expect(child.harness).toMatchObject({ status: 'running' });
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+  });
+
   it('nests a grandchild under the child that launched it', () => {
     const { managers, tabs } = backgroundManagers();
     const caller = tabs[0]!;

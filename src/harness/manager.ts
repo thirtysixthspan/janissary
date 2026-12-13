@@ -19,6 +19,7 @@ import type { HarnessTranscriptTailer } from './transcript/tailer.js';
 import type { Tab } from '../tab/types.js';
 import { tabIncarnation } from '../tab/runtime.js';
 import { validateParentCandidate } from '../tab/hierarchy.js';
+import { centerPane, isCenterActionTab } from '../tab/placement.js';
 import { messageBus } from '../bus.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
@@ -210,6 +211,7 @@ export class HarnessManager extends HarnessTabSpawn {
       ...(nameRetry && { nameRetry }),
       ...(background !== undefined && { background }),
       ...(parentIncarnation !== undefined && { parentIncarnation }),
+      ...(parentIncarnation !== undefined && isCenterActionTab(creator) && { pane: centerPane(creator) }),
     });
     if (prompt) this.managers.schedule.set(label, [oneShotRunEntry('run-1', prompt)]);
     return undefined;

@@ -94,6 +94,10 @@ export class HarnessTabSpawn {
     // `src/tab/cleanup.ts` reads that field to schedule a recursive delete of the *local* path.
     if (remote) tab.remote = { address: remote.address, host: remote.host };
     this.managers.tab.insertTabInGroup(tab);
+    if (options.pane !== undefined) {
+      const liveTab = this.managers.tab.byLabel(label);
+      if (liveTab) liveTab.pane = options.pane === 'right' ? 'right' : undefined;
+    }
     this.managers.tab.setCwd(label, cwd);
     this.managers.tab.addBusy(label);
     this.activate(label, options.background);
