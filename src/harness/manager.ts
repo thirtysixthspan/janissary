@@ -17,6 +17,8 @@ import type { BackgroundLaunch, SpawnTabOptions } from './spawn-options.js';
 import { captureSubcommand, transcriptSubcommand } from './subcommands.js';
 import type { HarnessTranscriptTailer } from './transcript/tailer.js';
 import type { Tab } from '../tab/types.js';
+import { tabIncarnation } from '../tab/runtime.js';
+import { validateParentCandidate } from '../tab/hierarchy.js';
 import { messageBus } from '../bus.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
@@ -195,11 +197,19 @@ export class HarnessManager extends HarnessTabSpawn {
     const dotColor = distinctColor(this.managers.tab.tabs.map((t) => t.dotColor));
     const group = resolveTabGroup(this.managers.tab.tabs, launch.group, creator, dotColor);
     if (background !== undefined) this.backgroundLaunches.set(label, background);
+    const callerIncarnation = invocation?.caller.incarnation;
+    const parentIncarnation = background !== undefined
+      && callerIncarnation !== undefined
+      && tabIncarnation(creator) === callerIncarnation
+      && validateParentCandidate(this.managers.tab.tabs, creator)
+      ? callerIncarnation
+      : undefined;
     this.spawnTab({
       name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
       dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, ready, workspaceCancel, remote,
       ...(nameRetry && { nameRetry }),
       ...(background !== undefined && { background }),
+      ...(parentIncarnation !== undefined && { parentIncarnation }),
     });
     if (prompt) this.managers.schedule.set(label, [oneShotRunEntry('run-1', prompt)]);
     return undefined;

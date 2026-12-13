@@ -1316,6 +1316,28 @@ describe('HarnessManager delegated launch', () => {
     expect(managers.pty.spawn).toHaveBeenCalledTimes(1);
   });
 
+  it('nests the child under its live caller while provisioning and after it starts', async () => {
+    const { tabs, resolveWorkspace } = start({}, (_managers, strip) => {
+      tabRuntime(strip[0]!).incarnation = 'janus-incarnation';
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.at(-1)).toMatchObject({ parentIncarnation: 'janus-incarnation' });
+    expect(tabs.at(-1)!.harness).toMatchObject({ status: 'provisioning', ptyId: '' });
+
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tabs.at(-1)).toMatchObject({ parentIncarnation: 'janus-incarnation' });
+    expect(tabs.at(-1)!.harness).toMatchObject({ status: 'running' });
+  });
+
+  it('leaves the child a root when the caller incarnation no longer matches the creator tab', async () => {
+    const { tabs } = start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.at(-1)?.parentIncarnation).toBeUndefined();
+  });
+
   it('adds a numeric suffix when the generated child label is already taken', async () => {
     const { service, tabs, resolveWorkspace } = start({}, (_managers, strip) => {
       strip.push({ label: DELEGATED_CHILD_LABEL } as Tab);

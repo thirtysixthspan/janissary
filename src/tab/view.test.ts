@@ -2,8 +2,10 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { buildTabView } from './view.js';
 import type { BuildTabViewContext } from './view.js';
+import { tabIncarnation } from './runtime.js';
 import { buildManagedTabView, buildTabViews, managerTabView, managerView } from './view-operations.js';
 import { makeTab } from './index.js';
 import type { Managers } from '../managers.js';
@@ -59,6 +61,40 @@ describe('buildTabView', () => {
     const view = buildTabView(tab, { ...defaultContext, cwd: '/repo', acp: 'ask-provider/model' });
 
     expect(view.acp).toBe('ask-provider/model');
+  });
+
+  it('publishes a stable own identity even when the tab had no incarnation yet', () => {
+    const tab = makeTab('shell', '#fff');
+    expect(tab.runtime?.incarnation).toBeUndefined();
+
+    const first = buildTabView(tab, defaultContext);
+    const second = buildTabView(tab, defaultContext);
+
+    expect(first.tabIdentity).toMatch(/^[0-9a-f]{64}$/);
+    expect(second.tabIdentity).toBe(first.tabIdentity);
+    expect(first.tabIdentity).toBe(createHash('sha256').update(tabIncarnation(tab)).digest('hex'));
+  });
+
+  it('publishes the parent identity matching the parent own identity, keeping the routing label', () => {
+    const parent = makeTab('parent', '#fff');
+    const child = makeTab('child', '#fff');
+    child.parentIncarnation = tabIncarnation(parent);
+
+    const parentView = buildTabView(parent, defaultContext);
+    const childView = buildTabView(child, defaultContext);
+
+    expect(childView.parentIdentity).toBe(parentView.tabIdentity);
+    expect(childView.tabIdentity).not.toBe(parentView.tabIdentity);
+    expect(childView.label).toBe('child');
+  });
+
+  it('omits the parent identity for a root tab', () => {
+    const tab = makeTab('root', '#fff');
+
+    const view = buildTabView(tab, defaultContext);
+
+    expect(view.tabIdentity).toMatch(/^[0-9a-f]{64}$/);
+    expect('parentIdentity' in view).toBe(false);
   });
 
   it('omits the removed response property while retaining ACP, transcript, question, busy and replies', () => {

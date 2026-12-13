@@ -62,6 +62,7 @@ export interface SpawnTabOptions {
   // other, but it never takes the active tab or keyboard focus, and it reports its identities and
   // terminal edges to the run that owns it instead.
   background?: BackgroundLaunch;
+  parentIncarnation?: string;
   // Set for the caller-side projection of a delegated child already running on the peer: the tab
   // adopts that process id as its PTY through this existing channel, so no second SSH connection
   // is opened and no workspace is provisioned again.

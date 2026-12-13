@@ -81,6 +81,7 @@ export class HarnessTabSpawn {
     tab.autoApprove = autoApprove;
     tab.autoResume = autoResume;
     tab.browser = options.browser;
+    if (options.parentIncarnation !== undefined) tab.parentIncarnation = options.parentIncarnation;
     const mcp = launchDecision(options, this.managers.mcp?.localLaunch());
     tab.mcp = mcp.enabled;
     if (mcp.memory) tab.memory = true;

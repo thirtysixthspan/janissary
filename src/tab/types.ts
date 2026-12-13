@@ -412,6 +412,7 @@ export type Tab = {
   cmdHistoryIdx: number;
   scrollOffset: number;
   runtime?: TabRuntime;
+  parentIncarnation?: string;
   workspaceDir?: string;
   // Cancels only this tab's clone attempt; a later launch may reuse the same label.
   workspaceCancel?: () => void;

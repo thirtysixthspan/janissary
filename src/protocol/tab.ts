@@ -138,6 +138,8 @@ export type TabViewBase = {
   hidden?: true;
   systemShell?: true;
   label: string;
+  tabIdentity?: string;
+  parentIdentity?: string;
   backgroundReplies?: BackgroundReplyView[];
   pendingAcpReplyNames?: PendingAcpReplyNameView[];
   number: number;
