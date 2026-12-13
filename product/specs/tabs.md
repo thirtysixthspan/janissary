@@ -126,6 +126,8 @@ Releasing the mouse elsewhere commits the previewed order even when the pointer 
 
 A drag ends the same way, without reordering, if the strip changes while it is in flight — a tab arriving or being closed by something other than the drag, such as a `shell` or `harness` launch, a schedule firing, or a monitor's reporting tab appearing. The preview unwinds, the tabs sit where they were, and the release sends neither a reorder nor a pane move. The gesture is not resumed against the new strip; the user starts it again.
 
+In the nested harness strip on a harness tab, dragging a child to reorder it follows the same release and Escape rules among its siblings. The mouse click that ends such a drag is still suppressed so the drag does not also open the child, but a later keyboard or assistive activation of a child open button opens that child on that activation, even when the drag was released outside the strip.
+
 ### Metadata row
 
 Shell and harness tabs each show a small metadata row above their

@@ -172,10 +172,10 @@ export function useNestedStripReorder(
     if (stripRef.current) refocusControl(stripRef.current, kind, label);
   }, []);
 
-  const consumeSuppressedClick = useCallback((): boolean => {
+  const consumeSuppressedClick = useCallback((detail: number): boolean => {
     const suppressed = suppressClickRef.current;
     suppressClickRef.current = false;
-    return suppressed;
+    return suppressed && detail !== 0;
   }, []);
 
   return { stripRef, begin, transformFor, consumeSuppressedClick, onKeyDown };

@@ -250,7 +250,7 @@ describe('NestedHarnessStrip', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(span?.style.transform).toBe('');
     fireEvent.mouseUp(document);
-    fireEvent.click(button);
+    fireEvent.click(button, { detail: 1 });
     expect(onReorderSibling).not.toHaveBeenCalled();
     expect(onOpen).not.toHaveBeenCalled();
   });
@@ -267,7 +267,7 @@ describe('NestedHarnessStrip', () => {
       <NestedHarnessStrip entries={siblingEntries(['b', 'x', 'e'])} onOpen={onOpen} onClose={onClose} onReorderSibling={onReorderSibling} />,
     );
     fireEvent.mouseUp(document);
-    fireEvent.click(screen.getByRole('button', { name: 'B' }));
+    fireEvent.click(screen.getByRole('button', { name: 'B' }), { detail: 1 });
     expect(onReorderSibling).not.toHaveBeenCalled();
     expect(onOpen).not.toHaveBeenCalled();
   });
@@ -320,9 +320,39 @@ describe('NestedHarnessStrip', () => {
     const button = screen.getByRole('button', { name: 'B' });
     dragButton(button, { x: 40, y: 15 }, { x: 240, y: 15 });
     fireEvent.mouseUp(button);
-    fireEvent.click(button);
+    fireEvent.click(button, { detail: 1 });
     expect(onReorderSibling).toHaveBeenCalledTimes(1);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('opens on a following detail-0 click after a committed drag released outside the source button', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(siblingEntries(['b', 'd', 'e']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container);
+    const button = screen.getByRole('button', { name: 'B' });
+    dragButton(button, { x: 40, y: 15 }, { x: 140, y: 15 });
+    fireEvent.mouseUp(document.body, { clientX: 1000, clientY: 15 });
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-b', 'id-d');
+    fireEvent.click(button, { detail: 0 });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('b');
+  });
+
+  it('opens on a following detail-0 click after an Escape-cancelled drag released outside', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(siblingEntries(['b', 'd', 'e']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container);
+    const button = screen.getByRole('button', { name: 'B' });
+    dragButton(button, { x: 40, y: 15 }, { x: 240, y: 15 });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.mouseUp(document.body);
+    expect(onReorderSibling).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 0 });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('b');
   });
 
   it('never starts a drag from the parent button', () => {

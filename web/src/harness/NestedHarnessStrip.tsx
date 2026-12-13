@@ -77,8 +77,8 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
               title={child.displayName}
               aria-label={child.displayName}
               onMouseDown={(event) => reorder.begin(index, event)}
-              onClick={() => {
-                if (reorder.consumeSuppressedClick()) return;
+              onClick={(event) => {
+                if (reorder.consumeSuppressedClick(event.detail)) return;
                 onOpen(child.label);
               }}
             >

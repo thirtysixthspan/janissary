@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Clear nested-strip drag click suppression so a later keyboard activation of a child open button opens that child instead of being swallowed as the drag's click.
-
-Existing Issue: The nested strip's drag hook arms one hook-wide suppression flag when a started drag ends or is Escape-cancelled, regardless of where the pointer is released, and a normal drag released over the destination slot produces no click on the source button to consume it, leaving the flag armed until a later keyboard-triggered click on a child open button is consumed instead of opening the child. Severity: 4/10
-
-Existing Risk: 4/10 - After any successful sibling drag, a user who then presses Enter or Space on the still-focused child button has that activation silently ignored and must press it again, in the exact drag-then-open sequence the strip is built for.
-
-Proposal Risk: 1/10 - Mouse clicks that follow a drag still have their click suppressed, but the change touches the click-consumption path shared by every child open button, so a wrong detail check could re-admit the post-drag click-open the suppression exists to prevent.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2536 "clear nested-strip drag click suppression leaking into the next keyboard activation". In web/src/harness/useNestedStripReorder.ts make consumption detail-aware: change consumeSuppressedClick to take the click event's detail, always clear the flag, and return true only when suppression is armed and detail is non-zero (a real mouse click), since any real mouse activation is preceded by the mousedown that begin() already resets the flag on, while keyboard and assistive-technology activations arrive with detail 0 and must never be consumed. In web/src/harness/NestedHarnessStrip.tsx pass the open button's click event detail into consumeSuppressedClick. In web/src/harness/NestedHarnessStrip.test.tsx update the post-drag click simulations that assert suppression to fire the click with detail 1 (the release-over-source and Escape-cancelled cases must still not open), and add regressions: a committed drag released outside the source button (mouseup on document.body) sends its one sibling reorder and a following detail-0 click on a child open button with no intervening mousedown opens that child exactly once, plus the same detail-0 opening after an Escape-cancelled drag released outside. The existing sub-threshold click, release-over-source suppression, and stale-list drag tests in that file must keep passing.
