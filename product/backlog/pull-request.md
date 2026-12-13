@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Apply repository path confinement before the research task reads the queue and existing reports.
-
-Existing Issue: The playbook places its containment check in the save step after it has already read the backlog and searched existing reports to select a question and filename. Severity: 7/10
-
-Existing Risk: 7/10 - A queue, report directory, or report file that resolves outside the project can bring unrelated local content into a research run and its output.
-
-Proposal Risk: 2/10 - A project using externally linked research artifacts can receive a path error and keep its artifacts intact.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "confine all research backlog and report reads to the current checkout". In `ai/tasks/research-a-product-question.md`, resolve and validate the queue and report directory before the first read or enumeration, and validate each existing report before opening it. Keep the write-time boundary check, including for replacements and a report directory that does not yet exist. Document the refusal in `product/specs/task-picker.md`. Verify with disposable benign sentinel paths outside the scratch checkout that an out-of-project link is refused before its contents enter research. Verify that ordinary project files and a missing backlog still follow the documented behavior.
-
-
 * Keep the research evidence phase read-only even when a source presents commands as verification steps.
 
 Existing Issue: The new playbook filters instructions by whether they appear to change the workflow, expand access, or publish other changes, leaving ordinary-looking source commands outside that explicit prohibition. Severity: 7/10
