@@ -4,7 +4,7 @@ import { messageBus } from '../bus.js';
 import { makeTab } from './index.js';
 import { moveToOtherPane } from './split.js';
 import { TabManager } from './manager.js';
-import { tabRuntime } from './runtime.js';
+import { tabIdentityOf, tabRuntime } from './runtime.js';
 import type { Tab } from './types.js';
 
 const managers: TabManager[] = [];
@@ -134,6 +134,21 @@ describe('TabManager.arrangeTab move', () => {
     expect(manager.tabs.filter((entry) => entry.dock === 'left' && !entry.hidden).map((entry) => entry.label))
       .toEqual(['files', 'notifications']);
     expect(manager.byLabel('system')).toMatchObject({ hidden: true, dock: 'left' });
+  });
+});
+
+describe('TabManager.reorderTabTo string form', () => {
+  it('moves a child forward into the destination sibling’s prior position through the string dispatch', () => {
+    const parent = nested('parent', 'parent-incarnation');
+    const first = nested('first', 'first-incarnation', 'parent-incarnation');
+    const second = nested('second', 'second-incarnation', 'parent-incarnation');
+    const third = nested('third', 'third-incarnation', 'parent-incarnation');
+    const unrelated = nested('unrelated', 'unrelated-incarnation');
+    const manager = setup([parent, first, second, third, unrelated]);
+
+    manager.reorderTabTo(tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['parent', 'second', 'third', 'first', 'unrelated']);
   });
 });
 
