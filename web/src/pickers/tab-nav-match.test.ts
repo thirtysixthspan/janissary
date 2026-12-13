@@ -65,6 +65,28 @@ describe('filterTabs', () => {
     expect(filterTabs(tabs, 'revie').map((e) => e.tab.label)).toEqual(['agent-3']);
   });
 
+  it('lists a parented descendant by label match with its exact full-list index', () => {
+    const tabs = [
+      makeTab({ label: 'root', number: 1, tabIdentity: 'id-root' }),
+      makeTab({ label: 'nested-child', number: 2, tabIdentity: 'id-child', parentIdentity: 'id-root' }),
+      makeTab({ label: 'shell', number: 3 }),
+    ];
+    expect(filterTabs(tabs, 'nested')).toEqual([{ tab: tabs[1], index: 1 }]);
+    expect(filterTabs(tabs, '')).toEqual([
+      { tab: tabs[0], index: 0 },
+      { tab: tabs[1], index: 1 },
+      { tab: tabs[2], index: 2 },
+    ]);
+  });
+
+  it('lists a parented descendant by its tab number with its exact full-list index', () => {
+    const tabs = [
+      makeTab({ label: 'root', number: 1, tabIdentity: 'id-root' }),
+      makeTab({ label: 'nested-child', number: 2, tabIdentity: 'id-child', parentIdentity: 'id-root' }),
+    ];
+    expect(filterTabs(tabs, '2')).toEqual([{ tab: tabs[1], index: 1 }]);
+  });
+
   it('still matches by label when the tab has no alias', () => {
     const tabs = [makeTab({ label: 'deploy' }), makeTab({ label: 'shell', number: 2 })];
     expect(filterTabs(tabs, 'depl').map((e) => e.tab.label)).toEqual(['deploy']);

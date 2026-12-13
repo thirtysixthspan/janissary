@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { closeTab, insertTab, moveTabToOtherPane, reorderTab, reorderTabTo, setActiveTab, setDock } from './operations.js';
+import { closeTab, insertTab, moveTab, moveTabToOtherPane, reorderTab, reorderTabTo, setActiveTab, setDock } from './operations.js';
 import { MANAGER_TAB_RELEASE } from '../managers.js';
 import type { TabOperationsPort } from './operations.js';
 import type { CenterPane, Tab } from './types.js';
@@ -222,6 +222,53 @@ describe('moveTabToOtherPane', () => {
     expect(port.tabs.every((candidate) => candidate.pane === undefined || candidate.pane === 'left')).toBe(true);
     expect(port.tabs[port.activeTab]?.label).toBe('root');
     expect(port.repairSelections).not.toHaveBeenCalled();
+  });
+});
+
+describe('moveTab', () => {
+  const hierarchy = () => {
+    const rootA = nestedTab('root-a', 'root-a-incarnation');
+    const childA = nestedTab('child-a', 'child-a-incarnation', 'root-a-incarnation');
+    const rootB = nestedTab('root-b', 'root-b-incarnation');
+    const childB = nestedTab('child-b', 'child-b-incarnation', 'root-b-incarnation');
+    return [rootA, childA, rootB, childB];
+  };
+
+  it('lands on the next root body when cycling forward from a displayed descendant', () => {
+    const port = makePort(hierarchy(), 1);
+    moveTab(port, 1);
+    expect(port.tabs[port.activeTab]?.label).toBe('root-b');
+  });
+
+  it('wraps to the last root when cycling backward from the first root', () => {
+    const port = makePort(hierarchy(), 0);
+    moveTab(port, -1);
+    expect(port.tabs[port.activeTab]?.label).toBe('root-b');
+  });
+
+  it('cycles a displayed descendant in a sole-hierarchy list to its own root body', () => {
+    const forward = makePort(hierarchy().slice(0, 2), 1);
+    moveTab(forward, 1);
+    expect(forward.tabs[forward.activeTab]?.label).toBe('root-a');
+
+    const backward = makePort(hierarchy().slice(0, 2), 1);
+    moveTab(backward, -1);
+    expect(backward.tabs[backward.activeTab]?.label).toBe('root-a');
+  });
+
+  it('steps from a docked active tab with no root among the candidates to the next root in the direction', () => {
+    const docked = tab('docked', undefined, 'left');
+    const port = makePort([docked, ...hierarchy()], 0);
+    moveTab(port, 1);
+    expect(port.tabs[port.activeTab]?.label).toBe('root-a');
+  });
+
+  it('does nothing when the list has no center-action roots', () => {
+    const docked = tab('docked', undefined, 'left');
+    const hidden = { ...tab('hidden'), hidden: true } as Tab;
+    const port = makePort([docked, hidden], 0);
+    moveTab(port, 1);
+    expect(port.activeTab).toBe(0);
   });
 });
 

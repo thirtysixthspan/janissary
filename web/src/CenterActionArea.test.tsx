@@ -6,12 +6,42 @@ import type { JanusClient } from './shared/ws/ws';
 import { CenterActionArea } from './CenterActionArea';
 import { DEFAULT_SPLIT_PCT } from './layout-defaults';
 
-function tab(label: string, pane?: 'right'): TabView {
+function tab(label: string, pane?: 'right', tabIdentity?: string, parentIdentity?: string): TabView {
   return {
-    label, pane, number: 1, dotColor: '#fff', group: 1, groupColor: '#fff',
+    label, pane, tabIdentity, parentIdentity, number: 1, dotColor: '#fff', group: 1, groupColor: '#fff',
     busy: false, hasUnread: false, cwd: '/tmp', connections: [], schedule: [],
     bufferLines: [], cmdHistory: [], commandQueue: [],
   };
+}
+
+function nestedTabs(): TabView[] {
+  return [
+    tab('root-left', undefined, 'id-root-left'),
+    tab('child-left', undefined, 'id-child-left', 'id-root-left'),
+    tab('shell-left', undefined, 'id-shell-left'),
+    tab('root-right', 'right', 'id-root-right'),
+    tab('child-right', 'right', 'id-child-right', 'id-root-right'),
+    tab('shell-right', 'right', 'id-shell-right'),
+  ];
+}
+
+function renderArea(tabs: TabView[], activeTab: number, secondaryTab: number | undefined) {
+  const send = vi.fn();
+  const closeTab = vi.fn();
+  const renameTab = vi.fn();
+  const client = { send, renameTab } as unknown as JanusClient;
+  const rendered = render(<CenterActionArea
+    entries={tabs.map((item, index) => ({ tab: item, index }))}
+    tabs={tabs} activeTab={activeTab} secondaryTab={secondaryTab} client={client}
+    closeTab={closeTab}
+    splitPct={DEFAULT_SPLIT_PCT} setSplitPct={vi.fn()}
+    onFocusCommandBar={vi.fn()} onFocusEditor={vi.fn()} windowFocused
+    renderBody={(entry: { tab: TabView }, focused: boolean) => (
+      <button type="button">{`${entry.tab.label}-${focused ? 'focused' : 'visible'}`}</button>
+    )}
+    persistentLayers={null}
+  />);
+  return { ...rendered, send, closeTab, renameTab };
 }
 
 function setup(secondaryTab: number | undefined = 2) {
@@ -113,5 +143,75 @@ describe('CenterActionArea', () => {
     fireEvent.mouseMove(eventTarget, { clientX: globalThis.innerWidth });
     expect(properties.setSplitPct).toHaveBeenCalledWith(85);
     fireEvent.mouseUp(eventTarget);
+  });
+
+  it('shows only root slots in both panes while the exact selected descendant bodies render', () => {
+    renderArea(nestedTabs(), 1, 4);
+    expect([...document.querySelectorAll('.tab')].map((element) => element.textContent)).toEqual([
+      expect.stringContaining('root-left'),
+      expect.stringContaining('shell-left'),
+      expect.stringContaining('root-right'),
+      expect.stringContaining('shell-right'),
+    ]);
+    expect(screen.getByText('child-left-focused')).toBeInTheDocument();
+    expect(screen.getByText('child-right-visible')).toBeInTheDocument();
+    expect([...document.querySelectorAll('.tab.active')].map((element) => element.textContent)).toEqual([
+      expect.stringContaining('root-left'),
+      expect.stringContaining('root-right'),
+    ]);
+  });
+
+  it('maps root slot select, including re-clicking the highlighted root, close, and rename to the root full index', () => {
+    const { container, send, closeTab, renameTab } = renderArea(nestedTabs(), 1, 4);
+    fireEvent.mouseDown(screen.getByText('root-left'));
+    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 0 } });
+    fireEvent.mouseDown(screen.getByText('shell-left'));
+    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 2 } });
+
+    fireEvent.doubleClick(screen.getByText('root-left'));
+    const input = container.querySelector('.tab-rename-input') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'renamed-root' } });
+    fireEvent.blur(input);
+    expect(renameTab).toHaveBeenCalledWith(0, 'renamed-root');
+
+    const rootTab = screen.getByText('root-left').closest('.tab') as HTMLElement;
+    fireEvent.click(rootTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(0);
+    const rightRootTab = screen.getByText('root-right').closest('.tab') as HTMLElement;
+    fireEvent.click(rightRootTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(3);
+  });
+
+  it('maps root slot reorder endpoints and a cross-pane drop through the root entries to full indices', () => {
+    const { container, send } = renderArea(nestedTabs(), 1, 4);
+    mockTabRects(container);
+    fireEvent.mouseDown(screen.getByText('root-left'), { clientX: 40 });
+    fireEvent.mouseMove(document, { clientX: 140 });
+    fireEvent.mouseUp(screen.getByText('shell-left'));
+    expect(send).toHaveBeenCalledWith({
+      method: 'reorderTabTo', params: { from: 0, to: 2 },
+    });
+
+    fireEvent.mouseDown(screen.getByText('root-left'), { clientX: 40 });
+    fireEvent.mouseMove(document, { clientX: 140 });
+    fireEvent.mouseUp(screen.getByText('root-right'));
+    expect(send).toHaveBeenCalledWith({
+      method: 'moveTabToOtherPane', params: { index: 0 },
+    });
+  });
+
+  it('highlights no slot when the displayed entry root is absent from its pane, while its body still renders', () => {
+    const tabs = [
+      tab('left-root', undefined, 'id-left-root'),
+      tab('right-root', 'right', 'id-right-root'),
+      tab('left-child', undefined, 'id-left-child', 'id-right-root'),
+    ];
+    const { container } = renderArea(tabs, 2, 1);
+    expect(screen.getByText('left-child-focused')).toBeInTheDocument();
+    expect(container.querySelector(':scope .center-strip-left .tab.active')).toBeNull();
+    expect(container.querySelector('.center-strip-left')?.textContent).toContain('left-root');
+    expect(container.querySelector('.center-strip-left')?.textContent).not.toContain('left-child');
+    expect(container.querySelector(':scope .center-strip-right .tab.active')?.textContent).toContain('right-root');
   });
 });

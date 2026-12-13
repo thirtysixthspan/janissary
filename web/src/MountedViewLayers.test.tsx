@@ -11,12 +11,16 @@ import { buildOverlayOpenState, type OverlayOpenSources } from './pickers/overla
 import { buildPickerOverlayView } from './pickers/picker/overlay-view';
 import { pickerStateFixture } from './pickers/picker/state-test-fixture';
 
+let harnessMountCounts: Record<string, number> = {};
 vi.mock('./harness/HarnessTab', () => {
-  const { forwardRef, useImperativeHandle, createElement } = React;
+  const { forwardRef, useEffect, useImperativeHandle, useState, createElement } = React;
   return {
-    HarnessTab: forwardRef((_props, ref) => {
+    HarnessTab: forwardRef(({ harness }: { harness?: { ptyId: string } }, ref) => {
+      const ptyId = harness?.ptyId ?? 'unknown';
+      const [marker] = useState(() => `${ptyId}-scrollback`);
       useImperativeHandle(ref, () => ({ focus: () => {} }), []);
-      return createElement('div', { 'data-testid': 'harness' });
+      useEffect(() => { harnessMountCounts[ptyId] = (harnessMountCounts[ptyId] ?? 0) + 1; }, [ptyId]);
+      return createElement('div', { 'data-testid': 'harness', 'data-pty-id': ptyId, 'data-marker': marker });
     }),
   };
 });
@@ -295,6 +299,43 @@ describe('MountedViewLayers', () => {
     );
     const el = container.querySelector('.tab-body') as HTMLElement;
     expect(el.style.display).toBe('flex');
+  });
+
+  it('keeps each harness terminal mounted exactly once with its marker intact when switching parent to child and back', () => {
+    harnessMountCounts = {};
+    const parent = { ...makeHarnessTab('parent', 'pty-parent'), tabIdentity: 'id-parent' } as TabView;
+    const child = {
+      ...makeHarnessTab('child', 'pty-child'), tabIdentity: 'id-child', parentIdentity: 'id-parent',
+    } as TabView;
+    const harnessHandles = makeHarnessHandles();
+    const tabHandles = makeEditorHandles();
+    const props = (current: TabView) => ({
+      tabs: [parent, child], current, client: { send: vi.fn() } as never, closeTab: vi.fn(),
+      harnessHandles, tabHandles,
+    });
+    const { container, rerender } = render(React.createElement(MountedViewLayers, props(parent)));
+    const harnessElements = () => [...container.querySelectorAll<HTMLElement>('[data-testid="harness"]')];
+    const tabBodies = () => [...container.querySelectorAll<HTMLElement>('.tab-body')];
+    const markers = () => harnessElements().map((element) => element.dataset.marker);
+
+    expect(harnessMountCounts).toEqual({ 'pty-parent': 1, 'pty-child': 1 });
+    expect(harnessElements().map((element) => element.dataset.ptyId)).toEqual(['pty-parent', 'pty-child']);
+    expect(markers()).toEqual(['pty-parent-scrollback', 'pty-child-scrollback']);
+    expect(tabBodies().map((body) => body.style.display)).toEqual(['flex', 'none']);
+    expect(tabBodies()[1]).toHaveAttribute('inert');
+
+    rerender(React.createElement(MountedViewLayers, props(child)));
+    expect(harnessMountCounts).toEqual({ 'pty-parent': 1, 'pty-child': 1 });
+    expect(markers()).toEqual(['pty-parent-scrollback', 'pty-child-scrollback']);
+    expect(tabBodies().map((body) => body.style.display)).toEqual(['none', 'flex']);
+    expect(tabBodies()[0]).toHaveAttribute('inert');
+    expect(tabBodies()[1]).not.toHaveAttribute('inert');
+
+    rerender(React.createElement(MountedViewLayers, props(parent)));
+    expect(harnessMountCounts).toEqual({ 'pty-parent': 1, 'pty-child': 1 });
+    expect(markers()).toEqual(['pty-parent-scrollback', 'pty-child-scrollback']);
+    expect(tabBodies().map((body) => body.style.display)).toEqual(['flex', 'none']);
+    expect(tabBodies()[1]).toHaveAttribute('inert');
   });
 
   it('filters out tabs without harness payload', () => {

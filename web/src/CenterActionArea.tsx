@@ -3,7 +3,7 @@ import { TabStrip } from './TabStrip';
 import { ResizeButton } from './ResizeButton';
 import { beginResizeDrag } from './drag-resize';
 import type { TabEntry } from './tab-entries';
-import { currentEntryForPane, entriesInPane, selectedIndexForPane } from './center-panes';
+import { currentEntryForPane, entriesInPane, rootEntriesInPane, rootEntryOf, selectedIndexForPane } from './center-panes';
 import type { BaseCenterActionAreaProps } from './CenterActionAreaProps';
 import { DEFAULT_SPLIT_PCT } from './layout-defaults';
 import { useAppSettingsContext } from './AppSettings';
@@ -39,26 +39,27 @@ export function CenterActionArea({
       selectedIndexForPane(tabs, activeTab, secondaryTab, pane),
     );
     if (!current) return null;
-    const localActive = visibleEntries.indexOf(current);
+    const rootEntries = rootEntriesInPane(entries, pane);
+    const localActive = rootEntries.indexOf(rootEntryOf(current, entries));
     return (
       <>
         <TabStrip
           className={`center-strip center-strip-${pane}`}
-          tabs={visibleEntries.map((entry) => entry.tab)}
+          tabs={rootEntries.map((entry) => entry.tab)}
           activeTab={localActive}
           onSelect={(index) => client.send({
-            method: 'setActiveTab', params: { index: visibleEntries[index].index },
+            method: 'setActiveTab', params: { index: rootEntries[index].index },
           })}
-          onClose={(index) => closeTab(visibleEntries[index].index)}
-          onRename={(index, title) => client.renameTab(visibleEntries[index].index, title)}
+          onClose={(index) => closeTab(rootEntries[index].index)}
+          onRename={(index, title) => client.renameTab(rootEntries[index].index, title)}
           onReorder={(from, to) => client.send({
             method: 'reorderTabTo',
-            params: { from: visibleEntries[from].index, to: visibleEntries[to].index },
+            params: { from: rootEntries[from].index, to: rootEntries[to].index },
           })}
           crossStripDrop={split ? {
             zone: 'center-action',
             onDrop: (from) => client.send({
-              method: 'moveTabToOtherPane', params: { index: visibleEntries[from].index },
+              method: 'moveTabToOtherPane', params: { index: rootEntries[from].index },
             }),
           } : undefined}
           tabNameMaxLength={tabNameMaxLength}

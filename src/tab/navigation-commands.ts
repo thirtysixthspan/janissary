@@ -2,6 +2,7 @@ import type { Tab } from './types.js';
 import { messageBus } from '../bus.js';
 import { computeReorder, computeReorderTo } from './reorder.js';
 import { isCenterActionTab } from './placement.js';
+import { rootTabOf } from './hierarchy.js';
 import { beginDwell } from './dwell.js';
 
 // Active-tab navigation coordination extracted from TabManager: wraps the pure tab-array
@@ -33,10 +34,22 @@ export function moveTabOp(
   tabs: Tab[], activeTab: number, dir: -1 | 1, setActiveTab: (index: number) => void,
 ): void {
   const total = tabs.length;
+  if (total === 0) return;
+  const candidates = tabs.flatMap((tab, index) => (
+    isCenterActionTab(tab) && rootTabOf(tabs, tab) === tab ? [index] : []
+  ));
+  if (candidates.length === 0) return;
+  const active = tabs[activeTab];
+  const rootIndex = active ? tabs.indexOf(rootTabOf(tabs, active)) : -1;
+  const rootPosition = candidates.indexOf(rootIndex);
+  if (rootPosition !== -1) {
+    setActiveTab(candidates[(rootPosition + dir + candidates.length) % candidates.length]);
+    return;
+  }
+  const candidateSet = new Set(candidates);
   for (let step = 1; step <= total; step++) {
-    const index = (activeTab + dir * step + total) % total;
-    const tab = tabs[index];
-    if (tab && isCenterActionTab(tab)) { setActiveTab(index); return; }
+    const index = (((activeTab + dir * step) % total) + total) % total;
+    if (candidateSet.has(index)) { setActiveTab(index); return; }
   }
 }
 
