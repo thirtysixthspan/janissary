@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep a question available when Git excludes the only research report from publication.
-
-Existing Issue: The task removes a selected entry after saving the report without establishing that a new report is trackable, and its Git status check does not show ignored files. Severity: 6/10
-
-Existing Risk: 6/10 - A project ignore rule can leave the report local while Quick Commit sends the backlog removal alone to master.
-
-Proposal Risk: 2/10 - An ignored report remains local and the question remains available until the user adjusts the project’s ignore rule.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "keep queued questions when their reports are ignored by Git". In `ai/tasks/research-a-product-question.md`, check that a newly saved report is eligible for staging before consuming the question, then verify its expected presence in the publishable changes. On a refusal, show the saved path and the Git exclusion reason. Keep true no-change refreshes on the current path. Document the behavior in `product/specs/task-picker.md` and verify in a scratch project with a repository or local ignore rule that the report may remain local but the queue entry and the remote head remain unchanged.
-
-
 * Give users a recovery path when research commits locally and its push fails.
 
 Existing Issue: The task reports where a failed publication remains, but a rerun skips a no-change refresh or treats the previous research commit as an earlier outgoing commit. Severity: 5/10
