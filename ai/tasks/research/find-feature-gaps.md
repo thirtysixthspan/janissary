@@ -4,11 +4,11 @@ Your job: take each of Janissary's existing feature areas — as described in `p
 
 This task is the depth-focused sibling of [`find-feature-ideas.md`](find-feature-ideas.md): that task looks for entirely new capabilities or subsystems inspired by adjacent tools; this task instead drills into features Janissary **already has** and checks whether their current implementation holds up against the feature's own category leader. Read `find-feature-ideas.md`'s output style for contrast before starting, so the two tasks stay complementary rather than duplicating each other.
 
-**Never run repository build/lint/test tooling.** Do not run `npm run lint`, `npm run typecheck`, `npm run test`, `npm run check`, `$janissary/scripts/run.mjs check-diff`, or any other build/lint/test/analysis tooling. Plain read-only shell commands used only to navigate (`ls`, `wc -l`, `grep`, `git log`) are fine — the restriction is on running the project's build/lint/test/quality machinery, not on looking at files.
+Read `ai/shared/agents.md` in full and follow the “Never run repository build/lint/test tooling” section at this point.
 
 This task edits **one file only**: `product/backlog/features.md`, and only its `## development` section. You will never touch application source code, tests, specs, documentation, or config, and you will never modify the `## ready` or `## deferred` sections.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
@@ -34,7 +34,7 @@ This task only reads files, searches the web, and runs git — it never builds, 
 2. Skip `npm install` entirely.
 3. Confirm a clean starting point with `git status`.
 
-The working tree **must be clean** — no modified *and no untracked* files. This matters more than usual here: the quick-commit step at the end stages everything with `git add -A`, so any stray file would be silently swept into this task's commit. If the tree is not clean, STOP and report what is there — do not start on top of changes you did not make.
+Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
 
 **Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 

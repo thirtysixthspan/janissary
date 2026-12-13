@@ -10,7 +10,7 @@ The distinction that gives this task its reason to exist: [`update-packages-with
 
 This task edits **one file only**: `product/backlog/technical-debt.md`, and only its `## development` section. You will never touch application source code, tests, specs, documentation, or config, and you will never modify the `## ready`, `## deferred`, or `## declined` sections.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
@@ -41,7 +41,7 @@ This task reads files, runs read-only npm queries, does external research, and r
 2. **Do not run `npm install`.** The read-only npm commands in Step 2 work against the manifest and the registry, and a stale `node_modules/` is still good enough for the source-reading in Step 4. If `node_modules/` is missing entirely, note it and rely on the registry and external sources instead of local package source.
 3. Confirm a clean starting point with `git status`.
 
-The working tree **must be clean** — no modified *and no untracked* files. This matters more than usual here: the quick-commit step at the end stages everything with `git add -A`, so any stray file would be silently swept into this task's commit. If the tree is not clean, STOP and report what is there — do not start on top of changes you did not make.
+Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
 
 **Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 

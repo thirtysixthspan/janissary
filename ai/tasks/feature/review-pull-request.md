@@ -8,7 +8,7 @@ Invocation: `execute ./ai/tasks/feature/review-pull-request.md <target> [scope: 
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, backlog entries, or commit messages. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early for the conditions explicitly listed under "Forbidden" below.
 
@@ -44,7 +44,7 @@ Read any file in the repo. Check out the pull request's head branch. Run read-on
 ## Step 0 — Identify the pull request
 
 1. **If a value is passed in the task invocation** (e.g. `execute ai/tasks/feature/review-pull-request.md 232`), that value is the target. A pull request number, `#232`, a full pull request URL, and a head branch name are all accepted directly by `gh pr view`.
-2. **Otherwise, recognize the pull request from context.** Run `gh pr view --json state,number,headRefName,url` with no argument — it resolves the pull request for the branch currently checked out. If that finds nothing, run `gh pr list --state open --json number,title,headRefName,url` and take the pull request only when **exactly one** is open. With zero or more than one, report the candidates and stop.
+2. Read `ai/shared/git.md` in full and follow the “Recognize the pull request from context” section at this point.
 3. Run `gh pr view <target> --json state,number,headRefName,url` and record the number, head branch, and URL for the rest of the task. If the lookup fails or the state is not `OPEN`, stop as required above.
 4. **Read the scope.** The target is always the first value, and a `scope:` argument never names a pull request. If a `scope:` argument follows the target, record the requested scope and its raw value exactly as given. With no `scope:` argument, the requested scope is `aggregate`. Do not resolve any SHA here; that waits for the checkout in Step 1.
 
@@ -221,7 +221,7 @@ This format is an intentional copy of the one in [`find-technical-debt.md`](../r
 - **The summary bullet.** One sentence summarizing the whole proposal, readable at a glance, and naming which of the five dimensions it came from in plain words — "Correct the pull request description's claim that…", "Deliver the plan's…", "Handle the empty…". It carries no label. Write it as a change, not as a complaint. Keep it free of paths: the scope belongs in words, the file references belong in `Proposal`.
 - **Existing Issue.** One sentence naming what is wrong today within the proposal's scope — describe what *is*, not what should be done about it — then an **issue severity** score as a trailing `Severity: <N>/10` after that sentence's full stop.
 - **Existing Risk.** A score, then ` - `, then one sentence on what the issue risks if it is never resolved: the bug it invites, the incident it enables, the change it will make dangerous later.
-- **Proposal Risk.** A score, then ` - `, then one sentence on the risk the code still carries once the work has landed. Both risk paragraphs come before the plan they judge, so write each to stand on its own for a reader who has not reached `Proposal` yet — name the hazard rather than pointing back at a step they have not read.
+- Read `ai/shared/specs.md` in full and follow the “Proposal Risk” section at this point.
 - **Proposal.** The detailed plan, and the only long part. Write it for the audience that will actually use it: an agent that has not read the code, opening this entry cold and expected to execute the work from what it says. Concrete code references — modules, files, directories, functions, and call sites, each named **by path only, never by line number**, since files move and the facts don't — plus what changes in each one, the resulting shape, and which existing tests cover the behavior that must not move. Where a step could regress behavior nothing covers, say so beside it. Multiple sentences are expected; keep it to one paragraph, and size it as a single unit of work an agent could finish and verify in one sitting.
 
 Every `Proposal` must begin with `Execute ./ai/tasks/feature/work-pull-request-issue.md <number> "<concrete issue summary>".` Substitute the actual PR number from Step 0 and a self-contained issue summary, then describe the work to implement and verify. This is the sole execution route for description, plan, functionality, debt, and security findings. A task reference elsewhere in the review is not an alternative route. The invocation is recorded for later use, never executed during this review. Before committing, check every new proposal for this prefix and remove any instruction that redirects execution to another task. Existing entries remain untouched under the append-only and deduplication rules above.
@@ -246,7 +246,7 @@ Score both **risk** values on one scale — likelihood times blast radius, judge
 | **4–7** | Plausible failure in normal use with real user-visible consequences — a broken interaction, a stale view, data that has to be re-entered — but recoverable and contained to one area. |
 | **8–10** | Likely, or catastrophic when it happens: data loss, silent corruption, a security or sandbox weakness, or a failure that takes out a core path for every user. |
 
-**The two risk scores are the case for the work.** `Proposal Risk` should come in materially below `Existing Risk`; if it does not, either sharpen the proposal or drop the candidate. Never close the gap by scoring optimistically: if the work relocates the risk rather than reducing it, say so in the `Proposal Risk` sentence and let the two numbers sit close together.
+Read `ai/shared/specs.md` in full and follow the “The two risk scores are the case for the work” section at this point.
 
 ### Worked example
 
@@ -290,7 +290,7 @@ Then push through the upstream `gh pr checkout` configured, substituting the lit
 $janissary/scripts/run.mjs pr-push-branch origin <branch>
 ```
 
-If the push is rejected because the remote branch advanced, run `git pull --rebase`, resolve any conflicts preserving both sides, and retry the push. Repeat at most **3 times**. Never resolve a rejection with a force-push. If the third attempt fails, leave the local commit intact and report the failure.
+Read `ai/shared/git.md` in full and follow the “Retry a rejected push” section at this point. If the third attempt fails, leave the local commit intact and report the failure.
 
 ---
 

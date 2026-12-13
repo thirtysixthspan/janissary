@@ -6,11 +6,11 @@ This task **captures**. It never edits source, tests, specs, plans, help, or the
 
 **Called by another task.** When another task, such as [`update-pull-request.md`](update-pull-request.md), delegates this one, skip Step 6. Leave the image changes uncommitted in the working tree, and give the caller your report. The caller commits the images with its own changes and writes the description. When you run on your own, Step 6 commits and pushes the images to the pull request's head branch.
 
-**Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory, the project being worked on. It never refers to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
+Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point.
 
-**No AI attribution, anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means no `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" (or similar) lines or badges, and no AI authorship notes in captions, commit messages, or reports. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-**Run autonomously.** This task runs unattended. Do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. A capture that isn't possible or fails is a result to report, never a reason to ask.
+Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. A capture that isn't possible or fails is a result to report, never a reason to ask.
 
 **Stay within the project directory.** Do not read or write any file outside it: no absolute paths escaping the project root, no `..` traversal above it, no touching files elsewhere on the machine.
 

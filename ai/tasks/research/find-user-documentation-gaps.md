@@ -6,7 +6,7 @@ Throughout this task, "user documentation" means exactly two surfaces: `document
 
 This task edits **one file only**: `product/backlog/documentation.md`. You will never touch application source code, specs, docs pages, files under `help/`, tests, or config. That file is shared with other producers of documentation work — human-typed requests and other tasks may also add bullets to it — so only ever add, update, or remove the bullets this task itself owns (tracked by area ID); never touch bullets you did not write.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process. A candidate inventory is not an evaluation: a run is incomplete until every candidate has a Step 4 fact comparison or an internal-only determination, every completed area has a Step 3 progress line, and the final inventory has exactly one outcome per candidate. Do not commit, push, or report completion while any candidate is unevaluated.
 
@@ -22,7 +22,7 @@ This task only reads files and runs git — it never builds, tests, or runs the 
 2. Skip `npm install` entirely. If a later step's script fails for lack of dependencies, run `npm install --ignore-scripts`, then check `git status` — the install itself can rewrite `package-lock.json` (version-sync churn); if it did and you did not change dependencies, revert it with `git checkout -- package-lock.json`.
 3. Confirm a clean starting point with `git status`.
 
-The working tree **must be clean** — no modified *and no untracked* files. This matters more than usual here: the quick-commit step at the end stages everything with `git add -A`, so any stray file would be silently swept into this task's commit. If the tree is not clean, STOP and report what is there — do not start on top of changes you did not make.
+Read `ai/shared/agents.md` in full and follow the “The working tree must be clean” section at this point.
 
 **Command hygiene for the whole run:** run each command plainly and read its output from the result — no piping into `tail`/`head`, no `>` redirects, no `$(...)` capture. These trigger permission prompts or hook rejections in this repo (see AGENTS.md) and cost a wasted call each time.
 

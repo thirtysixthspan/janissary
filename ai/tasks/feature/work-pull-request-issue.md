@@ -8,13 +8,13 @@ Invocation: `execute ./ai/tasks/feature/work-pull-request-issue.md <number|#numb
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-This overrides AGENTS.md's "Capturing command output" guidance (write the output to a file under `./temp/`, then `grep` it repeatedly) for this task: the follow-up `grep`/`tail` filter commands stall an unattended run. Instead, run the command plain and read the full tool output directly — filter it yourself while reading, don't shell out to `grep`.
+Read `ai/shared/agents.md` in full and follow the “Override AGENTS.md capturing command output guidance” section at this point.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early for the conditions explicitly listed under "Forbidden" below.
 
-**Stay within the project directory.** The current working directory is the project directory for this session. Do not read or write any file outside it — no absolute paths escaping the project root, no `..` traversal above it, no touching files elsewhere on the machine (home directory config, other repos, system paths).
+Read `ai/shared/agents.md` in full and follow the “Stay within the project directory” section at this point.
 
 **Explicit target required.** Accept only a positive integer, a `#`-prefixed positive integer, or a GitHub pull request URL. Everything after the pull request reference is an optional work item. It is matched first against the branch backlog's entries by title, paraphrase, or position; text that matches no entry is itself the work item. Never accept a head branch name, infer a target from context, or let the work item stand in for the pull request reference. Missing or malformed targets stop before checkout or installation with `Status: blocked` and `Reason: explicit pull request number, #number, or PR URL required`. Failed lookups and non-open PRs stop with their specific reason and no substituted target.
 
@@ -67,8 +67,8 @@ State your pick, whether it came from the branch backlog or from the invocation,
 
 1. Read the project constraints in [`AGENTS.md`](../../../AGENTS.md) and the conventions in [Testing practices](../../guidelines/testing-practices.md).
 2. Read every file relevant to the fix to understand the code involved.
-3. Write a plan file to `./product/plans/draft/<fix-name>.md`. Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan.
-4. Judge the plan's complexity by opening `ai/tasks/planning/rate-plan-complexity.md` and executing every step in order, except `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`. Your target is the plan you just wrote, and the task records the `**Complexity: N/10** — <rationale>` line directly under its `#` title. Use that rating as the plan's complexity rating and in the final report; do not assign one by judgment.
+3. Write a plan file to `./product/plans/draft/<fix-name>.md`. Read `ai/shared/plans.md` in full and follow the “Follow the plan template” section at this point.
+4. Read `ai/shared/plans.md` in full and follow the “Judge the plan's complexity” section at this point.
 5. After the plan is rated, move from `./product/plans/draft/` to `./product/plans/ready/`. Use plain `mv` (not `git mv`) — the new plan file is not tracked by git yet, and `git mv` fails on an untracked file:
    ```bash
    mv ./product/plans/draft/<fix-name>.md ./product/plans/ready/<fix-name>.md
