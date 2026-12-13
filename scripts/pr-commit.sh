@@ -18,7 +18,7 @@ fi
 SUBJECT="$1"
 BODY="${2:-}"
 
-git add -A || exit $?
+git add -A
 
 if [[ -z "$BODY" ]]; then
   git commit -m "$SUBJECT"
