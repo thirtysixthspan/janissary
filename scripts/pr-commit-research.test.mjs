@@ -200,6 +200,19 @@ describe('pr-commit guarded research publication', () => {
     expect(readFileSync(path.join(repo, 'late.md'), 'utf8')).toBe('late edit\n');
   });
 
+  it('rolls back a guarded commit rejected after a hook stages an extra file', () => {
+    writeFile(repo, '.git/hooks/pre-commit', '#!/bin/sh\nprintf "extra staged by hook\\n" > extra.md\ngit add -- extra.md\n');
+    git(repo, ['config', 'core.hooksPath', '.git/hooks']);
+    chmodSync(path.join(repo, '.git/hooks/pre-commit'), 0o755);
+    const index = readFileSync(path.join(repo, '.git/index'));
+
+    expectRefused(commitResearch(), 'commit or staging index differs from the verified tree');
+    expect(readFileSync(path.join(repo, '.git/index'))).toEqual(index);
+    expect(readFileSync(path.join(repo, report), 'utf8')).toBe(reportText);
+    expect(readFileSync(path.join(repo, backlog), 'utf8')).toBe(backlogText);
+    expect(readFileSync(path.join(repo, 'extra.md'), 'utf8')).toBe('extra staged by hook\n');
+  });
+
   it('rebases over unrelated remote work and verifies the single outgoing commit', () => {
     const committed = commitResearch();
     expect(committed.status, committed.stderr).toBe(0);
@@ -211,6 +224,21 @@ describe('pr-commit guarded research publication', () => {
     expect(git(remote, ['rev-parse', 'master^']).trim()).toBe(upstream);
     expect(git(remote, ['diff', '--name-only', upstream, 'master']).trim().split('\n')).toEqual([backlog, report]);
     expect(git(remote, ['show', 'master:upstream.md'])).toBe('remote work\n');
+  });
+
+  it('aborts a guarded rebase stopped by a failing hook', () => {
+    const committed = commitResearch();
+    expect(committed.status, committed.stderr).toBe(0);
+    const commit = localHead();
+    const upstream = advanceRemote('upstream.md', 'remote work\n');
+    writeFile(repo, '.git/hooks/prepare-commit-msg', '#!/bin/sh\necho "rebase blocked by hook" >&2\nexit 1\n');
+    git(repo, ['config', 'core.hooksPath', '.git/hooks']);
+    chmodSync(path.join(repo, '.git/hooks/prepare-commit-msg'), 0o755);
+
+    expectRefused(publishResearch(), 'rebase blocked by hook', commit, upstream);
+    expect(git(repo, ['status', '--porcelain'])).toBe('');
+    expect(existsSync(path.join(repo, '.git/rebase-merge'))).toBe(false);
+    expect(existsSync(path.join(repo, '.git/rebase-apply'))).toBe(false);
   });
 
   it('refuses to rebase over a remote change to an approved path', () => {

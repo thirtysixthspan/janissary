@@ -14,6 +14,12 @@ function requireCondition(condition, reason) {
   if (!condition) throw new Error(reason);
 }
 
+function appendFailure(error, label, failure) {
+  const note = `${label}: ${failure.stderr?.trim() || failure.message}`;
+  error.message = `${error.message}\n${note}`;
+  if (error.stderr) error.stderr = `${error.stderr.trim()}\n${note}`;
+}
+
 function assertHead(expected) {
   requireCondition(git(['symbolic-ref', '-q', 'HEAD']).trim() === ref, 'Expected the master branch.');
   requireCondition(git(['rev-parse', 'HEAD']).trim() === expected, 'The local master head changed.');
@@ -95,13 +101,26 @@ function commitResearch(base, approvals, subject, body) {
     const message = body ? ['-m', subject, '-m', body] : ['-m', subject];
     process.stdout.write(git(['commit', ...message], env));
     const commit = git(['rev-parse', 'HEAD']).trim();
-    assertHead(commit);
-    singleParent(commit, base);
-    requireCondition(commitTree(commit) === tree && git(['write-tree'], env).trim() === tree,
-      'The commit or staging index differs from the verified tree.');
-    writeFileSync(fd, readFileSync(stagingIndex));
-    renameSync(lock, index);
-    installed = true;
+    try {
+      assertHead(commit);
+      singleParent(commit, base);
+      requireCondition(commitTree(commit) === tree && git(['write-tree'], env).trim() === tree,
+        'The commit or staging index differs from the verified tree.');
+      writeFileSync(fd, readFileSync(stagingIndex));
+      renameSync(lock, index);
+      installed = true;
+    } catch (error) {
+      if (!installed) {
+        try {
+          if (git(['rev-parse', 'HEAD']).trim() === commit) {
+            git(['update-ref', ref, base, commit]);
+          }
+        } catch (rollbackError) {
+          appendFailure(error, 'Rollback failed', rollbackError);
+        }
+      }
+      throw error;
+    }
     console.log(`Verified research commit: ${commit}`);
   } finally {
     closeSync(fd);
@@ -142,7 +161,16 @@ function pushResearch(base, original, approvals) {
       requireCondition(treeEntries(parent, files) === treeEntries(upstream, files),
         'The remote changed an approved research path.');
       verifyOutgoing(parent, commit, patch, approvals);
-      process.stdout.write(git(['rebase', '--no-autostash', '--onto', upstream, parent, 'master']));
+      try {
+        process.stdout.write(git(['rebase', '--no-autostash', '--onto', upstream, parent, 'master']));
+      } catch (error) {
+        try {
+          git(['rebase', '--abort']);
+        } catch (abortError) {
+          appendFailure(error, 'Rebase abort failed', abortError);
+        }
+        throw error;
+      }
       parent = upstream;
       commit = git(['rev-parse', 'HEAD']).trim();
       verifyOutgoing(parent, commit, patch, approvals);
