@@ -10,7 +10,7 @@ This is the companion to [`find-packages-to-update.md`](../research/find-package
 
 **The burden of proof is on the upgrade.** A green build is necessary and nowhere near sufficient. A major version's most dangerous changes are the ones nothing fails on: a changed default, a changed escaping or sanitization rule, a changed sort order, a changed error type that a `catch` no longer matches. The compiler cannot see them, and the tests only see them if a test already pinned that behavior. Steps 6 and 7 exist because of this, and skipping them because everything is green is the single most likely way this task ships a regression.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Only stop early for the conditions explicitly listed below.
 
@@ -266,7 +266,7 @@ A breaking upgrade adopts new third-party code into the product, so a human appr
 
 The PR body is the deliverable a reviewer reads before trusting the upgrade, so it replaces that document's feature-shaped sections with the ones below, in this order. Write it to `./temp/pr-body.md` as that document directs, using natural line breaks.
 
-**Leave change-set statistics out of the description.** This is a guideline, not a hard rule. Don't state how many commits, files, or lines the pull request changes, don't cite commit SHAs, and don't list the changed files or restate anything else a reader can read straight off the change set. GitHub already shows all of it beside the description, and a copy in the prose goes stale with the next push. The upstream package's diff size and the test counts below aren't part of this pull request's change set, so they stay.
+Read `ai/shared/git.md` in full and follow the “Leave change-set statistics out of the description” section at this point. The upstream package's diff size and the test counts below aren't part of this pull request's change set, so they stay.
 
 ### What changed in the package
 

@@ -4,7 +4,7 @@ Your job: make **one** small, safe change that lowers the cognitive complexity o
 
 This task runs end to end on its own: given no target, it finds the worst function itself and fixes it. Given one — by the user, or by a backlog item [`find-complex-code.md`](../research/find-complex-code.md) wrote — it refactors that function instead.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 This task is about complexity, not file size: **all code you touch must stay in the target file.** Never move code into a new module file — that is the job of [`ai/tasks/hygiene/improve-modularity.md`](improve-modularity.md), not this one. Never compact code, strip comments, or delete blank lines to shrink a function — that hurts readability without improving the design (see [`code-guidelines.md`](../../guidelines/code-guidelines.md)).
 
@@ -12,7 +12,7 @@ Refactoring edits real code, so the rule is simple: **the tests must pass before
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
-**Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early if the project isn't green before you start (Step 1), if a supplied work item is blocked by an integrity rule, or if every candidate you could pick for yourself is blocked (see "Blocked work" below).
+Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. Only stop early if the project isn't green before you start (Step 1), if a supplied work item is blocked by an integrity rule, or if every candidate you could pick for yourself is blocked (see "Blocked work" below).
 
 ## The work item: named, handed over, or your own pick
 

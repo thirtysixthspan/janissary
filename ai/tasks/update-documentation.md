@@ -6,7 +6,7 @@ The backlog is a general documentation work queue, not a single-source gap list.
 
 This task edits **documentation files only**. You will never touch application source code, specs, or tests, with one narrow exception: adding a `data-doc-shot` attribute to an existing JSX element in `web/src/` so a screenshot has something to crop to (see Step 4b) — nothing else in source ever changes. The only non-markdown files you may edit are the docs sidebar (and, if a new sprite facing is needed, the `FACINGS` array) in `documentation/.vitepress/config.mts`, the screenshot manifest `scripts/docs-screenshots/manifest.mjs` when a page needs a new or updated screenshot (see Step 4b), and that one-attribute `data-doc-shot` addition in `web/src/`. There is no test suite to run for this task.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 

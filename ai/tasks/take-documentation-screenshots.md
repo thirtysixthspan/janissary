@@ -6,7 +6,7 @@ Your job: regenerate the screenshots the pages under `documentation/user-documen
 
 **This is not the documentation-writing task.** [`update-documentation.md`](update-documentation.md) writes pages and captures the one or two shots a page it wrote needs, adding manifest entries as it goes. This task writes no prose, adds no manifest entry, and regenerates whatever the manifest already declares. If a shot needs different setup, a different crop, or a new entry, that is that task's work, not this one's — report it and leave the manifest alone.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" (or similar) lines or badges, and no AI authorship notes in commit messages or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop for the conditions the steps below name explicitly.
 

@@ -4,13 +4,13 @@ Your job: take a reported bug — the first one listed under `## ready` in `./pr
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
-**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
+Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-This overrides AGENTS.md's "Capturing command output" guidance (write the output to a file under `./temp/`, then `grep` it repeatedly) for this task: the follow-up `grep`/`tail` filter commands stall an unattended run. Instead, run the command plain and read the full tool output directly — filter it yourself while reading, don't shell out to `grep`.
+Read `ai/shared/agents.md` in full and follow the “Override AGENTS.md capturing command output guidance” section at this point.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early for the conditions explicitly listed under "Forbidden" below.
 
-**Stay within the project directory.** The current working directory is the project directory for this session. Do not read or write any file outside it — no absolute paths escaping the project root, no `..` traversal above it, no touching files elsewhere on the machine (home directory config, other repos, system paths).
+Read `ai/shared/agents.md` in full and follow the “Stay within the project directory” section at this point.
 
 ## What you may and may not do
 
@@ -71,7 +71,7 @@ State the correct behavior in one or two sentences before planning the fix. If t
 1. Read the project constraints in [`AGENTS.md`](../../AGENTS.md) and the conventions in [Testing practices](../guidelines/testing-practices.md).
 2. Read every file relevant to the fix to understand the code involved and the root cause of the bug — fix the cause, not just the symptom.
 3. Choose a short, descriptive `kebab-case` name for the fix — call it `<bug-name>` (for example `orientation-reset-on-load`). Use this exact same name for the plan file at every stage below.
-4. Write a plan file to `./product/plans/draft/<bug-name>.md`. Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan. Fill its sections with the bug's specifics: the root cause, the correct behavior from Step 2, the reproduction from Step 1, the approach, implementation steps, the regression test, and out of scope. The template's Verification section names the live end-to-end check Step 5 will run (what the driver does and what it expects to see), or says why no live check is possible for this bug.
+4. Write a plan file to `./product/plans/draft/<bug-name>.md`. Read `ai/shared/plans.md` in full and follow the “Follow the plan template” section at this point. Fill its sections with the bug's specifics: the root cause, the correct behavior from Step 2, the reproduction from Step 1, the approach, implementation steps, the regression test, and out of scope. The template's Verification section names the live end-to-end check Step 5 will run (what the driver does and what it expects to see), or says why no live check is possible for this bug.
 5. Judge the plan's complexity by opening `ai/tasks/planning/rate-plan-complexity.md` and executing every step in order, except `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`. Your target is the plan you just wrote, and the task records the `**Complexity: N/10** — <rationale>` line directly under its `#` title. Use that rating as the plan's complexity rating and in the final report; do not assign one by judgment.
 6. After the plan is rated, move from `./product/plans/draft/` to `./product/plans/ready/`. Use plain `mv` (not `git mv`) — the new plan file is not tracked by git yet, and `git mv` fails on an untracked file:
    ```bash
@@ -156,7 +156,7 @@ Every fix must be reflected in the functional specs under `./product/specs/`. Af
 
 ## Step 7 — Update help and public documentation if affected
 
-The fix only needs a documentation update if it changes behavior that `help/` or `documentation/user-documentation/` already describes — a changed flag, a renamed command, a corrected default, a behavior that no longer matches what's written. Do not add new documentation for behavior that wasn't previously documented; that is out of scope for this task.
+Read `ai/shared/documentation.md` in full and follow the “When a fix needs a documentation update” section at this point.
 
 1. Check `help/commands.md` and the command's `help/<command>.md` page for any command, flag, or behavior description the fix changes. Update them in place if found. For changed key bindings, update `help/keys.md`.
 2. Check `documentation/user-documentation/` for any page describing the changed behavior. Update it in place if found.
