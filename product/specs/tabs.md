@@ -77,7 +77,7 @@ other pane. When it moves into the active pane, the focused tab remains shown an
 keeps its selection, or selects its most recently focused remaining tab if the moved tab was visible
 there. Moving the last tab out of a pane collapses the split. A tab that becomes the visible
 secondary selection has its unread badge cleared. Hidden, docked, notification, and reporting tabs
-cannot be moved into panes; an unsplit strip with fewer than two eligible tabs cannot open a split.
+cannot be moved into panes; an unsplit strip whose eligible tabs belong to only one hierarchy cannot open a split.
 
 Every route that moves a tab to the other pane — the Split button, a drag across the divider, and
 `tab pane` / `tab split` — chooses the tab left visible in the vacated pane by the same rule: that
@@ -86,7 +86,7 @@ eligible tab in the pane, otherwise its first eligible tab. A notification tab i
 the visible selection. The same starting layout therefore leaves the same tab selected whichever
 route performed the move.
 
-When any member of a hierarchy is the target of a group, pane, Split-button, or cross-pane drag placement, the root and its descendants move together as one branch, subject to placement eligibility for that route. The branch member that was displayed is still shown in the destination pane, apart from a named consolidation into a focused pane that already displays another tab, which leaves that focused tab displayed. The vacated pane follows the selection and split-collapse rules above.
+When any member of a hierarchy is the target of a group, pane, Split-button, or cross-pane drag placement, the root and its descendants move together as one branch, subject to placement eligibility for that route. The branch member that was displayed is still shown in the destination pane. A named `tab pane` or `tab split` consolidation into the focused pane that already displays another tab leaves that focused tab displayed instead. A Split-button or cross-pane drag move instead makes a displayed branch member the active tab of the destination pane, even when that member was the secondary pane's tab. The vacated pane follows the selection and split-collapse rules above.
 
 ### Busy indicator
 
@@ -130,7 +130,7 @@ Releasing the mouse elsewhere commits the previewed order even when the pointer 
 
 A drag ends the same way, without reordering, if the strip changes while it is in flight — a tab arriving or being closed by something other than the drag, such as a `shell` or `harness` launch, a schedule firing, or a monitor's reporting tab appearing. The preview unwinds, the tabs sit where they were, and the release sends neither a reorder nor a pane move. The gesture is not resumed against the new strip; the user starts it again.
 
-In the nested harness strip on a harness tab, dragging a child moves that direct child only among its live siblings. The parent stays first and is never a drag source or a drag destination. Once a drag has started, Escape cancels it and sends no change, and a drop against a stale sibling list leaves the order as it was. A press that stays below the drag threshold is not a reorder: it opens the destination child once. The mouse click that ends such a drag is still suppressed so the drag does not also open the child, but a later keyboard or assistive activation of a child open button opens that child on that activation, even when the drag was released outside the strip.
+In the nested harness strip on a harness tab, dragging a child moves that direct child only among its live siblings. Each child entry has a close control that closes that child's branch without opening it; the parent entry has no close control. The parent stays first and is never a drag source or a drag destination. Once a drag has started, Escape cancels it and sends no change, and a drop against a stale sibling list leaves the order as it was. Releasing the mouse outside the strip commits the previewed sibling slot, as releasing elsewhere does in the main strip. A press that stays below the drag threshold is not a reorder: it opens the destination child once. The mouse click that ends such a drag is still suppressed so the drag does not also open the child, but a later keyboard or assistive activation of a child open button opens that child on that activation, even when the drag was released outside the strip.
 
 ### Metadata row
 
