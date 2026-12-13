@@ -91,7 +91,7 @@ export function MountedViewLayers({
     if (document.activeElement !== document.body) return;
     const displayed = tabs.find((tab) => tab.label === pending.displayedLabel);
     if (!displayed || displayed.hidden || displayed.dock) return;
-    if (displayed.pendingQuestion) {
+    if (displayed.pendingQuestion && displayed.label === current?.label) {
       questionPanelRef?.current?.focusCancel();
       return;
     }

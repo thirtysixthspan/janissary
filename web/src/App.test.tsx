@@ -1248,6 +1248,42 @@ describe('App nested harness strip', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
   }, 15_000);
 
+  it('returns focus to the secondary terminal after a focused child close on a split-pane tab with a pending question', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const current = makeHarnessTab({
+      label: 'root-a', tabIdentity: 'id-a',
+      pendingQuestion: {
+        id: 'q-a', tab: 'root-a', kind: 'pick', question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Conclusion' }],
+      },
+    });
+    const secondary = makeHarnessTab({
+      label: 'root-d', tabIdentity: 'id-d', pane: 'right',
+      pendingQuestion: {
+        id: 'q-d', tab: 'root-d', kind: 'pick', question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Conclusion' }],
+      },
+    });
+    const secondaryChild = makeHarnessTab({
+      label: 'child-e', tabIdentity: 'id-e', parentIdentity: 'id-d', pane: 'right',
+    });
+    emit([current, secondary, secondaryChild], 0, 1);
+
+    const secondaryBody = container.querySelector<HTMLElement>('[data-tab-label="root-d"]')!;
+    const close = within(secondaryBody).getByRole('button', { name: 'Close child-e' });
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    sendMock.mockClear();
+    fireEvent.click(close);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'child-e' } });
+
+    terminalFocusMock.mockClear();
+    emit([current, secondary], 0, 1);
+    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Cancel' }));
+  }, 15_000);
+
   it('keeps the main-strip root close and Cmd+W on their existing paths', async () => {
     const { App } = await import('./App');
     render(<App client={client} />);
