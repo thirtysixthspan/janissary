@@ -1,3 +1,14 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+
+* Handle the lost keyboard focus after a focused nested-strip child close when the displayed tab awaits a pick, choose, or batch question.
+
+Existing Issue: The nested close focus-return in MountedViewLayers skips focusCancel for choose, pick, and batch pending questions by copying the tab-switch exclusion, but those forms only autofocus when they mount or change question, so after the focused close button is removed focus falls to the document body instead of landing in the still-open question panel. Severity: 3/10
+
+Existing Risk: 4/10 - A keyboard user who closes a background child from a tab awaiting a pick, choose, or batch answer loses their place and must tab through the app to find the question again, even though the same close from an approve or ask tab returns focus to Cancel.
+
+Proposal Risk: 2/10 - Forwarding the panel's existing cancelRef into the choose, pick, and batch forms and dropping the kind exclusion only in the close-return path leaves tab-switch autofocus untouched, and the existing question-panel and form tests plus the new App-level cases cover the landing spot.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2536 "return focus to a pending pick, choose, or batch question after a focused nested-strip child close". In web/src/MountedViewLayers.tsx, the nestedCloseFocus effect currently returns without focusing when the displayed tab's pendingQuestion kind is choose, pick, or batch; remove that kind exclusion there so every pending kind goes through questionPanelRef focusCancel, and leave the exclusion in web/src/useFocusOnTabSwitch.ts untouched, where it is correct because the form mounts on switch and autofocuses itself. Make that call effective for the excluded kinds: in web/src/shared/questions/QuestionPanel.tsx pass its existing cancelRef into ChoiceQuestionForm, PickQuestionForm, and BatchQuestionForm the way it already passes it to FreeTextQuestionForm, and in each form accept an optional external cancelRef falling back to the form's own ref, wired to its Cancel button, preserving each form's internal Shift+Tab-to-Cancel behavior. Add an App.test.tsx nested-strip case mirroring the existing approve case but with a pick pending question on the displayed tab, asserting document.activeElement is the panel Cancel button after the focused child close is removed and the terminal focus mock was not called, plus QuestionPanel-level cases in web/src/shared/questions/QuestionPanel.test.tsx proving focusCancel lands on a real button for choose, pick, and batch kinds; keep the existing unfocused-close and terminal-return cases passing unchanged.
