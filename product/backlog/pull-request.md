@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Secure research publication against changes that arrive after the working-tree preflight.
-
-Existing Issue: The research task checks the index and working tree before invoking Quick Commit, whose commit helper subsequently stages the entire tree without enforcing the approved paths and contents. Severity: 8/10
-
-Existing Risk: 8/10 - A concurrent edit can be committed and pushed to master even though it was outside the research run and absent from the preflight.
-
-Proposal Risk: 3/10 - A concurrent edit can still block publication, leaving the report local and the unrelated work available to its owner.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "restrict research publication to the approved report and backlog changes". Give the research caller in `ai/tasks/research-a-product-question.md` a guarded mode in `ai/tasks/workspace/quick-commit.md` and `scripts/pr-commit.sh` that takes the expected base and exact report and backlog changes. Stage only those paths and validate the staged contents against what the run wrote, including edits arriving on an allowed path. Stop on a staging error or an index mismatch and preserve unrelated changes. Verify the commit and outgoing range before push and after any rebase. Preserve the existing Quick Commit defaults for other callers. In a disposable repository, introduce an unrelated staged edit, a different-path edit after preflight, and an edit to the report after preflight. Verify that each stops publication safely and that the normal report and removal still ship together.
-
-
 * Apply repository path confinement before the research task reads the queue and existing reports.
 
 Existing Issue: The playbook places its containment check in the save step after it has already read the backlog and searched existing reports to select a question and filename. Severity: 7/10

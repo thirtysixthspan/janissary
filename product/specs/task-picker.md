@@ -65,7 +65,7 @@ Successful research saves one Markdown report per question under `product/resear
 
 After saving the report, a queued run removes the entry it selected. A direct run removes at most one exact match, taking the first match in `ready`, or the first in `development` if `ready` has none. Matching ignores surrounding whitespace and respects case and punctuation. The task reports the outcome for a selected or matched entry. If it cannot safely remove that entry, it keeps the report and explains the backlog issue before stopping publication.
 
-Successful runs with changes publish the report and any backlog removal together in one quick-commit to `master`. If unrelated work would be included, the task leaves the changes in the working tree and explains why it stopped. It reports the actual commit and push outcome.
+Successful runs with changes publish one commit to `master` containing the approved report changes and any selected backlog removal. A refresh that changes neither file skips publication. The task checks the exact intended file contents during staging and verifies the outgoing commit before pushing, including after a rebase. If it detects unrelated changes, a changed approval, a staging failure, or a conflicting update on the remote, it stops publication, preserves local work, and explains why. It reports the actual commit and push outcome.
 
 ### Rating a plan's complexity
 

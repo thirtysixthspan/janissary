@@ -11,10 +11,14 @@ if [[ $# -lt 1 ]]; then
   exit 1
 fi
 
+if [[ "$1" == --research || "$1" == --push-research ]]; then
+  exec "${BASH_SOURCE[0]%/*}/run.mjs" pr-commit-research "$@"
+fi
+
 SUBJECT="$1"
 BODY="${2:-}"
 
-git add -A
+git add -A || exit $?
 
 if [[ -z "$BODY" ]]; then
   git commit -m "$SUBJECT"
