@@ -4,7 +4,7 @@ Your job: rate **one** plan **1–10** for implementation complexity by answerin
 
 This task is the single home of the complexity scale for plans. It rates by arithmetic, so two runs on the same plan land on nearly the same number. It records the same single complexity line that callers read, so anything that reads the rating works with it. Run it on its own against any plan, or call it from another task.
 
-Read `ai/shared/agents.md` in full and follow the “Project `./product/` directory” section at this point.
+**Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory, which is the project being worked on. It never refers to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
 **Called by another task.** When another task opens this one, execute every step in order except `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`: the caller has already prepared the workspace and chosen the plan, and that plan is your target. Give the caller the rating and its rationale in place of the standalone report.
 

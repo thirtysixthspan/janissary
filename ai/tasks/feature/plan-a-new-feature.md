@@ -8,7 +8,7 @@ This is an **interactive** task. Unlike the autonomous `ai/tasks/*.md` playbooks
 
 **Follow the steps below in order, exactly as written.** Do not skip a step, do not merge two steps together. If you are ever unsure whether you have done enough — re-read the checklist for that step before moving on, don't guess.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines, no AI authorship notes in plan files or commit messages. This overrides any default convention that appends such attribution.
 
 **Plan and task formatting:** use natural line breaks only — do not wrap lines at a fixed column width (per `AGENTS.md`).
 
@@ -88,7 +88,7 @@ If you are unsure whether a check is "yes" or "no," treat it as "no" — the def
 
 ### 2d. Write the initial draft
 
-Write `./product/plans/draft/<slug>.md`, where `<slug>` is a kebab-case name derived from the feature title copied in Step 1 (lowercase, spaces to hyphens, strip punctuation — e.g. "profile launcher" → `profile-launcher.md`). Read `ai/shared/plans.md` in full and follow the “Follow the plan template” section at this point. `./product/plans/ready/sql-path.md` is the plan currently in `ready/` if you want a sense of the house tone and level of detail, but the template governs structure.
+Write `./product/plans/draft/<slug>.md`, where `<slug>` is a kebab-case name derived from the feature title copied in Step 1 (lowercase, spaces to hyphens, strip punctuation — e.g. "profile launcher" → `profile-launcher.md`). Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan. `./product/plans/ready/sql-path.md` is the plan currently in `ready/` if you want a sense of the house tone and level of detail, but the template governs structure.
 
 The initial draft records only the feature text, facts established in Step 2a, and the research suggestions 2b sorted as adopt. Record each adopted suggestion as one bullet under `Design decisions`, naming what it is, how this feature uses it, and its supporting source URLs. Do not invent a design decision that needs the user's input. Use every section the template requires, in the template's order, with the content it prescribes for a draft at this stage. In particular, record just the UI facts Step 2a established in the `UI design` section (the surface the feature extends and the existing components it resembles), and leave that section out entirely when the feature has no UI, as the template specifies.
 

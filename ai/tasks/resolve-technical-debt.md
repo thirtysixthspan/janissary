@@ -6,13 +6,13 @@ A few items are not resolved by a plan you write at all — they **name** one of
 
 **Project `./product/` directory.** Every `./product/...` path in this task refers to the product directory in the current working directory — the project being worked on — never to the Janissary codebase's own `product/` directory, even when this task file was launched from an absolute path inside the Janissary installation.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
 
-Read `ai/shared/agents.md` in full and follow the “Override AGENTS.md capturing command output guidance” section at this point.
+This overrides AGENTS.md's "Capturing command output" guidance (write the output to a file under `./temp/`, then `grep` it repeatedly) for this task: the follow-up `grep`/`tail` filter commands stall an unattended run. Instead, run the command plain and read the full tool output directly — filter it yourself while reading, don't shell out to `grep`.
 
-Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. When an item's complexity exceeds the threshold, defer it and move on to the next item (Step 1) rather than stopping outright. Only stop early for the conditions explicitly listed under "Forbidden" below, or when `./product/backlog/technical-debt.md` has no items at all.
+**Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. When an item's complexity exceeds the threshold, defer it and move on to the next item (Step 1) rather than stopping outright. Only stop early for the conditions explicitly listed under "Forbidden" below, or when `./product/backlog/technical-debt.md` has no items at all.
 
-Read `ai/shared/agents.md` in full and follow the “Stay within the project directory” section at this point.
+**Stay within the project directory.** The current working directory is the project directory for this session. Do not read or write any file outside it — no absolute paths escaping the project root, no `..` traversal above it, no touching files elsewhere on the machine (home directory config, other repos, system paths).
 
 ## What you may and may not do
 
@@ -93,7 +93,7 @@ A hygiene-triggered run produces **no plan file** — the playbook is the plan. 
 
 1. Read the project constraints in [`AGENTS.md`](../../AGENTS.md) and the conventions in [Testing practices](../guidelines/testing-practices.md).
 2. Read every file relevant to the item to understand the code involved.
-3. Write a plan file to `./product/plans/draft/<item-name>.md`. Read `ai/shared/plans.md` in full and follow the “Follow the plan template” section at this point.
+3. Write a plan file to `./product/plans/draft/<item-name>.md`. Follow `ai/guidelines/plan-template.md` for the plan's sections and each section's format and content; that template is the single owner of plan shape, so do not work from a section list copied out of an older plan.
 4. Judge the plan's complexity by opening `ai/tasks/planning/rate-plan-complexity.md` and executing every step in order, except `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`. Your target is the plan you just wrote, and the task records the `**Complexity: N/10** — <rationale>` line directly under its `#` title. Use that rating as the plan's complexity rating and in the final report; do not assign one by judgment.
 5. After the plan is rated, move from `./product/plans/draft/` to `./product/plans/ready/`. Use plain `mv` (not `git mv`) — the new plan file is not tracked by git yet, and `git mv` fails on an untracked file:
    ```bash
@@ -140,7 +140,7 @@ Every fix must be reflected in the functional specs under `./product/specs/`. Af
 
 ## Step 6 — Update help and public documentation if affected
 
-Read `ai/shared/documentation.md` in full and follow the “When a fix needs a documentation update” section at this point.
+The fix only needs a documentation update if it changes behavior that `help/` or `documentation/user-documentation/` already describes — a changed flag, a renamed command, a corrected default, a behavior that no longer matches what's written. Do not add new documentation for behavior that wasn't previously documented; that is out of scope for this task.
 
 1. Check `help/commands.md` and the command's `help/<command>.md` page for any command, flag, or behavior description the fix changes. Update them in place if found. For changed key bindings, update `help/keys.md`.
 2. Check `documentation/user-documentation/` for any page describing the changed behavior. Update it in place if found.

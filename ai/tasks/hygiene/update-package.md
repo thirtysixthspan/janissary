@@ -2,7 +2,7 @@
 
 Your job: update **one** npm package to the latest version its existing `package.json` range allows, fix any code that breaks, and prove the project is still green. Do exactly one package, then verify. Follow the steps **in order, exactly as written** — do not skip a step or combine steps.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Only stop early for the conditions explicitly listed below.
 

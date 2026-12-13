@@ -2,7 +2,7 @@
 
 Your job: take the plan-only changes in this repository — a promoted source plan in `./product/plans/complete/` and any improved subplans — and open a pull request against `master` on GitHub carrying a short summary of the plan. No implementation code exists yet, so the pull request opens without a Behavior examples, Screenshots or How to verify section; the full description is authored later by [`update-pull-request.md`](../feature/update-pull-request.md) once the work is done. **Do not merge the PR** — just open it with the short summary.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
 
 **Do not ask the user for input at any point.** Make all decisions autonomously — branch name, commit message, PR title and body. The only valid reason to stop is "No changes to open a PR for" (Step 0) or an unresolvable error.
 

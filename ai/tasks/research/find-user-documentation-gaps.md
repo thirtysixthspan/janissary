@@ -6,7 +6,7 @@ Throughout this task, "user documentation" means exactly two surfaces: `document
 
 This task edits **one file only**: `product/backlog/documentation.md`. You will never touch application source code, specs, docs pages, files under `help/`, tests, or config. That file is shared with other producers of documentation work — human-typed requests and other tasks may also add bullets to it — so only ever add, update, or remove the bullets this task itself owns (tracked by area ID); never touch bullets you did not write.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor. No `Co-Authored-By:` trailers naming Claude or any other AI, no "Generated with Claude Code" lines or badges, no AI authorship notes anywhere in the files you write. The commit's configured git author is the only authorship ever recorded.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process. A candidate inventory is not an evaluation: a run is incomplete until every candidate has a Step 4 fact comparison or an internal-only determination, every completed area has a Step 3 progress line, and the final inventory has exactly one outcome per candidate. Do not commit, push, or report completion while any candidate is unevaluated.
 

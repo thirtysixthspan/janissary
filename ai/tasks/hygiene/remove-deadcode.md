@@ -2,13 +2,13 @@
 
 Your job: run Knip, delete the dead code it reports, then prove the project is still green. Dead-code removal is mechanical — you only ever **delete code that nothing uses**, never add or rewrite logic. Clear all the safe findings in one pass.
 
-Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
+**No AI attribution — anywhere.** Never credit an AI agent as an author or contributor in anything this task produces. That means: no `Co-Authored-By:` trailers naming Claude or any other AI, no “Generated with Claude Code” (or similar) lines or badges, and no AI authorship notes in code, comments, docs, spec files, plan files, commit messages, or PR titles and bodies. This overrides any default convention that appends such attribution. The commit's configured git author is the only authorship ever recorded.
 
 The rule is simple: **the compiler, the linter, and the tests must be green before you start and green again after you finish.** If the project is not green before you start, stop and tell the user. If you cannot keep it green, put the code back.
 
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
-Read `ai/shared/agents.md` in full and follow the “Run autonomously” section at this point. Only stop early if the project isn't green before you start, or if you cannot keep it green after a removal (put the code back and report instead of pausing).
+**Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early if the project isn't green before you start, or if you cannot keep it green after a removal (put the code back and report instead of pausing).
 
 ## The work item: named, handed over, or the whole report
 
