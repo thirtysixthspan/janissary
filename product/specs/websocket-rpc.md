@@ -125,4 +125,12 @@ system-shell report calls `SystemShellManager.handlePtyExit`, also used by the s
 
 Both fields must be strings. A valid report is acknowledged with `"ok"`; the server disables the plugin found through its own tab record and performs normal plugin teardown. Malformed fields receive `Invalid pluginIntent params` or `Invalid pluginFailed params` — the same answer every method now gives for params that fail its field checks — and do not reach or disable a plugin.
 
+`reorderTabTo` also has a sibling form for moving a nested child among its siblings:
+
+```json
+{"t":"rpc","id":44,"method":"reorderTabTo","params":{"parentIdentity":"<parent-identity>","sourceIdentity":"<source-identity>","destinationIdentity":"<destination-identity>"}}
+```
+
+The three fields name the parent, the source child, and the destination sibling by their stable public tab identities. The numeric `from` and `to` form is unchanged; the main strip uses it with root-slot indices mapped to full tab indices. A request that carries both forms, omits an identity, or sends a non-string identity is malformed: it is refused at the boundary with `Invalid reorderTabTo params` and is not dispatched. A well-formed request that is stale, mismatched, cross-parent, or otherwise unresolvable is acknowledged with `"ok"` and changes no order. A valid request that passes the ordinary reorder guards moves the source child into the destination sibling's prior position and retains the current selection by identity. A request that fails those guards leaves the order unchanged.
+
 There is no video-specific frame-capture RPC. Video capture and external-open actions use `pluginIntent`.

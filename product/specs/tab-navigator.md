@@ -1,10 +1,10 @@
 # Tab Navigator
 
-A fuzzy-searchable jump list for switching directly to any visible center action tab by typing part of its label or number.
+A fuzzy-searchable jump list for switching directly to any visible center action tab, including a nested descendant that has no main-strip entry of its own, by typing part of its label or number.
 
 ### Opening the navigator
 
-`Ctrl+G` (or the `nav` command, optionally followed by a query, e.g. `nav depl`) opens a modal window listing visible center action tabs — harness, SSH, shell, and viewer tabs — floating above the command bar. Hidden tabs, docked tabs, and reporting tabs are excluded. If the navigator is already open, `Ctrl+G` or `nav` closes it again instead of reopening it. In any tab with a command bar — a shell tab, a harness tab, or another plugin tab — `Ctrl+G` opens the navigator; it overlays whichever tab was focused when it opened, never a different, unrelated tab.
+`Ctrl+G` (or the `nav` command, optionally followed by a query, e.g. `nav depl`) opens a modal window listing visible center action tabs (harness, SSH, shell, and viewer tabs) and every eligible nested descendant of those tabs, floating above the command bar. A nested descendant counts as eligible even though it has no main-strip entry. Selecting one shows it in its root's pane. Hidden tabs, docked tabs, and reporting tabs are excluded. If the navigator is already open, `Ctrl+G` or `nav` closes it again instead of reopening it. In any tab with a command bar — a shell tab, a harness tab, or another plugin tab — `Ctrl+G` opens the navigator; it overlays whichever tab was focused when it opened, never a different, unrelated tab.
 
 ### Filtering
 
@@ -20,4 +20,4 @@ A tab renamed with `rename` (see the tab strip's alias) shows and matches by its
 
 ### Data source
 
-The navigator reads the same tab list already shown in the tab strip; opening it does not request anything new from the server. Selecting a tab sends the same activation used by clicking a tab in the strip.
+The navigator reads the full eligible tab list the client already holds, including nested descendants that the main strip does not show as entries; opening it does not request anything new from the server. Selecting a tab shows that tab in its pane, or in its root's pane when it is a nested descendant.

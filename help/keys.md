@@ -4,8 +4,8 @@
 
 | Key | Action |
 | --- | ------ |
-| `Shift+←` / `Shift+→` / `Cmd+Shift+[` / `Cmd+Shift+]` | Switch to the previous / next tab; no-op with only one eligible center tab |
-| `Ctrl+←` / `Ctrl+→` | Move the current tab left / right |
+| `Shift+←` / `Shift+→` / `Cmd+Shift+[` / `Cmd+Shift+]` | Switch to the previous / next main-strip root slot and show that root's body |
+| `Ctrl+←` / `Ctrl+→` | Move the current tab left / right. While focus is on a child control in the nested harness strip, they instead move that child one sibling position (see **Nested harness strip controls**) |
 | `Ctrl+R` | Open the command history picker (a shell tab opens its own history instead — see **Shell tab controls**); blocked when `hist` is disabled in the Commands tab |
 | `Ctrl+Shift+V` / `Cmd+Shift+V` | Open the clipboard-history popup (type `clip` for the same thing); choosing an entry pastes it at the cursor in the command bar, an editor buffer, or a terminal prompt. The browser's own **paste as plain text** / **paste and match style** shortcuts are suppressed on these chords; `Ctrl+V` and `Cmd+V` are untouched |
 | `Ctrl+G` | Open the fuzzy tab navigator (also closes it if already open) |
@@ -14,7 +14,7 @@
 | `Cmd+Shift+F` | Open or focus the project-wide search tab when the key reaches Janissary; a focused harness or SSH terminal sends it to its program; blocked when `search` is disabled in the Commands tab |
 | `Cmd+T` | Open a new shell tab (same as typing `shell`); a shell tab opens another shell instead; blocked when `shell` is disabled in the Commands tab |
 | `Cmd+W` / `Ctrl+W` | Close the current tab (no-op while a picker or any modal dialog is open) |
-| `Shift+Tab` | Move keyboard focus to the next application section (left → center → right sidebar/panel → reporting), looping; the visible tab in that section gets focus. No-op while a picker, the clipboard-history popup, or a modal dialog is open. A shell tab keeps the key for its own two surfaces; in an editor tab's text it outdents instead, or inserts a tab character there if the indenting plugin is disabled; in a pending free-text or approval question panel it moves backward between its buttons, and in a choice question panel it steps among the radios, the typed-answer field, Submit, and Cancel; in a batch step it steps among that step's controls and its enabled Back, Next or Submit, and Cancel buttons |
+| `Shift+Tab` | Move keyboard focus to the next application section (left → center → right sidebar/panel → reporting), looping; the visible tab in that section gets focus. No-op while a picker, the clipboard-history popup, or a modal dialog is open. A shell tab keeps the key for its own two surfaces; in an editor tab's text it outdents instead, or inserts a tab character there if the indenting plugin is disabled; in a pending free-text or approval question panel it moves backward between its buttons, and in a choice question panel it steps among the radios, the typed-answer field, Submit, and Cancel; in a batch step it steps among that step's controls and its enabled Back, Next or Submit, and Cancel buttons; in the nested harness strip on a displayed harness tab it moves backward natively inside the strip |
 | `Escape` | Cancel a pending question panel when focus is inside it, for free-text, approval, choice, pick, and batch questions (a batch cancels as a whole, not only its current step); while composing text with an input method it dismisses the composition instead and leaves the question pending |
 
 A command-backed shortcut blocked by a disabled command is attributed to the tab that has focus, or to the active tab when the key wasn't pressed inside one. Janissary reports it once per key press: holding the shortcut keeps it blocked, but auto-repeated keydowns aren't reported again.
@@ -63,6 +63,16 @@ Saved host names complete an empty or bare token made only of letters, digits, d
 | `Ctrl+Shift+C` / `Cmd+C` on macOS | Copy the terminal's selection to the clipboard and clipboard history, from the terminal or the command line. Dragging over output leaves the keyboard in the command line, and the chord copies the selection from there; a selection in the command line itself keeps the chord. Text dragged over in a rendered reply, such as `help`'s, stays highlighted and copies the same way |
 | `Cmd+T` | Open another shell in the same directory, workspace, and offline mode. Blocked when `shell` is disabled in the Commands tab |
 | `Cmd+F` / `search transcript <pattern>` | Open the find overlay over the terminal's transcript, the same one an editor tab opens; the typed form starts with the pattern entered. `↑` / `↓` move between matching lines and scroll the terminal to the highlighted one, `Escape` closes it. The typed form is blocked when `search` is disabled in the Commands tab, while `Cmd+F` still opens the empty find |
+
+**Nested harness strip controls** (active only while a control in the nested strip inside the displayed harness tab has focus):
+
+| Key | Action |
+| --- | ------ |
+| `Tab` | Move to the parent button first, then through each child's open and close controls in order |
+| `Shift+Tab` | Move backward natively inside the strip |
+| `Enter` / `Space` | Activate the focused button: open its harness, or close the child's branch for a close control |
+| `Ctrl+←` / `Ctrl+→` | While focus is on a child control, move that child one sibling position, ahead of the global tab reorder. On the parent control or past either end of the sibling list they are claimed with no move and no window reorder, and focus stays on the moving child |
+| `Escape` | Once a drag in the nested strip has started, cancel it and send no change |
 
 **Image tab controls** (active only while an image tab is focused):
 

@@ -6,10 +6,10 @@
 | Ctrl+C | Quit application |
 | ← / Ctrl+B | Move input cursor left |
 | → / Ctrl+F | Move input cursor right |
-| Shift+← / Cmd+Shift+[ | Switch to previous visible center action tab (no-op if one eligible tab) |
-| Shift+→ / Cmd+Shift+] | Switch to next visible center action tab (no-op if one eligible tab) |
-| Ctrl+← | Move the current tab one position left |
-| Ctrl+→ | Move the current tab one position right |
+| Shift+← / Cmd+Shift+[ | Switch to the previous main-strip root slot and show that root's body (see [[tabs]]) |
+| Shift+→ / Cmd+Shift+] | Switch to the next main-strip root slot and show that root's body (see [[tabs]]) |
+| Ctrl+← | Move the current tab one position left. While focus is on a child control in the nested harness strip, this instead moves that child one sibling position (see the nested-strip paragraph below) |
+| Ctrl+→ | Move the current tab one position right. While focus is on a child control in the nested harness strip, this instead moves that child one sibling position (see the nested-strip paragraph below) |
 | ↑ | Walk backward through command history |
 | ↓ | Walk forward through command history |
 | Cmd+W / Ctrl+W | Close the current tab (also works when focus is inside an embedded web page; no-op while any modal overlay is on screen — the syntax-theme or app-theme picker, Quick Open, the tab navigator, the history, queue, task, or profile picker, or a plugin-contributed overlay such as the clipboard-history popup — while the quit dialog is up, or while any modal dialog is open, such as the save-changes prompt, a launch or schedule dialog, a file-navigator conflict dialog, or a confirmation; the dialog keeps the chord and no tab behind it closes) |
@@ -31,7 +31,7 @@
 | Backspace / Delete | Delete character before cursor |
 | (printable) | Insert character at cursor |
 | Tab | Complete the token at the cursor: a file path, a `connections close` connection string, or a `browser` subcommand / window id |
-| Shift+Tab | Move keyboard focus to the next application section (left sidebar → center → right sidebar → reporting, wrapping back to left, skipping any section that is not currently present). The section's currently-visible tab receives focus. Does nothing while a modal dialog or keyboard-capturing overlay is open, so focus stays with that surface. Left to an editor tab's text buffer, where it outdents (see [[editor-tab]]), to a pending question panel's controls, where it moves backward between the panel's buttons (see [[agent-questions]]), and to a shell tab, where it moves between the terminal and the command bar (see [[shell-tab]]). |
+| Shift+Tab | Move keyboard focus to the next application section (left sidebar → center → right sidebar → reporting, wrapping back to left, skipping any section that is not currently present). The section's currently-visible tab receives focus. Does nothing while a modal dialog or keyboard-capturing overlay is open, so focus stays with that surface. Left to an editor tab's text buffer, where it outdents (see [[editor-tab]]), to a pending question panel's controls, where it moves backward between the panel's buttons (see [[agent-questions]]), and to a shell tab, where it moves between the terminal and the command bar (see [[shell-tab]]); in the nested harness strip on a displayed harness tab it moves backward natively inside the strip. |
 
 `Ctrl+R`, `Ctrl+A`, `Ctrl+E`, `Cmd+Shift+F`, and `Cmd+T` are command-backed: each runs `hist`, `tasks`, `queue`, `search`, or `shell` respectively. When that command is disabled in the Commands tab, the shortcut is blocked instead of opening its picker or running, and the client reports it to the server so the ordinary `command-disabled` notification can be recorded. A blocked shortcut is attributed to the tab that holds focus, or to the active tab when the key was not pressed inside a tab. Holding a blocked shortcut reports it once per key press: auto-repeated keydowns are still blocked but are not reported again.
 
@@ -56,8 +56,17 @@ The panel is non-modal, so Shift+Tab from the command line or any other control 
 to the next section.
 A shell tab is the third exception: anywhere inside it, Shift+Tab moves focus between its terminal and
 its command bar (see [[shell-tab]]) rather than to the next section.
-All three exceptions use the same mechanism: `useSectionNav` stands down when the key lands on or inside an
+These exceptions use the same mechanism: `useSectionNav` stands down when the key lands on or inside an
 element marked `data-claims-shift-tab`.
+
+The nested harness strip inside a displayed harness body is a scoped exception of its own. Native
+traversal reaches the parent button first, then each child's open and close controls in order, and
+the strip claims Shift+Tab through that same mechanism, so Shift+Tab moves backward natively inside
+the strip instead of cycling sections. Enter and Space activate the focused native button.
+Ctrl+Left and Ctrl+Right act ahead of the window reorder shortcut only while focus is on a child
+control in that strip: they move that child one sibling position, are claimed with no move and no
+window reorder on the parent control or past either end of the sibling list, and keep focus on the
+moving child. Once a nested-strip drag has started, Escape cancels it and sends no change (see [[tabs]]).
 
 A focused editor tab's text buffer captures only the keys it binds itself: printable characters, the
 arrows and their Shift/Cmd forms, Home/End, PageUp/PageDown, Enter, Tab, Backspace/Delete, Escape,
