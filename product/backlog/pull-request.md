@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Prevent credentials from entering the saved research report and Git history.
-
-Existing Issue: The playbook excludes credentials from public search terms but requires a verbatim question and verifies the report only for section structure and reference targets before it is saved and pushed. Severity: 7/10
-
-Existing Risk: 7/10 - A credential present in the supplied question, local evidence, or a reference URL can be persisted and pushed with an otherwise valid report.
-
-Proposal Risk: 3/10 - A judgment-based screen can miss unusual credential formats, and a false positive can require the user to resubmit a sanitized question.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "guard research report input and output against credential disclosure". In `ai/tasks/research-a-product-question.md`, screen the question before using it and check the complete draft and reference URLs before writing. Stop without echoing sensitive input if the exact question contains credentials. Omit sensitive excerpts or URL fields from evidence and stop if that prevents a supported report. Preserve the exact-question behavior for safe inputs, the previous report, and any selected entry on refusal. Document the outcome in `product/specs/task-picker.md` and exercise both direct input and repository evidence with dummy credentials using a disposable remote.
-
-
 * Deliver the plan’s one-report-per-question rule when research runs overlap.
 
 Existing Issue: Report lookup and title-based filename allocation occur separately from saving, so two overlapping runs can both find no match and create reports for the same question under different filenames. Severity: 6/10
