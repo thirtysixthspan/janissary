@@ -220,6 +220,14 @@ html, body, #root {
   color: var(--muted); font-size: 14px; line-height: 1;
 }
 .tab .tab-close:hover { color: var(--fg); }
+/* In-body nested harness strip: entries borrow the main strip's `.tab` chrome, with the
+   destination's own open control resetting the native button look inside it. */
+.nested-entry { cursor: default; }
+.nested-entry .nested-open {
+  display: flex; align-items: center; gap: 6px;
+  padding: 0; border: none; background: none; cursor: pointer;
+  color: inherit; font: inherit;
+}
 .tab-split {
   border: none; background: none; color: var(--muted); cursor: pointer; padding: 2px 4px;
 }

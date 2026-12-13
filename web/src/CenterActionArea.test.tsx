@@ -214,4 +214,32 @@ describe('CenterActionArea', () => {
     expect(container.querySelector('.center-strip-left')?.textContent).not.toContain('left-child');
     expect(container.querySelector(':scope .center-strip-right .tab.active')?.textContent).toContain('right-root');
   });
+
+  it('sends no pane activation for a press inside the nested strip, while an ordinary pane press still activates its pane', () => {
+    const tabs = [tab('left-one'), tab('right-one', 'right')];
+    const send = vi.fn();
+    const client = { send, renameTab: vi.fn() } as unknown as JanusClient;
+    render(<CenterActionArea
+      entries={tabs.map((item, index) => ({ tab: item, index }))}
+      tabs={tabs} activeTab={0} secondaryTab={1} client={client}
+      splitPct={DEFAULT_SPLIT_PCT} setSplitPct={vi.fn()}
+      closeTab={vi.fn()}
+      onFocusCommandBar={vi.fn()} onFocusEditor={vi.fn()} windowFocused
+      renderBody={(entry: { tab: TabView }) => (entry.tab.label === 'right-one' ? (
+        <>
+          <div data-nested-strip><button type="button">nested destination</button></div>
+          <button type="button">right-one-visible</button>
+        </>
+      ) : (
+        <button type="button">left-one-focused</button>
+      ))}
+      persistentLayers={null}
+    />);
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'nested destination' }));
+    expect(send).not.toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 1 } });
+
+    fireEvent.pointerDown(screen.getByRole('button', { name: 'right-one-visible' }));
+    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 1 } });
+  });
 });

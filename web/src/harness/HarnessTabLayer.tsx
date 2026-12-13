@@ -9,6 +9,8 @@ import { useStatusWindows } from '../shared/status-windows/useStatusWindows';
 import { MountedTabBody, mountedTabBodyState } from '../shared/tab/MountedTabBody';
 import { statusButton } from '../shared/status-windows/status-button';
 import { openConnectionRow } from './harness-tab-intents';
+import { NestedHarnessStrip } from './NestedHarnessStrip';
+import type { NestedStripEntriesView } from './nested-strip-entries';
 
 type Properties = {
   // Narrowed by the caller's guard, so the harness payload is read without asserting: a harness tab
@@ -20,6 +22,9 @@ type Properties = {
   visible: boolean;
   index: number;
   onSplit?: () => void;
+  nestedEntries?: NestedStripEntriesView;
+  onOpenNested?: (label: string) => void;
+  onCloseNested?: (label: string, hadFocus: boolean) => void;
   taskPickerOpen?: boolean;
   navOpen?: boolean;
   pickerOverlays?: React.ReactNode;
@@ -32,6 +37,7 @@ type Properties = {
 // this tab's own "just became active" signal, gating auto-show even though it never unmounts.
 export function HarnessTabLayer({
   t, current, client, harnessHandles, visible, index, onSplit,
+  nestedEntries, onOpenNested, onCloseNested,
   taskPickerOpen, navOpen, pickerOverlays,
 }: Properties) {
   const state = mountedTabBodyState(t, visible, current);
@@ -51,6 +57,9 @@ export function HarnessTabLayer({
         connectionsButton={scheduleOnly ? undefined : statusButton(t.connections.length > 0, statusWindows.connections)}
         scheduleButton={statusButton(t.schedule.length > 0, statusWindows.schedule)}
         onSplit={isVisible ? onSplit : undefined}
+        nestedStrip={isVisible && nestedEntries && onOpenNested && onCloseNested ? (
+          <NestedHarnessStrip entries={nestedEntries} onOpen={onOpenNested} onClose={onCloseNested} />
+        ) : undefined}
         ref={(h) => { if (h) harnessHandles.current.set(t.harness.ptyId, h); else harnessHandles.current.delete(t.harness.ptyId); }} />
       <StatusPanels
         connections={t.connections}

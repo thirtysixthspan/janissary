@@ -88,6 +88,7 @@ export function CenterActionArea({
       className={`center-action-area${split ? ' center-action-split' : ''}`}
       style={{ '--center-left-pct': `${split ? splitPct : 100}%` } as React.CSSProperties}
       onPointerDownCapture={(event) => {
+        if ((event.target as Element).closest('[data-nested-strip]')) return;
         const element = (event.target as Element).closest<HTMLElement>('[data-pane-index]');
         const index = Number(element?.dataset.paneIndex);
         if (Number.isSafeInteger(index) && index !== activeTab) {

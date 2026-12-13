@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from './shared/ws/ws';
 import type { DirtyTabHandle, HarnessTabHandle } from './shared/tab/handles';
@@ -16,6 +16,9 @@ import { indexedTabs, isHarnessTabView, isEditorTabView, isPluginTabView } from 
 import { useEditorPluginHost } from './useEditorPluginHost';
 import { visibleTabs } from './shared/tab/visible-tabs';
 import type { TabPluginState } from './plugins/api';
+import { useAppSettingsContext } from './AppSettings';
+import { truncateTabLabel } from './tab-label';
+import { nestedStripEntries, type NestedStripEntriesView, type NestedStripEntry } from './harness/nested-strip-entries';
 
 type Properties = {
   tabs: TabView[];
@@ -63,6 +66,46 @@ export function MountedViewLayers({
   // and the disabled-plugin queue that host fills. Disabling is session-scoped rather than per tab,
   // and a plugin can be disabled before any tab has mounted to report it.
   const { host: editorPluginHost, reports: editorPluginReports } = useEditorPluginHost();
+  const { tabNameMaxLength } = useAppSettingsContext();
+  const nestedView = (label: string): NestedStripEntriesView => {
+    const entries = nestedStripEntries(tabs, label);
+    const toView = (entry: NestedStripEntry) => ({
+      ...entry,
+      visibleName: truncateTabLabel(entry.displayName, tabNameMaxLength),
+    });
+    return {
+      parent: entries.parent ? toView(entries.parent) : undefined,
+      children: entries.children.map((child) => toView(child)),
+    };
+  };
+  const openNested = (label: string) => {
+    if (tabs.every((tab) => tab.label !== label)) return;
+    client.send({ method: 'focusTab', params: { label } });
+  };
+  const nestedCloseFocus = useRef<{ displayedLabel: string; closedLabel: string } | null>(null);
+  useEffect(() => {
+    const pending = nestedCloseFocus.current;
+    if (!pending) return;
+    if (tabs.some((tab) => tab.label === pending.closedLabel)) return;
+    nestedCloseFocus.current = null;
+    if (document.activeElement !== document.body) return;
+    const displayed = tabs.find((tab) => tab.label === pending.displayedLabel);
+    if (!displayed || displayed.hidden || displayed.dock) return;
+    const pendingQuestion = displayed.pendingQuestion;
+    if (pendingQuestion) {
+      if (pendingQuestion.kind !== 'choose' && pendingQuestion.kind !== 'pick' && pendingQuestion.kind !== 'batch') {
+        questionPanelRef?.current?.focusCancel();
+      }
+      return;
+    }
+    if (displayed.view === 'harness') harnessHandles.current.get(displayed.harness.ptyId)?.focus();
+  });
+  const closeNested = (displayedLabel: string, label: string, hadFocus: boolean) => {
+    const index = tabs.findIndex((tab) => tab.label === label);
+    if (index === -1) return;
+    if (hadFocus) nestedCloseFocus.current = { displayedLabel, closedLabel: label };
+    closeTab(index);
+  };
   const pluginOverlay = (t: TabView) => {
     if (hostsCommandBar(t)) return (!pickerSourceTab || pickerSourceTab === t.label) && pickerOverlays;
     return navOpen && onPickTab && (
@@ -77,6 +120,9 @@ export function MountedViewLayers({
           t={t} current={current} client={client} harnessHandles={harnessHandles}
           visible={visibleLabels.includes(t.label)} index={index}
           onSplit={onSplit ? () => onSplit(index) : undefined}
+          nestedEntries={nestedView(t.label)}
+          onOpenNested={openNested}
+          onCloseNested={(label, hadFocus) => closeNested(t.label, label, hadFocus)}
           taskPickerOpen={taskPickerOpen} navOpen={navOpen}
           pickerOverlays={t.label === current?.label && (
             <>

@@ -17,6 +17,7 @@ type Properties = {
   connectionsButton?: StatusWindowButtonProps; scheduleButton?: StatusWindowButtonProps;
   active?: boolean;
   onSplit?: () => void;
+  nestedStrip?: React.ReactNode;
 };
 
 // Full-tab harness terminal: no card chrome, no command bar — the body is the PTY. All keys reach
@@ -26,7 +27,7 @@ type Properties = {
 // Enter/Escape must reach the picker instead of the PTY), which all bubble to the window handler.
 export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function HarnessTab({
   harness, client, taskPickerOpen, navOpen, cwd, cwdDisplay, workspaceDir, flags, remote, label, connectionsButton, scheduleButton,
-  active, onSplit,
+  active, onSplit, nestedStrip,
 }, ref) {
   const hostReference = useRef<HTMLDivElement>(null);
   const actions = useMemo(() => ptyActions(client), [client]);
@@ -59,6 +60,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
   const isExited = harness.status === 'exited';
   return (
     <div className="harness-tab" data-doc-shot="harness-view">
+      {nestedStrip}
       <HarnessTabMeta
         cwd={cwd}
         cwdDisplay={cwdDisplay}
