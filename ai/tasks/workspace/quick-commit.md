@@ -23,7 +23,7 @@ Write a single subject line following [Conventional Commits 1.0.0](../../guideli
 
 ---
 
-## Step 2 — Stage everything and commit
+## Step 2 — Stage and commit
 
 `pr-commit` runs `git add -A` and commits with a **single author and no co-author**:
 
@@ -33,17 +33,31 @@ $janissary/scripts/run.mjs pr-commit "<subject>" "<body>"
 
 Pass the body as the second argument (quote both). For a bodyless commit, pass the subject alone.
 
+For a guarded research run, use the full original `master` SHA and the raw blob IDs captured from the intended writes. Pass `-` when the run leaves the backlog alone.
+
+```bash
+$janissary/scripts/run.mjs pr-commit --research "<base-sha>" "<report-path>" "<report-blob>" "<backlog-blob-or-dash>" "<subject>" "<body>"
+```
+
+The guard stages the approved paths in a separate index. It stops on existing staged changes, unexpected working-tree changes, staging errors, and content or mode mismatches. If it stops, report its reason and preserve the work. On success, keep the full SHA printed on the `Verified research commit` line for Step 3.
+
 Verify no attribution slipped in:
 
 ```bash
 git log -1 --format="%B"
 ```
 
-If a `Co-Authored-By:` trailer or any AI authorship note appears, strip it with `git commit --amend -m "<subject>" -m "<body>"` (subject/body only, no trailer) before continuing to Step 3.
+If a `Co-Authored-By:` trailer or any AI authorship note appears, stop in guarded research mode. In ordinary Quick Commit mode, strip it with `git commit --amend -m "<subject>" -m "<body>"` (subject/body only, no trailer) before continuing to Step 3.
 
 ---
 
 ## Step 3 — Push, rebasing if the remote has moved
+
+For guarded research, run the following command with the original approvals and the verified local commit SHA, then go to Step 4. The guard checks that exactly the approved commit will go out, rechecks after any rebase, and pushes the verified SHA only while its parent is the remote `master` tip. On failure, report the error and where the work remains. Use the guarded command for every push attempt.
+
+```bash
+$janissary/scripts/run.mjs pr-commit --push-research "<base-sha>" "<report-path>" "<report-blob>" "<backlog-blob-or-dash>" "<commit-sha>"
+```
 
 Push the current branch to `origin`:
 
