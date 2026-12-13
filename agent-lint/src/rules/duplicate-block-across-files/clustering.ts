@@ -26,7 +26,7 @@ export interface BlockCluster {
   possiblyRelated: PossiblyRelatedBlock[];
 }
 
-export const DEFAULT_MINIMUM_WORDS = 30;
+export const DEFAULT_MINIMUM_WORDS = 50;
 export const DEFAULT_MINIMUM_SHARED_TRIGRAMS = 10;
 export const DEFAULT_MERGE_THRESHOLD = 0.55;
 export const DEFAULT_RELATED_THRESHOLD = 0.35;

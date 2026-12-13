@@ -24,7 +24,7 @@ interface OpenBlock {
   pieces: string[];
 }
 
-const MINIMUM_WORDS = 30;
+const MINIMUM_WORDS = 50;
 
 function collapsedText(pieces: string[]): string {
   return pieces.join(' ').replaceAll(/\s+/g, ' ').trim();

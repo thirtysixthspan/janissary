@@ -13,7 +13,7 @@ const explanation = 'Guidance duplicated across files should be extracted into s
 const extractionInstruction =
   'Extract the common guidance to a shared guidance file, replace each occurrence with a reference a standalone task execution will follow (the existing "execute X in full" pattern), and preserve sentences unique to each variant rather than blind-replacing.';
 const blockText =
-  'Always run the full test suite, the type checker, and the linter before pushing a change that edits shared guidance, so reviewers can focus on the behavior being changed rather than on unrelated failures in distant files or stale generated output left behind today.';
+  'Always run the full test suite, the type checker, and the linter before pushing a change that edits shared guidance, so reviewers can focus on the behavior being changed rather than on unrelated failures in distant files or stale generated output left behind by earlier changes to the same shared guidance today.';
 
 interface Violation {
   ruleId: string;
@@ -139,7 +139,7 @@ describe('duplicate-block-across-files rule', () => {
       `Near-duplicate guidance block in 7 files (7 occurrences). Representative at c1.md:1: "${textOf(canonical)}". ` +
       'Occurrences: c1.md:1 (similarity 1.00), c2.md:1 (similarity 1.00), c3.md:1 (similarity 1.00), ' +
       `m1.md:1 (similarity 0.74), m2.md:1 (similarity 0.74), s1.md:1 (similarity 0.94), o1.md:1 (similarity 0.74). ${extractionInstruction}`;
-    expect(runCheckAll(files)).toEqual([{ file: 'c1.md', line: 1, column: 1, message }]);
+    expect(runCheckAll(files, { minimum_words: 30 })).toEqual([{ file: 'c1.md', line: 1, column: 1, message }]);
   });
 
   it('lists a single-file variant in the band as possibly related without merging it', () => {
@@ -155,7 +155,7 @@ describe('duplicate-block-across-files rule', () => {
       `Near-duplicate guidance block in 2 files (2 occurrences). Representative at a1.md:1: "${textOf(main)}". ` +
       `Occurrences: a1.md:1 (similarity 1.00), a2.md:1 (similarity 1.00). ` +
       `Possibly related: b1.md:3 (similarity 0.35). ${extractionInstruction}`;
-    expect(runCheckAll(files, { minimum_files: 2 })).toEqual([{ file: 'a1.md', line: 1, column: 1, message }]);
+    expect(runCheckAll(files, { minimum_files: 2, minimum_words: 30 })).toEqual([{ file: 'a1.md', line: 1, column: 1, message }]);
   });
 
   it('reports clusters in representative-occurrence order, overriding clustering creation order', () => {
@@ -168,7 +168,7 @@ describe('duplicate-block-across-files rule', () => {
       ['x3.md', xWords],
       ['y2.md', yWords],
     ]);
-    const reports = runCheckAll(files, { minimum_files: 2 });
+    const reports = runCheckAll(files, { minimum_files: 2, minimum_words: 30 });
     expect(reports.map((report) => report.file)).toEqual(['y1.md', 'x1.md']);
     expect(reports[0]?.message).toContain('Representative at y1.md:1:');
     expect(reports[1]?.message).toContain('Representative at x1.md:1:');
@@ -177,7 +177,7 @@ describe('duplicate-block-across-files rule', () => {
   it('reports nothing for a block repeated only within one file', () => {
     const words = seg('w', 32);
     const text = `${textOf(words)}\n\n${textOf(words)}\n`;
-    expect(runCheckAll([lintFile('only.md', text)])).toEqual([]);
+    expect(runCheckAll([lintFile('only.md', text)], { minimum_words: 30 })).toEqual([]);
   });
 
   it('counts distinct files and total occurrences when one file repeats a block also in another file', () => {
@@ -189,27 +189,28 @@ describe('duplicate-block-across-files rule', () => {
       lintFile('first.md', `${textOf(words)}\n\n${textOf(words)}\n`),
       lintFile('second.md', `${textOf(words)}\n`),
     ];
-    expect(runCheckAll(files, { minimum_files: 2 })).toEqual([{ file: 'first.md', line: 1, column: 1, message }]);
+    expect(runCheckAll(files, { minimum_files: 2, minimum_words: 30 })).toEqual([{ file: 'first.md', line: 1, column: 1, message }]);
   });
 
   it('reports nothing for a one-file run', () => {
-    expect(runCheckAll([lintFile('only.md', `${textOf(seg('w', 32))}\n`)])).toEqual([]);
+    expect(runCheckAll([lintFile('only.md', `${textOf(seg('w', 32))}\n`)], { minimum_words: 30 })).toEqual([]);
   });
 
-  it('reports nothing for an identical block under 30 words in two files', () => {
-    const words = seg('w', 29);
+  it('reports nothing for an identical block under the default 50 words in two files', () => {
+    const words = seg('w', 49);
     expect(
       runCheckAll(
         filesWithBlocks([
           ['a.md', words],
           ['b.md', words],
         ]),
+        { minimum_files: 2 },
       ),
     ).toEqual([]);
   });
 
   it('reports nothing by default for a block in two files and reports it in three files', () => {
-    const words = seg('w', 32);
+    const words = seg('w', 52);
     const twoFiles = filesWithBlocks([
       ['a.md', words],
       ['b.md', words],
@@ -227,7 +228,7 @@ describe('duplicate-block-across-files rule', () => {
   });
 
   it('reports nothing for three files when minimum_files is 4', () => {
-    const words = seg('w', 32);
+    const words = seg('w', 52);
     const files = filesWithBlocks([
       ['a.md', words],
       ['b.md', words],
@@ -249,7 +250,7 @@ describe('duplicate-block-across-files rule', () => {
     expect(validateOptionsOfRule({ minimum_files: 2 })).toBeUndefined();
     expect(validateOptionsOfRule({ minimum_files: 3 })).toBeUndefined();
     expect(validateOptionsOfRule({ minimum_words: 3 })).toBeUndefined();
-    expect(validateOptionsOfRule({ minimum_words: 30 })).toBeUndefined();
+    expect(validateOptionsOfRule({ minimum_words: 50 })).toBeUndefined();
     expect(validateOptionsOfRule({ minimum_shared_trigrams: 1 })).toBeUndefined();
     expect(validateOptionsOfRule({ minimum_shared_trigrams: 10 })).toBeUndefined();
     expect(validateOptionsOfRule({ merge_threshold: 1 })).toBeUndefined();
@@ -366,22 +367,22 @@ describe('duplicate-block-across-files rule', () => {
   });
 
   it('honours minimum_words in checkAll at non-default values', () => {
-    const words29 = seg('w', 29);
-    const files29 = filesWithBlocks([
-      ['a.md', words29],
-      ['b.md', words29],
+    const words49 = seg('w', 49);
+    const files49 = filesWithBlocks([
+      ['a.md', words49],
+      ['b.md', words49],
     ]);
-    expect(runCheckAll(files29, { minimum_files: 2, minimum_words: 30 })).toEqual([]);
-    const reports = runCheckAll(files29, { minimum_files: 2, minimum_words: 29 });
+    expect(runCheckAll(files49, { minimum_files: 2, minimum_words: 50 })).toEqual([]);
+    const reports = runCheckAll(files49, { minimum_files: 2, minimum_words: 49 });
     expect(reports).toHaveLength(1);
     expect(reports[0]?.file).toBe('a.md');
     expect(reports[0]?.message).toContain('Near-duplicate guidance block in 2 files (2 occurrences)');
-    const words32 = seg('w', 32);
-    const files32 = filesWithBlocks([
-      ['a.md', words32],
-      ['b.md', words32],
+    const words52 = seg('w', 52);
+    const files52 = filesWithBlocks([
+      ['a.md', words52],
+      ['b.md', words52],
     ]);
-    expect(runCheckAll(files32, { minimum_files: 2, minimum_words: 33 })).toEqual([]);
+    expect(runCheckAll(files52, { minimum_files: 2, minimum_words: 53 })).toEqual([]);
   });
 
   it('honours minimum_shared_trigrams in checkAll for the cyclic pair scoring 1.0', () => {
@@ -393,11 +394,11 @@ describe('duplicate-block-across-files rule', () => {
       ['a2.md', cyclic(0)],
       ['b1.md', cyclic(1)],
     ]);
-    const gated = runCheckAll(files, { minimum_files: 2 });
+    const gated = runCheckAll(files, { minimum_files: 2, minimum_words: 30 });
     expect(gated).toHaveLength(1);
     expect(gated[0]?.message).toContain('Near-duplicate guidance block in 2 files (2 occurrences)');
     expect(gated[0]?.message).not.toContain('Possibly related');
-    const merged = runCheckAll(files, { minimum_files: 2, minimum_shared_trigrams: 9 });
+    const merged = runCheckAll(files, { minimum_files: 2, minimum_words: 30, minimum_shared_trigrams: 9 });
     expect(merged).toHaveLength(1);
     expect(merged[0]?.message).toContain('Near-duplicate guidance block in 3 files (3 occurrences)');
     expect(merged[0]?.message).toContain('b1.md:1 (similarity 1.00)');
@@ -412,10 +413,10 @@ describe('duplicate-block-across-files rule', () => {
       ['a2.md', first],
       ['b1.md', second],
     ]);
-    const merged = runCheckAll(files, { minimum_files: 2 });
+    const merged = runCheckAll(files, { minimum_files: 2, minimum_words: 30 });
     expect(merged).toHaveLength(1);
     expect(merged[0]?.message).toContain('Near-duplicate guidance block in 3 files (3 occurrences)');
-    const demoted = runCheckAll(files, { minimum_files: 2, merge_threshold: 0.56 });
+    const demoted = runCheckAll(files, { minimum_files: 2, minimum_words: 30, merge_threshold: 0.56 });
     expect(demoted).toHaveLength(1);
     expect(demoted[0]?.message).toContain('Near-duplicate guidance block in 2 files (2 occurrences)');
     expect(demoted[0]?.message).toContain('Possibly related: b1.md:1 (similarity 0.55)');
@@ -430,10 +431,10 @@ describe('duplicate-block-across-files rule', () => {
       ['a2.md', main],
       ['b1.md', band],
     ]);
-    const listed = runCheckAll(files, { minimum_files: 2 });
+    const listed = runCheckAll(files, { minimum_files: 2, minimum_words: 30 });
     expect(listed).toHaveLength(1);
     expect(listed[0]?.message).toContain('Possibly related: b1.md:1 (similarity 0.35)');
-    const unlisted = runCheckAll(files, { minimum_files: 2, related_threshold: 0.36 });
+    const unlisted = runCheckAll(files, { minimum_files: 2, minimum_words: 30, related_threshold: 0.36 });
     expect(unlisted).toHaveLength(1);
     expect(unlisted[0]?.message).toContain('Near-duplicate guidance block in 2 files (2 occurrences)');
     expect(unlisted[0]?.message).not.toContain('Possibly related');
