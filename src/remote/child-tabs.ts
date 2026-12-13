@@ -5,6 +5,9 @@ import { distinctColor } from '../tab/colors.js';
 import type { Tab } from '../tab/types.js';
 import { uniqueLabel } from '../tab/utils.js';
 import type { RemoteEntry } from './attach.js';
+import {
+  RemoteChildParentage, frameOfRetained, retainedChildOf, resolveVerifiedCaller, type RetainedChild,
+} from './child-parentage.js';
 import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteProcessState } from './protocol-frames.js';
 
@@ -21,6 +24,7 @@ export class RemoteChildTabs {
   // Runs whose projected tab this side already closed: an inventory read before their child's
   // process exited must not open them again.
   private readonly closedRuns = new WeakMap<RemoteEntry, Set<string>>();
+  private readonly parentage = new RemoteChildParentage();
 
   constructor(private readonly managers: Managers) {}
 
@@ -34,6 +38,9 @@ export class RemoteChildTabs {
     const children = this.children(entry);
     const live = new Map<string, RemoteProcessState>();
     for (const process of processes) if (process.runId !== undefined) live.set(process.runId, process);
+    for (const record of this.parentage.records(entry)) {
+      if (!live.has(record.runId)) this.parentage.clear(entry, record.runId);
+    }
     const closed = this.closedRuns.get(entry);
     for (const [runId, process] of live) {
       if (process.harness === undefined || closed?.has(runId) === true) continue;
@@ -45,6 +52,7 @@ export class RemoteChildTabs {
       }, process.cwd);
     }
     for (const [runId, child] of children) if (!live.has(runId)) this.close(entry, runId, child);
+    this.sweepParentage(entry);
   }
 
   // A projected tab's own label was released by the ordinary close walk: drop the map entry so a
@@ -55,6 +63,7 @@ export class RemoteChildTabs {
     for (const [runId, child] of children) {
       if (child.label !== label) continue;
       children.delete(runId);
+      this.parentage.clear(entry, runId);
       entry.channel.detach(child.processId);
       return;
     }
@@ -77,20 +86,54 @@ export class RemoteChildTabs {
         existing.directory = directory;
         this.managers.tab.setCwd(existing.label, directory);
       }
+      this.parentage.update(entry, retainedChildOf(frame, directory, existing.label));
       this.refresh(existing.label, frame);
+      this.sweepParentage(entry);
       return;
     }
     if (this.managers.pty.isRunning(frame.id)) return;
-    const caller = this.callerTab(entry, frame.caller);
-    if (caller === undefined) return;
-    const label = uniqueLabel(this.managers.tab.tabs, frame.title);
-    children.set(frame.runId, { processId: frame.id, label, ...(directory !== undefined && { directory }) });
-    if (!this.managers.remote.attach(label, caller.label)) { children.delete(frame.runId); return; }
-    this.managers.harness.attachRemote(this.options(entry, frame, label, caller, directory));
+    this.parentage.remember(entry, retainedChildOf(frame, directory));
+    this.sweepParentage(entry);
+  }
+
+  private project(
+    entry: RemoteEntry, record: RetainedChild, placement: Tab, parentIncarnation: string | undefined,
+  ): string | undefined {
+    const children = this.children(entry);
+    const existing = children.get(record.runId);
+    if (existing !== undefined) return existing.label;
+    const frame = frameOfRetained(record);
+    const label = uniqueLabel(this.managers.tab.tabs, record.title);
+    children.set(record.runId, {
+      processId: record.processId, label,
+      ...(record.directory !== undefined && { directory: record.directory }),
+    });
+    if (!this.managers.remote.attach(label, placement.label)) { children.delete(record.runId); return undefined; }
+    this.managers.harness.attachRemote(this.options(entry, frame, label, placement, record.directory, parentIncarnation));
     // A replayed close claimed while the PTY registered above can close the tab before the session
     // is recorded: reap the session it left behind rather than clearing busy on a tab that is gone.
-    if (!children.has(frame.runId)) { this.managers.pty.closeTab(label); return; }
+    if (!children.has(record.runId)) { this.managers.pty.closeTab(label); return undefined; }
     this.managers.tab.clearBusy(label);
+    return label;
+  }
+
+  private sweepParentage(entry: RemoteEntry): void {
+    this.parentage.sweep(entry, {
+      resolveVerified: (record) => resolveVerifiedCaller(this.managers, entry, record),
+      fallbackTab: () => this.launchFallbackTab(entry),
+      project: (record, placement, parentIncarnation) => this.project(entry, record, placement, parentIncarnation),
+      assignParent: (record, incarnation) => this.assignParent(record, incarnation),
+      isClosedRun: (runId) => this.closedRuns.get(entry)?.has(runId) === true,
+      isRunning: (processId) => this.managers.pty.isRunning(processId),
+    });
+  }
+
+  private assignParent(record: RetainedChild, incarnation: string): void {
+    if (record.label === undefined) return;
+    const tab = this.managers.tab.byLabel(record.label);
+    if (tab === undefined) return;
+    tab.parentIncarnation = incarnation;
+    this.refresh(record.label, frameOfRetained(record));
   }
 
   private refresh(label: string, frame: ChildCreatedFrame): void {
@@ -114,29 +157,37 @@ export class RemoteChildTabs {
 
   private closed(entry: RemoteEntry, frame: ChildClosedFrame): void {
     const child = this.children(entry).get(frame.runId);
-    if (child !== undefined) this.close(entry, frame.runId, child);
+    if (child !== undefined) {
+      this.close(entry, frame.runId, child);
+      return;
+    }
+    if (this.parentage.get(entry, frame.runId) === undefined) return;
+    this.parentage.clear(entry, frame.runId);
+    this.recordClosed(entry, frame.runId);
   }
 
   private close(entry: RemoteEntry, runId: string, child: ProjectedChild): void {
+    this.parentage.clear(entry, runId);
     this.children(entry).delete(runId);
-    const closed = this.closedRuns.get(entry) ?? new Set<string>();
-    closed.add(runId);
-    this.closedRuns.set(entry, closed);
+    this.recordClosed(entry, runId);
     entry.channel.detach(child.processId);
     const index = this.managers.tab.findIndex(child.label);
     if (index !== -1) void this.managers.tab.closeTab(index);
   }
 
-  // The far host names the caller by its process id there, which is the PTY id this side registered
-  // it under. Only a tab holding this same entry can be the caller; anything else is the launch tab.
-  private callerTab(entry: RemoteEntry, caller: string): Tab | undefined {
-    const owner = this.managers.pty.ownerOf(caller);
-    if (owner !== undefined && this.managers.remote.entryOf(owner) === entry) return this.managers.tab.byLabel(owner);
+  private recordClosed(entry: RemoteEntry, runId: string): void {
+    const closed = this.closedRuns.get(entry) ?? new Set<string>();
+    closed.add(runId);
+    this.closedRuns.set(entry, closed);
+  }
+
+  private launchFallbackTab(entry: RemoteEntry): Tab | undefined {
     return entry.launchLabel === undefined ? undefined : this.managers.tab.byLabel(entry.launchLabel);
   }
 
   private options(
-    entry: RemoteEntry, frame: ChildCreatedFrame, label: string, caller: Tab, directory?: string,
+    entry: RemoteEntry, frame: ChildCreatedFrame, label: string, caller: Tab,
+    directory?: string, parentIncarnation?: string,
   ): SpawnTabOptions {
     return {
       name: frame.harness, label,
@@ -146,6 +197,7 @@ export class RemoteChildTabs {
       dotColor: distinctColor(this.managers.tab.tabs.map((tab) => tab.dotColor)),
       autoApprove: false, autoResume: false, browser: false,
       remote: entry.address,
+      ...(parentIncarnation !== undefined && { parentIncarnation }),
       projection: { channel: entry.channel, processId: frame.id },
       background: { report: () => {} },
     };
