@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan’s targeted backlog removal without losing intervening edits.
-
-Existing Issue: The backlog section tells the agent to reread and identify the selected entry before editing, but gives no conflict protection for changes made between that read and the write. Severity: 6/10
-
-Existing Risk: 6/10 - A successful report can be followed by a stale backlog write that silently loses another user’s update or consumes a different entry.
-
-Proposal Risk: 2/10 - A late edit can cause a conservative stop after the report is saved, leaving the selected question pending and the conflict visible.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2534 "make selected research backlog removal conflict-aware through the write". In the consumption step of `ai/tasks/research-a-product-question.md`, require the update to be conditional on the validated backlog snapshot at the write boundary and coordinate writes by overlapping task runs. Preserve unrelated text and report a conflict when the task cannot establish that the original bullet and file snapshot still match. Keep the saved report and stop publication on refusal. Document the result in `product/specs/task-picker.md` and verify a late edit to both the selected bullet and an adjacent entry in separate scratch runs, plus the normal first-ready and exact-development removals.
-
-
 * Keep a question available when Git excludes the only research report from publication.
 
 Existing Issue: The task removes a selected entry after saving the report without establishing that a new report is trackable, and its Git status check does not show ignored files. Severity: 6/10
