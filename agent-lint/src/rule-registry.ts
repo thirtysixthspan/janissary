@@ -6,6 +6,7 @@ import { fillerPhrase } from './rules/filler-phrase/rule.js';
 import { genericInstruction } from './rules/generic-instruction/rule.js';
 import { hardcodedSecret } from './rules/hardcoded-secret/rule.js';
 import { invisibleUnicode } from './rules/invisible-unicode.js';
+import { missingTaskReference } from './rules/missing-task-reference/rule.js';
 import { placeholderMarker } from './rules/placeholder-marker/rule.js';
 import { unclosedCodeFence } from './rules/unclosed-code-fence/rule.js';
 import type { Rule, Severity } from './rule.js';
@@ -21,6 +22,7 @@ export const ruleRegistry: Record<string, Rule> = {
   'duplicate-block-across-files': duplicateBlockAcrossFiles,
   'filler-phrase': fillerPhrase,
   'generic-instruction': genericInstruction,
+  'missing-task-reference': missingTaskReference,
 };
 
 /**
@@ -38,4 +40,5 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'duplicate-block-across-files': 'warn',
   'filler-phrase': 'warn',
   'generic-instruction': 'warn',
+  'missing-task-reference': 'error',
 };

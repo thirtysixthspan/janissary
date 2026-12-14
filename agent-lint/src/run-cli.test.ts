@@ -267,6 +267,7 @@ describe('runCli', () => {
       'duplicate-block-across-files': 'warn',
       'filler-phrase': 'warn',
       'generic-instruction': 'warn',
+      'missing-task-reference': 'error',
     });
   });
 
