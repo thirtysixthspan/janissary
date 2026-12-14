@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, files referenced in backticks or by an execute or read instruction that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, instructions naming files that do not exist, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no error-severity violation lines and exit code 0 on the current tree: the six error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to objects with severity `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to objects with severity `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
+Expect no error-severity violation lines and exit code 0 on the current tree: the seven error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `missing-task-reference`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to objects with severity `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to objects with severity `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
 
 ## Use it stand-alone
 
@@ -51,7 +51,7 @@ Three kinds of argument are accepted: `--config <path>`, `--file <pattern>`, and
 
 - **No `--file`.** The linter reads `agent-lint.config.json` in the current working directory, or the file `--config` names, resolved against the current working directory. It lints the config's `files` patterns minus its `ignores`, at the config's rule severities.
 - **`--file` with `--config`.** The config supplies the rules, and the `--file` patterns replace the config's `files` list for this run. Patterns resolve against the config file's directory, and config `ignores` do not remove files named with `--file`. The config file itself is still read and validated as usual.
-- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
+- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `missing-task-reference`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
 
 **`--rule` selection.** Naming one or more `--rule` values limits the run to those rules among the ones the run already enables — by its config when one is in play (named or found in the current directory), otherwise by the built-in defaults — in the order that config or default list enables them, with a repeated name counting once. An id this release does not know is a config error naming it. A named rule a config omits or sets to `off` does not run; naming it changes nothing there. `--rule` alone names no files: the file source still comes from `--file` patterns, or from a config — the default `agent-lint.config.json` in the current working directory when neither `--file` nor `--config` appears.
 
@@ -69,6 +69,7 @@ A config file is JSON with these keys:
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
     "broken-relative-link": { "severity": "error" },
+    "missing-task-reference": { "severity": "error" },
     "unclosed-code-fence": { "severity": "error" },
     "empty-link-destination": { "severity": "error" },
     "placeholder-marker": { "severity": "error" },
@@ -104,7 +105,7 @@ Each per-file violation is written as it is found, before the next file is read,
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, or to the current working directory in a no-config `--file` run, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, or the first character of a generic instruction.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first character of a referenced-path token, which is its run's first character, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, or the first character of a generic instruction.
 - `severity` is the severity the rule runs at in this run, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -132,7 +133,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has ten rules.
+This release has eleven rules.
 
 ### `broken-relative-link`
 
@@ -155,7 +156,27 @@ It does not report:
 - A destination containing a `<...>`, `{{...}}`, or `${...}` placeholder.
 - Links inside fenced code blocks and inline code spans. A link whose text is a code span is still checked.
 - Links inside indented code blocks and HTML blocks are still checked, because only fenced code blocks and inline code spans are ignored.
-- Paths in prose or backticks are not checked.
+- Paths in prose or backticks are checked by `missing-task-reference`.
+
+### `missing-task-reference`
+
+Explanation: A file referenced in backticks or by an execute or read instruction must exist.
+
+It reports:
+
+- A Markdown path in prose, in an inline code span, or as an argument to an execute or read instruction, extracted from the fence-masked text: fenced code is not scanned, but inline code spans are. A run's token is its prefix through the first `.md` that is not followed by a letter, digit, `_`, `-`, or `/`, so a trailing `:<line>`, `#fragment`, or sentence punctuation is excluded, and the token must contain at least one `/`.
+- Each missing occurrence once, in text order, at the first character of the referenced-path token, which is its run's first character. The message is `Referenced file not found: <path as written>`.
+- A token starting with `/` resolves from the config file's directory only. A `$janissary/` token resolves under the config file's directory and, when the `janissary` environment variable is set to a non-empty value, also under that variable's root as a second base. Any other token resolves first against the config file's directory and then against the containing file's directory.
+- A token that exists only in different letter case, since letter case is checked exactly. The first base in that order, under the config file's directory, that mismatches supplies the hinted message `Referenced file not found: <path as written> (case differs from <on-disk path>)`, with a `$janissary/` prefix restored to the hinted path; the environment-root base supplies no hint, and a token resolving outside the config file's directory gets the plain message.
+
+It does not report:
+
+- Paths inside fenced code blocks; inline code spans are scanned, unlike link checking.
+- A token containing a `<`, `>`, `*`, `?`, `{`, or `}` placeholder or glob character.
+- A run with a URI scheme of two to 32 characters starting with a letter and then letters, digits, `+`, `-`, or `.`, or starting with `//`.
+- A bare filename with no `/`.
+- A link or reference-definition destination, which `broken-relative-link` checks instead. A backticked path in a link's text is not a destination and is checked here.
+- A would-be report when any of the token's candidate paths relative to the config file's directory is ignored by git. Nothing is skipped on that ground when the config file's directory is not in a git worktree or git cannot run.
 
 ### `unclosed-code-fence`
 
@@ -332,3 +353,23 @@ The sources for `broken-relative-link` are the catalogue entry's sources, groupe
 - isolint: https://www.npmjs.com/package/@razroo/isolint
 - prompt-lint (YusufBeratZengin): https://raw.githubusercontent.com/YusufBeratZengin/prompt-lint/main/docs/rules.md
 - remark-lint: https://github.com/remarkjs/remark-lint/blob/main/readme.md
+
+The sources for `missing-task-reference` are the catalogue entries' sources, grouped by tool, with each tool listed once:
+
+- agenteval: https://github.com/lukasmetzler/agenteval/blob/main/docs/lint.md ; https://raw.githubusercontent.com/lukasmetzler/agenteval/main/docs/lint.md
+- agnix: https://agent-sh.github.io/agnix/docs/rules/generated/cc-mem-001 ; https://agent-sh.github.io/agnix/docs/rules/generated/cc-mem-019 ; https://agent-sh.github.io/agnix/docs/rules/generated/ref-001 ; https://agent-sh.github.io/agnix/docs/rules ; https://github.com/agent-sh/agnix/blob/main/knowledge-base/VALIDATION-RULES.md ; https://code.claude.com/docs/en/memory ; https://geminicli.com/docs/reference/memport ; https://ampcode.com/docs/customize/agents-md ; https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-custom-instructions ; https://agent-sh.github.io/agnix/docs/rules/generated/cdx-ag-005 ; https://learn.chatgpt.com/guides/best-practices
+- AsItIs: https://asitis.app/rules/broken-import ; https://code.claude.com/docs/en/memory ; https://asitis.app/rules/stale-path
+- ItsHege/agents-md-doctor: https://raw.githubusercontent.com/ItsHege/agents-md-doctor/main/docs/rules.md
+- agent-rules-linter (iwadjp): https://github.com/iwadjp/agent-rules-linter/blob/main/README.md
+- agentfile-lint: https://github.com/Will413028/agentfile-lint/blob/dev/docs/rules.md ; https://raw.githubusercontent.com/Will413028/agentfile-lint/dev/docs/rules.md ; https://github.com/Will413028/agentfile-lint/blob/dev/README.md
+- agentlint (kcotias): https://github.com/kcotias/agentlint/blob/main/src/rules/categories/imports.ts
+- agentlint (Mr-afroverse): https://github.com/Mr-afroverse/agentlint/blob/main/README.md
+- agentlint (zynx-real): https://github.com/zynx-real/agentlint/blob/main/docs/rules.md#agl202--missing-path
+- agents-md-lint (Taiizor): https://www.npmjs.com/package/agents-md-lint
+- agents-md-lint (wzohny): https://raw.githubusercontent.com/wzohny/agents-md-lint/main/SPEC.md
+- claude-md-lint / agent-lint (ktlyman): https://github.com/ktlyman/linter/blob/main/README.md
+- ctxlint (celaldrg): https://github.com/celaldrg/ctxlint/blob/main/README.md
+- ctxlint (YawLabs): https://github.com/YawLabs/ctxlint/blob/main/CONTEXT_LINT_SPEC.md#31-paths--file-reference-validation ; https://github.com/YawLabs/ctxlint/blob/main/context-lint-rules.json
+- isolint: https://www.npmjs.com/package/@razroo/isolint
+- lintel (connor-worthen4): https://raw.githubusercontent.com/connor-worthen4/lintel/main/README.md
+- LintLang: https://lintlang.ai/rules/h4.5
