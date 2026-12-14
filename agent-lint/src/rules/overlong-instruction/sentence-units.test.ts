@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { sentenceUnits } from './sentence-units.js';
+import { prepareSentenceLines, sentenceUnits, sentenceUnitsFromLines } from './sentence-units.js';
 
 function wordsOf(text: string, firstLine = 1): string[][] {
   return sentenceUnits(text, firstLine).map((unit) => unit.words);
@@ -195,6 +195,29 @@ describe('sentenceUnits', () => {
     it('does not count a masked span inside a sentence', () => {
       const units = sentenceUnits('Count `these words` one. Next.', 1);
       expect(units[0]?.words).toEqual(['count', 'one']);
+    });
+  });
+
+  describe('prepared lines', () => {
+    it('reads two blocks from one prepared line set at their true positions', () => {
+      const text = [
+        'First block here. `code. hidden` Then a second sentence.',
+        '',
+        'Second block starts. 3.11.2 stays masked here. Third sentence follows.',
+      ].join('\n');
+      const prepared = prepareSentenceLines(text);
+      const firstBlock = sentenceUnitsFromLines(prepared, 1);
+      expect(firstBlock.map((unit) => unit.words)).toEqual([
+        ['first', 'block', 'here'],
+        ['then', 'a', 'second', 'sentence'],
+      ]);
+      expect(firstBlock[1]).toMatchObject({ line: 1, column: 34 });
+      const secondBlock = sentenceUnitsFromLines(prepared, 3);
+      expect(secondBlock.map((unit) => unit.words)).toEqual([
+        ['second', 'block', 'starts', 'stays', 'masked', 'here'],
+        ['third', 'sentence', 'follows'],
+      ]);
+      expect(secondBlock[1]).toMatchObject({ line: 3, column: 48 });
     });
   });
 

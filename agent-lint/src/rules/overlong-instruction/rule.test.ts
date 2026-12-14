@@ -281,6 +281,18 @@ describe('overlong-instruction rule', () => {
     ]);
   });
 
+  it('reports overlong sentences from many blocks in text order at their true columns', () => {
+    const blocks = Array.from({ length: 12 }, (_, index) =>
+      index === 10 ? `\`code. hidden\` ${sentenceText('w', [6])}` : sentenceText('w', [6]),
+    );
+    const expected = blocks.map((_, index) => ({
+      line: 1 + index * 2,
+      column: index === 10 ? 16 : 1,
+      message: 'Overlong sentence: 6 words (maximum 5)',
+    }));
+    expect(runCheck(`${blocks.join('\n\n')}\n`, { sentence_max_words: 5 })).toEqual(expected);
+  });
+
   it('does not split at protected spans, glued tokens, or abbreviations and counts masked words', () => {
     const cases: Array<[string, number]> = [
       ['aa bb `cc. dd ee ff gg hh ii jj` kk ll mm nn.', 6],

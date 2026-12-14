@@ -156,17 +156,32 @@ function joinRange(
   return { text, pieces };
 }
 
-export function sentenceUnits(text: string, firstLine: number): SentenceUnit[] {
-  const rawLines = text.split('\n');
-  const codeMaskedLines = maskCode(text).split('\n');
-  const maskedLines = maskProtectedSpans(text).split('\n');
-  if (firstLine < 1 || firstLine > rawLines.length) {
+export interface PreparedSentenceLines {
+  rawLines: string[];
+  codeMaskedLines: string[];
+  maskedLines: string[];
+}
+
+export function prepareSentenceLines(text: string): PreparedSentenceLines {
+  return {
+    rawLines: text.split('\n'),
+    codeMaskedLines: maskCode(text).split('\n'),
+    maskedLines: maskProtectedSpans(text).split('\n'),
+  };
+}
+
+export function sentenceUnitsFromLines(prepared: PreparedSentenceLines, firstLine: number): SentenceUnit[] {
+  if (firstLine < 1 || firstLine > prepared.rawLines.length) {
     return [];
   }
-  const lastLine = blockLastLine(rawLines, codeMaskedLines, firstLine);
+  const lastLine = blockLastLine(prepared.rawLines, prepared.codeMaskedLines, firstLine);
   if (lastLine < firstLine) {
     return [];
   }
-  const joined = joinRange(rawLines, maskedLines, firstLine, lastLine);
+  const joined = joinRange(prepared.rawLines, prepared.maskedLines, firstLine, lastLine);
   return toUnits(joined.text, joined.pieces);
+}
+
+export function sentenceUnits(text: string, firstLine: number): SentenceUnit[] {
+  return sentenceUnitsFromLines(prepareSentenceLines(text), firstLine);
 }
