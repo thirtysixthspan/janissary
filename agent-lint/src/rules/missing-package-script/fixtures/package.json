@@ -1,0 +1,7 @@
+{
+  "scripts": {
+    "build": "build",
+    "check:diff": "check-diff",
+    "test": "test"
+  }
+}

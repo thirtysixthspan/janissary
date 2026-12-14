@@ -1,6 +1,6 @@
 # agent-lint
 
-agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, files referenced in backticks or by an execute or read instruction that do not exist, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, instructions naming files that do not exist, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
+agent-lint is a small linter for Markdown files that reports relative links pointing at files or directories that do not exist, files referenced in backticks or by an execute or read instruction that do not exist, npm scripts named in instruction files that package.json does not define, fenced code blocks that are never closed, links with empty or placeholder destinations, unresolved placeholder markers, invisible or bidirectional Unicode characters, hardcoded secrets, instructions repeated in the same file, guidance blocks duplicated across files, filler phrases in instruction files, and instructions that restate generic advice an agent already follows, so broken references, instructions naming files that do not exist, instructions naming npm scripts that package.json does not define, swallowing fences, unfinished links, leftover markers, characters no reader can see, secrets committed in agent instruction files, tokens spent re-reading an instruction the same file already gave, tokens spent maintaining separate copies of the same guidance in different files, tokens spent on phrases that add no information, and tokens spent on generic advice that adds no project-specific steering are caught before they reach readers.
 
 ## Run it in this repository
 
@@ -11,7 +11,7 @@ npm ci --prefix agent-lint
 npm run lint:agents
 ```
 
-Expect no error-severity violation lines and exit code 0 on the current tree: the seven error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `missing-task-reference`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to objects with severity `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to objects with severity `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
+Expect no error-severity violation lines and exit code 0 on the current tree: the eight error rules report nothing there, while `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` warn hits print without failing the run. The root `agent-lint.config.json` lints `ai/**/*.md` and `AGENTS.md`, ignores `ai/AGENTS_TEMPLATE.md`, sets `broken-relative-link`, `missing-task-reference`, `missing-package-script`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` to objects with severity `"error"`, and sets `duplicate-instruction`, `filler-phrase`, and `generic-instruction` to objects with severity `"warn"` and `duplicate-block-across-files` to an object with severity `"warn"` and all five of its options at their defaults, so their hits print without failing the run; `lint:agents` builds agent-lint and then runs it with that config. npm may print its own install and script banners.
 
 ## Use it stand-alone
 
@@ -51,7 +51,7 @@ Three kinds of argument are accepted: `--config <path>`, `--file <pattern>`, and
 
 - **No `--file`.** The linter reads `agent-lint.config.json` in the current working directory, or the file `--config` names, resolved against the current working directory. It lints the config's `files` patterns minus its `ignores`, at the config's rule severities.
 - **`--file` with `--config`.** The config supplies the rules, and the `--file` patterns replace the config's `files` list for this run. Patterns resolve against the config file's directory, and config `ignores` do not remove files named with `--file`. The config file itself is still read and validated as usual.
-- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `missing-task-reference`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
+- **`--file` with no `--config`.** The `--file` patterns replace the file list of the config in the current working directory when one is there, running at that config's severities with patterns resolving against its directory. When no config is there, no configuration is required: patterns resolve against the current working directory, reported `file` paths are relative to it, and the built-in default severities apply: `broken-relative-link`, `missing-task-reference`, `missing-package-script`, `unclosed-code-fence`, `empty-link-destination`, `placeholder-marker`, `invisible-unicode`, and `hardcoded-secret` at `error`; `duplicate-instruction`, `duplicate-block-across-files`, `filler-phrase`, and `generic-instruction` at `warn`. A registered rule with no built-in default severity runs at `warn`.
 
 **`--rule` selection.** Naming one or more `--rule` values limits the run to those rules among the ones the run already enables — by its config when one is in play (named or found in the current directory), otherwise by the built-in defaults — in the order that config or default list enables them, with a repeated name counting once. An id this release does not know is a config error naming it. A named rule a config omits or sets to `off` does not run; naming it changes nothing there. `--rule` alone names no files: the file source still comes from `--file` patterns, or from a config — the default `agent-lint.config.json` in the current working directory when neither `--file` nor `--config` appears.
 
@@ -70,6 +70,7 @@ A config file is JSON with these keys:
   "rules": {
     "broken-relative-link": { "severity": "error" },
     "missing-task-reference": { "severity": "error" },
+    "missing-package-script": { "severity": "error" },
     "unclosed-code-fence": { "severity": "error" },
     "empty-link-destination": { "severity": "error" },
     "placeholder-marker": { "severity": "error" },
@@ -105,7 +106,7 @@ Each per-file violation is written as it is found, before the next file is read,
 - `ruleId` is the id of the rule that reported the violation.
 - `explanation` is that rule's explanation text.
 - `file` is the path relative to the config file's directory, or to the current working directory in a no-config `--file` run, with `/` separators.
-- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first character of a referenced-path token, which is its run's first character, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, or the first character of a generic instruction.
+- `line` and `column` are 1-based and point at the reported construct: the opening `[` of a link, image, or reference definition, the first character of a referenced-path token, which is its run's first character, the first character of a package script name, the first backtick or tilde of an unclosed fence, the first character of a placeholder marker, the first character of a run of invisible characters, the first character of a possible secret, the first non-blank character of a repeated instruction line, the first non-blank character of the representative block for a cross-file duplicate, the first character of a filler phrase, or the first character of a generic instruction.
 - `severity` is the severity the rule runs at in this run, `"error"` or `"warn"`.
 - `message` describes the violation.
 
@@ -133,7 +134,7 @@ When a matched file cannot be read, an `internal` error naming the file and the 
 
 ## Rules
 
-This release has eleven rules.
+This release has twelve rules.
 
 ### `broken-relative-link`
 
@@ -177,6 +178,27 @@ It does not report:
 - A bare filename with no `/`.
 - A link or reference-definition destination, which `broken-relative-link` checks instead. A backticked path in a link's text is not a destination and is checked here.
 - A would-be report when any of the token's candidate paths relative to the config file's directory is ignored by git. Nothing is skipped on that ground when the config file's directory is not in a git worktree or git cannot run.
+
+### `missing-package-script`
+
+Explanation: An npm script named in an instruction file must exist in package.json
+
+It reports:
+
+- An npm script named by `npm run <name>` or `npm run-script <name>`, or by the shorthand `npm test`, `npm start`, `npm stop`, or `npm restart`, anywhere in the whole raw file text — in prose, in an inline code span, and inside a fenced code block — when the applicable `package.json` does not define it. Each missing occurrence is reported once, in text order, at the first character of the script name token, which for a shorthand is the shorthand token itself. The message is `Package script not found: <name>`. The same missing name in a second file is reported there too.
+- The recognised flags `--silent`, `-s`, `--prefix <dir>`, and `--prefix=<dir>` before `run`, `run-script`, or a shorthand, in any sequence, mixture, or repetition; when `--prefix` appears more than once the last value wins. With no prefix the applicable manifest is the `package.json` under the config file's directory; a relative prefix resolves against that directory and an absolute prefix is used as written, with the resolved path normalised. Membership is exact: a differently cased name is reported against a differently cased script, and a `scripts` key counts as defined whatever its value.
+- A name built from the leading run of letters, digits, `_`, `:`, and `-` characters in the name token, with exactly one trailing colon stripped, so `npm run build:` names `build` and `npm run build::` names `build:`. A following character outside that set ends the name, and arguments after the name are ignored.
+- Every matched name against a usable manifest with no `scripts` object — `scripts` absent, null, or not an object — because that manifest defines no scripts. Each resolved manifest path is loaded at most once per process and the cached result is reused for the rest of the process, even if the file is rewritten, created, or repaired in between, but the cache never suppresses a per-file report.
+
+It does not report:
+
+- A name the applicable `package.json` defines, in prose, in an inline code span, or inside a fenced code block.
+- `npm run env` or `npm run env:`, because `env` is npm's special built-in script. `envx` is checked as an ordinary name.
+- An npm builtin such as `npm ci`, `npm install`, `npm audit`, or `npm view`: only the `run`/`run-script` and shorthand forms are matched, and a token following a builtin is never taken as a name, recognised flags before a builtin included. The aliases `rum` and `urn` for `run-script` and `t` and `tst` for `test` do not match, and neither does a shorthand whose leading name run is not exactly one of the four words, such as `npm tester`.
+- An `npx`, `pnpm`, `yarn`, or `bun` form, because only a literal `npm` token of its own is matched: a preceding letter, digit, `_`, `-`, `.`, or `/` prevents a match, so `xnpm run <name>`, `npmrc`, and `/usr/bin/npm run <name>` produce nothing. Matching is case-sensitive, and the tokens of one invocation are separated by spaces or tabs on a single line, so `npm RUN build` and an invocation split across a line break do not match.
+- A bare `npm run` or `npm run-script` with no name token on the line, a name token whose first character is `-` or outside the name characters, or a token that stripping one trailing colon leaves empty. The space spelling of `--prefix` consumes the next same-line token literally as its value, so `npm --prefix run missing` produces nothing.
+- An invocation preceded by any other dash-prefixed token, such as `--loglevel=info`, `-q`, `-C`, `-w`, `--workspace=<name>`, `--silentx`, or `--s`, even when a prefix was already captured; the attempt ends at that token and a later genuine invocation is still found. A bare `--prefix` with no following same-line token and an empty `--prefix=` likewise match nothing.
+- Anything against a manifest that cannot be used — missing or unreadable, invalid or empty JSON, or a top level that is not an object — because that signals no report for the invocation and writes no diagnostic.
 
 ### `unclosed-code-fence`
 
@@ -373,3 +395,16 @@ The sources for `missing-task-reference` are the catalogue entries' sources, gro
 - isolint: https://www.npmjs.com/package/@razroo/isolint
 - lintel (connor-worthen4): https://raw.githubusercontent.com/connor-worthen4/lintel/main/README.md
 - LintLang: https://lintlang.ai/rules/h4.5
+
+The sources for `missing-package-script` are the catalogue entry's sources, grouped by tool, with each tool listed once:
+
+- agnix: https://agent-sh.github.io/agnix/docs/rules/generated/cc-mem-004 ; https://agent-sh.github.io/agnix/docs/rules ; https://github.com/agent-sh/agnix/blob/main/knowledge-base/VALIDATION-RULES.md ; https://code.claude.com/docs/en/memory
+- agentlint (zynx-real): https://github.com/zynx-real/agentlint/blob/main/docs/rules.md#agl503--missing-package-script
+- agents-md-lint (Taiizor): https://www.npmjs.com/package/agents-md-lint
+- agents-md-lint (wzohny): https://raw.githubusercontent.com/wzohny/agents-md-lint/main/SPEC.md
+- agenteval: https://github.com/lukasmetzler/agenteval/blob/main/docs/lint.md ; https://raw.githubusercontent.com/lukasmetzler/agenteval/main/docs/lint.md
+- AsItIs: https://asitis.app/rules/dead-command ; https://code.claude.com/docs/en/memory
+- claude-md-lint / agent-lint (ktlyman): https://github.com/ktlyman/linter/blob/main/README.md
+- ctxlint (celaldrg): https://github.com/celaldrg/ctxlint/blob/main/README.md
+- ctxlint (YawLabs): https://github.com/YawLabs/ctxlint/blob/main/CONTEXT_LINT_SPEC.md#32-commands--buildscript-validation ; https://github.com/YawLabs/ctxlint/blob/main/context-lint-rules.json
+- ItsHege/agents-md-doctor: https://raw.githubusercontent.com/ItsHege/agents-md-doctor/main/docs/rules.md

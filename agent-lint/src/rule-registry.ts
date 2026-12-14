@@ -6,6 +6,7 @@ import { fillerPhrase } from './rules/filler-phrase/rule.js';
 import { genericInstruction } from './rules/generic-instruction/rule.js';
 import { hardcodedSecret } from './rules/hardcoded-secret/rule.js';
 import { invisibleUnicode } from './rules/invisible-unicode.js';
+import { missingPackageScript } from './rules/missing-package-script/rule.js';
 import { missingTaskReference } from './rules/missing-task-reference/rule.js';
 import { placeholderMarker } from './rules/placeholder-marker/rule.js';
 import { unclosedCodeFence } from './rules/unclosed-code-fence/rule.js';
@@ -23,6 +24,7 @@ export const ruleRegistry: Record<string, Rule> = {
   'filler-phrase': fillerPhrase,
   'generic-instruction': genericInstruction,
   'missing-task-reference': missingTaskReference,
+  'missing-package-script': missingPackageScript,
 };
 
 /**
@@ -41,4 +43,5 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'filler-phrase': 'warn',
   'generic-instruction': 'warn',
   'missing-task-reference': 'error',
+  'missing-package-script': 'error',
 };
