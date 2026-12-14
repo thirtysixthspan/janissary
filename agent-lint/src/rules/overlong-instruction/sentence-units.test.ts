@@ -104,6 +104,22 @@ describe('sentenceUnits', () => {
       }
     });
 
+    it('continues through a line holding only a bare URL', () => {
+      const text = ['First sentence.', 'https://example.com/page', 'Second sentence.'].join('\n');
+      expect(wordsOf(text)).toEqual([
+        ['first', 'sentence'],
+        ['second', 'sentence'],
+      ]);
+    });
+
+    it('continues through a line holding only a version number', () => {
+      const text = ['First sentence.', '3.11.2', 'Second sentence.'].join('\n');
+      expect(wordsOf(text)).toEqual([
+        ['first', 'sentence'],
+        ['second', 'sentence'],
+      ]);
+    });
+
     it('does not stop at a blockquoted heading or table row but stops at a blockquoted list item', () => {
       const continuing = ['First line here.', '> # Heading', '> | a | b |', 'Continuation words.'].join('\n');
       const units = sentenceUnits(continuing, 1);

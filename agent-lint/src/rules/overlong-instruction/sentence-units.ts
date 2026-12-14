@@ -8,6 +8,7 @@ import {
   isTableRow,
   keyWords,
 } from '../../markdown/line-normalization.js';
+import { maskCode } from '../../markdown/mask-code.js';
 import { maskProtectedSpans } from './protected-spans.js';
 
 export interface SentenceUnit {
@@ -113,12 +114,12 @@ function toUnits(text: string, pieces: Piece[]): SentenceUnit[] {
   return units;
 }
 
-function blockLastLine(rawLines: string[], maskedLines: string[], firstLine: number): number {
+function blockLastLine(rawLines: string[], codeMaskedLines: string[], firstLine: number): number {
   let lastLine = firstLine - 1;
   for (let index = firstLine - 1; index < rawLines.length; index += 1) {
     const rawLine = dropTrailingCarriageReturn(rawLines[index] ?? '');
-    const maskedLine = dropTrailingCarriageReturn(maskedLines[index] ?? '');
-    if (isBlankLine(maskedLine) || isHeadingLine(rawLine) || isTableRow(rawLine)) {
+    const codeMaskedLine = dropTrailingCarriageReturn(codeMaskedLines[index] ?? '');
+    if (isBlankLine(codeMaskedLine) || isHeadingLine(rawLine) || isTableRow(rawLine)) {
       break;
     }
     if (index >= firstLine && isListItemLine(rawLine.slice(firstNonBlankIndex(rawLine)))) {
@@ -157,11 +158,12 @@ function joinRange(
 
 export function sentenceUnits(text: string, firstLine: number): SentenceUnit[] {
   const rawLines = text.split('\n');
+  const codeMaskedLines = maskCode(text).split('\n');
   const maskedLines = maskProtectedSpans(text).split('\n');
   if (firstLine < 1 || firstLine > rawLines.length) {
     return [];
   }
-  const lastLine = blockLastLine(rawLines, maskedLines, firstLine);
+  const lastLine = blockLastLine(rawLines, codeMaskedLines, firstLine);
   if (lastLine < firstLine) {
     return [];
   }
