@@ -1,0 +1,4 @@
+{
+  "files": ["main.md", "other.md"],
+  "rules": { "missing-package-script": { "severity": "error" } }
+}

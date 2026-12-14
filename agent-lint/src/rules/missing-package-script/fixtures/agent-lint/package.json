@@ -1,0 +1,6 @@
+{
+  "scripts": {
+    "typecheck": "typecheck",
+    "test": "test"
+  }
+}
