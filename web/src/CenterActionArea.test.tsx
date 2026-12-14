@@ -163,7 +163,7 @@ describe('CenterActionArea', () => {
     ]);
   });
 
-  it('maps root slot select, including re-clicking the highlighted root, and close to the root full index, and rename of the relabelled slot to the displayed child', () => {
+  it('maps root slot select to the root, including re-clicking the highlighted root, and close and rename of the relabelled slot to the displayed child', () => {
     const { container, send, closeTab, renameTab } = renderArea(nestedTabs(), 1, 4);
     fireEvent.mouseDown(screen.getByText('child-left'));
     expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 0 } });
@@ -179,10 +179,39 @@ describe('CenterActionArea', () => {
 
     const rootTab = screen.getByText('child-left').closest('.tab') as HTMLElement;
     fireEvent.click(rootTab.querySelector('.tab-close') as Element);
-    expect(closeTab).toHaveBeenCalledWith(0);
+    expect(closeTab).toHaveBeenCalledWith(1);
     const rightRootTab = screen.getByText('child-right').closest('.tab') as HTMLElement;
     fireEvent.click(rightRootTab.querySelector('.tab-close') as Element);
-    expect(closeTab).toHaveBeenCalledWith(3);
+    expect(closeTab).toHaveBeenCalledWith(4);
+  });
+
+  it('closes the root itself from its slot while the root is displayed', () => {
+    const { closeTab } = renderArea(nestedTabs(), 0, 4);
+    const rootTab = screen.getByText('root-left').closest('.tab') as HTMLElement;
+    fireEvent.click(rootTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(0);
+  });
+
+  it('closes an inactive slot root from its close control beside the displayed child slot', () => {
+    const { closeTab } = renderArea(nestedTabs(), 1, 4);
+    const shellTab = screen.getByText('shell-left').closest('.tab') as HTMLElement;
+    fireEvent.click(shellTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(2);
+  });
+
+  it('closes the displayed grandchild from its relabelled root slot', () => {
+    const tabs = [
+      tab('root', undefined, 'id-root'),
+      tab('child', undefined, 'id-child', 'id-root'),
+      tab('grandchild', undefined, 'id-grandchild', 'id-child'),
+      tab('shell', undefined, 'id-shell'),
+    ];
+    const { closeTab } = renderArea(tabs, 2, undefined);
+    expect(screen.queryByText('root')).not.toBeInTheDocument();
+    expect(screen.getByText('grandchild-focused')).toBeInTheDocument();
+    const grandchildTab = screen.getByText('grandchild').closest('.tab') as HTMLElement;
+    fireEvent.click(grandchildTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(2);
   });
 
   it('renames the root itself when the root is displayed', () => {
@@ -220,12 +249,15 @@ describe('CenterActionArea', () => {
       tab('right-root', 'right', 'id-right-root'),
       tab('left-child', undefined, 'id-left-child', 'id-right-root'),
     ];
-    const { container } = renderArea(tabs, 2, 1);
+    const { container, closeTab } = renderArea(tabs, 2, 1);
     expect(screen.getByText('left-child-focused')).toBeInTheDocument();
     expect(container.querySelector(':scope .center-strip-left .tab.active')).toBeNull();
     expect(container.querySelector('.center-strip-left')?.textContent).toContain('left-root');
     expect(container.querySelector('.center-strip-left')?.textContent).not.toContain('left-child');
     expect(container.querySelector(':scope .center-strip-right .tab.active')?.textContent).toContain('right-root');
+    const leftRootTab = screen.getByText('left-root').closest('.tab') as HTMLElement;
+    fireEvent.click(leftRootTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(0);
   });
 
   it('sends no pane activation for a press inside the nested strip, while an ordinary pane press still activates its pane', () => {

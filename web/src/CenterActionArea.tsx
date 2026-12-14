@@ -41,7 +41,7 @@ export function CenterActionArea({
     if (!current) return null;
     const rootEntries = rootEntriesInPane(entries, pane);
     const localActive = rootEntries.indexOf(rootEntryOf(current, entries));
-    const renameTargetIndex = (slotIndex: number): number =>
+    const slotTargetIndex = (slotIndex: number): number =>
       (slotIndex === localActive ? current : rootEntries[slotIndex]).index;
     return (
       <>
@@ -52,8 +52,8 @@ export function CenterActionArea({
           onSelect={(index) => client.send({
             method: 'setActiveTab', params: { index: rootEntries[index].index },
           })}
-          onClose={(index) => closeTab(rootEntries[index].index)}
-          onRename={(index, title) => client.renameTab(renameTargetIndex(index), title)}
+          onClose={(index) => closeTab(slotTargetIndex(index))}
+          onRename={(index, title) => client.renameTab(slotTargetIndex(index), title)}
           onReorder={(from, to) => client.send({
             method: 'reorderTabTo',
             params: { from: rootEntries[from].index, to: rootEntries[to].index },
