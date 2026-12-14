@@ -19,6 +19,12 @@
       "merge_threshold": 0.55,
       "related_threshold": 0.35
     },
+    "overlong-instruction": {
+      "severity": "warn",
+      "sentence_max_words": 100,
+      "list_item_max_words": 200,
+      "paragraph_max_words": 400
+    },
     "filler-phrase": { "severity": "warn" },
     "generic-instruction": { "severity": "warn" },
     "instruction-override": { "severity": "warn" }
