@@ -2,7 +2,7 @@
 
 ## ready
 
-* add auto approve to opencode for questions like:
+* add auto approve to opencode harness runs for questions like:
 
   ┃  Web Search
   ┃
