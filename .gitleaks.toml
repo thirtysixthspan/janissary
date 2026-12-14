@@ -1,0 +1,8 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Documented test key supplied for this repository"
+stopwords = [
+  "sk-live-abcdef1234567890",
+]
