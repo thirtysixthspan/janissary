@@ -1,6 +1,6 @@
 # Find Feature Ideas
 
-Your job: compare this application's current feature set — as described in `product/specs/` — against similar products in its category, using extensive external research, to spot incomplete or missing features. Log what you find as new entries under the `## development` section of `product/backlog/features.md`. This task **researches and records** gaps; it does not build them, and other tasks (`feature/build-a-feature.md`, `feature/plan-a-new-feature.md`) own turning what lands here into shipped work.
+Your job: compare this application's current feature set — as described in `product/specs/` — against similar products in its category, using extensive external research, to spot incomplete or missing features. Log what you find as new entries under the `## development` section of `product/backlog/features.md`. This task **researches and records** gaps; it does not build them, and other tasks (`ai/tasks/feature/build-a-feature.md`, `ai/tasks/feature/plan-a-new-feature.md`) own turning what lands here into shipped work.
 
 Read `ai/shared/agents.md` in full and follow the “Never run repository build/lint/test tooling” section at this point.
 

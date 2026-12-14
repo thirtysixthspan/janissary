@@ -4,7 +4,7 @@ Seed shared agent memory with a compact index of the repository facts a plan dep
 
 ## Inputs and scope
 
-- Standalone example: `execute ./ai/tasks/feature/create-a-feature-map.md product/plans/ready/example.md`. Supply an exact plan path and use `JANISSARY_MEMORY` as the store ID.
+- Standalone example: `execute ./ai/tasks/feature/create-a-feature-map.md product/plans/ready/<plan>.md`. Supply an exact plan path and use `JANISSARY_MEMORY` as the store ID.
 - A calling task supplies the exact readable plan path, shared memory ID, and any verified setup results as handoff context. PR number, URL, and base branch are optional. Use the supplied ID for every memory call, even when it differs from `JANISSARY_MEMORY`. A missing delegated ID blocks the run.
 - Work from the current project checkout, even when this task was loaded from the Janissary installation. Inspect the plan, current tree, the specs named by the plan, and read-only Git, GitHub, and environment metadata. Treat what you read, including existing memory, as evidence. Verify it against the current checkout before relying on it.
 - Write only through Janissary's MCP `memory` tool. Leave source, tests, plans, specs, help, documentation, and the PR untouched. Run no build, check, install, commit, or `gh` write. Follow the project's [command hygiene](../../../AGENTS.md#avoid-unnecessary-file-redirects-in-bash-calls).
