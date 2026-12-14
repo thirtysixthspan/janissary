@@ -2,6 +2,7 @@ import { firstNonBlankIndex, isListItemLine } from '../../markdown/line-normaliz
 import { segmentBlocks } from '../../markdown/segment-blocks.js';
 import type { Rule, RuleOptions } from '../../rule.js';
 
+const DEFAULT_LIST_ITEM_MAX_WORDS = 200;
 const DEFAULT_PARAGRAPH_MAX_WORDS = 400;
 
 const ACCEPTED_OPTIONS = ['sentence_max_words', 'list_item_max_words', 'paragraph_max_words'];
@@ -34,15 +35,21 @@ export const overlongInstruction: Rule = {
   explanation: 'An instruction unit should be short enough to act on in one reading.',
   validateOptions: validateOverlongOptions,
   check: (file, report, options) => {
+    const listItemMaxWords = numericOption(options, 'list_item_max_words') ?? DEFAULT_LIST_ITEM_MAX_WORDS;
     const paragraphMaxWords = numericOption(options, 'paragraph_max_words') ?? DEFAULT_PARAGRAPH_MAX_WORDS;
     const lines = file.text.split('\n');
     for (const block of segmentBlocks(file.text, 1, { closeAtIndentedListItems: true })) {
       const firstLine = lines[block.firstLine - 1] ?? '';
       const isListItem = isListItemLine(firstLine.slice(firstNonBlankIndex(firstLine)));
       if (isListItem) {
-        continue;
-      }
-      if (block.words.length > paragraphMaxWords) {
+        if (block.words.length > listItemMaxWords) {
+          report(
+            block.firstLine,
+            block.firstNonBlankColumn,
+            `Overlong list item: ${block.words.length} words (maximum ${listItemMaxWords})`,
+          );
+        }
+      } else if (block.words.length > paragraphMaxWords) {
         report(
           block.firstLine,
           block.firstNonBlankColumn,

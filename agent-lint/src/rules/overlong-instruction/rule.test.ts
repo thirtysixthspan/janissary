@@ -95,15 +95,20 @@ describe('overlong-instruction rule', () => {
     expect(overlongInstruction.checkAll).toBeUndefined();
   });
 
-  it('reports fixture paragraphs through the registry at warn with the seven NDJSON fields', () => {
+  it('reports fixture paragraphs and list items through the registry at warn with the seven NDJSON fields', () => {
     const { code, violations, out, err } = runFixture();
     expect(code).toBe(0);
     expect(err).toEqual([]);
     expect(violations).toEqual([
+      violation('list-items.md', 1, 1, 'Overlong list item: 6 words (maximum 5)'),
+      violation('list-items.md', 3, 3, 'Overlong list item: 6 words (maximum 5)'),
+      violation('list-items.md', 5, 1, 'Overlong list item: 6 words (maximum 5)'),
       violation('main.md', 3, 1, 'Overlong paragraph: 6 words (maximum 5)'),
       violation('main.md', 5, 3, 'Overlong paragraph: 6 words (maximum 5)'),
     ]);
-    expect(out[0]).toBe(`${JSON.stringify(violation('main.md', 3, 1, 'Overlong paragraph: 6 words (maximum 5)'))}\n`);
+    expect(out[0]).toBe(
+      `${JSON.stringify(violation('list-items.md', 1, 1, 'Overlong list item: 6 words (maximum 5)'))}\n`,
+    );
   });
 
   it('reports nothing at the default ceiling and once one word over', () => {
@@ -153,8 +158,59 @@ describe('overlong-instruction rule', () => {
   });
 
   it('classifies list items, flush or indented, as list items and reports no paragraph finding', () => {
-    expect(runCheck(`- ${words('w', 401)}\n`)).toEqual([]);
-    expect(runCheck(`  - ${words('w', 401)}\n`)).toEqual([]);
+    expect(runCheck(`- ${words('w', 401)}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 401 words (maximum 200)' },
+    ]);
+    expect(runCheck(`  - ${words('w', 401)}\n`)).toEqual([
+      { line: 1, column: 3, message: 'Overlong list item: 401 words (maximum 200)' },
+    ]);
+  });
+
+  it('reports nothing for a list item at the default ceiling and once one word over', () => {
+    expect(runCheck(`- ${words('w', 200)}\n`)).toEqual([]);
+    expect(runCheck(`- ${words('w', 201)}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 201 words (maximum 200)' },
+    ]);
+  });
+
+  it('honours a custom list-item threshold from direct options', () => {
+    expect(runCheck(`- ${words('w', 10)}\n`, { list_item_max_words: 10 })).toEqual([]);
+    expect(runCheck(`- ${words('w', 11)}\n`, { list_item_max_words: 10 })).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 11 words (maximum 10)' },
+    ]);
+  });
+
+  it('reports a list item over both ceilings only as a list item', () => {
+    expect(
+      runCheck(`- ${words('w', 6)}\n`, { list_item_max_words: 5, paragraph_max_words: 5 }),
+    ).toEqual([{ line: 1, column: 1, message: 'Overlong list item: 6 words (maximum 5)' }]);
+  });
+
+  it('does not count a sub-bullet in its parent and reports the sub-bullet in its own right', () => {
+    expect(runCheck(`- ${words('p', 150)}\n  - ${words('c', 210)}\n`)).toEqual([
+      { line: 2, column: 3, message: 'Overlong list item: 210 words (maximum 200)' },
+    ]);
+  });
+
+  it('counts continuation lines toward the item they continue', () => {
+    expect(runCheck(`- ${words('p', 150)}\n  ${words('c', 110)}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 260 words (maximum 200)' },
+    ]);
+  });
+
+  it('keeps a ten-digit marker-looking line as a continuation of the item', () => {
+    expect(runCheck(`- ${words('w', 4)}\n1234567890. ${words('x', 4)}\n`, { list_item_max_words: 5 })).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 9 words (maximum 5)' },
+    ]);
+  });
+
+  it('reports blockquoted list items as list items at their first non-blank column', () => {
+    expect(runCheck(`> - ${words('w', 6)}\n`, { list_item_max_words: 5 })).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 6 words (maximum 5)' },
+    ]);
+    expect(runCheck(`>> - ${words('w', 6)}\n`, { list_item_max_words: 5 })).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 6 words (maximum 5)' },
+    ]);
   });
 
   it('accepts each option at 1 and rejects non-positive, fractional, non-finite, and non-number values', () => {

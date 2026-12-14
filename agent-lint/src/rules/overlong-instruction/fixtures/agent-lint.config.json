@@ -1,4 +1,6 @@
 {
-  "files": ["main.md"],
-  "rules": { "overlong-instruction": { "severity": "warn", "paragraph_max_words": 5 } }
+  "files": ["main.md", "list-items.md"],
+  "rules": {
+    "overlong-instruction": { "severity": "warn", "list_item_max_words": 5, "paragraph_max_words": 5 }
+  }
 }
