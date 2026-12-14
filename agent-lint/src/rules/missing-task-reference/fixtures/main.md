@@ -16,3 +16,14 @@ See missing/bare.md in prose.
 ```
 `missing/fenced.md` inside a fence.
 ```
+`./docs/readme.md` differs only in case, dot prefix kept.
+`/docs/readme.md` differs only in case, leading slash kept.
+`$janissary/docs/readme.md` differs only in case under the config directory.
+`$janissary/shared.md` exists only under the install root.
+`$janissary/SHARED.md` differs only in case under the install root.
+`$janissary/../outside.md` climbs out of the install root.
+`ignored/pr-body.md` is absent and ignored.
+`scratch/pr-body.md` is ignored in its token case.
+`missing/a.md` is missing before an ignored path.
+`ignored/b.md` is ignored between two missing paths.
+`missing/c.md` is missing after an ignored path.

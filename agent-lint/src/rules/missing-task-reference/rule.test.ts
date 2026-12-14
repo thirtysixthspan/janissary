@@ -1,9 +1,12 @@
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ruleRegistry } from '../../rule-registry.js';
+import type { LintFile } from '../../rule.js';
 import { runCli } from '../../run-cli.js';
 import type { CliIo } from '../../run-cli.js';
+import { missingTaskReference } from './rule.js';
 
 const fixtureDir = path.resolve(import.meta.dirname, 'fixtures');
 const explanation = 'A file referenced in backticks or by an execute or read instruction must exist.';
@@ -118,11 +121,153 @@ describe('missing-task-reference rule', () => {
     ]);
   });
 
-  it('reports a case-only mismatch with the plain message and no suffix', () => {
+  it('reports a case-only mismatch with a rewritten case hint', () => {
     const { violations } = runFixture();
     expect(atLine(violations, 'main.md', 14)).toEqual([
-      violation('main.md', 14, 2, 'Referenced file not found: docs/readme.md'),
+      violation(
+        'main.md',
+        14,
+        2,
+        'Referenced file not found: docs/readme.md (case differs from Docs/ReadMe.md)',
+      ),
     ]);
+  });
+
+  it('reports case hints with ./, /, and ../ prefixes kept', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 19)).toEqual([
+      violation(
+        'main.md',
+        19,
+        2,
+        'Referenced file not found: ./docs/readme.md (case differs from ./Docs/ReadMe.md)',
+      ),
+    ]);
+    expect(atLine(violations, 'main.md', 20)).toEqual([
+      violation(
+        'main.md',
+        20,
+        2,
+        'Referenced file not found: /docs/readme.md (case differs from /Docs/ReadMe.md)',
+      ),
+    ]);
+    expect(atLine(violations, 'sub/page.md', 8)).toEqual([
+      violation(
+        'sub/page.md',
+        8,
+        2,
+        'Referenced file not found: ../docs/readme.md (case differs from ../Docs/ReadMe.md)',
+      ),
+    ]);
+  });
+
+  it('reports a case hint from the config-directory base when both bases mismatch', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'sub/page.md', 9)).toEqual([
+      violation(
+        'sub/page.md',
+        9,
+        2,
+        'Referenced file not found: nested/readme.md (case differs from Nested/ReadMe.md)',
+      ),
+    ]);
+  });
+
+  it('reports a $janissary/ case hint with its prefix restored when the environment is empty', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 21)).toEqual([
+      violation(
+        'main.md',
+        21,
+        2,
+        'Referenced file not found: $janissary/docs/readme.md (case differs from $janissary/Docs/ReadMe.md)',
+      ),
+    ]);
+  });
+
+  it('keeps the config-directory $janissary/ case hint when the environment root is set', () => {
+    vi.stubEnv('janissary', path.join(fixtureDir, 'install'));
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 21)).toEqual([
+      violation(
+        'main.md',
+        21,
+        2,
+        'Referenced file not found: $janissary/docs/readme.md (case differs from $janissary/Docs/ReadMe.md)',
+      ),
+    ]);
+  });
+
+  it('passes a $janissary/ path found under the environment root', () => {
+    vi.stubEnv('janissary', path.join(fixtureDir, 'install'));
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 22)).toEqual([]);
+  });
+
+  it('reports a $janissary/ path plainly when the environment value is empty', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 22)).toEqual([
+      violation('main.md', 22, 2, 'Referenced file not found: $janissary/shared.md'),
+    ]);
+  });
+
+  it('reports a $janissary/ case mismatch under the environment root plainly', () => {
+    vi.stubEnv('janissary', path.join(fixtureDir, 'install'));
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 23)).toEqual([
+      violation('main.md', 23, 2, 'Referenced file not found: $janissary/SHARED.md'),
+    ]);
+  });
+
+  it('reports a $janissary/ path climbing out of the environment root plainly', () => {
+    vi.stubEnv('janissary', path.join(fixtureDir, 'install'));
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 24)).toEqual([
+      violation('main.md', 24, 2, 'Referenced file not found: $janissary/../outside.md'),
+    ]);
+  });
+
+  it('does not report a gitignored absent path', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 25)).toEqual([]);
+  });
+
+  it('does not report a hinted report whose token case is gitignored', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 26)).toEqual([]);
+  });
+
+  it('reports missing paths around a gitignored path in order', () => {
+    const { violations } = runFixture();
+    expect([
+      ...atLine(violations, 'main.md', 27),
+      ...atLine(violations, 'main.md', 28),
+      ...atLine(violations, 'main.md', 29),
+    ]).toEqual([
+      violation('main.md', 27, 2, 'Referenced file not found: missing/a.md'),
+      violation('main.md', 29, 2, 'Referenced file not found: missing/c.md'),
+    ]);
+  });
+
+  it('reports a would-be ignored path outside a git worktree', () => {
+    const configDir = mkdtempSync(path.join(tmpdir(), 'agent-lint-missing-task-reference-'));
+    try {
+      const file: LintFile = {
+        path: 'main.md',
+        absolutePath: path.join(configDir, 'main.md'),
+        text: '`ignored/b.md` outside a worktree.\n',
+        configDir,
+      };
+      const reports: { line: number; column: number; message: string }[] = [];
+      missingTaskReference.check(file, (line, column, message) => {
+        reports.push({ line, column, message });
+      });
+      expect(reports).toEqual([
+        { line: 1, column: 2, message: 'Referenced file not found: ignored/b.md' },
+      ]);
+    } finally {
+      rmSync(configDir, { recursive: true, force: true });
+    }
   });
 
   it('reports a path resolving outside the config directory with the plain message', () => {
