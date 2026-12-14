@@ -58,8 +58,9 @@ Add the pure sentence walk the `overlong-instruction` rule's sentence check will
 
 Install agent-lint's own dependencies first when they are absent: audit with `$janissary/scripts/run.mjs check-malicious-package --audit ./agent-lint/package-lock.json`, then `npm ci --prefix agent-lint --ignore-scripts`. Root `check-diff` does not cover `agent-lint/`, so every step's build command is `$janissary/scripts/run.mjs check-diff` plus `npm --prefix agent-lint run typecheck`, `npm --prefix agent-lint run lint`, and `npm --prefix agent-lint test`, all green.
 
-1. Create `agent-lint/src/rules/overlong-instruction/sentence-units.ts` exporting `SentenceUnit` and `sentenceUnits` and nothing else: the masking pass, the range derivation, the join with per-piece records, the deterministic splitter, and the unit assembly. Build as above.
-2. Add `agent-lint/src/rules/overlong-instruction/sentence-units.test.ts`. Build as above.
+1. Create `agent-lint/src/rules/overlong-instruction/sentence-units.ts` exporting `SentenceUnit` and `sentenceUnits` and nothing else: the range derivation, the join with per-piece records, the deterministic splitter, and the unit assembly, importing the masking pass from `protected-spans.ts`. Build as above.
+2. Create `agent-lint/src/rules/overlong-instruction/protected-spans.ts` exporting only `maskProtectedSpans`: code masking plus length-preserving blanking of link destinations, bare URLs, and decimal or version strings. It is a separate module because the masking pass pushes `sentence-units.ts` past the package's 200 non-blank-line limit, and the source plan's design decisions require extraction over compaction. Build as above.
+3. Add `agent-lint/src/rules/overlong-instruction/sentence-units.test.ts`. Build as above.
 
 ## Tests
 
