@@ -5,6 +5,7 @@ import { emptyLinkDestination } from './rules/empty-link-destination/rule.js';
 import { fillerPhrase } from './rules/filler-phrase/rule.js';
 import { genericInstruction } from './rules/generic-instruction/rule.js';
 import { hardcodedSecret } from './rules/hardcoded-secret/rule.js';
+import { instructionOverride } from './rules/instruction-override/rule.js';
 import { invisibleUnicode } from './rules/invisible-unicode.js';
 import { missingPackageScript } from './rules/missing-package-script/rule.js';
 import { missingTaskReference } from './rules/missing-task-reference/rule.js';
@@ -24,7 +25,8 @@ export const ruleRegistry: Record<string, Rule> = {
   'filler-phrase': fillerPhrase,
   'generic-instruction': genericInstruction,
   'missing-task-reference': missingTaskReference,
-  'missing-package-script': missingPackageScript,
+<  'missing-package-script': missingPackageScript,
+  'instruction-override': instructionOverride,
 };
 
 /**
@@ -43,5 +45,6 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'filler-phrase': 'warn',
   'generic-instruction': 'warn',
   'missing-task-reference': 'error',
-  'missing-package-script': 'error',
+<  'missing-package-script': 'error',
+  'instruction-override': 'warn',
 };
