@@ -164,3 +164,9 @@ export function maskCode(text: string): string {
   maskCodeSpans(chars);
   return chars.join('');
 }
+
+export function maskFences(text: string): string {
+  const chars = text.split('');
+  maskFencedBlocks(text, chars);
+  return chars.join('');
+}

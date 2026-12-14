@@ -125,7 +125,7 @@ Use this listing to build your definitive move list, **including every existing 
 find <base> -maxdepth 1 -type f \( -name '<prefix>.ts' -o -name '<prefix>.tsx' \) -print
 ```
 
-If a related `<base>/<prefix>.ts` or `.tsx` exists, it is part of the move and becomes `<base>/<prefix>/index.ts` or `.tsx`, preserving the extension. Include any existing colocated bare-entry tests as `index.test.ts(x)` too. If neither exists, there is no bare entry — do **not** create one. We never invent a barrel `index.ts` where none existed; callers import files directly (see [`../guidelines/imports-and-barrel-files.md`](../../guidelines/imports-and-barrel-files.md)).
+If a related `<base>/<prefix>.ts` or `.tsx` exists, it is part of the move and becomes `<base>/<prefix>/index.ts` or `.tsx`, preserving the extension. Include any existing colocated bare-entry tests as `index.test.ts(x)` too. If neither exists, there is no bare entry — do **not** create one. We never invent a barrel `index.ts` where none existed; callers import files directly (see [`../../guidelines/imports-and-barrel-files.md`](../../guidelines/imports-and-barrel-files.md)).
 
 ---
 

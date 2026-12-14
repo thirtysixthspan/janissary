@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { maskCode, unclosedFenceOffset } from './mask-code.js';
+import { maskCode, maskFences, unclosedFenceOffset } from './mask-code.js';
 
 describe('maskCode', () => {
   it('masks a backtick fence with an info string whole', () => {
@@ -90,6 +90,39 @@ describe('maskCode', () => {
     expect(masked).toBe(`\t${' '.repeat(5)}\nnext\n`);
     expect(masked.length).toBe(input.length);
     expect(masked.split('\n').map((line) => line.length)).toEqual(input.split('\n').map((line) => line.length));
+  });
+});
+
+describe('maskFences', () => {
+  it('blanks fenced blocks and leaves inline code spans intact', () => {
+    const input = 'before `a/b.md` after\n```md\n`x/y.md`\n```\nafter `c/d.md`\n';
+    const masked = maskFences(input);
+    expect(masked).toBe(
+      `before \`a/b.md\` after\n${' '.repeat(5)}\n${' '.repeat(8)}\n${' '.repeat(3)}\nafter \`c/d.md\`\n`,
+    );
+    expect(masked.length).toBe(input.length);
+    expect(masked.split('\n').map((line) => line.length)).toEqual(
+      input.split('\n').map((line) => line.length),
+    );
+  });
+
+  it('masks a tilde fence to the end of an unclosed fence but stops at a closing fence', () => {
+    expect(maskFences('~~~\n[a](b)\n~~~\n`x/y.md`\n')).toBe(
+      `${' '.repeat(3)}\n${' '.repeat(6)}\n${' '.repeat(3)}\n\`x/y.md\`\n`,
+    );
+    expect(maskFences('```\n`x/y.md`')).toBe(`${' '.repeat(3)}\n${' '.repeat(8)}`);
+  });
+
+  it('preserves length and line positions and turns a tab inside a fence into one space', () => {
+    const input = '   ```\na\tb\n   ```\n`a/b.md`\n';
+    const masked = maskFences(input);
+    expect(masked).toBe(
+      `${' '.repeat(6)}\n${' '.repeat(3)}\n${' '.repeat(6)}\n\`a/b.md\`\n`,
+    );
+    expect(masked.length).toBe(input.length);
+    expect(masked.split('\n').map((line) => line.length)).toEqual(
+      input.split('\n').map((line) => line.length),
+    );
   });
 });
 

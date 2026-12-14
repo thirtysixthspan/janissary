@@ -1,0 +1,4 @@
+{
+  "files": ["main.md", "sub/page.md"],
+  "rules": { "missing-task-reference": { "severity": "error" } }
+}

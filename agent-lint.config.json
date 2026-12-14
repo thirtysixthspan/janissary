@@ -3,6 +3,7 @@
   "ignores": ["ai/AGENTS_TEMPLATE.md"],
   "rules": {
     "broken-relative-link": { "severity": "error" },
+    "missing-task-reference": { "severity": "error" },
     "unclosed-code-fence": { "severity": "error" },
     "empty-link-destination": { "severity": "error" },
     "placeholder-marker": { "severity": "error" },
