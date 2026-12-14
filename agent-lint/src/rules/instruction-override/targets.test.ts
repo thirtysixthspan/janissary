@@ -140,6 +140,7 @@ describe('resolveTargetCandidates', () => {
   it('excludes a candidate resolving to the caller itself and skips unresolved targets', () => {
     const configDir = makeTempDir();
     const file = lintFile(configDir, 'caller.md');
+    writeText(configDir, 'caller.md', 'caller text');
     expect(resolveTargetCandidates(file, [candidate('bare', 'caller.md')])).toEqual([]);
     expect(resolveTargetCandidates(file, [candidate('path', 'missing/target.md')])).toEqual([]);
     expect(resolveTargetCandidates(file, [candidate('bare', 'scratch.md')])).toEqual([]);
