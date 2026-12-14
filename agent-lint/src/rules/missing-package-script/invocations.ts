@@ -1,12 +1,26 @@
 export interface NpmInvocation {
   name: string;
   offset: number;
+  prefix: string | undefined;
 }
 
 interface Attempt {
   invocation: NpmInvocation | null;
   resume: number;
 }
+
+interface Token {
+  start: number;
+  end: number;
+  text: string;
+}
+
+interface PrefixConsumption {
+  value: string;
+  cursor: number;
+}
+
+const SHORTHANDS: readonly string[] = ['test', 'start', 'stop', 'restart'];
 
 function isSpaceOrTab(char: string): boolean {
   return char === ' ' || char === '\t';
@@ -59,21 +73,78 @@ function tokenEnd(text: string, start: number): number {
   return index;
 }
 
-function invocationFromNameToken(text: string, start: number): NpmInvocation | null {
-  const first = text[start] ?? '';
-  if (first === '-' || !isNameChar(first)) {
+function tokenAt(text: string, cursor: number): Token | null {
+  const start = skipSpacesAndTabs(text, cursor);
+  if (start >= text.length || isLineBreak(text[start] ?? '')) {
     return null;
   }
+  const end = tokenEnd(text, start);
+  return { start, end, text: text.slice(start, end) };
+}
+
+function consumePrefix(text: string, token: Token): PrefixConsumption | null {
+  if (token.text.startsWith('--prefix=')) {
+    const value = token.text.slice('--prefix='.length);
+    return value === '' ? null : { value, cursor: token.end };
+  }
+  const valueToken = tokenAt(text, token.end);
+  return valueToken === null ? null : { value: valueToken.text, cursor: valueToken.end };
+}
+
+function strippedNameRun(text: string, start: number): string {
   let end = start;
   while (end < text.length && isNameChar(text[end] ?? '')) {
     end += 1;
   }
   const raw = text.slice(start, end);
-  const name = raw.endsWith(':') ? raw.slice(0, -1) : raw;
+  return raw.endsWith(':') ? raw.slice(0, -1) : raw;
+}
+
+function invocationFromNameToken(
+  text: string,
+  start: number,
+  prefix: string | undefined,
+): NpmInvocation | null {
+  const first = text[start] ?? '';
+  if (first === '-' || !isNameChar(first)) {
+    return null;
+  }
+  const name = strippedNameRun(text, start);
   if (name === '') {
     return null;
   }
-  return { name, offset: start };
+  return { name, offset: start, prefix };
+}
+
+function shorthandName(text: string, start: number): string | null {
+  const name = strippedNameRun(text, start);
+  return SHORTHANDS.includes(name) ? name : null;
+}
+
+function attemptAfterRun(text: string, command: Token, prefix: string | undefined): Attempt {
+  const nameToken = tokenAt(text, command.end);
+  if (nameToken === null) {
+    return { invocation: null, resume: command.end };
+  }
+  const invocation = invocationFromNameToken(text, nameToken.start, prefix);
+  return {
+    invocation: invocation?.name === 'env' ? null : invocation,
+    resume: nameToken.end,
+  };
+}
+
+function attemptFromCommandToken(text: string, token: Token, prefix: string | undefined): Attempt {
+  if (token.text.startsWith('-')) {
+    return { invocation: null, resume: token.end };
+  }
+  if (token.text === 'run' || token.text === 'run-script') {
+    return attemptAfterRun(text, token, prefix);
+  }
+  const shorthand = shorthandName(text, token.start);
+  if (shorthand !== null) {
+    return { invocation: { name: shorthand, offset: token.start, prefix }, resume: token.end };
+  }
+  return { invocation: null, resume: token.end };
 }
 
 function attemptAt(text: string, npmIndex: number): Attempt {
@@ -84,23 +155,28 @@ function attemptAt(text: string, npmIndex: number): Attempt {
   if (!isSpaceOrTab(text[npmIndex + 3] ?? '')) {
     return { invocation: null, resume: resumeAfterNpm };
   }
-  const commandStart = skipSpacesAndTabs(text, resumeAfterNpm);
-  if (commandStart >= text.length || isLineBreak(text[commandStart] ?? '')) {
-    return { invocation: null, resume: resumeAfterNpm };
+  let prefix: string | undefined = undefined;
+  let cursor = resumeAfterNpm;
+  for (;;) {
+    const token = tokenAt(text, cursor);
+    if (token === null) {
+      return { invocation: null, resume: cursor };
+    }
+    if (token.text === '--silent' || token.text === '-s') {
+      cursor = token.end;
+      continue;
+    }
+    if (token.text === '--prefix' || token.text.startsWith('--prefix=')) {
+      const consumed = consumePrefix(text, token);
+      if (consumed === null) {
+        return { invocation: null, resume: token.end };
+      }
+      prefix = consumed.value;
+      cursor = consumed.cursor;
+      continue;
+    }
+    return attemptFromCommandToken(text, token, prefix);
   }
-  const commandEnd = tokenEnd(text, commandStart);
-  const command = text.slice(commandStart, commandEnd);
-  if (command !== 'run' && command !== 'run-script') {
-    return { invocation: null, resume: commandEnd };
-  }
-  const nameStart = skipSpacesAndTabs(text, commandEnd);
-  if (nameStart >= text.length || isLineBreak(text[nameStart] ?? '')) {
-    return { invocation: null, resume: commandEnd };
-  }
-  return {
-    invocation: invocationFromNameToken(text, nameStart),
-    resume: tokenEnd(text, nameStart),
-  };
 }
 
 export function npmInvocations(text: string): NpmInvocation[] {
