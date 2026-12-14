@@ -4,17 +4,11 @@
 
 ## development
 
-* create a product/backlog/research.md backlog and an ai/tasks/research-a-product-question.md task that conducts and online research, conducts relevant repository research, and puts together a research document that includes the following sections: question - restate the question asked, high level answer - at most 1-3 paragraph high level executive summary of the document, research - subsection by subsection summary of the major aspects/dimensions/components of the question researched where each section starts with a description of the aspect continues with the relevance to the question continues with various viewpoints on the aspect and ends with a conclusion on the aspect (references held to the final reference section), proposals - multiple alternative implementation proposals on how the product could be improved using what has been learned each with value prop / implementation complexity / pros / cons / risks, references with a 1 sentence description and hyper and code links. 
-
 * need a way to prevent tabs using delegation from throwing the unread flag and triggering a notification if they are just waiting on agent responses and not completely done. 
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
-* Tabs should support nesting. Each tab may have a single parent tab and multiple child tabs. When a tab has a parent or children, the tab should render a new tab strip within the tab body at the top, above the metadata bar. The leftmost tab label will be the parent tab, if the tab has a parent. The remaining tab labels will be the child tab labels. When a nested tab label is clicked, the nested tab is shown in place of the parent.
-When the parent label is clicked, the parent tab is shown in place of the child. When a nested tab is shown, but is then closed, the parent tab is shown in its place. Closing a parent tab will close all child tabs. the only way, for now, to nest tabs is when one harness launches another via MCP. 
-
 * update rate-plan-complexity based on recent planning outcomes.
-
 
 * Run a project setup script when a new workspace is provisioned. Conductor runs a repository-specific setup script after checkout to install dependencies or generate files. Janissary provisions a clean clone for a workspaced shell or harness, and profiles can launch a sequence of application commands (`product/specs/workspaced-agent.md`, `product/specs/profiles.md`). Let a project opt into a setup script that runs inside each new workspace before its first shell or harness starts, and show setup progress and failures alongside clone progress. Estimated complexity is high because setup has to participate in readiness and cancellation on both local and remote hosts. [Conductor workspace setup scripts](https://www.conductor.build/docs/reference/scripts#setup-scripts)
 
