@@ -154,6 +154,18 @@ describe('sentenceUnits', () => {
       const units = sentenceUnits('Start here.\n`code` Then after.', 1);
       expect(units[1]).toMatchObject({ line: 2, column: 8 });
     });
+
+    it('strips blockquote markers from continuation lines before splitting sentences', () => {
+      const units = sentenceUnits('> First sentence.\n> Second sentence.', 1);
+      expect(units).toMatchObject([
+        { line: 1, column: 3, words: ['first', 'sentence'] },
+        { line: 2, column: 3, words: ['second', 'sentence'] },
+      ]);
+
+      const nested = sentenceUnits('>> First sentence.\n>> Second sentence.', 1);
+      expect(nested).toHaveLength(2);
+      expect(nested[1]).toMatchObject({ line: 2, column: 4 });
+    });
   });
 
   describe('positions', () => {

@@ -142,7 +142,7 @@ function joinRange(
     const rawLine = dropTrailingCarriageReturn(rawLines[line - 1] ?? '');
     const maskedLine = dropTrailingCarriageReturn(maskedLines[line - 1] ?? '');
     const lead = firstNonBlankIndex(rawLine);
-    const sliceAt = line === firstLine ? lead + contentStart(rawLine.slice(lead)) : lead;
+    const sliceAt = lead + contentStart(rawLine.slice(lead));
     const piece = maskedLine.slice(sliceAt);
     if (piece === '') {
       continue;
