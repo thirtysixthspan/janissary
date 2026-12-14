@@ -200,6 +200,12 @@ describe('target loading', () => {
 });
 
 describe('declaresVariation', () => {
+  afterEach(() => {
+    for (const dir of tempDirs.splice(0)) {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
   it('exempts the candidate-selection shape through the hyphen share', () => {
     const match = possessive('its own candidate-selection step', 31);
     const loaded = loadedFromText("When handed over by a caller, you may skip this step's selection.\n");
