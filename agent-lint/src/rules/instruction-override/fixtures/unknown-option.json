@@ -1,0 +1,4 @@
+{
+  "files": ["caller.md", "target.md", "AGENTS.md"],
+  "rules": { "instruction-override": { "severity": "warn", "bogus": true } }
+}

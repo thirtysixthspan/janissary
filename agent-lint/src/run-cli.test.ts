@@ -269,6 +269,7 @@ describe('runCli', () => {
       'generic-instruction': 'warn',
       'missing-task-reference': 'error',
       'missing-package-script': 'error',
+      'instruction-override': 'warn',
     });
   });
 

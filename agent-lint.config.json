@@ -20,6 +20,7 @@
       "related_threshold": 0.35
     },
     "filler-phrase": { "severity": "warn" },
-    "generic-instruction": { "severity": "warn" }
+    "generic-instruction": { "severity": "warn" },
+    "instruction-override": { "severity": "warn" }
   }
 }
