@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import type { Tab, TabRuntime } from './types.js';
 
 export function tabRuntime(tab: Tab): TabRuntime {
@@ -16,6 +16,14 @@ export function tabIncarnation(tab: Tab): string {
   const runtime = tabRuntime(tab);
   runtime.incarnation ??= randomUUID();
   return runtime.incarnation;
+}
+
+export function incarnationIdentity(incarnation: string): string {
+  return createHash('sha256').update(incarnation).digest('hex');
+}
+
+export function tabIdentityOf(tab: Tab): string {
+  return incarnationIdentity(tabIncarnation(tab));
 }
 
 export function runtimeFor(tabs: Tab[], label: string): TabRuntime | undefined {

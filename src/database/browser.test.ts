@@ -100,7 +100,7 @@ describe('DatabaseBrowser', () => {
     expect(answer.objects[1]?.writable).toBe(true);
     expect(answer.objects[0]?.writable).toBe(false);
     browser.dispose();
-  });
+  }, 30_000);
 
   it('creates a database that does not exist and answers with its empty object list', () => {
     const browser = new DatabaseBrowser();

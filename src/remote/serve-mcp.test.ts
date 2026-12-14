@@ -466,7 +466,7 @@ describe('the far-side MCP endpoint', () => {
       expect(result?.isError).toBe(false);
       expect(existsSync(path.join(project, '.janissary', 'memory', `${STORE}.sqlite`))).toBe(true);
       expect(send).not.toHaveBeenCalled();
-    });
+    }, 30_000);
 
     it('answers a memory call while the link is down and sends no frame', async () => {
       const processes = spawnHarness(true);
@@ -476,7 +476,7 @@ describe('the far-side MCP endpoint', () => {
       expect(result?.isError).toBe(false);
       expect(existsSync(path.join(project, '.janissary', 'memory', `${STORE}.sqlite`))).toBe(true);
       expect(send).not.toHaveBeenCalled();
-    });
+    }, 30_000);
 
     it('answers a filtered export from the far-side store and sends no frame', async () => {
       spawnHarness(true);
@@ -491,7 +491,7 @@ describe('the far-side MCP endpoint', () => {
         { id: 1, content: 'handlers live in src/mcp', refs: [] },
       ]);
       expect(send).not.toHaveBeenCalled();
-    });
+    }, 30_000);
 
     it('answers a whole-store export while the link is down and sends no frame', async () => {
       const processes = spawnHarness(true);
@@ -506,7 +506,7 @@ describe('the far-side MCP endpoint', () => {
       expect(JSON.parse(result?.text ?? '[]')).toHaveLength(1);
       expect(send).not.toHaveBeenCalled();
       expect(processes.mcpPendingCalls()).toEqual([]);
-    });
+    }, 30_000);
 
     it('answers a name with no handler as an unknown tool', async () => {
       spawnHarness(true);

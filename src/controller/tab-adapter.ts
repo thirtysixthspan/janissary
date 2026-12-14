@@ -11,6 +11,7 @@ export type TabControllerAdapter = {
   moveTab(dir: -1 | 1): void;
   reorderTab(dir: -1 | 1): void;
   reorderTabTo(from: number, to: number): void;
+  reorderTabToSibling(parentIdentity: string, sourceIdentity: string, destinationIdentity: string): void;
   closeTab(label: string, terminalExited?: string): void;
   renameTab(index: number, title: string): void;
   editQueuedCommand(index: number, text: string, tab?: string): void;
@@ -33,6 +34,7 @@ export function createTabControllerAdapter(managers: Managers): TabControllerAda
     moveTab: (dir) => managers.tab.moveTab(dir),
     reorderTab: (dir) => managers.tab.reorderTab(dir),
     reorderTabTo: (from, to) => managers.tab.reorderTabTo(from, to),
+    reorderTabToSibling: (parentIdentity, sourceIdentity, destinationIdentity) => managers.tab.reorderTabTo(parentIdentity, sourceIdentity, destinationIdentity),
     closeTab: (label, terminalExited) => {
       const index = managers.tab.findIndex(label);
       const tab = managers.tab.tabs[index];

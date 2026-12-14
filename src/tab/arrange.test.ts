@@ -4,6 +4,7 @@ import { messageBus } from '../bus.js';
 import { makeTab } from './index.js';
 import { moveToOtherPane } from './split.js';
 import { TabManager } from './manager.js';
+import { tabIdentityOf, tabRuntime } from './runtime.js';
 import type { Tab } from './types.js';
 
 const managers: TabManager[] = [];
@@ -15,6 +16,15 @@ afterEach(() => {
 
 function tab(label: string, group = 1, fields: Partial<Tab> = {}): Tab {
   return { ...makeTab(label, '#123456', 1, [], [], undefined, group, `#${String(group).padStart(6, '0')}`), ...fields };
+}
+
+function nested(
+  label: string, incarnation: string, parentIncarnation?: string, group = 1, fields: Partial<Tab> = {},
+): Tab {
+  const created = tab(label, group, fields);
+  tabRuntime(created).incarnation = incarnation;
+  if (parentIncarnation !== undefined) created.parentIncarnation = parentIncarnation;
+  return created;
 }
 
 function setup(tabs: Tab[] = [tab('janus')], activeLabel = tabs[0]?.label ?? ''): TabManager {
@@ -73,6 +83,39 @@ describe('TabManager.arrangeTab move', () => {
     expect(monitorManager.tabs.map((entry) => entry.label)).toEqual(['janus', 'report', 'monitor']);
   });
 
+  it('moves a named child among its direct siblings without moving its parent or unrelated roots', () => {
+    const manager = setup([
+      nested('parent', 'parent-incarnation'),
+      nested('child-one', 'child-one-incarnation', 'parent-incarnation'),
+      nested('child-two', 'child-two-incarnation', 'parent-incarnation'),
+      nested('child-three', 'child-three-incarnation', 'parent-incarnation'),
+      nested('other-root', 'other-root-incarnation'),
+    ], 'other-root');
+    const siblingLabels = () => manager.tabs
+      .filter((entry) => entry.parentIncarnation === 'parent-incarnation')
+      .map((entry) => entry.label);
+    const rootLabels = () => manager.tabs
+      .filter((entry) => entry.parentIncarnation === undefined)
+      .map((entry) => entry.label);
+
+    expect(manager.arrangeTab('child-three', { kind: 'move', position: 1 })).toBe(true);
+    expect(siblingLabels()).toEqual(['child-three', 'child-one', 'child-two']);
+    expect(manager.tabs[manager.activeTab]?.label).toBe('other-root');
+
+    expect(manager.arrangeTab('child-three', { kind: 'move', position: 2 })).toBe(true);
+    expect(siblingLabels()).toEqual(['child-one', 'child-three', 'child-two']);
+
+    expect(manager.arrangeTab('child-one', { kind: 'move', position: 99 })).toBe(true);
+    expect(siblingLabels()).toEqual(['child-three', 'child-two', 'child-one']);
+    expect(rootLabels()).toEqual(['parent', 'other-root']);
+
+    const { dirty, result } = arrangeWithDirty(manager, 'child-one', { kind: 'move', position: 3 });
+    expect(result).toBe(true);
+    expect(siblingLabels()).toEqual(['child-three', 'child-two', 'child-one']);
+    expect(dirty).not.toHaveBeenCalled();
+    expect(manager.tabs[manager.activeTab]?.label).toBe('other-root');
+  });
+
   it('moves a hidden docked system tab among center mates without changing sidebar order', () => {
     const manager = setup([
       tab('center-one'),
@@ -91,6 +134,21 @@ describe('TabManager.arrangeTab move', () => {
     expect(manager.tabs.filter((entry) => entry.dock === 'left' && !entry.hidden).map((entry) => entry.label))
       .toEqual(['files', 'notifications']);
     expect(manager.byLabel('system')).toMatchObject({ hidden: true, dock: 'left' });
+  });
+});
+
+describe('TabManager.reorderTabTo string form', () => {
+  it('moves a child forward into the destination sibling’s prior position through the string dispatch', () => {
+    const parent = nested('parent', 'parent-incarnation');
+    const first = nested('first', 'first-incarnation', 'parent-incarnation');
+    const second = nested('second', 'second-incarnation', 'parent-incarnation');
+    const third = nested('third', 'third-incarnation', 'parent-incarnation');
+    const unrelated = nested('unrelated', 'unrelated-incarnation');
+    const manager = setup([parent, first, second, third, unrelated]);
+
+    manager.reorderTabTo(tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['parent', 'second', 'third', 'first', 'unrelated']);
   });
 });
 
@@ -167,6 +225,120 @@ describe('TabManager.arrangeTab pane and split', () => {
     }
     const only = setup([tab('only')]);
     expect(only.arrangeTab('only', { kind: 'pane', side: 'right' })).toBe(false);
+  });
+});
+
+describe('TabManager.arrangeTab branch placement', () => {
+  it('moves the whole branch for a pane or split request naming a descendant', () => {
+    const paneManager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+    ], 'other');
+    expect(paneManager.arrangeTab('child', { kind: 'pane', side: 'right' })).toBe(true);
+    expect(paneManager.byLabel('root')?.pane).toBe('right');
+    expect(paneManager.byLabel('child')?.pane).toBe('right');
+    expect(paneManager.tabs[paneManager.activeTab]?.label).toBe('other');
+    expect(paneManager.secondaryTabLabel).toBe('child');
+
+    const splitManager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+    ], 'other');
+    expect(splitManager.arrangeTab('child', { kind: 'split' })).toBe(true);
+    expect(splitManager.byLabel('root')?.pane).toBe('right');
+    expect(splitManager.byLabel('child')?.pane).toBe('right');
+    expect(splitManager.tabs[splitManager.activeTab]?.label).toBe('other');
+  });
+
+  it('keeps a displayed descendant active in the destination when another member is named', () => {
+    const manager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+    ], 'child');
+    expect(manager.arrangeTab('root', { kind: 'split' })).toBe(true);
+    expect(manager.byLabel('root')?.pane).toBe('right');
+    expect(manager.byLabel('child')?.pane).toBe('right');
+    expect(manager.tabs[manager.activeTab]?.label).toBe('child');
+    expect(manager.secondaryTabLabel).toBe('other');
+  });
+
+  it('keeps a displayed descendant as the secondary selection in the destination pane', () => {
+    const manager = setup([
+      tab('active'),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 1, { pane: 'right' }),
+      tab('other-right', 1, { pane: 'right' }),
+    ], 'active');
+    manager.secondaryTabLabel = 'child';
+    expect(manager.arrangeTab('root', { kind: 'pane', side: 'right' })).toBe(true);
+    expect(manager.byLabel('root')?.pane).toBe('right');
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+    expect(manager.secondaryTabLabel).toBe('child');
+  });
+
+  it('keeps the focused tab shown when a branch consolidates into its pane', () => {
+    const manager = setup([
+      tab('active'),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 1, { pane: 'right' }),
+      tab('other-right', 1, { pane: 'right' }),
+    ], 'active');
+    manager.secondaryTabLabel = 'child';
+    expect(manager.arrangeTab('root', { kind: 'pane', side: 'left' })).toBe(true);
+    expect(manager.byLabel('root')?.pane).toBeUndefined();
+    expect(manager.byLabel('child')?.pane).toBeUndefined();
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+    expect(manager.secondaryTabLabel).toBe('other-right');
+  });
+
+  it('moves a named descendant branch into a group as one contiguous run', () => {
+    const manager = setup([
+      tab('active'),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation'),
+      tab('other'),
+      tab('dest-a', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+      tab('dest-b', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+    ]);
+    expect(manager.arrangeTab('child', { kind: 'group', selector: 'review' })).toBe(true);
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['active', 'other', 'dest-a', 'dest-b', 'root', 'child']);
+    expect(manager.byLabel('root')).toMatchObject({ group: 2, groupName: 'Review', groupColor: '#aabbcc' });
+    expect(manager.byLabel('child')).toMatchObject({ group: 2, groupName: 'Review', groupColor: '#aabbcc' });
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+  });
+
+  it('lands the branch after existing group members when the named member is already in the group', () => {
+    const manager = setup([
+      tab('active'),
+      tab('dest-a', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+      tab('other'),
+      tab('dest-b', 2, { groupName: 'Review', groupColor: '#aabbcc' }),
+    ]);
+    expect(manager.arrangeTab('child', { kind: 'group', selector: 'review' })).toBe(true);
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['active', 'dest-a', 'other', 'dest-b', 'root', 'child']);
+    expect(manager.byLabel('root')?.group).toBe(2);
+    expect(manager.byLabel('child')?.group).toBe(2);
+    expect(manager.tabs[manager.activeTab]?.label).toBe('active');
+  });
+
+  it('refuses a pane move naming an ineligible descendant with the branch unchanged', () => {
+    const manager = setup([
+      nested('root', 'root-incarnation'),
+      nested('child', 'child-incarnation', 'root-incarnation', 1, { dock: 'left', view: 'files' }),
+      tab('other'),
+    ]);
+    expect(manager.arrangeTab('child', { kind: 'pane', side: 'right' })).toBe(false);
+    expect(manager.arrangeTab('child', { kind: 'split' })).toBe(false);
+    expect(manager.tabs.map((entry) => entry.label)).toEqual(['root', 'child', 'other']);
+    expect(manager.byLabel('root')?.pane).toBeUndefined();
+    expect(manager.byLabel('child')?.dock).toBe('left');
+    expect(manager.byLabel('child')?.pane).toBeUndefined();
+    expect(manager.tabs[manager.activeTab]?.label).toBe('root');
   });
 });
 

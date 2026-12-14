@@ -1,4 +1,5 @@
 import { queueProjection } from '../command-queue/support.js';
+import { incarnationIdentity, tabIdentityOf } from './runtime.js';
 import type { Tab } from './types.js';
 import type { ConnectionView, PendingBatchView, PendingQuestionView, ScheduleView, TabView, TabViewBase } from '../protocol.js';
 import type { TabPluginDeclaration } from '../plugins/api.js';
@@ -136,6 +137,8 @@ export function buildTabView(tab: Tab, {
   // no client reader. The copy the client does get is `harness.sessionTerminated`, passed through above.
   const base: TabViewBase = {
     label: tab.label,
+    tabIdentity: tabIdentityOf(tab),
+    ...(tab.parentIncarnation !== undefined && { parentIdentity: incarnationIdentity(tab.parentIncarnation) }),
     ...(tab.hidden && { hidden: true }),
     ...(tab.systemShell && { systemShell: true }),
     backgroundReplies: backgroundRepliesFor(tab),

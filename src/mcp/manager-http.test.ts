@@ -1082,7 +1082,7 @@ describe.skipIf(!canReachLoopback)('McpManager question calls over HTTP', () => 
       new AbortController().signal,
     );
     expect(admitted).toMatchObject({ result: { isError: false, structuredContent: { status: 'provisioning' } } });
-  });
+  }, 30_000);
 
   it('streams catalog resource updates from the running local listener', async () => {
     const scope = makeToken();

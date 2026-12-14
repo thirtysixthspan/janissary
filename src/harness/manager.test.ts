@@ -1316,6 +1316,61 @@ describe('HarnessManager delegated launch', () => {
     expect(managers.pty.spawn).toHaveBeenCalledTimes(1);
   });
 
+  it('nests the child under its live caller while provisioning and after it starts', async () => {
+    const { tabs, resolveWorkspace } = start({}, (_managers, strip) => {
+      tabRuntime(strip[0]!).incarnation = 'janus-incarnation';
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.at(-1)).toMatchObject({ parentIncarnation: 'janus-incarnation' });
+    expect(tabs.at(-1)!.harness).toMatchObject({ status: 'provisioning', ptyId: '' });
+
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tabs.at(-1)).toMatchObject({ parentIncarnation: 'janus-incarnation' });
+    expect(tabs.at(-1)!.harness).toMatchObject({ status: 'running' });
+  });
+
+  it('publishes a delegated child in its caller pane and group while focus is in the other pane', async () => {
+    const { managers, tabs, resolveWorkspace } = start({}, (staged, strip) => {
+      const caller = strip[0]!;
+      tabRuntime(caller).incarnation = 'janus-incarnation';
+      caller.pane = 'right';
+      strip.push({ label: 'left-focus', group: 1 } as unknown as Tab);
+      const tabManager = staged.tab as unknown as { activeTab: number; insertTabInGroup: (tab: Tab) => void };
+      tabManager.activeTab = 1;
+      tabManager.insertTabInGroup = (tab) => {
+        const port = {
+          tabs: [...strip],
+          activeTab: tabManager.activeTab,
+          findIndex: (label: string) => port.tabs.findIndex((entry) => entry.label === label),
+        } as unknown as TabOperationsPort;
+        insertTab(port, tab);
+        strip.splice(0, strip.length, ...port.tabs);
+        tabManager.activeTab = port.activeTab;
+      };
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const child = tabs.find((candidate) => candidate.label === DELEGATED_CHILD_LABEL);
+    expect(child).toMatchObject({
+      pane: 'right', group: 3, groupName: 'Review', parentIncarnation: 'janus-incarnation',
+    });
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+    expect(tabs[(managers.tab as unknown as { activeTab: number }).activeTab]?.label).toBe('left-focus');
+
+    resolveWorkspace();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(tabs.find((candidate) => candidate.label === DELEGATED_CHILD_LABEL)?.pane).toBe('right');
+  });
+
+  it('leaves the child a root when the caller incarnation no longer matches the creator tab', async () => {
+    const { tabs } = start();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(tabs.at(-1)?.parentIncarnation).toBeUndefined();
+  });
+
   it('adds a numeric suffix when the generated child label is already taken', async () => {
     const { service, tabs, resolveWorkspace } = start({}, (_managers, strip) => {
       strip.push({ label: DELEGATED_CHILD_LABEL } as Tab);

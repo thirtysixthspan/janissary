@@ -1,13 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
-import { closeTab, insertTab, moveTabToOtherPane, reorderTab, reorderTabTo, setActiveTab, setDock } from './operations.js';
+import { closeTab, insertTab, moveTab, moveTabToOtherPane, reorderTab, reorderTabTo, reorderTabToSibling, setActiveTab, setDock } from './operations.js';
 import { MANAGER_TAB_RELEASE } from '../managers.js';
 import type { TabOperationsPort } from './operations.js';
 import type { CenterPane, Tab } from './types.js';
 import { beginDwell, UNREAD_DWELL_MS } from './dwell.js';
 import { repairSelections, recordLeavingActiveTab, popFocusHistory } from './selection-operations.js';
+import { tabIdentityOf, tabRuntime } from './runtime.js';
+import { messageBus } from '../bus.js';
 
 function tab(label: string, pane?: CenterPane, dock?: 'left' | 'right'): Tab {
   return { label, pane, dock, view: 'agent', hasUnread: true } as unknown as Tab;
+}
+
+function centerPaneOf(tabs: Tab[], label: string): string {
+  return tabs.find((candidate) => candidate.label === label)?.pane ?? 'left';
+}
+
+function nestedTab(label: string, incarnation: string, parentIncarnation?: string, pane?: CenterPane): Tab {
+  const nested = tab(label, pane);
+  tabRuntime(nested).incarnation = incarnation;
+  nested.parentIncarnation = parentIncarnation;
+  return nested;
 }
 
 function pluginTab(label: string, id: string): Tab {
@@ -189,6 +202,75 @@ describe('moveTabToOtherPane', () => {
     expect(port.activeTab).toBe(port.findIndex('left-1'));
     expect(port.secondaryTabLabel).toBe('left-2');
   });
+
+  it('moves the whole branch through the split route and keeps a displayed descendant active', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const other = nestedTab('other', 'other-incarnation', undefined, 'left');
+    const port = makePort([root, child, other], 1);
+    moveTabToOtherPane(port, 0);
+    expect(port.tabs.find((candidate) => candidate.label === 'root')?.pane).toBe('right');
+    expect(port.tabs[port.activeTab]?.label).toBe('child');
+    expect(centerPaneOf(port.tabs, 'child')).toBe('right');
+    expect(port.secondaryTabLabel).toBe('other');
+  });
+
+  it('refuses a split for a lone hierarchy through the split route', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const port = makePort([root, child], 0);
+    moveTabToOtherPane(port, 1);
+    expect(port.tabs.every((candidate) => candidate.pane === undefined || candidate.pane === 'left')).toBe(true);
+    expect(port.tabs[port.activeTab]?.label).toBe('root');
+    expect(port.repairSelections).not.toHaveBeenCalled();
+  });
+});
+
+describe('moveTab', () => {
+  const hierarchy = () => {
+    const rootA = nestedTab('root-a', 'root-a-incarnation');
+    const childA = nestedTab('child-a', 'child-a-incarnation', 'root-a-incarnation');
+    const rootB = nestedTab('root-b', 'root-b-incarnation');
+    const childB = nestedTab('child-b', 'child-b-incarnation', 'root-b-incarnation');
+    return [rootA, childA, rootB, childB];
+  };
+
+  it('lands on the next root body when cycling forward from a displayed descendant', () => {
+    const port = makePort(hierarchy(), 1);
+    moveTab(port, 1);
+    expect(port.tabs[port.activeTab]?.label).toBe('root-b');
+  });
+
+  it('wraps to the last root when cycling backward from the first root', () => {
+    const port = makePort(hierarchy(), 0);
+    moveTab(port, -1);
+    expect(port.tabs[port.activeTab]?.label).toBe('root-b');
+  });
+
+  it('cycles a displayed descendant in a sole-hierarchy list to its own root body', () => {
+    const forward = makePort(hierarchy().slice(0, 2), 1);
+    moveTab(forward, 1);
+    expect(forward.tabs[forward.activeTab]?.label).toBe('root-a');
+
+    const backward = makePort(hierarchy().slice(0, 2), 1);
+    moveTab(backward, -1);
+    expect(backward.tabs[backward.activeTab]?.label).toBe('root-a');
+  });
+
+  it('steps from a docked active tab with no root among the candidates to the next root in the direction', () => {
+    const docked = tab('docked', undefined, 'left');
+    const port = makePort([docked, ...hierarchy()], 0);
+    moveTab(port, 1);
+    expect(port.tabs[port.activeTab]?.label).toBe('root-a');
+  });
+
+  it('does nothing when the list has no center-action roots', () => {
+    const docked = tab('docked', undefined, 'left');
+    const hidden = { ...tab('hidden'), hidden: true } as Tab;
+    const port = makePort([docked, hidden], 0);
+    moveTab(port, 1);
+    expect(port.activeTab).toBe(0);
+  });
 });
 
 describe('closeTab', () => {
@@ -255,6 +337,150 @@ describe('closeTab', () => {
     port.focusHistory = ['left-1', 'right-1'];
     closeTab(port, 1);
     expect(port.focusHistory).toEqual(['left-1']);
+  });
+
+  it('closes a visible child subtree, leaves an unrelated sibling open, and renumbers survivors', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'left');
+    const sibling = nestedTab('sibling', 'sibling-incarnation', undefined, 'left');
+    root.number = 10;
+    child.number = 11;
+    grandchild.number = 12;
+    sibling.number = 13;
+    const port = makePort([root, child, grandchild, sibling], 0);
+    port.focusHistory = ['root', 'child', 'grandchild', 'sibling'];
+
+    closeTab(port, 1);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['root', 'sibling']);
+    expect(port.tabs.map((t) => t.number)).toEqual([1, 2]);
+    expect(port.focusHistory).toEqual(['root', 'sibling']);
+    expect(port.managerServices.shell.closeTab).toHaveBeenCalledWith('child');
+    expect(port.managerServices.shell.closeTab).toHaveBeenCalledWith('grandchild');
+    expect(port.managerServices.shell.closeTab).not.toHaveBeenCalledWith('sibling');
+    expect(port.managerServices.shell.closeTab).not.toHaveBeenCalledWith('root');
+  });
+
+  it('closes an ancestor subtree and preserves the relative order of surviving siblings', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const first = nestedTab('first', 'first-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const second = nestedTab('second', 'second-incarnation', undefined, 'left');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'left');
+    const port = makePort([root, first, child, second, grandchild], 3);
+
+    closeTab(port, 0);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['first', 'second']);
+    expect(port.tabs.map((t) => t.number)).toEqual([1, 2]);
+    expect(port.tabs[port.activeTab]?.label).toBe('second');
+  });
+
+  it('replaces a displayed descendant in the active pane with its nearest surviving ancestor', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'left');
+    const other = nestedTab('other', 'other-incarnation', undefined, 'left');
+    const port = makePort([root, child, grandchild, other], 2);
+    port.focusHistory = ['other'];
+
+    closeTab(port, 1);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['root', 'other']);
+    expect(port.tabs[port.activeTab]?.label).toBe('root');
+  });
+
+  it('replaces a displayed descendant in the secondary pane with its ancestor in that pane', () => {
+    const left = nestedTab('left-active', 'left-incarnation', undefined, 'left');
+    const root = nestedTab('root', 'root-incarnation', undefined, 'right');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'right');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'right');
+    const leftOther = nestedTab('left-other', 'left-other-incarnation', undefined, 'left');
+    const port = makePort([left, root, child, grandchild, leftOther], 0, 'grandchild');
+
+    closeTab(port, 2);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['left-active', 'root', 'left-other']);
+    expect(port.tabs[port.activeTab]?.label).toBe('left-active');
+    expect(port.secondaryTabLabel).toBe('root');
+  });
+
+  it('falls back within the secondary pane when the surviving ancestor sits in the other pane', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const otherRight = nestedTab('other-right', 'other-right-incarnation', undefined, 'right');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'right');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'right');
+    const port = makePort([root, otherRight, child, grandchild], 0, 'grandchild');
+
+    closeTab(port, 2);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['root', 'other-right']);
+    expect(port.tabs[port.activeTab]?.label).toBe('root');
+    expect(port.secondaryTabLabel).toBe('other-right');
+  });
+
+  it('uses the existing outside-subtree fallback when a root with a displayed descendant closes', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'right');
+    const unrelatedLeft = nestedTab('unrelated-left', 'unrelated-left-incarnation', undefined, 'left');
+    const unrelatedRight = nestedTab('unrelated-right', 'unrelated-right-incarnation', undefined, 'right');
+    const port = makePort([root, child, grandchild, unrelatedLeft, unrelatedRight], 2, 'unrelated-left');
+
+    closeTab(port, 0);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['unrelated-left', 'unrelated-right']);
+    expect(port.tabs[port.activeTab]?.label).toBe('unrelated-right');
+    expect(port.secondaryTabLabel).toBe('unrelated-left');
+  });
+
+  it('collapses the split when the close empties a pane', () => {
+    const left = nestedTab('left-survivor', 'left-incarnation', undefined, 'left');
+    const root = nestedTab('root', 'root-incarnation', undefined, 'right');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'right');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'right');
+    const port = makePort([left, root, child, grandchild], 0, 'grandchild');
+
+    closeTab(port, 1);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['left-survivor']);
+    expect(port.tabs.some((t) => t.pane === 'right')).toBe(false);
+    expect(port.secondaryTabLabel).toBeUndefined();
+  });
+
+  it('defers the badge of the nearest surviving ancestor a close promotes to active', () => {
+    vi.useFakeTimers();
+    try {
+      const root = nestedTab('root', 'root-incarnation');
+      const child = nestedTab('child', 'child-incarnation', 'root-incarnation');
+      const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation');
+      const port = makePort([root, child, grandchild], 2);
+
+      closeTab(port, 1);
+
+      expect(port.tabs[port.activeTab]?.label).toBe('root');
+      expect(port.tabs[port.activeTab]?.hasUnread).toBe(true);
+      vi.advanceTimersByTime(UNREAD_DWELL_MS);
+      expect(port.tabs[port.activeTab]?.hasUnread).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('removes an already-claimed member without releasing it again', () => {
+    const root = nestedTab('root', 'root-incarnation', undefined, 'left');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation', 'left');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation', 'left');
+    tabRuntime(grandchild).closing = true;
+    const sibling = nestedTab('sibling', 'sibling-incarnation', undefined, 'left');
+    const port = makePort([root, child, grandchild, sibling], 0);
+
+    closeTab(port, 1);
+
+    expect(port.tabs.map((t) => t.label)).toEqual(['root', 'sibling']);
+    expect(port.managerServices.shell.closeTab).toHaveBeenCalledWith('child');
+    expect(port.managerServices.shell.closeTab).not.toHaveBeenCalledWith('grandchild');
   });
 });
 
@@ -395,5 +621,111 @@ describe('the unread dwell follows the tab an operation leaves active', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('reorderTabToSibling', () => {
+  const family = () => {
+    const parent = nestedTab('parent', 'parent-incarnation');
+    const first = nestedTab('first', 'first-incarnation', 'parent-incarnation');
+    const second = nestedTab('second', 'second-incarnation', 'parent-incarnation');
+    const third = nestedTab('third', 'third-incarnation', 'parent-incarnation');
+    const unrelated = nestedTab('unrelated', 'unrelated-incarnation');
+    return { parent, first, second, third, unrelated, tabs: [parent, first, second, third, unrelated] };
+  };
+  const labelsOf = (port: TabOperationsPort) => port.tabs.map((entry) => entry.label);
+  const expectRefused = (port: TabOperationsPort, parentIdentity: string, sourceIdentity: string, destinationIdentity: string) => {
+    const before = labelsOf(port);
+    const dirty = vi.fn();
+    const subscription = messageBus.on('state', 'dirty', dirty);
+    reorderTabToSibling(port, parentIdentity, sourceIdentity, destinationIdentity);
+    subscription.unsubscribe();
+    expect(labelsOf(port)).toEqual(before);
+    expect(port.repairSelections).not.toHaveBeenCalled();
+    expect(dirty).not.toHaveBeenCalled();
+  };
+
+  it('moves a child forward into the destination sibling’s prior position', () => {
+    const { parent, first, third, tabs } = family();
+    const port = makePort(tabs);
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+    expect(labelsOf(port)).toEqual(['parent', 'second', 'third', 'first', 'unrelated']);
+  });
+
+  it('moves a child backward into the destination sibling’s prior position', () => {
+    const { parent, first, third, tabs } = family();
+    const port = makePort(tabs);
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(third), tabIdentityOf(first));
+    expect(labelsOf(port)).toEqual(['parent', 'third', 'first', 'second', 'unrelated']);
+  });
+
+  it('retains the active tab when an inactive child moves and starts no dwell for the moved child', () => {
+    vi.useFakeTimers();
+    try {
+      const { parent, first, third, tabs } = family();
+      const port = makePort(tabs, 4);
+      reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(third));
+      expect(port.tabs[port.activeTab]?.label).toBe('unrelated');
+      vi.advanceTimersByTime(UNREAD_DWELL_MS);
+      expect(port.tabs.find((entry) => entry.label === 'first')?.hasUnread).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('retains the active tab when the active child itself moves', () => {
+    const { parent, first, second, tabs } = family();
+    const port = makePort(tabs, 2);
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(second), tabIdentityOf(first));
+    expect(labelsOf(port)).toEqual(['parent', 'second', 'first', 'third', 'unrelated']);
+    expect(port.tabs[port.activeTab]?.label).toBe('second');
+  });
+
+  it('refuses an unknown parent identity without moving, repairing, or emitting', () => {
+    const { first, second, tabs } = family();
+    const port = makePort(tabs);
+    const stale = nestedTab('stale-parent', 'stale-parent-incarnation');
+    expectRefused(port, tabIdentityOf(stale), tabIdentityOf(first), tabIdentityOf(second));
+  });
+
+  it('refuses an unknown source identity without moving, repairing, or emitting', () => {
+    const { parent, second, tabs } = family();
+    const port = makePort(tabs);
+    const stale = nestedTab('stale-source', 'stale-source-incarnation', 'parent-incarnation');
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(stale), tabIdentityOf(second));
+  });
+
+  it('refuses an unknown destination identity without moving, repairing, or emitting', () => {
+    const { parent, first, tabs } = family();
+    const port = makePort(tabs);
+    const stale = nestedTab('stale-destination', 'stale-destination-incarnation', 'parent-incarnation');
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(stale));
+  });
+
+  it('refuses a label played as an identity', () => {
+    const { parent, first, second, tabs } = family();
+    const port = makePort(tabs);
+    expectRefused(port, parent.label, first.label, second.label);
+  });
+
+  it('refuses a destination that belongs to another parent', () => {
+    const { parent, first, tabs } = family();
+    const otherParent = nestedTab('other-parent', 'other-parent-incarnation');
+    const otherChild = nestedTab('other-child', 'other-child-incarnation', 'other-parent-incarnation');
+    const port = makePort([...tabs, otherParent, otherChild]);
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(otherChild));
+  });
+
+  it('refuses a source equal to the destination', () => {
+    const { parent, second, tabs } = family();
+    const port = makePort(tabs);
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(second), tabIdentityOf(second));
+  });
+
+  it('refuses a named tab that is closing', () => {
+    const { parent, first, second, tabs } = family();
+    tabRuntime(first).closing = true;
+    const port = makePort(tabs);
+    expectRefused(port, tabIdentityOf(parent), tabIdentityOf(first), tabIdentityOf(second));
   });
 });

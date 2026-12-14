@@ -28,6 +28,7 @@ export type CoreRpcCall =
   | { method: 'moveTabToOtherPane'; params: { index: number } }
   | { method: 'reorderTab'; params: { dir: -1 | 1 } }
   | { method: 'reorderTabTo'; params: { from: number; to: number } }
+  | { method: 'reorderTabTo'; params: { parentIdentity: string; sourceIdentity: string; destinationIdentity: string } }
   | { method: 'resetAcp'; params: { tab: string } }
   // Close the "New harness" launch dialog without launching (Cancel/Escape).
   | { method: 'closeHarnessLaunch'; params: Record<string, never> }

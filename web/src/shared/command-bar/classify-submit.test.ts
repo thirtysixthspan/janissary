@@ -127,4 +127,22 @@ describe('classifyCommandBarSubmit', () => {
     expect(classifyCommandBarSubmit('nav', tabs, 0)).toEqual({ kind: 'run' });
     expect(classifyCommandBarSubmit('nav janus', tabs, 0)).toEqual({ kind: 'run' });
   });
+
+  it('quits for a bare close on the last qualifying root with open descendants', () => {
+    const branch = [
+      tab('root'),
+      tab('child', { parentIdentity: 'root-digest' }),
+      tab('grandchild', { parentIdentity: 'child-digest' }),
+    ];
+    expect(classifyCommandBarSubmit('close', branch, 0)).toEqual({ kind: 'confirm-quit' });
+    expect(classifyCommandBarSubmit('close child', branch, 0)).toEqual({ kind: 'confirm-close', index: 1 });
+    expect(classifyCommandBarSubmit('close grandchild', branch, 0)).toEqual({ kind: 'confirm-close', index: 2 });
+  });
+
+  it('counts a tab carrying only tabIdentity as a root for quit confirmation', () => {
+    const withIdentity = [tab('janus'), tab('other', { tabIdentity: 'own-digest' })];
+    expect(classifyCommandBarSubmit('close', withIdentity, 1)).toEqual({ kind: 'confirm-close', index: 1 });
+    expect(classifyCommandBarSubmit('close', [tab('only', { tabIdentity: 'own-digest' })], 0))
+      .toEqual({ kind: 'confirm-quit' });
+  });
 });

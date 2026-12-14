@@ -128,6 +128,21 @@ describe('HarnessTab', () => {
     render(<HarnessTab harness={makeHarness()} client={mockClient} label="claude" />);
   });
 
+  it('renders the nested strip immediately above the metadata bar', () => {
+    const { container } = render(
+      <HarnessTab
+        harness={makeHarness()} client={mockClient} label="claude"
+        nestedStrip={<div data-testid="nested-strip">related harnesses</div>}
+      />,
+    );
+    const harnessTab = container.querySelector('.harness-tab')!;
+    const strip = container.querySelector('[data-testid="nested-strip"]')!;
+    const meta = harnessTab.querySelector(':scope > .tab-meta')!;
+    expect(harnessTab.firstElementChild).toBe(strip);
+    expect(meta.previousElementSibling).toBe(strip);
+    expect(container.querySelector('[data-testid="nested-strip"]')).toBeInTheDocument();
+  });
+
   it('attaches to the PTY stream on mount', () => {
     render(<HarnessTab harness={makeHarness({ ptyId: 'pty-42' })} client={mockClient} label="claude" />);
     expect(vi.mocked(mockClient.attachPty as ReturnType<typeof vi.fn>)).toHaveBeenCalledWith(

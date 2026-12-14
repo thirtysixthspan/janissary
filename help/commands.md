@@ -143,7 +143,7 @@
 | `tab dock` | `tab dock <tab> left\|right` docks a tab into a sidebar |
 | `tab focus` | `tab focus <name>` focuses a tab by label or display alias |
 | `tab group` | `tab group <tab> <id\|name>` moves a tab into a group |
-| `tab move` | `tab move <tab> <position>` moves a tab among its strip mates |
+| `tab move` | `tab move <tab> <position>` moves a tab among its strip mates, or a nested child among its direct siblings |
 | `tab pane` | `tab pane <tab> left\|right` moves a tab into a pane |
 | `tab split` | `tab split <tab>` moves a tab to the other pane |
 | `tab undock` | `tab undock <tab>` returns a docked tab to the focused pane |

@@ -13,6 +13,10 @@ import { centerPane, isCenterActionTab } from './placement.js';
 import { hasSplit, moveToOtherPane } from './split.js';
 import { focusedPane, recentLabel } from './split-selection.js';
 import { revealTab } from './visibility.js';
+import { ancestorsOf, directChildrenOf, parentTabOf } from './hierarchy.js';
+import { selectSurvivor } from './survivor.js';
+import { computeReorderTo } from './reorder.js';
+import { tabIdentityOf } from './runtime.js';
 
 export type TabOperationsPort = {
   tabs: Tab[];
@@ -86,26 +90,83 @@ export function reorderTabTo(port: TabOperationsPort, from: number, to: number):
   reorderTabToOp(port.tabs, port.activeTab, from, to, (tabs, activeTab) => { port.tabs = tabs; port.activeTab = activeTab; }, () => port.tabs);
 }
 
+export function reorderTabToSibling(
+  port: TabOperationsPort, parentIdentity: string, sourceIdentity: string, destinationIdentity: string,
+): void {
+  const byIdentity = (identity: string) => port.tabs.find((tab) => tabIdentityOf(tab) === identity);
+  const parent = byIdentity(parentIdentity);
+  const source = byIdentity(sourceIdentity);
+  const destination = byIdentity(destinationIdentity);
+  if (!parent || !source || !destination) return;
+  if (parent.runtime?.closing || source.runtime?.closing || destination.runtime?.closing) return;
+  if (source === destination) return;
+  if (parentTabOf(port.tabs, source) !== parent || parentTabOf(port.tabs, destination) !== parent) return;
+  const result = computeReorderTo(port.tabs, port.tabs.indexOf(source), port.tabs.indexOf(destination));
+  if (!result) return;
+  const activeLabel = port.tabs[port.activeTab]?.label;
+  port.tabs = result.tabs;
+  port.activeTab = activeLabel === undefined ? -1 : port.findIndex(activeLabel);
+  port.repairSelections();
+  messageBus.emit('state', { type: 'dirty' });
+}
+
+function subtreeMembersOf(tabs: Tab[], target: Tab): Tab[] {
+  const visited = new Set<Tab>([target]);
+  const discovered = [target];
+  for (let i = 0; i < discovered.length; i++) {
+    const children = directChildrenOf(tabs, discovered[i]);
+    for (const child of children) {
+      if (visited.has(child)) continue;
+      visited.add(child);
+      discovered.push(child);
+    }
+  }
+  return [target, ...tabs.filter((tab) => tab !== target && visited.has(tab))];
+}
+
+function nearestSurvivingAncestor(tabs: Tab[], displayed: Tab | undefined, memberSet: Set<Tab>): Tab | undefined {
+  if (!displayed || !memberSet.has(displayed)) return undefined;
+  const ancestors = ancestorsOf(tabs, displayed);
+  return ancestors.find((ancestor) => !memberSet.has(ancestor));
+}
+
 export function closeTab(port: TabOperationsPort, index: number): Promise<void> | undefined {
   const closing = port.tabs[index];
   if (!closing) return;
+  const members = subtreeMembersOf(port.tabs, closing);
+  const memberSet = new Set(members);
+  const memberLabels = new Set(members.map((member) => member.label));
   const closingPane = centerPane(closing);
   const wasActive = index === port.activeTab;
   const wasSecondary = closing.label === port.secondaryTabLabel;
+  const activeDisplayed = port.tabs[port.activeTab];
+  const activePane = activeDisplayed ? centerPane(activeDisplayed) : closingPane;
+  const activeAncestor = nearestSurvivingAncestor(port.tabs, activeDisplayed, memberSet);
+  const activeWasRemoved = activeDisplayed !== undefined && memberSet.has(activeDisplayed);
+  const secondaryDisplayed = port.secondaryTabLabel === undefined
+    ? undefined : port.tabs.find((tab) => tab.label === port.secondaryTabLabel);
+  const secondaryAncestor = nearestSurvivingAncestor(port.tabs, secondaryDisplayed, memberSet);
   return closeTabOp(port.tabs, port.activeTab, index, port.managerServices, port.openFiles, (label) => {
     port.focusHistory = port.focusHistory.filter((entry) => entry !== label);
-  }, () => port.popFocusHistory((tab) => isCenterActionTab(tab) && centerPane(tab) === closingPane && tab.label !== closing.label), (tabs, activeTab) => {
+  }, () => port.popFocusHistory((tab) => isCenterActionTab(tab) && centerPane(tab) === closingPane && !memberLabels.has(tab.label)), (tabs, activeTab) => {
     port.tabs = tabs;
     port.activeTab = activeTab;
     const selected = tabs[activeTab];
-    if (wasActive && hasSplit(tabs) && (!selected || centerPane(selected) !== closingPane)) {
-      const replacement = recentLabel(tabs, port.focusHistory, (tab) => isCenterActionTab(tab) && centerPane(tab) === closingPane);
+    if (activeAncestor) {
+      const survivor = selectSurvivor(tabs, activePane, [activeAncestor.label], port.focusHistory);
+      if (survivor) port.activeTab = port.findIndex(survivor);
+    } else if ((wasActive || activeWasRemoved) && hasSplit(tabs) && (!selected || centerPane(selected) !== activePane)) {
+      const replacement = recentLabel(tabs, port.focusHistory, (tab) => isCenterActionTab(tab) && centerPane(tab) === activePane);
       if (replacement) port.activeTab = port.findIndex(replacement);
     }
-    if (wasSecondary) port.secondaryTabLabel = undefined;
+    if (secondaryAncestor && secondaryDisplayed) {
+      const survivor = selectSurvivor(tabs, centerPane(secondaryDisplayed), [secondaryAncestor.label], port.focusHistory);
+      if (survivor) port.secondaryTabLabel = survivor;
+      else if (wasSecondary) port.secondaryTabLabel = undefined;
+    } else if (wasSecondary) port.secondaryTabLabel = undefined;
     port.repairSelections();
     return port.activeTab;
-  }, () => port.tabs);
+  }, () => port.tabs, members);
 }
 
 export function renameTab(port: TabOperationsPort, index: number, title: string): string | undefined {

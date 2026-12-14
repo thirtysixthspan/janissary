@@ -1,0 +1,56 @@
+import type { TabView } from '@shared/protocol';
+import { tabFullName } from '../shared/tab/tab-name';
+
+export type NestedStripEntry = {
+  label: string;
+  tabIdentity?: string;
+  parentIdentity?: string;
+  displayName: string;
+  busy: boolean;
+  hasUnread: boolean;
+  groupColor: string;
+  dotColor: string;
+};
+
+export type NestedStripEntries = {
+  parent?: NestedStripEntry;
+  children: NestedStripEntry[];
+};
+
+export type NestedStripEntryView = NestedStripEntry & { visibleName: string };
+
+export type NestedStripEntriesView = {
+  parent?: NestedStripEntryView;
+  children: NestedStripEntryView[];
+};
+
+function toEntry(tab: TabView): NestedStripEntry {
+  return {
+    label: tab.label,
+    tabIdentity: tab.tabIdentity,
+    parentIdentity: tab.parentIdentity,
+    displayName: tabFullName(tab),
+    busy: tab.busy,
+    hasUnread: tab.hasUnread,
+    groupColor: tab.groupColor,
+    dotColor: tab.dotColor,
+  };
+}
+
+function isEligible(tab: TabView, displayedLabel: string): boolean {
+  return !tab.hidden && !tab.dock && tab.label !== displayedLabel;
+}
+
+export function nestedStripEntries(tabs: TabView[], displayedLabel: string): NestedStripEntries {
+  const displayed = tabs.find((tab) => tab.label === displayedLabel);
+  if (!displayed) return { children: [] };
+  const parent = displayed.parentIdentity === undefined
+    ? undefined
+    : tabs.find((tab) => isEligible(tab, displayedLabel) && tab.tabIdentity === displayed.parentIdentity);
+  const children = displayed.tabIdentity === undefined
+    ? []
+    : tabs
+      .filter((tab) => isEligible(tab, displayedLabel) && tab.parentIdentity === displayed.tabIdentity)
+      .map((tab) => toEntry(tab));
+  return { parent: parent ? toEntry(parent) : undefined, children };
+}

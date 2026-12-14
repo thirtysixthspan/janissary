@@ -97,8 +97,10 @@ const client = {
   attachPty: () => () => {},
 } as unknown as JanusClient;
 
+const terminalFocusMock = vi.hoisted(() => vi.fn());
+
 vi.mock('./shared/terminal/useXterm', () => ({
-  useXterm: () => ({ focus: vi.fn(), selection: { view: null, holds: () => false, text: () => '', clear: () => {} } }),
+  useXterm: () => ({ focus: terminalFocusMock, selection: { view: null, holds: () => false, text: () => '', clear: () => {} } }),
 }));
 
 // jsdom doesn't include ResizeObserver — Transcript observes its content element.
@@ -252,6 +254,60 @@ describe('App closing a tab from its button', () => {
     fireEvent.click(screen.getAllByTitle(/close/i)[0]!);
 
     expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'closeTab' }));
+  }, 15_000);
+
+  it('offers the quit confirm for the last root even with open descendants', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    act(() => {
+      stateListener!([
+        makeTab({ label: 'root' }),
+        makeTab({ label: 'child', parentIdentity: 'root-digest' }),
+        makeTab({ label: 'grandchild', parentIdentity: 'child-digest' }),
+      ], 0, 16, [], 'github-dark', 'dark', []);
+    });
+
+    fireEvent.click(screen.getAllByTitle(/close/i)[0]!);
+
+    expect(screen.getByText('Are you sure you want to quit?')).toBeInTheDocument();
+    expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'closeTab' }));
+  }, 15_000);
+
+  it('sends a descendant close without the quit confirm when its root is the last qualifying tab', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    act(() => {
+      stateListener!([
+        makeTab({ label: 'root' }),
+        makeTab({ label: 'child', parentIdentity: 'root-digest' }),
+        makeTab({ label: 'grandchild', parentIdentity: 'child-digest' }),
+      ], 0, 16, [], 'github-dark', 'dark', []);
+    });
+
+    fireEvent.click(screen.getAllByTitle(/close/i)[1]!);
+
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'child' } });
+    expect(screen.queryByText('Are you sure you want to quit?')).not.toBeInTheDocument();
+  }, 15_000);
+
+  it('leaves the whole branch open when the quit confirm for its root is cancelled', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    act(() => {
+      stateListener!([
+        makeTab({ label: 'root' }),
+        makeTab({ label: 'child', parentIdentity: 'root-digest' }),
+        makeTab({ label: 'grandchild', parentIdentity: 'child-digest' }),
+      ], 0, 16, [], 'github-dark', 'dark', []);
+    });
+
+    fireEvent.click(screen.getAllByTitle(/close/i)[0]!);
+    expect(screen.getByText('Are you sure you want to quit?')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel (n)' }));
+
+    expect(screen.queryByText('Are you sure you want to quit?')).not.toBeInTheDocument();
+    expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'closeTab' }));
+    expect(screen.getByText('grandchild')).toBeTruthy();
   }, 15_000);
 
   it('sends a system tab close directly without quit or unsaved confirmation', async () => {
@@ -1004,4 +1060,242 @@ it.each(['agent', 'harness', 'ssh', 'editor', 'files'])('shows reconnection in t
   render(<AppShell tabs={[]} client={disconnected} notificationsVisible={false}><div>{view} view</div></AppShell>);
   expect(screen.getByRole('status').textContent).toBe('Reconnecting…');
   expect(screen.getByText(`${view} view`)).toBeInTheDocument();
+});
+
+describe('App nested harness strip', () => {
+  beforeEach(() => {
+    sendMock.mockClear();
+    terminalFocusMock.mockClear();
+    stateListener = null;
+  });
+
+  function makeHarnessTab(overrides: Partial<TabView> = {}): TabView {
+    const label = overrides.label ?? 'harness';
+    return makeTab({
+      view: 'harness',
+      harness: { name: 'claude', program: 'claude', ptyId: `pty-${label}`, status: 'running' },
+      ...overrides,
+    });
+  }
+
+  function emit(tabs: TabView[], active: number, secondary?: number): void {
+    act(() => { stateListener!(tabs, active, 16, [], 'github-dark', 'dark', [], null, secondary); });
+  }
+
+  const rootA = () => makeHarnessTab({ label: 'root-a', tabIdentity: 'id-a' });
+  const childB = () => makeHarnessTab({ label: 'child-b', tabIdentity: 'id-b', parentIdentity: 'id-a' });
+
+  it('shows the strip in each split pane body and opens from the secondary pane without a pane activation', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const rightRoot = makeHarnessTab({ label: 'root-d', tabIdentity: 'id-d', pane: 'right' });
+    const rightChild = makeHarnessTab({
+      label: 'child-e', tabIdentity: 'id-e', parentIdentity: 'id-d', pane: 'right',
+    });
+    emit([rootA(), childB(), rightRoot, rightChild], 1, 3);
+
+    const primaryBody = container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!;
+    const secondaryBody = container.querySelector<HTMLElement>('[data-tab-label="child-e"]')!;
+    expect(within(primaryBody).getByRole('button', { name: 'Parent: root-a' })).toBeInTheDocument();
+    expect(within(secondaryBody).getByRole('button', { name: 'Parent: root-d' })).toBeInTheDocument();
+    expect(within(primaryBody).queryByRole('button', { name: 'Parent: root-d' })).toBeNull();
+
+    sendMock.mockClear();
+    fireEvent.click(within(secondaryBody).getByRole('button', { name: 'Parent: root-d' }));
+    expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'root-d' } });
+    expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'setActiveTab' }));
+    expect(primaryBody.style.display).toBe('flex');
+  }, 15_000);
+
+  it('opens a provisioning child before its PTY starts', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const provisioning = makeHarnessTab({
+      label: 'provisioning-child', tabIdentity: 'id-p', parentIdentity: 'id-a',
+      harness: { name: 'claude', program: 'claude', ptyId: '', status: 'provisioning' },
+    });
+    emit([rootA(), provisioning], 0);
+
+    const open = screen.getByRole('button', { name: 'provisioning-child' });
+    expect(open).toBeEnabled();
+    sendMock.mockClear();
+    fireEvent.click(open);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'provisioning-child' } });
+  }, 15_000);
+
+  it('adds a background child entry without changing the displayed harness or focus, truncating its visible name', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const tabs = [rootA()];
+    emit(tabs, 0);
+    terminalFocusMock.mockClear();
+    const focusBefore = document.activeElement;
+
+    const titledChild = makeHarnessTab({
+      label: 'child-b', tabIdentity: 'id-b', parentIdentity: 'id-a', title: 'a-very-long-child-name',
+    });
+    emit([rootA(), titledChild], 0);
+
+    const open = screen.getByRole('button', { name: 'a-very-long-child-name' });
+    expect(open).toHaveTextContent('a-very-long-chi…');
+    expect(open).not.toHaveTextContent('a-very-long-child-name');
+    expect(terminalFocusMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(focusBefore);
+    expect(container.querySelector<HTMLElement>('[data-tab-label="root-a"]')!.style.display).toBe('flex');
+    expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('none');
+  }, 15_000);
+
+  it('switches in the same pane to the destination terminal on strip open', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const tabs = [rootA(), childB()];
+    emit(tabs, 0);
+    sendMock.mockClear();
+    fireEvent.click(screen.getByRole('button', { name: 'child-b' }));
+    expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'child-b' } });
+
+    terminalFocusMock.mockClear();
+    emit(tabs, 1);
+    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('flex');
+  }, 15_000);
+
+  it('switches to the pending question instead of the terminal when the destination has one', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const child = makeHarnessTab({
+      label: 'child-b', tabIdentity: 'id-b', parentIdentity: 'id-a',
+      pendingQuestion: { id: 'q1', tab: 'child-b', kind: 'approve', question: 'Proceed?', options: ['Yes'] },
+    });
+    const tabs = [rootA(), child];
+    emit(tabs, 0);
+    fireEvent.click(screen.getByRole('button', { name: 'child-b' }));
+
+    terminalFocusMock.mockClear();
+    emit(tabs, 1);
+    expect(terminalFocusMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+  }, 15_000);
+
+  it('returns focus to the displayed terminal after a focused child close is removed', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    emit([rootA(), childB()], 0);
+
+    const close = screen.getByRole('button', { name: 'Close child-b' });
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    sendMock.mockClear();
+    fireEvent.click(close);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'child-b' } });
+
+    terminalFocusMock.mockClear();
+    emit([rootA()], 0);
+    expect(terminalFocusMock).toHaveBeenCalled();
+  }, 15_000);
+
+  it('does not steal focus after an unfocused child close is removed', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    emit([rootA(), childB()], 0);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close child-b' }));
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'child-b' } });
+
+    terminalFocusMock.mockClear();
+    emit([rootA()], 0);
+    expect(terminalFocusMock).not.toHaveBeenCalled();
+  }, 15_000);
+
+  it('returns focus to the pending question Cancel after a focused child close', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const pendingRoot = makeHarnessTab({
+      label: 'root-a', tabIdentity: 'id-a',
+      pendingQuestion: { id: 'q-a', tab: 'root-a', kind: 'approve', question: 'Proceed?', options: ['Yes'] },
+    });
+    emit([pendingRoot, childB()], 0);
+
+    const close = screen.getByRole('button', { name: 'Close child-b' });
+    close.focus();
+    fireEvent.click(close);
+
+    terminalFocusMock.mockClear();
+    emit([pendingRoot], 0);
+    expect(terminalFocusMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+  }, 15_000);
+
+  it('returns focus to the pending pick question Cancel after a focused child close', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const pendingRoot = makeHarnessTab({
+      label: 'root-a', tabIdentity: 'id-a',
+      pendingQuestion: {
+        id: 'q-a', tab: 'root-a', kind: 'pick', question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Conclusion' }],
+      },
+    });
+    emit([pendingRoot, childB()], 0);
+
+    const close = screen.getByRole('button', { name: 'Close child-b' });
+    close.focus();
+    fireEvent.click(close);
+
+    terminalFocusMock.mockClear();
+    emit([pendingRoot], 0);
+    expect(terminalFocusMock).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Cancel' }));
+  }, 15_000);
+
+  it('returns focus to the secondary terminal after a focused child close on a split-pane tab with a pending question', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const current = makeHarnessTab({
+      label: 'root-a', tabIdentity: 'id-a',
+      pendingQuestion: {
+        id: 'q-a', tab: 'root-a', kind: 'pick', question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Conclusion' }],
+      },
+    });
+    const secondary = makeHarnessTab({
+      label: 'root-d', tabIdentity: 'id-d', pane: 'right',
+      pendingQuestion: {
+        id: 'q-d', tab: 'root-d', kind: 'pick', question: 'Which sections?',
+        choices: [{ label: 'Intro' }, { label: 'Conclusion' }],
+      },
+    });
+    const secondaryChild = makeHarnessTab({
+      label: 'child-e', tabIdentity: 'id-e', parentIdentity: 'id-d', pane: 'right',
+    });
+    emit([current, secondary, secondaryChild], 0, 1);
+
+    const secondaryBody = container.querySelector<HTMLElement>('[data-tab-label="root-d"]')!;
+    const close = within(secondaryBody).getByRole('button', { name: 'Close child-e' });
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    sendMock.mockClear();
+    fireEvent.click(close);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'child-e' } });
+
+    terminalFocusMock.mockClear();
+    emit([current, secondary], 0, 1);
+    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(document.activeElement).not.toBe(screen.getByRole('button', { name: 'Cancel' }));
+  }, 15_000);
+
+  it('keeps the main-strip root close and Cmd+W on their existing paths', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const other = makeTab({ label: 'other-root' });
+    emit([rootA(), childB(), other], 0);
+
+    sendMock.mockClear();
+    fireEvent.click(screen.getAllByTitle('Close tab')[0]!);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'root-a' } });
+
+    sendMock.mockClear();
+    fireEvent.keyDown(globalThis as unknown as Window, { key: 'w', metaKey: true });
+    expect(sendMock).toHaveBeenCalledWith({ method: 'closeTab', params: { label: 'root-a' } });
+  }, 15_000);
 });

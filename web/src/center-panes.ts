@@ -10,6 +10,29 @@ export function entriesInPane(entries: TabEntry[], pane: 'left' | 'right'): TabE
   return entries.filter((entry) => centerPane(entry.tab) === pane);
 }
 
+export function rootEntryOf(entry: TabEntry, entries: TabEntry[]): TabEntry {
+  const seen = new Set<TabEntry>([entry]);
+  let current = entry;
+  while (current.tab.parentIdentity !== undefined) {
+    const parent = entries.find((candidate) => candidate.tab.tabIdentity === current.tab.parentIdentity);
+    if (parent === undefined || seen.has(parent)) return current;
+    seen.add(parent);
+    current = parent;
+  }
+  return current;
+}
+
+export function rootEntriesInPane(entries: TabEntry[], pane: 'left' | 'right'): TabEntry[] {
+  return entriesInPane(entries, pane).filter((entry) => rootEntryOf(entry, entries) === entry);
+}
+
+export function slotTabsInPane(entries: TabEntry[], pane: 'left' | 'right', current: TabEntry): TabView[] {
+  const root = rootEntryOf(current, entries);
+  return rootEntriesInPane(entries, pane).map((entry) => (entry === root && entry !== current
+    ? { ...entry.tab, label: current.tab.label, title: current.tab.title }
+    : entry.tab));
+}
+
 export function selectedIndexForPane(
   tabs: TabView[],
   activeTab: number,

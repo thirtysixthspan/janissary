@@ -33,7 +33,8 @@ export const CORE_PARAMS: Record<CoreRpcCall['method'], ParamsDecoder> = {
   moveTab: (p) => isOneOf(p.dir, DIRECTIONS),
   moveTabToOtherPane: (p) => isInteger(p.index),
   reorderTab: (p) => isOneOf(p.dir, DIRECTIONS),
-  reorderTabTo: (p) => isInteger(p.from) && isInteger(p.to),
+  reorderTabTo: (p) => (isInteger(p.from) && isInteger(p.to) && p.parentIdentity === undefined && p.sourceIdentity === undefined && p.destinationIdentity === undefined)
+    || (isString(p.parentIdentity) && isString(p.sourceIdentity) && isString(p.destinationIdentity) && p.from === undefined && p.to === undefined),
   resetAcp: (p) => isString(p.tab),
   closeHarnessLaunch: noParams,
   answerQuestion: (p) => isString(p.tab) && isString(p.id)

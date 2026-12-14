@@ -7,9 +7,12 @@ import { isCenterActionTab, isReportingTab, isSplitEligibleTab, centerPane } fro
 import { focusedPane } from './split-selection.js';
 import { moveToOtherPane, hasSplit } from './split.js';
 import { selectSurvivor } from './survivor.js';
+import { applyBranchGroup, branchMembersOf, oppositePane } from './branch-placement.js';
 import { removeTabAt } from './reorder.js';
-import { insertTabInGroup, renumberTabs } from './utils.js';
-import { setDock } from './operations.js';
+import { renumberTabs } from './utils.js';
+import { reorderTabToSibling, setDock } from './operations.js';
+import { directChildrenOf, parentTabOf } from './hierarchy.js';
+import { tabIdentityOf } from './runtime.js';
 
 export type TabArrangement =
   | { kind: 'move'; position: number }
@@ -36,6 +39,14 @@ export function arrangeTab(port: TabOperationsPort, label: string, change: TabAr
 }
 
 function moveTab(port: TabOperationsPort, tab: Tab, position: number): boolean {
+  const parent = parentTabOf(port.tabs, tab);
+  if (parent) {
+    const siblings = directChildrenOf(port.tabs, parent);
+    const destination = siblings[Math.min(position, siblings.length) - 1];
+    if (!destination || destination.label === tab.label) return true;
+    reorderTabToSibling(port, tabIdentityOf(parent), tabIdentityOf(tab), tabIdentityOf(destination));
+    return true;
+  }
   const mates = port.tabs.filter((candidate) => {
     if (candidate.label === tab.label) return true;
     if (tab.hidden) return isCenterActionTab(candidate) && candidate.group === tab.group && centerPane(candidate) === centerPane(tab);
@@ -65,45 +76,61 @@ function setColor(port: TabOperationsPort, tab: Tab, color: string): boolean {
 function moveGroup(port: TabOperationsPort, tab: Tab, selector: string): boolean {
   if (isReportingTab(tab)) return false;
   const group = resolveTabGroup(port.tabs, selector, tab, tab.dotColor);
-  if (group.id === tab.group) return true;
+  const branch = branchMembersOf(port.tabs, tab);
+  if (branch.every((member) => member.group === group.id)) return true;
   const activeLabel = port.tabs[port.activeTab]?.label;
-  const remaining = removeTabAt(port.tabs, port.findIndex(tab.label));
-  tab.group = group.id;
-  tab.groupName = group.name;
-  tab.groupColor = group.color;
-  port.tabs = insertTabInGroup(remaining, tab);
+  port.tabs = applyBranchGroup(port.tabs, branch, group);
   repairAfterReorder(port, activeLabel);
   return true;
+}
+
+function paneMoveSecondary(
+  tabs: Tab[],
+  branchLabels: ReadonlySet<string>,
+  tabLabel: string,
+  sourcePane: CenterPane,
+  activeLabel: string,
+  activePane: CenterPane,
+  targetPane: CenterPane,
+  secondaryLabel: string | undefined,
+  focusHistory: string[],
+  splitRemains: boolean,
+): string | undefined {
+  if (!splitRemains) return undefined;
+  if (branchLabels.has(activeLabel)) {
+    return selectSurvivor(tabs, oppositePane(targetPane), [secondaryLabel, activeLabel], focusHistory);
+  }
+  if (targetPane === activePane) {
+    return selectSurvivor(tabs, oppositePane(targetPane), [secondaryLabel], focusHistory);
+  }
+  if (secondaryLabel !== undefined && branchLabels.has(secondaryLabel)) return secondaryLabel;
+  if (sourcePane === activePane) return tabLabel;
+  return selectSurvivor(tabs, targetPane, [secondaryLabel], focusHistory);
 }
 
 function movePane(port: TabOperationsPort, tab: Tab, side?: CenterPane): boolean {
   if (!isSplitEligibleTab(tab)) return false;
   const active = port.tabs[port.activeTab];
   if (!active) return false;
+  const branch = branchMembersOf(port.tabs, tab);
+  const branchLabels = new Set(branch.map((member) => member.label));
   const sourcePane = centerPane(tab);
-  const targetPane = side ?? (sourcePane === 'left' ? 'right' : 'left');
-  if (sourcePane === targetPane) return true;
+  const targetPane = side ?? oppositePane(sourcePane);
+  const eligibleBranch = branch.filter((member) => isSplitEligibleTab(member));
+  if (side !== undefined && eligibleBranch.every((member) => centerPane(member) === side)) return true;
   const activeLabel = active.label;
   const activePane = centerPane(active);
   const result = moveToOtherPane(
-    port.tabs, tab.label, activeLabel, port.secondaryTabLabel, port.focusHistory,
+    port.tabs, tab.label, activeLabel, port.secondaryTabLabel, port.focusHistory, side,
   );
   if (!result) return false;
   if (result.tabs.every((candidate) => candidate.label !== tab.label)) return false;
-  const splitRemains = hasSplit(result.tabs);
-  let secondaryLabel: string | undefined;
-  let nextActiveLabel = activeLabel;
-  if (tab.label === activeLabel) {
-    nextActiveLabel = tab.label;
-    secondaryLabel = result.secondaryLabel;
-  } else if (sourcePane === activePane) {
-    secondaryLabel = splitRemains ? tab.label : undefined;
-  } else if (splitRemains) {
-    secondaryLabel = selectSurvivor(result.tabs, sourcePane, [port.secondaryTabLabel], port.focusHistory);
-  }
   port.tabs = result.tabs;
-  port.activeTab = port.findIndex(nextActiveLabel);
-  port.secondaryTabLabel = secondaryLabel;
+  port.activeTab = port.findIndex(activeLabel);
+  port.secondaryTabLabel = paneMoveSecondary(
+    result.tabs, branchLabels, tab.label, sourcePane, activeLabel, activePane, targetPane,
+    port.secondaryTabLabel, port.focusHistory, hasSplit(result.tabs),
+  );
   port.repairSelections();
   messageBus.emit('state', { type: 'dirty' });
   return true;

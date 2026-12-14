@@ -18,6 +18,8 @@ import { memoryOn } from './tab-spawn.js';
 import { mcpArgs } from './mcp-args.js';
 import { buildTabView } from '../tab/view.js';
 import type { BuildTabViewContext } from '../tab/view.js';
+import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
+import { directChildrenOf } from '../tab/hierarchy.js';
 
 const MCP = { url: 'http://127.0.0.1:51234/mcp', token: 'tok-123' };
 const REMOTE_MCP = { url: 'http://127.0.0.1:51235/mcp', token: 'remote-fixture-token' };
@@ -729,17 +731,21 @@ describe('HarnessTabSpawn background launch', () => {
 
   function openBackground(
     managers: Managers,
-    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort'> & { name?: string } = {},
+    options: Pick<SpawnTabOptions, 'memoryId' | 'model' | 'effort'> & { name?: string; callerLabel?: string; incarnation?: string } = {},
   ): void {
+    const { callerLabel, incarnation, ...launchOptions } = options;
     const error = new HarnessManager(managers).openDelegated(
       {
         name: 'claude', workspace: true, offline: false, autoApprove: true, autoResume: true,
         browser: true, mcp: true, memory: true,
-        ...options,
+        ...launchOptions,
       },
       {
         runId: RUN_ID, invocationId: RUN_ID,
-        caller: { label: 'janus', cwd: '/project', context: [] },
+        caller: {
+          label: callerLabel ?? 'janus', cwd: '/project', context: [],
+          ...(incarnation !== undefined && { incarnation }),
+        },
         signal: new AbortController().signal,
       },
       { report: () => {} },
@@ -890,5 +896,102 @@ describe('HarnessTabSpawn background launch', () => {
       JANISSARY_MCP_TOKEN: passed?.scope,
       JANISSARY_MEMORY: passed?.memory,
     });
+  });
+
+  it('nests a delegated child under its live caller once it has started', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    openBackground(managers, { incarnation: tabIncarnation(caller) });
+
+    const child = tabs.at(-1)!;
+    expect(child.parentIncarnation).toBe(tabIncarnation(caller));
+    expect(child.harness).toMatchObject({ status: 'running' });
+    expect(buildTabView(child, viewContext).parentIdentity)
+      .toBe(buildTabView(caller, viewContext).tabIdentity);
+  });
+
+  it('publishes a delegated child in its caller pane and group without focusing it', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    caller.pane = 'right';
+    caller.group = 3;
+    tabRuntime(caller).incarnation = 'caller-incarnation';
+    openBackground(managers, { incarnation: 'caller-incarnation' });
+
+    const child = tabs.at(-1)!;
+    expect(child).toMatchObject({
+      pane: 'right', group: 3, parentIncarnation: tabIncarnation(caller),
+    });
+    expect(child.harness).toMatchObject({ status: 'running' });
+    expect(managers.tab.setActiveTab).not.toHaveBeenCalled();
+  });
+
+  it('nests a grandchild under the child that launched it', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    openBackground(managers, { incarnation: tabIncarnation(caller) });
+    const child = tabs.at(-1)!;
+    openBackground(managers, { callerLabel: child.label, incarnation: tabIncarnation(child) });
+
+    const grandchild = tabs.at(-1)!;
+    expect(child.parentIncarnation).toBe(tabIncarnation(caller));
+    expect(grandchild.parentIncarnation).toBe(tabIncarnation(child));
+  });
+
+  it('appends a child created after a prior reorder to its parent siblings', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    openBackground(managers, { incarnation: tabIncarnation(caller) });
+    const first = tabs.at(-1)!;
+    tabs.splice(0, 2, first, caller);
+    openBackground(managers, { incarnation: tabIncarnation(caller) });
+
+    const second = tabs.at(-1)!;
+    expect(directChildrenOf(tabs, caller).map((child) => child.label)).toEqual([first.label, second.label]);
+  });
+
+  it('opens a delegated child as a root when the caller carries no incarnation', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers);
+
+    expect(tabs.at(-1)?.parentIncarnation).toBeUndefined();
+  });
+
+  it('opens a delegated child as a root for a same-label replacement caller', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { incarnation: 'stale-incarnation' });
+
+    const child = tabs.at(-1)!;
+    expect(child.label).not.toBe('janus');
+    expect(child.parentIncarnation).toBeUndefined();
+  });
+
+  it('opens a delegated child as a root when the caller is closing', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    tabRuntime(caller).closing = true;
+    openBackground(managers, { incarnation: tabIncarnation(caller) });
+
+    expect(tabs.at(-1)?.parentIncarnation).toBeUndefined();
+  });
+
+  it('opens no tab when the delegated caller is gone', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { callerLabel: 'gone', incarnation: 'gone-incarnation' });
+
+    expect(tabs).toHaveLength(1);
+  });
+
+  it('does not nest a child from an ordinary typed launch', () => {
+    const { managers, tabs } = backgroundManagers();
+    const caller = tabs[0]!;
+    const error = new HarnessManager(managers).run('harness claude --no-workspace --no-browser', {
+      runId: RUN_ID, invocationId: RUN_ID,
+      caller: { label: 'janus', incarnation: tabIncarnation(caller), cwd: '/project', context: [] },
+      signal: new AbortController().signal,
+    });
+
+    expect(error).toBeUndefined();
+    expect(tabs.at(-1)?.parentIncarnation).toBeUndefined();
   });
 });

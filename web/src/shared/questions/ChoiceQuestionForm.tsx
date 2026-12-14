@@ -5,17 +5,19 @@ import { ChoiceFieldset } from './ChoiceFieldset';
 
 type Properties = {
   question: PendingQuestionView;
+  cancelRef?: React.RefObject<HTMLButtonElement | null>;
   onSubmit: (answer: string) => void;
   onCancel: () => void;
   onKeyDown: React.KeyboardEventHandler<HTMLElement>;
 };
 
-export function ChoiceQuestionForm({ question, onSubmit, onCancel, onKeyDown }: Properties) {
+export function ChoiceQuestionForm({ question, cancelRef: externalCancelRef, onSubmit, onCancel, onKeyDown }: Properties) {
   const [selection, setSelection] = useState(question.defaultOption);
   const [customText, setCustomText] = useState('');
   const formRef = useRef<HTMLFormElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
+  const ownCancelRef = useRef<HTMLButtonElement>(null);
+  const cancelRef = externalCancelRef ?? ownCancelRef;
   const customFieldRef = useRef<HTMLInputElement>(null);
   const focusedForRef = useRef<string | null>(null);
 

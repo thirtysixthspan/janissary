@@ -75,6 +75,23 @@ describe('useTabNav', () => {
     expect(hook!.navQuery).toBe('search');
   });
 
+  it('lists a parented descendant in navTabs and picking it sends its exact index', () => {
+    let hook: ReturnType<typeof useTabNav> | undefined;
+    const send = vi.fn();
+    const client = { send } as unknown as JanusClient;
+    const tabs = [
+      makeTabs({ label: 'root', number: 1, tabIdentity: 'id-root' })[0],
+      makeTabs({ label: 'nested-child', number: 2, tabIdentity: 'id-child', parentIdentity: 'id-root' })[0],
+      makeTabs({ label: 'shell', number: 3 })[0],
+    ];
+    render(React.createElement(TestComponent, { client, tabs, onHook: (h) => { hook = h; } }));
+    act(() => hook!.openTabNavWithQuery('nested'));
+    expect(hook!.navTabs).toEqual([{ tab: tabs[1], index: 1 }]);
+    act(() => hook!.selectNavTab(hook!.navTabs[0].index));
+    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 1 } });
+    expect(hook!.navOpen).toBe(false);
+  });
+
   it('navTabs computes filtered entries from tabs and query', () => {
     let hook: ReturnType<typeof useTabNav> | undefined;
     const client = { send: vi.fn() } as unknown as JanusClient;

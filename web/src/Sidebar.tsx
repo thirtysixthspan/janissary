@@ -7,7 +7,7 @@ import { NotificationsTab } from './notifications/NotificationsTab';
 import { DockedPluginBody } from './plugins/DockedPluginBody';
 import { TabStrip } from './TabStrip';
 import { ResizeButton } from './ResizeButton';
-import { beginResizeDrag } from './drag-resize';
+import { beginResizeDrag } from './shared/drag-resize';
 import type { CommandInputDropHandle } from './shared/drop-handles';
 import { useSidebarSelection } from './useSidebarSelection';
 import { multiOpenablePaths } from './multi-open';

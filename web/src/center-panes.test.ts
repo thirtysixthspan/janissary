@@ -1,0 +1,143 @@
+import { describe, expect, it } from 'vitest';
+import type { TabView } from '@shared/protocol';
+import type { TabEntry } from './tab-entries';
+import { rootEntriesInPane, rootEntryOf, slotTabsInPane } from './center-panes';
+
+function makeEntry(
+  label: string,
+  index: number,
+  overrides: Partial<TabView> = {},
+): TabEntry {
+  return {
+    tab: {
+      label, number: index + 1, dotColor: '#fff', group: 0, groupColor: '#000',
+      busy: false, hasUnread: false, cwd: '/tmp', connections: [], schedule: [],
+      bufferLines: [], cmdHistory: [], commandQueue: [],
+      ...overrides,
+    } as TabView,
+    index,
+  };
+}
+
+describe('rootEntryOf', () => {
+  it('resolves a grandchild to its root', () => {
+    const entries = [
+      makeEntry('root', 0, { tabIdentity: 'id-root' }),
+      makeEntry('child', 1, { tabIdentity: 'id-child', parentIdentity: 'id-root' }),
+      makeEntry('grandchild', 2, { tabIdentity: 'id-grandchild', parentIdentity: 'id-child' }),
+    ];
+    expect(rootEntryOf(entries[2], entries)).toBe(entries[0]);
+    expect(rootEntryOf(entries[1], entries)).toBe(entries[0]);
+  });
+
+  it('treats a tab with no parent identity as its own root', () => {
+    const entries = [
+      makeEntry('root', 0, { tabIdentity: 'id-root' }),
+      makeEntry('shell', 1, { tabIdentity: 'id-shell' }),
+    ];
+    expect(rootEntryOf(entries[1], entries)).toBe(entries[1]);
+    expect(rootEntryOf(entries[0], entries)).toBe(entries[0]);
+  });
+
+  it('ends the walk at the last resolvable tab when a parent identity matches no entry', () => {
+    const entries = [
+      makeEntry('orphan', 0, { tabIdentity: 'id-orphan', parentIdentity: 'id-missing' }),
+      makeEntry('grandchild', 1, { tabIdentity: 'id-grandchild', parentIdentity: 'id-orphan' }),
+    ];
+    expect(rootEntryOf(entries[0], entries)).toBe(entries[0]);
+    expect(rootEntryOf(entries[1], entries)).toBe(entries[0]);
+  });
+
+  it('ends the walk defensively at a repeated identity', () => {
+    const entries = [
+      makeEntry('a', 0, { tabIdentity: 'id-a', parentIdentity: 'id-b' }),
+      makeEntry('b', 1, { tabIdentity: 'id-b', parentIdentity: 'id-a' }),
+    ];
+    expect(rootEntryOf(entries[0], entries)).toBe(entries[1]);
+    expect(rootEntryOf(entries[1], entries)).toBe(entries[0]);
+  });
+});
+
+describe('rootEntriesInPane', () => {
+  it('keeps per-pane root entries in tab-array order with descendants and an unrelated shell interleaved', () => {
+    const entries = [
+      makeEntry('root-left', 0, { tabIdentity: 'id-root-left' }),
+      makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left' }),
+      makeEntry('shell-left', 2, { tabIdentity: 'id-shell-left' }),
+      makeEntry('root-right', 3, { pane: 'right', tabIdentity: 'id-root-right' }),
+      makeEntry('grandchild-left', 4, { tabIdentity: 'id-grandchild-left', parentIdentity: 'id-child-left' }),
+      makeEntry('child-right', 5, { pane: 'right', tabIdentity: 'id-child-right', parentIdentity: 'id-root-right' }),
+      makeEntry('shell-right', 6, { pane: 'right', tabIdentity: 'id-shell-right' }),
+    ];
+    expect([...rootEntriesInPane(entries, 'left')].map((entry) => entry.tab.label)).toEqual([
+      'root-left', 'shell-left',
+    ]);
+    expect([...rootEntriesInPane(entries, 'right')].map((entry) => entry.tab.label)).toEqual([
+      'root-right', 'shell-right',
+    ]);
+    expect(rootEntriesInPane(entries, 'right').map((entry) => entry.index)).toEqual([3, 6]);
+  });
+});
+
+describe('slotTabsInPane', () => {
+  function paneEntries(): TabEntry[] {
+    return [
+      makeEntry('root-left', 0, { tabIdentity: 'id-root-left', dotColor: '#root-dot' }),
+      makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left', dotColor: '#child-dot' }),
+      makeEntry('grandchild-left', 2, { tabIdentity: 'id-grandchild-left', parentIdentity: 'id-child-left' }),
+      makeEntry('shell-left', 3, { tabIdentity: 'id-shell-left' }),
+      makeEntry('root-right', 4, { pane: 'right', tabIdentity: 'id-root-right' }),
+      makeEntry('child-right', 5, { pane: 'right', tabIdentity: 'id-child-right', parentIdentity: 'id-root-right' }),
+    ];
+  }
+
+  it('shows the displayed child name on its root slot while keeping the root tab state', () => {
+    const entries = paneEntries();
+    const slots = slotTabsInPane(entries, 'left', entries[1]);
+    expect(slots.map((slot) => slot.label)).toEqual(['child-left', 'shell-left']);
+    expect(slots[0].dotColor).toBe('#root-dot');
+    expect(slots[1]).toBe(entries[3].tab);
+  });
+
+  it('shows the displayed grandchild name on its root slot', () => {
+    const entries = paneEntries();
+    expect(slotTabsInPane(entries, 'left', entries[2]).map((slot) => slot.label)).toEqual([
+      'grandchild-left', 'shell-left',
+    ]);
+  });
+
+  it('shows the displayed child display alias on its root slot', () => {
+    const entries = paneEntries();
+    entries[1] = makeEntry('child-left', 1, {
+      tabIdentity: 'id-child-left', parentIdentity: 'id-root-left', title: 'Child Alias',
+    });
+    const slots = slotTabsInPane(entries, 'left', entries[1]);
+    expect(slots[0].label).toBe('child-left');
+    expect(slots[0].title).toBe('Child Alias');
+  });
+
+  it('keeps the root slot tab unchanged while the root itself is displayed', () => {
+    const entries = paneEntries();
+    const slots = slotTabsInPane(entries, 'left', entries[0]);
+    expect(slots[0]).toBe(entries[0].tab);
+    expect(slots.map((slot) => slot.label)).toEqual(['root-left', 'shell-left']);
+  });
+
+  it('leaves the other pane slots unchanged for a displayed left descendant', () => {
+    const entries = paneEntries();
+    const slots = slotTabsInPane(entries, 'right', entries[1]);
+    expect(slots.map((slot) => slot.label)).toEqual(['root-right']);
+    expect(slots[0]).toBe(entries[4].tab);
+  });
+
+  it('relabels nothing when the displayed entry root is absent from the pane', () => {
+    const entries = [
+      makeEntry('left-root', 0, { tabIdentity: 'id-left-root' }),
+      makeEntry('right-root', 1, { pane: 'right', tabIdentity: 'id-right-root' }),
+      makeEntry('left-child', 2, { tabIdentity: 'id-left-child', parentIdentity: 'id-right-root' }),
+    ];
+    const slots = slotTabsInPane(entries, 'left', entries[2]);
+    expect(slots.map((slot) => slot.label)).toEqual(['left-root']);
+    expect(slots[0]).toBe(entries[0].tab);
+  });
+});

@@ -87,6 +87,8 @@ The panel's controls keep Shift+Tab ahead of section navigation (see [[keyboard-
 
 Switching to a tab that already has a pending free-text or approval question moves keyboard focus to that panel's Cancel button. This is separate from, and takes priority over, the kind-based focus a question gets the moment it first opens. A pending `choose` or `pick` question is the exception: the switch does not force focus to Cancel, and the form's own rule applies instead, focusing Submit when a default is selected or checked and the first option otherwise. A pending batch is the same exception: the switch forces focus neither to Cancel nor to the harness terminal or command line, and the batch form's step-based rule applies instead. A partial selection and typed text are not kept across the switch.
 
+That tab-switch exception does not apply when a focused close control in the displayed harness's nested strip is removed because the child it closes has closed: when the displayed tab is the current tab and has a pending question of any kind, including choose, pick, or batch, keyboard focus returns to that panel's Cancel button. When the displayed tab is the secondary split-pane tab, keyboard focus instead returns to that tab's terminal, even when the secondary tab has a pending question and the current tab's panel is the one rendered.
+
 When a question or batch on the current harness tab resolves while keyboard focus is inside the panel, focus returns to that harness tab's terminal. This applies to answers, cancellations, and withdrawals. Focus stays where the user moved it if it already left the panel, including when the page body holds focus after a control loses focus.
 
 ### Notifications
