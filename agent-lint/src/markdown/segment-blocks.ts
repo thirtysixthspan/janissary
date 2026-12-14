@@ -17,6 +17,10 @@ export interface SegmentedBlock {
   text: string;
 }
 
+export interface SegmentOptions {
+  closeAtIndentedListItems?: boolean;
+}
+
 interface OpenBlock {
   firstLine: number;
   firstNonBlankColumn: number;
@@ -30,7 +34,12 @@ function collapsedText(pieces: string[]): string {
   return pieces.join(' ').replaceAll(/\s+/g, ' ').trim();
 }
 
-export function segmentBlocks(text: string, minimumWords: number = MINIMUM_WORDS): SegmentedBlock[] {
+export function segmentBlocks(
+  text: string,
+  minimumWords: number = MINIMUM_WORDS,
+  options: SegmentOptions = {},
+): SegmentedBlock[] {
+  const closeAtIndentedListItems = options.closeAtIndentedListItems ?? false;
   const rawLines = text.split('\n');
   const maskedLines = maskCode(text).split('\n');
   const blocks: SegmentedBlock[] = [];
@@ -55,7 +64,9 @@ export function segmentBlocks(text: string, minimumWords: number = MINIMUM_WORDS
       closeBlock();
       continue;
     }
-    if (isListItemLine(rawLine)) {
+    const markerLine = closeAtIndentedListItems ? rawLine.slice(firstNonBlankIndex(rawLine)) : rawLine;
+    const isListItem = isListItemLine(markerLine);
+    if (isListItem) {
       closeBlock();
     }
     open ??= {
@@ -64,8 +75,9 @@ export function segmentBlocks(text: string, minimumWords: number = MINIMUM_WORDS
       words: [],
       pieces: [],
     };
-    open.words.push(...keyWords(rawLine));
-    open.pieces.push(rawLine.slice(contentStart(rawLine)));
+    const countedLine = closeAtIndentedListItems && isListItem ? markerLine : rawLine;
+    open.words.push(...keyWords(countedLine));
+    open.pieces.push(countedLine.slice(contentStart(countedLine)));
   }
   closeBlock();
   return blocks;
