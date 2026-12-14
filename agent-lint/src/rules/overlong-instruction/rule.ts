@@ -1,7 +1,9 @@
 import { firstNonBlankIndex, isListItemLine } from '../../markdown/line-normalization.js';
 import { segmentBlocks } from '../../markdown/segment-blocks.js';
 import type { Rule, RuleOptions } from '../../rule.js';
+import { sentenceUnits } from './sentence-units.js';
 
+const DEFAULT_SENTENCE_MAX_WORDS = 100;
 const DEFAULT_LIST_ITEM_MAX_WORDS = 200;
 const DEFAULT_PARAGRAPH_MAX_WORDS = 400;
 
@@ -35,6 +37,7 @@ export const overlongInstruction: Rule = {
   explanation: 'An instruction unit should be short enough to act on in one reading.',
   validateOptions: validateOverlongOptions,
   check: (file, report, options) => {
+    const sentenceMaxWords = numericOption(options, 'sentence_max_words') ?? DEFAULT_SENTENCE_MAX_WORDS;
     const listItemMaxWords = numericOption(options, 'list_item_max_words') ?? DEFAULT_LIST_ITEM_MAX_WORDS;
     const paragraphMaxWords = numericOption(options, 'paragraph_max_words') ?? DEFAULT_PARAGRAPH_MAX_WORDS;
     const lines = file.text.split('\n');
@@ -55,6 +58,15 @@ export const overlongInstruction: Rule = {
           block.firstNonBlankColumn,
           `Overlong paragraph: ${block.words.length} words (maximum ${paragraphMaxWords})`,
         );
+      }
+      for (const unit of sentenceUnits(file.text, block.firstLine)) {
+        if (unit.words.length > sentenceMaxWords) {
+          report(
+            unit.line,
+            unit.column,
+            `Overlong sentence: ${unit.words.length} words (maximum ${sentenceMaxWords})`,
+          );
+        }
       }
     }
   },

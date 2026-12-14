@@ -88,6 +88,22 @@ function words(prefix: string, count: number): string {
   return Array.from({ length: count }, (_, index) => `${prefix}${index}`).join(' ');
 }
 
+function sentenceText(prefix: string, counts: number[]): string {
+  let next = 0;
+  return counts
+    .map((count) => {
+      const parts = Array.from({ length: count }, () => {
+        const token = `${prefix}${next}`;
+        next += 1;
+        return token;
+      });
+      const first = parts[0] ?? '';
+      parts[0] = `${first.charAt(0).toUpperCase()}${first.slice(1)}`;
+      return `${parts.join(' ')}.`;
+    })
+    .join(' ');
+}
+
 describe('overlong-instruction rule', () => {
   it('has the verbatim id and explanation and no whole-run hook', () => {
     expect(overlongInstruction.id).toBe('overlong-instruction');
@@ -105,6 +121,8 @@ describe('overlong-instruction rule', () => {
       violation('list-items.md', 5, 1, 'Overlong list item: 6 words (maximum 5)'),
       violation('main.md', 3, 1, 'Overlong paragraph: 6 words (maximum 5)'),
       violation('main.md', 5, 3, 'Overlong paragraph: 6 words (maximum 5)'),
+      violation('sentences.md', 1, 1, 'Overlong paragraph: 11 words (maximum 5)'),
+      violation('sentences.md', 1, 1, 'Overlong sentence: 11 words (maximum 10)'),
     ]);
     expect(out[0]).toBe(
       `${JSON.stringify(violation('list-items.md', 1, 1, 'Overlong list item: 6 words (maximum 5)'))}\n`,
@@ -112,8 +130,8 @@ describe('overlong-instruction rule', () => {
   });
 
   it('reports nothing at the default ceiling and once one word over', () => {
-    expect(runCheck(`${words('w', 400)}\n`)).toEqual([]);
-    expect(runCheck(`${words('w', 401)}\n`)).toEqual([
+    expect(runCheck(`${sentenceText('w', [100, 100, 100, 100])}\n`)).toEqual([]);
+    expect(runCheck(`${sentenceText('w', [100, 100, 100, 100, 1])}\n`)).toEqual([
       { line: 1, column: 1, message: 'Overlong paragraph: 401 words (maximum 400)' },
     ]);
   });
@@ -158,17 +176,17 @@ describe('overlong-instruction rule', () => {
   });
 
   it('classifies list items, flush or indented, as list items and reports no paragraph finding', () => {
-    expect(runCheck(`- ${words('w', 401)}\n`)).toEqual([
+    expect(runCheck(`- ${sentenceText('w', [100, 100, 100, 100, 1])}\n`)).toEqual([
       { line: 1, column: 1, message: 'Overlong list item: 401 words (maximum 200)' },
     ]);
-    expect(runCheck(`  - ${words('w', 401)}\n`)).toEqual([
+    expect(runCheck(`  - ${sentenceText('w', [100, 100, 100, 100, 1])}\n`)).toEqual([
       { line: 1, column: 3, message: 'Overlong list item: 401 words (maximum 200)' },
     ]);
   });
 
   it('reports nothing for a list item at the default ceiling and once one word over', () => {
-    expect(runCheck(`- ${words('w', 200)}\n`)).toEqual([]);
-    expect(runCheck(`- ${words('w', 201)}\n`)).toEqual([
+    expect(runCheck(`- ${sentenceText('w', [100, 100])}\n`)).toEqual([]);
+    expect(runCheck(`- ${sentenceText('w', [100, 100, 1])}\n`)).toEqual([
       { line: 1, column: 1, message: 'Overlong list item: 201 words (maximum 200)' },
     ]);
   });
@@ -187,13 +205,13 @@ describe('overlong-instruction rule', () => {
   });
 
   it('does not count a sub-bullet in its parent and reports the sub-bullet in its own right', () => {
-    expect(runCheck(`- ${words('p', 150)}\n  - ${words('c', 210)}\n`)).toEqual([
+    expect(runCheck(`- ${sentenceText('p', [100, 50])}\n  - ${sentenceText('c', [100, 100, 10])}\n`)).toEqual([
       { line: 2, column: 3, message: 'Overlong list item: 210 words (maximum 200)' },
     ]);
   });
 
   it('counts continuation lines toward the item they continue', () => {
-    expect(runCheck(`- ${words('p', 150)}\n  ${words('c', 110)}\n`)).toEqual([
+    expect(runCheck(`- ${sentenceText('p', [100, 50])}\n  ${sentenceText('c', [100, 10])}\n`)).toEqual([
       { line: 1, column: 1, message: 'Overlong list item: 260 words (maximum 200)' },
     ]);
   });
@@ -211,6 +229,117 @@ describe('overlong-instruction rule', () => {
     expect(runCheck(`>> - ${words('w', 6)}\n`, { list_item_max_words: 5 })).toEqual([
       { line: 1, column: 1, message: 'Overlong list item: 6 words (maximum 5)' },
     ]);
+  });
+
+  it('reports nothing for a sentence at the default ceiling and once one word over', () => {
+    expect(runCheck(`${words('w', 100)}.\n`)).toEqual([]);
+    expect(runCheck(`${words('w', 101)}.\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('honours a custom sentence threshold from direct options', () => {
+    expect(runCheck(`${words('w', 10)}.\n`, { sentence_max_words: 10 })).toEqual([]);
+    expect(runCheck(`${words('w', 11)}.\n`, { sentence_max_words: 10 })).toEqual([
+      { line: 1, column: 1, message: 'Overlong sentence: 11 words (maximum 10)' },
+    ]);
+  });
+
+  it('reports both a list item and its overlong first sentence, block first', () => {
+    expect(runCheck(`- ${sentenceText('w', [101, 100])}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 201 words (maximum 200)' },
+      { line: 1, column: 3, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('reports a sentence over its ceiling in a paragraph under the paragraph ceiling alone', () => {
+    expect(runCheck(`${sentenceText('w', [101, 10])}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('reports each overlong sentence once in text order at its own position', () => {
+    const first = sentenceText('a', [101]);
+    const second = sentenceText('b', [102]);
+    expect(runCheck(`${first} ${second}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong sentence: 101 words (maximum 100)' },
+      { line: 1, column: first.length + 2, message: 'Overlong sentence: 102 words (maximum 100)' },
+    ]);
+  });
+
+  it('prints the block finding before a sentence finding at the same position', () => {
+    expect(runCheck(`${sentenceText('w', [101, 100, 100, 100])}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong paragraph: 401 words (maximum 400)' },
+      { line: 1, column: 1, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('prints findings from two blocks in text order', () => {
+    expect(runCheck(`${sentenceText('a', [101])}\n\n${sentenceText('b', [102])}\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong sentence: 101 words (maximum 100)' },
+      { line: 3, column: 1, message: 'Overlong sentence: 102 words (maximum 100)' },
+    ]);
+  });
+
+  it('does not split at protected spans, glued tokens, or abbreviations and counts masked words', () => {
+    const cases: Array<[string, number]> = [
+      ['aa bb `cc. dd ee ff gg hh ii jj` kk ll mm nn.', 6],
+      ['aa bb [cc dd](https://example.com/a.b) ee ff gg hh.', 8],
+      ['aa bb https://example.com/one.two cc dd ee ff.', 6],
+      ['aa bb editor-tab.md Cc dd ee ff.', 9],
+      ['aa bb 3.11.2 Cc dd ee ff.', 6],
+      ['aa bb 1.5 Cc dd ee ff.', 6],
+      ['aa e.g. Bb cc dd ee ff.', 8],
+      ['aa i.e. Bb cc dd ee ff.', 8],
+      ['aa etc. Bb cc dd ee.', 6],
+      ['aa vs. Bb cc dd ee.', 6],
+    ];
+    for (const [text, count] of cases) {
+      expect(runCheck(`${text}\n`, { sentence_max_words: 5 })).toEqual([
+        { line: 1, column: 1, message: `Overlong sentence: ${count} words (maximum 5)` },
+      ]);
+    }
+  });
+
+  it('reports a sentence after a masked span at its true column', () => {
+    expect(runCheck(`\`code\` ${sentenceText('w', [6])}\n`, { sentence_max_words: 5 })).toEqual([
+      { line: 1, column: 8, message: 'Overlong sentence: 6 words (maximum 5)' },
+    ]);
+  });
+
+  it('reports a sentence spanning wrapped lines where it starts', () => {
+    expect(runCheck(`${words('w', 60)}\n${words('x', 41)}.\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('counts a final unit without terminal punctuation and reports a mid-line sentence at its own column', () => {
+    expect(runCheck(`One done. ${words('W', 6)}\n`, { sentence_max_words: 5 })).toEqual([
+      { line: 1, column: 11, message: 'Overlong sentence: 6 words (maximum 5)' },
+    ]);
+    expect(runCheck(`Short. ${sentenceText('w', [101])}\n`)).toEqual([
+      { line: 1, column: 8, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('reports a list item first sentence after its marker', () => {
+    expect(runCheck(`- ${sentenceText('w', [101])}\n`)).toEqual([
+      { line: 1, column: 3, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+    expect(runCheck(`- [x] ${sentenceText('w', [101])}\n`)).toEqual([
+      { line: 1, column: 7, message: 'Overlong sentence: 101 words (maximum 100)' },
+    ]);
+  });
+
+  it('counts a long code span toward its list item but not toward any sentence', () => {
+    expect(runCheck(`- aa bb \`${words('c', 210)}\` cc.\n`)).toEqual([
+      { line: 1, column: 1, message: 'Overlong list item: 213 words (maximum 200)' },
+    ]);
+  });
+
+  it('reports nothing when every sentence sits at or under its ceiling', () => {
+    expect(runCheck(`${sentenceText('w', [100, 100])}\n`)).toEqual([]);
+    expect(runCheck(`- ${sentenceText('w', [100, 100])}\n`)).toEqual([]);
   });
 
   it('accepts each option at 1 and rejects non-positive, fractional, non-finite, and non-number values', () => {
