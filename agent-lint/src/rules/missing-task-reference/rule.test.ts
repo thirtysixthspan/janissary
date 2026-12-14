@@ -237,6 +237,11 @@ describe('missing-task-reference rule', () => {
     expect(atLine(violations, 'main.md', 26)).toEqual([]);
   });
 
+  it('does not report a gitignored absent path with a non-ASCII name', () => {
+    const { violations } = runFixture();
+    expect(atLine(violations, 'main.md', 30)).toEqual([]);
+  });
+
   it('reports missing paths around a gitignored path in order', () => {
     const { violations } = runFixture();
     expect([

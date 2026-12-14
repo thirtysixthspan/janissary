@@ -27,3 +27,4 @@ See missing/bare.md in prose.
 `missing/a.md` is missing before an ignored path.
 `ignored/b.md` is ignored between two missing paths.
 `missing/c.md` is missing after an ignored path.
+`ignored/café.md` is absent and ignored, with a non-ASCII name.

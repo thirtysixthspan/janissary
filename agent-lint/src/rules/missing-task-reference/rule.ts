@@ -82,15 +82,15 @@ function caseHint(token: string, mismatch: CaseMismatch): string {
 
 function gitIgnoredPaths(configDir: string, candidates: string[]): Set<string> {
   const unique = [...new Set(candidates)];
-  const result = spawnSync('git', ['check-ignore', '--stdin'], {
+  const result = spawnSync('git', ['check-ignore', '-z', '--stdin'], {
     cwd: configDir,
     encoding: 'utf8',
-    input: `${unique.join('\n')}\n`,
+    input: `${unique.join('\0')}\0`,
   });
   if (result.error || result.status !== 0) {
     return new Set();
   }
-  return new Set(result.stdout.split('\n').filter((candidate) => candidate.length > 0));
+  return new Set(result.stdout.split('\0').filter((candidate) => candidate.length > 0));
 }
 
 interface TrialOutcome {
