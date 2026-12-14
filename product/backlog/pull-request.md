@@ -2,5 +2,3 @@
 
 # pull-request
 
-* when a child tab label is clicked and the child tab is show, the label of the parent tab should change to the label of the child tab.
- 
