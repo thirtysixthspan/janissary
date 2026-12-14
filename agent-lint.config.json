@@ -4,6 +4,7 @@
   "rules": {
     "broken-relative-link": { "severity": "error" },
     "missing-task-reference": { "severity": "error" },
+    "missing-package-script": { "severity": "error" },
     "unclosed-code-fence": { "severity": "error" },
     "empty-link-destination": { "severity": "error" },
     "placeholder-marker": { "severity": "error" },
