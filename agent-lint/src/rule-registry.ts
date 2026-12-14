@@ -25,7 +25,7 @@ export const ruleRegistry: Record<string, Rule> = {
   'filler-phrase': fillerPhrase,
   'generic-instruction': genericInstruction,
   'missing-task-reference': missingTaskReference,
-<  'missing-package-script': missingPackageScript,
+  'missing-package-script': missingPackageScript,
   'instruction-override': instructionOverride,
 };
 
@@ -45,6 +45,6 @@ export const defaultRuleSeverities: Partial<Record<string, Exclude<Severity, 'of
   'filler-phrase': 'warn',
   'generic-instruction': 'warn',
   'missing-task-reference': 'error',
-<  'missing-package-script': 'error',
+  'missing-package-script': 'error',
   'instruction-override': 'warn',
 };

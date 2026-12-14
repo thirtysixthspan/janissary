@@ -268,7 +268,7 @@ describe('runCli', () => {
       'filler-phrase': 'warn',
       'generic-instruction': 'warn',
       'missing-task-reference': 'error',
-<      'missing-package-script': 'error',
+      'missing-package-script': 'error',
       'instruction-override': 'warn',
     });
   });
