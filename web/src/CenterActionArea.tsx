@@ -3,7 +3,7 @@ import { TabStrip } from './TabStrip';
 import { ResizeButton } from './ResizeButton';
 import { beginResizeDrag } from './shared/drag-resize';
 import type { TabEntry } from './tab-entries';
-import { currentEntryForPane, entriesInPane, rootEntriesInPane, rootEntryOf, selectedIndexForPane } from './center-panes';
+import { currentEntryForPane, entriesInPane, rootEntriesInPane, rootEntryOf, selectedIndexForPane, slotTabsInPane } from './center-panes';
 import type { BaseCenterActionAreaProps } from './CenterActionAreaProps';
 import { DEFAULT_SPLIT_PCT } from './layout-defaults';
 import { useAppSettingsContext } from './AppSettings';
@@ -41,17 +41,19 @@ export function CenterActionArea({
     if (!current) return null;
     const rootEntries = rootEntriesInPane(entries, pane);
     const localActive = rootEntries.indexOf(rootEntryOf(current, entries));
+    const renameTargetIndex = (slotIndex: number): number =>
+      (slotIndex === localActive ? current : rootEntries[slotIndex]).index;
     return (
       <>
         <TabStrip
           className={`center-strip center-strip-${pane}`}
-          tabs={rootEntries.map((entry) => entry.tab)}
+          tabs={slotTabsInPane(entries, pane, current)}
           activeTab={localActive}
           onSelect={(index) => client.send({
             method: 'setActiveTab', params: { index: rootEntries[index].index },
           })}
           onClose={(index) => closeTab(rootEntries[index].index)}
-          onRename={(index, title) => client.renameTab(rootEntries[index].index, title)}
+          onRename={(index, title) => client.renameTab(renameTargetIndex(index), title)}
           onReorder={(from, to) => client.send({
             method: 'reorderTabTo',
             params: { from: rootEntries[from].index, to: rootEntries[to].index },

@@ -145,57 +145,70 @@ describe('CenterActionArea', () => {
     fireEvent.mouseUp(eventTarget);
   });
 
-  it('shows only root slots in both panes while the exact selected descendant bodies render', () => {
+  it('shows only root slots in both panes, labelled by the displayed descendants, while the exact selected descendant bodies render', () => {
     renderArea(nestedTabs(), 1, 4);
     expect([...document.querySelectorAll('.tab')].map((element) => element.textContent)).toEqual([
-      expect.stringContaining('root-left'),
+      expect.stringContaining('child-left'),
       expect.stringContaining('shell-left'),
-      expect.stringContaining('root-right'),
+      expect.stringContaining('child-right'),
       expect.stringContaining('shell-right'),
     ]);
+    expect(document.querySelector('.center-strip-left')?.textContent).not.toContain('root-left');
+    expect(document.querySelector('.center-strip-right')?.textContent).not.toContain('root-right');
     expect(screen.getByText('child-left-focused')).toBeInTheDocument();
     expect(screen.getByText('child-right-visible')).toBeInTheDocument();
     expect([...document.querySelectorAll('.tab.active')].map((element) => element.textContent)).toEqual([
-      expect.stringContaining('root-left'),
-      expect.stringContaining('root-right'),
+      expect.stringContaining('child-left'),
+      expect.stringContaining('child-right'),
     ]);
   });
 
-  it('maps root slot select, including re-clicking the highlighted root, close, and rename to the root full index', () => {
+  it('maps root slot select, including re-clicking the highlighted root, and close to the root full index, and rename of the relabelled slot to the displayed child', () => {
     const { container, send, closeTab, renameTab } = renderArea(nestedTabs(), 1, 4);
-    fireEvent.mouseDown(screen.getByText('root-left'));
+    fireEvent.mouseDown(screen.getByText('child-left'));
     expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 0 } });
     fireEvent.mouseDown(screen.getByText('shell-left'));
     expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 2 } });
 
+    fireEvent.doubleClick(screen.getByText('child-left'));
+    const input = container.querySelector('.tab-rename-input') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    fireEvent.change(input, { target: { value: 'renamed-child' } });
+    fireEvent.blur(input);
+    expect(renameTab).toHaveBeenCalledWith(1, 'renamed-child');
+
+    const rootTab = screen.getByText('child-left').closest('.tab') as HTMLElement;
+    fireEvent.click(rootTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(0);
+    const rightRootTab = screen.getByText('child-right').closest('.tab') as HTMLElement;
+    fireEvent.click(rightRootTab.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(3);
+  });
+
+  it('renames the root itself when the root is displayed', () => {
+    const { container, renameTab } = renderArea(nestedTabs(), 0, 4);
+    expect(screen.getByText('root-left')).toBeInTheDocument();
     fireEvent.doubleClick(screen.getByText('root-left'));
     const input = container.querySelector('.tab-rename-input') as HTMLInputElement;
     expect(input).toBeTruthy();
     fireEvent.change(input, { target: { value: 'renamed-root' } });
     fireEvent.blur(input);
     expect(renameTab).toHaveBeenCalledWith(0, 'renamed-root');
-
-    const rootTab = screen.getByText('root-left').closest('.tab') as HTMLElement;
-    fireEvent.click(rootTab.querySelector('.tab-close') as Element);
-    expect(closeTab).toHaveBeenCalledWith(0);
-    const rightRootTab = screen.getByText('root-right').closest('.tab') as HTMLElement;
-    fireEvent.click(rightRootTab.querySelector('.tab-close') as Element);
-    expect(closeTab).toHaveBeenCalledWith(3);
   });
 
   it('maps root slot reorder endpoints and a cross-pane drop through the root entries to full indices', () => {
     const { container, send } = renderArea(nestedTabs(), 1, 4);
     mockTabRects(container);
-    fireEvent.mouseDown(screen.getByText('root-left'), { clientX: 40 });
+    fireEvent.mouseDown(screen.getByText('child-left'), { clientX: 40 });
     fireEvent.mouseMove(document, { clientX: 140 });
     fireEvent.mouseUp(screen.getByText('shell-left'));
     expect(send).toHaveBeenCalledWith({
       method: 'reorderTabTo', params: { from: 0, to: 2 },
     });
 
-    fireEvent.mouseDown(screen.getByText('root-left'), { clientX: 40 });
+    fireEvent.mouseDown(screen.getByText('child-left'), { clientX: 40 });
     fireEvent.mouseMove(document, { clientX: 140 });
-    fireEvent.mouseUp(screen.getByText('root-right'));
+    fireEvent.mouseUp(screen.getByText('child-right'));
     expect(send).toHaveBeenCalledWith({
       method: 'moveTabToOtherPane', params: { index: 0 },
     });

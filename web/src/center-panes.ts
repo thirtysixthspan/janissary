@@ -26,6 +26,13 @@ export function rootEntriesInPane(entries: TabEntry[], pane: 'left' | 'right'): 
   return entriesInPane(entries, pane).filter((entry) => rootEntryOf(entry, entries) === entry);
 }
 
+export function slotTabsInPane(entries: TabEntry[], pane: 'left' | 'right', current: TabEntry): TabView[] {
+  const root = rootEntryOf(current, entries);
+  return rootEntriesInPane(entries, pane).map((entry) => (entry === root && entry !== current
+    ? { ...entry.tab, label: current.tab.label, title: current.tab.title }
+    : entry.tab));
+}
+
 export function selectedIndexForPane(
   tabs: TabView[],
   activeTab: number,
