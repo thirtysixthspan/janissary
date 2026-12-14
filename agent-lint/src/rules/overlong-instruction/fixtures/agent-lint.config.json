@@ -1,0 +1,4 @@
+{
+  "files": ["main.md"],
+  "rules": { "overlong-instruction": { "severity": "warn", "paragraph_max_words": 5 } }
+}

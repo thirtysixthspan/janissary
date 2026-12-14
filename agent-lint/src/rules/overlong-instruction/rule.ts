@@ -1,0 +1,54 @@
+import { firstNonBlankIndex, isListItemLine } from '../../markdown/line-normalization.js';
+import { segmentBlocks } from '../../markdown/segment-blocks.js';
+import type { Rule, RuleOptions } from '../../rule.js';
+
+const DEFAULT_PARAGRAPH_MAX_WORDS = 400;
+
+const ACCEPTED_OPTIONS = ['sentence_max_words', 'list_item_max_words', 'paragraph_max_words'];
+
+function isPositiveInteger(value: unknown): boolean {
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
+}
+
+function numericOption(options: RuleOptions | undefined, key: string): number | undefined {
+  const value = options?.[key];
+  return typeof value === 'number' ? value : undefined;
+}
+
+function validateOverlongOptions(options: RuleOptions): string | undefined {
+  for (const key of Object.keys(options)) {
+    if (!ACCEPTED_OPTIONS.includes(key)) {
+      return `unknown option "${key}"`;
+    }
+  }
+  for (const key of ACCEPTED_OPTIONS) {
+    if (options[key] !== undefined && !isPositiveInteger(options[key])) {
+      return `${key} must be a positive integer`;
+    }
+  }
+  return undefined;
+}
+
+export const overlongInstruction: Rule = {
+  id: 'overlong-instruction',
+  explanation: 'An instruction unit should be short enough to act on in one reading.',
+  validateOptions: validateOverlongOptions,
+  check: (file, report, options) => {
+    const paragraphMaxWords = numericOption(options, 'paragraph_max_words') ?? DEFAULT_PARAGRAPH_MAX_WORDS;
+    const lines = file.text.split('\n');
+    for (const block of segmentBlocks(file.text, 1, { closeAtIndentedListItems: true })) {
+      const firstLine = lines[block.firstLine - 1] ?? '';
+      const isListItem = isListItemLine(firstLine.slice(firstNonBlankIndex(firstLine)));
+      if (isListItem) {
+        continue;
+      }
+      if (block.words.length > paragraphMaxWords) {
+        report(
+          block.firstLine,
+          block.firstNonBlankColumn,
+          `Overlong paragraph: ${block.words.length} words (maximum ${paragraphMaxWords})`,
+        );
+      }
+    }
+  },
+};
