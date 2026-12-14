@@ -60,11 +60,11 @@ export function lintFiles(
     if (shouldCollect) {
       collected.push(file);
     }
-    for (const { rule, severity } of enabled) {
+    for (const { rule, severity, options } of enabled) {
       const report = (line: number, column: number, message: string): void => {
         writeFinding(rule, severity, relativePath, line, column, message);
       };
-      rule.check(file, report);
+      rule.check(file, report, options);
     }
   }
   for (const { rule, severity, options } of enabled) {

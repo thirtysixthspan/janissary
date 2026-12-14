@@ -16,7 +16,7 @@ export type RuleOptions = Record<string, unknown>;
 export interface Rule {
   id: string;
   explanation: string;
-  check: (file: LintFile, report: Report) => void;
+  check: (file: LintFile, report: Report, options?: RuleOptions) => void;
   checkAll?: (files: LintFile[], report: WholeRunReport, options?: RuleOptions) => void;
   validateOptions?: (options: RuleOptions) => string | undefined;
 }

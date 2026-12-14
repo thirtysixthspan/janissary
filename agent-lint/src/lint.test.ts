@@ -17,6 +17,16 @@ function makeStub(seen?: LintFile[]): Rule {
   };
 }
 
+function makePerFileOptionsStub(received: Array<RuleOptions | undefined>): Rule {
+  return {
+    id: 'per-file-options-stub',
+    explanation: 'Per-file options stub explanation.',
+    check: (_file, _report, options) => {
+      received.push(options);
+    },
+  };
+}
+
 function makeWholeRunStub(overrides: {
   id?: string;
   seen?: LintFile[];
@@ -260,6 +270,23 @@ describe('lintFiles', () => {
       () => undefined,
     );
     expect(received).toEqual([options]);
+    expect(received[0]).toBe(options);
+  });
+
+  it('hands the enabled rule options record to the per-file check', () => {
+    const received: Array<RuleOptions | undefined> = [];
+    const options = { minimum_files: 2 };
+    lintFiles(
+      ['a.md'],
+      configDir,
+      [
+        { rule: makePerFileOptionsStub(received), severity: 'warn', options },
+        { rule: makePerFileOptionsStub(received), severity: 'warn' },
+      ],
+      () => 'text',
+      () => undefined,
+    );
+    expect(received).toEqual([options, undefined]);
     expect(received[0]).toBe(options);
   });
 
