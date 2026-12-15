@@ -3,17 +3,6 @@
 ## ready
 
 
-* Move the window key dispatch chain out of the window-keys hook file into a plain dispatch module, leaving the hook as listener registration only.
-
-Existing Debt: `web/src/useWindowKeys.ts` is 221 lines of which the hook itself is the last twenty; the modal-picker priority switch, the plugin-chord-versus-application-chord ordering, the blocked-command reporting, and the tab shortcuts are unexported plain functions in the hook's file that a test can reach only by rendering a component and dispatching global key events, in violation of §6 (hooks are the seam: keep matching and kindred pure computation in plain functions that can be tested independently). Severity: 5/10
-
-Existing Risk: 5/10 - Every chord or overlay change must be validated through the full window-listener harness, so a priority slip between the plugin claim, the application table, and the contributed-overlay seam reads as a tab silently eating a shortcut, with nothing narrower to run.
-
-Proposal Risk: 2/10 - The dispatch order becomes a plain function any test can call directly, but the priority chain is behaviour the existing renders pin end-to-end rather than by unit, so the move must preserve the modal-then-chord-then-tab-shortcut order exactly or the same class of slip lands during the move itself.
-
-Proposal: Create `web/src/window-key-dispatch.ts` and move into it `dispatchModalKey`, `handleChordKeys`, `metaChordOpener`, `ctrlChordOpener`, `handleTabShortcuts`, `tabSwitchDirection`, `chordTabLabel` and `exhaust`, together with the `StateSnapshot` and `Callbacks` types they and the hook share, exporting one entry function that runs modal dispatch, then chord dispatch, then tab shortcuts in today's order. In `web/src/useWindowKeys.ts`, keep only `useWindowKeys` (plus `export type { StateSnapshot, Callbacks } from './window-key-dispatch';` so `web/src/useAppWindowKeys.ts` and its test's imports keep working unchanged) registering the global keydown listener and delegating to that entry function. No other file imports the moved functions and no caller's import path changes, and `web/src/useWindowKeys.test.ts` and `web/src/useAppWindowKeys.test.ts` need no edits and must keep passing. Resolve by running the `ai/tasks/hygiene/improve-modularity.md` task against `web/src/useWindowKeys.ts`.
-
-
 * Reduce the cognitive complexity of `startAttempt()` in `src/remote/serve-delegation-role-walk.ts` (line 111), reported at 21 against the allowed 15 in a file scoring 55.68 FTA across 175 lines. The async attempt starter awaits workspace readiness, abort and terminal checks, and spawn, repeating the fail-or-unregister outcome and the quiet workspace release in each error path, so those cleanup blocks can be lifted into local helpers in the same file without changing the class's public surface. This target is risk-sensitive because it starts delegated harness runs over the remote channel and spawns their PTY child, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `startAttempt()` in `src/remote/serve-delegation-role-walk.ts`. Severity: **medium**.
 
 
