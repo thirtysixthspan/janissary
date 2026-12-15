@@ -2,8 +2,6 @@
 
 ## ready
 
-* tabs (4/10) — 18 correct, 2 missing, and 0 wrong of 20 facts: missing are nested slot labelling and close semantics (slot labelled by the displayed nested member; its close control closes the member it currently labels; nested-strip child drags are sibling-only and each child close closes that child's branch without opening it) and closing a harness tab with descendants closes the whole subtree, after which the pane shows the nearest surviving ancestor while cancelling the last-root quit leaves the branch open. Fix in `documentation/user-documentation/getting-started/tabs.md` and `help/close.md` (with drag coverage alongside nested-strip keys in `help/keys.md`), evidenced by `product/specs/tabs.md`, `src/tab/operations.ts`, and `web/src/harness/NestedHarnessStrip.tsx`.
-
 * task-picker (4/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: the shipped `research-a-product-question` task has zero coverage — missing are its invocation and blank-run selection from `product/backlog/research.md` with the exact `No ready research questions in product/backlog/research.md. Pass a question or add one under ready.` message, its report contract under `product/research/` with `Research report: <path>` output and `-2` collision suffixes, and its credential/symlink/git-ignore/guarded-publication gates. Fix with a new subsection in `documentation/user-documentation/command-bar/tasks.md`, evidenced by `product/specs/task-picker.md` and `ai/tasks/research-a-product-question.md`.
 
 * testing (4/10) — 10 correct, 3 missing, and 0 wrong of 13 facts: missing are type tests (`*.test-d.ts` files compiled by typecheck but not run by Vitest, counted by coverage, or emitted by the production build), PR CI's five jobs (`typescript`, `lint`, `tests`, `build`, `agent-lint`) with `scripts/ci-workflow.test.mjs` failing if any job or command goes missing, and agent-lint scope (its lint ignores generated build output and root lint skips the package). Fix in `documentation/user-documentation/command-bar/checking-your-changes.md`, evidenced by `product/specs/testing.md`, `.github/workflows/ci.yml`, `scripts/ci-workflow.test.mjs`, `tsconfig.type-tests.json`, `package.json`, `eslint.config.mjs`, and `agent-lint/eslint.config.mjs`.
@@ -65,6 +63,8 @@
 ## declined
 
 ## resolved
+
+* tabs — documented in documentation/user-documentation/getting-started/tabs.md, help/close.md, help/keys.md (removed 2026-12-15)
 
 * tab-navigator — documented in documentation/user-documentation/command-bar/tab-navigator.md, help/nav.md (removed 2026-12-15)
 
