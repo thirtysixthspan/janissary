@@ -32,6 +32,8 @@ function reportCallerGone(background: BackgroundLaunch | undefined): void {
   background?.report({ type: 'refused', message: 'The caller tab is no longer open.' });
 }
 
+type OpenRetry = { creator: Tab; cwd: string; tried: readonly string[]; systemSchedule?: true; baseLabel?: string };
+
 // Owns harness command handling: launching a harness `<name>` as a PTY-backed tab (optionally in a
 // fresh `--workspace` git clone, and optionally under a custom `as <label>`) and naming it uniquely.
 // The controller owns the shared tab and PTY state; this module owns the harness-specific decisions
@@ -132,12 +134,12 @@ export class HarnessManager extends HarnessTabSpawn {
   private open(
     launch: HarnessLaunch,
     invocation?: CommandInvocationContext,
-    retry?: { creator: Tab; cwd: string; tried: readonly string[]; systemSchedule?: true; baseLabel?: string },
+    retry?: OpenRetry,
     background?: BackgroundLaunch,
     roleRefused?: (message: string) => void,
   ): string | undefined {
     const {
-      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, label: label_, model, effort, prompt, remote,
+      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, prompt, remote,
     } = launch;
     const creator = retry?.creator ?? (invocation === undefined
       ? this.managers.tab.cur()
@@ -146,36 +148,10 @@ export class HarnessManager extends HarnessTabSpawn {
       reportCallerGone(background);
       return undefined;
     }
-    const report = background?.report;
-    const explicit = label_ !== undefined;
-    const tried = retry?.tried ?? [];
-    const systemSchedule = invocation?.systemSchedule !== undefined || retry?.systemSchedule === true;
-    const defaultLabel = background !== undefined && invocation !== undefined
-      ? delegatedHarnessLabel(name, invocation.runId)
-      : name;
-    const baseLabel = retry?.baseLabel ?? label_ ?? defaultLabel;
     const fallbackCwd = retry?.cwd ?? invocation?.caller.cwd ?? this.managers.tab.cwdOf(creator.label) ?? process.cwd();
-    const label = resolveLocalLaunchName(this.managers, {
-      creator: creator.label,
-      name: baseLabel,
-      explicit: systemSchedule ? false : explicit,
-      workspace: workspace && !remote,
-      skip: tried,
-      ...(systemSchedule && { candidates: suffixCandidates(baseLabel) }),
-      suffixOnClash: systemSchedule || background !== undefined,
-      onRefused: (message: string) => { report?.({ type: 'refused', message }); roleRefused?.(message); },
-    });
-    if (label === undefined) return undefined;
-    const nameRetry = remote && {
-      creator: creator.label, explicit: systemSchedule ? false : explicit, tried: [...tried, label],
-      ...(systemSchedule && { systemSchedule: true as const, baseLabel }),
-      relaunch: (next: readonly string[]) => {
-        this.open(launch, undefined, {
-          creator, cwd: fallbackCwd, tried: next,
-          ...(systemSchedule && { systemSchedule: true as const, baseLabel }),
-        });
-      },
-    };
+    const resolved = this.resolveOpenLabel(launch, creator, fallbackCwd, invocation, retry, background, roleRefused);
+    if (resolved === undefined) return undefined;
+    const { label, nameRetry } = resolved;
 
     const dir = resolveLaunchDir(this.managers, workspace && !remote, label, fallbackCwd);
     if (typeof dir === 'string') return dir;
@@ -200,6 +176,51 @@ export class HarnessManager extends HarnessTabSpawn {
     });
     if (prompt) this.managers.schedule.set(label, [oneShotRunEntry('run-1', prompt)]);
     return undefined;
+  }
+
+  // The launch's tab label from the local name check, and for an `on <address>` launch how a host's
+  // own name refusal relaunches under the next free name. Undefined once the check refused the name,
+  // which it has already reported to the background run and the role walk.
+  private resolveOpenLabel(
+    launch: HarnessLaunch,
+    creator: Tab,
+    fallbackCwd: string,
+    invocation: CommandInvocationContext | undefined,
+    retry: OpenRetry | undefined,
+    background: BackgroundLaunch | undefined,
+    roleRefused: ((message: string) => void) | undefined,
+  ) {
+    const { name, workspace, label: label_, remote } = launch;
+    const report = background?.report;
+    const explicit = label_ !== undefined;
+    const tried = retry?.tried ?? [];
+    const systemSchedule = invocation?.systemSchedule !== undefined || retry?.systemSchedule === true;
+    const defaultLabel = background !== undefined && invocation !== undefined
+      ? delegatedHarnessLabel(name, invocation.runId)
+      : name;
+    const baseLabel = retry?.baseLabel ?? label_ ?? defaultLabel;
+    const label = resolveLocalLaunchName(this.managers, {
+      creator: creator.label,
+      name: baseLabel,
+      explicit: systemSchedule ? false : explicit,
+      workspace: workspace && !remote,
+      skip: tried,
+      ...(systemSchedule && { candidates: suffixCandidates(baseLabel) }),
+      suffixOnClash: systemSchedule || background !== undefined,
+      onRefused: (message: string) => { report?.({ type: 'refused', message }); roleRefused?.(message); },
+    });
+    if (label === undefined) return;
+    const nameRetry = remote && {
+      creator: creator.label, explicit: systemSchedule ? false : explicit, tried: [...tried, label],
+      ...(systemSchedule && { systemSchedule: true as const, baseLabel }),
+      relaunch: (next: readonly string[]) => {
+        this.open(launch, undefined, {
+          creator, cwd: fallbackCwd, tried: next,
+          ...(systemSchedule && { systemSchedule: true as const, baseLabel }),
+        });
+      },
+    };
+    return { label, nameRetry };
   }
 
   // Reopen a harness tab for a process already running on a peer being attached. Everything a
