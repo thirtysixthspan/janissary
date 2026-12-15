@@ -166,7 +166,7 @@ All three permission menus are selection menus rather than yes/no questions, so 
 
 - **claude** — the highlighted `❯ 1. Yes`, whatever else the gate offers. Its later "Yes, and don't ask again" and "Yes, and switch to auto mode" options are never the one taken.
 - **codex** — the app recognizes the approval overlay and confirms its highlighted one-time approval choice, never a persistent allowlist option.
-- **opencode** — the app recognizes the `△ Permission required` panel and confirms `Allow once`, the option it starts on. `Allow always` is never the one taken. The panel is still recognized with opencode's own sidebar open beside it, however narrow that leaves the prompt.
+- **opencode** — the app recognizes the `△ Permission required` panel and confirms `Allow once`, the option it starts on. `Allow always` is never the one taken. The panel is still recognized with opencode's own sidebar open beside it, however narrow that leaves the prompt. It likewise recognizes opencode's built-in Web Search question — `Allow OpenCode to search the web…`, offering allow search via the listed providers, choose another provider, or disable web search — and submits the allow option. Other opencode questions are not answered automatically.
 
 Sometimes a gate comes straight back and the approval keystroke doesn't clear it. After you approve the same gate three times in a row, auto-approve stops answering that gate and posts `Auto-approve could not clear the permission prompt; standing down` once, with a link to the screen it couldn't get past. A different prompt, or a screen with no gate, starts the count over. Standing down never turns the auto-permitting flag green.
 

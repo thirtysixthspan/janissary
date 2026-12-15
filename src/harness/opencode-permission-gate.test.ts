@@ -84,6 +84,49 @@ const BORDERLESS = [
   'Allow once   Allow always   Reject   ⇆ select  enter confirm',
 ].join('\n');
 
+// opencode's built-in Web Search provider question, as reported in product/backlog/issues.md.
+const WEB_SEARCH = [
+  '  ┃  Web Search',
+  '  ┃',
+  '  ┃  Allow OpenCode to search the web for up-to-date information?',
+  '  ┃',
+  '  ┃  1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+  '  ┃  2. Choose another provider',
+  '  ┃  3. Disable web search',
+  '  ┃',
+  '  ┃  ↑↓ select  enter submit  esc dismiss',
+].join('\n');
+
+// The same question beside opencode's sidebar: the sidebar's text rides on the title and
+// question rows, and the narrowed panel clips the submit hint to `enter subm`.
+const WEB_SEARCH_SIDEBAR_TRUNCATED_HINT = [
+  '  ┃  Web Search                                                        [ ] sidebar text',
+  '  ┃  Allow OpenCode to search the web for up-to-date information?      more sidebar',
+  '  ┃  1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+  '  ┃  2. Choose another provider',
+  '  ┃  3. Disable web search',
+  '  ┃  ↑↓ select  enter subm',
+].join('\n');
+
+// The same question with the hint clipped back to the select hint that leads it.
+const WEB_SEARCH_HINT_CLIPPED_TO_SELECT = [
+  '┃  Web Search',
+  '┃  Allow OpenCode to search the web for up-to-date information?',
+  '┃  1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+  '┃  2. Choose another provider',
+  '┃  3. Disable web search',
+  '┃  ↑↓ select',
+].join('\n');
+
+const WEB_SEARCH_BORDERLESS = [
+  'Web Search',
+  'Allow OpenCode to search the web for up-to-date information?',
+  '1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+  '2. Choose another provider',
+  '3. Disable web search',
+  '↑↓ select  enter submit  esc dismiss',
+].join('\n');
+
 describe('detectOpencodePermissionGate', () => {
   it('matches the reported external-directory prompt', () => {
     expect(detectOpencodePermissionGate(EXTERNAL_DIRECTORY)).toBe(true);
@@ -147,6 +190,61 @@ describe('detectOpencodePermissionGate', () => {
 
   it('does not match prose that mentions a required permission', () => {
     const prose = 'The tool said: △ Permission required for this path.\nAllow once or Reject it, then press enter confirm.';
+    expect(detectOpencodePermissionGate(prose)).toBe(false);
+  });
+
+  it('matches the reported Web Search question', () => {
+    expect(detectOpencodePermissionGate(WEB_SEARCH)).toBe(true);
+  });
+
+  it('matches a Web Search question whose title row also carries the sidebar’s text and whose submit hint is truncated', () => {
+    expect(detectOpencodePermissionGate(WEB_SEARCH_SIDEBAR_TRUNCATED_HINT)).toBe(true);
+  });
+
+  it('matches a Web Search question whose submit hint is clipped before the submit hint', () => {
+    expect(detectOpencodePermissionGate(WEB_SEARCH_HINT_CLIPPED_TO_SELECT)).toBe(true);
+  });
+
+  it('matches a Web Search question rendered without the panel border', () => {
+    expect(detectOpencodePermissionGate(WEB_SEARCH_BORDERLESS)).toBe(true);
+  });
+
+  it('does not match a different question panel with the same shape', () => {
+    const other = [
+      '┃  Framework',
+      '┃  Which framework should OpenCode use?',
+      '┃  1. React',
+      '┃  2. Vue',
+      '┃  ↑↓ select  enter submit  esc dismiss',
+    ].join('\n');
+    expect(detectOpencodePermissionGate(other)).toBe(false);
+  });
+
+  it('does not match the Web Search question without the third option', () => {
+    const noThird = [
+      '┃  Web Search',
+      '┃  Allow OpenCode to search the web for up-to-date information?',
+      '┃  1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+      '┃  2. Choose another provider',
+      '┃  ↑↓ select  enter submit  esc dismiss',
+    ].join('\n');
+    expect(detectOpencodePermissionGate(noThird)).toBe(false);
+  });
+
+  it('does not match a submit footer that sits above the Web Search options', () => {
+    const footerFirst = [
+      '┃  Web Search',
+      '┃  Allow OpenCode to search the web for up-to-date information?',
+      '┃  ↑↓ select  enter submit  esc dismiss',
+      '┃  1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+      '┃  2. Choose another provider',
+      '┃  3. Disable web search',
+    ].join('\n');
+    expect(detectOpencodePermissionGate(footerFirst)).toBe(false);
+  });
+
+  it('does not match prose that mentions the Web Search question', () => {
+    const prose = 'The panel asked about Web Search: Allow OpenCode to search the web via Exa? Press enter submit.';
     expect(detectOpencodePermissionGate(prose)).toBe(false);
   });
 });

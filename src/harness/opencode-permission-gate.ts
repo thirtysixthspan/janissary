@@ -53,16 +53,70 @@ function isConfirmFooter(text: string): boolean {
   return tail === '' || tail === CONFIRM_HINT_TAIL;
 }
 
-// Whether the rendered screen `text` shows a live opencode permission prompt. Pure and deterministic:
-// recognizes the prompt by its structure — the title, then a later option row, then the confirm
-// footer on that row or below it — rather than by the variable request, path, or pattern lines.
-// opencode is full-screen and removes the prompt once answered, so no stale-scrollback check is
-// needed the way claude's and codex's inline menus require one.
-export function detectOpencodePermissionGate(text: string): boolean {
-  const lines = text.split('\n').map((line) => panelText(line));
+// Whether the panel-stripped `lines` show the permission prompt: the title, then a later option
+// row, then the confirm footer on that row or below it — rather than by the variable request,
+// path, or pattern lines.
+function isPermissionPanel(lines: string[]): boolean {
   const titleIndex = lines.findIndex((line) => isTitleLine(line));
   if (titleIndex === -1) return false;
   const optionIndex = lines.findIndex((line, i) => i > titleIndex && isOptionRow(line));
   if (optionIndex === -1) return false;
   return lines.slice(optionIndex).some((line) => isConfirmFooter(line));
+}
+
+// The submit hint that closes opencode's built-in Web Search provider question, and the select
+// hint that leads it. Matched like the confirm hint above: whole, as a bounded clipped prefix
+// (`enter subm` at the panel's edge, or `enter submit` followed by the rest of the footer), or
+// clipped back to the select hint — a longer word that merely starts the same way
+// (`enter submissions`) is not the hint.
+const SUBMIT_HINT = 'enter subm';
+const SUBMIT_HINT_TAIL = 'it';
+const SUBMIT_SELECT_HINT = '↑↓ select';
+
+function isSubmitFooter(text: string): boolean {
+  if (text.includes(SUBMIT_SELECT_HINT)) return true;
+  const at = text.indexOf(SUBMIT_HINT);
+  if (at === -1) return false;
+  const tail = text.slice(at + SUBMIT_HINT.length);
+  if (tail === '') return true;
+  if (!tail.startsWith(SUBMIT_HINT_TAIL)) return false;
+  const next = tail.charAt(SUBMIT_HINT_TAIL.length);
+  return next === '' || !/[A-Za-z]/.test(next);
+}
+
+// Whether the panel-stripped `lines` show opencode's Web Search provider question: its title,
+// then the search question, then the three options in order — `Allow search via …` first, so
+// Enter submits the allow choice — then the submit footer. The provider names inside the first
+// option vary with configuration and stay out of the match, as do the rest of the question line
+// and any wrapped continuation of the first option. Only this built-in question is answered;
+// other question panels with the same shape still wait for the user.
+function isWebSearchQuestion(lines: string[]): boolean {
+  const titleIndex = lines.findIndex((line) => line.startsWith('Web Search'));
+  if (titleIndex === -1) return false;
+  const questionIndex = lines.findIndex(
+    (line, i) => i > titleIndex && line.startsWith('Allow OpenCode to search the web'),
+  );
+  if (questionIndex === -1) return false;
+  const allowIndex = lines.findIndex(
+    (line, i) => i > questionIndex && line.startsWith('1. Allow search via'),
+  );
+  if (allowIndex === -1) return false;
+  const chooseIndex = lines.findIndex(
+    (line, i) => i > allowIndex && line.startsWith('2. Choose another provider'),
+  );
+  if (chooseIndex === -1) return false;
+  const disableIndex = lines.findIndex(
+    (line, i) => i > chooseIndex && line.startsWith('3. Disable web search'),
+  );
+  if (disableIndex === -1) return false;
+  return lines.slice(disableIndex).some((line) => isSubmitFooter(line));
+}
+
+// Whether the rendered screen `text` shows a live opencode prompt auto-approve answers: the
+// permission panel or the Web Search provider question. Pure and deterministic.
+// opencode is full-screen and removes the prompt once answered, so no stale-scrollback check is
+// needed the way claude's and codex's inline menus require one.
+export function detectOpencodePermissionGate(text: string): boolean {
+  const lines = text.split('\n').map((line) => panelText(line));
+  return isPermissionPanel(lines) || isWebSearchQuestion(lines);
 }
