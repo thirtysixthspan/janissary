@@ -5,7 +5,7 @@
 | Key | Action |
 | --- | ------ |
 | `Shift+←` / `Shift+→` / `Cmd+Shift+[` / `Cmd+Shift+]` | Switch to the previous / next main-strip root slot and show that root's body |
-| `Ctrl+←` / `Ctrl+→` | Move the current tab left / right. While focus is on a child control in the nested harness strip, they instead move that child one sibling position (see **Nested harness strip controls**) |
+| `Ctrl+←` / `Ctrl+→` | Move the current tab left / right. While focus is on a sibling or child control in the nested harness strip, they instead move that sibling or child one position among its own run's entries (see **Nested harness strip controls**) |
 | `Ctrl+R` | Open the command history picker (a shell tab opens its own history instead — see **Shell tab controls**); blocked when `hist` is disabled in the Commands tab |
 | `Ctrl+Shift+V` / `Cmd+Shift+V` | Open the clipboard-history popup (type `clip` for the same thing); choosing an entry pastes it at the cursor in the command bar, an editor buffer, or a terminal prompt. The browser's own **paste as plain text** / **paste and match style** shortcuts are suppressed on these chords; `Ctrl+V` and `Cmd+V` are untouched |
 | `Ctrl+G` | Open the fuzzy tab navigator (also closes it if already open) |
@@ -68,13 +68,13 @@ Saved host names complete an empty or bare token made only of letters, digits, d
 
 | Key | Action |
 | --- | ------ |
-| `Tab` | Move to the parent button first, then through each child's open and close controls in order |
+| `Tab` | Move to the parent button first, then through each sibling's open button, then through each child's open and close controls in order |
 | `Shift+Tab` | Move backward natively inside the strip |
 | `Enter` / `Space` | Activate the focused button: open its harness, or close the child's branch for a close control |
-| `Ctrl+←` / `Ctrl+→` | While focus is on a child control, move that child one sibling position, ahead of the global tab reorder. On the parent control or past either end of the sibling list they are claimed with no move and no window reorder, and focus stays on the moving child |
+| `Ctrl+←` / `Ctrl+→` | While focus is on a sibling or child control, move that entry one position among its own run's entries, ahead of the global tab reorder. On the parent control or past either end of a run they are claimed with no move and no window reorder, and focus stays on the moving entry |
 | `Escape` | Once a drag in the nested strip has started, cancel it and send no change |
 
-Dragging a child in the nested strip moves only that direct child among its live siblings. The parent stays first and is never a drag source or a drag destination. Each child's close control closes that child's branch without opening it. When a focused close control is removed because its child closed, focus returns to the pending question panel's **Cancel** button on the current displayed tab, or to that tab's terminal when it is the secondary split-pane tab.
+Dragging a sibling in the nested strip moves only that sibling among its live siblings within the sibling run, and dragging a child moves only that direct child among its live siblings within the child run. A sibling entry has no close control. The parent stays first and is never a drag source or a drag destination. Each child's close control closes that child's branch without opening it. When a focused close control is removed because its child closed, focus returns to the pending question panel's **Cancel** button on the current displayed tab, or to that tab's terminal when it is the secondary split-pane tab.
 
 **Image tab controls** (active only while an image tab is focused):
 

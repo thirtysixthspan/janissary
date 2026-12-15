@@ -1078,8 +1078,8 @@ describe('App nested harness strip', () => {
     });
   }
 
-  function emit(tabs: TabView[], active: number, secondary?: number): void {
-    act(() => { stateListener!(tabs, active, 16, [], 'github-dark', 'dark', [], null, secondary); });
+  function emit(tabs: TabView[], active: number, secondary?: number, tabNameMaxLength = 16): void {
+    act(() => { stateListener!(tabs, active, tabNameMaxLength, [], 'github-dark', 'dark', [], null, secondary); });
   }
 
   const rootA = () => makeHarnessTab({ label: 'root-a', tabIdentity: 'id-a' });
@@ -1096,12 +1096,12 @@ describe('App nested harness strip', () => {
 
     const primaryBody = container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!;
     const secondaryBody = container.querySelector<HTMLElement>('[data-tab-label="child-e"]')!;
-    expect(within(primaryBody).getByRole('button', { name: 'Parent: root-a' })).toBeInTheDocument();
-    expect(within(secondaryBody).getByRole('button', { name: 'Parent: root-d' })).toBeInTheDocument();
-    expect(within(primaryBody).queryByRole('button', { name: 'Parent: root-d' })).toBeNull();
+    expect(within(primaryBody).getByRole('button', { name: 'parent:root-a' })).toBeInTheDocument();
+    expect(within(secondaryBody).getByRole('button', { name: 'parent:root-d' })).toBeInTheDocument();
+    expect(within(primaryBody).queryByRole('button', { name: 'parent:root-d' })).toBeNull();
 
     sendMock.mockClear();
-    fireEvent.click(within(secondaryBody).getByRole('button', { name: 'Parent: root-d' }));
+    fireEvent.click(within(secondaryBody).getByRole('button', { name: 'parent:root-d' }));
     expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'root-d' } });
     expect(sendMock).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'setActiveTab' }));
     expect(primaryBody.style.display).toBe('flex');
@@ -1116,7 +1116,7 @@ describe('App nested harness strip', () => {
     });
     emit([rootA(), provisioning], 0);
 
-    const open = screen.getByRole('button', { name: 'provisioning-child' });
+    const open = screen.getByRole('button', { name: 'child:provisioning-child' });
     expect(open).toBeEnabled();
     sendMock.mockClear();
     fireEvent.click(open);
@@ -1136,12 +1136,50 @@ describe('App nested harness strip', () => {
     });
     emit([rootA(), titledChild], 0);
 
-    const open = screen.getByRole('button', { name: 'a-very-long-child-name' });
-    expect(open).toHaveTextContent('a-very-long-chi…');
+    const open = screen.getByRole('button', { name: 'child:a-very-long-child-name' });
+    expect(open).toHaveTextContent('child:a-very-lo…');
     expect(open).not.toHaveTextContent('a-very-long-child-name');
     expect(terminalFocusMock).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(focusBefore);
     expect(container.querySelector<HTMLElement>('[data-tab-label="root-a"]')!.style.display).toBe('flex');
+    expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('none');
+  }, 15_000);
+
+  it('cuts the prefix itself when the limit is shorter than the prefix', async () => {
+    const { App } = await import('./App');
+    render(<App client={client} />);
+    const grandchild = makeHarnessTab({ label: 'child-c', tabIdentity: 'id-c', parentIdentity: 'id-b' });
+    emit([rootA(), childB(), grandchild], 1, undefined, 5);
+
+    const parent = screen.getByRole('button', { name: 'parent:root-a' });
+    expect(parent).toHaveTextContent('pare…');
+    expect(parent).toHaveAttribute('title', 'parent:root-a');
+    const child = screen.getByRole('button', { name: 'child:child-c' });
+    expect(child).toHaveTextContent('chil…');
+    expect(child).toHaveAttribute('title', 'child:child-c');
+  }, 15_000);
+
+  it('shows a sibling of the displayed child truncated and opens it in the same pane by its exact label', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const sibling = makeHarnessTab({ label: 'claude-0123456789ab', tabIdentity: 'id-sib', parentIdentity: 'id-a' });
+    const tabs = [rootA(), childB(), sibling];
+    emit(tabs, 1);
+
+    const open = screen.getByRole('button', { name: 'sibling:claude-0123456789ab' });
+    expect(open).toHaveTextContent('sibling:claude-…');
+    expect(open).not.toHaveTextContent('0123456789ab');
+    expect(open).toHaveAttribute('title', 'sibling:claude-0123456789ab');
+    expect(screen.getByRole('button', { name: 'parent:root-a' })).toBeInTheDocument();
+
+    sendMock.mockClear();
+    fireEvent.click(open);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'claude-0123456789ab' } });
+
+    terminalFocusMock.mockClear();
+    emit(tabs, 2);
+    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(container.querySelector<HTMLElement>('[data-tab-label="claude-0123456789ab"]')!.style.display).toBe('flex');
     expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('none');
   }, 15_000);
 
@@ -1151,7 +1189,7 @@ describe('App nested harness strip', () => {
     const tabs = [rootA(), childB()];
     emit(tabs, 0);
     sendMock.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: 'child-b' }));
+    fireEvent.click(screen.getByRole('button', { name: 'child:child-b' }));
     expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'child-b' } });
 
     terminalFocusMock.mockClear();
@@ -1169,7 +1207,7 @@ describe('App nested harness strip', () => {
     });
     const tabs = [rootA(), child];
     emit(tabs, 0);
-    fireEvent.click(screen.getByRole('button', { name: 'child-b' }));
+    fireEvent.click(screen.getByRole('button', { name: 'child:child-b' }));
 
     terminalFocusMock.mockClear();
     emit(tabs, 1);

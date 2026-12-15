@@ -71,10 +71,11 @@ export function MountedViewLayers({
     const entries = nestedStripEntries(tabs, label);
     const toView = (entry: NestedStripEntry) => ({
       ...entry,
-      visibleName: truncateTabLabel(entry.displayName, tabNameMaxLength),
+      visibleName: truncateTabLabel(entry.fullName, tabNameMaxLength),
     });
     return {
       parent: entries.parent ? toView(entries.parent) : undefined,
+      siblings: entries.siblings.map((sibling) => toView(sibling)),
       children: entries.children.map((child) => toView(child)),
     };
   };

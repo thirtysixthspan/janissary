@@ -223,6 +223,7 @@ html, body, #root {
 /* In-body nested harness strip: entries borrow the main strip's `.tab` chrome, with the
    destination's own open control resetting the native button look inside it. */
 .nested-entry { cursor: default; }
+.nested-divider { width: 1px; align-self: stretch; background: var(--border); }
 .nested-entry .nested-open {
   display: flex; align-items: center; gap: 6px;
   padding: 0; border: none; background: none; cursor: pointer;

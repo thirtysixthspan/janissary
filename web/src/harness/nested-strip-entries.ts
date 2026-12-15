@@ -6,6 +6,7 @@ export type NestedStripEntry = {
   tabIdentity?: string;
   parentIdentity?: string;
   displayName: string;
+  fullName: string;
   busy: boolean;
   hasUnread: boolean;
   groupColor: string;
@@ -14,6 +15,7 @@ export type NestedStripEntry = {
 
 export type NestedStripEntries = {
   parent?: NestedStripEntry;
+  siblings: NestedStripEntry[];
   children: NestedStripEntry[];
 };
 
@@ -21,15 +23,18 @@ export type NestedStripEntryView = NestedStripEntry & { visibleName: string };
 
 export type NestedStripEntriesView = {
   parent?: NestedStripEntryView;
+  siblings: NestedStripEntryView[];
   children: NestedStripEntryView[];
 };
 
-function toEntry(tab: TabView): NestedStripEntry {
+function toEntry(tab: TabView, prefix: string): NestedStripEntry {
+  const displayName = tabFullName(tab);
   return {
     label: tab.label,
     tabIdentity: tab.tabIdentity,
     parentIdentity: tab.parentIdentity,
-    displayName: tabFullName(tab),
+    displayName,
+    fullName: `${prefix}${displayName}`,
     busy: tab.busy,
     hasUnread: tab.hasUnread,
     groupColor: tab.groupColor,
@@ -43,14 +48,19 @@ function isEligible(tab: TabView, displayedLabel: string): boolean {
 
 export function nestedStripEntries(tabs: TabView[], displayedLabel: string): NestedStripEntries {
   const displayed = tabs.find((tab) => tab.label === displayedLabel);
-  if (!displayed) return { children: [] };
+  if (!displayed) return { siblings: [], children: [] };
   const parent = displayed.parentIdentity === undefined
     ? undefined
     : tabs.find((tab) => isEligible(tab, displayedLabel) && tab.tabIdentity === displayed.parentIdentity);
+  const siblings = displayed.parentIdentity === undefined
+    ? []
+    : tabs
+      .filter((tab) => isEligible(tab, displayedLabel) && tab.parentIdentity === displayed.parentIdentity)
+      .map((tab) => toEntry(tab, 'sibling:'));
   const children = displayed.tabIdentity === undefined
     ? []
     : tabs
       .filter((tab) => isEligible(tab, displayedLabel) && tab.parentIdentity === displayed.tabIdentity)
-      .map((tab) => toEntry(tab));
-  return { parent: parent ? toEntry(parent) : undefined, children };
+      .map((tab) => toEntry(tab, 'child:'));
+  return { parent: parent ? toEntry(parent, 'parent:') : undefined, siblings, children };
 }

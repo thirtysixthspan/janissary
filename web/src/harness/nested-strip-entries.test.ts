@@ -24,8 +24,68 @@ function chain(): TabView[] {
 describe('nestedStripEntries', () => {
   it('shows the immediate parent and direct children for the middle of A to B to C', () => {
     const entries = nestedStripEntries(chain(), 'b');
-    expect(entries.parent).toMatchObject({ label: 'a', displayName: 'a' });
+    expect(entries.parent).toMatchObject({ label: 'a', displayName: 'a', fullName: 'parent:a' });
+    expect(entries.siblings.map((sibling) => sibling.label)).toEqual(['d']);
     expect(entries.children.map((child) => child.label)).toEqual(['c']);
+    expect(entries.children.map((child) => child.fullName)).toEqual(['child:c']);
+  });
+
+  it('lists siblings in tab-array order with the displayed tab skipped and the alias as the sibling name', () => {
+    const tabs = [
+      makeTab({ label: 'a', tabIdentity: 'id-a' }),
+      makeTab({ label: 'sib-1', tabIdentity: 'id-s1', parentIdentity: 'id-a', title: 'First Alias' }),
+      makeTab({ label: 'displayed', tabIdentity: 'id-b', parentIdentity: 'id-a' }),
+      makeTab({ label: 'sib-2', tabIdentity: 'id-s2', parentIdentity: 'id-a' }),
+      makeTab({ label: 'unrelated', tabIdentity: 'id-u', parentIdentity: 'id-other' }),
+    ];
+    const entries = nestedStripEntries(tabs, 'displayed');
+    expect(entries.siblings.map((sibling) => sibling.label)).toEqual(['sib-1', 'sib-2']);
+    expect(entries.siblings.map((sibling) => sibling.fullName)).toEqual(['sibling:First Alias', 'sibling:sib-2']);
+    expect(entries.siblings.map((sibling) => sibling.displayName)).toEqual(['First Alias', 'sib-2']);
+    expect(entries.children).toEqual([]);
+  });
+
+  it('returns siblings when the parent is hidden, docked, or absent as a tab', () => {
+    const sibling = () => makeTab({ label: 'sib', tabIdentity: 'id-s', parentIdentity: 'id-parent' });
+    const displayed = () => makeTab({ label: 'displayed', tabIdentity: 'id-b', parentIdentity: 'id-parent' });
+    const hiddenParent = [makeTab({ label: 'parent', tabIdentity: 'id-parent', hidden: true }), sibling(), displayed()];
+    expect(nestedStripEntries(hiddenParent, 'displayed').parent).toBeUndefined();
+    expect(nestedStripEntries(hiddenParent, 'displayed').siblings.map((entry) => entry.label)).toEqual(['sib']);
+    const dockedParent = [makeTab({ label: 'parent', tabIdentity: 'id-parent', dock: 'left' }), sibling(), displayed()];
+    expect(nestedStripEntries(dockedParent, 'displayed').siblings.map((entry) => entry.label)).toEqual(['sib']);
+    const absentParent = [sibling(), displayed()];
+    const absentEntries = nestedStripEntries(absentParent, 'displayed');
+    expect(absentEntries.parent).toBeUndefined();
+    expect(absentEntries.siblings.map((entry) => entry.label)).toEqual(['sib']);
+    expect(absentEntries.children).toEqual([]);
+  });
+
+  it('excludes hidden and docked siblings while a shown sibling remains', () => {
+    const tabs = [
+      makeTab({ label: 'root', tabIdentity: 'id-root' }),
+      makeTab({ label: 'hidden-sib', tabIdentity: 'id-hidden', parentIdentity: 'id-root', hidden: true }),
+      makeTab({ label: 'docked-sib', tabIdentity: 'id-docked', parentIdentity: 'id-root', dock: 'right' }),
+      makeTab({ label: 'shown-sib', tabIdentity: 'id-shown', parentIdentity: 'id-root' }),
+      makeTab({ label: 'displayed', tabIdentity: 'id-displayed', parentIdentity: 'id-root' }),
+    ];
+    expect(nestedStripEntries(tabs, 'displayed').siblings.map((entry) => entry.label)).toEqual(['shown-sib']);
+  });
+
+  it('returns no siblings for a root and never matches other roots', () => {
+    const tabs = [
+      makeTab({ label: 'root-1', tabIdentity: 'id-r1' }),
+      makeTab({ label: 'root-2', tabIdentity: 'id-r2' }),
+      makeTab({ label: 'child', tabIdentity: 'id-c', parentIdentity: 'id-r1' }),
+    ];
+    expect(nestedStripEntries(tabs, 'root-1').siblings).toEqual([]);
+    expect(nestedStripEntries(tabs, 'root-2').siblings).toEqual([]);
+  });
+
+  it('prefixes full names with the relationship, using the alias when present', () => {
+    const rootEntries = nestedStripEntries(chain(), 'a');
+    expect(rootEntries.children.map((child) => child.fullName)).toEqual(['child:Bee', 'child:d']);
+    const leafEntries = nestedStripEntries(chain(), 'c');
+    expect(leafEntries.parent).toMatchObject({ displayName: 'Bee', fullName: 'parent:Bee' });
   });
 
   it('shows only the parent for a leaf and only children for a root', () => {
@@ -41,7 +101,7 @@ describe('nestedStripEntries', () => {
     const entries = nestedStripEntries(chain(), 'a');
     expect(entries.children.map((child) => child.label)).toEqual(['b', 'd']);
     expect(entries.children.find((child) => child.label === 'd')).toEqual({
-      label: 'd', tabIdentity: 'id-d', parentIdentity: 'id-a', displayName: 'd', busy: true, hasUnread: true, groupColor: '#abc', dotColor: '#def',
+      label: 'd', tabIdentity: 'id-d', parentIdentity: 'id-a', displayName: 'd', fullName: 'child:d', busy: true, hasUnread: true, groupColor: '#abc', dotColor: '#def',
     });
   });
 
@@ -77,6 +137,7 @@ describe('nestedStripEntries', () => {
     ];
     const entries = nestedStripEntries(tabs, 'self');
     expect(entries.parent).toBeUndefined();
+    expect(entries.siblings).toEqual([]);
     expect(entries.children).toEqual([]);
   });
 
@@ -87,7 +148,7 @@ describe('nestedStripEntries', () => {
   });
 
   it('returns no entries for an unknown displayed tab or one without its own identity', () => {
-    expect(nestedStripEntries(chain(), 'missing')).toEqual({ parent: undefined, children: [] });
+    expect(nestedStripEntries(chain(), 'missing')).toEqual({ parent: undefined, siblings: [], children: [] });
     const tabs = [
       makeTab({ label: 'root' }),
       makeTab({ label: 'child', tabIdentity: 'id-child', parentIdentity: 'id-root' }),

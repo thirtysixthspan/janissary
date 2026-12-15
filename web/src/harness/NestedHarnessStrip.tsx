@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { statusDotIcon, unreadIcon } from '../shared/icons';
 import type { NestedStripEntriesView, NestedStripEntryView } from './nested-strip-entries';
@@ -28,13 +28,18 @@ function EntryLabel({ entry }: { entry: NestedStripEntryView }) {
 }
 
 export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling }: Properties) {
-  const { parent, children } = entries;
-  const reorder = useNestedStripReorder(children, onReorderSibling);
-  if (!parent && children.length === 0) return null;
+  const { parent, siblings, children } = entries;
+  const stripRef = useRef<HTMLElement>(null);
+  const siblingReorder = useNestedStripReorder(siblings, stripRef, '[data-nested-sibling-open]', onReorderSibling);
+  const childReorder = useNestedStripReorder(children, stripRef, '[data-nested-child-open]', onReorderSibling);
+  if (!parent && siblings.length === 0 && children.length === 0) return null;
   return (
     <nav
-      ref={reorder.stripRef}
-      onKeyDown={reorder.onKeyDown}
+      ref={stripRef}
+      onKeyDown={(event) => {
+        siblingReorder.onKeyDown(event);
+        childReorder.onKeyDown(event);
+      }}
       className="tabstrip nested-harness-strip"
       aria-label="Related harnesses"
       data-claims-shift-tab
@@ -47,16 +52,53 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
             className="nested-open"
             data-nested-kind="parent"
             data-nested-label={parent.label}
-            title={`Parent: ${parent.displayName}`}
-            aria-label={`Parent: ${parent.displayName}`}
+            title={parent.fullName}
+            aria-label={parent.fullName}
             onClick={() => onOpen(parent.label)}
           >
             <EntryLabel entry={parent} />
           </button>
         </span>
       )}
+      {parent && siblings.length > 0 && (
+        <span className="nested-divider" aria-hidden="true" />
+      )}
+      {siblings.map((sibling, index) => {
+        const dragTransform = siblingReorder.transformFor(index);
+        const identity = sibling.tabIdentity ?? sibling.label;
+        return (
+          <span
+            key={identity}
+            className={`tab nested-entry${dragTransform ? dragTransform.dragged ? ' dragging' : ' shifting' : ''}`}
+            style={{
+              borderTopColor: sibling.groupColor,
+              transform: dragTransform ? `translate(${dragTransform.x}px, ${dragTransform.y}px)` : undefined,
+            }}
+          >
+            <button
+              type="button"
+              className="nested-open"
+              data-nested-sibling-open=""
+              data-nested-kind="sibling"
+              data-nested-label={sibling.label}
+              title={sibling.fullName}
+              aria-label={sibling.fullName}
+              onMouseDown={(event) => siblingReorder.begin(index, event)}
+              onClick={(event) => {
+                if (siblingReorder.consumeSuppressedClick(event.detail)) return;
+                onOpen(sibling.label);
+              }}
+            >
+              <EntryLabel entry={sibling} />
+            </button>
+          </span>
+        );
+      })}
+      {(parent !== undefined || siblings.length > 0) && children.length > 0 && (
+        <span className="nested-divider" aria-hidden="true" />
+      )}
       {children.map((child, index) => {
-        const dragTransform = reorder.transformFor(index);
+        const dragTransform = childReorder.transformFor(index);
         const identity = child.tabIdentity ?? child.label;
         return (
           <span
@@ -74,11 +116,11 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
               data-nested-child-open=""
               data-nested-kind="open"
               data-nested-label={child.label}
-              title={child.displayName}
-              aria-label={child.displayName}
-              onMouseDown={(event) => reorder.begin(index, event)}
+              title={child.fullName}
+              aria-label={child.fullName}
+              onMouseDown={(event) => childReorder.begin(index, event)}
               onClick={(event) => {
-                if (reorder.consumeSuppressedClick(event.detail)) return;
+                if (childReorder.consumeSuppressedClick(event.detail)) return;
                 onOpen(child.label);
               }}
             >
