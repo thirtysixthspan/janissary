@@ -146,3 +146,13 @@ A passing line carries no log path. A failing line names the cause and, when one
 Without `--quiet`, the detailed `==> npm run <step>` lines, failure lines, and the `Check gate: passed` or `Check gate: FAILED (hard errors above)` summary are unchanged.
 
 `$janissary/scripts/run.mjs pr-rebase origin <branch> --quiet --check-diff` forwards `--quiet` to whichever gate the rebase selects: with `--check-diff` the quiet diff report, otherwise the quiet gate's one status line per check. The flag is never read as the remote or branch name. The branch choice, fetch and rebase, conflict handling, and stop-before-push behavior are the same as without it.
+
+## Type tests
+
+A `*.test-d.ts` file is a type test. It lives beside the code it covers and pins a compile-time rule, such as a field that must stay readonly. `npm run typecheck` and the diff-scoped `npm run typecheck:diff` compile every type test, so an expected type error that stops occurring fails the typecheck. Vitest does not run type tests, coverage does not count them, and the production build does not emit them.
+
+## Pull request CI
+
+A pull request against `master` runs five CI jobs: `typescript`, `lint`, `tests`, `build`, and `agent-lint`. Each job installs dependencies first, then runs its command: `npm run typecheck`, `npm run lint`, `npm run test`, `npm run build`, or, for `agent-lint`, `npm run lint:agents` after installing with `npm ci --prefix agent-lint`. The `scripts/ci-workflow.test.mjs` test reads the workflow and fails if any of those jobs or their commands goes missing or out of order. It also keeps `agent-lint` out of the root `build`, `lint`, `test`, `check`, and `check:full` scripts.
+
+The root lint skips the `agent-lint/` package, so `npm run lint` never lints it. The separate `agent-lint` job lints that package itself, and that lint ignores its generated `dist/` build output.

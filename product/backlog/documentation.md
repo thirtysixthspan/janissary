@@ -2,8 +2,6 @@
 
 ## ready
 
-* testing (4/10) — 10 correct, 3 missing, and 0 wrong of 13 facts: missing are type tests (`*.test-d.ts` files compiled by typecheck but not run by Vitest, counted by coverage, or emitted by the production build), PR CI's five jobs (`typescript`, `lint`, `tests`, `build`, `agent-lint`) with `scripts/ci-workflow.test.mjs` failing if any job or command goes missing, and agent-lint scope (its lint ignores generated build output and root lint skips the package). Fix in `documentation/user-documentation/command-bar/checking-your-changes.md`, evidenced by `product/specs/testing.md`, `.github/workflows/ci.yml`, `scripts/ci-workflow.test.mjs`, `tsconfig.type-tests.json`, `package.json`, `eslint.config.mjs`, and `agent-lint/eslint.config.mjs`.
-
 * workspaced-agent (4/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are the variable name `OPENCODE_API_KEY` for the injected `opencode-token` (appears nowhere in docs/help) and that the replaced `~/.claude.json` trust file is owner-only. Fix in `documentation/user-documentation/advanced-agents/tokens.md` and `documentation/user-documentation/advanced-agents/workspaced-agent.md`, evidenced by `product/specs/workspaced-agent.md`, `src/project/tokens.ts`, and `src/workspace/index.ts`.
 
 * acp (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that `opencode` runs `opencode --standalone acp` giving every ACP session its own private server even when `OPENCODE_*` routing/port variables are present, and the ask primer line "Gather all the input you need from your commands before providing a final response. The final response must answer the question in the user prompt." included only when commands are available. Fix in `documentation/user-documentation/advanced-agents/acp-agent.md` with a cross-reference from `help/ask.md`, evidenced by `product/specs/acp.md`, `src/acp/launch.ts`, and `src/acp/drive-loop.ts`.
@@ -61,6 +59,8 @@
 ## declined
 
 ## resolved
+
+* testing — documented in documentation/user-documentation/command-bar/checking-your-changes.md (removed 2026-12-15)
 
 * task-picker — documented in documentation/user-documentation/command-bar/tasks.md (removed 2026-12-15)
 
