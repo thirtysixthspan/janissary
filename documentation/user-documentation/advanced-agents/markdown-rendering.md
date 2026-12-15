@@ -10,7 +10,7 @@ When you use `ask <prompt>`, the shell returns immediately and the answer arrive
 
 An inline periodic `monitor` posts its suggestions into the shell, and a `monitor ask <name> <question>` reply settles there as well. Both arrive as completed background replies and are rendered as Markdown, so a suggestion or an answer keeps its lists, tables, and code blocks instead of showing the markup as written.
 
-Replies come back structured because the app asks for that before your prompt reaches the agent. Every `ask` prompt is prefixed with an instruction to answer in GitHub-flavored Markdown, naming headings, lists, tables, and fenced code blocks. The agent's prose is rendered as Markdown because of that instruction; ordinary command output remains plain text. Automatic `db`, `browser`, and `question` activity stays plain text in the session's connection tab, where thought and tool entries start collapsed, and a click on either label toggles it. Shell output, database results, browser results, and inter-agent messages also remain plain text.
+Replies come back structured because the app asks for that before your prompt reaches the agent. Every `ask` prompt and every `tell` prompt is prefixed with an instruction to answer in GitHub-flavored Markdown, naming headings, lists, tables, and fenced code blocks. The agent's prose is rendered as Markdown because of that instruction; ordinary command output remains plain text. Automatic `db`, `browser`, and `question` activity stays plain text in the session's connection tab, where thought and tool entries start collapsed, and a click on either label toggles it. Shell output, database results, browser results, and inter-agent messages also remain plain text.
 
 <img class="agent-float left" src="/agents/yusuf-south-west.png" alt="" />
 
@@ -20,7 +20,7 @@ In an autonomous-agent monitor tab, the agent's message activity renders as Mark
 
 ## Read usage messages as written
 
-A reply whose first non-whitespace content is a `Usage:` line is shown as command text, not Markdown. Angle brackets stay visible, so a placeholder such as `<path>` is not mistaken for HTML and dropped, and the whitespace around the message is kept. Indented lines after it get the same treatment, which keeps a multi-line usage message aligned:
+A reply whose `Usage:` appears on its first non-whitespace line is shown as command text, not Markdown. The `Usage:` text does not have to start that line. A reply such as `Unknown option "--bogus". Usage: shell [name] ...` also keeps its placeholders literal, and any text before `Usage:` on that line stays as written. Angle brackets stay visible, so a placeholder such as `<path>` is not mistaken for HTML and dropped, and the whitespace around the message is kept. Indented lines after it get the same treatment, which keeps a multi-line usage message aligned:
 
 ```
 Usage: notify <message>.

@@ -2,8 +2,6 @@
 
 ## ready
 
-* markdown-rendering (5/10) — 12 correct, 1 missing, and 1 wrong of 14 facts: docs say literal `Usage:` placeholder treatment triggers only when the first non-whitespace content is a `Usage:` line, but shipped replies with a prefix such as `Unknown option "--bogus". Usage: shell [name] ...` also keep placeholders literal (wrong), and docs state only `ask` prompts get the GitHub-flavored-Markdown primer while shipped `tell` prompts get it too (missing). Fix in `documentation/user-documentation/advanced-agents/markdown-rendering.md`, evidenced by `product/specs/markdown-rendering.md`, `src/acp/drive-loop.ts`, `web/src/shared/transcript/markdown.ts`, and `web/src/shared/transcript/markdown.test.ts`.
-
 * pull-request-updating (5/10) — 12 correct, 4 missing, and 0 wrong of 16 facts: missing are that the update installs the branch's dependencies behind the supply-chain audit while preparing the workspace and nothing else uses them, that plan-first PRs open without screenshot work and without the check gate while ordinary code PRs use the feature PR task with the full four-section body, that a feature-workflow delegate keeps merge/screenshot handoffs in the update's own tree, and the explicit screenshot clauses that it never touches the human's live session and announces the handoff and its result. Fix in `documentation/user-documentation/workflows/updating-a-pull-request.md`, evidenced by `product/specs/pull-request-updating.md`, `ai/tasks/feature/update-pull-request.md`, `ai/tasks/workspace/open-plan-pull-request.md`, `ai/tasks/feature/screen-shot-feature.md`, and `ai/guidelines/harness-delegation.md` (the spec's "title is never changed" sentence is stale against the shipped refresh-when-stale behavior).
 
 * remote-server (5/10) — 17 correct, 1 missing, and 1 wrong of 19 facts: docs state unconditionally that an early remote zsh exit posts `Failed to start "<name>" on <host>: zsh exited before its first prompt.`, but the shipped hook reports it only if a browser is attached before the first prompt (wrong). Missing is delegated remote model-catalog forwarding: the far side serves and admits delegated launches against a copy of the local effective catalog, refreshed on ready/local changes, with a changed-catalog send posting `Model catalog sent to <host>.` Fix in `documentation/user-documentation/command-bar/shell.md`, `documentation/user-documentation/advanced-agents/remote-agents.md`, and `documentation/user-documentation/advanced-agents/mcp-server.md`, evidenced by `product/specs/remote-server.md`, `web/src/plugins/shell/useShellTabTerminal.ts`, and `src/remote/catalog-push.ts`.
@@ -85,6 +83,8 @@
 ## declined
 
 ## resolved
+
+* markdown-rendering — documented in documentation/user-documentation/advanced-agents/markdown-rendering.md (removed 2026-12-15)
 
 * launcher — documented in documentation/user-documentation/tab-types/launcher.md (removed 2026-12-15)
 
