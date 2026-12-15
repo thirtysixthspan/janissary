@@ -2,8 +2,6 @@
 
 ## ready
 
-* Reduce the cognitive complexity of `decodeSpawn()` in `src/remote/frame/decode-lifecycle.ts` (line 81), reported at 18 against the allowed 15 in a file scoring 64.81 FTA across 173 lines. The decoder validates a remote `spawn` frame through one long compound condition covering program, command and mode, dimensions, optional booleans, MCP fields, the shell nonce, cwd, and the launch/env PTY gating, so grouping those field checks into local validator helpers in the same file can bring the condition down. This target is risk-sensitive because it decodes remote-network frames whose purpose is spawning PTY processes, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `decodeSpawn()` in `src/remote/frame/decode-lifecycle.ts`. Severity: **medium**.
-
 
 * Move the window key dispatch chain out of the window-keys hook file into a plain dispatch module, leaving the hook as listener registration only.
 
