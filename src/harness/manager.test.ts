@@ -24,7 +24,8 @@ import { DEFAULT_ROLES } from '../plugins/roles/default-roles.js';
 import { writeRolesFile } from '../plugins/roles/roles-file.js';
 import type { Role, RoleEntry } from '../plugins/roles/shared.js';
 import { RunService } from './delegation/run-service.js';
-import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON, LocalLaunch } from './delegation/local-launch.js';
+import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from './delegation/run-launch-outcome.js';
+import { LocalLaunch } from './delegation/local-launch.js';
 import { delegationServiceFor, localDelegationService } from './delegation/local-service.js';
 
 vi.mock('./capture/file.js', () => ({

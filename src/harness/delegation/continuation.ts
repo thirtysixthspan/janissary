@@ -4,9 +4,18 @@ import type { ScreenCapture } from '../screen.js';
 import type { RunRecord } from './run-record.js';
 import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
 
+// The role-walk gate on a limit observation: asked whether the attempt has committed, and, when
+// it has not, told to report the limit to the walker instead of parking the run. Absent for
+// explicit records, whose pause and resume behaviour is unchanged.
+export type ContinuationLimitReporter = Readonly<{
+  committed: () => boolean;
+  reportLimit: () => void;
+}>;
+
 export type ContinuationDeps = Readonly<{
   record: RunRecord;
   harnessName: string;
+  limit?: ContinuationLimitReporter;
   now: () => Date;
   // opencode and codex: the tab's existing resumer and the auto-resume entry it scheduled.
   parked: () => boolean;
@@ -75,6 +84,16 @@ export class RunContinuation {
     delete this.deps.record.continuation;
   }
 
+  // A pre-commit limit on a role attempt is reported to the walker at the observation itself and
+  // observing stops, so nothing parks and no resume entry is scheduled for the failed attempt.
+  private reportLimitIfUncommitted(): boolean {
+    const limit = this.deps.limit;
+    if (limit === undefined || limit.committed()) return false;
+    limit.reportLimit();
+    this.stop();
+    return true;
+  }
+
   private observeClaude(capture: ScreenCapture): void {
     const observation = observeClaudeLimit(capture.text);
     if (observation.kind === 'none') {
@@ -82,6 +101,7 @@ export class RunContinuation {
       this.clear();
       return;
     }
+    if (this.reportLimitIfUncommitted()) return;
     const resumeAt = observation.reset === undefined ? undefined : resumeInstant(observation.reset, this.deps.now());
     if (observation.native) {
       this.blockNative(resumeAt);
@@ -122,6 +142,7 @@ export class RunContinuation {
       this.clear();
       return;
     }
+    if (this.reportLimitIfUncommitted()) return;
     this.block(entry.nextRun);
     this.deps.record.continuation = { kind: 'scheduled', resumeAt: new Date(entry.nextRun).toISOString() };
   }

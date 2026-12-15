@@ -39,8 +39,9 @@ export function localDelegationService(managers: Managers): RunService {
       isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
       resolveRole: (role) => resolveRoleForLaunch(managers, role),
     },
-    startRun: (record, launch, retireChild, snapshot) => {
-      new LocalLaunch(managers, retireChild, callerWrites).start(record, localLaunchOptionsFor(launch, snapshot));
+    startRun: (record, launch, retireChild, snapshot, reporter, advance) => {
+      new LocalLaunch(managers, retireChild, callerWrites, reporter, advance)
+        .start(record, localLaunchOptionsFor(launch, snapshot));
     },
   });
   delegationServices.set(managers, service);

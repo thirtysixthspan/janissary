@@ -4,7 +4,7 @@ import { supportsHarnessAutoResume } from '../harness/auto-resume.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
 import { delegatedHarnessLabel } from '../harness/delegation/child-label.js';
 import { EventDelivery } from '../harness/delegation/events.js';
-import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/local-launch.js';
+import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/run-launch-outcome.js';
 import { runOpenCodeApi, type OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { createOpenCodeSessionIf, openCodeSessionFor, selectOpenCodeSession, type OpenCodeSessionHost } from '../harness/delegation/opencode-session.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';

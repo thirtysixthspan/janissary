@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Managers } from '../../managers.js';
 import { QUESTION_CANCELLED } from '../../questions.js';
-import type { LaunchCapabilities } from './admission.js';
+import type { LaunchCapabilities, RoleSnapshot } from './admission.js';
 import { answerClarification, askCaller, beginClarification } from './caller-question.js';
 import { CallerWrites } from './caller-writes.js';
 import {
@@ -17,6 +17,8 @@ import { RunContinuation } from './continuation.js';
 import { EventDelivery } from './events.js';
 import { callerTerminalGone, startContinuation } from './local-delivery.js';
 import { LocalLaunch } from './local-launch.js';
+import { localLaunchOptionsFor } from './local-service.js';
+import { RESUME_ENTRY_ID } from '../auto-resume.js';
 import type { OpenCodeSession } from './opencode-session.js';
 import { createRunRecord, type RunRecord } from './run-record.js';
 import { pauseForUsageLimit, resumeFromUsageLimit } from './run-pause.js';
@@ -598,6 +600,7 @@ function localLaunch(options: {
   screen?: () => ScreenCapture | undefined;
   openCodeSession?: (label: string) => OpenCodeSession | undefined;
   isRunningFor?: (ptyId: string, labels: readonly string[]) => boolean;
+  roleSnapshot?: RoleSnapshot;
 } = {}): {
   service: RunService;
   record: RunRecord;
@@ -605,24 +608,57 @@ function localLaunch(options: {
   close: () => void;
   closeTab: ReturnType<typeof vi.fn>;
   setPending: (value: boolean) => void;
+  launches: string[];
+  fireContinuation: (text: string) => void;
+  setParked: (value: boolean) => void;
+  seedParkedEntry: (nextRun: number) => void;
+  scheduleEntries: () => Array<{ id: string; nextRun: number }>;
 } {
   const harness = options.harness ?? 'claude';
   const input = vi.fn();
-  const closeTab = vi.fn();
+  const launches: string[] = [];
+  const scheduleByLabel = new Map<string, Array<{ id: string; nextRun: number }>>();
+  let parked = false;
+  const observers: Array<(capture: ScreenCapture) => void> = [];
+  const closeTab = vi.fn(() => { scheduleByLabel.delete('child'); });
   const tab = { label: 'child', harness: { name: harness, status: 'running', ptyId: 'pty-1' } };
   let background: { report: (event: unknown) => void } | undefined;
   let pending = false;
+  const runtime = {
+    reader: {
+      latestCapture: () => options.screen?.(),
+      observe: (observer: (capture: ScreenCapture) => void) => {
+        observers.push(observer);
+        return () => {
+          const index = observers.indexOf(observer);
+          if (index !== -1) observers.splice(index, 1);
+        };
+      },
+    },
+    autoResumer: { get isParked() { return parked; } },
+  };
   const managers = {
     pty: { input, terminalIdFor: () => 'pty-1', isRunningFor: options.isRunningFor ?? (() => true) },
     tab: { byLabel: () => tab, isBusy: () => options.busy ?? false, findIndex: () => 0, closeTab, cwdOf: () => '/workspace' },
     terminalRuntime: {
-      get: () => ({ reader: { latestCapture: () => options.screen?.(), observe: () => () => {} } }),
+      get: () => runtime,
+    },
+    schedule: {
+      get: (label: string) => scheduleByLabel.get(label) ?? [],
+      add: (label: string, entry: { id: string; nextRun: number }) => {
+        scheduleByLabel.set(label, [...(scheduleByLabel.get(label) ?? []), entry]);
+      },
+      cancel: (label: string, id: string) => {
+        scheduleByLabel.set(label, (scheduleByLabel.get(label) ?? []).filter((entry) => entry.id !== id));
+      },
     },
     questions: { pendingFor: () => pending ? { id: 'question-1' } : undefined },
     harness: {
       // An idle composer that has already echoed the readiness probe, so the first write proceeds.
       latestScreenText: () => capture(READINESS_PROBE, 1000),
-      openDelegated: (_launch: unknown, _invocation: unknown, report: { report: (event: unknown) => void }) => {
+      openDelegated: (launch: { name: string }, _invocation: unknown, report: { report: (event: unknown) => void }) => {
+        launches.push(launch.name);
+        tab.harness.name = launch.name;
         background = report;
         report.report({ type: 'tab', label: 'child' });
         report.report({ type: 'started', label: 'child', ptyId: 'pty-1' });
@@ -632,16 +668,35 @@ function localLaunch(options: {
   } as unknown as Managers;
   const service = new RunService({
     newRunId: () => 'run-1',
-    capabilities: CAPABILITIES,
-    startRun: (record, _launch, retireChild) => {
-      new LocalLaunch(managers, retireChild).start(record, {
+    capabilities: options.roleSnapshot === undefined
+      ? CAPABILITIES
+      : { ...CAPABILITIES, resolveRole: () => options.roleSnapshot! },
+    startRun: (record, launch, retireChild, snapshot, reporter, advance) => {
+      if (snapshot !== undefined || options.roleSnapshot !== undefined) {
+        const converted = localLaunchOptionsFor(launch, snapshot);
+        new LocalLaunch(managers, retireChild, undefined, reporter, advance).start(record, {
+          ...converted,
+          ...(converted.harness === 'opencode' && converted.openCodeSession === undefined && {
+            openCodeSession: options.openCodeSession ?? (() => ({
+              apply: async () => true,
+              measured: async () => ({
+                model: converted.model!,
+                ...(converted.effort !== undefined && { variant: converted.effort }),
+              }),
+            })),
+          }),
+        });
+        return;
+      }
+      new LocalLaunch(managers, retireChild, undefined, reporter, advance).start(record, {
         harness,
         ...(harness === 'opencode' && { model: 'opencode-go/deepseek-v4-pro', effort: 'high' }),
         ...(options.openCodeSession !== undefined && { openCodeSession: options.openCodeSession }),
       });
     },
   });
-  service.launch(caller, { harness, command: 'task' });
+  if (options.roleSnapshot === undefined) service.launch(caller, { harness, command: 'task' });
+  else service.launch(caller, { role: 'Planning', command: 'task' });
   return {
     service,
     record: service.get('run-1')!,
@@ -649,6 +704,13 @@ function localLaunch(options: {
     closeTab,
     close: () => { background!.report({ type: 'closed', label: 'child' }); },
     setPending: (value) => { pending = value; },
+    launches,
+    fireContinuation: (text: string) => { observers.at(-1)?.(capture(text, 1000)); },
+    setParked: (value: boolean) => { parked = value; },
+    seedParkedEntry: (nextRun: number) => {
+      scheduleByLabel.set('child', [{ id: RESUME_ENTRY_ID, nextRun }]);
+    },
+    scheduleEntries: () => [...(scheduleByLabel.get('child') ?? [])],
   };
 }
 
@@ -713,6 +775,148 @@ describe('tab close', () => {
     await tick(3);
     expect(input).not.toHaveBeenCalled();
     service.dispose();
+  });
+});
+
+describe('role walk delivery', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const signIn = 'Welcome to Codex\n> 1. Sign in with ChatGPT\nPress enter to continue';
+  const CLAUDE_LIMIT = 'Claude usage limit reached. Your limit will reset at 1:20 PM.';
+  const NATIVE = `${CLAUDE_LIMIT}\nWaiting for the limit to reset…`;
+  const STOP = `${CLAUDE_LIMIT}\n❯ `;
+
+  it('advances a Codex attempt at its sign-in menu to the next entry without typing into the menu', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    };
+    const { service, record, input, closeTab, launches } = localLaunch({
+      roleSnapshot: snapshot,
+      screen: () => capture(signIn, 1000),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await tick(3);
+
+    expect(launches).toEqual(['codex', 'claude']);
+    expect(record.attempts).toEqual([
+      { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: 'Codex requires sign-in on the host running this harness.' },
+      { harness: 'claude', model: 'claude-model', outcome: 'running' },
+    ]);
+    expect(record.status).toBe('running');
+    expect(closeTab).toHaveBeenCalledTimes(1);
+    expect(input.mock.calls.filter(([, data]) => data === LAUNCHED_TASK)).toHaveLength(1);
+    service.dispose();
+  });
+
+  it('advances a Claude native limit on the observation without parking or scheduling a resume', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    };
+    const fixture = localLaunch({ roleSnapshot: snapshot });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.fireContinuation(NATIVE);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fixture.record.status).toBe('running');
+    expect(fixture.record.continuation).toBeUndefined();
+    expect(fixture.record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Usage limit reached.' },
+      { harness: 'codex', model: 'codex-model', outcome: 'running' },
+    ]);
+    expect(fixture.launches).toEqual(['claude', 'codex']);
+    expect(fixture.closeTab).toHaveBeenCalledTimes(1);
+    expect(fixture.scheduleEntries()).toEqual([]);
+    fixture.service.dispose();
+  });
+
+  it('advances a stopped Claude limit on the observation without parking or scheduling a resume', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    };
+    const fixture = localLaunch({ roleSnapshot: snapshot });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.fireContinuation(STOP);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fixture.record.status).toBe('running');
+    expect(fixture.record.continuation).toBeUndefined();
+    expect(fixture.record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Usage limit reached.' },
+      { harness: 'codex', model: 'codex-model', outcome: 'running' },
+    ]);
+    expect(fixture.launches).toEqual(['claude', 'codex']);
+    expect(fixture.scheduleEntries()).toEqual([]);
+    fixture.service.dispose();
+  });
+
+  it('advances a parked Codex entry on the observation without parking the run', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    };
+    const fixture = localLaunch({ roleSnapshot: snapshot });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.seedParkedEntry(Date.now() + 3_600_000);
+    fixture.setParked(true);
+    fixture.fireContinuation('anything');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fixture.record.status).toBe('running');
+    expect(fixture.record.continuation).toBeUndefined();
+    expect(fixture.record.attempts).toEqual([
+      { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: 'Usage limit reached.' },
+      { harness: 'claude', model: 'claude-model', outcome: 'running' },
+    ]);
+    expect(fixture.launches).toEqual(['codex', 'claude']);
+    expect(fixture.scheduleEntries()).toEqual([]);
+    fixture.service.dispose();
+  });
+
+  it('advances a parked OpenCode entry on the observation without parking the run', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'opencode', model: 'opencode-go/deepseek-v4-pro', effort: 'high' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    };
+    const fixture = localLaunch({ roleSnapshot: snapshot });
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.seedParkedEntry(Date.now() + 3_600_000);
+    fixture.setParked(true);
+    fixture.fireContinuation('anything');
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fixture.record.status).toBe('running');
+    expect(fixture.record.continuation).toBeUndefined();
+    expect(fixture.record.attempts).toEqual([
+      { harness: 'opencode', model: 'opencode-go/deepseek-v4-pro', effort: 'high', outcome: 'advanced', error: 'Usage limit reached.' },
+      { harness: 'claude', model: 'claude-model', outcome: 'running' },
+    ]);
+    expect(fixture.launches).toEqual(['opencode', 'claude']);
+    expect(fixture.scheduleEntries()).toEqual([]);
+    fixture.service.dispose();
   });
 });
 
