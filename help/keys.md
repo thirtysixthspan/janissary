@@ -74,7 +74,7 @@ Saved host names complete an empty or bare token made only of letters, digits, d
 | `Ctrl+←` / `Ctrl+→` | While focus is on a child control, move that child one sibling position, ahead of the global tab reorder. On the parent control or past either end of the sibling list they are claimed with no move and no window reorder, and focus stays on the moving child |
 | `Escape` | Once a drag in the nested strip has started, cancel it and send no change |
 
-Dragging a child in the nested strip moves only that direct child among its live siblings. The parent stays first and is never a drag source or a drag destination. Each child's close control closes that child's branch without opening it.
+Dragging a child in the nested strip moves only that direct child among its live siblings. The parent stays first and is never a drag source or a drag destination. Each child's close control closes that child's branch without opening it. When a focused close control is removed because its child closed, focus returns to the pending question panel's **Cancel** button on the current displayed tab, or to that tab's terminal when it is the secondary split-pane tab.
 
 **Image tab controls** (active only while an image tab is focused):
 
