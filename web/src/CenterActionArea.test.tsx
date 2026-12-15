@@ -185,6 +185,26 @@ describe('CenterActionArea', () => {
     expect(closeTab).toHaveBeenCalledWith(4);
   });
 
+  it('draws the displayed child dot and group colors on its relabelled root slot, and the root colors again once the root is displayed', () => {
+    const tabs = nestedTabs();
+    tabs[0] = { ...tabs[0], dotColor: 'rgb(200, 0, 0)', groupColor: 'rgb(150, 0, 0)' };
+    tabs[1] = { ...tabs[1], dotColor: 'rgb(0, 170, 170)', groupColor: 'rgb(0, 120, 120)' };
+    tabs[2] = { ...tabs[2], dotColor: 'rgb(0, 0, 200)', groupColor: 'rgb(0, 0, 150)' };
+    const slotOf = (label: string) => screen.getByText(label).closest('.tab') as HTMLElement;
+    const dotOf = (label: string) => slotOf(label).querySelector('.dot') as HTMLElement;
+
+    const { unmount } = renderArea(tabs, 1, undefined);
+    expect(dotOf('child-left').style.color).toBe('rgb(0, 170, 170)');
+    expect(slotOf('child-left').style.borderTopColor).toBe('rgb(0, 120, 120)');
+    expect(dotOf('shell-left').style.color).toBe('rgb(0, 0, 200)');
+    expect(slotOf('shell-left').style.borderTopColor).toBe('rgb(0, 0, 150)');
+    unmount();
+
+    renderArea(tabs, 0, undefined);
+    expect(dotOf('root-left').style.color).toBe('rgb(200, 0, 0)');
+    expect(slotOf('root-left').style.borderTopColor).toBe('rgb(150, 0, 0)');
+  });
+
   it('closes the root itself from its slot while the root is displayed', () => {
     const { closeTab } = renderArea(nestedTabs(), 0, 4);
     const rootTab = screen.getByText('root-left').closest('.tab') as HTMLElement;

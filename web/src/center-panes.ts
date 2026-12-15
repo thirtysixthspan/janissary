@@ -29,7 +29,14 @@ export function rootEntriesInPane(entries: TabEntry[], pane: 'left' | 'right'): 
 export function slotTabsInPane(entries: TabEntry[], pane: 'left' | 'right', current: TabEntry): TabView[] {
   const root = rootEntryOf(current, entries);
   return rootEntriesInPane(entries, pane).map((entry) => (entry === root && entry !== current
-    ? { ...entry.tab, label: current.tab.label, title: current.tab.title }
+    ? {
+      ...entry.tab,
+      label: current.tab.label,
+      title: current.tab.title,
+      dotColor: current.tab.dotColor,
+      busy: current.tab.busy,
+      groupColor: current.tab.groupColor,
+    }
     : entry.tab));
 }
 

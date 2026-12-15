@@ -82,28 +82,49 @@ describe('rootEntriesInPane', () => {
 describe('slotTabsInPane', () => {
   function paneEntries(): TabEntry[] {
     return [
-      makeEntry('root-left', 0, { tabIdentity: 'id-root-left', dotColor: '#root-dot' }),
-      makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left', dotColor: '#child-dot' }),
-      makeEntry('grandchild-left', 2, { tabIdentity: 'id-grandchild-left', parentIdentity: 'id-child-left' }),
-      makeEntry('shell-left', 3, { tabIdentity: 'id-shell-left' }),
-      makeEntry('root-right', 4, { pane: 'right', tabIdentity: 'id-root-right' }),
+      makeEntry('root-left', 0, {
+        tabIdentity: 'id-root-left', dotColor: '#root-dot', groupColor: '#root-group', hasUnread: true,
+      }),
+      makeEntry('child-left', 1, {
+        tabIdentity: 'id-child-left', parentIdentity: 'id-root-left',
+        dotColor: '#child-dot', groupColor: '#child-group', busy: true,
+      }),
+      makeEntry('grandchild-left', 2, {
+        tabIdentity: 'id-grandchild-left', parentIdentity: 'id-child-left',
+        dotColor: '#grandchild-dot', groupColor: '#grandchild-group',
+      }),
+      makeEntry('shell-left', 3, { tabIdentity: 'id-shell-left', dotColor: '#shell-dot' }),
+      makeEntry('root-right', 4, { pane: 'right', tabIdentity: 'id-root-right', dotColor: '#right-dot' }),
       makeEntry('child-right', 5, { pane: 'right', tabIdentity: 'id-child-right', parentIdentity: 'id-root-right' }),
     ];
   }
 
-  it('shows the displayed child name on its root slot while keeping the root tab state', () => {
+  it('shows the displayed child name and colors on its root slot while keeping the root unread state', () => {
     const entries = paneEntries();
     const slots = slotTabsInPane(entries, 'left', entries[1]);
     expect(slots.map((slot) => slot.label)).toEqual(['child-left', 'shell-left']);
-    expect(slots[0].dotColor).toBe('#root-dot');
+    expect(slots[0].dotColor).toBe('#child-dot');
+    expect(slots[0].groupColor).toBe('#child-group');
+    expect(slots[0].busy).toBe(true);
+    expect(slots[0].hasUnread).toBe(true);
     expect(slots[1]).toBe(entries[3].tab);
+    expect(slots[1].dotColor).toBe('#shell-dot');
   });
 
-  it('shows the displayed grandchild name on its root slot', () => {
+  it('shows the displayed grandchild name and colors on its root slot', () => {
     const entries = paneEntries();
-    expect(slotTabsInPane(entries, 'left', entries[2]).map((slot) => slot.label)).toEqual([
-      'grandchild-left', 'shell-left',
-    ]);
+    const slots = slotTabsInPane(entries, 'left', entries[2]);
+    expect(slots.map((slot) => slot.label)).toEqual(['grandchild-left', 'shell-left']);
+    expect(slots[0].dotColor).toBe('#grandchild-dot');
+    expect(slots[0].groupColor).toBe('#grandchild-group');
+    expect(slots[0].busy).toBe(false);
+  });
+
+  it('shows an idle displayed child as idle on a busy root slot', () => {
+    const entries = paneEntries();
+    entries[0] = makeEntry('root-left', 0, { tabIdentity: 'id-root-left', busy: true });
+    entries[1] = makeEntry('child-left', 1, { tabIdentity: 'id-child-left', parentIdentity: 'id-root-left' });
+    expect(slotTabsInPane(entries, 'left', entries[1])[0].busy).toBe(false);
   });
 
   it('shows the displayed child display alias on its root slot', () => {
