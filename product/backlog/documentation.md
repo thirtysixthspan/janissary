@@ -2,8 +2,6 @@
 
 ## ready
 
-* script-runner (3/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: missing is the failure-step instruction to search the retained log path with `rg -n` or read the original log instead of quoting a tool excerpt, which appears only in agent playbooks while user docs say only to read/search the retained log. Fix in `documentation/user-documentation/command-bar/checking-your-changes.md` (and optionally the `$janissary` section of `documentation/user-documentation/command-bar/tasks.md`), evidenced by `product/specs/script-runner.md`, `scripts/run.mjs`, and `ai/tasks/workspace/open-feature-pull-request.md`.
-
 * shell (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are the exact startup flags (bash `--norc --noprofile`, zsh `--no-rcs`; docs state only that startup files are skipped) and that command plus completion sentinel are written as one shell line. Fix in `documentation/user-documentation/command-bar/shell.md`, optionally noting captured `!` in `help/shell.md`, evidenced by `product/specs/shell.md`, `src/shell/startup.ts`, and `src/shell/command-input.ts`.
 
 * sql-database (3/10) — 18 correct, 1 missing, and 0 wrong of 19 facts: missing is that selecting a different table/view, or displaying a console result with a different statement or set of columns, resets widths to automatic rather than carrying manual resize widths over. Fix beside the resize/automatic-fit discussion in `documentation/user-documentation/tab-types/sql-browser.md`, evidenced by `product/specs/sql-database.md` and `web/src/plugins/sql/ColumnResizeHandle.tsx`.
@@ -19,6 +17,8 @@
 ## declined
 
 ## resolved
+
+* script-runner — documented in documentation/user-documentation/command-bar/checking-your-changes.md (removed 2026-12-15)
 
 * scheduling — documented in documentation/user-documentation/automation/scheduling.md, help/keys.md (removed 2026-12-15)
 
