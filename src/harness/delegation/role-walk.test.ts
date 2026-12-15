@@ -5,6 +5,11 @@ const first: RoleWalkEntry = { harness: 'claude', model: 'model-one' };
 const second: RoleWalkEntry = { harness: 'codex', model: 'model-two', effort: 'low' };
 
 describe('role walk', () => {
+  it('rejects an empty entries list with a clear error instead of reading the first entry', () => {
+    expect(() => createRoleWalk('Planning', [])).toThrow(new Error('The role snapshot has no entries.'));
+    expect(() => createRoleWalk('Planning', [])).not.toThrow(TypeError);
+  });
+
   it('shows the first attempt running with no servedBy and the current entry by position', () => {
     const walk = createRoleWalk('Planning', [first, second]);
     expect(walk.role).toBe('Planning');

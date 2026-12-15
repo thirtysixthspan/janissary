@@ -958,6 +958,32 @@ describe('run service launch and retries', () => {
     service.dispose();
   });
 
+  it('refuses a role launch whose snapshot has no entries before a record, startRun, or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const capabilities: LaunchCapabilities = {
+      ...launchCapabilities(),
+      resolveRole: () => ({ name: 'planning', entries: [] }),
+    };
+    const { service, workspaceRequests } = launchService({ startRun, capabilities });
+    expect(service.launch(caller, { role: 'planning', command: 'go', requestId: 'req-1' })).toEqual({
+      refusal: {
+        error: 'invalid_request',
+        message: REFUSAL_MESSAGES.invalid_request,
+        reason: 'Role "planning" lists no models.',
+      },
+    });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(service.get('run-1')).toBeUndefined();
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
   it('hands the role snapshot to startRun only on the new-record path and never fingerprints it', async () => {
     const firstSnapshot: RoleSnapshot = {
       name: 'Planning',

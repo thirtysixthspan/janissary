@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Refuse a role launch whose resolved snapshot has no entries instead of crashing after the run record is published.
-
-Existing Issue: createRoleWalk dereferences the first snapshot entry without an empty check and admission accepts a resolver snapshot with no entries, so an empty snapshot makes launch throw an opaque TypeError after the record is published and before its deadline is armed. Severity: 3/10
-
-Existing Risk: 3/10 - A resolver that returns a catalog-filtered role with no entries makes the launch fail with an exception instead of a refusal and leaves a provisioning record that has no deadline or receipt until its caller session is discarded.
-
-Proposal Risk: 1/10 - The empty snapshot is refused before any record exists and the walker rejects it clearly if reached directly, leaving only the ordinary risk of a resolver returning entries that are malformed in other ways.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2550 "refuse a role snapshot with no entries before publishing the run". In src/harness/delegation/admission.ts, after the role resolver returns its snapshot, refuse a snapshot whose entries list is empty with the same invalid-request refusal shape the other admission checks return, so no run record, retry entry, or child start is created. In src/harness/delegation/role-walk.ts, guard createRoleWalk against an empty entries list with the same clear error message the existing snapshot-entry guard in src/harness/delegation/local-service.ts uses, so direct callers never see a TypeError from reading the first entry. Add regression tests: a run-service test whose stub resolver returns an empty-entries snapshot asserting the refusal and that no record or start follows, plus a createRoleWalk empty-entries test in src/harness/delegation/role-walk.test.ts, both building on the admission and launch tests in src/harness/delegation/run.test.ts. The existing resolveRoleForLaunch refusal for a role with no models in src/commands/roles.ts and the current role-run projection test in src/harness/delegation/run.test.ts must keep passing unchanged.
-
-
 * Pin what a later eligible signal does after a usage limit latches, in classifier and walker tests.
 
 Existing Issue: The classifier branch that advances on a sign-in or startup-refusal signal arriving after a usage limit latched, and the walker's choice of that later signal's error for the advanced attempt, have no colocated test while every other latched outcome is pinned. Severity: 2/10

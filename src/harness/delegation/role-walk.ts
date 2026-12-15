@@ -51,6 +51,7 @@ export function formatRoleExhaustion(role: string, attempts: readonly RoleAttemp
 }
 
 export function createRoleWalk(role: string, entries: readonly RoleWalkEntry[]): RoleWalk {
+  if (entries.length === 0) throw new Error('The role snapshot has no entries.');
   const snapshot = entries.map((entry) => copyEntry(entry));
   const attempts: RoleAttempt[] = [runningAttempt(snapshot[0])];
   let position = 0;

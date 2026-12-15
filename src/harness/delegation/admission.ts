@@ -193,6 +193,9 @@ export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabil
     }
     const resolution = capabilities.resolveRole(request.role);
     if ('error' in resolution) return { refusal: resolution };
+    if (resolution.entries.length === 0) {
+      return { refusal: invalidLaunch(`Role "${resolution.name}" lists no models.`) };
+    }
     return { launch: normalizeLaunch(request), snapshot: resolution };
   }
   const firstRefusal =
