@@ -30,6 +30,7 @@
 | `conversations` | Open the conversation list; `conversations <title>` opens a saved conversation by title, ignoring case |
 | `conversations left` | Dock the conversation list in the left sidebar |
 | `conversations right` | Dock the conversation list in the right sidebar |
+| `create script <name>` | Make an empty runscript at `.janissary/scripts/<name>.rs` and open it in an editor; an existing runscript opens as it is |
 | `db` | Runs SQLite database commands in the current tab's transcript; bare `db` prints its usage. To browse a database in a tab, use `sql database <name>` or `sql file <path>` |
 | `db sqlite create` | `db sqlite create <name>` creates a new SQLite database |
 | `db sqlite delete` | `db sqlite delete <name>` deletes a SQLite database |
