@@ -66,7 +66,7 @@ Janissary never asks for desktop-notification permission. A banner appears only 
 already granted permission for the Janissary site; denying or withholding permission does not affect
 the feed or bell. Browser autoplay rules can block sounds until you interact with the page.
 
-Set the per-type alert channels in `.janissary/notifications.json` and the master switches and category volumes in `.janissary/config.json`:
+Set the per-type alert channels in `.janissary/notifications.json` and the master switches and category volumes in `.janissary/config.json`. Hand edits to either file take effect on the next run:
 
 | Setting | File | Default | What it controls |
 |---|---|---:|---|
@@ -189,7 +189,7 @@ The schedule name is the schedule's name. The missed time uses the same local da
 
 ### Models refresh notices
 
-A Models refresh posts one result line even when the Models tab is active. The line is attributed to the open Models tab, or to `models` when the tab is closed. The `modelsRefresh` toggle defaults to `true`; set it to `false` to suppress the line from the queue, feed, record file, toast, banner, and bell. The default desktop alert uses a banner and the success cue. See [Models](/user-documentation/tab-types/models#refresh-provider-lists) for the provider results in that line.
+A Models refresh posts one result line even when the Models tab is active. The line is attributed to the open Models tab, or to `models` when the tab is closed. The `modelsRefresh` toggle defaults to `true`; set it to `false` to suppress the line from the queue, feed, record file, toast, banner, and bell. The default desktop alert uses a banner and the success cue. See [Models](/user-documentation/tab-types/models#refresh-provider-lists) for the provider results in that line. The same event also posts `Model catalog sent to <host>.` once per distinct host when the local side sends a changed model catalog to a ready remote session. The catalog sent with a new session, and the catch-up send when a session becomes ready again, record no such line, even when the catalog changed while that session was provisioning or reattaching.
 
 ## A harness that finished and you weren't looking
 

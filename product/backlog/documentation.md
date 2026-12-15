@@ -2,8 +2,6 @@
 
 ## ready
 
-* notifications (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that `models-refresh` also reports `Model catalog sent to <host>.` once per distinct host when the local side sends a changed catalog to a ready remote session (never for new-session or catch-up sends), and that hand edits to `.janissary/notifications.json` or notification settings in `.janissary/config.json` take effect on the next run. Fix in `documentation/user-documentation/tab-types/notifications.md` and `documentation/user-documentation/getting-started/configuration.md`, evidenced by `product/specs/notifications.md`, `src/remote/catalog-push.ts`, `src/notifications/config.ts`, and `src/config.ts`.
-
 * pull-request-review (3/10) — 16 correct, 3 missing, and 0 wrong of 19 facts: missing are that references to other tasks provide detection guidance only and do not redirect implementation or substitute a human-only handoff, the final-recovery checkout-reset condition (only when clean with no branch-missing commits) with branch-dependency reinstall after manifest/lockfile change, and that a delegated step's checks measure from where its first attempt started with multi-commit publications reviewed as a range. Fix in `documentation/user-documentation/workflows/pull-request-review.md`, evidenced by `product/specs/pull-request-review.md`, `ai/guidelines/harness-delegation.md`, `ai/tasks/feature/build-a-complex-feature.md`, and `ai/tasks/feature/review-pull-request.md`.
 
 * pull-request-testing (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing is that a delegated feature-workflow test run installs nothing in its fresh workspace before its own preparation on `master` and its audited update. Fix in "Which branch runs" in `documentation/user-documentation/workflows/testing-a-pull-request.md`, evidenced by `product/specs/pull-request-testing.md` and `ai/tasks/feature/build-a-complex-feature.md`.
@@ -29,6 +27,8 @@
 ## declined
 
 ## resolved
+
+* notifications — documented in documentation/user-documentation/tab-types/notifications.md, documentation/user-documentation/getting-started/configuration.md (removed 2026-12-15)
 
 * monitoring — documented in documentation/user-documentation/automation/monitoring.md, help/monitor.md, help/unmonitor.md (removed 2026-12-15)
 
