@@ -1,6 +1,6 @@
 ### unmonitor
 
-Stop a monitor, remove a target from a monitor, or stop all monitors started from the current tab. A tab target can use its label or display alias, matched case-insensitively.
+Stop a monitor, remove a target from a monitor, or stop all monitors started from the current tab. A tab target can use its label or display alias, matched case-insensitively. A target word with a colon that is not `group:<n>` reads `Bad target "<word>" (expected a tab label or group:<n>).`
 
 **Usage**
 

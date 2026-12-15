@@ -1,6 +1,6 @@
 ### monitor
 
-Start a persona-driven AI monitor on the current tab, or target other tabs or groups and report into a reporting tab. A tab target can use its label or display alias, matched case-insensitively; use `group:<n>` to target a group.
+Start a persona-driven AI monitor on the current tab, or target other tabs or groups and report into a reporting tab. A tab target can use its label or display alias, matched case-insensitively; use `group:<n>` to target a group. Refusals include `No tab named "<label>".`, `No group <n>.`, `Bad target "<word>" (expected a tab label or group:<n>).`, and `A tab named "<name>" already exists; rename it or pick another monitor name.` Asking a monitor that is not running from this tab reads `No "<name>" monitor running from this tab.`, and one that is busy reads `The <name> monitor is busy; try again in a moment.`
 
 **Usage**
 
