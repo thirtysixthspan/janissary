@@ -393,7 +393,7 @@ It does not report:
 
 Explanation: An instruction unit should be short enough to act on in one reading.
 
-This rule implements the "Overlong sentences", "Overlong list-item rule", and "Oversized prose block / wall of text" catalogue entries in `research/lint-rules.md`.
+This rule implements the "Overlong sentences", "Overlong list-item rule", and "Oversized prose block / wall of text" catalogue entries in `product/research/lint-rules.md`.
 
 It reports:
 
