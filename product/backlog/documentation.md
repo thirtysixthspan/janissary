@@ -2,8 +2,6 @@
 
 ## ready
 
-* transcript (3/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: missing is that no wheel handler or step is set, so a wheel tick moves by the platform default (browser scrolling for the transcript, terminal scrolling in a shell tab), not by a fixed number of lines. Fix in `documentation/user-documentation/getting-started/keyboard.md` (optionally the shell section of `help/keys.md`), evidenced by `product/specs/transcript.md` and `web/src/shared/transcript/useTranscriptScroll.ts`.
-
 * websocket-rpc (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are that page-load requests never start a countdown on their own (only a disconnect does), and explicit wording that layout survives reconnect. Fix with one clarifying sentence each in `documentation/user-documentation/getting-started/startup.md` and `documentation/user-documentation/getting-started/sleep-and-resume.md`, evidenced by `product/specs/websocket-rpc.md`, `src/index.ts`, and `web/src/shared/ws/ws.ts`.
 
 ## development
@@ -13,6 +11,8 @@
 ## declined
 
 ## resolved
+
+* transcript — documented in documentation/user-documentation/getting-started/keyboard.md (removed 2026-12-15)
 
 * sql-database — documented in documentation/user-documentation/tab-types/sql-browser.md (removed 2026-12-15)
 
