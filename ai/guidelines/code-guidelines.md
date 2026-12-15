@@ -12,5 +12,5 @@ Give each file one responsibility. Group related logic by feature in small, focu
 
 ## Linting Rules
 
-Before writing code, review [`eslint.config.mjs`](eslint.config.mjs) to understand the linting rules that apply. Write code on the first pass that conforms to these rules to avoid rework.
+Before writing code, review [`eslint.config.mjs`](../../eslint.config.mjs) to understand the linting rules that apply. Write code on the first pass that conforms to these rules to avoid rework.
 
