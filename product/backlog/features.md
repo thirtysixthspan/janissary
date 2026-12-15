@@ -2,7 +2,7 @@
 
 ## ready
 
-
+* accept role when launching a harness over MCP. the model and effort should be taken from the role configuration and used to launch the relevant harnes. If there is no acceptable authentication or the model does not respond due to subscription limits, the next model/harness should be tried until one is found that works. 
 
 ## development
 
