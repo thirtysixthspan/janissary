@@ -2,8 +2,6 @@
 
 ## ready
 
-* history (3/10) — 14 correct, 1 missing, and 0 wrong of 15 facts: missing is the shell-list exception that a repeat separated by another command is kept as both entries and the shell list has no 100-entry cap, while the history page states "up to 100" generically. Fix in `documentation/user-documentation/command-bar/history.md` or `documentation/user-documentation/command-bar/shell.md`, evidenced by `product/specs/history.md`, `web/src/plugins/shell/shell-history.ts`, and `web/src/plugins/shell/ShellTab.tsx`.
-
 * hosts-tab (3/10) — 16 correct, 4 missing, and 0 wrong of 20 facts: missing are catalog protection tracking actual locations (a symlink or alternate spelling resolving to a catalog is refused like the direct path), export through a dangling symlink creating pointed-to parents `0700`/file `0600` while leaving the link, the enumerated read-error causes (`no such file`, `is a directory`, `permission denied`, `file is too large`, `could not be read`), and the export summary variant `No hosts to export; skipped <n>.` when every host is shadowed. Fix in `documentation/user-documentation/tab-types/hosts.md` mirrored in `help/hosts.md`, evidenced by `product/specs/hosts-tab.md`, `src/plugins/hosts/ssh-intents.ts`, `src/plugins/hosts/ssh-config-file.ts`, and `src/plugins/hosts/export-ssh.ts`.
 
 * models-tab (3/10) — 19 correct, 1 missing, and 0 wrong of 20 facts: missing is that a binary found only on the caller's PATH is still used and an explicit path is left alone (help covers only interactive-shell PATH resolution with `node_modules/.bin` removed). Fix in the Refresh section of `documentation/user-documentation/tab-types/models.md` mirrored in `help/models.md`, evidenced by `product/specs/models-tab.md` and `src/shell/user-path.ts`.
@@ -37,6 +35,8 @@
 ## declined
 
 ## resolved
+
+* history — documented in documentation/user-documentation/command-bar/history.md (removed 2026-12-15)
 
 * file-navigator-tab — documented in documentation/user-documentation/tab-types/file-navigator.md (removed 2026-12-15)
 
