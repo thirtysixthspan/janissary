@@ -2,8 +2,6 @@
 
 ## ready
 
-* acp-records (3/10) — 16 correct, 2 missing, and 0 wrong of 18 facts: missing are that settlement seeds replies from the final answer when none was captured, and that JSON timestamps are finite nonnegative epoch milliseconds (replies themselves are untimestamped strings). Fix in the record-JSON description in `documentation/user-documentation/command-bar/connections.md`, optionally mirrored in `help/connections.md`, evidenced by `product/specs/acp-records.md`, `src/acp-records/manager.ts`, and `src/acp-records/model.ts`.
-
 * agent-questions (3/10) — 12 correct, 2 missing, and 0 wrong of 14 facts: missing are the standalone pick pinned footer placement (**Select all**/**Clear all** at left on the same row as **Submit**/**Cancel** at right) and that after a focused nested-strip close, focus returns to the pending panel's Cancel button for the current displayed tab (secondary split-pane returns to its terminal). Fix in `documentation/user-documentation/advanced-agents/agent-questions.md` and the nested-strip section of `help/keys.md`, evidenced by `product/specs/agent-questions.md` and `web/src/shared/questions/PickQuestionForm.tsx`.
 
 * application-commands (3/10) — 17 correct, 2 missing, and 0 wrong of 19 scored facts (the spec's stale `ai/*.md` tasks source was excluded; docs already state recursive `ai/tasks/*.md` correctly): missing are help-serving constraints beginning "Symbolic links are never served or published" with uncached reads and traversal blocking, and the execute edge that a failed shell start adds no rows (manual rows have no schedule provenance). Fix in `help/help.md` and `help/execute.md`, evidenced by `product/specs/application-commands.md`, `src/help-pages.ts`, `src/help-page-files.ts`, and `src/commands/execute.ts`.
@@ -55,6 +53,8 @@
 ## declined
 
 ## resolved
+
+* acp-records — documented in documentation/user-documentation/command-bar/connections.md, help/connections.md (removed 2026-12-15)
 
 * acp — documented in documentation/user-documentation/advanced-agents/acp-agent.md, help/ask.md (removed 2026-12-15)
 
