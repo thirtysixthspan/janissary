@@ -1,0 +1,11 @@
+{
+  "files": ["main.md", "list-items.md", "sentences.md"],
+  "rules": {
+    "overlong-instruction": {
+      "severity": "warn",
+      "sentence_max_words": 10,
+      "list_item_max_words": 5,
+      "paragraph_max_words": 5
+    }
+  }
+}

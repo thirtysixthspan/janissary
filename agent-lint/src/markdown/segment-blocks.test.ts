@@ -60,6 +60,33 @@ describe('segmentBlocks', () => {
     ]);
   });
 
+  it('closes blocks at every list item and counts its marker from the line start when the mode is on', () => {
+    const text = [
+      phrase(10),
+      `  - ${phrase(7, 'token', 11)}`,
+      `  7. ${phrase(7, 'token', 18)}`,
+      `    ${phrase(6, 'token', 25)}`,
+      `  - [x] ${phrase(7, 'token', 31)}`,
+      `  > - ${phrase(7, 'token', 38)}`,
+    ].join('\n');
+    const blocks = segmentBlocks(text, 1, { closeAtIndentedListItems: true });
+    expect(blocks.map((block) => block.firstLine)).toEqual([1, 2, 3, 5, 6]);
+    expect(blocks[0]?.words).toEqual(tokens(10));
+    expect(blocks[1]?.words).toEqual(tokens(7, 'token', 11));
+    expect(blocks[2]?.firstNonBlankColumn).toBe(3);
+    expect(blocks[2]?.words).toEqual([...tokens(7, 'token', 18), ...tokens(6, 'token', 25)]);
+    expect(blocks[2]?.words).not.toContain('7');
+    expect(blocks[3]?.words).toEqual(tokens(7, 'token', 31));
+    expect(blocks[3]?.words).not.toContain('x');
+    expect(blocks[3]?.text).not.toContain('[x]');
+    expect(blocks[4]?.words).toEqual(tokens(7, 'token', 38));
+
+    const defaultBlocks = segmentBlocks(text, 1);
+    expect(defaultBlocks).toHaveLength(1);
+    expect(defaultBlocks[0]?.words).toContain('7');
+    expect(segmentBlocks(text, 1, {})).toEqual(defaultBlocks);
+  });
+
   it('does not start a block at a tab after a marker, a marker without a following space, or a ten-digit marker', () => {
     for (const continuation of [
       `-\t${phrase(20, 'token', 11)}`,
