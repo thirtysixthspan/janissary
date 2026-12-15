@@ -20,7 +20,7 @@ For an autonomous task that runs until completion and may use skill-granted Jani
 
 ## Before the first prompt
 
-Each harness your `ask` role lists must be signed in, and an `opencode` entry also needs `opencode` installed and on your `PATH`. With the default role that's `opencode`, then `claude`, then `codex`. The `claude` and `codex` ACP adapters ship with Janissary, so those entries need only the harness's own sign-in. Janissary looks for those bundled adapters in its own install first, ahead of your `PATH`. If a bundled adapter is missing there, that entry fails to start and the prompt falls back to the next model, even when a same-named command is on your `PATH`. The `PATH` your shell's rc file sets up counts too, so an `opencode` installed through a version manager such as nvm is found even when the app was started without that setup. Run `opencode auth login` in a terminal if you have not signed in. You don't need all three. A model that can't run is skipped.
+Each harness your `ask` role lists must be signed in, and an `opencode` entry also needs `opencode` installed and on your `PATH`. An `opencode` entry runs `opencode --standalone acp`, so every ACP session gets its own private server instead of attaching to a shared opencode service, even when `OPENCODE_*` routing and port variables are present in the surrounding environment. With the default role that's `opencode`, then `claude`, then `codex`. The `claude` and `codex` ACP adapters ship with Janissary, so those entries need only the harness's own sign-in. Janissary looks for those bundled adapters in its own install first, ahead of your `PATH`. If a bundled adapter is missing there, that entry fails to start and the prompt falls back to the next model, even when a same-named command is on your `PATH`. The `PATH` your shell's rc file sets up counts too, so an `opencode` installed through a version manager such as nvm is found even when the app was started without that setup. Run `opencode auth login` in a terminal if you have not signed in. You don't need all three. A model that can't run is skipped.
 
 Use the explicit `ask` prefix for a model reply; unclaimed text in a shell bar goes to zsh.
 
@@ -61,7 +61,7 @@ The agent has no built-in tools of its own, such as a shell, file editing, or we
 only run the native commands its role grants. It can still search the web through the granted
 `web search` command, which the built-in ask and tell roles grant; a search needs a `tavily-token` or
 `tinyfish-token` file, described on [the tokens page](/user-documentation/advanced-agents/tokens), and
-without one the step reports `Web search: no provider configured.`. It can also read a page through the granted `web fetch` command, which those roles grant too; a fetch needs no token because it falls back to a direct fetch.
+without one the step reports `Web search: no provider configured.`. It can also read a page through the granted `web fetch` command, which those roles grant too; a fetch needs no token because it falls back to a direct fetch. When commands are available, an `ask` prompt's instructions include the line `Gather all the input you need from your commands before providing a final response. The final response must answer the question in the user prompt.` When no commands are available, that line is left out.
 
 A subagent can use either command when its own role grants it and the command settings allow it. The request runs on the host where the subagent's workspace lives. Terminating the subagent cancels an in-flight search or fetch.
 
