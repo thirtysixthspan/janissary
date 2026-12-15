@@ -2,8 +2,6 @@
 
 ## ready
 
-* workspaced-agent (4/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are the variable name `OPENCODE_API_KEY` for the injected `opencode-token` (appears nowhere in docs/help) and that the replaced `~/.claude.json` trust file is owner-only. Fix in `documentation/user-documentation/advanced-agents/tokens.md` and `documentation/user-documentation/advanced-agents/workspaced-agent.md`, evidenced by `product/specs/workspaced-agent.md`, `src/project/tokens.ts`, and `src/workspace/index.ts`.
-
 * acp (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that `opencode` runs `opencode --standalone acp` giving every ACP session its own private server even when `OPENCODE_*` routing/port variables are present, and the ask primer line "Gather all the input you need from your commands before providing a final response. The final response must answer the question in the user prompt." included only when commands are available. Fix in `documentation/user-documentation/advanced-agents/acp-agent.md` with a cross-reference from `help/ask.md`, evidenced by `product/specs/acp.md`, `src/acp/launch.ts`, and `src/acp/drive-loop.ts`.
 
 * acp-records (3/10) — 16 correct, 2 missing, and 0 wrong of 18 facts: missing are that settlement seeds replies from the final answer when none was captured, and that JSON timestamps are finite nonnegative epoch milliseconds (replies themselves are untimestamped strings). Fix in the record-JSON description in `documentation/user-documentation/command-bar/connections.md`, optionally mirrored in `help/connections.md`, evidenced by `product/specs/acp-records.md`, `src/acp-records/manager.ts`, and `src/acp-records/model.ts`.
@@ -59,6 +57,8 @@
 ## declined
 
 ## resolved
+
+* workspaced-agent — documented in documentation/user-documentation/advanced-agents/tokens.md, documentation/user-documentation/advanced-agents/workspaced-agent.md (removed 2026-12-15)
 
 * testing — documented in documentation/user-documentation/command-bar/checking-your-changes.md (removed 2026-12-15)
 

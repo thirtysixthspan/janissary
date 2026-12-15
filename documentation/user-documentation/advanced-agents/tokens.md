@@ -6,7 +6,7 @@ Janissary reads seven optional token files from a `.janissary/` directory. Each 
 | --- | --- | --- |
 | `github-token` | working `git push` and `gh` | you want to push or open pull requests from inside a workspace |
 | `claude-token` | a signed-in `claude` harness, and Claude model refresh when no Anthropic API key is set | the machine running the tab has no usable keychain, or you want Claude models listed without an API key |
-| `opencode-token` | access to OpenCode Zen and OpenCode Go | your harness uses either of those providers |
+| `opencode-token` | access to OpenCode Zen and OpenCode Go as `OPENCODE_API_KEY` | your harness uses either of those providers |
 | `kilo-token` | access to the Kilo gateway as `KILO_API_KEY` | your opencode harness routes through Kilo |
 | `gemini-token` | a working Google provider | your harness talks to Gemini |
 | `tavily-token` | web search and web fetch through Tavily | you want `web search` or `web fetch` to use Tavily |
@@ -62,7 +62,7 @@ The token goes to every workspaced tab, not only harness tabs, so an agent whose
 
 Sign in at OpenCode, copy your API key, and save it to `.janissary/opencode-token`. It's a static key, so there's nothing to refresh and no expiry to plan around.
 
-A workspaced `opencode` harness uses this file for OpenCode Zen and OpenCode Go. It can't read the credentials `opencode auth login` saved on your machine, because a workspace is blocked from that file on purpose. That applies on your own laptop, not just on a remote host.
+A workspaced `opencode` harness uses this file for OpenCode Zen and OpenCode Go. Janissary hands it to workspaced processes as the `OPENCODE_API_KEY` environment variable. It can't read the credentials `opencode auth login` saved on your machine, because a workspace is blocked from that file on purpose. That applies on your own laptop, not just on a remote host.
 
 During model refresh, OpenCode receives this key under the same variables an agent outside a workspace receives. The file's value takes precedence over the same variable exported in Janissary's environment, and the key counts as configured even when you have not exported that variable. The [Models tab](/user-documentation/tab-types/models) uses it to list providers.
 

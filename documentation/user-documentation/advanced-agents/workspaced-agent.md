@@ -30,7 +30,7 @@ The ➕ button on a shell or harness opens another shell in that same workspace 
 
 <img class="agent-float left" src="/agents/yusuf-south.png" alt="" />
 
-Setting up a clone also marks it as trusted in Claude's own configuration file, `~/.claude.json`, so a claude harness doesn't stop to ask about the new directory. If you don't have that file yet, one is created; if you do, everything already in it is kept.
+Setting up a clone also marks it as trusted in Claude's own configuration file, `~/.claude.json`, so a claude harness doesn't stop to ask about the new directory. If you don't have that file yet, one is created; if you do, everything already in it is kept. The replaced trust file is readable by its owner only.
 
 If the file can't be read, isn't valid JSON, or holds something other than what Claude writes there, setting up the workspace stops and the file is left exactly as it was. Nothing repairs it for you, so every workspaced tab fails to start until you fix or delete `~/.claude.json` — which is the symptom to recognize, since the failure has nothing to do with your own repository. Working with `--no-workspace` is unaffected.
 
