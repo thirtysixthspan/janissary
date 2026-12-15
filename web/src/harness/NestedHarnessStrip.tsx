@@ -47,8 +47,8 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
             className="nested-open"
             data-nested-kind="parent"
             data-nested-label={parent.label}
-            title={`Parent: ${parent.displayName}`}
-            aria-label={`Parent: ${parent.displayName}`}
+            title={parent.fullName}
+            aria-label={parent.fullName}
             onClick={() => onOpen(parent.label)}
           >
             <EntryLabel entry={parent} />
@@ -74,8 +74,8 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
               data-nested-child-open=""
               data-nested-kind="open"
               data-nested-label={child.label}
-              title={child.displayName}
-              aria-label={child.displayName}
+              title={child.fullName}
+              aria-label={child.fullName}
               onMouseDown={(event) => reorder.begin(index, event)}
               onClick={(event) => {
                 if (reorder.consumeSuppressedClick(event.detail)) return;

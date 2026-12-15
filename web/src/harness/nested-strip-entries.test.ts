@@ -24,8 +24,16 @@ function chain(): TabView[] {
 describe('nestedStripEntries', () => {
   it('shows the immediate parent and direct children for the middle of A to B to C', () => {
     const entries = nestedStripEntries(chain(), 'b');
-    expect(entries.parent).toMatchObject({ label: 'a', displayName: 'a' });
+    expect(entries.parent).toMatchObject({ label: 'a', displayName: 'a', fullName: 'parent:a' });
     expect(entries.children.map((child) => child.label)).toEqual(['c']);
+    expect(entries.children.map((child) => child.fullName)).toEqual(['child:c']);
+  });
+
+  it('prefixes full names with the relationship, using the alias when present', () => {
+    const rootEntries = nestedStripEntries(chain(), 'a');
+    expect(rootEntries.children.map((child) => child.fullName)).toEqual(['child:Bee', 'child:d']);
+    const leafEntries = nestedStripEntries(chain(), 'c');
+    expect(leafEntries.parent).toMatchObject({ displayName: 'Bee', fullName: 'parent:Bee' });
   });
 
   it('shows only the parent for a leaf and only children for a root', () => {
@@ -41,7 +49,7 @@ describe('nestedStripEntries', () => {
     const entries = nestedStripEntries(chain(), 'a');
     expect(entries.children.map((child) => child.label)).toEqual(['b', 'd']);
     expect(entries.children.find((child) => child.label === 'd')).toEqual({
-      label: 'd', tabIdentity: 'id-d', parentIdentity: 'id-a', displayName: 'd', busy: true, hasUnread: true, groupColor: '#abc', dotColor: '#def',
+      label: 'd', tabIdentity: 'id-d', parentIdentity: 'id-a', displayName: 'd', fullName: 'child:d', busy: true, hasUnread: true, groupColor: '#abc', dotColor: '#def',
     });
   });
 
