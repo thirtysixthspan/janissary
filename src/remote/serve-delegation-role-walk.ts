@@ -1,6 +1,7 @@
 import { errorText } from '../error-text.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
 import { CODEX_SIGN_IN_REQUIRED } from '../harness/delegation/codex-login.js';
+import { requeueRoleFirstPrompt, roleEntryLaunch } from '../harness/delegation/run-advance.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/run-launch-outcome.js';
 import type { RoleSignal } from '../harness/delegation/role-walk-classify.js';
 import { formatRoleExhaustion } from '../harness/delegation/role-walk.js';
@@ -8,7 +9,7 @@ import type { RunRecord } from '../harness/delegation/run-record.js';
 import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { settleRun } from '../harness/delegation/run-settlement.js';
 import { createRemoteRoleAttemptToken, type RemoteRoleAttemptToken } from './serve-delegation-role-token.js';
-import { remoteEntryAdmissionRefusal, requeueRemoteRoleFirstPrompt } from './serve-delegation-roles.js';
+import { remoteEntryAdmissionRefusal } from './serve-delegation-roles.js';
 
 // The far launch's per-attempt primitives the driver sequences through callbacks. The driver holds
 // no ledger, classifier, commit latch, or current-entry state of its own: the walker on the record
@@ -98,17 +99,7 @@ export class RemoteRoleWalkDriver {
       this.reportEnding(attempt, { kind: 'exit', error: CHILD_EXITED_REASON });
     });
     this.current = token;
-    const launch: NormalizedLaunch = {
-      harness: entry.harness,
-      model: entry.model,
-      ...(entry.effort !== undefined && { effort: entry.effort }),
-      command: retained.command,
-      ...(retained.context !== undefined && { context: retained.context }),
-      ...(retained.memoryId !== undefined && { memoryId: retained.memoryId }),
-      ...(retained.timeoutMs !== undefined && { timeoutMs: retained.timeoutMs }),
-      ...(retained.requestId !== undefined && { requestId: retained.requestId }),
-      ...(retained.events !== undefined && { events: retained.events }),
-    };
+    const launch = roleEntryLaunch(retained, entry);
     const refusal = remoteEntryAdmissionRefusal(launch, this.host.isKnownModel);
     if (refusal !== undefined) {
       this.reportEnding(token, { kind: 'startup-refusal', error: refusal });
@@ -187,7 +178,7 @@ export class RemoteRoleWalkDriver {
       return;
     }
     if (outcome === 'advance') {
-      requeueRemoteRoleFirstPrompt(record, token.firstPromptShifted);
+      requeueRoleFirstPrompt(record, token.firstPromptShifted);
       await this.begin();
       return;
     }

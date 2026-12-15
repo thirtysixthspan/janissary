@@ -5,8 +5,6 @@ import {
   type NormalizedLaunch,
   type RoleResolution,
 } from '../harness/delegation/admission.js';
-import { createDelivery, firstPrompt } from '../harness/delegation/delivery.js';
-import type { RunRecord } from '../harness/delegation/run-record.js';
 import { parseRolesListing, relayedRolesSource } from '../mcp/roles-resource.js';
 import type { ToolExecutor } from '../mcp/tools.js';
 import type { RoleEntry } from '../plugins/roles/shared.js';
@@ -86,17 +84,3 @@ export function remoteEntryAdmissionRefusal(
   return 'refusal' in outcome ? (outcome.refusal.reason ?? outcome.refusal.message) : undefined;
 }
 
-// The advance boundary's queue rebuild, exactly as the local walk does it: a fresh first prompt
-// ahead of every follow-up queued meanwhile, dropping the still-queued original first prompt when
-// this attempt never shifted it for typing.
-export function requeueRemoteRoleFirstPrompt(record: RunRecord, firstPromptShifted: boolean): void {
-  const retained = record.retainedLaunch;
-  if (retained === undefined) return;
-  const followUps = [...(record.delivery?.prompts ?? [])];
-  if (!firstPromptShifted
-    && followUps[0] === firstPrompt(record.runId, retained.command, retained.context)) {
-    followUps.shift();
-  }
-  record.delivery = createDelivery(record.runId, retained.command, retained.context);
-  record.delivery.prompts.push(...followUps);
-}

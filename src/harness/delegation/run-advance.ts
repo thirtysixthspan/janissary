@@ -1,6 +1,6 @@
 import type { NormalizedLaunch, RoleSnapshot } from './admission.js';
 import { createDelivery, firstPrompt } from './delivery.js';
-import { formatRoleExhaustion, type RoleWalkReport } from './role-walk.js';
+import { formatRoleExhaustion, type RoleWalkEntry, type RoleWalkReport } from './role-walk.js';
 import type { RoleSignal } from './role-walk-classify.js';
 import type { RunRecord } from './run-record.js';
 import { settleRun } from './run-settlement.js';
@@ -93,6 +93,36 @@ export function roleAttemptWiring(
   };
 }
 
+// The advance boundary's queue rebuild: a fresh first prompt ahead of every follow-up queued
+// meanwhile, dropping the still-queued original first prompt when this attempt never shifted it
+// for typing. A record with no retained launch has no queue to rebuild.
+export function requeueRoleFirstPrompt(record: RunRecord, firstPromptShifted: boolean): void {
+  const retained = record.retainedLaunch;
+  if (retained === undefined) return;
+  const followUps = [...(record.delivery?.prompts ?? [])];
+  if (!firstPromptShifted
+    && followUps[0] === firstPrompt(record.runId, retained.command, retained.context)) {
+    followUps.shift();
+  }
+  record.delivery = createDelivery(record.runId, retained.command, retained.context);
+  record.delivery.prompts.push(...followUps);
+}
+
+// The next entry's explicit launch from the retained launch: the entry's harness, model, and
+// effort over the retained command, context, and memory ID. The receipt-level fields — timeout,
+// request ID, and the events opt-out — are applied once at receipt and never per entry, so
+// they are deliberately absent here.
+export function roleEntryLaunch(retained: NormalizedLaunch, entry: RoleWalkEntry): NormalizedLaunch {
+  return {
+    harness: entry.harness,
+    model: entry.model,
+    ...(entry.effort !== undefined && { effort: entry.effort }),
+    command: retained.command,
+    ...(retained.context !== undefined && { context: retained.context }),
+    ...(retained.memoryId !== undefined && { memoryId: retained.memoryId }),
+  };
+}
+
 // The walk's advance sequencing, run only after the failed attempt's tab close has settled: a
 // record cancelled or timed out in the release gap starts nothing, an exhausted walk settles with
 // the multi-line account, and otherwise the next entry starts under the same run ID with a fresh
@@ -119,20 +149,7 @@ function advanceRoleRun(
     });
     return;
   }
-  const followUps = [...(record.delivery?.prompts ?? [])];
-  if (!info.firstPromptShifted
-    && followUps[0] === firstPrompt(record.runId, retained.command, retained.context)) {
-    followUps.shift();
-  }
-  record.delivery = createDelivery(record.runId, retained.command, retained.context);
-  record.delivery.prompts.push(...followUps);
-  const launch: NormalizedLaunch = {
-    harness: entry.harness,
-    model: entry.model,
-    ...(entry.effort !== undefined && { effort: entry.effort }),
-    command: retained.command,
-    ...(retained.context !== undefined && { context: retained.context }),
-    ...(retained.memoryId !== undefined && { memoryId: retained.memoryId }),
-  };
+  requeueRoleFirstPrompt(record, info.firstPromptShifted);
+  const launch = roleEntryLaunch(retained, entry);
   startRun(record, launch, retireChild, undefined, createRoleAttemptReporter(record), advance);
 }
