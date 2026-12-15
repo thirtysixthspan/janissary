@@ -190,7 +190,7 @@ Two rows behave differently from what their name suggests. A **symlink** is show
 
 If the parent directory cannot be read, the tree stays at its current root and the notifications feed reports `Could not navigate to <path>: <reason>.` A remote tree can return to its workspace root, where the `..` row is hidden so you cannot go above it.
 
-The header names the **branch** you have checked out, and on a detached HEAD it reads `HEAD` rather than a branch name. Outside a git repository there is no branch text at all, and the header just shows the path. Anywhere else on this page that a branch name appears — the git buttons, the pull and commit sections — it is this same readout.
+The header names the **branch** you have checked out, and on a detached HEAD it reads `HEAD` rather than a branch name. Outside a git repository there is no branch text at all, and the header just shows the path. The branch and status reads behind the header text and the row coloring have a 60-second deadline. A read that exceeds it counts as undeterminable for that refresh, so the tree renders without branch text or coloring rather than waiting on it indefinitely. Anywhere else on this page that a branch name appears — the git buttons, the pull and commit sections — it is this same readout.
 
 Inside a git repository, a file's name is colored by its git status: **green** for a staged change, **red** for an unresolved merge conflict, and **yellow** for anything else changed — an unstaged modification or an untracked file — the same way an editor's Explorer highlights dirty files. A directory takes the color of the most urgent status found beneath it (a conflict beats a staged change, which beats a plain change), even deep inside a collapsed folder, so you can spot changes without expanding everything. Coloring always reflects the git repository the navigator's own root sits in, so it stays accurate when you have more than one navigator open on different folders or repositories. This coloring refreshes along with the tree. A directory that isn't in a git repository simply shows no coloring — nothing is colored and no error appears.
 
@@ -325,7 +325,7 @@ Press `Cmd+R` (`Ctrl+R`) while a row other than `..` is selected to turn its nam
 
 A rename stays in the same directory. A name containing a path separator, such as `docs/notes.md`, is refused with `The name contains a path separator; enter a name without folders`. Use [drag-and-drop](#moving-files-by-drag-and-drop) or cut-and-paste to move an item into another directory.
 
-If the filesystem refuses the rename, the item stays in place. The notifications feed names the item, explains the cause, and suggests what to try next.
+If the filesystem refuses the rename, the item stays in place. The notifications feed reports it in the form `Could not rename 1 of 1 items: <name>. <reason>.`, naming the item and giving the cause.
 
 If the renamed file is already open in an editor tab, that tab's name and path update automatically, with unsaved content and cursor position preserved. In a local tree, renaming or moving a directory does the same for every open editor on a file inside it: each editor follows to the new path with its unsaved content and state intact. Single moves, bulk moves, and cut-pastes follow the same rule for the files they move.
 
