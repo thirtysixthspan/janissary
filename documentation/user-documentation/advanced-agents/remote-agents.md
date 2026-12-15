@@ -162,7 +162,7 @@ If your own project has no `origin`, nothing is offered. A missing path then fai
 
 ### When a process won't start on the host
 
-A terminal that can't start, or a shell program that's missing or not executable, ends only that one process, with exit code 1. The tab sees the process exit. The reason isn't forwarded to it. Every other tab on the same connection keeps running, and later requests are still answered. A remote shell whose zsh exits before its first prompt posts `Failed to start "<name>" on <host>: zsh exited before its first prompt.` to the notifications feed.
+A terminal that can't start, or a shell program that's missing or not executable, ends only that one process, with exit code 1. The tab sees the process exit. The reason isn't forwarded to it. Every other tab on the same connection keeps running, and later requests are still answered. A remote shell whose zsh exits before its first prompt posts `Failed to start "<name>" on <host>: zsh exited before its first prompt.` to the notifications feed only if a browser is attached before that first prompt.
 
 ### When the name is already in use
 
@@ -242,3 +242,5 @@ Use the `harness` tool's `launch` action from a remote tab and the child runs on
 The child appears as a harness tab in your caller tab's group without taking the active tab or keyboard focus. Its terminal is the child's own process on the caller's existing connection, so output, input, resizing, and exit work like any other remote harness tab. If the link drops or you detach, the run keeps going on the host through the same 60-second reconnect window; when that window ends, outstanding runs are cancelled and their clones released.
 
 Closing the child's tab ends its terminal stream and settles the run as `cancelled` with `Child tab closed.`
+
+A delegated launch on the far host is checked against a copy of your local effective model catalog, not against a catalog of its own. The copy arrives when the session starts, is refreshed every time the session becomes ready, and is sent again when your local catalog's content changes while the session is ready and attached. That changed-catalog send posts `Model catalog sent to <host>.` once for the host. While the link is down, the far host keeps serving and admitting delegated launches against the last copy it received. A launch naming an unknown or disabled model in that copy is refused before a run record or a run clone exists.
