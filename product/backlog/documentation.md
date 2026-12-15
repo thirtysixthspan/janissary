@@ -2,8 +2,6 @@
 
 ## ready
 
-* monitoring (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing are the verbatim refusal texts `No tab named "<label>".`, `No group <n>.`, `A tab named "<name>" already exists; rename it or pick another monitor name.`, `Bad target "<word>" (expected a tab label or group:<n>).`, `No "<name>" monitor running from this tab.`, and `The <name> monitor is busy; try again in a moment.` Fix in `documentation/user-documentation/automation/monitoring.md` and tersely in `help/monitor.md` and `help/unmonitor.md`, evidenced by `product/specs/monitoring.md`, `src/monitor/targets.ts`, `src/monitor/parsing.ts`, and `src/monitor/manager.ts`.
-
 * notifications (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that `models-refresh` also reports `Model catalog sent to <host>.` once per distinct host when the local side sends a changed catalog to a ready remote session (never for new-session or catch-up sends), and that hand edits to `.janissary/notifications.json` or notification settings in `.janissary/config.json` take effect on the next run. Fix in `documentation/user-documentation/tab-types/notifications.md` and `documentation/user-documentation/getting-started/configuration.md`, evidenced by `product/specs/notifications.md`, `src/remote/catalog-push.ts`, `src/notifications/config.ts`, and `src/config.ts`.
 
 * pull-request-review (3/10) — 16 correct, 3 missing, and 0 wrong of 19 facts: missing are that references to other tasks provide detection guidance only and do not redirect implementation or substitute a human-only handoff, the final-recovery checkout-reset condition (only when clean with no branch-missing commits) with branch-dependency reinstall after manifest/lockfile change, and that a delegated step's checks measure from where its first attempt started with multi-commit publications reviewed as a range. Fix in `documentation/user-documentation/workflows/pull-request-review.md`, evidenced by `product/specs/pull-request-review.md`, `ai/guidelines/harness-delegation.md`, `ai/tasks/feature/build-a-complex-feature.md`, and `ai/tasks/feature/review-pull-request.md`.
@@ -31,6 +29,8 @@
 ## declined
 
 ## resolved
+
+* monitoring — documented in documentation/user-documentation/automation/monitoring.md, help/monitor.md, help/unmonitor.md (removed 2026-12-15)
 
 * models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md (removed 2026-12-15)
 
