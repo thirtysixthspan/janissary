@@ -45,7 +45,7 @@ The command bar accepts the shortcuts below while a shell tab is active. Window 
 
 The command-backed shortcuts `Ctrl+R`, `Ctrl+A`, `Ctrl+E`, `Cmd+Shift+F`, and `Cmd+T` also honor the Commands tab: when `hist`, `tasks`, `queue`, `search`, or `shell` is disabled, the shortcut does nothing. The block is attributed to the tab that has focus, or to the active tab when the key wasn't pressed inside one. Janissary reports it once per key press: holding the shortcut keeps it blocked, but auto-repeated keydowns aren't reported again.
 
-`Shift+↑`, `Shift+↓`, `Ctrl+↑`, and `Ctrl+↓` start with a one-line step (22 px), double the distance every second you hold an arrow key, and stop at 10 lines (220 px). Releasing the key or changing direction resets the step. Use `Ctrl+P` or `Ctrl+N` for a steady one-line scroll. The mouse wheel also scrolls the transcript.
+`Shift+↑`, `Shift+↓`, `Ctrl+↑`, and `Ctrl+↓` start with a one-line step (22 px), double the distance every second you hold an arrow key, and stop at 10 lines (220 px). Releasing the key or changing direction resets the step. Use `Ctrl+P` or `Ctrl+N` for a steady one-line scroll. The mouse wheel also scrolls the transcript. No wheel step is set, so a wheel tick moves by the platform default — browser scrolling for the transcript, and terminal scrolling in a shell tab — not by a fixed number of lines.
 
 Starting a command returns a transcript you've scrolled up back to the bottom, so you see its output as it arrives.
 
