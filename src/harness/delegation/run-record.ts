@@ -1,5 +1,6 @@
 import type { QuestionArgs } from '../../mcp/question-tool.js';
 import type { QuestionAnswer } from '../../questions.js';
+import type { RoleAttempt, RoleWalk, RoleWalkEntry } from './role-walk.js';
 
 export const NON_TERMINAL_RUN_STATUSES = [
   'provisioning',
@@ -91,6 +92,8 @@ export type RunRecord = {
   updatedAt: string;
   resumeAt?: string;
   progress?: string;
+  attempts?: RoleAttempt[];
+  servedBy?: RoleWalkEntry;
   pendingClarification?: RunClarification;
   answer?: string;
   terminalStatus?: TerminalRunStatus;
@@ -111,6 +114,7 @@ export type RunRecord = {
   // withdraws the entry this machine scheduled. Settlement calls it so no resume outlives
   // the run; it is never projected.
   continuationStop?: () => void;
+  roleWalk?: RoleWalk;
   // The events queued for the original caller outlive the child's own prompt queue: settlement
   // stops the child drain but leaves the terminal event to be delivered, and ending the caller
   // session stops this loop and drops the record together.

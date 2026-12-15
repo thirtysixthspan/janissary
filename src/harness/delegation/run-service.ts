@@ -23,6 +23,7 @@ import {
 import { refusal, type Refusal } from './refusals.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { ownsRun, type OwnedRunAction } from './run-ownership.js';
+import { createRoleWalk } from './role-walk.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
 import { setRunProgress } from './run-settlement.js';
@@ -111,6 +112,10 @@ export class RunService {
       ...(options.callerRunId !== undefined && { callerRunId: options.callerRunId }),
       ...(launch.events === false && { eventsOff: true }),
     });
+    if (snapshot !== undefined) {
+      record.roleWalk = createRoleWalk(snapshot.name, snapshot.entries);
+      record.attempts = record.roleWalk.attempts;
+    }
     this.lifecycle.armDeadline(record);
     // The first prompt is queued with the record, before the child start is queued, so a follow-up
     // accepted during provisioning always lands behind it.

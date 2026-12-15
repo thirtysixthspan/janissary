@@ -999,6 +999,85 @@ describe('run service launch and retries', () => {
     service.dispose();
   });
 
+  it('projects attempts from publication and servedBy after a walker commit only on role runs', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'codex', model: 'model-two', effort: 'low' },
+      ],
+    };
+    const { service } = launchService({
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+    });
+    const request: LaunchRequest = { role: ' planning ', command: 'go', requestId: 'req-role-projection' };
+    const roleOutcome = service.launch(caller, request);
+    if (!('receipt' in roleOutcome)) throw new Error('Expected a receipt.');
+    const record = service.get(roleOutcome.receipt.runId)!;
+    expect(record.roleWalk).toBeDefined();
+    expect(record.attempts).toBe(record.roleWalk!.attempts);
+    expect(record.roleWalk!.role).toBe('Planning');
+    expect(record).not.toHaveProperty('servedBy');
+
+    const runningAttempts = [{ harness: 'claude', model: 'model-one', outcome: 'running' }];
+    expect(record.attempts).toEqual(runningAttempts);
+    const statusBefore = projectRunStatus(record);
+    expect(statusBefore.attempts).toEqual(runningAttempts);
+    expect(statusBefore).not.toHaveProperty('servedBy');
+    expect(projectRunResult(record).attempts).toEqual(runningAttempts);
+    expect(projectRunResult(record)).not.toHaveProperty('servedBy');
+    expect(service.list(caller).runs).toHaveLength(1);
+    expect(service.list(caller).runs[0]?.attempts).toEqual(runningAttempts);
+    expect(service.list(caller).runs[0]).not.toHaveProperty('servedBy');
+    const resourceBefore = runResourceResult(service, caller, record.runId);
+    expect(resourceBefore.structuredContent).toMatchObject({ attempts: runningAttempts });
+    expect(resourceBefore.structuredContent).not.toHaveProperty('servedBy');
+    const resultBefore = await service.result(record.runId);
+    if (resultBefore === undefined || !('result' in resultBefore)) throw new Error('Expected a result.');
+    expect(resultBefore.result.attempts).toEqual(runningAttempts);
+    expect(resultBefore.result).not.toHaveProperty('servedBy');
+
+    const walkerBefore = record.roleWalk;
+    expect(service.launch(caller, { ...request })).toEqual(roleOutcome);
+    expect(record.roleWalk).toBe(walkerBefore);
+    expect(record.attempts).toHaveLength(1);
+
+    expect(record.roleWalk!.report({ kind: 'progress' })).toEqual({ outcome: 'commit' });
+    record.servedBy = record.roleWalk!.servedBy;
+    const servedAttempts = [{ harness: 'claude', model: 'model-one', outcome: 'served' }];
+    const servedBy = { harness: 'claude', model: 'model-one' };
+    expect(projectRunStatus(record)).toMatchObject({ attempts: servedAttempts, servedBy });
+    expect(projectRunResult(record)).toMatchObject({ attempts: servedAttempts, servedBy });
+    expect(service.list(caller).runs[0]).toMatchObject({ attempts: servedAttempts, servedBy });
+    expect(runResourceResult(service, caller, record.runId).structuredContent)
+      .toMatchObject({ attempts: servedAttempts, servedBy });
+    const resultAfter = await service.result(record.runId);
+    if (resultAfter === undefined || !('result' in resultAfter)) throw new Error('Expected a result.');
+    expect(resultAfter.result).toMatchObject({ attempts: servedAttempts, servedBy });
+
+    const explicitOutcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in explicitOutcome)) throw new Error('Expected a receipt.');
+    const explicit = service.get(explicitOutcome.receipt.runId)!;
+    expect(explicit.roleWalk).toBeUndefined();
+    expect(explicit).not.toHaveProperty('attempts');
+    expect(explicit).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(explicit)).not.toHaveProperty('attempts');
+    expect(projectRunStatus(explicit)).not.toHaveProperty('servedBy');
+    expect(projectRunResult(explicit)).not.toHaveProperty('attempts');
+    expect(projectRunResult(explicit)).not.toHaveProperty('servedBy');
+    const listedExplicit = service.list(caller).runs.find((run) => run.runId === explicit.runId);
+    expect(listedExplicit).not.toHaveProperty('attempts');
+    expect(listedExplicit).not.toHaveProperty('servedBy');
+    const explicitResource = runResourceResult(service, caller, explicit.runId);
+    expect(explicitResource.structuredContent).not.toHaveProperty('attempts');
+    expect(explicitResource.structuredContent).not.toHaveProperty('servedBy');
+    const explicitResult = await service.result(explicit.runId);
+    if (explicitResult === undefined || !('result' in explicitResult)) throw new Error('Expected a result.');
+    expect(explicitResult.result).not.toHaveProperty('attempts');
+    expect(explicitResult.result).not.toHaveProperty('servedBy');
+    service.dispose();
+  });
+
   it('starts a distinct run for each launch without a request key', () => {
     const { service } = launchService();
     const first = service.launch(caller, { harness: 'claude', command: 'go' });
