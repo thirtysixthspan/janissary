@@ -129,6 +129,12 @@ Use `tab move <tab> <position>` to reorder a named tab. For a center tab, the 1-
 
 A tab's label in the strip is not something you can select and copy. The metadata row and panel headers are; the strip deliberately is not, so dragging a label never picks up stray text.
 
+## Nested harness tabs
+
+A delegated harness tab nests under the harness that launched it. The launching harness, its direct children, and their descendants form one hierarchy with a single root, and the whole hierarchy occupies one slot in the main strip. That slot is labelled by its root, except while a nested member is displayed in the pane: then the slot is labelled by that member instead, and selecting the root again shows the root's own body. The slot's close control closes the member it currently labels. While a nested member is shown, it closes that member's branch. While the root itself is shown, it closes the whole hierarchy.
+
+Inside a displayed harness tab, the nested strip lists the parent first, then each direct child. Dragging a child there moves only that child, and only among its live siblings. The parent stays first and is never a drag source or a drag destination. Each child entry has a close control that closes that child's branch without opening it. The parent entry has no close control.
+
 ## Renaming a tab
 
 <img class="agent-float left" src="/agents/orhan-south.png" alt="" />
@@ -156,6 +162,8 @@ close page-2      close the second embedded web page by its name
 ```
 
 `exit` is an alias of `close`, and a single leading `/` is accepted for built-in commands: `/close bilal` and `/exit` follow the same rules. A close made from the window itself, such as a strip or sidebar ×, a docked tab's close control, `Cmd+W`/`Ctrl+W`, or the save-changes dialog, names the exact tab it was made on, so a truncated label or a shared alias cannot close the wrong one. A name matches a tab's label or its alias, ignoring case, and the first tab in the strip that matches is the one that closes — the same rule `send` and `queue` use. If no tab matches the name you gave, you get `No tab named "<label>".` Closing a tab tears down everything used only by that tab — its shell, agent session, and scheduled commands, and for a harness every process it started (see [Lifecycle](/user-documentation/advanced-agents/harness#lifecycle)) — and focus goes back to whichever tab you were on before the one you just closed, which is often but not always a neighbour. If that tab is gone too, focus lands on the nearest tab that still exists. If one of the tab's resources refuses to release, the tab still closes and focus still comes back to you. Janissary keeps releasing the other resources and reports the failures together after the workspace cleanup finishes. A shared workspace clone and remote connection stay alive while another joined tab still uses them, then close when their last user does.
+
+Closing a harness tab that has descendants closes its whole subtree. Siblings outside that subtree stay open. When the close removes the descendant shown in a pane, that pane shows the nearest surviving ancestor that is eligible there, and otherwise falls back as usual. Closing the last qualifying root itself asks again through the quit confirmation. Cancelling that confirmation leaves the entire branch, and its runs, open.
 
 Closing the **last** remaining tab quits the app, so it asks first. `close`, `exit`, `/close`, `/exit`, and either named spelling targeting that tab, the tab strip's × button, `Cmd+W`/`Ctrl+W`, and a view tab's own × all bring up the quit confirmation dialog there, exactly as if you'd typed `quit`. With unsaved work, that starts the [save walk](/user-documentation/command-bar/commands#quitting-with-unsaved-work). A docked sidebar tab doesn't count as one of your remaining tabs, and neither does the `system` tab, whether it's hidden or revealed: closing the last ordinary tab still asks even while `system` is on screen. If you cancel the plain quit dialog, the tab stays open and the cursor returns to the command line. A shell process that exits on its own closes directly without quit or unsaved-changes confirmation; when it was the last center tab, the app quits. A managed `system` shell is hidden and restarted instead. If no tab matches the name you gave, an error is reported.
 
