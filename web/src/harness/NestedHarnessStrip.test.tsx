@@ -58,8 +58,20 @@ function makeSibling(label: string, overrides: Partial<NestedStripEntryView> = {
   });
 }
 
-function mockOpenRects(container: HTMLElement, rows?: { x: number; y: number }[]): void {
-  const buttons = [...container.querySelectorAll<HTMLElement>('[data-nested-child-open]')];
+function displayedTabEntries(siblingLabels: string[], childLabels: string[]): NestedStripEntriesView {
+  return {
+    parent: makeChild('a', { parentIdentity: undefined, fullName: 'parent:A' }),
+    siblings: siblingLabels.map((label) => makeSibling(label)),
+    children: childLabels.map((label) => makeChild(label, { parentIdentity: 'id-b' })),
+  };
+}
+
+function mockOpenRects(
+  container: HTMLElement,
+  rows?: { x: number; y: number }[],
+  selector = '[data-nested-child-open]',
+): void {
+  const buttons = [...container.querySelectorAll<HTMLElement>(selector)];
   for (const [index, button] of buttons.entries()) {
     const spot = rows?.[index] ?? { x: index * 100, y: 0 };
     vi.spyOn(button, 'getBoundingClientRect').mockReturnValue({
@@ -596,5 +608,245 @@ describe('NestedHarnessStrip', () => {
     } finally {
       document.removeEventListener('keydown', onWindowKey);
     }
+  });
+
+  it('sends one sibling intent naming the shared parent on a forward sibling drag to the last sibling', () => {
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1', 'g2']), vi.fn(), vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    dragButton(screen.getByRole('button', { name: 'sibling:S1' }), { x: 40, y: 15 }, { x: 240, y: 15 });
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s1', 'id-s3');
+    expect(onReorderSibling.mock.calls.flat()).not.toContain('id-b');
+  });
+
+  it('sends one sibling intent on a backward sibling drag to the first sibling', () => {
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1', 'g2']), vi.fn(), vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    dragButton(screen.getByRole('button', { name: 'sibling:S3' }), { x: 240, y: 15 }, { x: 40, y: 15 });
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s3', 'id-s1');
+  });
+
+  it('clamps a sibling drag past either end to the sibling run endpoint and sends nothing past its own end', () => {
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], []), vi.fn(), vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    dragButton(screen.getByRole('button', { name: 'sibling:S1' }), { x: 40, y: 15 }, { x: 1000, y: 15 });
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).toHaveBeenLastCalledWith('id-a', 'id-s1', 'id-s3');
+
+    onReorderSibling.mockClear();
+    dragButton(screen.getByRole('button', { name: 'sibling:S3' }), { x: 240, y: 15 }, { x: -500, y: 15 });
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s3', 'id-s1');
+
+    onReorderSibling.mockClear();
+    dragButton(screen.getByRole('button', { name: 'sibling:S1' }), { x: 40, y: 15 }, { x: -500, y: 15 });
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing on a sibling drag released back on the source slot', () => {
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), vi.fn(), vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    dragButton(screen.getByRole('button', { name: 'sibling:S1' }), { x: 40, y: 15 }, { x: 240, y: 15 });
+    fireEvent.mouseMove(document, { clientX: 40, clientY: 15 });
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).not.toHaveBeenCalled();
+  });
+
+  it('moves one step on Ctrl+Right from a sibling control and keeps focus on that button', () => {
+    const onOpen = vi.fn();
+    const onClose = vi.fn();
+    const onReorderSibling = vi.fn();
+    const view = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1', 'g2']), onOpen, onClose, onReorderSibling);
+    const button = screen.getByRole('button', { name: 'sibling:S1' });
+    onReorderSibling.mockImplementation(() => { button.blur(); });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'ArrowRight', ctrlKey: true });
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s1', 'id-s2');
+    expect(document.activeElement).toBe(button);
+    view.rerender(
+      <NestedHarnessStrip entries={displayedTabEntries(['s2', 's1', 's3'], ['g1', 'g2'])} onOpen={onOpen} onClose={onClose} onReorderSibling={onReorderSibling} />,
+    );
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('moves one step on Ctrl+Left from a sibling control and keeps focus on that button', () => {
+    const onReorderSibling = vi.fn();
+    renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1', 'g2']), vi.fn(), vi.fn(), onReorderSibling);
+    const button = screen.getByRole('button', { name: 'sibling:S2' });
+    onReorderSibling.mockImplementation(() => { button.blur(); });
+    button.focus();
+    fireEvent.keyDown(button, { key: 'ArrowLeft', ctrlKey: true });
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s2', 'id-s1');
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('claims Ctrl+Arrow at either end of the sibling run, on a child endpoint, and on the parent with no send', () => {
+    const onReorderSibling = vi.fn();
+    renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1', 'g2']), vi.fn(), vi.fn(), onReorderSibling);
+    const onWindowKey = vi.fn();
+    document.addEventListener('keydown', onWindowKey);
+    try {
+      const firstSibling = screen.getByRole('button', { name: 'sibling:S1' });
+      firstSibling.focus();
+      fireEvent.keyDown(firstSibling, { key: 'ArrowLeft', ctrlKey: true });
+      const lastSibling = screen.getByRole('button', { name: 'sibling:S3' });
+      lastSibling.focus();
+      fireEvent.keyDown(lastSibling, { key: 'ArrowRight', ctrlKey: true });
+      const firstChild = screen.getByRole('button', { name: 'child:G1' });
+      firstChild.focus();
+      fireEvent.keyDown(firstChild, { key: 'ArrowLeft', ctrlKey: true });
+      const parent = screen.getByRole('button', { name: 'parent:A' });
+      parent.focus();
+      fireEvent.keyDown(parent, { key: 'ArrowRight', ctrlKey: true });
+      expect(onReorderSibling).not.toHaveBeenCalled();
+      expect(onWindowKey).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onWindowKey);
+    }
+  });
+
+  it('does not claim Ctrl+Shift+Arrow on a sibling', () => {
+    const onReorderSibling = vi.fn();
+    renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), vi.fn(), vi.fn(), onReorderSibling);
+    const onWindowKey = vi.fn();
+    document.addEventListener('keydown', onWindowKey);
+    try {
+      const button = screen.getByRole('button', { name: 'sibling:S1' });
+      button.focus();
+      fireEvent.keyDown(button, { key: 'ArrowRight', ctrlKey: true, shiftKey: true });
+      expect(onReorderSibling).not.toHaveBeenCalled();
+      expect(onWindowKey).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('keydown', onWindowKey);
+    }
+  });
+
+  it('keeps drags and preview transforms inside their own run when both runs are present', () => {
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1', 'g2']), vi.fn(), vi.fn(), onReorderSibling);
+    mockOpenRects(container, [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 200, y: 0 }], '[data-nested-sibling-open]');
+    mockOpenRects(container, [{ x: 0, y: 80 }, { x: 100, y: 80 }], '[data-nested-child-open]');
+    const wrapperOf = (name: string) => screen.getByRole('button', { name }).closest<HTMLElement>('.nested-entry');
+
+    dragButton(screen.getByRole('button', { name: 'sibling:S1' }), { x: 40, y: 15 }, { x: 240, y: 15 });
+    expect(wrapperOf('sibling:S1')?.style.transform).toBe('translate(200px, 0px)');
+    expect(wrapperOf('child:G1')?.style.transform).toBe('');
+    expect(wrapperOf('child:G2')?.style.transform).toBe('');
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s1', 'id-s3');
+
+    onReorderSibling.mockClear();
+    dragButton(screen.getByRole('button', { name: 'child:G1' }), { x: 40, y: 95 }, { x: 140, y: 95 });
+    expect(wrapperOf('child:G1')?.style.transform).toBe('translate(100px, 0px)');
+    expect(wrapperOf('sibling:S1')?.style.transform).toBe('');
+    expect(wrapperOf('sibling:S2')?.style.transform).toBe('');
+    expect(wrapperOf('sibling:S3')?.style.transform).toBe('');
+    fireEvent.mouseUp(document);
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-b', 'id-g1', 'id-g2');
+    expect(onReorderSibling.mock.calls.flat()).not.toContain('id-s1');
+  });
+
+  it('sends nothing on Escape mid-sibling-drag, clears the preview, and suppresses the following click', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    const button = screen.getByRole('button', { name: 'sibling:S1' });
+    dragButton(button, { x: 40, y: 15 }, { x: 240, y: 15 });
+    const span = button.closest<HTMLElement>('.nested-entry');
+    expect(span?.style.transform).not.toBe('');
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(span?.style.transform).toBe('');
+    fireEvent.mouseUp(document);
+    fireEvent.click(button, { detail: 1 });
+    expect(onReorderSibling).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('opens a sibling once on a sub-threshold press and sends no reorder', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2'], ['g1']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    const button = screen.getByRole('button', { name: 'sibling:S1' });
+    fireEvent.mouseDown(button, { clientX: 40, clientY: 15 });
+    fireEvent.mouseMove(document, { clientX: 42, clientY: 15 });
+    fireEvent.mouseUp(document);
+    fireEvent.click(button);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('s1');
+    expect(onReorderSibling).not.toHaveBeenCalled();
+  });
+
+  it('suppresses the click-open after a committed sibling drag released over its own open button', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    const button = screen.getByRole('button', { name: 'sibling:S1' });
+    dragButton(button, { x: 40, y: 15 }, { x: 240, y: 15 });
+    fireEvent.mouseUp(button);
+    fireEvent.click(button, { detail: 1 });
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it('opens a sibling on a following detail-0 click after a committed sibling drag released outside', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    const button = screen.getByRole('button', { name: 'sibling:S1' });
+    dragButton(button, { x: 40, y: 15 }, { x: 140, y: 15 });
+    fireEvent.mouseUp(document.body, { clientX: 1000, clientY: 15 });
+    expect(onReorderSibling).toHaveBeenCalledTimes(1);
+    expect(onReorderSibling).toHaveBeenCalledWith('id-a', 'id-s1', 'id-s2');
+    fireEvent.click(button, { detail: 0 });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('s1');
+  });
+
+  it('opens a sibling on a following detail-0 click after an Escape-cancelled sibling drag released outside', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const { container } = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), onOpen, vi.fn(), onReorderSibling);
+    mockOpenRects(container, undefined, '[data-nested-sibling-open]');
+    const button = screen.getByRole('button', { name: 'sibling:S1' });
+    dragButton(button, { x: 40, y: 15 }, { x: 240, y: 15 });
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.mouseUp(document.body);
+    expect(onReorderSibling).not.toHaveBeenCalled();
+    fireEvent.click(button, { detail: 0 });
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('s1');
+  });
+
+  it('sends nothing when a same-length sibling list changes a non-source identity mid-drag', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    const onClose = vi.fn();
+    const view = renderStrip(displayedTabEntries(['s1', 's2', 's3'], ['g1']), onOpen, onClose, onReorderSibling);
+    mockOpenRects(view.container, undefined, '[data-nested-sibling-open]');
+    dragButton(screen.getByRole('button', { name: 'sibling:S1' }), { x: 40, y: 15 }, { x: 240, y: 15 });
+    view.rerender(
+      <NestedHarnessStrip entries={displayedTabEntries(['s1', 'x1', 's3'], ['g1'])} onOpen={onOpen} onClose={onClose} onReorderSibling={onReorderSibling} />,
+    );
+    fireEvent.mouseUp(document);
+    fireEvent.click(screen.getByRole('button', { name: 'sibling:S1' }), { detail: 1 });
+    expect(onReorderSibling).not.toHaveBeenCalled();
+    expect(onOpen).not.toHaveBeenCalled();
   });
 });

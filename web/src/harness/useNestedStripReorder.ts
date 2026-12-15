@@ -15,8 +15,6 @@ export type NestedStripReorderIntent = (
 
 export type NestedStripDragTransform = Point & { dragged: boolean };
 
-const CHILD_OPEN_SELECTOR = '[data-nested-child-open]';
-
 type NestedDrag = {
   from: number;
   identities: (string | undefined)[];
@@ -29,8 +27,8 @@ type NestedDrag = {
   started: boolean;
 };
 
-function identitiesOf(children: NestedStripEntryView[]): (string | undefined)[] {
-  return children.map((child) => child.tabIdentity);
+function identitiesOf(entries: NestedStripEntryView[]): (string | undefined)[] {
+  return entries.map((entry) => entry.tabIdentity);
 }
 
 function claimedDirection(event: React.KeyboardEvent): -1 | 1 | undefined {
@@ -62,15 +60,16 @@ function sendReorder(
 }
 
 export function useNestedStripReorder(
-  children: NestedStripEntryView[],
+  entries: NestedStripEntryView[],
+  stripRef: React.RefObject<HTMLElement | null>,
+  openSelector: string,
   onReorderSibling?: NestedStripReorderIntent,
 ) {
-  const stripRef = useRef<HTMLElement>(null);
   const dragRef = useRef<NestedDrag | null>(null);
   const suppressClickRef = useRef(false);
   const [drag, setDrag] = useState<NestedDrag | null>(null);
-  const childrenRef = useRef(children);
-  childrenRef.current = children;
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
   const intentRef = useRef(onReorderSibling);
   intentRef.current = onReorderSibling;
 
@@ -93,7 +92,7 @@ export function useNestedStripReorder(
 
   const begin = useCallback((from: number, down: React.MouseEvent) => {
     if (down.button !== 0) return;
-    const live = childrenRef.current;
+    const live = entriesRef.current;
     if (from < 0 || from >= live.length) return;
     suppressClickRef.current = false;
     const current: NestedDrag = {
@@ -115,13 +114,13 @@ export function useNestedStripReorder(
         if (Math.hypot(pointer.x - current.origin.x, pointer.y - current.origin.y) < DRAG_THRESHOLD_PX) return;
         const strip = stripRef.current;
         if (!strip) return;
-        current.rects = measuredTabs(strip, CHILD_OPEN_SELECTOR);
+        current.rects = measuredTabs(strip, openSelector);
         current.started = true;
         globalThis.addEventListener('keydown', onEscape);
       }
       move.preventDefault();
       current.pointer = pointer;
-      if (!orderedIdentitiesMatch(current.identities, identitiesOf(childrenRef.current))) return;
+      if (!orderedIdentitiesMatch(current.identities, identitiesOf(entriesRef.current))) return;
       if (current.rects.length !== current.identities.length) return;
       current.to = nearestSlot(current.rects, pointer, [0, current.identities.length - 1]);
       setDrag({ ...current });
@@ -129,20 +128,20 @@ export function useNestedStripReorder(
       globalThis.removeEventListener('keydown', onEscape);
       if (current.started) suppressClickRef.current = true;
       if (current.started && !current.cancelled) {
-        sendReorder(intentRef.current, current, identitiesOf(childrenRef.current));
+        sendReorder(intentRef.current, current, identitiesOf(entriesRef.current));
       }
       dragRef.current = null;
       setDrag(null);
     });
-  }, [onEscape]);
+  }, [onEscape, openSelector, stripRef]);
 
   const transformFor = (index: number): NestedStripDragTransform | undefined => {
     if (!drag) return undefined;
-    if (!orderedIdentitiesMatch(drag.identities, identitiesOf(children))) return undefined;
+    if (!orderedIdentitiesMatch(drag.identities, identitiesOf(entries))) return undefined;
     if (index === drag.from) {
       return { x: drag.pointer.x - drag.origin.x, y: drag.pointer.y - drag.origin.y, dragged: true };
     }
-    const order = previewOrder(children.length, drag.from, drag.to);
+    const order = previewOrder(entries.length, drag.from, drag.to);
     const slot = order.indexOf(index);
     const fromRect = drag.rects[index];
     const toRect = drag.rects[slot];
@@ -162,15 +161,15 @@ export function useNestedStripReorder(
     const kind = target.dataset.nestedKind;
     if (kind === 'parent') return;
     const label = target.dataset.nestedLabel;
-    const live = childrenRef.current;
-    const index = live.findIndex((child) => child.label === label);
+    const live = entriesRef.current;
+    const index = live.findIndex((entry) => entry.label === label);
     if (index === -1) return;
     const neighbour = live[index + direction];
     const source = live[index];
     if (!neighbour || !source?.tabIdentity || !neighbour.tabIdentity || !source.parentIdentity) return;
     intentRef.current?.(source.parentIdentity, source.tabIdentity, neighbour.tabIdentity);
     if (stripRef.current) refocusControl(stripRef.current, kind, label);
-  }, []);
+  }, [stripRef]);
 
   const consumeSuppressedClick = useCallback((detail: number): boolean => {
     const suppressed = suppressClickRef.current;
@@ -178,5 +177,5 @@ export function useNestedStripReorder(
     return suppressed && detail !== 0;
   }, []);
 
-  return { stripRef, begin, transformFor, consumeSuppressedClick, onKeyDown };
+  return { begin, transformFor, consumeSuppressedClick, onKeyDown };
 }

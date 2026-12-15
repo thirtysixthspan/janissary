@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { statusDotIcon, unreadIcon } from '../shared/icons';
 import type { NestedStripEntriesView, NestedStripEntryView } from './nested-strip-entries';
@@ -29,12 +29,17 @@ function EntryLabel({ entry }: { entry: NestedStripEntryView }) {
 
 export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling }: Properties) {
   const { parent, siblings, children } = entries;
-  const reorder = useNestedStripReorder(children, onReorderSibling);
+  const stripRef = useRef<HTMLElement>(null);
+  const siblingReorder = useNestedStripReorder(siblings, stripRef, '[data-nested-sibling-open]', onReorderSibling);
+  const childReorder = useNestedStripReorder(children, stripRef, '[data-nested-child-open]', onReorderSibling);
   if (!parent && siblings.length === 0 && children.length === 0) return null;
   return (
     <nav
-      ref={reorder.stripRef}
-      onKeyDown={reorder.onKeyDown}
+      ref={stripRef}
+      onKeyDown={(event) => {
+        siblingReorder.onKeyDown(event);
+        childReorder.onKeyDown(event);
+      }}
       className="tabstrip nested-harness-strip"
       aria-label="Related harnesses"
       data-claims-shift-tab
@@ -58,13 +63,17 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
       {parent && siblings.length > 0 && (
         <span className="nested-divider" aria-hidden="true" />
       )}
-      {siblings.map((sibling) => {
+      {siblings.map((sibling, index) => {
+        const dragTransform = siblingReorder.transformFor(index);
         const identity = sibling.tabIdentity ?? sibling.label;
         return (
           <span
             key={identity}
-            className="tab nested-entry"
-            style={{ borderTopColor: sibling.groupColor }}
+            className={`tab nested-entry${dragTransform ? dragTransform.dragged ? ' dragging' : ' shifting' : ''}`}
+            style={{
+              borderTopColor: sibling.groupColor,
+              transform: dragTransform ? `translate(${dragTransform.x}px, ${dragTransform.y}px)` : undefined,
+            }}
           >
             <button
               type="button"
@@ -74,7 +83,11 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
               data-nested-label={sibling.label}
               title={sibling.fullName}
               aria-label={sibling.fullName}
-              onClick={() => onOpen(sibling.label)}
+              onMouseDown={(event) => siblingReorder.begin(index, event)}
+              onClick={(event) => {
+                if (siblingReorder.consumeSuppressedClick(event.detail)) return;
+                onOpen(sibling.label);
+              }}
             >
               <EntryLabel entry={sibling} />
             </button>
@@ -85,7 +98,7 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
         <span className="nested-divider" aria-hidden="true" />
       )}
       {children.map((child, index) => {
-        const dragTransform = reorder.transformFor(index);
+        const dragTransform = childReorder.transformFor(index);
         const identity = child.tabIdentity ?? child.label;
         return (
           <span
@@ -105,9 +118,9 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
               data-nested-label={child.label}
               title={child.fullName}
               aria-label={child.fullName}
-              onMouseDown={(event) => reorder.begin(index, event)}
+              onMouseDown={(event) => childReorder.begin(index, event)}
               onClick={(event) => {
-                if (reorder.consumeSuppressedClick(event.detail)) return;
+                if (childReorder.consumeSuppressedClick(event.detail)) return;
                 onOpen(child.label);
               }}
             >
