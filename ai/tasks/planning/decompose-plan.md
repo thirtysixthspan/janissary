@@ -66,7 +66,7 @@ Rate every draft subplan by opening `ai/tasks/planning/rate-plan-complexity.md` 
 
 ## Step 5 — Improve and promote each subplan
 
-Each subplan's improvement pass is independent work that edits only its own draft, so the passes run in parallel. Capture the current working-tree state as the baseline. Then delegate every subplan's pass to its own fresh subagent and launch all of them at once, not one after another. Each subagent opens `ai/tasks/planning/improve-plan.md` and executes it with its subplan's exact draft path as the target, skipping its `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan`, and completes its improvement, quantitative rating, and verification steps. Give each subagent a brief that names:
+Each subplan's improvement pass is independent work that edits only its own draft, so the passes run in parallel. Capture the current working-tree state as the baseline. Then delegate every subplan's pass to its own fresh subagent and launch all of them at once, not one after another. Each subagent opens `ai/tasks/planning/improve-plan.md` and executes it with its subplan's exact draft path as the target and completes its improvement, quantitative rating, and verification steps. Give each subagent a brief that names:
 
 - its subplan's exact draft path, and the source plan's path;
 - every subplan's file name in build order, with the earlier subplans each one depends on;

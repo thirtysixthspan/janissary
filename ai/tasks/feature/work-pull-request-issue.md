@@ -29,7 +29,7 @@ Read files relevant to the fix. Check out and prepare the specified PR's recorde
 1. **Editing files the fix does not touch.** Stay in scope. If you discover a fix requires changes beyond what you planned, update the plan first — do not silently expand scope.
 2. **Running `npm run check`.** That is the human's end-of-work gate. Use `npm --silent run check:diff -- --quiet` during development.
 3. **Skipping tests of changed application behavior.** Follow [Testing practices](../../guidelines/testing-practices.md#what-to-cover). Verify with `npm --silent run check:diff -- --quiet`.
-4. **Choosing an entry rated 7 or higher.** Without a named work item, take the first eligible entry below 7. A selected entry or a named work item at 7 or higher stops the run rather than substituting another entry.
+4. **Choosing an entry rated 7 or higher.** Without a named work item, take the first eligible entry below 7. A selected entry or a named work item at 7 or higher stops the run rather than substituting another entry. When called by another task to resolve recorded pull-request review work, work that entry instead of applying the complexity-7 cutoff.
 5. **Merging, closing, or replacing the PR.** Never execute `ai/tasks/workspace/merge-change-to-master.md`, call `gh pr merge`, create a replacement, or push to another branch.
 6. **Working an absent, closed, or substituted target.** Require the specified PR to remain `OPEN` and the current branch to match its recorded head before publication.
 7. **Reading or editing `./product/backlog/issues.md`.** Work comes only from this PR's `./product/backlog/pull-request.md` or the work item named at invocation; never fall back to master's issues, and never add a named work item to either backlog.

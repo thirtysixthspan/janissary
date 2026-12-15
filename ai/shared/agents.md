@@ -36,4 +36,4 @@ The working tree **must be clean** — no modified *and no untracked* files. Thi
 
 ## Command hygiene for the whole run
 
-**Command hygiene for the whole run.** Run commands plainly and read their output from the tool result. No output-filtering pipes into `grep`, `tail`, or `head`, no `>`/`>>` redirects, and no `$(...)` capture.
+**Command hygiene for the whole run.** Run commands plainly and read their output from the tool result. No output-filtering pipes into `grep`, `tail`, or `head`, no `>`/`>>` redirects, and no `$(...)` capture. When called by another task running `find-bugs.md`, supplying piped input to the tool under test is allowed instead of the output-capture convention for this task.

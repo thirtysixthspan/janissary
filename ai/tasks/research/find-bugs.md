@@ -8,7 +8,7 @@ Read `ai/shared/agents.md` in full and follow the “Project `./product/` direct
 
 **Run autonomously.** Do not ask the user questions or wait for feedback. Follow the steps in order, make judgment calls within these rules, and stop only for the conditions named here. Every stop follows the recovery rules below.
 
-Read `ai/shared/agents.md` in full and follow the “Command hygiene for the whole run” section at this point. Use the file-editing tool for scratch drivers and backlog changes. Supplying piped input to the tool under test is allowed when it is the behavior being tested. Commands shown with placeholders need the literal values read from earlier output; shell variables do not persist between calls. This overrides the repository's output-capture convention for this task.
+Read `ai/shared/agents.md` in full and follow the “Command hygiene for the whole run” section at this point. Use the file-editing tool for scratch drivers and backlog changes. Supplying piped input to the tool under test is allowed when it is the behavior being tested. Commands shown with placeholders need the literal values read from earlier output; shell variables do not persist between calls.
 
 ## What you may and may not do
 

@@ -6,6 +6,8 @@ Your job: take **one** plan from `./product/plans/draft/`, check every claim it 
 
 This is a **planning** task, not pre-implementation. A good plan decides *what* to build, *where* it goes, and *which existing code to reuse* — it does not write the code. The implementer writes the code.
 
+**Called by another task.** When another task opens this one with a supplied plan file, skip `Step 0 — Prepare the workspace` and `Step 1 — Pick the plan` and execute the remaining steps: the caller has already prepared the workspace and chosen the plan, and that plan is your target.
+
 Do the steps below **in order**. Do not skip steps. Do not invent your own process.
 
 **Run autonomously.** This task runs unattended — do not ask the user questions or wait for feedback at any step. Make the best judgment call yourself, using the rules in this document, and keep going. Only stop early for the conditions explicitly listed under "Forbidden" below.
