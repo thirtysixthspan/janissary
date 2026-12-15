@@ -35,6 +35,11 @@ describe('role walk classifier', () => {
     expect(classify('failure', latchedLimit)).toBe('advance');
   });
 
+  it('advances on sign-in and startup-refusal when a limit was latched first', () => {
+    expect(classify('sign-in', latchedLimit)).toBe('advance');
+    expect(classify('startup-refusal', latchedLimit)).toBe('advance');
+  });
+
   it('settles an unexplained exit and a plain failure with no latch', () => {
     expect(classify('exit', fresh)).toBe('settle');
     expect(classify('failure', fresh)).toBe('settle');

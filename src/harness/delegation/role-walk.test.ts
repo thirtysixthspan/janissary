@@ -65,6 +65,48 @@ describe('role walk', () => {
     expect(walk.currentEntry()).toEqual(second);
   });
 
+  it('latches a limit then advances on sign-in with the sign-in error recorded', () => {
+    const walk = createRoleWalk('Planning', [first, second]);
+    expect(walk.report({ kind: 'usage-limit', error: 'Usage limit reached.' })).toEqual({ outcome: 'latched' });
+    expect(walk.report({ kind: 'sign-in', error: 'Codex requires sign-in.' })).toEqual({ outcome: 'advance' });
+    expect(walk.attempts).toEqual([
+      { harness: 'claude', model: 'model-one', outcome: 'advanced', error: 'Codex requires sign-in.' },
+      { harness: 'codex', model: 'model-two', effort: 'low', outcome: 'running' },
+    ]);
+    expect(walk.currentEntry()).toEqual(second);
+  });
+
+  it('latches a limit then advances on startup-refusal with the startup-refusal error recorded', () => {
+    const walk = createRoleWalk('Planning', [first, second]);
+    expect(walk.report({ kind: 'usage-limit', error: 'Usage limit reached.' })).toEqual({ outcome: 'latched' });
+    expect(walk.report({ kind: 'startup-refusal', error: 'Refused to start.' })).toEqual({ outcome: 'advance' });
+    expect(walk.attempts).toEqual([
+      { harness: 'claude', model: 'model-one', outcome: 'advanced', error: 'Refused to start.' },
+      { harness: 'codex', model: 'model-two', effort: 'low', outcome: 'running' },
+    ]);
+    expect(walk.currentEntry()).toEqual(second);
+  });
+
+  it('exhausts on a sign-in after a limit latched on the last entry with the sign-in error recorded', () => {
+    const walk = createRoleWalk('Planning', [first]);
+    expect(walk.report({ kind: 'usage-limit', error: 'Usage limit reached.' })).toEqual({ outcome: 'latched' });
+    expect(walk.report({ kind: 'sign-in', error: 'Codex requires sign-in.' })).toEqual({ outcome: 'exhausted' });
+    expect(walk.attempts).toEqual([
+      { harness: 'claude', model: 'model-one', outcome: 'failed', error: 'Codex requires sign-in.' },
+    ]);
+    expect(walk.currentEntry()).toBeUndefined();
+  });
+
+  it('exhausts on a startup-refusal after a limit latched on the last entry with the startup-refusal error recorded', () => {
+    const walk = createRoleWalk('Planning', [first]);
+    expect(walk.report({ kind: 'usage-limit', error: 'Usage limit reached.' })).toEqual({ outcome: 'latched' });
+    expect(walk.report({ kind: 'startup-refusal', error: 'Refused to start.' })).toEqual({ outcome: 'exhausted' });
+    expect(walk.attempts).toEqual([
+      { harness: 'claude', model: 'model-one', outcome: 'failed', error: 'Refused to start.' },
+    ]);
+    expect(walk.currentEntry()).toBeUndefined();
+  });
+
   it('moves to served and sets servedBy once on each commit signal, omitting effort when none is stored', () => {
     for (const kind of ['progress', 'clarification', 'working'] as const) {
       const walk = createRoleWalk('Planning', [first, second]);

@@ -564,6 +564,8 @@ A delegated child whose run executes on a remote host is continued by that host,
 
 Settling the run withdraws any pending continuation: an entry Janissary scheduled is cancelled, the record's continuation state is cleared, and no resumed event is queued by the withdrawal, so no resume fires after the run is over.
 
+For a role launch, a usage-limit notice latched on an attempt before any commit does not by itself end the attempt. If a sign-in or startup-refusal signal then arrives for that attempt, the walk advances to the next entry and the advanced attempt records the later signal's error rather than the latched limit's error; on the last entry the same later signal exhausts the walk, with the attempt recorded failed with the later signal's error and no further entry. An exit or failure ending through the same latch instead records the latched limit's error on that attempt.
+
 ### Delegated run events
 
 The original caller learns what its child is doing without polling. A run reports a started event when the child begins running, a blocked event when it starts waiting for a caller-routed answer or a usage-limit resume, a resumed event when it runs again, a progress event for each progress report, and one terminal event when it settles. Each event carries the run ID, the event kind, and the status snapshot taken when it happened, the same snapshot a `status` call returns, including the latest progress and any pending clarification's ID and question, and is written into the caller's own terminal as one structured prompt.
