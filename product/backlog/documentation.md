@@ -2,8 +2,6 @@
 
 ## ready
 
-* editor-tab (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are caret geometry (accent-colored vertical line, 2 pixels wide, blinking hard on/off on a 1-second cycle, at the exact character column without shifting text), authorized first save creating the target and missing parents in one exclusive create (rival creator leaves nothing written plus the overwrite prompt; containment refusal creates no folder; other failure removes the partial file), and rename containment using a local boundary never the authorization root. Fix in `documentation/user-documentation/tab-types/editor.md`, evidenced by `product/specs/editor-tab.md`, `web/src/theme.css`, `src/editor/save.ts`, and `src/tab/rename-editor.ts`.
-
 * file-head-tail (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing are the remote-connection failure lines for `file head`/`file tail` (`Remote connection unavailable.`, `The remote connection ended.`, `The remote machine did not answer in time.`), stated in `help/file.md` only for neighbouring subcommands. Fix in the `file head`/`file tail` paragraph of `help/file.md`, evidenced by `product/specs/file-head-tail.md` and `src/file-head-tail/tab-head-tail.ts`.
 
 * file-navigator-tab (3/10) — 18 correct, 2 missing, and 0 wrong of 20 facts: missing are the 60-second deadline on branch/status reads behind the header text and coloring (an overrun counts as undeterminable for that refresh) and the exact rename-failure format `Could not rename 1 of 1 items: <name>. <reason>.` Fix in `documentation/user-documentation/tab-types/file-navigator.md`, evidenced by `product/specs/file-navigator-tab.md`, `src/git/timeouts.ts`, and `src/file-navigator/operation-report.ts`.
@@ -43,6 +41,8 @@
 ## declined
 
 ## resolved
+
+* editor-tab — documented in documentation/user-documentation/tab-types/editor.md (removed 2026-12-15)
 
 * editor-plugins — documented in documentation/user-documentation/tab-types/editor.md (removed 2026-12-15)
 
