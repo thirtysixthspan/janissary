@@ -27,13 +27,13 @@ The project file `.janissary/launcher.json` holds a JSON array of command entrie
 ]
 ```
 
-The **Configure** button opens the file the launcher currently uses. If it does not exist, the button creates it with the built-in commands first. It leaves an existing file as it is, even when the file cannot be read as valid configuration. `janus init` also creates `.janissary/launcher.json` with those commands and leaves an existing file alone. A file at `~/.janissary/launcher.json` replaces the project file. Treat a project's committed `.janissary/launcher.json` as commands the application will run, so only open projects whose rail you trust.
+The gear button, titled **Open launcher.json**, opens the file the launcher currently uses. If it does not exist, the button creates it with the built-in commands first. It leaves an existing file as it is, even when the file cannot be read as valid configuration. `janus init` also creates `.janissary/launcher.json` with those commands and leaves an existing file alone. A file at `~/.janissary/launcher.json` replaces the project file. Treat a project's committed `.janissary/launcher.json` as commands the application will run, so only open projects whose rail you trust.
 
 If the effective file is missing or holds an empty list, the launcher uses its built-in list without reporting a problem. If the file is unreadable, is invalid JSON, or has no usable entries, it also uses the built-in list and reports what went wrong once in [Notifications](/user-documentation/tab-types/notifications). If some entries are invalid, it keeps the usable ones and reports how many it dropped. An unknown icon gets a fallback glyph and the command still runs; the launcher reports the icon name in [Notifications](/user-documentation/tab-types/notifications). If that report fails, it tries again the next time the launcher opens or the command list changes.
 
 You can change the labels, icons, and commands in the JSON file. If two entries use the same `id`, the first stays and later entries with that `id` are dropped. The launcher reports the duplicate in [Notifications](/user-documentation/tab-types/notifications). An entry without an `id` gets one automatically. If the obvious generated id is already used by an explicit one, the unnamed entry keeps a different free id with a number added to it.
 
-The launcher re-reads its active file each time you run `launcher`, and refreshes the rail when the file changes. Configure opens the active file in an editor tab. The launcher has no ACP reply area of its own. The **Open ACP transcript** button opens the launcher's transcript in an editor tab. It is a plain-text snapshot, so any web links in it are not clickable.
+The launcher re-reads its active file each time you run `launcher`, and refreshes the rail when the file changes. The gear button opens the active file in an editor tab. The launcher has no ACP reply area of its own. The **Open ACP transcript** button opens the launcher's transcript in an editor tab. It is a plain-text snapshot, so any web links in it are not clickable.
 
 <img class="agent-float left" src="/agents/hamza-south.png" alt="" />
 
