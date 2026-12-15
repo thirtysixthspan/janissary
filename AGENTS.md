@@ -4,7 +4,26 @@
 
 ## Guidelines
 
-Before starting work, read every file in [`ai/guidelines/`](ai/guidelines/) — it holds the project's architecture principles, code guidelines, plugin architecture guidance, PR automation, package updates, path shortcuts, asking the user questions, running scripts, product management, and writing/summary conventions. Treat all of it as binding.
+Read each guideline below before starting work matching its trigger, and also before planning, reviewing, researching, or debugging work that mentions its topic or may affect its area, even if no file there will be edited. When in doubt, read it. Once read, a guideline is binding. Follow links from a guideline you open to related guidelines.
+
+| Guideline | Read when |
+| --- | --- |
+| [Architecture principles](ai/guidelines/architecture-principles.md) | Always, before any code change or any plan or review that may change code |
+| [Code guidelines](ai/guidelines/code-guidelines.md) | Always, before any code change or any plan or review that may change code |
+| [Imports and barrel files](ai/guidelines/imports-and-barrel-files.md) | Adding, moving, or reviewing an import, or restructuring modules |
+| [React code organization](ai/guidelines/react-code-organization.md) | Working on the web UI in `web/src/` or its build and configuration |
+| [Plugin guidance](ai/guidelines/plugins.md), [tab plugins](ai/guidelines/plugins-tabs.md) | Working on plugins or plugin APIs in `src/plugins/` or `web/src/plugins/` |
+| [Testing practices](ai/guidelines/testing-practices.md) | Writing, running, planning, reviewing, or debugging tests or other verification |
+| [Package updates](ai/guidelines/package.md) | Installing, updating, removing, replacing, auditing, or researching a dependency, or changing `package.json` or a lockfile |
+| [Running scripts](ai/guidelines/running-scripts.md), [shortcuts](ai/guidelines/shortcuts.md) | Running any script, resolving a `$`-path, or meeting a script invocation in a task or document |
+| [Asking the user questions](ai/guidelines/asking-the-user-questions.md) | About to ask the user, or a decision or clarification from the user may be needed |
+| [Conventional Commits](ai/guidelines/conventional-commits.md), [PR automation](ai/guidelines/pull-request-automation.md) | Committing, pushing, or opening, updating, reviewing, or merging a PR |
+| [Plan template](ai/guidelines/plan-template.md), [product management](ai/guidelines/product-management.md) | Writing, revising, or reviewing a plan, task, or backlog item, or touching `product/plans/` or `product/backlog/` |
+| [Harness delegation](ai/guidelines/harness-delegation.md) | Delegating to a child agent, checking on one, or reviewing delegated work |
+| [Sandboxed browser](ai/guidelines/sandbox-e2e-browser.md) | Using, driving, or debugging the attached `-b` browser or browser tests |
+| [Shared memory](ai/guidelines/shared-memory.md) | Using, searching, recording, or considering a memory note |
+| [Documentation](ai/guidelines/documentation.md), [user docs](ai/guidelines/user-documentation.md), [developer docs](ai/guidelines/developer-documentation.md), [human writing](ai/guidelines/human-writing-guidelines.md) | Writing, editing, or reviewing documentation or help text, matched by audience |
+| [Readable summaries](ai/guidelines/strategies-for-readable-summaries.md) | Writing or editing a summary, report, or PR description |
 
 ## Project structure
 

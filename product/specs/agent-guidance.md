@@ -2,7 +2,7 @@
 
 ### Canonical instructions
 
-`AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, and commit conventions, and directs agents to the binding guidelines in `ai/guidelines/`, which carry the package-safety gate, the script runner, and plan storage among other conventions. Agent-facing task prompts and guidance link to this file and to the relevant guideline when they need repository-wide instructions.
+`AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, and commit conventions, and directs agents to the relevant binding guidelines in `ai/guidelines/`, which carry the package-safety gate, the script runner, and plan storage among other conventions. Agent-facing task prompts and guidance link to this file and to the relevant guideline when they need repository-wide instructions.
 
 ### Claude Code compatibility
 
