@@ -8,8 +8,8 @@
 | → / Ctrl+F | Move input cursor right |
 | Shift+← / Cmd+Shift+[ | Switch to the previous main-strip root slot and show that root's body (see [[tabs]]) |
 | Shift+→ / Cmd+Shift+] | Switch to the next main-strip root slot and show that root's body (see [[tabs]]) |
-| Ctrl+← | Move the current tab one position left. While focus is on a child control in the nested harness strip, this instead moves that child one sibling position (see the nested-strip paragraph below) |
-| Ctrl+→ | Move the current tab one position right. While focus is on a child control in the nested harness strip, this instead moves that child one sibling position (see the nested-strip paragraph below) |
+| Ctrl+← | Move the current tab one position left. While focus is on a sibling or child control in the nested harness strip, this instead moves that sibling or child one position among its own run's entries (see the nested-strip paragraph below) |
+| Ctrl+→ | Move the current tab one position right. While focus is on a sibling or child control in the nested harness strip, this instead moves that sibling or child one position among its own run's entries (see the nested-strip paragraph below) |
 | ↑ | Walk backward through command history |
 | ↓ | Walk forward through command history |
 | Cmd+W / Ctrl+W | Close the current tab (also works when focus is inside an embedded web page; no-op while any modal overlay is on screen — the syntax-theme or app-theme picker, Quick Open, the tab navigator, the history, queue, task, or profile picker, or a plugin-contributed overlay such as the clipboard-history popup — while the quit dialog is up, or while any modal dialog is open, such as the save-changes prompt, a launch or schedule dialog, a file-navigator conflict dialog, or a confirmation; the dialog keeps the chord and no tab behind it closes) |
@@ -60,13 +60,14 @@ These exceptions use the same mechanism: `useSectionNav` stands down when the ke
 element marked `data-claims-shift-tab`.
 
 The nested harness strip inside a displayed harness body is a scoped exception of its own. Native
-traversal reaches the parent button first, then each child's open and close controls in order, and
-the strip claims Shift+Tab through that same mechanism, so Shift+Tab moves backward natively inside
-the strip instead of cycling sections. Enter and Space activate the focused native button.
-Ctrl+Left and Ctrl+Right act ahead of the window reorder shortcut only while focus is on a child
-control in that strip: they move that child one sibling position, are claimed with no move and no
-window reorder on the parent control or past either end of the sibling list, and keep focus on the
-moving child. Once a nested-strip drag has started, Escape cancels it and sends no change (see [[tabs]]).
+traversal reaches the parent button first, then each sibling's open button, then each child's open
+and close controls in order, and the strip claims Shift+Tab through that same mechanism, so
+Shift+Tab moves backward natively inside the strip instead of cycling sections. Enter and Space
+activate the focused native button. Ctrl+Left and Ctrl+Right act ahead of the window reorder
+shortcut only while focus is on a sibling or a child control in that strip: they move that sibling
+or child one position among its own run's entries, are claimed with no move and no window reorder
+on the parent control or past either end of a run, and keep focus on the moving entry. Once a
+nested-strip drag has started, Escape cancels it and sends no change (see [[tabs]]).
 
 A focused editor tab's text buffer captures only the keys it binds itself: printable characters, the
 arrows and their Shift/Cmd forms, Home/End, PageUp/PageDown, Enter, Tab, Backspace/Delete, Escape,
