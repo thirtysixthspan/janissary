@@ -37,6 +37,22 @@ describe('sentenceUnits', () => {
       expect(wordsOf('Visit https://example.com. Then leave.')).toEqual([['visit'], ['then', 'leave']]);
     });
 
+    it('does not mask or split at a long scheme-character token with no following ://', () => {
+      const token = 'a'.repeat(100_000);
+      expect(wordsOf(`Before ${token} after. Next.`)).toEqual([
+        ['before', token, 'after'],
+        ['next'],
+      ]);
+    });
+
+    it('does not mask a URL whose scheme is longer than the bound from its middle', () => {
+      const scheme = 'a'.repeat(40);
+      expect(wordsOf(`See ${scheme}://example.com/one.two now. Next.`)).toEqual([
+        ['see', scheme, 'example', 'com', 'one', 'two', 'now'],
+        ['next'],
+      ]);
+    });
+
     it('does not split at a period glued into a filename or a version string', () => {
       expect(wordsOf('Open editor-tab.md and upgrade to 3.11.2 now. Next.')).toEqual([
         ['open', 'editor', 'tab', 'md', 'and', 'upgrade', 'to', 'now'],

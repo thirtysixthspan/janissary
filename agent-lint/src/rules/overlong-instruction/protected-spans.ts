@@ -2,7 +2,7 @@ import { linkDestinations } from '../../markdown/link-destinations.js';
 import { maskCode } from '../../markdown/mask-code.js';
 
 const URL_TRAILERS = '.!?';
-const BARE_URL = /[A-Za-z][A-Za-z0-9+.-]*:\/\/[^\s]+/g;
+const BARE_URL = /(?<![A-Za-z0-9+.-])[A-Za-z][A-Za-z0-9+.-]{0,31}:\/\/[^\s]+/g;
 const DECIMAL_CANDIDATE = /\d[\d.]*\d/g;
 
 function blankRange(chars: string[], start: number, end: number): void {
