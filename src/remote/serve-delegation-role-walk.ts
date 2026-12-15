@@ -114,21 +114,13 @@ export class RemoteRoleWalkDriver {
     try {
       await workspace.ready;
     } catch (error) {
-      if (this.record.workspaceRequest === workspace) this.record.workspaceRequest = undefined;
-      if (this.record.terminalStatus === undefined) {
-        this.reportEnding(token, { kind: 'startup-refusal', error: errorText(error) });
-      } else {
-        this.host.unregister(this.record);
-      }
+      this.clearWorkspaceRequest(workspace);
+      this.refuseOrUnregister(token, error);
       return;
     }
     if (this.record.abortController.signal.aborted || this.record.terminalStatus !== undefined) {
-      if (this.record.workspaceRequest === workspace) this.record.workspaceRequest = undefined;
-      try {
-        await workspace.release();
-      } catch {
-        // The run is already settled; a failed release cannot change its outcome.
-      }
+      this.clearWorkspaceRequest(workspace);
+      await releaseQuietly(workspace);
       this.host.unregister(this.record);
       return;
     }
@@ -136,22 +128,26 @@ export class RemoteRoleWalkDriver {
     try {
       await this.host.spawn(this.record, launch, token);
     } catch (error) {
-      if (this.record.terminalStatus === undefined) {
-        this.reportEnding(token, { kind: 'startup-refusal', error: errorText(error) });
-      } else {
-        this.host.unregister(this.record);
-      }
+      this.refuseOrUnregister(token, error);
       return;
     }
     if (this.record.terminalStatus !== undefined && !token.spawned) {
       if (this.current === token) this.current = undefined;
       token.resolveFinished();
-      try {
-        await workspace.release();
-      } catch {
-        // The run is already settled; a failed release cannot change its outcome.
-      }
+      await releaseQuietly(workspace);
       this.host.resetAttempt(this.record);
+      this.host.unregister(this.record);
+    }
+  }
+
+  private clearWorkspaceRequest(workspace: WorkspaceRequest): void {
+    if (this.record.workspaceRequest === workspace) this.record.workspaceRequest = undefined;
+  }
+
+  private refuseOrUnregister(token: RemoteRoleAttemptToken, error: unknown): void {
+    if (this.record.terminalStatus === undefined) {
+      this.reportEnding(token, { kind: 'startup-refusal', error: errorText(error) });
+    } else {
       this.host.unregister(this.record);
     }
   }
@@ -191,5 +187,13 @@ export class RemoteRoleWalkDriver {
       now: this.host.now(),
     });
     this.host.unregister(record);
+  }
+}
+
+async function releaseQuietly(workspace: WorkspaceRequest): Promise<void> {
+  try {
+    await workspace.release();
+  } catch {
+    // The run is already settled; a failed release cannot change its outcome.
   }
 }
