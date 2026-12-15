@@ -2451,6 +2451,62 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('unregisters a remote role attempt that settles during OpenCode session creation, leaving no clone behind', async () => {
+    const created = Promise.withResolvers<OpenCodeApiResult>();
+    const createEntered = Promise.withResolvers<boolean>();
+    const fakeApi: OpenCodeApiRunner = async (args, cwd) => {
+      switch (args[0]) {
+        case 'session.create': { createEntered.resolve(true); return created.promise; }
+        case 'session.list': { return sessionList(cwd); }
+        case 'session.get': { return measuredModel('opencode-go/deepseek-v4-pro'); }
+        default: { return { ok: true }; }
+      }
+    };
+    const catalog: ModelCatalog = {
+      opencode: [{ id: 'opencode-go/deepseek-v4-pro' }],
+      claude: [{ id: 'claude-model' }],
+    };
+    let listing = roleListing([{
+      name: 'Planning',
+      models: [
+        { harness: 'opencode', model: 'opencode-go/deepseek-v4-pro' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    }]);
+    const { relay } = fakeRolesRelay(() => listing);
+    const f = fixture(catalog, fakeApi, undefined, relay);
+    await launchedRole(f);
+    await createEntered.promise;
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(1);
+    expect(f.clones.tracked).toEqual(new Set(['run-1']));
+
+    await farSideExecutor()('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    created.resolve({ ok: true, data: { data: { id: 'ses-1' } } });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(await runView(f)).toMatchObject({ status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(1);
+    expect(f.clones.tracked.size).toBe(0);
+
+    listing = roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }],
+    }]);
+    await farSideExecutor()(
+      'harness', { action: 'launch', role: 'Planning', command: 'fix it', context: 'red' }, signal(), CALLER,
+    );
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.create).toHaveBeenCalledWith('run-2');
+    expect(f.clones.tracked).toEqual(new Set(['run-2']));
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+    expect(await runView(f, 'run-2')).toMatchObject({
+      status: 'running',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'running' }],
+    });
+    f.processes.killAll();
+  });
+
   it('settles a remote role run with no fallback on an unexplained exit after progress, keeping servedBy', async () => {
     const { relay } = fakeRolesRelay(() => roleListing([{
       name: 'Planning',

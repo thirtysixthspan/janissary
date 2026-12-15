@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a far remote role attempt that becomes terminal during OpenCode session creation so its walk driver is unregistered instead of retained for the life of the far host.
-
-Existing Issue: When a remote role attempt is cancelled or times out while its OpenCode session is being created, the spawn returns without creating a child and the driver that sequences the walk is never unregistered, so the driver and its run record stay in the far launch's driver map indefinitely. Severity: 3/10
-
-Existing Risk: 3/10 - Repeated cancellations in that window on a long-lived far host accumulate retained drivers and records without bound, even though each affected run has already settled and no caller-visible outcome changes.
-
-Proposal Risk: 1/10 - The fix is confined to the terminal-before-spawn return path, and the settled outcome the caller already received cannot change because the record is terminal before the new cleanup runs.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2550 "unregister a remote role walk driver when its attempt settles before spawning". In src/remote/serve-delegation-launch.ts, spawnChild returns silently when attachRunChild reports the record terminal after createOpenCodeSessionIf has resolved, while the role driver constructed in RemoteRunLaunch.start is registered in roleDrivers there and is otherwise removed only through the driver's unregister host callback in src/remote/serve-delegation-role-walk.ts. Give the driver a narrow abandon path for a token whose spawn returned without spawning on a terminal record, or unregister from the driver when startAttempt finds the record terminal after host.spawn resolves without that token's spawned flag being set, taking care not to unregister twice on the terminal-after-spawn path where the process-finished edge still has to reach the driver and not to release a lease this attempt never took. Add a colocated test in src/remote/serve-mcp.test.ts beside the existing remote role walk tests that launches a remote opencode role entry whose fake OpenCode API runner holds session creation, cancels the run while it is pending, lets creation resolve, and asserts the run stays cancelled, no child is spawned for the attempt, no clone lease is tracked, and a following role launch on the same far delegation still walks normally. The existing cancellation, deadline, sign-in, and session-selection role tests in that file must keep passing unchanged.
-
-
 * Add remote role walk tests for provisioning failure, a working-commit limit, and follow-ups queued across an advance.
 
 Existing Issue: The new remote walk's provisioning-failure advance, working-commit limit parking, and follow-up requeue across an advance have no colocated test, although each is new sequencing logic in the driver, the delivery wiring, and the queue rebuild. Severity: 5/10

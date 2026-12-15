@@ -1,28 +1,14 @@
 import { errorText } from '../error-text.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
 import { CODEX_SIGN_IN_REQUIRED } from '../harness/delegation/codex-login.js';
-import { createRoleAttemptReporter, type RoleAttemptReporter } from '../harness/delegation/run-advance.js';
 import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegation/run-launch-outcome.js';
 import type { RoleSignal } from '../harness/delegation/role-walk-classify.js';
 import { formatRoleExhaustion } from '../harness/delegation/role-walk.js';
 import type { RunRecord } from '../harness/delegation/run-record.js';
 import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { settleRun } from '../harness/delegation/run-settlement.js';
+import { createRemoteRoleAttemptToken, type RemoteRoleAttemptToken } from './serve-delegation-role-token.js';
 import { remoteEntryAdmissionRefusal, requeueRemoteRoleFirstPrompt } from './serve-delegation-roles.js';
-
-// One attempt's transport identity on the far host. The generation guard names which far child an
-// edge belongs to, so a stale child's later edges are dropped before reporting to the walker.
-export type RemoteRoleAttemptToken = {
-  generation: number;
-  reporter: RoleAttemptReporter;
-  spawned: boolean;
-  finishedObserved: boolean;
-  firstPromptShifted: boolean;
-  ended: boolean;
-  sequencing: boolean;
-  finished: Promise<void>;
-  resolveFinished: () => void;
-};
 
 // The far launch's per-attempt primitives the driver sequences through callbacks. The driver holds
 // no ledger, classifier, commit latch, or current-entry state of its own: the walker on the record
@@ -88,25 +74,6 @@ export class RemoteRoleWalkDriver {
     settleRun(this.record, { status: 'cancelled', reason: CHILD_TAB_CLOSED_REASON, now: this.host.now() });
   }
 
-  private newToken(): RemoteRoleAttemptToken {
-    const finished = Promise.withResolvers<void>();
-    const token: RemoteRoleAttemptToken = {
-      generation: ++this.generation,
-      reporter: createRoleAttemptReporter(this.record),
-      spawned: false,
-      finishedObserved: false,
-      firstPromptShifted: false,
-      ended: false,
-      sequencing: false,
-      finished: finished.promise,
-      resolveFinished: finished.resolve,
-    };
-    token.reporter.bindLimit(() => {
-      this.reportEnding(token, { kind: 'exit', error: CHILD_EXITED_REASON });
-    });
-    return token;
-  }
-
   private reportEnding(token: RemoteRoleAttemptToken, signal: RoleSignal): void {
     if (token !== this.current || token.ended || this.record.terminalStatus !== undefined) return;
     const report = token.reporter.report(signal);
@@ -127,7 +94,9 @@ export class RemoteRoleWalkDriver {
     const retained = this.record.retainedLaunch;
     const entry = walk?.currentEntry();
     if (walk === undefined || retained === undefined || entry === undefined) return;
-    const token = this.newToken();
+    const token = createRemoteRoleAttemptToken(this.record, ++this.generation, (attempt) => {
+      this.reportEnding(attempt, { kind: 'exit', error: CHILD_EXITED_REASON });
+    });
     this.current = token;
     const launch: NormalizedLaunch = {
       harness: entry.harness,
@@ -181,6 +150,18 @@ export class RemoteRoleWalkDriver {
       } else {
         this.host.unregister(this.record);
       }
+      return;
+    }
+    if (this.record.terminalStatus !== undefined && !token.spawned) {
+      if (this.current === token) this.current = undefined;
+      token.resolveFinished();
+      try {
+        await workspace.release();
+      } catch {
+        // The run is already settled; a failed release cannot change its outcome.
+      }
+      this.host.resetAttempt(this.record);
+      this.host.unregister(this.record);
     }
   }
 
