@@ -10,7 +10,7 @@ This is an **interactive** task. Unlike the autonomous `ai/tasks/*.md` playbooks
 
 Read `ai/shared/agents.md` in full and follow the “No AI attribution” section at this point.
 
-**Plan and task formatting:** use natural line breaks only — do not wrap lines at a fixed column width (per `AGENTS.md`).
+**Plan and task formatting:** use natural line breaks only — do not wrap lines at a fixed column width (per `ai/guidelines/product-management.md`).
 
 **Documentation scope.** User and developer documentation is owned by `update-documentation.md`, not by a feature PR or plan. A plan names no work under `documentation/user-documentation/` or `documentation/developer-documentation/`, not even as a follow-up candidate, and no phase asks the user about user or developer documentation. Specs under `./product/specs/` and in-application help under `help/` are not documentation in this sense and stay in a plan's scope. The one exception is a feature whose own title and description are about adding or updating user or developer documentation. Then documentation is the plan's primary focus, and its pages are ordinary scope, planned and questioned like any other.
 

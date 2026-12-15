@@ -81,7 +81,7 @@ Shells, harness terminals, and agent connections receive three path variables: `
 
 The standard Codex configuration preserves all three variables in commands run by the harness. Their presence does not change filesystem access permissions.
 
-The repository's agent guide, `AGENTS.md`, explains all three to coding agents: `$janissary` for reaching shipped tasks and scripts, and `$root` and `$workspace` for locating the main checkout and the workspace clones. `scripts/agent-guidance.test.mjs` pins those sections.
+The repository's agent guide, `AGENTS.md`, directs coding agents to `ai/guidelines/shortcuts.md`, which explains all three: `$janissary` for reaching shipped tasks and scripts, and `$root` and `$workspace` for locating the main checkout and the workspace clones.
 
 ### Path display
 

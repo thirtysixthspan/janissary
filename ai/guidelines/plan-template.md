@@ -1,6 +1,6 @@
 # Plan Template
 
-Every task that writes, decomposes, or revises a plan follows this template. Store the Markdown file according to the [plan storage rules](../../AGENTS.md#plan-storage) and use [natural line breaks](../../AGENTS.md#plan-and-task-formatting).
+Every task that writes, decomposes, or revises a plan follows this template. Store the Markdown file according to the [plan storage rules](product-management.md#plan-storage) and use [natural line breaks](product-management.md#plan-and-task-formatting).
 
 ## Title
 

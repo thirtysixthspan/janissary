@@ -2,7 +2,7 @@
 
 ### Canonical instructions
 
-`AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, package-safety gate, plan storage, script runner, and commit conventions. Agent-facing task prompts and guidance link to this file when they need repository-wide instructions.
+`AGENTS.md` is the repository’s canonical instruction file for coding agents. It states the project structure, implementation constraints, verification workflow, and commit conventions, and directs agents to the binding guidelines in `ai/guidelines/`, which carry the package-safety gate, the script runner, and plan storage among other conventions. Agent-facing task prompts and guidance link to this file and to the relevant guideline when they need repository-wide instructions.
 
 ### Claude Code compatibility
 
@@ -10,7 +10,7 @@
 
 ### Asking the user questions
 
-The canonical guide tells agents to put questions to the user through the `question` tool on Janissary's MCP server, naming their own tab so the question opens in that tab's panel, and lists the tool's four kinds of question. Agents fall back to their harness's own way of asking only when the Janissary MCP server is not connected, when the `question` tool is not available, or when the tool lacks the functionality a question needs. A cancelled question counts as the user's answer rather than a reason to fall back, and the guidance never permits asking where a task forbids it.
+The asking-the-user-questions guideline tells agents to put questions to the user through the `question` tool on Janissary's MCP server, naming their own tab so the question opens in that tab's panel, and lists the tool's four kinds of question. Agents fall back to their harness's own way of asking only when the Janissary MCP server is not connected, when the `question` tool is not available, or when the tool lacks the functionality a question needs. A cancelled question counts as the user's answer rather than a reason to fall back, and the guidance never permits asking where a task forbids it.
 
 ### Shared agent memory
 
