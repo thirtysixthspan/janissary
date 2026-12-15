@@ -1,6 +1,6 @@
 ### nav
 
-Open the tab navigator with `nav`; add a query to filter it. The query matches any part of a tab label or alias, or the start of its number, without regard to case. If the navigator is already open, submitting `nav` with or without a query closes it.
+Open the tab navigator with `nav`; add a query to filter it. The query matches any part of a tab label or alias, or the start of its number, without regard to case. The navigator includes a nested descendant with no main-strip entry of its own, and selecting it shows it in its root's pane. If the navigator is already open, submitting `nav` with or without a query closes it.
 
 **Usage**
 

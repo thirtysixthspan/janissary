@@ -2,8 +2,6 @@
 
 ## ready
 
-* tab-navigator (4/10) — 13 correct, 2 missing, and 0 wrong of 15 facts: missing are that the navigator includes a nested descendant with no main-strip entry of its own, and selecting a nested tab shows it in its root's pane. Fix in `documentation/user-documentation/command-bar/tab-navigator.md` and optionally `help/nav.md`, evidenced by `product/specs/tab-navigator.md` and `web/src/pickers/tab-nav-match.ts`.
-
 * tabs (4/10) — 18 correct, 2 missing, and 0 wrong of 20 facts: missing are nested slot labelling and close semantics (slot labelled by the displayed nested member; its close control closes the member it currently labels; nested-strip child drags are sibling-only and each child close closes that child's branch without opening it) and closing a harness tab with descendants closes the whole subtree, after which the pane shows the nearest surviving ancestor while cancelling the last-root quit leaves the branch open. Fix in `documentation/user-documentation/getting-started/tabs.md` and `help/close.md` (with drag coverage alongside nested-strip keys in `help/keys.md`), evidenced by `product/specs/tabs.md`, `src/tab/operations.ts`, and `web/src/harness/NestedHarnessStrip.tsx`.
 
 * task-picker (4/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: the shipped `research-a-product-question` task has zero coverage — missing are its invocation and blank-run selection from `product/backlog/research.md` with the exact `No ready research questions in product/backlog/research.md. Pass a question or add one under ready.` message, its report contract under `product/research/` with `Research report: <path>` output and `-2` collision suffixes, and its credential/symlink/git-ignore/guarded-publication gates. Fix with a new subsection in `documentation/user-documentation/command-bar/tasks.md`, evidenced by `product/specs/task-picker.md` and `ai/tasks/research-a-product-question.md`.
@@ -67,6 +65,8 @@
 ## declined
 
 ## resolved
+
+* tab-navigator — documented in documentation/user-documentation/command-bar/tab-navigator.md, help/nav.md (removed 2026-12-15)
 
 * file-list-stat — documented in help/file.md (removed 2026-12-15)
 
