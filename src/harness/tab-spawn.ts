@@ -10,7 +10,7 @@ import { notify } from '../notifications/index.js';
 import { makeToken } from '../security.js';
 import { harnessRuntime } from './observers.js';
 import type { BackgroundLaunch, SpawnTabOptions } from './spawn-options.js';
-import type { HarnessView } from '../tab/types.js';
+import type { HarnessView, Tab } from '../tab/types.js';
 import { messageBus } from '../bus.js';
 import { getConfig } from '../config.js';
 import { sandboxNotice } from '../sandbox/index.js';
@@ -69,19 +69,8 @@ export class HarnessTabSpawn {
   // the clone. `model`/`effort`, when given, are passed to the harness binary via
   // `buildHarnessCommand`.
   protected spawnTab(options: SpawnTabOptions): void {
-    const { name, label, cwd, workspaceDir, offline, group, groupName, groupColor, dotColor, autoApprove, autoResume, model, effort, remote } = options;
-    const provisioning = options.ready !== undefined || remote !== undefined;
-    const harness: HarnessView = { name, program: HARNESS_COMMANDS[name], ptyId: '', status: provisioning ? 'provisioning' : 'running' };
-    if (model !== undefined) harness.model = model;
-    if (effort !== undefined) harness.effort = effort;
-    const tab = makeHarnessTab(label, dotColor, this.managers.tab.tabs.length + 1, group, groupColor, harness, workspaceDir, groupName);
-    if (!getConfig().logEnabled) tab.recordingOff = true;
-    tab.workspaceCancel = options.workspaceCancel;
-    tab.offline = offline;
-    tab.autoApprove = autoApprove;
-    tab.autoResume = autoResume;
-    tab.browser = options.browser;
-    if (options.parentIncarnation !== undefined) tab.parentIncarnation = options.parentIncarnation;
+    const { label, cwd, remote } = options;
+    const tab = this.newTab(options);
     const mcp = launchDecision(options, this.managers.mcp?.localLaunch());
     tab.mcp = mcp.enabled;
     if (mcp.memory) tab.memory = true;
@@ -127,6 +116,25 @@ export class HarnessTabSpawn {
       },
       (message, error) => { this.failSpawn(options, label, message, error); },
     );
+  }
+
+  // The tab with its harness view and launch flags, built before the launch decision so the
+  // decision's credential minting still follows the tab's creation.
+  private newTab(options: SpawnTabOptions): Tab {
+    const { name, label, workspaceDir, offline, group, groupName, groupColor, dotColor, autoApprove, autoResume, model, effort, remote } = options;
+    const provisioning = options.ready !== undefined || remote !== undefined;
+    const harness: HarnessView = { name, program: HARNESS_COMMANDS[name], ptyId: '', status: provisioning ? 'provisioning' : 'running' };
+    if (model !== undefined) harness.model = model;
+    if (effort !== undefined) harness.effort = effort;
+    const tab = makeHarnessTab(label, dotColor, this.managers.tab.tabs.length + 1, group, groupColor, harness, workspaceDir, groupName);
+    if (!getConfig().logEnabled) tab.recordingOff = true;
+    tab.workspaceCancel = options.workspaceCancel;
+    tab.offline = offline;
+    tab.autoApprove = autoApprove;
+    tab.autoResume = autoResume;
+    tab.browser = options.browser;
+    if (options.parentIncarnation !== undefined) tab.parentIncarnation = options.parentIncarnation;
+    return tab;
   }
 
   // A remote launch either provisions its workspace on the peer, or adopts a process the peer
