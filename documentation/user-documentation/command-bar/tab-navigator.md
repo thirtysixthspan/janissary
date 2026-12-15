@@ -6,7 +6,7 @@ With several tabs open, use `Ctrl+G` or `nav` to jump to a visible center tab by
 
 ## Opening the navigator
 
-`Ctrl+G` opens a window listing visible center tabs, including harness, SSH, shell, and viewer tabs, floating above the command bar in the same spot the [history picker](/user-documentation/command-bar/history) appears. It overlays whichever tab was focused when it opened, never a different, unrelated tab. Hidden tabs, tabs you have [docked into a sidebar](/user-documentation/getting-started/tabs), and a monitor's [reporting tab](/user-documentation/automation/monitoring) are excluded.
+`Ctrl+G` opens a window listing visible center tabs, including harness, SSH, shell, and viewer tabs, and every eligible nested descendant of those tabs, floating above the command bar in the same spot the [history picker](/user-documentation/command-bar/history) appears. A nested descendant is listed even though it has no entry of its own in the main tab strip. It overlays whichever tab was focused when it opened, never a different, unrelated tab. Hidden tabs, tabs you have [docked into a sidebar](/user-documentation/getting-started/tabs), and a monitor's [reporting tab](/user-documentation/automation/monitoring) are excluded.
 
 You can also submit `nav` at the command bar, optionally followed by a query. For example, `nav deploy` opens the navigator filtered to "deploy". The command bar consumes the whole line to open the navigator; it does not send the query to your tab as a command. If the navigator is already open, pressing `Ctrl+G` again or submitting `nav` with or without a query closes it.
 
@@ -16,7 +16,7 @@ Typing matches any part of a tab's label or alias, without regard to capitalizat
 
 ## Selecting a tab
 
-`↑`/`↓` (or `Ctrl+P`/`Ctrl+N`) move the highlighted selection. `Return` jumps to the highlighted tab and closes the window. A row can also be clicked directly. `Escape` closes the navigator without changing your active tab.
+`↑`/`↓` (or `Ctrl+P`/`Ctrl+N`) move the highlighted selection. `Return` jumps to the highlighted tab and closes the window. Selecting a nested descendant shows it in its root's pane. A row can also be clicked directly. `Escape` closes the navigator without changing your active tab.
 
 ## What it doesn't do
 
