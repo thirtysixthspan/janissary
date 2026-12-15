@@ -2,8 +2,6 @@
 
 ## ready
 
-* application-commands (3/10) — 17 correct, 2 missing, and 0 wrong of 19 scored facts (the spec's stale `ai/*.md` tasks source was excluded; docs already state recursive `ai/tasks/*.md` correctly): missing are help-serving constraints beginning "Symbolic links are never served or published" with uncached reads and traversal blocking, and the execute edge that a failed shell start adds no rows (manual rows have no schedule provenance). Fix in `help/help.md` and `help/execute.md`, evidenced by `product/specs/application-commands.md`, `src/help-pages.ts`, `src/help-page-files.ts`, and `src/commands/execute.ts`.
-
 * application-config (3/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are the launch-sweep suffix restriction (`.txt` for transcripts and captures, `.cast` for recordings, `.json` for activity logs, `.log` for server logs, with captures and shell transcripts not stated `.txt`-only) and that unknown event names and non-object entries in `notifications.json` events are dropped. Fix in `documentation/user-documentation/getting-started/configuration.md`, evidenced by `product/specs/application-config.md`, `src/launch-sweeps.ts`, `src/notifications/config.ts`, and `src/config.ts`.
 
 * connections-tab (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are that "The heading row appears only when the list has rows.", the row tooltip composition (Name, then record title, then kind; a live row has no record-title line), and that a reader's preamble/query expand-or-collapse choice survives later streamed updates. Fix in `documentation/user-documentation/command-bar/connections.md`, optionally mirrored in `help/connections.md`, evidenced by `product/specs/connections-tab.md` and `web/src/plugins/connections/ConnectionList.tsx`.
@@ -51,6 +49,8 @@
 ## declined
 
 ## resolved
+
+* application-commands — documented in help/help.md, help/execute.md (removed 2026-12-15)
 
 * agent-questions — documented in documentation/user-documentation/advanced-agents/agent-questions.md, help/keys.md (removed 2026-12-15)
 
