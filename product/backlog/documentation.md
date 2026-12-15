@@ -2,8 +2,6 @@
 
 ## ready
 
-## development
-
 * mcp-server (8/10) — 10 correct, 8 missing, and 1 wrong of 19 facts: the user doc's `mcp` running-output example omits `roles://catalog, roles://catalog/{role}` (wrong, core example), and missing facts include the scoped-only `open`/`edit` tools with `Opened <name> in Janissary.`, the edit `line` bound `Number.MAX_SAFE_INTEGER`, the whole `harness` tool contract (nine actions, `timeoutMs` at most 24 hours, `waitMs` 0 to 30,000, refusal codes `invalid_request`/`run_not_found`/`request_conflict`/`invalid_state`), detailed resource rules, catalog subscriptions, and remote relay where `harness` is answered on the remote host rather than relayed. Fix in `documentation/user-documentation/advanced-agents/mcp-server.md` with supporting detail in `help/mcp.md`, evidenced by `product/specs/mcp-server.md`, `src/commands/mcp.ts`, `src/mcp/tools.ts`, `src/mcp/catalog-resource.ts`, `src/mcp/roles-resource.ts`, `src/mcp/manager.ts`, and `src/remote/serve-delegation.ts` against the current `documentation/user-documentation/advanced-agents/mcp-server.md` and `help/mcp.md`.
 
 * harness (6/10) — 13 correct, 2 missing, and 1 wrong of 16 facts: docs claim subagent transcript lines carry `[subagent]`, but shipped opencode uses `[subagent <id>]` and claude uses `[<agentType>: <description>]` or unlabeled (wrong). Missing are the delegated MCP run contract (receipt-first launch, `<harness>-<last-12-hex>` child label, statuses `waiting_for_input`/`waiting_for_usage_limit`/`timed_out`, 24-hour deadline, 30-second maximum result wait, `events: false`, refusal codes) and that only `bash`/`zsh` launch shells get `-i` while other shells receive the command alone. Fix in `documentation/user-documentation/advanced-agents/harness.md` and `documentation/user-documentation/advanced-agents/mcp-server.md`, evidenced by `product/specs/harness.md`, `src/harness/transcript/render.ts`, `src/mcp/handler.ts`, and `src/shell/startup.ts`.
@@ -91,6 +89,8 @@
 * transcript (3/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: missing is that no wheel handler or step is set, so a wheel tick moves by the platform default (browser scrolling for the transcript, terminal scrolling in a shell tab), not by a fixed number of lines. Fix in `documentation/user-documentation/getting-started/keyboard.md` (optionally the shell section of `help/keys.md`), evidenced by `product/specs/transcript.md` and `web/src/shared/transcript/useTranscriptScroll.ts`.
 
 * websocket-rpc (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are that page-load requests never start a countdown on their own (only a disconnect does), and explicit wording that layout survives reconnect. Fix with one clarifying sentence each in `documentation/user-documentation/getting-started/startup.md` and `documentation/user-documentation/getting-started/sleep-and-resume.md`, evidenced by `product/specs/websocket-rpc.md`, `src/index.ts`, and `web/src/shared/ws/ws.ts`.
+
+## development
 
 ## deferred
 
