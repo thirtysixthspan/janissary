@@ -2,8 +2,6 @@
 
 ## ready
 
-* editor-plugins (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that a plugin's implementation is fetched the first time one of its chords is pressed and reused afterwards (a session that never presses a plugin chord never downloads it), and the load/handler deadline implemented as 1000 ms with reason `handler timed out after 1000 ms`. Fix in the editor-plugin paragraph of `documentation/user-documentation/tab-types/editor.md` (with a keys-help note if brevity allows), evidenced by `product/specs/editor-plugins.md`, `web/src/editor/plugins/host.ts`, `web/src/editor/plugins/registry.ts`, and `src/plugins/guard.ts`.
-
 * editor-tab (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are caret geometry (accent-colored vertical line, 2 pixels wide, blinking hard on/off on a 1-second cycle, at the exact character column without shifting text), authorized first save creating the target and missing parents in one exclusive create (rival creator leaves nothing written plus the overwrite prompt; containment refusal creates no folder; other failure removes the partial file), and rename containment using a local boundary never the authorization root. Fix in `documentation/user-documentation/tab-types/editor.md`, evidenced by `product/specs/editor-tab.md`, `web/src/theme.css`, `src/editor/save.ts`, and `src/tab/rename-editor.ts`.
 
 * file-head-tail (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing are the remote-connection failure lines for `file head`/`file tail` (`Remote connection unavailable.`, `The remote connection ended.`, `The remote machine did not answer in time.`), stated in `help/file.md` only for neighbouring subcommands. Fix in the `file head`/`file tail` paragraph of `help/file.md`, evidenced by `product/specs/file-head-tail.md` and `src/file-head-tail/tab-head-tail.ts`.
@@ -45,6 +43,8 @@
 ## declined
 
 ## resolved
+
+* editor-plugins — documented in documentation/user-documentation/tab-types/editor.md (removed 2026-12-15)
 
 * connections-tab — documented in documentation/user-documentation/command-bar/connections.md, help/connections.md (removed 2026-12-15)
 
