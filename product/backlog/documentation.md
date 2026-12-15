@@ -2,8 +2,6 @@
 
 ## ready
 
-* file-list-stat (4/10) — 11 correct, 3 missing, and 0 wrong of 14 facts: missing for `file list` are directories-first then case-insensitive alphabetical listing order (symlinks sort with files), omission of `.svn`, `.hg`, `.DS_Store`, and `Thumbs.db`, and an unreadable directory answering `forbidden`. Fix in `help/file.md`, evidenced by `product/specs/file-list-stat.md`, `src/file-list/list-core.ts`, `src/file-list/command.ts`, `src/file-stat/command.ts`, and `src/file-row.ts`.
-
 * tab-navigator (4/10) — 13 correct, 2 missing, and 0 wrong of 15 facts: missing are that the navigator includes a nested descendant with no main-strip entry of its own, and selecting a nested tab shows it in its root's pane. Fix in `documentation/user-documentation/command-bar/tab-navigator.md` and optionally `help/nav.md`, evidenced by `product/specs/tab-navigator.md` and `web/src/pickers/tab-nav-match.ts`.
 
 * tabs (4/10) — 18 correct, 2 missing, and 0 wrong of 20 facts: missing are nested slot labelling and close semantics (slot labelled by the displayed nested member; its close control closes the member it currently labels; nested-strip child drags are sibling-only and each child close closes that child's branch without opening it) and closing a harness tab with descendants closes the whole subtree, after which the pane shows the nearest surviving ancestor while cancelling the last-root quit leaves the branch open. Fix in `documentation/user-documentation/getting-started/tabs.md` and `help/close.md` (with drag coverage alongside nested-strip keys in `help/keys.md`), evidenced by `product/specs/tabs.md`, `src/tab/operations.ts`, and `web/src/harness/NestedHarnessStrip.tsx`.
@@ -69,6 +67,8 @@
 ## declined
 
 ## resolved
+
+* file-list-stat — documented in help/file.md (removed 2026-12-15)
 
 * agent-memory — documented in documentation/user-documentation/advanced-agents/agent-memory.md, help/memory.md (removed 2026-12-15)
 
