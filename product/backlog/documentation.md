@@ -2,8 +2,6 @@
 
 ## ready
 
-* models-tab (3/10) — 19 correct, 1 missing, and 0 wrong of 20 facts: missing is that a binary found only on the caller's PATH is still used and an explicit path is left alone (help covers only interactive-shell PATH resolution with `node_modules/.bin` removed). Fix in the Refresh section of `documentation/user-documentation/tab-types/models.md` mirrored in `help/models.md`, evidenced by `product/specs/models-tab.md` and `src/shell/user-path.ts`.
-
 * monitoring (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing are the verbatim refusal texts `No tab named "<label>".`, `No group <n>.`, `A tab named "<name>" already exists; rename it or pick another monitor name.`, `Bad target "<word>" (expected a tab label or group:<n>).`, `No "<name>" monitor running from this tab.`, and `The <name> monitor is busy; try again in a moment.` Fix in `documentation/user-documentation/automation/monitoring.md` and tersely in `help/monitor.md` and `help/unmonitor.md`, evidenced by `product/specs/monitoring.md`, `src/monitor/targets.ts`, `src/monitor/parsing.ts`, and `src/monitor/manager.ts`.
 
 * notifications (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that `models-refresh` also reports `Model catalog sent to <host>.` once per distinct host when the local side sends a changed catalog to a ready remote session (never for new-session or catch-up sends), and that hand edits to `.janissary/notifications.json` or notification settings in `.janissary/config.json` take effect on the next run. Fix in `documentation/user-documentation/tab-types/notifications.md` and `documentation/user-documentation/getting-started/configuration.md`, evidenced by `product/specs/notifications.md`, `src/remote/catalog-push.ts`, `src/notifications/config.ts`, and `src/config.ts`.
@@ -33,6 +31,8 @@
 ## declined
 
 ## resolved
+
+* models-tab — documented in documentation/user-documentation/tab-types/models.md, help/models.md (removed 2026-12-15)
 
 * hosts-tab — documented in documentation/user-documentation/tab-types/hosts.md, help/hosts.md (removed 2026-12-15)
 
