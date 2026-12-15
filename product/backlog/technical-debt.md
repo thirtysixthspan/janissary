@@ -3,17 +3,6 @@
 ## ready
 
 
-* Define each remote process frame's listener delivery once instead of separately for the live path and the attach-replay path.
-
-Existing Debt: A process frame kind is routed in three parallel tables — the type switch in `src/remote/channel/dispatch.ts`, one method per kind on `SessionRouter` in `src/remote/channel/sessions.ts`, and the held-frame replay switch `deliverHeldFrame` in the same file — so the rule for which listener callback a frame reaches, and whether it is held for a late attach, is written three times per kind. Severity: 5/10
-
-Existing Risk: 4/10 - Adding a process frame kind in the dispatch and the live method but not the held-replay switch (or the reverse) makes an attach after a restart silently drop that frame, so a rebuilt tab misses a gate, history, or resume event that a never-detached tab would have received.
-
-Proposal Risk: 2/10 - One delivery table drives both paths and the compiler sees every kind, but the child-frame fallback to the caller-side projection and the gate-event replayed flag differ between the paths, so both must be carried into the table rather than flattened away.
-
-Proposal: In `src/remote/channel/sessions.ts`, replace the per-kind live methods (`output`, `history`, `gateEvent`, `busyTransition`, `resumeEvent`, `resumeCancel`) and `deliverHeldFrame` with one routing entry that looks the listener up by frame id and, when none is attached and the router is holding, hands the frame to `PendingFrames` unchanged; delivery itself becomes one table keyed by frame type mapping each kind to its listener callback (`output` to `onOutput`, `shell-history` to `onHistory`, `gate-event` to `onGateEvent` with the replayed flag the caller supplies, `busy-transition` to `onBusyTransition`, `resume-event` to `onResumeEvent`, `resume-cancel` to `onResumeCancel`), which both the live caller and the held-replay claim in `attach` consult. The child-created, child-state, and child-closed kinds keep their current fallback — a listener that declared the matching `onChild*` handler takes the frame, otherwise `handlers.onChildFrame` does — and `exit` keeps its bespoke path (forget, spawn bookkeeping, `onSessionExit`, then listener `onExit`) outside the table, as do `attach`, `detach`, `discardUnclaimed`, and the `PendingFrame` union in `src/remote/channel/pending.ts`. In `src/remote/channel/dispatch.ts`, collapse the per-kind `if` chain into the router's single entry for process frames while leaving the capture-reply arm and `dispatchNavigatorFrame` as they are; `RemoteChannel.dispatch` in `src/remote/channel/index.ts` keeps calling it in the same position. `src/remote/channel/sessions.test.ts` pins live delivery, held-then-attached replay order, and the child fallback, and the held-frame group in `src/remote/channel/index.test.ts` pins attach replay end to end; both need no edits, and a new frame kind from here on adds one table row instead of three sites.
-
-
 * Share the per-capture detection step between the local harness wiring and the far-side remote detection instead of deriving gate, stuck, and parked twice.
 
 Existing Debt: The settled-capture skip and the gate, stuck, and parked inputs to `BusyTracker.observe` are computed in `busyStatusHandler` in `src/harness/busy-status.ts` for local tabs and again inline in `buildHarnessDetection` in `src/remote/serve-processes-detect.ts` for far-side spawns, so the rule deciding what a capture means for busy, gate, and parked state has two owners. Severity: 5/10

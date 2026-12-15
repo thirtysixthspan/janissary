@@ -1,5 +1,5 @@
 import { encodeFrame } from '../protocol.js';
-import type { ServerFrame } from '../protocol-frames.js';
+import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
 import { PENDING_BUFFER_BUDGET_BYTES } from '../serve-detach.js';
 
 // Output, retained-history, and exit frames whose process id has no listener yet.
@@ -22,6 +22,17 @@ const CHILD_FRAME_TYPES: ReadonlySet<PendingFrame['type']> = new Set(['child-cre
 
 export function isChildFrame(frame: PendingFrame): frame is PendingChildFrame {
   return CHILD_FRAME_TYPES.has(frame.type);
+}
+
+// Keyed by every `PendingFrame` kind, so a kind added to the union without a row here fails to compile.
+const PROCESS_FRAME_TYPES: Record<PendingFrame['type'], true> = {
+  'output': true, 'exit': true, 'shell-history': true, 'gate-event': true, 'busy-transition': true,
+  'resume-event': true, 'resume-cancel': true, 'child-created': true, 'child-state': true, 'child-closed': true,
+};
+
+// Whether an inbound frame is addressed to a process id and so belongs to the session router.
+export function isProcessFrame(frame: RemoteFrame): frame is PendingFrame {
+  return Object.hasOwn(PROCESS_FRAME_TYPES, frame.type);
 }
 
 // The encoded length is kept beside each frame so a claim subtracts only what left, instead of

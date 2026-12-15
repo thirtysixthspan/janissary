@@ -18,13 +18,13 @@ describe('SessionRouter — gate-event', () => {
     const router = new SessionRouter({});
     const l = listener();
     router.attach('r1', l);
-    router.gateEvent({ type: 'gate-event', id: 'r1', message: 'Auto-approved a permission prompt', capturedAt: 1000, capture: 'text' });
+    router.route({ type: 'gate-event', id: 'r1', message: 'Auto-approved a permission prompt', capturedAt: 1000, capture: 'text' });
     expect(l.onGateEvent).toHaveBeenCalledWith('Auto-approved a permission prompt', 1000, false, 'text');
   });
 
   it('is dropped for an unregistered id on an ordinary channel (not mid-attach)', () => {
     const router = new SessionRouter({});
-    expect(() => router.gateEvent({ type: 'gate-event', id: 'r1', message: 'x', capturedAt: 1 })).not.toThrow();
+    expect(() => router.route({ type: 'gate-event', id: 'r1', message: 'x', capturedAt: 1 })).not.toThrow();
     const l = listener();
     router.attach('r1', l);
     expect(l.onGateEvent).not.toHaveBeenCalled();
@@ -33,9 +33,9 @@ describe('SessionRouter — gate-event', () => {
   it('is held for an id whose tab is still being built, then delivered on attach, in arrival order alongside output', () => {
     const router = new SessionRouter({});
     router.openHold();
-    router.output({ type: 'output', id: 'r1', data: 'before' });
-    router.gateEvent({ type: 'gate-event', id: 'r1', message: 'Auto-approved a permission prompt', capturedAt: 1000, capture: 'text' });
-    router.output({ type: 'output', id: 'r1', data: 'after' });
+    router.route({ type: 'output', id: 'r1', data: 'before' });
+    router.route({ type: 'gate-event', id: 'r1', message: 'Auto-approved a permission prompt', capturedAt: 1000, capture: 'text' });
+    router.route({ type: 'output', id: 'r1', data: 'after' });
     const l = listener();
     const calls: string[] = [];
     l.onOutput.mockImplementation((data: string) => { calls.push(`output:${data}`); });
@@ -46,6 +46,27 @@ describe('SessionRouter — gate-event', () => {
   });
 });
 
+describe('SessionRouter — shell-history', () => {
+  const runs = [{ source: 'input' as const, text: 'ls' }, { source: 'output' as const, text: 'a b' }];
+
+  it('delivers live to a registered listener', () => {
+    const router = new SessionRouter({});
+    const onHistory = vi.fn();
+    router.attach('r1', { ...listener(), onHistory });
+    router.route({ type: 'shell-history', id: 'r1', runs });
+    expect(onHistory).toHaveBeenCalledWith(runs);
+  });
+
+  it('is held for an id whose tab is still being built, then delivered on attach', () => {
+    const router = new SessionRouter({});
+    router.openHold();
+    router.route({ type: 'shell-history', id: 'r1', runs });
+    const onHistory = vi.fn();
+    router.attach('r1', { ...listener(), onHistory });
+    expect(onHistory).toHaveBeenCalledWith(runs);
+  });
+});
+
 describe('SessionRouter — resume-event', () => {
   const reset = { kind: 'at', time: { hour: 13, minute: 20 } } as const;
 
@@ -53,14 +74,14 @@ describe('SessionRouter — resume-event', () => {
     const router = new SessionRouter({});
     const l = listener();
     router.attach('r1', l);
-    router.resumeEvent({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000, capture: 'text' });
+    router.route({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000, capture: 'text' });
     expect(l.onResumeEvent).toHaveBeenCalledWith(reset, 1000, false, 'text');
   });
 
   it('is held for an id whose tab is still being built, then delivered on attach as a replay', () => {
     const router = new SessionRouter({});
     router.openHold();
-    router.resumeEvent({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
+    router.route({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
     const l = listener();
     router.attach('r1', l);
     expect(l.onResumeEvent).toHaveBeenCalledWith(reset, 1000, true, undefined);
@@ -68,13 +89,13 @@ describe('SessionRouter — resume-event', () => {
 
   it('is dropped for an unregistered id on an ordinary channel, and after the hold closes', () => {
     const router = new SessionRouter({});
-    router.resumeEvent({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
+    router.route({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
     const open = listener();
     router.attach('r1', open);
     expect(open.onResumeEvent).not.toHaveBeenCalled();
     const holding = new SessionRouter({});
     holding.openHold();
-    holding.resumeEvent({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
+    holding.route({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
     holding.discardUnclaimed();
     const late = listener();
     holding.attach('r1', late);
@@ -89,15 +110,15 @@ describe('SessionRouter — resume-cancel', () => {
     const router = new SessionRouter({});
     const l = listener();
     router.attach('r1', l);
-    router.resumeCancel({ type: 'resume-cancel', id: 'r1' });
+    router.route({ type: 'resume-cancel', id: 'r1' });
     expect(l.onResumeCancel).toHaveBeenCalledTimes(1);
   });
 
   it('is held during an attach and replayed after the resume-event it follows', () => {
     const router = new SessionRouter({});
     router.openHold();
-    router.resumeEvent({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
-    router.resumeCancel({ type: 'resume-cancel', id: 'r1' });
+    router.route({ type: 'resume-event', id: 'r1', reset, capturedAt: 1000 });
+    router.route({ type: 'resume-cancel', id: 'r1' });
     const l = listener();
     const calls: string[] = [];
     l.onResumeEvent.mockImplementation(() => { calls.push('event'); });
@@ -108,13 +129,13 @@ describe('SessionRouter — resume-cancel', () => {
 
   it('is dropped for an unregistered id on an ordinary channel, and after the hold closes', () => {
     const router = new SessionRouter({});
-    router.resumeCancel({ type: 'resume-cancel', id: 'r1' });
+    router.route({ type: 'resume-cancel', id: 'r1' });
     const open = listener();
     router.attach('r1', open);
     expect(open.onResumeCancel).not.toHaveBeenCalled();
     const holding = new SessionRouter({});
     holding.openHold();
-    holding.resumeCancel({ type: 'resume-cancel', id: 'r1' });
+    holding.route({ type: 'resume-cancel', id: 'r1' });
     holding.discardUnclaimed();
     const late = listener();
     holding.attach('r1', late);
@@ -127,14 +148,14 @@ describe('SessionRouter — busy-transition', () => {
     const router = new SessionRouter({});
     const l = listener();
     router.attach('r1', l);
-    router.busyTransition({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
+    router.route({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
     expect(l.onBusyTransition).toHaveBeenCalledWith(true, false);
   });
 
   it('is held for an id whose tab is still being built, then delivered on attach', () => {
     const router = new SessionRouter({});
     router.openHold();
-    router.busyTransition({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
+    router.route({ type: 'busy-transition', id: 'r1', busy: false, unread: true });
     const l = listener();
     router.attach('r1', l);
     expect(l.onBusyTransition).toHaveBeenCalledWith(false, true);
@@ -142,7 +163,7 @@ describe('SessionRouter — busy-transition', () => {
 
   it('is dropped for an unregistered id on an ordinary channel (not mid-attach)', () => {
     const router = new SessionRouter({});
-    router.busyTransition({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
+    router.route({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
     const l = listener();
     router.attach('r1', l);
     expect(l.onBusyTransition).not.toHaveBeenCalled();
@@ -151,7 +172,7 @@ describe('SessionRouter — busy-transition', () => {
   it('is dropped once discardUnclaimed closes the hold window', () => {
     const router = new SessionRouter({});
     router.openHold();
-    router.busyTransition({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
+    router.route({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
     router.discardUnclaimed();
     const l = listener();
     router.attach('r1', l);
@@ -170,7 +191,7 @@ describe('SessionRouter — delegated child frames', () => {
     const router = new SessionRouter({});
     const l = listener();
     router.attach('child1', l);
-    router.childCreated(created);
+    router.route(created);
     expect(l.onChildCreated).toHaveBeenCalledWith(created);
   });
 
@@ -180,9 +201,9 @@ describe('SessionRouter — delegated child frames', () => {
     const edges: string[] = [];
     l.onChildState.mockImplementation((frame: { state: string }) => { edges.push(frame.state); });
     router.attach('child1', l);
-    router.childState(started);
-    router.childState(blocked);
-    router.childState(resumed);
+    router.route(started);
+    router.route(blocked);
+    router.route(resumed);
     expect(edges).toEqual(['started', 'blocked', 'resumed']);
   });
 
@@ -190,7 +211,7 @@ describe('SessionRouter — delegated child frames', () => {
     const router = new SessionRouter({});
     const l = listener();
     router.attach('child1', l);
-    router.childClosed(closed);
+    router.route(closed);
     expect(l.onChildClosed).toHaveBeenCalledTimes(1);
     expect(l.onChildClosed).toHaveBeenCalledWith(closed);
   });
@@ -198,9 +219,9 @@ describe('SessionRouter — delegated child frames', () => {
   it('holds child frames during an attach and delivers them after the tab registers', () => {
     const router = new SessionRouter({});
     router.openHold();
-    router.childCreated(created);
-    router.childState(started);
-    router.childClosed(closed);
+    router.route(created);
+    router.route(started);
+    router.route(closed);
     const l = listener();
     const calls: string[] = [];
     l.onChildCreated.mockImplementation(() => { calls.push('created'); });
@@ -215,9 +236,9 @@ describe('SessionRouter — delegated child frames', () => {
     const onChildFrame = vi.fn();
     const router = new SessionRouter({ onChildFrame });
     router.openHold();
-    router.childCreated(created);
-    router.output({ type: 'output', id: 'child1', data: 'dropped' });
-    router.childClosed(closed);
+    router.route(created);
+    router.route({ type: 'output', id: 'child1', data: 'dropped' });
+    router.route(closed);
     router.discardUnclaimed();
     expect(onChildFrame.mock.calls.map(([frame]) => frame.type)).toEqual(['child-created', 'child-closed']);
     expect(onChildFrame).toHaveBeenNthCalledWith(1, created);
@@ -228,7 +249,7 @@ describe('SessionRouter — delegated child frames', () => {
     const onChildFrame = vi.fn();
     const router = new SessionRouter({ onChildFrame });
     router.openHold();
-    router.childCreated(created);
+    router.route(created);
     const l = listener();
     router.attach('child1', l);
     router.discardUnclaimed();
@@ -239,9 +260,9 @@ describe('SessionRouter — delegated child frames', () => {
   it('drops a child frame for an unknown process outside an attach without a crash', () => {
     const router = new SessionRouter({});
     expect(() => {
-      router.childCreated(created);
-      router.childState(started);
-      router.childClosed(closed);
+      router.route(created);
+      router.route(started);
+      router.route(closed);
     }).not.toThrow();
     const l = listener();
     router.attach('child1', l);
@@ -260,7 +281,7 @@ describe('SessionRouter — shell process exit', () => {
       shell: { nonce: 'a'.repeat(32) },
     });
 
-    router.exit({ type: 'exit', id: 'shell1', exitCode: 0 });
+    router.route({ type: 'exit', id: 'shell1', exitCode: 0 });
 
     expect(onSessionExit).toHaveBeenCalledWith('shell1', undefined, false);
   });
@@ -273,7 +294,7 @@ describe('SessionRouter — shell process exit', () => {
       harness: 'claude',
     });
 
-    router.exit({ type: 'exit', id: 'harness1', exitCode: 0 });
+    router.route({ type: 'exit', id: 'harness1', exitCode: 0 });
 
     expect(onSessionExit).toHaveBeenCalledWith('harness1', undefined, true);
   });
@@ -285,7 +306,7 @@ describe('SessionRouter — restored MCP harness', () => {
     router.openHold();
     expect(router.hasMcpHarness()).toBe(true);
 
-    router.exit({ type: 'exit', id: 'restored', exitCode: 0 });
+    router.route({ type: 'exit', id: 'restored', exitCode: 0 });
 
     expect(router.hasMcpHarness()).toBe(false);
   });
