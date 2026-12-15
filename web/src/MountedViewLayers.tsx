@@ -75,6 +75,7 @@ export function MountedViewLayers({
     });
     return {
       parent: entries.parent ? toView(entries.parent) : undefined,
+      siblings: entries.siblings.map((sibling) => toView(sibling)),
       children: entries.children.map((child) => toView(child)),
     };
   };

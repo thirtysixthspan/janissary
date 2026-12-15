@@ -1159,6 +1159,30 @@ describe('App nested harness strip', () => {
     expect(child).toHaveAttribute('title', 'child:child-c');
   }, 15_000);
 
+  it('shows a sibling of the displayed child truncated and opens it in the same pane by its exact label', async () => {
+    const { App } = await import('./App');
+    const { container } = render(<App client={client} />);
+    const sibling = makeHarnessTab({ label: 'claude-0123456789ab', tabIdentity: 'id-sib', parentIdentity: 'id-a' });
+    const tabs = [rootA(), childB(), sibling];
+    emit(tabs, 1);
+
+    const open = screen.getByRole('button', { name: 'sibling:claude-0123456789ab' });
+    expect(open).toHaveTextContent('sibling:claude-…');
+    expect(open).not.toHaveTextContent('0123456789ab');
+    expect(open).toHaveAttribute('title', 'sibling:claude-0123456789ab');
+    expect(screen.getByRole('button', { name: 'parent:root-a' })).toBeInTheDocument();
+
+    sendMock.mockClear();
+    fireEvent.click(open);
+    expect(sendMock).toHaveBeenCalledWith({ method: 'focusTab', params: { label: 'claude-0123456789ab' } });
+
+    terminalFocusMock.mockClear();
+    emit(tabs, 2);
+    expect(terminalFocusMock).toHaveBeenCalled();
+    expect(container.querySelector<HTMLElement>('[data-tab-label="claude-0123456789ab"]')!.style.display).toBe('flex');
+    expect(container.querySelector<HTMLElement>('[data-tab-label="child-b"]')!.style.display).toBe('none');
+  }, 15_000);
+
   it('switches in the same pane to the destination terminal on strip open', async () => {
     const { App } = await import('./App');
     const { container } = render(<App client={client} />);

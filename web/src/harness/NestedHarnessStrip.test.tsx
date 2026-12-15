@@ -41,8 +41,21 @@ function makeChild(label: string, overrides: Partial<NestedStripEntryView> = {})
 function siblingEntries(labels: string[]): NestedStripEntriesView {
   return {
     parent: makeChild('a', { parentIdentity: undefined, fullName: 'parent:A' }),
+    siblings: [],
     children: labels.map((label) => makeChild(label)),
   };
+}
+
+function makeSibling(label: string, overrides: Partial<NestedStripEntryView> = {}): NestedStripEntryView {
+  return makeEntry({
+    label,
+    displayName: label.toUpperCase(),
+    fullName: `sibling:${label.toUpperCase()}`,
+    visibleName: label.toUpperCase(),
+    tabIdentity: `id-${label}`,
+    parentIdentity: 'id-a',
+    ...overrides,
+  });
 }
 
 function mockOpenRects(container: HTMLElement, rows?: { x: number; y: number }[]): void {
@@ -65,6 +78,7 @@ describe('NestedHarnessStrip', () => {
   it('orders the parent first, then each child open and close in order', () => {
     const entries: NestedStripEntriesView = {
       parent: makeEntry({ label: 'a', displayName: 'A', fullName: 'parent:A', visibleName: 'A' }),
+      siblings: [],
       children: [
         makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C' }),
         makeEntry({ label: 'd', displayName: 'D', fullName: 'child:D', visibleName: 'D' }),
@@ -76,9 +90,111 @@ describe('NestedHarnessStrip', () => {
     ]);
   });
 
+  it('orders parent, siblings, then children open and close with sibling markers and no sibling close', () => {
+    renderStrip({
+      parent: makeEntry({ label: 'a', displayName: 'A', fullName: 'parent:A', visibleName: 'A' }),
+      siblings: [makeSibling('s1'), makeSibling('s2')],
+      children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C' })],
+    });
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'parent:A', 'sibling:S1', 'sibling:S2', 'child:C', 'Close C',
+    ]);
+    const sibling = screen.getByRole('button', { name: 'sibling:S1' });
+    expect(sibling).toHaveAttribute('title', 'sibling:S1');
+    expect(sibling).toHaveAttribute('data-nested-kind', 'sibling');
+    expect(sibling).toHaveAttribute('data-nested-sibling-open', '');
+    expect(sibling).toHaveAttribute('data-nested-label', 's1');
+    expect(screen.queryByRole('button', { name: 'Close S1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Close S/ })).toBeNull();
+  });
+
+  it('renders a siblings-only strip with just the sibling entries and no divider', () => {
+    const { container } = renderStrip({
+      siblings: [makeSibling('s1'), makeSibling('s2')],
+      children: [],
+    });
+    expect(screen.getByRole('navigation', { name: 'Related harnesses' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+      'sibling:S1', 'sibling:S2',
+    ]);
+    expect(container.querySelector('.nested-divider')).toBeNull();
+  });
+
+  it('routes a sibling click by its exact label and sends no reorder intent', () => {
+    const onOpen = vi.fn();
+    const onReorderSibling = vi.fn();
+    renderStrip({
+      siblings: [makeSibling('routing-sib', { displayName: 'Pretty Sib', fullName: 'sibling:Pretty Sib', visibleName: 'Pretty Sib' })],
+      children: [],
+    }, onOpen, vi.fn(), onReorderSibling);
+    fireEvent.click(screen.getByRole('button', { name: 'sibling:Pretty Sib' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onOpen).toHaveBeenCalledWith('routing-sib');
+    expect(onReorderSibling).not.toHaveBeenCalled();
+  });
+
+  it('shows the busy dot and unread flag for a sibling entry', () => {
+    renderStrip({
+      siblings: [makeSibling('s1', { busy: true, hasUnread: true })],
+      children: [],
+    });
+    const entry = screen.getByRole('button', { name: 'sibling:S1' }).closest<HTMLElement>('.nested-entry');
+    expect(entry?.querySelector('.dot.busy')).not.toBeNull();
+    expect(entry?.querySelector('.tab-badge')).not.toBeNull();
+    expect(screen.getByRole('img', { name: 'unread' })).toBeInTheDocument();
+  });
+
+  it('places dividers only between two present runs', () => {
+    const parent = makeEntry({ label: 'a', displayName: 'A', fullName: 'parent:A', visibleName: 'A' });
+    const sibling = makeSibling('s1');
+    const child = makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C' });
+    const cases: { entries: NestedStripEntriesView; dividers: number }[] = [
+      { entries: { parent, siblings: [sibling], children: [child] }, dividers: 2 },
+      { entries: { parent, siblings: [sibling], children: [] }, dividers: 1 },
+      { entries: { parent, siblings: [], children: [child] }, dividers: 1 },
+      { entries: { siblings: [sibling], children: [child] }, dividers: 1 },
+      { entries: { parent, siblings: [], children: [] }, dividers: 0 },
+      { entries: { siblings: [sibling], children: [] }, dividers: 0 },
+      { entries: { siblings: [], children: [child] }, dividers: 0 },
+    ];
+    for (const { entries, dividers } of cases) {
+      const { container, unmount } = renderStrip(entries);
+      const locked = [...container.querySelectorAll<HTMLElement>('.nested-divider')];
+      expect(locked).toHaveLength(dividers);
+      for (const divider of locked) {
+        expect(divider).toHaveAttribute('aria-hidden', 'true');
+        expect(divider).not.toHaveAttribute('data-nested-kind');
+        expect(divider).not.toHaveAttribute('data-nested-label');
+        expect(divider.classList.contains('nested-entry')).toBe(false);
+        expect(divider.classList.contains('tab')).toBe(false);
+      }
+      unmount();
+    }
+  });
+
+  it('claims Ctrl+Arrow on a sibling with no send and no reach to a window keydown listener', () => {
+    const onReorderSibling = vi.fn();
+    renderStrip({
+      siblings: [makeSibling('s1')],
+      children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C', tabIdentity: 'id-c', parentIdentity: 'id-a' })],
+    }, vi.fn(), vi.fn(), onReorderSibling);
+    const onWindowKey = vi.fn();
+    document.addEventListener('keydown', onWindowKey);
+    try {
+      const sibling = screen.getByRole('button', { name: 'sibling:S1' });
+      sibling.focus();
+      fireEvent.keyDown(sibling, { key: 'ArrowRight', ctrlKey: true });
+      expect(onReorderSibling).not.toHaveBeenCalled();
+      expect(onWindowKey).not.toHaveBeenCalled();
+    } finally {
+      document.removeEventListener('keydown', onWindowKey);
+    }
+  });
+
   it('shows only the parent for a leaf and only children for a root', () => {
     const leaf = renderStrip({
       parent: makeEntry({ label: 'b', displayName: 'B', fullName: 'parent:B', visibleName: 'B' }),
+      siblings: [],
       children: [],
     });
     expect(screen.getByRole('button', { name: 'parent:B' })).toBeInTheDocument();
@@ -86,6 +202,7 @@ describe('NestedHarnessStrip', () => {
     leaf.unmount();
 
     renderStrip({
+      siblings: [],
       children: [makeEntry({ label: 'b', displayName: 'B', fullName: 'child:B', visibleName: 'B' })],
     });
     expect(screen.queryByRole('button', { name: /^parent:/ })).toBeNull();
@@ -93,13 +210,14 @@ describe('NestedHarnessStrip', () => {
   });
 
   it('renders nothing when the displayed harness has no relatives', () => {
-    const { container } = renderStrip({ children: [] });
+    const { container } = renderStrip({ siblings: [], children: [] });
     expect(container.querySelector('nav')).toBeNull();
     expect(container).toBeEmptyDOMElement();
   });
 
   it('routes by the exact label while naming the destination by its display name', () => {
     const { onOpen } = renderStrip({
+      siblings: [],
       children: [makeEntry({ label: 'routing-label', displayName: 'Pretty Title', fullName: 'child:Pretty Title', visibleName: 'Pretty Title' })],
     });
     fireEvent.click(screen.getByRole('button', { name: 'child:Pretty Title' }));
@@ -110,6 +228,7 @@ describe('NestedHarnessStrip', () => {
     const longName = 'a-very-long-display-name';
     renderStrip({
       parent: makeEntry({ label: 'p', displayName: longName, fullName: `parent:${longName}`, visibleName: 'parent:a-very-l…' }),
+      siblings: [],
       children: [makeEntry({ label: 'c', displayName: longName, fullName: `child:${longName}`, visibleName: 'child:a-very-lo…' })],
     });
     const parentButton = screen.getByRole('button', { name: `parent:${longName}` });
@@ -125,6 +244,7 @@ describe('NestedHarnessStrip', () => {
 
   it('marks a busy destination dot busy and shows its unread flag', () => {
     const { container } = renderStrip({
+      siblings: [],
       children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C', busy: true, hasUnread: true })],
     });
     expect(container.querySelector('.dot.busy')).not.toBeNull();
@@ -134,6 +254,7 @@ describe('NestedHarnessStrip', () => {
 
   it('activates open and close through separate native buttons without opening on close', () => {
     const { onOpen, onClose } = renderStrip({
+      siblings: [],
       children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C' })],
     });
     const open = screen.getByRole('button', { name: 'child:C' });
@@ -152,6 +273,7 @@ describe('NestedHarnessStrip', () => {
 
   it('names the group Related harnesses and claims native Shift+Tab traversal', () => {
     const { container } = renderStrip({
+      siblings: [],
       children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C' })],
     });
     const nav = screen.getByRole('navigation', { name: 'Related harnesses' });
@@ -162,6 +284,7 @@ describe('NestedHarnessStrip', () => {
 
   it('reports whether the close button held focus when it was clicked', () => {
     const { onClose } = renderStrip({
+      siblings: [],
       children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C' })],
     });
     const close = screen.getByRole('button', { name: 'Close C' });
@@ -174,6 +297,7 @@ describe('NestedHarnessStrip', () => {
   it('colours each entry from its destination group', () => {
     renderStrip({
       parent: makeEntry({ label: 'p', displayName: 'P', fullName: 'parent:P', visibleName: 'P', groupColor: '#101010' }),
+      siblings: [],
       children: [makeEntry({ label: 'c', displayName: 'C', fullName: 'child:C', visibleName: 'C', groupColor: '#202020' })],
     });
     const entries = [...document.querySelectorAll<HTMLElement>('.nested-entry')];

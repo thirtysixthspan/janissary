@@ -28,9 +28,9 @@ function EntryLabel({ entry }: { entry: NestedStripEntryView }) {
 }
 
 export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling }: Properties) {
-  const { parent, children } = entries;
+  const { parent, siblings, children } = entries;
   const reorder = useNestedStripReorder(children, onReorderSibling);
-  if (!parent && children.length === 0) return null;
+  if (!parent && siblings.length === 0 && children.length === 0) return null;
   return (
     <nav
       ref={reorder.stripRef}
@@ -54,6 +54,35 @@ export function NestedHarnessStrip({ entries, onOpen, onClose, onReorderSibling 
             <EntryLabel entry={parent} />
           </button>
         </span>
+      )}
+      {parent && siblings.length > 0 && (
+        <span className="nested-divider" aria-hidden="true" />
+      )}
+      {siblings.map((sibling) => {
+        const identity = sibling.tabIdentity ?? sibling.label;
+        return (
+          <span
+            key={identity}
+            className="tab nested-entry"
+            style={{ borderTopColor: sibling.groupColor }}
+          >
+            <button
+              type="button"
+              className="nested-open"
+              data-nested-sibling-open=""
+              data-nested-kind="sibling"
+              data-nested-label={sibling.label}
+              title={sibling.fullName}
+              aria-label={sibling.fullName}
+              onClick={() => onOpen(sibling.label)}
+            >
+              <EntryLabel entry={sibling} />
+            </button>
+          </span>
+        );
+      })}
+      {(parent !== undefined || siblings.length > 0) && children.length > 0 && (
+        <span className="nested-divider" aria-hidden="true" />
       )}
       {children.map((child, index) => {
         const dragTransform = reorder.transformFor(index);
