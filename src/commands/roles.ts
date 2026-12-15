@@ -4,6 +4,7 @@ import { appendCommandOutput } from '../command/append.js';
 import { EFFORT_LEVELS } from '../harness/effort-levels.js';
 import { HARNESS_NAMES } from '../harness/index.js';
 import type { Managers } from '../managers.js';
+import { invalidLaunch, type RoleResolution } from '../harness/delegation/admission.js';
 import { readRolesFile } from '../plugins/roles/roles-file.js';
 import type { LaunchCatalog, Role } from '../plugins/roles/shared.js';
 
@@ -29,14 +30,27 @@ export function rolesListing(roles: readonly Role[], catalog: LaunchCatalog): { 
   };
 }
 
-export function readRolesListing(managers: Managers): string {
+function readRoles(managers: Managers): { roles: RoleListing[] } {
   managers.models.reload();
   const catalog: LaunchCatalog = {
     models: Object.fromEntries(HARNESS_NAMES.map((name) => [name, managers.models.modelsFor(name)])),
     efforts: [...EFFORT_LEVELS],
   };
   const read = readRolesFile(homedir(), managers.tab.launchDir, { create: false });
-  return JSON.stringify(rolesListing(read.roles, catalog), null, 2);
+  return rolesListing(read.roles, catalog);
+}
+
+export function readRolesListing(managers: Managers): string {
+  return JSON.stringify(readRoles(managers), null, 2);
+}
+
+export function resolveRoleForLaunch(managers: Managers, role: string): RoleResolution {
+  const { roles } = readRoles(managers);
+  const wanted = role.trim().toLowerCase();
+  const matched = roles.find((candidate) => candidate.name.trim().toLowerCase() === wanted);
+  if (matched === undefined) return invalidLaunch(`Unknown role "${role.trim()}".`);
+  if (matched.models.length === 0) return invalidLaunch(`Role "${matched.name}" lists no models.`);
+  return { name: matched.name, entries: matched.models };
 }
 
 export const command: Command = {

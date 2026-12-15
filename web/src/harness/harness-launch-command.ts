@@ -1,6 +1,9 @@
 // The dialog's field values, assembled into the equivalent `harness …` command.
 export type HarnessLaunchFields = {
   name: string;
+  // The chosen role's stored spelling, or empty for `(none)`: a role heads the command instead of
+  // the harness name whenever it is non-empty.
+  role: string;
   label: string;
   workspace: boolean;
   offline: boolean;
@@ -28,7 +31,7 @@ export type HarnessLaunchFields = {
 // Model options come from a fixed catalog and effort levels are short tokens, so spaces do not
 // arise for those in practice; a label with a space is the user's own freeform text.
 export function buildHarnessLaunchCommand(fields: HarnessLaunchFields): string {
-  const parts = ['harness', fields.name];
+  const parts = fields.role ? ['harness', '--role', fields.role] : ['harness', fields.name];
   const label = fields.label.trim();
   if (label) parts.push('as', label);
   if (!fields.workspace) parts.push('--no-workspace');
@@ -38,8 +41,8 @@ export function buildHarnessLaunchCommand(fields: HarnessLaunchFields): string {
   if (fields.mcp && !fields.offline && !fields.memory) parts.push('--no-memory');
   if (!fields.autoApprove) parts.push('--no-auto-approve');
   if (!fields.autoResume) parts.push('--no-auto-resume');
-  if (fields.model) parts.push('--model', fields.model);
+  if (!fields.role && fields.model) parts.push('--model', fields.model);
   const effort = fields.effort.trim();
-  if (effort) parts.push('--effort', effort);
+  if (!fields.role && effort) parts.push('--effort', effort);
   return parts.join(' ');
 }

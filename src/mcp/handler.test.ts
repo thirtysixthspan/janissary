@@ -7,6 +7,7 @@ import {
   setRunProgress,
   settleRun,
 } from '../harness/delegation/run-settlement.js';
+import type { RoleResolution } from '../harness/delegation/admission.js';
 import { RunService } from '../harness/delegation/run-service.js';
 import { REFUSAL_MESSAGES } from '../harness/delegation/refusals.js';
 import {
@@ -349,11 +350,14 @@ describe('harness tool', () => {
   const harnessIndex = TOOLS.findIndex((tool) => tool.name === 'harness');
   const definition = TOOLS[harnessIndex]!;
 
-  function harnessService(): RunService {
+  function harnessService(resolveRole?: (role: string) => RoleResolution): RunService {
     return new RunService({
       now: () => NOW,
       newRunId: () => 'run-1',
-      capabilities: { isKnownModel: () => true },
+      capabilities: {
+        isKnownModel: () => true,
+        ...(resolveRole !== undefined && { resolveRole }),
+      },
     });
   }
 
@@ -406,7 +410,7 @@ describe('harness tool', () => {
     expect(harnessInputSchema.safeParse({ action: 'stop' }).success).toBe(true);
     expect(harnessInputSchema.safeParse({}).success).toBe(false);
     expect(Object.keys(harnessInputSchema.shape)).toEqual([
-      'action', 'harness', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
+      'action', 'harness', 'role', 'context', 'command', 'model', 'effort', 'memoryId', 'timeoutMs',
       'requestId', 'events', 'runId', 'message', 'questionId', 'answer', 'waitMs',
     ]);
     expect(harnessInputSchema.parse({
@@ -448,6 +452,24 @@ describe('harness tool', () => {
       .toEqual({ error: 'Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.' });
   });
 
+  it('refuses a non-string role and a role beside harness with the exact generic launch text', () => {
+    const generic = 'Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.';
+    expect(definition.validate({ action: 'launch', role: 123, command: 'go' })).toEqual({ error: generic });
+    expect(definition.validate({ action: 'launch', role: 'planning', harness: 'claude', command: 'go' }))
+      .toEqual({ error: generic });
+    expect(definition.validate({ action: 'launch', role: 'planning', harness: '', command: 'go' }))
+      .toEqual({ error: generic });
+    expect(definition.validate({ action: 'launch', role: 'planning', model: 'model-one', command: 'go' }))
+      .toEqual({ error: generic });
+  });
+
+  it('passes a role launch through to a launch carrying the role and no harness', () => {
+    expect(definition.validate({ action: 'launch', role: 'planning', command: 'go' })).toEqual({
+      action: 'launch',
+      launch: { role: 'planning', command: 'go' },
+    });
+  });
+
   it('passes a boolean events through a launch and advertises it in the tool description', () => {
     expect(definition.validate({ action: 'launch', harness: 'claude', command: 'go', events: false }))
       .toEqual({
@@ -455,7 +477,7 @@ describe('harness tool', () => {
         launch: { harness: 'claude', command: 'go', events: false },
       });
     expect(definition.description).toContain(
-      'launch starts a child from harness, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
+      'launch starts a child from harness or role, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
     );
   });
 
@@ -476,6 +498,15 @@ describe('harness tool', () => {
     );
     expect(harnessInputSchema.parse({ action: 'list' })).toEqual({ action: 'list' });
     expect(harnessInputSchema.parse({ action: 'status', runId: 'run-1' })).toEqual({ action: 'status', runId: 'run-1' });
+  });
+
+  it('advertises the role description in place of harness, model, and effort', () => {
+    const advertised = z.toJSONSchema(harnessInputSchema) as {
+      properties: Record<string, { description?: string }>;
+    };
+    expect(advertised.properties.role?.description).toBe(
+      'For launch, the role to launch by instead of harness, model, and effort.',
+    );
   });
 
   it('refuses an unknown action', () => {
@@ -517,6 +548,18 @@ describe('harness tool', () => {
     const service = harnessService();
     const receipt = expectProjected(await call(executorFor(service), {
       action: 'launch', harness: 'claude', command: 'go',
+    }));
+    expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
+    service.dispose();
+  });
+
+  it('admits a role launch through the tool layer and returns its receipt', async () => {
+    const service = harnessService(() => ({
+      name: 'Planning',
+      entries: [{ harness: 'claude', model: 'model-one' }],
+    }));
+    const receipt = expectProjected(await call(executorFor(service), {
+      action: 'launch', role: 'planning', command: 'go',
     }));
     expect(receipt).toEqual({ runId: 'run-1', status: 'provisioning' });
     service.dispose();

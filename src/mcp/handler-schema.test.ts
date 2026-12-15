@@ -170,7 +170,7 @@ describe('MCP server instructions', () => {
   it('names the catalog resource before the web sentence', async () => {
     const childSentence = 'A delegated child asks its caller with `question` and `audience` `caller`; the caller answers with the `harness` action `answer`, naming the pending `questionId`.';
     const catalogSentence = 'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.';
-    const rolesSentence = 'Read `roles://catalog`, or `roles://catalog/<role>` for one role, to choose the `harness`, `model`, and `effort` for `harness` `launch` by role.';
+    const rolesSentence = 'Pass `role` to `harness` `launch` for a role launch instead of reading `roles://catalog` to choose the `harness`, `model`, and `effort`.';
     const executor = vi.fn<ToolExecutor>();
 
     const result = await rpc(createHandler(executor), 'initialize', {
@@ -186,7 +186,7 @@ describe('MCP server instructions', () => {
 
   it('names the roles resources after the catalog sentence', async () => {
     const catalogSentence = 'Read `models://catalog`, or `models://catalog/<harness>` for one harness, to choose a `model` for `harness` `launch`; a record marked `disabled` is refused.';
-    const rolesSentence = 'Read `roles://catalog`, or `roles://catalog/<role>` for one role, to choose the `harness`, `model`, and `effort` for `harness` `launch` by role.';
+    const rolesSentence = 'Pass `role` to `harness` `launch` for a role launch instead of reading `roles://catalog` to choose the `harness`, `model`, and `effort`.';
     const executor = vi.fn<ToolExecutor>();
 
     const result = await rpc(createHandler(executor), 'initialize', {

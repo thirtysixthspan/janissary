@@ -1,4 +1,5 @@
 import { isMemoryStoreId } from '../../memory/directory.js';
+import type { RoleEntry } from '../../plugins/roles/shared.js';
 import { HARNESS_COMMANDS } from '../index.js';
 import { REMOTE_CALLER_DISCONNECTED_REASON, refusal, type Refusal } from './refusals.js';
 import type { RunStatus } from './run-record.js';
@@ -11,7 +12,8 @@ export type LaunchRefusal = Refusal;
 
 // The raw launch arguments. Optional fields that a caller omits stay absent rather than blank.
 export type LaunchRequest = Readonly<{
-  harness: string;
+  harness?: string;
+  role?: string;
   command: string;
   context?: string;
   model?: string;
@@ -25,7 +27,8 @@ export type LaunchRequest = Readonly<{
 // The checked launch. Every optional field is present only when the caller supplied it, so the
 // same object can feed validation, the retry fingerprint, and the launch call.
 export type NormalizedLaunch = Readonly<{
-  harness: string;
+  harness?: string;
+  role?: string;
   command: string;
   context?: string;
   model?: string;
@@ -38,10 +41,21 @@ export type NormalizedLaunch = Readonly<{
 
 export type LaunchReceipt = Readonly<{ runId: string; status: RunStatus }>;
 
+// The resolved role beside an admitted role launch: the role's stored spelling together with its
+// catalog-enabled entries in file order. It travels beside the launch, never inside it, so the
+// retry fingerprint covers only the supplied arguments.
+export type RoleSnapshot = Readonly<{
+  name: string;
+  entries: RoleEntry[];
+}>;
+
+export type RoleResolution = RoleSnapshot | LaunchRefusal;
+
 // The harness capabilities a delegated launch is checked against before a record exists. The model
 // catalog answers which models a harness knows; it is supplied by the launch surface that owns it.
 export type LaunchCapabilities = Readonly<{
   isKnownModel: (harness: string, model: string) => boolean;
+  resolveRole?: (role: string) => RoleResolution;
 }>;
 
 // The remote caller's link state as admission reads it. The local service has no link, so its
@@ -49,7 +63,9 @@ export type LaunchCapabilities = Readonly<{
 // any record exists.
 export type LaunchLink = Readonly<{ disconnected: boolean }>;
 
-export type LaunchAdmission = Readonly<{ launch: NormalizedLaunch }> | Readonly<{ refusal: LaunchRefusal }>;
+export type LaunchAdmission =
+  | Readonly<{ launch: NormalizedLaunch; snapshot?: RoleSnapshot }>
+  | Readonly<{ refusal: LaunchRefusal }>;
 
 export type LaunchOutcome = Readonly<{ receipt: LaunchReceipt }> | Readonly<{ refusal: LaunchRefusal }>;
 
@@ -57,7 +73,7 @@ export function invalidLaunch(reason?: string): LaunchRefusal {
   return refusal('invalid_request', reason);
 }
 
-function checkHarness(harness: string): LaunchRefusal | undefined {
+function checkHarness(harness: string | undefined): LaunchRefusal | undefined {
   return typeof harness === 'string' && Object.hasOwn(HARNESS_COMMANDS, harness)
     ? undefined
     : invalidLaunch('Unknown harness.');
@@ -110,7 +126,7 @@ function checkEvents(events: boolean | undefined): LaunchRefusal | undefined {
 const EFFORT_FLAG_HARNESSES = new Set(['claude', 'codex']);
 
 function checkModel(
-  harness: string,
+  harness: string | undefined,
   model: string | undefined,
   capabilities: LaunchCapabilities | undefined,
 ): LaunchRefusal | undefined {
@@ -119,21 +135,28 @@ function checkModel(
   if (capabilities === undefined) {
     return invalidLaunch('Cannot validate the requested model without harness capabilities.');
   }
-  return capabilities.isKnownModel(harness, model)
+  return capabilities.isKnownModel(harness ?? '', model)
     ? undefined
-    : invalidLaunch(`Unknown model for harness "${harness}".`);
+    : invalidLaunch(`Unknown model for harness "${harness ?? ''}".`);
 }
 
-function checkEffort(harness: string, model: string | undefined, effort: string | undefined): LaunchRefusal | undefined {
+function checkEffort(harness: string | undefined, model: string | undefined, effort: string | undefined): LaunchRefusal | undefined {
   if (effort === undefined) return undefined;
   if (typeof effort !== 'string' || effort.trim() === '') return invalidLaunch('effort must not be blank.');
-  if (EFFORT_FLAG_HARNESSES.has(harness) || model !== undefined) return undefined;
+  if (harness !== undefined && EFFORT_FLAG_HARNESSES.has(harness) || model !== undefined) return undefined;
   return invalidLaunch('OpenCode effort is a model variant and requires a model.');
+}
+
+function checkRole(role: string): LaunchRefusal | undefined {
+  return typeof role === 'string' && role.trim() !== ''
+    ? undefined
+    : invalidLaunch('role must not be blank.');
 }
 
 function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
   return {
-    harness: request.harness,
+    ...(request.harness !== undefined && { harness: request.harness }),
+    ...(request.role !== undefined && { role: request.role }),
     command: request.command,
     ...(request.context !== undefined && { context: request.context }),
     ...(request.model !== undefined && { model: request.model }),
@@ -151,6 +174,29 @@ function normalizeLaunch(request: LaunchRequest): NormalizedLaunch {
 export function admitLaunch(request: LaunchRequest, capabilities?: LaunchCapabilities, link?: LaunchLink): LaunchAdmission {
   if (link?.disconnected === true) {
     return { refusal: refusal('invalid_state', REMOTE_CALLER_DISCONNECTED_REASON) };
+  }
+  if (request.role !== undefined) {
+    if (request.harness !== undefined || request.model !== undefined || request.effort !== undefined) {
+      return { refusal: invalidLaunch() };
+    }
+    const roleRefusal =
+      checkRole(request.role) ??
+      checkCommand(request.command) ??
+      checkContext(request.context) ??
+      checkMemoryId(request.memoryId) ??
+      checkTimeout(request.timeoutMs) ??
+      checkRequestId(request.requestId) ??
+      checkEvents(request.events);
+    if (roleRefusal !== undefined) return { refusal: roleRefusal };
+    if (capabilities?.resolveRole === undefined) {
+      return { refusal: invalidLaunch('Cannot validate the requested role without harness capabilities.') };
+    }
+    const resolution = capabilities.resolveRole(request.role);
+    if ('error' in resolution) return { refusal: resolution };
+    if (resolution.entries.length === 0) {
+      return { refusal: invalidLaunch(`Role "${resolution.name}" lists no models.`) };
+    }
+    return { launch: normalizeLaunch(request), snapshot: resolution };
   }
   const firstRefusal =
     checkHarness(request.harness) ??

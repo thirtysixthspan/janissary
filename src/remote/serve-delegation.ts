@@ -3,18 +3,20 @@ import { waitForCallerAnswer } from '../harness/delegation/caller-question.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { runResourceResult } from '../harness/delegation/run-action.js';
 import { RunLink } from '../harness/delegation/run-link.js';
-import { REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusals.js';
+import { refusal, REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusals.js';
 import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { RunService } from '../harness/delegation/run-service.js';
-import { createHarnessExecutor, type HarnessRequest } from '../harness/delegation/tool.js';
+import { refusalResult } from '../harness/delegation/tool-result.js';
+import { createHarnessExecutor, identityRefusal, launchResult, type HarnessRequest } from '../harness/delegation/tool.js';
 import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
-import type { ToolIdentity, ToolResult, TypedToolExecutor } from '../mcp/tools.js';
+import type { ToolExecutor, ToolIdentity, ToolResult, TypedToolExecutor } from '../mcp/tools.js';
 import { knownModel, type ModelCatalog } from '../models/catalog-file.js';
 import { copyModelCatalog } from '../models/manager-catalog.js';
 import { formatQuestionAnswer } from '../shared/question-choice.js';
 import { RemoteRunLaunch, type RunCloneLeaseOwner } from './serve-delegation-launch.js';
+import { resolveRemoteRole } from './serve-delegation-roles.js';
 import { callerTerminalDeps, remoteTerminal } from './serve-delegation-terminal.js';
 import type { PendingQuestions } from './serve-pending-questions.js';
 import type { ServerFrame } from './protocol-frames.js';
@@ -29,6 +31,9 @@ export type RemoteDelegationOptions = Readonly<{
   // The OpenCode API runner the far-side private-session selection reaches. Tests inject a fake;
   // production uses the child's installed CLI.
   openCodeApi?: OpenCodeApiRunner;
+  // The roles relay a role launch resolves through. Tests inject a fake; production leaves it
+  // unset and the far-side endpoint binds its relay late. An explicit relay is never overwritten.
+  rolesRelay?: ToolExecutor;
   now?: () => string;
   newRunId?: () => string;
 }>;
@@ -88,9 +93,15 @@ export class RemoteDelegation implements ProcessDelegation {
   private readonly service: RunService;
   private readonly launch: RemoteRunLaunch;
   private readonly link: RunLink;
+  private readonly explicitRelay: ToolExecutor | undefined;
+  private boundRelay: ToolExecutor | undefined;
+  readonly bindRolesRelay = (relay: ToolExecutor): void => {
+    if (this.explicitRelay === undefined) this.boundRelay = relay;
+  };
 
   constructor(options: RemoteDelegationOptions) {
     this.questions = options.processes.questions;
+    this.explicitRelay = options.rolesRelay;
     this.catalog = copyModelCatalog(options.catalog);
     this.link = new RunLink({
       expire: () => { this.service.cancelAll(REMOTE_CALLER_DISCONNECTED_REASON); },
@@ -103,11 +114,40 @@ export class RemoteDelegation implements ProcessDelegation {
       capabilities: {
         isKnownModel: (harness, model) => knownModel(this.catalog, harness, model),
       },
-      startRun: (record, launch) => { this.launch.start(record, launch); },
+      startRun: (record, launch, _retireChild, snapshot) => { this.launch.start(record, launch, snapshot); },
       link: this.link,
     });
-    this.launch = new RemoteRunLaunch(this.service, options);
-    this.harness = createHarnessExecutor(this.service, remoteCaller);
+    this.launch = new RemoteRunLaunch(this.service, {
+      processes: options.processes,
+      runClones: options.runClones,
+      send: options.send,
+      ...(options.openCodeApi !== undefined && { openCodeApi: options.openCodeApi }),
+      ...(options.now !== undefined && { now: options.now }),
+      isKnownModel: (harness, model) => knownModel(this.catalog, harness, model),
+    });
+    const shared = createHarnessExecutor(this.service, remoteCaller);
+    // A role launch resolves through the relay before admission and enters the run service with a
+    // per-launch resolver closure over that one resolution; every other action and every explicit
+    // launch delegates to the shared executor untouched and never triggers a relay read.
+    this.harness = async (name, request, signal, identity) => {
+      if (request.action !== 'launch' || request.launch.role === undefined) {
+        return shared(name, request, signal, identity);
+      }
+      const caller = remoteCaller(identity);
+      if (caller === undefined) return identityRefusal(request.action);
+      const resolution = await resolveRemoteRole(
+        this.explicitRelay ?? this.boundRelay, request.launch.role, signal,
+      );
+      if (resolution.outcome === 'failure') {
+        return refusalResult(refusal('invalid_state', resolution.reason));
+      }
+      const parent = this.service.callerRun(caller);
+      const outcome = this.service.launch(caller, request.launch, {
+        ...(parent !== undefined && { callerRunId: parent.runId }),
+        resolveRole: () => resolution.resolution,
+      });
+      return launchResult(outcome);
+    };
     this.callerQuestion = (_name, request, signal, identity) =>
       askCaller(this.service, options.processes, options.send, remoteCaller(identity), request, signal);
     this.readRun = (runId, identity) => runResourceResult(this.service, remoteCaller(identity), runId);

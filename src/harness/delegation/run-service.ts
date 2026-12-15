@@ -8,7 +8,7 @@ import {
   type LaunchReceipt,
   type LaunchRefusal,
   type LaunchRequest,
-  type NormalizedLaunch,
+  type RoleResolution,
 } from './admission.js';
 import { answerClarification } from './caller-question.js';
 import { CallerWrites } from './caller-writes.js';
@@ -22,16 +22,18 @@ import {
 import { refusal, type Refusal } from './refusals.js';
 import type { RunCaller, RunRecord, RunStatus } from './run-record.js';
 import { ownsRun, type OwnedRunAction } from './run-ownership.js';
+import { roleAttemptWiring, type RoleStartRun } from './run-advance.js';
+import { createRoleWalk } from './role-walk.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
-import { setRunProgress } from './run-settlement.js';
+import { queueRunProgressEvent, writeRunProgress } from './run-settlement.js';
 import type { RunList, RunResultView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
 
 export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
-  startRun?: (record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void;
+  startRun?: RoleStartRun;
   // The per-caller-terminal write queues. One registry per service keeps every run of a caller and
   // its caller-routed questions behind the same terminal, and the service owns their lifetime.
   callerWrites?: CallerWrites;
@@ -43,8 +45,12 @@ export type RunServiceOptions = Readonly<{
 }>;
 
 // A nested launch names the run that owns its caller tab. callerRun resolves it; the run record
-// only needs to keep the link.
-export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
+// only needs to keep the link. A per-launch role resolver replaces the service capability for that
+// one synchronous admission only, so concurrent launches never observe each other's snapshots.
+export type RunLaunchOptions = Readonly<{
+  callerRunId?: string;
+  resolveRole?: (role: string) => RoleResolution;
+}>;
 
 export type RunActionOutcome = Readonly<{ record: RunRecord }> | Readonly<{ refusal: Refusal }>;
 
@@ -70,9 +76,7 @@ export class RunService {
   private readonly lifecycle: RunLifecycle;
   private readonly now: () => string;
   private readonly newRunId: () => string;
-  private readonly startRun:
-    | ((record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void)
-    | undefined;
+  private readonly startRun: RoleStartRun | undefined;
   private readonly capabilities: LaunchCapabilities;
   private readonly link: LaunchLink | undefined;
   readonly callerWrites: CallerWrites;
@@ -91,9 +95,12 @@ export class RunService {
   // the receipt. The child start is queued so no workspace, tab, or PTY call can run before the
   // caller has the receipt.
   launch(caller: RunCaller, request: LaunchRequest, options: RunLaunchOptions = {}): LaunchOutcome {
-    const admission = admitLaunch(request, this.capabilities, this.link);
+    const capabilities = options.resolveRole === undefined
+      ? this.capabilities
+      : { ...this.capabilities, resolveRole: options.resolveRole };
+    const admission = admitLaunch(request, capabilities, this.link);
     if ('refusal' in admission) return admission;
-    const { launch } = admission;
+    const { launch, snapshot } = admission;
     const fingerprint = launchFingerprint(launch);
     if (launch.requestId !== undefined) {
       const existing = this.retries.lookup(caller, launch.requestId, fingerprint);
@@ -110,6 +117,11 @@ export class RunService {
       ...(options.callerRunId !== undefined && { callerRunId: options.callerRunId }),
       ...(launch.events === false && { eventsOff: true }),
     });
+    if (snapshot !== undefined) {
+      record.roleWalk = createRoleWalk(snapshot.name, snapshot.entries);
+      record.attempts = record.roleWalk.attempts;
+      record.retainedLaunch = launch;
+    }
     this.lifecycle.armDeadline(record);
     // The first prompt is queued with the record, before the child start is queued, so a follow-up
     // accepted during provisioning always lands behind it.
@@ -120,8 +132,10 @@ export class RunService {
     }
     if (this.startRun !== undefined) {
       const start = this.startRun;
+      const retireChild = (): void => { this.runs.closeChildTab(record.runId); };
+      const { reporter, advance } = roleAttemptWiring(record, start, retireChild, this.now);
       queueMicrotask(() => {
-        start(record, launch, () => { this.runs.closeChildTab(record.runId); });
+        start(record, launch, retireChild, snapshot, reporter, advance);
       });
     }
     return { receipt };
@@ -145,7 +159,15 @@ export class RunService {
   // The child's progress report: only the recorded child incarnation may write it, and a settled
   // run refuses it.
   progress(runId: string, identity: RunCaller, message: string): RunActionOutcome {
-    return this.mutate(runId, identity, 'progress', (record) => setRunProgress(record, message, this.now()));
+    return this.mutate(runId, identity, 'progress', (record) => {
+      if (!writeRunProgress(record, message, this.now())) return false;
+      if (record.roleWalk !== undefined) {
+        record.roleWalk.report({ kind: 'progress' });
+        if (record.roleWalk.servedBy !== undefined) record.servedBy = record.roleWalk.servedBy;
+      }
+      queueRunProgressEvent(record);
+      return true;
+    });
   }
 
   // Only the child incarnation recorded on the run can complete it successfully. Settlement

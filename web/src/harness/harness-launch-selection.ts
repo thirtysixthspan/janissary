@@ -21,7 +21,7 @@ export function effortSupported(name: string, model: string): boolean {
 export function initialFields(view: HarnessLaunchView): HarnessLaunchFields {
   const name = view.names[0] ?? 'claude';
   return {
-    name, label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
+    name, role: '', label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
     autoApprove: autoApproveSupported(view, name), autoResume: autoResumeSupported(view, name),
     model: '', effort: '',
   };
@@ -32,17 +32,43 @@ export function modelValid(view: HarnessLaunchView, name: string, model: string)
   return text === '' || (view.models[name] ?? []).includes(text);
 }
 
+// Whether a role can be launched from the delivered list: empty is `(none)`, anything else must be
+// one of the delivered stored spellings.
+export function roleValid(view: HarnessLaunchView, role: string): boolean {
+  return role === '' || view.launchableRoleNames.includes(role);
+}
+
+// The per-harness auto-approve/auto-resume forcing for the retained harness name: cleared when the
+// harness does not support it, restored when a harness change lands on one that does. Skipped while
+// a role is chosen, where both are walk-wide preferences instead.
+function applyPerHarnessAutoRules(
+  next: HarnessLaunchFields,
+  previous: HarnessLaunchFields,
+  patch: Partial<HarnessLaunchFields>,
+  view: HarnessLaunchView,
+): void {
+  if (!autoApproveSupported(view, next.name)) next.autoApprove = false;
+  else if (patch.name !== undefined && !autoApproveSupported(view, previous.name)) next.autoApprove = true;
+  if (!autoResumeSupported(view, next.name)) next.autoResume = false;
+  else if (patch.name !== undefined && !autoResumeSupported(view, previous.name)) next.autoResume = true;
+}
+
 export function nextFields(
   previous: HarnessLaunchFields,
   patch: Partial<HarnessLaunchFields>,
   view: HarnessLaunchView,
 ): HarnessLaunchFields {
   const next = { ...previous, ...patch };
+  if (patch.role !== undefined && patch.role !== '' && !roleValid(view, patch.role)) next.role = '';
+  const enteringRole = previous.role === '' && next.role !== '';
+  if (enteringRole) {
+    next.model = '';
+    next.effort = '';
+    next.autoApprove = true;
+    next.autoResume = true;
+  }
   if (patch.name !== undefined && !modelValid(view, next.name, next.model)) next.model = '';
-  if (!autoApproveSupported(view, next.name)) next.autoApprove = false;
-  else if (patch.name !== undefined && !autoApproveSupported(view, previous.name)) next.autoApprove = true;
-  if (!autoResumeSupported(view, next.name)) next.autoResume = false;
-  else if (patch.name !== undefined && !autoResumeSupported(view, previous.name)) next.autoResume = true;
+  if (next.role === '') applyPerHarnessAutoRules(next, previous, patch, view);
   if (next.offline) next.mcp = false;
   else if (patch.offline !== undefined && previous.offline) next.mcp = true;
   if (!next.mcp) next.memory = false;

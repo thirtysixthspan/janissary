@@ -94,11 +94,20 @@ export function transitionRun(record: RunRecord, transition: RunTransition): boo
   return true;
 }
 
-export function setRunProgress(record: RunRecord, progress: string, now: string): boolean {
+export function writeRunProgress(record: RunRecord, progress: string, now: string): boolean {
   if (record.terminalStatus !== undefined) return false;
   record.progress = progress;
   record.updatedAt = now;
+  return true;
+}
+
+export function queueRunProgressEvent(record: RunRecord): void {
   recordRunEvent(record, 'progress');
+}
+
+export function setRunProgress(record: RunRecord, progress: string, now: string): boolean {
+  if (!writeRunProgress(record, progress, now)) return false;
+  queueRunProgressEvent(record);
   return true;
 }
 

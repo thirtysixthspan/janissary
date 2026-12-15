@@ -8,6 +8,8 @@ Launch `claude`, `opencode`, or `codex` with optional settings. Workspace, brows
 
 `harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]`
 
+`harness --role <name> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [with <prompt>]`
+
 `harness capture <name>`
 
 `harness transcript <name>`
@@ -29,6 +31,8 @@ Codex trusts a workspace created for its harness session, so startup skips the d
 - `harness transcript reviewer` opens the session transcript from the harness tab labeled `reviewer`.
 
 The `--model` value must be enabled in the current catalog. Use `models` to review or refresh that catalog; a disabled or unknown model is refused with `Unknown model "<model>" for harness "<name>" — add it to known-models.json.`
+
+In the New harness dialog, the **Role** selector is the first row and defaults to `(none)`, so the dialog behaves as before until a role is chosen. It offers only roles with at least one catalog-enabled entry, and it is disabled showing only `(none)` when no role qualifies; a role whose stored name contains whitespace is not offered, because the command it builds carries the name as one token after `--role`. Choosing a role disables Harness, Model, and Effort, clearing Model and Effort, and **Create** then submits `harness --role <name>` with the remaining toggles; choosing `(none)` re-enables Harness, Model, and Effort.
 
 In the New harness dialog, the **Model** field accepts only a blank field for the default or an enabled model id of the selected harness. Other text disables **Create**, and Return does not launch. With the dropdown open, `Escape` closes only the dropdown and `Return` accepts the highlighted row; the field is disabled when the harness has no enabled models.
 

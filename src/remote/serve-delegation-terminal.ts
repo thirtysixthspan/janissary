@@ -1,7 +1,7 @@
 import { RESUME_ENTRY_ID, RESUME_PROMPT } from '../harness/auto-resume.js';
 import type { CallerWriteDeps } from '../harness/delegation/caller-writes.js';
-import { RunContinuation } from '../harness/delegation/continuation.js';
-import { Delivery, type DeliveryTerminal } from '../harness/delegation/delivery.js';
+import { RunContinuation, type ContinuationLimitReporter } from '../harness/delegation/continuation.js';
+import { Delivery, type DeliveryDeps, type DeliveryTerminal } from '../harness/delegation/delivery.js';
 import type { RunCaller, RunRecord } from '../harness/delegation/run-record.js';
 import { typeIntoHarness, type HarnessPty } from '../harness/input.js';
 import type { ResumeHandlers } from './serve-processes-detect.js';
@@ -30,6 +30,7 @@ export function remotePty(processes: RemoteProcesses): HarnessPty {
 
 export function startRemoteDelivery(
   record: RunRecord, processes: RemoteProcesses, processId: string, failStartup: (reason: string) => void,
+  role?: Pick<DeliveryDeps, 'onFirstPromptShifted' | 'onWorking'>,
 ): void {
   new Delivery(record, {
     pty: remotePty(processes),
@@ -38,6 +39,8 @@ export function startRemoteDelivery(
       screen: (id) => processes.latestCapture(id)?.text,
       fail: failStartup,
     },
+    ...(role?.onFirstPromptShifted !== undefined && { onFirstPromptShifted: role.onFirstPromptShifted }),
+    ...(role?.onWorking !== undefined && { onWorking: role.onWorking }),
   }).start();
 }
 
@@ -60,6 +63,9 @@ export type RemoteContinuationOptions = Readonly<{
   processId: string;
   harnessName: string;
   now: () => Date;
+  // The role attempt's reporter for a role record only: a pre-commit limit reports to the walker
+  // instead of parking, while a committed attempt parks and resumes exactly as an explicit one.
+  limit?: ContinuationLimitReporter;
 }>;
 
 // The far-side run continuation for a delegated child. The host that owns the run also owns its
@@ -107,6 +113,7 @@ export function startRemoteContinuation(
   const continuation = new RunContinuation({
     record,
     harnessName,
+    ...(options.limit !== undefined && { limit: options.limit }),
     now,
     parked: () => processes.detectionFor(processId)?.parked() ?? false,
     pending: () => (pending === undefined ? undefined : { nextRun: pending }),

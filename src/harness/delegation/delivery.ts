@@ -29,6 +29,10 @@ export type DeliveryDeps = Readonly<{
     screen: (ptyId: string) => string | undefined;
     fail: (reason: string) => void;
   }>;
+  // Role-walk wiring only: the first prompt was shifted for typing, and a busy terminal was
+  // observed on a tick after that shift. Neither changes delivery for explicit records.
+  onFirstPromptShifted?: () => void;
+  onWorking?: () => void;
 }>;
 
 // The child is never told its run ID any other way, and progress and complete both address the run
@@ -78,6 +82,7 @@ export class Delivery {
   private firstPromptPending = true;
   private inputReady = false;
   private probedAt = 0;
+  private workingReported = false;
 
   constructor(
     private readonly record: RunRecord,
@@ -122,6 +127,14 @@ export class Delivery {
     this.timer = undefined;
   }
 
+  // A busy terminal on a tick after the first prompt was shifted is the working-child commit
+  // signal; it is reported once, on the first such tick.
+  private reportWorking(terminal: DeliveryTerminal | undefined): void {
+    if (this.firstPromptPending || !terminal?.busy || this.workingReported) return;
+    this.workingReported = true;
+    this.deps.onWorking?.();
+  }
+
   private failIfSignInRequired(terminal: DeliveryTerminal | undefined): boolean {
     const startup = this.deps.startup;
     if (!this.firstPromptPending || terminal?.harnessName !== 'codex' || startup === undefined) return false;
@@ -138,24 +151,30 @@ export class Delivery {
     }
     const terminal = this.deps.terminal();
     if (this.failIfSignInRequired(terminal)) return;
+    this.reportWorking(terminal);
     if (!delivery.inFlight && canDeliver(terminal) && !deliveryBlocked(this.record)) {
-      if (!this.inputReady && !this.probeForInput(terminal)) {
-        this.kick();
-        return;
-      }
-      const prompt = delivery.prompts.shift();
-      if (prompt !== undefined) {
-        this.firstPromptPending = false;
-        delivery.inFlight = true;
-        try {
-          typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
-            delivery.inFlight = false;
-          });
-        } catch {
-          delivery.inFlight = false;
-        }
-      }
+      this.typeShiftedPrompt(delivery, terminal);
     }
     if (delivery.prompts.length > 0) this.kick();
+  }
+
+  private typeShiftedPrompt(delivery: RunDelivery, terminal: DeliveryTerminal): void {
+    if (!this.inputReady && !this.probeForInput(terminal)) {
+      this.kick();
+      return;
+    }
+    const prompt = delivery.prompts.shift();
+    if (prompt === undefined) return;
+    const wasFirstPrompt = this.firstPromptPending;
+    this.firstPromptPending = false;
+    if (wasFirstPrompt) this.deps.onFirstPromptShifted?.();
+    delivery.inFlight = true;
+    try {
+      typeIntoHarness(this.deps.pty, terminal.ptyId, terminal.harnessName, prompt, () => {
+        delivery.inFlight = false;
+      });
+    } catch {
+      delivery.inFlight = false;
+    }
   }
 }

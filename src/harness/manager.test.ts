@@ -24,7 +24,8 @@ import { DEFAULT_ROLES } from '../plugins/roles/default-roles.js';
 import { writeRolesFile } from '../plugins/roles/roles-file.js';
 import type { Role, RoleEntry } from '../plugins/roles/shared.js';
 import { RunService } from './delegation/run-service.js';
-import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON, LocalLaunch } from './delegation/local-launch.js';
+import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from './delegation/run-launch-outcome.js';
+import { LocalLaunch } from './delegation/local-launch.js';
 import { delegationServiceFor, localDelegationService } from './delegation/local-service.js';
 
 vi.mock('./capture/file.js', () => ({
@@ -88,12 +89,20 @@ afterEach(() => {
 function makeManagers(
   modelCatalog: ModelCatalog = BUNDLED_MODEL_CATALOG,
   launchDir = '/project',
-): { managers: Managers; tabs: Tab[]; edit: ReturnType<typeof vi.fn>; scheduleSet: ReturnType<typeof vi.fn> } {
+): {
+  managers: Managers; tabs: Tab[]; edit: ReturnType<typeof vi.fn>; scheduleSet: ReturnType<typeof vi.fn>;
+  scheduleCancel: ReturnType<typeof vi.fn>; appended: { label: string; entry: Tab['log'][number] }[];
+  pendingQuestion: ReturnType<typeof vi.fn>;
+} {
   const tabs: Tab[] = [];
   const creator = { label: 'janus', log: [] } as unknown as Tab;
   tabs.push(creator);
   const edit = vi.fn();
   const scheduleSet = vi.fn();
+  const scheduleCancel = vi.fn();
+  const appended: { label: string; entry: Tab['log'][number] }[] = [];
+  const append = vi.fn((label: string, entry: Tab['log'][number]) => { appended.push({ label, entry }); });
+  const pendingQuestion = vi.fn(() => {});
   const busy = new Set<string>();
   const modelsFor = (harness: string) => (modelCatalog[harness] ?? [])
     .filter((record) => record.disabled !== true)
@@ -102,6 +111,7 @@ function makeManagers(
     models: {
       modelsFor,
       isKnownModel: (harness: string, model: string) => modelsFor(harness).includes(model),
+      reload: vi.fn(),
     },
     tab: {
       tabs,
@@ -122,7 +132,8 @@ function makeManagers(
       harnessTab: (label: string) => harnessTab(tabs, label),
       byLabel: (label: string) => byLabel(tabs, label),
       setActiveTab: vi.fn((index: number) => { managers.tab.activeTab = index; }),
-      append: () => {},
+      append,
+      appendForInvocation: append,
       activeTab: 0,
       // Runs the harness release the real close walk performs before dropping the tab, so a
       // close through the tab manager settles a delegated run the way the application does.
@@ -144,13 +155,14 @@ function makeManagers(
     },
     workspace: { create: () => ({ dir: '/workspace/claude' }), preflight: vi.fn() },
     openFile: { edit },
-    schedule: { set: scheduleSet },
+    schedule: { set: scheduleSet, cancel: scheduleCancel, add: vi.fn() },
+    questions: { pendingFor: pendingQuestion },
     sessions: { view: vi.fn(() => []), recordForProcess: vi.fn() },
   } as unknown as Managers;
   const terminalRuntime = new TerminalRuntimeManager(managers);
   terminalRuntimeManagers.push(terminalRuntime);
   Object.assign(managers, { terminalRuntime });
-  return { managers, tabs, edit, scheduleSet };
+  return { managers, tabs, edit, scheduleSet, scheduleCancel, appended, pendingQuestion };
 }
 
 describe('harness capture', () => {
@@ -898,6 +910,57 @@ describe('HarnessManager launch dialog view', () => {
     manager.closeLaunchDialog();
     manager.openLaunchDialog();
     expect(manager.harnessLaunchView()!.roleEntries).toEqual(defaultEntries());
+  });
+
+  it('carries launchable role names in file order and stored spelling, keeping only single-token roles with an enabled entry', () => {
+    const catalog = {
+      claude: [{ id: 'enabled' }, { id: 'disabled', disabled: true }],
+      opencode: [{ id: 'glm' }],
+      codex: [{ id: 'gpt' }],
+    };
+    writeRolesFile(path.join(project, '.janissary', 'roles.json'), [
+      role('First Role', [
+        { harness: 'claude', model: 'disabled' },
+        { harness: 'claude', model: 'enabled' },
+      ]),
+      role('absent', [{ harness: 'claude', model: 'missing' }]),
+      role('empty', []),
+      role('second', [{ harness: 'codex', model: 'gpt' }]),
+    ]);
+    const { managers } = makeManagers(catalog, project);
+    const manager = new HarnessManager(managers);
+    manager.openLaunchDialog();
+
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['second']);
+  });
+
+  it('carries no launchable role names when no role qualifies', () => {
+    writeRolesFile(path.join(project, '.janissary', 'roles.json'), [
+      role('absent', [{ harness: 'claude', model: 'missing' }]),
+      role('empty', []),
+    ]);
+    const { managers } = makeManagers({ claude: [{ id: 'enabled' }] }, project);
+    const manager = new HarnessManager(managers);
+    manager.openLaunchDialog();
+
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual([]);
+  });
+
+  it('reads the launchable role names once per open, so a mid-dialog edit waits for the next open', () => {
+    const file = path.join(project, '.janissary', 'roles.json');
+    writeRolesFile(file, [role('only', [{ harness: 'claude', model: 'before' }])]);
+    const catalog = { claude: [{ id: 'before' }, { id: 'after' }] };
+    const { managers } = makeManagers(catalog, project);
+    const manager = new HarnessManager(managers);
+    manager.openLaunchDialog();
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['only']);
+
+    writeRolesFile(file, [role('renamed', [{ harness: 'claude', model: 'after' }])]);
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['only']);
+
+    manager.closeLaunchDialog();
+    manager.openLaunchDialog();
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['renamed']);
   });
 });
 
@@ -2124,5 +2187,419 @@ describe('HarnessManager launch-name clashes', () => {
 
     expect(tabs.at(-1)?.label).toBe('a/b');
     expect(notify).not.toHaveBeenCalledWith(managers, 'launch-refused', expect.anything(), expect.anything());
+  });
+});
+
+describe('HarnessManager interactive role walk', () => {
+  const ROLE_CLEAR = '\u{1B}[2J\u{1B}[H';
+  const ROLE_SIGN_IN = `${ROLE_CLEAR}Welcome to Codex\n> 1. Sign in with ChatGPT\nPress enter to continue`;
+  const ROLE_CODEX_LIMIT = `${ROLE_CLEAR}■ You’ve hit your usage limit. Upgrade to Pro, or try again at 1:20 PM.`;
+  const ROLE_OPENCODE_LIMIT = `${ROLE_CLEAR}Usage limit reached. It will reset in 1 hour.`;
+  const ROLE_CLAUDE_LIMIT = `${ROLE_CLEAR}Claude usage limit reached. Your limit will reset at 1:20 PM.`;
+  const ROLE_CATALOG: ModelCatalog = {
+    claude: [{ id: 'claude-model' }], codex: [{ id: 'codex-model' }], opencode: [{ id: 'opencode-model' }],
+  };
+
+  let root: string;
+  let home: string;
+  let project: string;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    recorderMock.instances.length = 0;
+    root = mkdtempSync(path.join(tmpdir(), 'harness-role-walk-'));
+    home = path.join(root, 'home');
+    project = path.join(root, 'project');
+    vi.stubEnv('HOME', home);
+    vi.mocked(readHostsFile).mockReturnValue({ hosts: [], path: '', usable: true, problems: [] });
+  });
+
+  afterEach(() => {
+    messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 0 });
+    vi.unstubAllEnvs();
+    rmSync(root, { recursive: true, force: true });
+    vi.useRealTimers();
+    vi.clearAllMocks();
+  });
+
+  function setup(roles: Role[]) {
+    const made = makeManagers(ROLE_CATALOG, project);
+    writeRolesFile(path.join(project, '.janissary', 'roles.json'), roles);
+    const manager = new HarnessManager(made.managers);
+    Object.assign(made.managers, { harness: manager });
+    return { ...made, manager, labels: () => made.tabs.map((tab) => tab.label) };
+  }
+
+  const planning = (entries: RoleEntry[]): Role[] =>
+    [{ name: 'planning', description: '', commands: [], entries }];
+
+  async function settleData(data: string, id = 'pty-1'): Promise<void> {
+    messageBus.emit('pty', { type: 'data', id, data });
+    // Past the reader's 1s capture delay and the driver tick that reads it.
+    await vi.advanceTimersByTimeAsync(1251);
+  }
+
+  function promptSchedules(scheduleSet: ReturnType<typeof vi.fn>): unknown[][] {
+    return vi.mocked(scheduleSet).mock.calls.filter((call) =>
+      (call[1] as { command: string }[]).some((entry) => entry.command === 'fix it'));
+  }
+
+  it('closes a sign-in attempt with no prompt ever scheduled to it, opens the next entry, and commits on busy after the prompt', async () => {
+    const { managers, manager, scheduleSet, appended, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'codex']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+
+    await settleData(ROLE_SIGN_IN);
+    expect(labels()).toEqual(['janus', 'claude']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+    expect(managers.pty.input).not.toHaveBeenCalledWith('pty-1', expect.stringContaining('fix it'));
+
+    await settleData('ready composer');
+    (managers.tab.deleteBusy as ReturnType<typeof vi.fn>)('claude');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(promptSchedules(scheduleSet)).toEqual([['claude', [
+      { id: 'run-1', command: 'fix it', spec: 'once', nextRun: expect.any(Number), recurring: false },
+    ]]]);
+
+    (managers.tab.addBusy as ReturnType<typeof vi.fn>)('claude');
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CLAUDE_LIMIT);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(labels()).toEqual(['janus', 'claude']);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
+  });
+
+  it('advances on a limit after prompt release but before busy, and re-carries the prompt afresh', async () => {
+    const { managers, manager, scheduleSet, scheduleCancel, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+
+    await settleData('ready composer');
+    (managers.tab.deleteBusy as ReturnType<typeof vi.fn>)('codex');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(promptSchedules(scheduleSet)).toHaveLength(1);
+
+    await settleData(ROLE_CODEX_LIMIT);
+    expect(labels()).toEqual(['janus', 'claude']);
+    expect(scheduleCancel).toHaveBeenCalledWith('codex', 'auto-resume');
+    expect(promptSchedules(scheduleSet)).toHaveLength(1);
+
+    await settleData('ready composer');
+    (managers.tab.deleteBusy as ReturnType<typeof vi.fn>)('claude');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(promptSchedules(scheduleSet)).toEqual([
+      ['codex', [expect.objectContaining({ command: 'fix it' })]],
+      ['claude', [expect.objectContaining({ command: 'fix it' })]],
+    ]);
+  });
+
+  it('commits on a pending question and on the first ready capture of a no-prompt launch', async () => {
+    const asked = setup(planning([{ harness: 'claude', model: 'claude-model' }]));
+    expect(asked.manager.run('harness --role planning with fix it')).toBeUndefined();
+    await settleData('ready composer');
+    (asked.managers.tab.deleteBusy as ReturnType<typeof vi.fn>)('claude');
+    await vi.advanceTimersByTimeAsync(250);
+    vi.mocked(asked.pendingQuestion).mockReturnValue({ id: 'question-1' } as never);
+    await vi.advanceTimersByTimeAsync(250);
+    vi.mocked(asked.pendingQuestion).mockReturnValue(undefined as never);
+    await settleData(ROLE_CLAUDE_LIMIT);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(asked.labels()).toEqual(['janus', 'claude']);
+    expect(asked.appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+
+    const silent = setup(planning([{ harness: 'claude', model: 'claude-model' }]));
+    expect(silent.manager.run('harness --role planning')).toBeUndefined();
+    await settleData('ready composer');
+    (silent.managers.tab.deleteBusy as ReturnType<typeof vi.fn>)('claude');
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CLAUDE_LIMIT);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(silent.labels()).toEqual(['janus', 'claude']);
+    expect(silent.appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(promptSchedules(silent.scheduleSet)).toEqual([]);
+  });
+
+  it('stops the walk when the person closes the attempt tab, opening and posting nothing', async () => {
+    const { managers, manager, scheduleSet, appended, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+    managers.tab.closeTab(managers.tab.findIndex('codex'));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(labels()).toEqual(['janus']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
+  });
+
+  it('stops the walk when the person closes a provisioning placeholder', async () => {
+    const { managers, manager, scheduleSet, appended, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    const { promise, resolve } = Promise.withResolvers<void>();
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({ dir: '/workspace/codex', ready: promise }));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'codex']);
+    expect(managers.tab.harnessTab('codex')?.harness.status).toBe('provisioning');
+
+    managers.tab.closeTab(managers.tab.findIndex('codex'));
+    resolve();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(labels()).toEqual(['janus']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+  });
+
+  it('ends silently on an unexplained exit before commit, opening and posting nothing', async () => {
+    const { managers, manager, scheduleSet, appended, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+    messageBus.emit('pty', { type: 'exit', id: 'pty-1', exitCode: 1 });
+    managers.tab.closeTab(managers.tab.findIndex('codex'));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(labels()).toEqual(['janus']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
+  });
+
+  it('reports a provisioning failure verbatim as a startup refusal and advances without waiting out the close delay', async () => {
+    const { managers, manager, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    const { promise, reject } = Promise.withResolvers<void>();
+    let creates = 0;
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => {
+      creates += 1;
+      return creates === 1 ? { dir: '/workspace/codex', ready: promise } : { dir: '/workspace/claude' };
+    });
+    expect(manager.run('harness --role planning')).toBeUndefined();
+    expect(managers.tab.harnessTab('codex')?.harness.status).toBe('provisioning');
+
+    reject(new Error('fixture provisioning message'));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(managers.tab.harnessTab('codex')?.harness.provisionError).toBe('fixture provisioning message');
+    await vi.advanceTimersByTimeAsync(250);
+    expect(labels()).toEqual(['janus', 'claude']);
+  });
+
+  it('leaves no walk tab open on exhaustion by mixed endings, posting the walker account to the creator transcript and notifications', async () => {
+    const { managers, manager, appended, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' },
+      { harness: 'opencode', model: 'opencode-model' },
+      { harness: 'claude', model: 'claude-model' },
+    ]));
+    let creates = 0;
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => {
+      creates += 1;
+      return creates === 3
+        ? { dir: '/workspace/claude', ready: Promise.reject(new Error('fixture provisioning message')) }
+        : { dir: '/workspace/x' };
+    });
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+
+    await settleData(ROLE_SIGN_IN);
+    expect(labels()).toEqual(['janus', 'opencode']);
+    await settleData(ROLE_OPENCODE_LIMIT);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const account = [
+      'every model in the planning role failed.',
+      '- codex codex-model: Codex requires sign-in on the host running this harness.',
+      '- opencode opencode-model: Usage limit reached.',
+      '- claude claude-model: fixture provisioning message',
+    ].join('\n');
+    expect(labels()).toEqual(['janus']);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([{ label: 'janus', entry: { input: '', output: account } }]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused'))
+      .toEqual([[managers, 'launch-refused', 'janus', account]]);
+  });
+
+  it('returns unknown and empty role reasons from run with no tab and no schedule entry', () => {
+    const { manager, scheduleSet, labels } = setup([
+      { name: 'planning', description: '', commands: [], entries: [{ harness: 'codex', model: 'codex-model' }] },
+      { name: 'empty', description: '', commands: [], entries: [{ harness: 'codex', model: 'not-in-catalog' }] },
+    ]);
+    expect(manager.run('harness --role missing')).toBe('Unknown role "missing".');
+    expect(manager.run('harness --role empty')).toBe('Role "empty" lists no models.');
+    expect(labels()).toEqual(['janus']);
+    expect(scheduleSet).not.toHaveBeenCalled();
+  });
+
+  it('returns the support error and opens no tab when an explicitly requested --auto-resume has no supporting entry', () => {
+    const { manager, scheduleSet, labels } = setup(planning([{ harness: 'claude', model: 'claude-model' }]));
+    expect(manager.run('harness --role planning --auto-resume'))
+      .toBe('--auto-resume is only supported for the opencode and codex harnesses.');
+    expect(labels()).toEqual(['janus']);
+    expect(scheduleSet).not.toHaveBeenCalled();
+  });
+
+  it('closes the attempt tab when spawning it throws, reports the refusal, and advances synchronously', () => {
+    const { managers, manager, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    vi.mocked(managers.pty.spawn).mockImplementationOnce(() => { throw new Error('spawn boom'); });
+    expect(manager.run('harness --role planning')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'claude']);
+    expect(managers.tab.harnessTab('claude')?.harness).toMatchObject({ ptyId: 'pty-1', status: 'running' });
+  });
+
+  it('settles silently when the attempt tab is left in exited status, watching it no further', async () => {
+    const { managers, manager, appended, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+    const tab = managers.tab.harnessTab('codex');
+    expect(tab).toBeDefined();
+    tab!.harness.status = 'exited';
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CODEX_LIMIT);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(labels()).toEqual(['janus', 'codex']);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+  });
+
+  it('walks remote attempts resolved locally, re-acquires after a name refusal, and advances once on a limit', async () => {
+    const { managers, manager, appended, labels } = setup(planning([
+      { harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' },
+    ]));
+    const channel = { ptyId: 'ssh-pty-1', attached: true, send: vi.fn() };
+    let handlers: RemoteHandlers | undefined;
+    const launched: string[] = [];
+    const createWorkspace = vi.fn(() => ({ dir: '/workspace/x' }));
+    (managers.workspace as unknown as { create: unknown }).create = createWorkspace;
+    (managers.pty as unknown as { registerRemotePty: unknown }).registerRemotePty = vi.fn(() => 'rpty1');
+    (managers as unknown as { remote: unknown }).remote = {
+      create: vi.fn((label: string, _address: unknown, _cwd: string, h: RemoteHandlers) => {
+        launched.push(label);
+        handlers = h;
+        return channel;
+      }),
+      get: vi.fn(() => channel),
+      transcriptSource: vi.fn(() => ({ poll: () => [], resolved: () => false })),
+    };
+
+    expect(manager.run('harness --role planning on devbox')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'claude']);
+    expect(vi.mocked((managers as unknown as { remote: { create: ReturnType<typeof vi.fn> } }).remote.create).mock.calls[0]?.[1])
+      .toMatchObject({ address: 'devbox', host: 'devbox' });
+    expect(createWorkspace).not.toHaveBeenCalled();
+
+    const attemptHandlers = handlers;
+    expect(manager.run('harness claude on devbox')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'claude', 'claude-2']);
+
+    attemptHandlers!.onNameRefused!({ type: 'name-in-use', label: 'claude' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(labels()).toEqual(['janus', 'claude-2', 'claude-3']);
+
+    handlers!.onReady('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    // One tick re-acquires the replacement tab, the next builds its remote reader.
+    await vi.advanceTimersByTimeAsync(500);
+    await settleData(ROLE_CLAUDE_LIMIT, 'rpty1');
+    expect(labels()).toEqual(['janus', 'claude-2', 'codex']);
+
+    handlers!.onReady('/srv/ws');
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CODEX_LIMIT, 'rpty1');
+    await vi.advanceTimersByTimeAsync(500);
+
+    const account = [
+      'every model in the planning role failed.',
+      '- claude claude-model: Usage limit reached.',
+      '- codex codex-model: Usage limit reached.',
+    ].join('\n');
+    expect(launched).toEqual(['claude', 'claude-2', 'claude-3', 'codex']);
+    expect(labels()).toEqual(['janus', 'claude-2']);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([{ label: 'janus', entry: { input: '', output: account } }]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused'))
+      .toEqual([[managers, 'launch-refused', 'janus', account]]);
+  });
+
+  it('adopts no manual same-harness tab when a remote attempt is closed by the person', async () => {
+    const { managers, manager, scheduleSet, appended, labels } = setup(planning([
+      { harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' },
+    ]));
+    const channel = { ptyId: 'ssh-pty-1', attached: true, send: vi.fn() };
+    let handlers: RemoteHandlers | undefined;
+    const launched: string[] = [];
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({ dir: '/workspace/x' }));
+    (managers.pty as unknown as { registerRemotePty: unknown }).registerRemotePty = vi.fn(() => 'rpty1');
+    (managers as unknown as { remote: unknown }).remote = {
+      create: vi.fn((label: string, _address: unknown, _cwd: string, h: RemoteHandlers) => {
+        launched.push(label);
+        handlers = h;
+        return channel;
+      }),
+      get: vi.fn(() => channel),
+      transcriptSource: vi.fn(() => ({ poll: () => [], resolved: () => false })),
+    };
+
+    expect(manager.run('harness --role planning on devbox')).toBeUndefined();
+    expect(manager.run('harness claude on devbox')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'claude', 'claude-2']);
+
+    managers.tab.closeTab(managers.tab.findIndex('claude'));
+    await vi.advanceTimersByTimeAsync(250);
+    handlers!.onReady('/srv/ws');
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CLAUDE_LIMIT, 'rpty1');
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(labels()).toEqual(['janus', 'claude-2']);
+    expect(launched).toEqual(['claude', 'claude-2']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
+  });
+
+  it('adopts neither candidate when a manual tab and the relaunch both match a remote attempt', async () => {
+    const { managers, manager, appended, labels } = setup(planning([
+      { harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' },
+    ]));
+    const channel = { ptyId: 'ssh-pty-1', attached: true, send: vi.fn() };
+    let handlers: RemoteHandlers | undefined;
+    const launched: string[] = [];
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({ dir: '/workspace/x' }));
+    (managers.pty as unknown as { registerRemotePty: unknown }).registerRemotePty = vi.fn(() => 'rpty1');
+    (managers as unknown as { remote: unknown }).remote = {
+      create: vi.fn((label: string, _address: unknown, _cwd: string, h: RemoteHandlers) => {
+        launched.push(label);
+        handlers = h;
+        return channel;
+      }),
+      get: vi.fn(() => channel),
+      transcriptSource: vi.fn(() => ({ poll: () => [], resolved: () => false })),
+    };
+
+    expect(manager.run('harness --role planning on devbox')).toBeUndefined();
+    const attemptHandlers = handlers;
+    expect(manager.run('harness claude on devbox --model claude-model')).toBeUndefined();
+    const manualHandlers = handlers;
+    expect(labels()).toEqual(['janus', 'claude', 'claude-2']);
+
+    attemptHandlers!.onNameRefused!({ type: 'name-in-use', label: 'claude' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(labels()).toEqual(['janus', 'claude-2', 'claude-3']);
+
+    await vi.advanceTimersByTimeAsync(500);
+    manualHandlers!.onReady('/srv/ws');
+    handlers!.onReady('/srv/ws');
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CLAUDE_LIMIT, 'rpty1');
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(labels()).toEqual(['janus', 'claude-2', 'claude-3']);
+    expect(launched).toEqual(['claude', 'claude-2', 'claude-3']);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
   });
 });

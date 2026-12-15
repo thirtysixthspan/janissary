@@ -11,11 +11,13 @@ row, and the one place its behavior differs (the connections panel is shown, not
 ```
 harness
 harness <claude|opencode|codex> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [--model <name>] [--effort <level>] [with <prompt>]
+harness --role <name> [as <label>] [on <address>] [in group <name|id>] [-w|--workspace|--no-workspace] [--offline] [-y|--yes] [--no-auto-approve] [-b|--browser|--no-browser] [--no-mcp] [--no-memory] [--auto-resume|--no-auto-resume] [with <prompt>]
 harness capture <name>
 harness transcript <name>
 ```
 
-The launch name is required. Launch clauses can appear in any order before the trailing
+A launch names a harness, or, in the role form, `harness --role <name>` in place of the harness
+name. Launch clauses can appear in any order before the trailing
 `with <prompt>` clause. Bare `harness` opens the New harness launch dialog from a tab with a command
 line. Valid names: `claude`, `opencode`, `codex`. The binary must be on `PATH`; if it is not found,
 the PTY exits immediately and the tab closes (see [Lifecycle](#lifecycle)). See
@@ -28,6 +30,44 @@ profile; other harness types are unchanged.
 
 - `harness` with no name — opens the **New harness** launch dialog (see [New harness launch dialog](#new-harness-launch-dialog) below), not an error.
 - `harness foo` — error: `Unknown harness "foo". Choose from: claude, opencode, codex.`
+- `harness --role` (no role name) — error: `Usage: harness --role <name> [options].`
+- a harness name beside `--role`, as in `harness claude --role <name>` — error: `Usage: harness --role <name> [options].`
+- `--model` or `--effort` beside `--role`, as in `harness --role <name> --model <model>` — error: `Usage: harness --role <name> [options].`
+
+### Launching by role
+
+`harness --role <name>` combines with the existing launch clauses — `as <label>`,
+`-w`/`--no-workspace`, `on <address>`, `-y`, `-b`, `--no-mcp`, `--no-memory`, `--auto-resume`,
+`in group`, and `with <prompt>` — in any order before `with`. The role's catalog-enabled entries
+are snapshotted in file order and tried in that order, each entry built as an ordinary launch for
+its harness with the clauses above and its harness, model, and effort taken from the entry. The
+name resolves against only the role names in the file in effect, matched trimmed and
+case-insensitively with the stored spelling reported (see [[roles]]). An unknown role or a role
+with no enabled entries opens no tab: the reason without the MCP prefix, `Unknown role "<name>".`
+with the trimmed supplied text or `Role "<name>" lists no models.` with the stored spelling, is
+shown in the creator tab's transcript. A requested `-y`/`--yes` or `--auto-resume` is a walk-wide
+preference: it applies to the entries whose harness supports it and is dropped for the others, and
+when no enabled entry supports an explicitly requested flag the existing support error is shown in
+the creator transcript and no tab opens; the opt-out forms never error that way.
+
+Only a recognised authentication failure, a recognised subscription/usage-limit notice, or a
+startup refusal before any prompt advances the walk to the next entry, and only before the attempt
+commits. Typing the task alone is not a commit, so a limit notice that appears after the task is
+typed but before any commit signal still advances, since it proves no work ran. Any other failure
+settles the run (delegated) or the walk (interactive) with no fallback. An attempt commits when it
+does real work, shown for a delegated child by a progress report, a pending caller clarification,
+or a working child after its first prompt, and for an interactive tab by working again after it is
+ready or by a pending question on the attempt tab. When an attempt advances, Janissary closes that
+attempt and opens or starts the next entry under the same launch. A pre-commit limit notice
+advances immediately and withdraws that attempt's usage-limit continuation instead of parking it
+as `waiting_for_usage_limit`; a post-commit limit notice does not advance and does not withdraw the
+continuation, and for an interactive launch the committed tab is left alone to its ordinary
+auto-resume or native handling. A person closing an interactive attempt's tab stops the walk with
+no next entry. Exhaustion occurs only on advance-eligible final endings, when every entry has
+ended advance-eligibly: the delegated run settles `failed`, and the interactive walk reports in the
+creator tab's transcript and in a notification, each with `every model in the <role> role failed.`
+followed by one `- <harness> <model>: <error>` line per attempt. An ending that does not advance
+settles or stops the walk there, with no next entry and no exhaustion account.
 
 ### Launch shell
 
@@ -62,10 +102,20 @@ Sandbox).
 Typing `harness` with no arguments — from a tab that has a command line — opens a modal **New harness**
 dialog over the command bar instead of returning a usage error. The dialog is a small form for
 choosing the harness and its launch flags with controls rather than typing the command by hand. It
-offers: a harness selector (claude, opencode, codex), a **Label** field (the `as <label>` name), a
+offers: a **Role** selector as its first row, a harness selector (claude, opencode, codex), a **Label** field (the `as <label>` name), a
 **Workspace** toggle (`-w`), an **Offline** toggle (`--offline`), an **E2E browser** toggle (`-b`),
 an **MCP server** toggle (`--no-mcp` to opt out), a **Memory** toggle (`--no-memory` to opt out), an **Auto-approve** toggle (`-y`), an **Auto-resume**
 toggle (`--auto-resume`), a **Model** search field, and an **Effort** dropdown.
+
+The **Role** row is the dialog's first row. It defaults to `(none)`, so the dialog as it exists
+today is unchanged, and it offers only roles with at least one catalog-enabled entry, in file
+order and stored spelling; when no role qualifies the control is disabled showing only `(none)`.
+Choosing a role disables Harness, Model, and Effort, clearing Model and Effort and leaving the
+harness out of the built command, while **Auto-approve** and **Auto-resume** stay enabled as
+walk-wide preferences and **Create** submits `harness --role <name>` with the remaining toggles.
+Choosing `(none)` re-enables Harness, Model, and Effort with the retained harness name and
+reapplies their per-harness rules. A role whose stored name contains whitespace is not offered,
+because the command the dialog builds carries the role name as one token after `--role`.
 
 The form enforces the flag constraints so it can only ever build a valid command: **Auto-approve** is
 enabled only for a harness that accepts `-y` — today claude, opencode, and codex all do, so switching
@@ -137,6 +187,7 @@ harness opencode as quality -w
 ```
 
 - `harness claude as` (no label after `as`) — error: `Usage: harness <claude|opencode|codex> as <label>.`
+- `harness --role <name> as` (no label after `as`) — error: `Usage: harness --role <name> [options].`, returned before the role is resolved or any entry is walked.
 
 Every `harness` usage error is shown wherever the reply is rendered — a shell tab's terminal, an agent
 tab's transcript — with its `<placeholder>` tokens intact, exactly as the line above is worded.
@@ -160,6 +211,12 @@ running, the placeholder closes at once, without showing an error. For an `as` l
 launch is repeated silently over a fresh ssh connection under the next free label (`claude-2`,
 `claude-3`, …), up to 5 attempts in all; after the fifth,
 `Cannot launch "claude": "claude" through "claude-5" are already running on <host>.` is posted.
+
+A remote role walk whose attempt tab vanishes before the walk has seen it ready re-acquires a
+replacement tab only when exactly one tab opened since the attempt opened uniquely matches that
+attempt's harness, model, and remote address. When no tab or more than one tab matches, the walk
+ends silently as it does for a vanished attempt with no replacement, and no other tab is watched,
+prompted, or closed for it.
 
 If the ssh connection ends before the host answers (unreachable host, failed auth, or any other
 reason), the placeholder shows the connection's error and closes shortly after as before, and
@@ -233,6 +290,14 @@ takes the terminal over and the tab behaves exactly like a local one, apart from
 left of its metadata row. A remote tab's clone lives on the remote and is removed there, and if the
 ssh session ends the tab closes. See [[remote-server]] for the address grammar, the bootstrap
 requirement, the failure set, and the connections rows.
+
+For a delegated role launch whose child runs on another host, only the role name crosses to the
+far host. The far host resolves and snapshots its entries at admission, before any record exists,
+through the roles relay from the local host's file in effect — never the far host's own
+`roles.json` — walks them on the host running the child, and admits each attempt against that
+host's model-catalog copy. A relay failure, including after its 60-second grace during a lost
+link, refuses the launch before any run exists as `invalid_state` carrying `Janissary is not
+connected.`, with no retry entry recorded, and the walk never resolves from a last-known listing.
 
 ### Auto-approve permissions (`-y` / `--yes`)
 
@@ -494,13 +559,13 @@ The `answer` action names the run, the pending question ID, and the answer. Only
 
 ### Delegated launch admission and retries
 
-A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace. It also records no retry entry, so a later launch under the same request ID is checked afresh and is never refused as a `request_conflict` against the refused one. A supplied `events` must be a boolean: a present `events` of any other type, such as `"false"`, `0`, or `null`, is refused with `invalid_request` and the text `Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.` before a run exists, with no retry entry recorded.
+A delegated launch is checked before any run exists. The harness must be one the application knows, the command must contain something other than whitespace, a supplied memory ID must be a lowercase UUID, and a supplied timeout must be a whole number of milliseconds from 0 to 24 hours. Context is optional and may be blank; when present it is kept exactly as given, including internal spacing and line breaks. An invalid launch is refused with `invalid_request`, and it creates no run, starts no child, and requests no workspace. It also records no retry entry, so a later launch under the same request ID is checked afresh and is never refused as a `request_conflict` against the refused one. A delegated role launch names the role in place of harness, model, and effort; admission resolves it against only the role names in the file in effect and snapshots the catalog-enabled entries in file order before any run exists, so an unknown role is likewise refused before any run exists, with no run, child, workspace request, or retry entry (the exact texts are in [[mcp-server]]). A role launch whose resolved snapshot has no entries is refused as `invalid_request` with the reason `Role "<name>" lists no models.`, using the snapshot's stored name, before any run exists, so it creates no run, starts no child, requests no workspace, and records no retry entry. A supplied `events` must be a boolean: a present `events` of any other type, such as `"false"`, `0`, or `null`, is refused with `invalid_request` and the text `Invalid harness request. launch requires a harness name, a nonblank command, and typed optional fields.` before a run exists, with no retry entry recorded.
 
 A launch without a request ID always starts a new run. When a request ID is supplied, the retry key is the caller's live session plus that ID. A retry with the same arguments returns the original receipt (the run ID and its initial status) and starts nothing new, while a retry with different arguments under the same key is refused with `request_conflict`. An omitted `events` and an explicit `events: true` count as the same argument, so a retry that switches between them returns the original receipt, while changing `events` between that default and `events: false` is a `request_conflict`. Each retry returns its own copy of the receipt, so changing a returned receipt never changes what a later retry returns. A tab that reuses a caller's label in a new session starts with no retry entries, and ending the caller session discards its runs and retry entries together.
 
 ### Delegated run refusals
 
-Every refusal from the `harness` tool carries one of four stable codes: `invalid_request`, `run_not_found`, `request_conflict`, or `invalid_state`. Each code has one fixed default message, in that order: `Invalid harness request.`, `Harness run not found.`, `Harness launch request conflicts with an earlier request.`, and `Harness action is unavailable in the current state.` A short single-line reason follows the message when it is safe to show: a reason containing a line break, a control character, or a Unicode line or paragraph separator is dropped, and a refusal never carries a path, a token, a label, or internal detail. A malformed call is an `invalid_request`, including an unknown action or a field of the wrong type, because the MCP layer passes every harness field to these checks whatever its type. The one exception is a call with no `action` at all, which the MCP layer refuses with its own input-validation error. An unknown run and a run the caller may not reach are both `run_not_found`, with no reason that would tell them apart. A retry whose arguments changed under the same request key is a `request_conflict`, and an action that cannot apply in the run's current state is an `invalid_state`. Repeated cancellation is not `invalid_state`: it returns the run's existing terminal status. The one documented exception is a launch refused because the remote caller is disconnected, which is an `invalid_state` carrying the reason `Remote caller is disconnected.` Every harness reply uses the same envelope whichever action produced it: a refusal carries the refusal text with the error flag and no structured content, and a successful reply carries its value as both the JSON text and the structured content.
+Every refusal from the `harness` tool carries one of four stable codes: `invalid_request`, `run_not_found`, `request_conflict`, or `invalid_state`. Each code has one fixed default message, in that order: `Invalid harness request.`, `Harness run not found.`, `Harness launch request conflicts with an earlier request.`, and `Harness action is unavailable in the current state.` A short single-line reason follows the message when it is safe to show: a reason containing a line break, a control character, or a Unicode line or paragraph separator is dropped, and a refusal never carries a path, a token, a label, or internal detail. A malformed call is an `invalid_request`, including an unknown action or a field of the wrong type, because the MCP layer passes every harness field to these checks whatever its type. The one exception is a call with no `action` at all, which the MCP layer refuses with its own input-validation error. An unknown run and a run the caller may not reach are both `run_not_found`, with no reason that would tell them apart. A retry whose arguments changed under the same request key is a `request_conflict`, and an action that cannot apply in the run's current state is an `invalid_state`. Repeated cancellation is not `invalid_state`: it returns the run's existing terminal status. One documented exception is a launch refused because the remote caller is disconnected, which is an `invalid_state` carrying the reason `Remote caller is disconnected.` A far-host role launch refused before admission because the roles relay fails is the other such exception: `invalid_state` carrying `Janissary is not connected.`, before any run exists and with no retry entry. Every harness reply uses the same envelope whichever action produced it: a refusal carries the refusal text with the error flag and no structured content, and a successful reply carries its value as both the JSON text and the structured content.
 
 ### Delegated run cancellation
 
@@ -518,7 +583,7 @@ A result call may wait briefly for the run to settle. The wait is optional, defa
 
 ### Delegated run resource
 
-A terminal result carries a `harness://runs/<runId>` MCP resource link. The resource address is that run link itself, so the link a result carries always names the run's resource and the two can never use different formats. The caller that owns the run can read that link and gets the same snapshot the `result` action returns, as JSON and with no wait: the run's status, reason, update time, optional resume time, latest progress, pending clarification ID and question, answer, and run link. The link stays readable for as long as the caller's session lives, including after the child tab has closed. Reading a link for an unknown run, a run owned by another session, or a run discarded with its ended session returns the same `run_not_found` refusal as the tool, with no detail that would tell them apart. A read with no resolved caller identity returns that same refusal, whether or not the run exists. The snapshot is served as JSON, and a refusal is served as plain text, because its text is the tool's plain-text refusal rather than a JSON document. The resource is read-only: it never provisions, waits for, resumes, sends to, or cancels a run. It is served by the same MCP endpoint and obeys the same bearer and origin rules as the tools, so a missing or invalid bearer is refused before the read.
+A terminal result carries a `harness://runs/<runId>` MCP resource link. The resource address is that run link itself, so the link a result carries always names the run's resource and the two can never use different formats. The caller that owns the run can read that link and gets the same snapshot the `result` action returns, as JSON and with no wait: the run's status, reason, update time, optional resume time, latest progress, pending clarification ID and question, answer, and run link; on a role run that snapshot also carries its `attempts` from the first attempt and, once an attempt commits, its `servedBy` serving entry, and neither field is present on a launch that named no role. The link stays readable for as long as the caller's session lives, including after the child tab has closed. Reading a link for an unknown run, a run owned by another session, or a run discarded with its ended session returns the same `run_not_found` refusal as the tool, with no detail that would tell them apart. A read with no resolved caller identity returns that same refusal, whether or not the run exists. The snapshot is served as JSON, and a refusal is served as plain text, because its text is the tool's plain-text refusal rather than a JSON document. The resource is read-only: it never provisions, waits for, resumes, sends to, or cancels a run. It is served by the same MCP endpoint and obeys the same bearer and origin rules as the tools, so a missing or invalid bearer is refused before the read.
 
 ### Delegated child launch
 
@@ -564,9 +629,19 @@ A delegated child whose run executes on a remote host is continued by that host,
 
 Settling the run withdraws any pending continuation: an entry Janissary scheduled is cancelled, the record's continuation state is cleared, and no resumed event is queued by the withdrawal, so no resume fires after the run is over.
 
+For a role launch, a usage-limit notice latched on an attempt before any commit does not by itself end the attempt. If a sign-in or startup-refusal signal then arrives for that attempt, the walk advances to the next entry and the advanced attempt records the later signal's error rather than the latched limit's error; on the last entry the same later signal exhausts the walk, with the attempt recorded failed with the later signal's error and no further entry. An exit or failure ending through the same latch instead records the latched limit's error on that attempt. A child reported busy after its first prompt was typed commits the attempt even when it has sent no progress report, so a usage limit first observed after that busy report parks the same child instead of advancing the walk. When an attempt advances, follow-ups sent while it was running stay queued behind a fresh first prompt on the next attempt: the next child receives that prompt exactly once ahead of those follow-ups, and the original prompt is not delivered a second time.
+
+In those terms, a pre-commit limit notice — one observed before the attempt commits — advances the
+walk immediately and withdraws that attempt's usage-limit continuation instead of parking the run
+as `waiting_for_usage_limit`. A post-commit limit notice — one first observed after the attempt
+commits — does not advance and does not withdraw the continuation: for a delegated launch the same
+child parks and resumes through today's continuation, locally and, for a far-host child, through
+the remote mirror on the host running it, and for an interactive launch the committed tab is left
+alone to its ordinary auto-resume or native handling.
+
 ### Delegated run events
 
-The original caller learns what its child is doing without polling. A run reports a started event when the child begins running, a blocked event when it starts waiting for a caller-routed answer or a usage-limit resume, a resumed event when it runs again, a progress event for each progress report, and one terminal event when it settles. Each event carries the run ID, the event kind, and the status snapshot taken when it happened, the same snapshot a `status` call returns, including the latest progress and any pending clarification's ID and question, and is written into the caller's own terminal as one structured prompt.
+The original caller learns what its child is doing without polling. A run reports a started event when the child begins running, a blocked event when it starts waiting for a caller-routed answer or a usage-limit resume, a resumed event when it runs again, a progress event for each progress report, and one terminal event when it settles. Each event carries the run ID, the event kind, and the status snapshot taken when it happened, the same snapshot a `status` call returns, including the latest progress and any pending clarification's ID and question, and is written into the caller's own terminal as one structured prompt. For a role run, the first progress report commits the running attempt, so the progress event that report queues already shows that attempt as served and names the serving entry.
 
 A launch may pass `events: false` to opt that run out: no started, blocked, resumed, progress, or terminal event is recorded for it, and none of those prompts is written into the caller's terminal. Omitting `events`, or passing `events: true`, keeps every event above, so the default is `true` and an existing caller sees the same stream; every other run of the same caller keeps its events. Caller-routed questions are unaffected and still write into the caller's terminal through the same queue. `status`, `list`, `result` — including its answer and run link — and the `harness://runs/<runId>` resource keep their shapes and content, and no snapshot exposes the setting. A nested launch reads only its own `events` field, defaulting to `true`, whatever its parent run chose.
 

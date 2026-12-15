@@ -11,6 +11,7 @@ const view: HarnessLaunchView = {
   autoApprove: ['claude', 'codex'],
   autoResume: ['opencode', 'codex'],
   roleEntries: [[{ harness: 'claude', model: 'sonnet' }]],
+  launchableRoleNames: ['planning', 'implementation'],
 };
 
 function makeClient() {
@@ -39,8 +40,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('renders a harness option per delivered name', () => {
-    const { container } = renderDialog();
-    const options = [...container.querySelectorAll('select')][0].querySelectorAll('option');
+    const { getByLabelText } = renderDialog();
+    const options = getByLabelText('Harness').querySelectorAll('option');
     expect([...options].map((o) => o.value)).toEqual(['claude', 'opencode', 'codex']);
   });
 
@@ -53,27 +54,27 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('enables Auto-approve for codex regardless of the Workspace toggle', () => {
-    const { getByLabelText, container } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    const { getByLabelText } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     expect((getByLabelText(/Auto-approve/) as HTMLInputElement).disabled).toBe(false);
     fireEvent.click(getByLabelText(/Workspace/));
     expect((getByLabelText(/Auto-approve/) as HTMLInputElement).disabled).toBe(false);
   });
 
   it('keeps Auto-approve checked when switching between claude and codex', () => {
-    const { getByLabelText, container } = renderDialog();
+    const { getByLabelText } = renderDialog();
     expect((getByLabelText(/Auto-approve/) as HTMLInputElement).checked).toBe(true);
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     expect((getByLabelText(/Auto-approve/) as HTMLInputElement).checked).toBe(true);
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'claude' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'claude' } });
     expect((getByLabelText(/Auto-approve/) as HTMLInputElement).checked).toBe(true);
   });
 
   it('clears and disables Auto-approve when switching to opencode', () => {
-    const { getByLabelText, container } = renderDialog();
+    const { getByLabelText } = renderDialog();
     fireEvent.click(getByLabelText(/Workspace/));
     fireEvent.click(getByLabelText(/Auto-approve/));
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'opencode' } });
     const auto = getByLabelText(/Auto-approve/) as HTMLInputElement;
     expect(auto.disabled).toBe(true);
     expect(auto.checked).toBe(false);
@@ -85,8 +86,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('offers Auto-approve for exactly the harnesses the delivered catalog lists', () => {
-    const { getByLabelText, getByText, container } = renderDialog({ ...view, autoApprove: ['claude', 'opencode', 'codex'] });
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    const { getByLabelText, getByText } = renderDialog({ ...view, autoApprove: ['claude', 'opencode', 'codex'] });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'opencode' } });
     const auto = getByLabelText(/Auto-approve/) as HTMLInputElement;
     expect(auto.disabled).toBe(false);
     expect(auto.checked).toBe(true);
@@ -101,8 +102,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('submits an explicit opt-out when codex auto-approve is unchecked', () => {
-    const { getByText, getByLabelText, container, send } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    const { getByText, getByLabelText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     fireEvent.click(getByLabelText(/Auto-approve/));
     fireEvent.click(getByText('Create'));
     expect(send).toHaveBeenNthCalledWith(1, {
@@ -111,8 +112,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('offers Auto-resume for exactly the harnesses the delivered catalog lists', () => {
-    const { getByLabelText, getByText, container } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    const { getByLabelText, getByText } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     const resume = getByLabelText(/Auto-resume/) as HTMLInputElement;
     expect(resume.disabled).toBe(false);
     expect(resume.checked).toBe(true);
@@ -120,8 +121,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('offers Auto-resume for each harness the catalog lists, not only the first', () => {
-    const { getByLabelText, container } = renderDialog();
-    const select = container.querySelector('select')!;
+    const { getByLabelText } = renderDialog();
+    const select = getByLabelText('Harness');
     for (const name of view.autoResume) {
       fireEvent.change(select, { target: { value: name } });
       const resume = getByLabelText(/Auto-resume/) as HTMLInputElement;
@@ -131,10 +132,10 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('disables and clears Auto-resume for a harness with no limit detector', () => {
-    const { getByLabelText, container } = renderDialog({ ...view, autoResume: ['opencode', 'codex'] });
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    const { getByLabelText } = renderDialog({ ...view, autoResume: ['opencode', 'codex'] });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     fireEvent.click(getByLabelText(/Auto-resume/));
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'claude' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'claude' } });
     const resume = getByLabelText(/Auto-resume/) as HTMLInputElement;
     expect(resume.disabled).toBe(true);
     expect(resume.checked).toBe(false);
@@ -148,8 +149,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('submits --no-auto-resume when a recognized harness has it unchecked', () => {
-    const { getByText, getByLabelText, container, send } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    const { getByText, getByLabelText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     fireEvent.click(getByLabelText(/Auto-resume/));
     fireEvent.click(getByText('Create'));
     expect(send).toHaveBeenNthCalledWith(1, {
@@ -158,17 +159,17 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('submits nothing extra for auto-resume while it is on, since that is the default', () => {
-    const { getByText, container, send } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    const { getByText, getByLabelText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     fireEvent.click(getByText('Create'));
     expect(send).toHaveBeenNthCalledWith(1, { method: 'command', params: { text: 'harness codex' } });
   });
 
   it('disables the Model input for a harness with an empty catalog (codex)', () => {
-    const { getByLabelText, container } = renderDialog();
+    const { getByLabelText } = renderDialog();
     const model = () => getByLabelText('Model') as HTMLInputElement;
     expect(model().disabled).toBe(false); // claude has models
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'codex' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'codex' } });
     expect(model().disabled).toBe(true);
   });
 
@@ -202,11 +203,11 @@ describe('HarnessLaunchDialog', () => {
   it('restores the previous selections when reopened within the run', () => {
     const first = renderDialog();
     fireEvent.click(first.getByLabelText(/Workspace/));
-    fireEvent.change(first.container.querySelector('select')!, { target: { value: 'opencode' } });
+    fireEvent.change(first.getByLabelText('Harness'), { target: { value: 'opencode' } });
     first.unmount();
 
     const second = renderDialog();
-    expect((second.container.querySelector('select') as HTMLSelectElement).value).toBe('opencode');
+    expect((second.getByLabelText('Harness') as HTMLSelectElement).value).toBe('opencode');
     expect((second.getByLabelText(/Workspace/) as HTMLInputElement).checked).toBe(false);
   });
 
@@ -238,16 +239,16 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('disables Effort for opencode until a model is chosen', () => {
-    const { getByLabelText, container } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    const { getByLabelText } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'opencode' } });
     expect((getByLabelText(/Effort/) as HTMLSelectElement).disabled).toBe(true);
     fireEvent.change(getByLabelText('Model'), { target: { value: 'opencode-go/glm-5.2' } });
     expect((getByLabelText(/Effort/) as HTMLSelectElement).disabled).toBe(false);
   });
 
   it('builds an opencode launch carrying both --model and --effort once a model is chosen', () => {
-    const { getByText, getByLabelText, container, send } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    const { getByText, getByLabelText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'opencode' } });
     fireEvent.change(getByLabelText('Model'), { target: { value: 'opencode-go/glm-5.2' } });
     fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
     fireEvent.click(getByText('Create'));
@@ -257,8 +258,8 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('clears an opencode effort when its model is cleared', () => {
-    const { getByLabelText, container } = renderDialog();
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    const { getByLabelText } = renderDialog();
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'opencode' } });
     fireEvent.change(getByLabelText('Model'), { target: { value: 'opencode-go/glm-5.2' } });
     fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
     fireEvent.change(getByLabelText('Model'), { target: { value: '' } });
@@ -268,11 +269,11 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('clears the effort when switching to opencode with no model, and re-enables it for claude', () => {
-    const { getByLabelText, container } = renderDialog();
+    const { getByLabelText } = renderDialog();
     fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'opencode' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'opencode' } });
     expect((getByLabelText(/Effort/) as HTMLSelectElement).value).toBe('');
-    fireEvent.change(container.querySelector('select')!, { target: { value: 'claude' } });
+    fireEvent.change(getByLabelText('Harness'), { target: { value: 'claude' } });
     expect((getByLabelText(/Effort/) as HTMLSelectElement).disabled).toBe(false);
   });
 
@@ -283,9 +284,9 @@ describe('HarnessLaunchDialog', () => {
 
   // Unlike auto-approve, every harness accepts the browser, so the control is never disabled.
   it('leaves the E2E browser checkbox enabled for every harness', () => {
-    const { getByLabelText, container } = renderDialog();
+    const { getByLabelText } = renderDialog();
     for (const name of ['claude', 'opencode', 'codex']) {
-      fireEvent.change(container.querySelector('select')!, { target: { value: name } });
+      fireEvent.change(getByLabelText('Harness'), { target: { value: name } });
       expect((getByLabelText(/E2E browser/) as HTMLInputElement).disabled).toBe(false);
     }
   });
@@ -516,9 +517,9 @@ describe('HarnessLaunchDialog', () => {
       ...view,
       models: { claude: ['opus', 'shared'], opencode: ['shared', 'glm'], codex: [] },
     };
-    const { container, getByLabelText } = renderDialog(shared);
+    const { getByLabelText } = renderDialog(shared);
     const model = getByLabelText('Model');
-    const harness = container.querySelector('select')!;
+    const harness = getByLabelText('Harness');
 
     fireEvent.change(model, { target: { value: 'shared' } });
     fireEvent.change(harness, { target: { value: 'opencode' } });
@@ -574,5 +575,135 @@ describe('HarnessLaunchDialog', () => {
     fireEvent.focus(getByLabelText('Model'));
     expect(modelList(container)).not.toBeNull();
     expect(getByLabelText('Model')).toBeInstanceOf(HTMLInputElement);
+  });
+
+  it('renders the Role select first, defaulting to (none) and listing the delivered names in order', () => {
+    const { container, getByLabelText } = renderDialog();
+    const role = getByLabelText('Role') as HTMLSelectElement;
+    expect(role.value).toBe('');
+    expect([...role.querySelectorAll('option')].map((o) => o.value)).toEqual(['', 'planning', 'implementation']);
+    expect([...role.querySelectorAll('option')].map((o) => o.textContent)).toEqual(['(none)', 'planning', 'implementation']);
+    const rows = container.querySelectorAll(':scope .harness-launch-form > label');
+    expect(rows[0].textContent).toContain('Role');
+  });
+
+  it('disables the Role select showing only (none) when no role is launchable, and Create still submits today\'s command', () => {
+    const { getByLabelText, getByText, send } = renderDialog({ ...view, launchableRoleNames: [] });
+    const role = getByLabelText('Role') as HTMLSelectElement;
+    expect(role.disabled).toBe(true);
+    expect([...role.querySelectorAll('option')].map((o) => o.value)).toEqual(['']);
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, { method: 'command', params: { text: 'harness claude --no-auto-resume' } });
+  });
+
+  it('choosing a role disables and clears Harness, Model, and Effort and submits the role command', () => {
+    const { getByLabelText, getByText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Model'), { target: { value: 'sonnet' } });
+    fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
+    fireEvent.click(getByLabelText(/Auto-approve/));
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
+
+    const harness = getByLabelText('Harness') as HTMLSelectElement;
+    expect(harness.disabled).toBe(true);
+    expect(harness.value).toBe('claude');
+    const model = getByLabelText('Model') as HTMLInputElement;
+    expect(model.disabled).toBe(true);
+    expect(model.value).toBe('');
+    const effort = getByLabelText(/Effort/) as HTMLSelectElement;
+    expect(effort.disabled).toBe(true);
+    expect(effort.value).toBe('');
+    expect((getByLabelText('Label') as HTMLInputElement).disabled).toBe(false);
+
+    const autoApprove = getByLabelText(/Auto-approve/) as HTMLInputElement;
+    expect(autoApprove.disabled).toBe(false);
+    expect(autoApprove.checked).toBe(true);
+    expect(autoApprove.closest('label')!.textContent).toContain('Auto-approve (-y)');
+    expect(autoApprove.closest('label')!.textContent).not.toContain('only');
+    const autoResume = getByLabelText(/Auto-resume/) as HTMLInputElement;
+    expect(autoResume.disabled).toBe(false);
+    expect(autoResume.checked).toBe(true);
+    expect(autoResume.closest('label')!.textContent).not.toContain('only');
+
+    fireEvent.change(getByLabelText('Label'), { target: { value: 'quality' } });
+    fireEvent.click(autoResume);
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, {
+      method: 'command', params: { text: 'harness --role planning as quality --no-auto-resume' },
+    });
+  });
+
+  it('choosing (none) again re-enables Harness, Model, and Effort with the retained name and reapplies the per-harness rules', () => {
+    const { getByLabelText } = renderDialog();
+    fireEvent.change(getByLabelText('Model'), { target: { value: 'sonnet' } });
+    fireEvent.change(getByLabelText(/Effort/), { target: { value: 'high' } });
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
+    fireEvent.change(getByLabelText('Role'), { target: { value: '' } });
+
+    const harness = getByLabelText('Harness') as HTMLSelectElement;
+    expect(harness.disabled).toBe(false);
+    expect(harness.value).toBe('claude');
+    const model = getByLabelText('Model') as HTMLInputElement;
+    expect(model.disabled).toBe(false);
+    expect(model.value).toBe('');
+    const effort = getByLabelText(/Effort/) as HTMLSelectElement;
+    expect(effort.disabled).toBe(false);
+    expect(effort.value).toBe('');
+
+    const autoApprove = getByLabelText(/Auto-approve/) as HTMLInputElement;
+    expect(autoApprove.disabled).toBe(false);
+    expect(autoApprove.checked).toBe(true);
+    expect(autoApprove.closest('label')!.textContent).toContain('— claude and codex only');
+    const autoResume = getByLabelText(/Auto-resume/) as HTMLInputElement;
+    expect(autoResume.disabled).toBe(true);
+    expect(autoResume.checked).toBe(false);
+    expect(autoResume.closest('label')!.textContent).toContain('— opencode and codex only');
+  });
+
+  it('keeps the walk-wide preferences as set when changing directly from one role to another', () => {
+    const { getByLabelText, getByText, send } = renderDialog();
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
+    fireEvent.click(getByLabelText(/Auto-approve/));
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'implementation' } });
+    expect((getByLabelText(/Auto-approve/) as HTMLInputElement).checked).toBe(false);
+    expect((getByLabelText(/Auto-resume/) as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(getByText('Create'));
+    expect(send).toHaveBeenNthCalledWith(1, {
+      method: 'command', params: { text: 'harness --role implementation --no-auto-approve' },
+    });
+  });
+
+  it('restores a remembered role on reopen with Create focused', () => {
+    const first = renderDialog();
+    fireEvent.change(first.getByLabelText('Role'), { target: { value: 'planning' } });
+    first.unmount();
+
+    const second = renderDialog();
+    expect((second.getByLabelText('Role') as HTMLSelectElement).value).toBe('planning');
+    expect((second.getByLabelText('Harness') as HTMLSelectElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(second.getByText('Create'));
+  });
+
+  it('resets a remembered role that is no longer delivered to (none) on reopen', () => {
+    const first = renderDialog();
+    fireEvent.change(first.getByLabelText('Role'), { target: { value: 'planning' } });
+    first.unmount();
+
+    const second = renderDialog({ ...view, launchableRoleNames: ['implementation'] });
+    expect((second.getByLabelText('Role') as HTMLSelectElement).value).toBe('');
+    expect((second.getByLabelText('Harness') as HTMLSelectElement).disabled).toBe(false);
+  });
+
+  it('disables Create when a new view drops the chosen role mid-dialog, until (none) is chosen', () => {
+    const { getByLabelText, getByText, rerender, client, send } = renderDialog();
+    fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
+    expect((getByText('Create') as HTMLButtonElement).disabled).toBe(false);
+
+    rerender(<HarnessLaunchDialog view={{ ...view, launchableRoleNames: ['implementation'] }} client={client} />);
+    expect((getByText('Create') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.keyDown(document, { key: 'Enter' });
+    expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'command' }));
+
+    fireEvent.change(getByLabelText('Role'), { target: { value: '' } });
+    expect((getByText('Create') as HTMLButtonElement).disabled).toBe(false);
   });
 });

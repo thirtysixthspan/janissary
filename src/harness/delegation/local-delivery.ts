@@ -2,8 +2,8 @@ import type { Managers } from '../../managers.js';
 import { tabIncarnation } from '../../tab/runtime.js';
 import { RESUME_ENTRY_ID, resumeEntry } from '../auto-resume.js';
 import type { CallerWrites } from './caller-writes.js';
-import { RunContinuation } from './continuation.js';
-import { Delivery, type DeliveryTerminal } from './delivery.js';
+import { RunContinuation, type ContinuationLimitReporter } from './continuation.js';
+import { Delivery, type DeliveryDeps, type DeliveryTerminal } from './delivery.js';
 import { EventDelivery } from './events.js';
 import type { RunCaller, RunRecord } from './run-record.js';
 
@@ -61,7 +61,10 @@ export function callerTerminalGone(caller: RunCaller, managers: Managers): boole
 // Start the child's drain once its terminal is running, and for OpenCode only after the session
 // selection applied the model and variant. A settled run starts nothing.
 export function startDelivery(
-  record: RunRecord, managers: Managers, failStartup: (reason: string) => void,
+  record: RunRecord,
+  managers: Managers,
+  failStartup: (reason: string) => void,
+  role?: Pick<DeliveryDeps, 'onFirstPromptShifted' | 'onWorking'>,
 ): Delivery | undefined {
   if (record.terminalStatus !== undefined) return undefined;
   const delivery = new Delivery(record, {
@@ -71,6 +74,8 @@ export function startDelivery(
       screen: (ptyId) => managers.terminalRuntime?.get(ptyId)?.reader?.latestCapture()?.text,
       fail: failStartup,
     },
+    ...(role?.onFirstPromptShifted !== undefined && { onFirstPromptShifted: role.onFirstPromptShifted }),
+    ...(role?.onWorking !== undefined && { onWorking: role.onWorking }),
   });
   delivery.start();
   return delivery;
@@ -94,7 +99,9 @@ export function startEventDelivery(record: RunRecord, managers: Managers, writes
 // capture stream the tab's observers do, mirrors the existing auto-resume entry for opencode and
 // codex, and schedules at most one fallback for a Claude stop. Returns the stop handle the launch
 // outcome calls on settlement; a child with no local reader (a remote one) gets none.
-export function startContinuation(record: RunRecord, managers: Managers): (() => void) | undefined {
+export function startContinuation(
+  record: RunRecord, managers: Managers, limit?: ContinuationLimitReporter,
+): (() => void) | undefined {
   const label = record.childLabel;
   const ptyId = record.childProcessId;
   if (label === undefined || ptyId === undefined) return undefined;
@@ -105,6 +112,7 @@ export function startContinuation(record: RunRecord, managers: Managers): (() =>
   const continuation = new RunContinuation({
     record,
     harnessName,
+    ...(limit !== undefined && { limit }),
     now: () => new Date(),
     parked: () => runtime.autoResumer?.isParked ?? false,
     pending: () => (managers.schedule.get(label) ?? []).find((entry) => entry.id === RESUME_ENTRY_ID),

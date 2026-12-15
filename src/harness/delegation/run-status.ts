@@ -1,4 +1,5 @@
 import { TERMINAL_RUN_STATUSES, type RunRecord, type RunStatus, type TerminalRunStatus } from './run-record.js';
+import type { RoleAttempt, RoleWalkEntry } from './role-walk.js';
 
 export type RunStatusView = Readonly<{
   runId: string;
@@ -7,6 +8,8 @@ export type RunStatusView = Readonly<{
   updatedAt: string;
   resumeAt?: string;
   progress?: string;
+  attempts?: RoleAttempt[];
+  servedBy?: RoleWalkEntry;
   questionId?: string;
   question?: string;
 }>;
@@ -38,6 +41,8 @@ export function projectRunStatus(record: RunRecord): RunStatusView {
     updatedAt: record.updatedAt,
     ...(record.resumeAt !== undefined && { resumeAt: record.resumeAt }),
     ...(record.progress !== undefined && { progress: record.progress }),
+    ...(record.attempts !== undefined && { attempts: record.attempts }),
+    ...(record.servedBy !== undefined && { servedBy: record.servedBy }),
     ...(pending !== undefined && { questionId: pending.questionId, question: pending.question }),
   };
 }

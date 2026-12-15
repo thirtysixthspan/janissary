@@ -10,6 +10,8 @@ import {
   type LaunchCapabilities,
   type LaunchRequest,
   type NormalizedLaunch,
+  type RoleResolution,
+  type RoleSnapshot,
 } from './admission.js';
 import { beginClarification, endClarification } from './caller-question.js';
 import { LocalLaunch } from './local-launch.js';
@@ -48,6 +50,9 @@ import {
 import { isTerminalRunStatus, projectRunList, projectRunResult, projectRunStatus } from './run-status.js';
 import { MAX_RESULT_WAIT_MS } from './run-wait.js';
 import { createHarnessExecutor } from './tool.js';
+import { DELIVERY_RETRY_MS, READINESS_PROBE } from './delivery.js';
+import { localLaunchOptionsFor } from './local-service.js';
+import { RESUME_ENTRY_ID } from '../auto-resume.js';
 
 const caller = { label: 'caller', incarnation: 'caller-one' };
 const child = { label: 'child', processId: 'pty-one' };
@@ -681,6 +686,67 @@ describe('launch admission', () => {
     }
   });
 
+  it('admits a role launch with its snapshot beside a verbatim supplied role and no harness', () => {
+    const snapshot: RoleSnapshot = {
+      name: 'planning',
+      entries: [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one', effort: 'high' },
+        { harness: 'codex', model: 'model-two', effort: 'low' },
+      ],
+    };
+    const resolveRole = vi.fn((): RoleResolution => snapshot);
+    const capabilities: LaunchCapabilities = { ...launchCapabilities(), resolveRole };
+    expect(admitLaunch({ role: '  Planning  ', command: 'go' }, capabilities)).toEqual({
+      launch: { role: '  Planning  ', command: 'go' },
+      snapshot,
+    });
+    expect(resolveRole).toHaveBeenCalledWith('  Planning  ');
+  });
+
+  it('refuses a blank or non-string role with its reason and a role conflict bare', () => {
+    const capabilities: LaunchCapabilities = {
+      ...launchCapabilities(),
+      resolveRole: () => ({ name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }] }),
+    };
+    for (const role of ['', '  \n\t ', 7 as unknown as string, null as unknown as string]) {
+      expect(admitLaunch({ role, command: 'go' }, capabilities)).toEqual({
+        refusal: {
+          error: 'invalid_request',
+          message: REFUSAL_MESSAGES.invalid_request,
+          reason: 'role must not be blank.',
+        },
+      });
+    }
+    const conflicts: LaunchRequest[] = [
+      { role: 'planning', harness: 'claude', command: 'go' },
+      { role: 'planning', harness: '', command: 'go' },
+      { role: 'planning', model: 'model-one', command: 'go' },
+      { role: 'planning', effort: 'high', command: 'go' },
+    ];
+    for (const request of conflicts) {
+      expect(admitLaunch(request, capabilities)).toEqual({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      });
+    }
+    expect(admitLaunch({ command: 'go' }, capabilities)).toMatchObject({
+      refusal: { error: 'invalid_request', reason: 'Unknown harness.' },
+    });
+  });
+
+  it('refuses a role launch when the capabilities carry no role resolver', () => {
+    for (const capabilities of [launchCapabilities(), undefined]) {
+      expect(admitLaunch({ role: 'planning', command: 'go' }, capabilities)).toEqual({
+        refusal: {
+          error: 'invalid_request',
+          message: REFUSAL_MESSAGES.invalid_request,
+          reason: 'Cannot validate the requested role without harness capabilities.',
+        },
+      });
+    }
+  });
+
   it('refuses a model when no capabilities are supplied instead of skipping the catalog check', () => {
     const refused = admitLaunch({ harness: 'claude', command: 'go', model: 'missing' });
     expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
@@ -834,6 +900,210 @@ describe('run service launch and retries', () => {
       .toHaveProperty('receipt');
     await Promise.resolve();
     expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
+  it('refuses an invalid role launch before a record, startRun, or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const capabilities: LaunchCapabilities = {
+      ...launchCapabilities(),
+      resolveRole: () => ({ name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }] }),
+    };
+    const { service, workspaceRequests } = launchService({ startRun, capabilities });
+    const refused: Array<{ request: LaunchRequest; refusal: Record<string, unknown> }> = [
+      {
+        request: { role: '  ', command: 'go', requestId: 'req-blank' },
+        refusal: { error: 'invalid_request', reason: 'role must not be blank.' },
+      },
+      {
+        request: { role: 'planning', harness: 'claude', command: 'go', requestId: 'req-conflict' },
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      },
+      {
+        request: { command: 'go', requestId: 'req-neither' },
+        refusal: { error: 'invalid_request', reason: 'Unknown harness.' },
+      },
+    ];
+    for (const { request, refusal: expected } of refused) {
+      expect(service.launch(caller, request)).toMatchObject({ refusal: expected });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    for (const { request } of refused) {
+      const valid = service.launch(caller, { harness: 'claude', command: 'go', requestId: request.requestId });
+      expect(valid).toHaveProperty('receipt');
+    }
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledTimes(3);
+    service.dispose();
+  });
+
+  it('refuses a role launch without a resolver before a record or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const { service, workspaceRequests } = launchService({ startRun, capabilities: launchCapabilities() });
+    expect(service.launch(caller, { role: 'planning', command: 'go', requestId: 'req-1' })).toEqual({
+      refusal: {
+        error: 'invalid_request',
+        message: REFUSAL_MESSAGES.invalid_request,
+        reason: 'Cannot validate the requested role without harness capabilities.',
+      },
+    });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
+  it('refuses a role launch whose snapshot has no entries before a record, startRun, or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const capabilities: LaunchCapabilities = {
+      ...launchCapabilities(),
+      resolveRole: () => ({ name: 'planning', entries: [] }),
+    };
+    const { service, workspaceRequests } = launchService({ startRun, capabilities });
+    expect(service.launch(caller, { role: 'planning', command: 'go', requestId: 'req-1' })).toEqual({
+      refusal: {
+        error: 'invalid_request',
+        message: REFUSAL_MESSAGES.invalid_request,
+        reason: 'Role "planning" lists no models.',
+      },
+    });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(service.get('run-1')).toBeUndefined();
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
+  it('hands the role snapshot to startRun only on the new-record path and never fingerprints it', async () => {
+    const firstSnapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one', effort: 'high' },
+      ],
+    };
+    let snapshot: RoleSnapshot = firstSnapshot;
+    const starts: Array<{ launch: NormalizedLaunch; snapshot: RoleSnapshot | undefined }> = [];
+    const service = new RunService({
+      newRunId: idSequence(),
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+      startRun: (_record, launch, _retireChild, startedSnapshot) => {
+        starts.push({ launch, snapshot: startedSnapshot });
+      },
+    });
+    const request: LaunchRequest = { role: 'planning', command: 'go', requestId: 'req-role' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    await Promise.resolve();
+    expect(starts).toEqual([
+      { launch: { role: 'planning', command: 'go', requestId: 'req-role' }, snapshot: firstSnapshot },
+    ]);
+    snapshot = { name: 'PLANNING', entries: [{ harness: 'codex', model: 'model-two' }] };
+    expect(service.launch(caller, { ...request })).toEqual(first);
+    const conflict = {
+      refusal: {
+        error: 'request_conflict',
+        message: REFUSAL_MESSAGES.request_conflict,
+        reason: 'The same requestId was used with different launch arguments.',
+      },
+    };
+    expect(service.launch(caller, { ...request, role: ' planning ' })).toEqual(conflict);
+    expect(service.launch(caller, { ...request, command: 'two' })).toEqual(conflict);
+    await Promise.resolve();
+    expect(starts).toHaveLength(1);
+    expect(service.list(caller).runs).toHaveLength(1);
+    service.dispose();
+  });
+
+  it('projects attempts from publication and servedBy after a walker commit only on role runs', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'codex', model: 'model-two', effort: 'low' },
+      ],
+    };
+    const { service } = launchService({
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+    });
+    const request: LaunchRequest = { role: ' planning ', command: 'go', requestId: 'req-role-projection' };
+    const roleOutcome = service.launch(caller, request);
+    if (!('receipt' in roleOutcome)) throw new Error('Expected a receipt.');
+    const record = service.get(roleOutcome.receipt.runId)!;
+    expect(record.roleWalk).toBeDefined();
+    expect(record.attempts).toBe(record.roleWalk!.attempts);
+    expect(record.roleWalk!.role).toBe('Planning');
+    expect(record).not.toHaveProperty('servedBy');
+
+    const runningAttempts = [{ harness: 'claude', model: 'model-one', outcome: 'running' }];
+    expect(record.attempts).toEqual(runningAttempts);
+    const statusBefore = projectRunStatus(record);
+    expect(statusBefore.attempts).toEqual(runningAttempts);
+    expect(statusBefore).not.toHaveProperty('servedBy');
+    expect(projectRunResult(record).attempts).toEqual(runningAttempts);
+    expect(projectRunResult(record)).not.toHaveProperty('servedBy');
+    expect(service.list(caller).runs).toHaveLength(1);
+    expect(service.list(caller).runs[0]?.attempts).toEqual(runningAttempts);
+    expect(service.list(caller).runs[0]).not.toHaveProperty('servedBy');
+    const resourceBefore = runResourceResult(service, caller, record.runId);
+    expect(resourceBefore.structuredContent).toMatchObject({ attempts: runningAttempts });
+    expect(resourceBefore.structuredContent).not.toHaveProperty('servedBy');
+    const resultBefore = await service.result(record.runId);
+    if (resultBefore === undefined || !('result' in resultBefore)) throw new Error('Expected a result.');
+    expect(resultBefore.result.attempts).toEqual(runningAttempts);
+    expect(resultBefore.result).not.toHaveProperty('servedBy');
+
+    const walkerBefore = record.roleWalk;
+    expect(service.launch(caller, { ...request })).toEqual(roleOutcome);
+    expect(record.roleWalk).toBe(walkerBefore);
+    expect(record.attempts).toHaveLength(1);
+
+    expect(record.roleWalk!.report({ kind: 'progress' })).toEqual({ outcome: 'commit' });
+    record.servedBy = record.roleWalk!.servedBy;
+    const servedAttempts = [{ harness: 'claude', model: 'model-one', outcome: 'served' }];
+    const servedBy = { harness: 'claude', model: 'model-one' };
+    expect(projectRunStatus(record)).toMatchObject({ attempts: servedAttempts, servedBy });
+    expect(projectRunResult(record)).toMatchObject({ attempts: servedAttempts, servedBy });
+    expect(service.list(caller).runs[0]).toMatchObject({ attempts: servedAttempts, servedBy });
+    expect(runResourceResult(service, caller, record.runId).structuredContent)
+      .toMatchObject({ attempts: servedAttempts, servedBy });
+    const resultAfter = await service.result(record.runId);
+    if (resultAfter === undefined || !('result' in resultAfter)) throw new Error('Expected a result.');
+    expect(resultAfter.result).toMatchObject({ attempts: servedAttempts, servedBy });
+
+    const explicitOutcome = service.launch(caller, { harness: 'claude', command: 'go' });
+    if (!('receipt' in explicitOutcome)) throw new Error('Expected a receipt.');
+    const explicit = service.get(explicitOutcome.receipt.runId)!;
+    expect(explicit.roleWalk).toBeUndefined();
+    expect(explicit).not.toHaveProperty('attempts');
+    expect(explicit).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(explicit)).not.toHaveProperty('attempts');
+    expect(projectRunStatus(explicit)).not.toHaveProperty('servedBy');
+    expect(projectRunResult(explicit)).not.toHaveProperty('attempts');
+    expect(projectRunResult(explicit)).not.toHaveProperty('servedBy');
+    const listedExplicit = service.list(caller).runs.find((run) => run.runId === explicit.runId);
+    expect(listedExplicit).not.toHaveProperty('attempts');
+    expect(listedExplicit).not.toHaveProperty('servedBy');
+    const explicitResource = runResourceResult(service, caller, explicit.runId);
+    expect(explicitResource.structuredContent).not.toHaveProperty('attempts');
+    expect(explicitResource.structuredContent).not.toHaveProperty('servedBy');
+    const explicitResult = await service.result(explicit.runId);
+    if (explicitResult === undefined || !('result' in explicitResult)) throw new Error('Expected a result.');
+    expect(explicitResult.result).not.toHaveProperty('attempts');
+    expect(explicitResult.result).not.toHaveProperty('servedBy');
     service.dispose();
   });
 
@@ -1867,7 +2137,14 @@ describe('OpenCode effort conversion', () => {
     const service = new RunService({
       newRunId: () => 'run-opencode-effort',
       capabilities: launchCapabilities(),
-      startRun: (record, launch, retireChild) => { new LocalLaunch(managers, retireChild).start(record, launch); },
+      startRun: (record, launch, retireChild) => {
+        new LocalLaunch(managers, retireChild).start(record, {
+          harness: launch.harness!,
+          ...(launch.model !== undefined && { model: launch.model }),
+          ...(launch.effort !== undefined && { effort: launch.effort }),
+          ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+        });
+      },
     });
     const model = 'opencode-go/deepseek-v4-pro';
     expect(service.launch(caller, { harness: 'opencode', command: 'go', model, effort: 'high' })).toHaveProperty('receipt');
@@ -2253,3 +2530,797 @@ function discoveryManagers(): OpenCodeSessionHost {
 function topLevelSession(id: string, created: number): Record<string, unknown> {
   return { id, location: { directory: '/workspace/opencode' }, time: { created } };
 }
+
+type RoleScript = {
+  open?: 'started' | 'refused' | 'provisioning-error' | 'throw';
+  message?: string;
+  screen?: string;
+  busy?: boolean;
+  session?: OpenCodeSession;
+  parked?: boolean;
+  parkedEntry?: number;
+};
+
+// A real RunService and LocalLaunch over fake managers, with one scripted outcome per attempt: the
+// child tabs and PTYs report synchronously, the close promise can be held open to expose the
+// release gap, and the continuation observer and schedule are captured per attempt.
+function roleWalkFixture(scripts: readonly RoleScript[], entries: RoleSnapshot['entries']) {
+  const launches: Array<{ name: string; model?: string; effort?: string; memoryId?: string }> = [];
+  const input = vi.fn();
+  const backgrounds: Array<{ report: (event: unknown) => void }> = [];
+  const observers: Array<{ ptyId: string; cb: (capture: { text: string; capturedAt: number }) => void }> = [];
+  const scheduleByLabel = new Map<string, Array<{ id: string; nextRun: number }>>();
+  const closeDeferreds: Array<{ resolve: () => void }> = [];
+  let attempt = 0;
+  let current: { label: string; ptyId: string; harnessName: string } | undefined;
+  let closed = false;
+  let busy = false;
+  let deferNextClose = false;
+  const closeTab = vi.fn((_index: number) => {
+    if (current !== undefined) scheduleByLabel.delete(current.label);
+    closed = true;
+    if (deferNextClose) {
+      deferNextClose = false;
+      const deferred = Promise.withResolvers<void>();
+      closeDeferreds.push(deferred);
+      return deferred.promise;
+    }
+    return Promise.resolve();
+  });
+  const runtimes = new Map<string, {
+    reader: {
+      latestCapture: () => { text: string; capturedAt: number };
+      observe: (cb: (capture: { text: string; capturedAt: number }) => void) => () => void;
+    };
+    autoResumer: { isParked: boolean };
+  }>();
+  function runtimeFor(ptyId: string) {
+    const existing = runtimes.get(ptyId);
+    if (existing !== undefined) return existing;
+    const script = scripts[Number(ptyId.split('-', 2)[1]) - 1] ?? {};
+    const runtime = {
+      reader: {
+        latestCapture: () => ({ text: script.screen ?? '', capturedAt: 1000 }),
+        observe: (cb: (capture: { text: string; capturedAt: number }) => void) => {
+          observers.push({ ptyId, cb });
+          return () => {
+            const index = observers.findIndex((o) => o.ptyId === ptyId && o.cb === cb);
+            if (index !== -1) observers.splice(index, 1);
+          };
+        },
+      },
+      autoResumer: { get isParked() { return script.parked ?? false; } },
+    };
+    runtimes.set(ptyId, runtime);
+    return runtime;
+  }
+  const managers = {
+    models: { isKnownModel: () => true },
+    pty: {
+      input,
+      isRunningFor: (ptyId: string) => current?.ptyId === ptyId && !closed,
+      terminalIdFor: (label: string) => (label === current?.label ? current.ptyId : undefined),
+    },
+    tab: {
+      cwdOf: () => '/workspace',
+      byLabel: (label: string) => (current !== undefined && !closed && current.label === label
+        ? { label, harness: { name: current.harnessName, status: 'running', ptyId: current.ptyId } }
+        : undefined),
+      isBusy: () => busy,
+      findIndex: (label: string) => (current !== undefined && !closed && current.label === label ? 0 : -1),
+      closeTab,
+    },
+    terminalRuntime: { get: (ptyId: string) => runtimeFor(ptyId) },
+    schedule: {
+      get: (label: string) => scheduleByLabel.get(label) ?? [],
+      add: (label: string, entry: { id: string; nextRun: number }) => {
+        scheduleByLabel.set(label, [...(scheduleByLabel.get(label) ?? []), entry]);
+      },
+      cancel: (label: string, id: string) => {
+        scheduleByLabel.set(label, (scheduleByLabel.get(label) ?? []).filter((e) => e.id !== id));
+      },
+    },
+    questions: { pendingFor: () => {} },
+    harness: {
+      latestScreenText: () => ({ text: READINESS_PROBE, capturedAt: 1000 }),
+      openDelegated: (
+        launch: { name: string; model?: string; effort?: string; memoryId?: string },
+        _invocation: unknown,
+        report: { report: (event: unknown) => void },
+      ) => {
+        launches.push({
+          name: launch.name,
+          ...(launch.model !== undefined && { model: launch.model }),
+          ...(launch.effort !== undefined && { effort: launch.effort }),
+          ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+        });
+        const index = attempt++;
+        const script = scripts[index] ?? {};
+        backgrounds[index] = report;
+        busy = script.busy ?? false;
+        const label = `child-${index + 1}`;
+        const ptyId = `pty-${index + 1}`;
+        if (script.parkedEntry !== undefined) {
+          scheduleByLabel.set(label, [{ id: RESUME_ENTRY_ID, nextRun: script.parkedEntry }]);
+        }
+        if (script.open === 'refused') {
+          report.report({ type: 'refused', message: script.message ?? 'refused to start' });
+          return;
+        }
+        current = { label, ptyId, harnessName: launch.name };
+        closed = false;
+        report.report({ type: 'tab', label });
+        if (script.open === 'throw') throw new Error(script.message ?? 'boom');
+        report.report({ type: 'started', label, ptyId });
+        if (script.open === 'provisioning-error') return script.message ?? 'clone failed';
+
+      },
+    },
+    workspace: { cancel: vi.fn() },
+  } as unknown as Managers;
+  const snapshot: RoleSnapshot = { name: 'Planning', entries };
+  const service = new RunService({
+    newRunId: () => 'run-role',
+    capabilities: { isKnownModel: () => true, resolveRole: () => snapshot },
+    startRun: (record, launch, retireChild, startedSnapshot, reporter, advance) => {
+      const script = scripts[attempt] ?? {};
+      const converted = localLaunchOptionsFor(launch, startedSnapshot);
+      new LocalLaunch(managers, retireChild, undefined, reporter, advance).start(record, {
+        ...converted,
+        ...(converted.harness === 'opencode' && {
+          openCodeSession: () => script.session ?? ({
+            apply: async () => true,
+            measured: async () => ({
+              model: converted.model!,
+              ...(converted.effort !== undefined && { variant: converted.effort }),
+            }),
+          }),
+        }),
+      });
+    },
+  });
+  return {
+    service,
+    launches,
+    input,
+    closeTab,
+    start: (overrides: Partial<LaunchRequest> = {}) => {
+      const outcome = service.launch(caller, { role: ' planning ', command: 'task', context: 'why', ...overrides });
+      if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+      return service.get(outcome.receipt.runId)!;
+    },
+    flush: async () => { await vi.advanceTimersByTimeAsync(0); },
+    tick: async (times = 1) => { await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS * times); },
+    fireLimit: (text: string) => {
+      const observer = observers.at(-1);
+      if (observer === undefined) throw new Error('No continuation observer registered.');
+      observer.cb({ text, capturedAt: 1000 });
+    },
+    reportBackground: (index: number, event: unknown) => { backgrounds[index]?.report(event); },
+    setBusy: (value: boolean) => { busy = value; },
+    deferNextClose: () => { deferNextClose = true; },
+    resolveNextClose: () => { closeDeferreds.shift()?.resolve(); },
+    writtenTo: (ptyId: string) => input.mock.calls.filter(([id]) => id === ptyId).map(([, data]) => data as string),
+    scheduleFor: (label: string) => [...(scheduleByLabel.get(label) ?? [])],
+  };
+}
+
+describe('local role walk', () => {
+  const SIGN_IN = 'Welcome to Codex\n> 1. Sign in with ChatGPT\nPress enter to continue';
+  const CLAUDE_STOP = 'Claude usage limit reached. Your limit will reset at 1:20 PM.\n❯ ';
+  const CLAUDE_NATIVE = 'Claude usage limit reached. Your limit will reset at 1:20 PM.\nWaiting for the limit to reset…';
+  const SIGN_IN_ERROR = 'Codex requires sign-in on the host running this harness.';
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('advances past a sign-in menu without typing into it and carries context and memory to the next entry', async () => {
+    const memoryId = '0b9d3f5e-6a1c-4c2e-8f7a-5d2e9b1c3a47';
+    const fx = roleWalkFixture(
+      [{ screen: SIGN_IN }, {}],
+      [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    );
+    const record = fx.start({ memoryId });
+    await fx.flush();
+    await fx.tick(3);
+
+    expect(fx.launches).toEqual([
+      { name: 'codex', model: 'codex-model', memoryId },
+      { name: 'claude', model: 'claude-model', memoryId },
+    ]);
+    expect(record.attempts).toEqual([
+      { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: SIGN_IN_ERROR },
+      { harness: 'claude', model: 'claude-model', outcome: 'running' },
+    ]);
+    expect(record.status).toBe('running');
+    expect(record).not.toHaveProperty('servedBy');
+    expect(fx.writtenTo('pty-1')).toEqual([]);
+    expect(fx.writtenTo('pty-2').filter((d) => d.includes('task\n\nwhy\n\nJanissary delegated run ID: run-role.'))).toHaveLength(1);
+    expect(fx.closeTab).toHaveBeenCalledTimes(1);
+    fx.service.dispose();
+  });
+
+  it('advances on a refused startup before any prompt', async () => {
+    const fx = roleWalkFixture(
+      [{ open: 'refused', message: 'Harness refused.' }, {}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+
+    expect(fx.launches.map((l) => l.name)).toEqual(['claude', 'codex']);
+    expect(record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Harness refused.' },
+      { harness: 'codex', model: 'codex-model', outcome: 'running' },
+    ]);
+    expect(record.status).toBe('running');
+    fx.service.dispose();
+  });
+
+  it('advances on a provisioning failure before any prompt', async () => {
+    const fx = roleWalkFixture(
+      [{ open: 'provisioning-error', message: 'Clone failed.' }, {}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+
+    expect(fx.launches.map((l) => l.name)).toEqual(['claude', 'codex']);
+    expect(record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Clone failed.' },
+      { harness: 'codex', model: 'codex-model', outcome: 'running' },
+    ]);
+    expect(fx.closeTab).toHaveBeenCalledTimes(1);
+    fx.service.dispose();
+  });
+
+  it('advances when the launch throws after its tab appeared', async () => {
+    const fx = roleWalkFixture(
+      [{ open: 'throw', message: 'spawn exploded' }, {}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+
+    expect(fx.launches.map((l) => l.name)).toEqual(['claude', 'codex']);
+    expect(record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'spawn exploded' },
+      { harness: 'codex', model: 'codex-model', outcome: 'running' },
+    ]);
+    expect(fx.closeTab).toHaveBeenCalledTimes(1);
+    fx.service.dispose();
+  });
+
+  it('advances on an OpenCode session-selection refusal before any prompt', async () => {
+    const fx = roleWalkFixture(
+      [{
+        session: {
+          apply: async () => false,
+          measured: async () => ({ model: 'opencode-go/deepseek-v4-pro' }),
+        },
+      }, {}],
+      [
+        { harness: 'opencode', model: 'opencode-go/deepseek-v4-pro', effort: 'high' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+    await fx.flush();
+
+    expect(fx.launches.map((l) => l.name)).toEqual(['opencode', 'claude']);
+    expect(record.attempts).toEqual([
+      {
+        harness: 'opencode', model: 'opencode-go/deepseek-v4-pro', effort: 'high',
+        outcome: 'advanced', error: 'OpenCode refused model "opencode-go/deepseek-v4-pro" with effort "high".',
+      },
+      { harness: 'claude', model: 'claude-model', outcome: 'running' },
+    ]);
+    expect(fx.writtenTo('pty-1')).toEqual([]);
+    fx.service.dispose();
+  });
+
+  it('settles with no fallback on an unexplained exit with no eligible signal', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    fx.reportBackground(0, { type: 'exited', label: 'child-1' });
+    await fx.flush();
+
+    expect(record).toMatchObject({ status: 'failed', reason: 'Child harness exited.' });
+    expect(record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'failed', error: 'Child harness exited.' },
+    ]);
+    expect(record).not.toHaveProperty('servedBy');
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('settles with no fallback on a failure after a progress report, keeping servedBy', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    const identity = { label: record.childLabel!, incarnation: record.childIncarnation! };
+    expect(fx.service.progress(record.runId, identity, 'working on it')).toHaveProperty('record');
+    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
+
+    fx.reportBackground(0, { type: 'exited', label: 'child-1' });
+    await fx.flush();
+
+    expect(record).toMatchObject({ status: 'failed', reason: 'Child harness exited.' });
+    expect(record.attempts).toEqual([
+      { harness: 'claude', model: 'claude-model', outcome: 'failed', error: 'Child harness exited.' },
+    ]);
+    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('shows the serving entry in the progress event queued by the first progress report on a role run', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    };
+    const { service } = launchService({
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+    });
+    const outcome = service.launch(caller, { role: ' planning ', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    attachRunChild(record, { ...child, incarnation: 'child-incarnation' }, '2026-01-01T00:00:01.000Z');
+    transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });
+    const identity = { label: child.label, incarnation: 'child-incarnation' };
+
+    expect(service.progress(record.runId, identity, 'working on it')).toHaveProperty('record');
+
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    const prompt = progress[0]!.prompt;
+    const view = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1)) as Record<string, unknown>;
+    expect(view).toMatchObject({
+      event: 'progress',
+      progress: 'working on it',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    service.dispose();
+  });
+
+  it('commits nothing and queues no progress event when a settled role run reports progress', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    };
+    const { service } = launchService({
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+    });
+    const outcome = service.launch(caller, { role: ' planning ', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    attachRunChild(record, { ...child, incarnation: 'child-incarnation' }, '2026-01-01T00:00:01.000Z');
+    transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });
+    expect(settleRun(record, { status: 'cancelled', now: '2026-01-01T00:00:03.000Z' })).toBe(true);
+    const identity = { label: child.label, incarnation: 'child-incarnation' };
+
+    expect(service.progress(record.runId, identity, 'working on it'))
+      .toEqual({ refusal: refusal('invalid_state') });
+    expect(record).not.toHaveProperty('progress');
+    expect(record).not.toHaveProperty('servedBy');
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'running' }]);
+    expect(record.events.entries.filter((entry) => entry.event === 'progress')).toHaveLength(0);
+    service.dispose();
+  });
+
+  it('parks the same child on a limit first observed after a progress report, with no fallback', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    const identity = { label: record.childLabel!, incarnation: record.childIncarnation! };
+    expect(fx.service.progress(record.runId, identity, 'working on it')).toHaveProperty('record');
+
+    fx.fireLimit(CLAUDE_STOP);
+    await fx.flush();
+
+    expect(record.status).toBe('waiting_for_usage_limit');
+    expect(record.continuation?.kind).toBe('scheduled');
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
+    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(fx.launches).toHaveLength(1);
+    expect(fx.closeTab).not.toHaveBeenCalled();
+    expect(fx.scheduleFor('child-1')).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('commits on a busy terminal after the first prompt and then parks a later native limit', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+    expect(fx.writtenTo('pty-1').filter((d) => d.includes('task\n\nwhy'))).toHaveLength(1);
+    expect(record).not.toHaveProperty('servedBy');
+
+    expect(fx.service.send(record.runId, caller, 'follow-up')).toHaveProperty('record');
+    fx.setBusy(true);
+    await fx.tick(1);
+    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
+
+    fx.fireLimit(CLAUDE_NATIVE);
+    await fx.flush();
+    expect(record.status).toBe('waiting_for_usage_limit');
+    expect(record.continuation?.kind).toBe('native');
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
+    expect(fx.launches).toHaveLength(1);
+    expect(fx.closeTab).not.toHaveBeenCalled();
+    fx.service.dispose();
+  });
+
+  it('commits on a held clarification and then parks a later limit for the same child', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    const questionId = await beginClarification(
+      record,
+      { tab: 'child-1', kind: 'ask', question: 'Which port?' },
+      () => {},
+      new AbortController().signal,
+    );
+    expect(questionId).toBeDefined();
+    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
+
+    fx.fireLimit(CLAUDE_STOP);
+    await fx.flush();
+    expect(record.status).toBe('waiting_for_usage_limit');
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('tries an exact repeat and an effort-only difference again after limit endings', async () => {
+    const fx = roleWalkFixture(
+      [{}, {}, {}],
+      [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one', effort: 'high' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+    expect(fx.writtenTo('pty-1').filter((d) => d.includes('task\n\nwhy'))).toHaveLength(1);
+    expect(record).not.toHaveProperty('servedBy');
+    fx.fireLimit(CLAUDE_STOP);
+    await fx.flush();
+    fx.fireLimit(CLAUDE_STOP);
+    await fx.flush();
+    await fx.tick(2);
+
+    expect(fx.launches).toEqual([
+      { name: 'claude', model: 'model-one' },
+      { name: 'claude', model: 'model-one' },
+      { name: 'claude', model: 'model-one', effort: 'high' },
+    ]);
+    expect(record.attempts).toEqual([
+      { harness: 'claude', model: 'model-one', outcome: 'advanced', error: 'Usage limit reached.' },
+      { harness: 'claude', model: 'model-one', outcome: 'advanced', error: 'Usage limit reached.' },
+      { harness: 'claude', model: 'model-one', effort: 'high', outcome: 'running' },
+    ]);
+    expect(fx.writtenTo('pty-3').filter((d) => d.includes('task\n\nwhy'))).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('delivers follow-ups sent during an attempt and during the release gap once, behind the fresh first prompt', async () => {
+    const fx = roleWalkFixture(
+      [{ screen: SIGN_IN }, {}],
+      [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    );
+    fx.deferNextClose();
+    const record = fx.start();
+    await fx.flush();
+    expect(fx.service.send(record.runId, caller, 'followup-one')).toHaveProperty('record');
+    await fx.tick(1);
+    expect(fx.launches.map((l) => l.name)).toEqual(['codex']);
+    const eventLoop = record.eventLoop;
+    expect(eventLoop).toBeDefined();
+    expect(fx.service.send(record.runId, caller, 'followup-two')).toHaveProperty('record');
+
+    fx.resolveNextClose();
+    await fx.flush();
+    expect(fx.launches.map((l) => l.name)).toEqual(['codex', 'claude']);
+    expect(record.eventLoop).toBe(eventLoop);
+    await fx.tick(6);
+
+    const writes = fx.writtenTo('pty-2');
+    const taskAt = writes.findIndex((d) => d.includes('task\n\nwhy'));
+    const oneAt = writes.indexOf('followup-one');
+    const twoAt = writes.indexOf('followup-two');
+    expect(taskAt).toBeGreaterThanOrEqual(0);
+    expect(oneAt).toBeGreaterThan(taskAt);
+    expect(twoAt).toBeGreaterThan(oneAt);
+    expect(writes.filter((d) => d === 'followup-one')).toHaveLength(1);
+    expect(writes.filter((d) => d === 'followup-two')).toHaveLength(1);
+    expect(fx.writtenTo('pty-1')).toEqual([]);
+    fx.service.dispose();
+  });
+
+  it('starts no next entry when cancelled during an attempt', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    expect(fx.service.cancel(record.runId)).toBe('cancelled');
+    await fx.tick(2);
+
+    expect(record).toMatchObject({ status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'running' }]);
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('starts no next entry when cancelled during the release gap', async () => {
+    const fx = roleWalkFixture(
+      [{ screen: SIGN_IN }, {}],
+      [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    );
+    fx.deferNextClose();
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+    expect(fx.launches).toHaveLength(1);
+
+    expect(fx.service.cancel(record.runId)).toBe('cancelled');
+    fx.resolveNextClose();
+    await fx.flush();
+    await fx.tick(2);
+
+    expect(record.status).toBe('cancelled');
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('settles cancelled with no next entry when a person closes the child tab during an attempt', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    fx.reportBackground(0, { type: 'closed', label: 'child-1' });
+    await fx.flush();
+
+    expect(record).toMatchObject({ status: 'cancelled', reason: 'Child tab closed.' });
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'running' }]);
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('does not read its own advance close, reported during the gap, as a person closing the tab', async () => {
+    const fx = roleWalkFixture(
+      [{ screen: SIGN_IN }, {}],
+      [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    );
+    fx.deferNextClose();
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+    fx.reportBackground(0, { type: 'closed', label: 'child-1' });
+    expect(record.terminalStatus).toBeUndefined();
+
+    fx.resolveNextClose();
+    await fx.flush();
+
+    expect(record.status).toBe('running');
+    expect(fx.launches.map((l) => l.name)).toEqual(['codex', 'claude']);
+    fx.service.dispose();
+  });
+
+  it('settles timed_out at the receipt deadline during an attempt and records no ending for it', async () => {
+    const fx = roleWalkFixture(
+      [{}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start({ timeoutMs: 1000 });
+    await fx.flush();
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(record).toMatchObject({ status: 'timed_out', reason: 'Deadline reached.' });
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'running' }]);
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('starts no next entry when the deadline expires during the release gap', async () => {
+    const fx = roleWalkFixture(
+      [{ screen: SIGN_IN }, {}],
+      [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    );
+    fx.deferNextClose();
+    const record = fx.start({ timeoutMs: 5000 });
+    await fx.flush();
+    await fx.tick(1);
+    expect(fx.launches).toHaveLength(1);
+
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(record).toMatchObject({ status: 'timed_out', reason: 'Deadline reached.' });
+
+    fx.resolveNextClose();
+    await fx.flush();
+    expect(fx.launches).toHaveLength(1);
+    fx.service.dispose();
+  });
+
+  it('returns the original receipt for a same-arguments retry mid-walk and conflicts on changed arguments', async () => {
+    const fx = roleWalkFixture(
+      [{}, {}],
+      [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    );
+    const record = fx.start({ requestId: 'req-role-walk' });
+    await fx.flush();
+
+    const retry = fx.service.launch(caller, {
+      role: ' planning ', command: 'task', context: 'why', requestId: 'req-role-walk',
+    });
+    expect(retry).toEqual({ receipt: { runId: 'run-role', status: 'provisioning' } });
+    await fx.flush();
+    expect(fx.launches).toHaveLength(1);
+
+    fx.fireLimit(CLAUDE_STOP);
+    await fx.flush();
+    expect(fx.launches.map((l) => l.name)).toEqual(['claude', 'codex']);
+
+    const again = fx.service.launch(caller, {
+      role: ' planning ', command: 'task', context: 'why', requestId: 'req-role-walk',
+    });
+    expect(again).toEqual({ receipt: { runId: 'run-role', status: 'provisioning' } });
+    expect(fx.service.launch(caller, {
+      role: ' planning ', command: 'changed', context: 'why', requestId: 'req-role-walk',
+    })).toEqual({
+      refusal: {
+        error: 'request_conflict',
+        message: REFUSAL_MESSAGES.request_conflict,
+        reason: 'The same requestId was used with different launch arguments.',
+      },
+    });
+    await fx.flush();
+    expect(record.runId).toBe('run-role');
+    expect(fx.launches).toHaveLength(2);
+    fx.service.dispose();
+  });
+
+  it('settles exhausted with the exact multi-line reason after mixed eligible endings', async () => {
+    const fx = roleWalkFixture(
+      [
+        { screen: SIGN_IN },
+        {},
+        {
+          session: {
+            apply: async () => false,
+            measured: async () => ({ model: 'opencode-model' }),
+          },
+        },
+      ],
+      [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'opencode', model: 'opencode-model', effort: 'high' },
+      ],
+    );
+    const record = fx.start();
+    await fx.flush();
+    await fx.tick(1);
+    expect(fx.launches.map((l) => l.name)).toEqual(['codex', 'claude']);
+
+    fx.fireLimit(CLAUDE_STOP);
+    await fx.flush();
+    await fx.tick(1);
+    await fx.flush();
+
+    expect(fx.launches.map((l) => l.name)).toEqual(['codex', 'claude', 'opencode']);
+    expect(record).toMatchObject({
+      status: 'failed',
+      reason: [
+        'every model in the Planning role failed.',
+        `- codex codex-model: ${SIGN_IN_ERROR}`,
+        '- claude claude-model: Usage limit reached.',
+        '- opencode opencode-model: OpenCode refused model "opencode-model" with effort "high".',
+      ].join('\n'),
+    });
+    expect(record.attempts).toEqual([
+      { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: SIGN_IN_ERROR },
+      { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Usage limit reached.' },
+      {
+        harness: 'opencode', model: 'opencode-model', effort: 'high',
+        outcome: 'failed', error: 'OpenCode refused model "opencode-model" with effort "high".',
+      },
+    ]);
+    expect(record).not.toHaveProperty('servedBy');
+    expect(fx.closeTab).toHaveBeenCalledTimes(3);
+    fx.service.dispose();
+  });
+});

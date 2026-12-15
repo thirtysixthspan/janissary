@@ -80,6 +80,7 @@ export const questionInputSchema = z.object({
 export const harnessInputSchema = z.object({
   action: lenient(z.enum(HARNESS_ACTIONS)).describe(`Required. One of ${HARNESS_ACTIONS.join(', ')}.`),
   harness: lenient(z.string()).optional().describe('For launch, the child harness: claude, opencode, or codex.'),
+  role: lenient(z.string()).optional().describe('For launch, the role to launch by instead of harness, model, and effort.'),
   context: lenient(z.string()).optional().describe('For launch, optional context submitted with the task.'),
   command: lenient(z.string()).optional().describe('For launch, the task for the child. Required and nonblank.'),
   model: lenient(z.string()).optional().describe('For launch, the child model.'),

@@ -3,7 +3,7 @@ import { buildHarnessLaunchCommand, type HarnessLaunchFields } from './harness-l
 
 function fields(overrides: Partial<HarnessLaunchFields> = {}): HarnessLaunchFields {
   return {
-    name: 'claude', label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
+    name: 'claude', role: '', label: '', workspace: true, offline: false, browser: true, mcp: true, memory: true,
     autoApprove: true, autoResume: true, model: '', effort: '', ...overrides,
   };
 }
@@ -93,5 +93,29 @@ describe('buildHarnessLaunchCommand', () => {
     expect(buildHarnessLaunchCommand(fields({
       workspace: false, browser: false, autoApprove: false, autoResume: false,
     }))).toBe('harness claude --no-workspace --no-browser --no-auto-approve --no-auto-resume');
+  });
+
+  it('builds a bare `harness --role <name>` for a chosen role', () => {
+    expect(buildHarnessLaunchCommand(fields({ role: 'planning' }))).toBe('harness --role planning');
+  });
+
+  it('builds a role command with its label clause and opt-out toggles in the fixed order', () => {
+    expect(buildHarnessLaunchCommand(fields({
+      role: 'planning', label: 'quality', workspace: false, browser: false,
+      autoApprove: false, autoResume: false,
+    }))).toBe('harness --role planning as quality --no-workspace --no-browser --no-auto-approve --no-auto-resume');
+  });
+
+  it('omits the harness name, --model, and --effort for a role even when those fields are set', () => {
+    expect(buildHarnessLaunchCommand(fields({
+      role: 'planning', name: 'opencode', model: 'opencode-go/glm-5.2', effort: 'high',
+    }))).toBe('harness --role planning');
+  });
+
+  it('emits no positive auto-approve or auto-resume flag for a role while both are checked', () => {
+    expect(buildHarnessLaunchCommand(fields({ role: 'planning', autoApprove: true, autoResume: true })))
+      .toBe('harness --role planning');
+    expect(buildHarnessLaunchCommand(fields({ role: 'planning', autoApprove: false, autoResume: true })))
+      .toBe('harness --role planning --no-auto-approve');
   });
 });
