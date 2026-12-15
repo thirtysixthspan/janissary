@@ -234,6 +234,19 @@ const OPENCODE_GATE = [
   '  ┃   Allow once   Allow always   Reject                              ⇆ select  enter confirm',
 ].join('\n');
 
+// Opencode's built-in Web Search provider question: a numbered panel closed by a submit footer.
+const OPENCODE_WEB_SEARCH = [
+  '  ┃  Web Search',
+  '  ┃',
+  '  ┃  Allow OpenCode to search the web for up-to-date information?',
+  '  ┃',
+  '  ┃  1. Allow search via Exa, Firecrawl, Parallel, Tavily, TinyFish',
+  '  ┃  2. Choose another provider',
+  '  ┃  3. Disable web search',
+  '  ┃',
+  '  ┃  ↑↓ select  enter submit  esc dismiss',
+].join('\n');
+
 function capture(text: string): ScreenCapture {
   return { text, capturedAt: Date.now() };
 }
@@ -325,6 +338,12 @@ describe('detectPermissionGate — opencode', () => {
     expect(detectPermissionGate(OPENCODE_GATE, 'claude')).toBe(false);
     expect(detectPermissionGate(OPENCODE_GATE, 'codex')).toBe(false);
   });
+
+  it('matches the opencode Web Search question for opencode only', () => {
+    expect(detectPermissionGate(OPENCODE_WEB_SEARCH, 'opencode')).toBe(true);
+    expect(detectPermissionGate(OPENCODE_WEB_SEARCH, 'claude')).toBe(false);
+    expect(detectPermissionGate(OPENCODE_WEB_SEARCH, 'codex')).toBe(false);
+  });
 });
 
 describe('detectPermissionGate — harnesses without a detector', () => {
@@ -378,6 +397,16 @@ describe('HarnessAutoApprover', () => {
     const notify = vi.fn();
     const approver = new HarnessAutoApprover({ harnessName: 'opencode', approve, notify });
     approver.onCapture(capture(OPENCODE_GATE));
+    expect(approve).toHaveBeenCalledTimes(1);
+    expect(approve).toHaveBeenCalledWith('\r');
+    expect(notify).toHaveBeenCalledWith('Auto-approved a permission prompt', expect.anything());
+  });
+
+  it('injects the opencode table keystroke on the Web Search question', () => {
+    const approve = vi.fn();
+    const notify = vi.fn();
+    const approver = new HarnessAutoApprover({ harnessName: 'opencode', approve, notify });
+    approver.onCapture(capture(OPENCODE_WEB_SEARCH));
     expect(approve).toHaveBeenCalledTimes(1);
     expect(approve).toHaveBeenCalledWith('\r');
     expect(notify).toHaveBeenCalledWith('Auto-approved a permission prompt', expect.anything());

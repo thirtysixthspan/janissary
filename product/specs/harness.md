@@ -285,6 +285,17 @@ hint, which opencode then shortens rather than wrapping, so a clipped `enter con
 `⇆ select` that leads the hint and outlives the clipping — identifies the prompt as well as the
 whole hint does.
 
+For opencode's built-in Web Search question, the app recognizes that panel by structure as well:
+a `Web Search` title, the `Allow OpenCode to search the web …` question, then three options in
+order — `Allow search via …`, `Choose another provider`, and `Disable web search` — then the
+`↑↓ select  enter submit  esc dismiss` footer. The provider names inside the first option vary
+with configuration and are not part of the match. Enter submits the first, allow, option — never
+choosing another provider or disabling web search — and records the same `Auto-approved a
+permission prompt` notification with a capture link. No other opencode question is answered this
+way: a different question panel still waits for the user. The Web Search panel is read the same
+way while opencode's own sidebar is on screen beside it, including a submit hint clipped at the
+panel's edge down to `enter subm…` or to the leading `↑↓ select`.
+
 ### End-to-end browser (`-b` / `--no-browser`)
 
 A sandboxed harness cannot launch a browser of its own — the sandbox denies reads of the directory
