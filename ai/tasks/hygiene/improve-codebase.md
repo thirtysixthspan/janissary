@@ -74,7 +74,7 @@ State your pick in one sentence: the task playbook, the target file/function, an
 
 ## Step 3 — Execute the chosen playbook yourself
 
-Follow [`ai/tasks/hygiene/<task>.md`](./) for the task you picked in Step 2, in full — and when you were given a target (see "The work item" above), run the playbook against that target, skipping its own candidate-selection step. [`reduce-complexity.md`](reduce-complexity.md) has no selection step and refuses to run without a target, so always run it against the function you stated in Step 2, whether it was named, handed over, or your own pick.
+Follow [`ai/tasks/hygiene/<task>.md`](./) for the task you picked in Step 2, in full — and when you were given a target (see "The work item" above), run the playbook against that target, skipping its own candidate-selection step. [`reduce-complexity.md`](reduce-complexity.md) and [`improve-modularity.md`](improve-modularity.md) have no selection step and refuse to run without a target, so always run them against the function or file you stated in Step 2, whether it was named, handed over, or your own pick.
 
 ## Final report
 
