@@ -7,6 +7,8 @@ import { parseHarnessCommand, type HarnessLaunch } from './command-parse.js';
 import { opencodeEffortRefusal } from './opencode-config.js';
 import { resolveRemoteLaunchAddress } from '../remote/saved-host.js';
 import { resolveLaunchDir } from './launch-dir.js';
+import { errorText } from '../error-text.js';
+import { RoleTabWalkDriver, type RoleAttemptOpenResult } from './role-tab-walk.js';
 import type { HarnessLaunchView } from '../protocol.js';
 import type { ScreenCapture } from './screen.js';
 import { autoApproveHarnessNames } from './auto-approve.js';
@@ -43,8 +45,10 @@ export class HarnessManager extends HarnessTabSpawn {
   private launchDialogOpen = false;
   private launchRoleEntries: HarnessLaunchView['roleEntries'] = [];
   private readonly backgroundLaunches = new Map<string, BackgroundLaunch>();
+  private readonly roleWalks = new RoleTabWalkDriver(this.managers, this);
 
   dispose(): void {
+    this.roleWalks.dispose();
     disposeLocalDelegation(this.managers);
     disposeHarnessIdleEscalations(this.managers);
     this.backgroundLaunches.clear();
@@ -58,6 +62,7 @@ export class HarnessManager extends HarnessTabSpawn {
   // escalation from firing for a tab that no longer exists.
   closeTab(label: string): void {
     cancelHarnessIdleEscalation(this.managers, label);
+    this.roleWalks.onTabClose(label);
     const background = this.backgroundLaunches.get(label);
     if (background === undefined) return;
     this.backgroundLaunches.delete(label);
@@ -97,12 +102,15 @@ export class HarnessManager extends HarnessTabSpawn {
     if ('error' in parsed) return parsed.error;
     if ('capture' in parsed) return captureSubcommand(this.managers, (l) => this.latestScreenText(l), input, parsed.label);
     if ('transcript' in parsed) return transcriptSubcommand(this.managers, (l) => this.transcriptTailer(l), input, parsed.label);
+    const originLabel = invocation?.caller.label ?? this.managers.tab.cur().label;
+    if ('role' in parsed) {
+      return this.roleWalks.start(parsed, invocation, originLabel, parsed.remote === undefined ? undefined : resolveRemoteLaunchAddress(this.managers, originLabel, parsed.remote));
+    }
     if (parsed.model && !this.managers.models.isKnownModel(parsed.name, parsed.model)) {
       return `Unknown model "${parsed.model}" for harness "${parsed.name}" — add it to known-models.json.`;
     }
     const effortRefusal = opencodeEffortRefusal(parsed.name, parsed.model, parsed.effort);
     if (effortRefusal) return effortRefusal;
-    const originLabel = invocation?.caller.label ?? this.managers.tab.cur().label;
     const remote = parsed.remote === undefined
       ? undefined
       : resolveRemoteLaunchAddress(this.managers, originLabel, parsed.remote);
@@ -150,6 +158,7 @@ export class HarnessManager extends HarnessTabSpawn {
     invocation?: CommandInvocationContext,
     retry?: { creator: Tab; cwd: string; tried: readonly string[]; systemSchedule?: true; baseLabel?: string },
     background?: BackgroundLaunch,
+    roleRefused?: (message: string) => void,
   ): string | undefined {
     const {
       name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, label: label_, model, effort, prompt, remote,
@@ -178,7 +187,7 @@ export class HarnessManager extends HarnessTabSpawn {
       skip: tried,
       ...(systemSchedule && { candidates: suffixCandidates(baseLabel) }),
       suffixOnClash: systemSchedule || background !== undefined,
-      onRefused: (message: string) => { report?.({ type: 'refused', message }); },
+      onRefused: (message: string) => { report?.({ type: 'refused', message }); roleRefused?.(message); },
     });
     if (label === undefined) return undefined;
     const nameRetry = remote && {
@@ -231,5 +240,30 @@ export class HarnessManager extends HarnessTabSpawn {
     background: BackgroundLaunch,
   ): string | undefined {
     return this.open(launch, invocation, undefined, background);
+  }
+
+  // One interactive role attempt through the ordinary `open` above (never the background
+  // channel, so the tab focuses and labels exactly as a typed launch does): the label diff
+  // around the synchronous call names the attempt tab, a returned error string is the refusal
+  // verbatim, and a name refusal with no new label is captured at `open`'s `onRefused` site.
+  openRoleAttempt(launch: HarnessLaunch, invocation?: CommandInvocationContext): RoleAttemptOpenResult {
+    const before = new Set(this.managers.tab.tabs.map((tab) => tab.label));
+    let refused: string | undefined;
+    let failure: string | undefined;
+    try {
+      failure = this.open(launch, invocation, undefined, undefined, (message) => { refused = message; });
+    } catch (error) {
+      failure = errorText(error);
+      const orphan = this.managers.tab.tabs.find((t) => !before.has(t.label));
+      if (orphan !== undefined) this.closeRoleAttempt(orphan.label);
+    }
+    if (failure !== undefined) return { error: failure };
+    const label = this.managers.tab.tabs.find((tab) => !before.has(tab.label))?.label;
+    return label === undefined ? { refused: refused ?? 'The caller tab is no longer open.' } : { label };
+  }
+
+  closeRoleAttempt(label: string): void {
+    const index = this.managers.tab.findIndex(label);
+    if (index !== -1) this.managers.tab.closeTab(index);
   }
 }

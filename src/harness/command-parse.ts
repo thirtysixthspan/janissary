@@ -16,8 +16,21 @@ export type HarnessLaunch = {
   label?: string; model?: string; effort?: string; memoryId?: string; prompt?: string; remote?: RemoteAddress; group?: string;
 };
 
+// The `--role` variant of `HarnessParsed`: the role name plus the remaining scan tokens (the
+// `--role` pair removed, the group clause removed, and the `on` operand blanked) from which each
+// attempt's launch is built. `remote` is always present as a key, as on `HarnessLaunch`, because
+// the saved-host completion probe tests `'remote' in parsed`.
+export type HarnessRoleLaunch = {
+  role: string;
+  tokens: string[];
+  remote: RemoteAddress | undefined;
+  group?: string;
+  prompt?: string;
+};
+
 export type HarnessParsed =
   | HarnessLaunch
+  | HarnessRoleLaunch
   | { capture: true; label: string }
   | { transcript: true; label: string }
   | { error: string };
@@ -107,7 +120,7 @@ function withoutOnOperand(tokens: readonly string[]): string[] {
 // out of `parseHarnessCommand` so that function's own branching stays under the complexity limit.
 // A present `on` forces `workspace` true, so no caller has to remember the implication: the remote
 // server does nothing but workspaced launches, so a remote launch without one has no meaning.
-function parseHarnessFlags(
+export function parseHarnessFlags(
   tokens: string[],
   name: string,
   remote: RemoteAddress | undefined,
@@ -144,6 +157,32 @@ function parseHarnessFlags(
   const label = tokens[asIndex + 1];
   if (!label) return { error: usage(`harness <${HARNESS_NAMES.join('|')}> as <label>.`) };
   return { workspace, offline, autoApprove, browser, autoResume, mcp, memory, model, effort, label };
+}
+
+// The `harness --role <name>` form, found by flag scan anywhere in the post-group scan tokens.
+// Naming a known harness beside `--role`, or `--model`/`--effort` beside it, is the one role
+// usage error — as is `--role` with no value. A harness name used only as the `as` label or as
+// the role name itself is not a conflict; the saved `on` operand never reaches this scan (it is
+// blanked) and the group clause has already been removed. Returns undefined when `--role` is absent.
+function parseRoleLaunch(
+  tokens: string[],
+  remote: RemoteAddress | undefined,
+  group: string | undefined,
+  prompt: string | undefined,
+): HarnessParsed | undefined {
+  const roleUsage = usage('harness --role <name> [options].');
+  const index = tokens.findIndex((t) => t.toLowerCase() === '--role');
+  if (index === -1) return undefined;
+  const role = tokens[index + 1];
+  if (!role) return { error: roleUsage };
+  const rest = [...tokens.slice(0, index), ...tokens.slice(index + 2)];
+  if (rest.some((t) => t.toLowerCase() === '--model' || t.toLowerCase() === '--effort')) return { error: roleUsage };
+  const asIndex = rest.findIndex((t) => t.toLowerCase() === 'as');
+  const labelIndex = asIndex === -1 ? -1 : asIndex + 1;
+  if (rest.some((t, position) => position !== labelIndex && HARNESS_NAMES.includes(t.toLowerCase()))) {
+    return { error: roleUsage };
+  }
+  return { role, tokens: rest, remote, ...(group !== undefined && { group }), prompt };
 }
 
 // The `harness <subcommand> <label>` forms, which target an existing harness tab instead of
@@ -187,6 +226,9 @@ function parseLabelSubcommand(tokens: string[]): HarnessParsed | undefined {
  * `--auto-resume` confirms the default that a recognized subscription-limit screen schedules its own
  * resume for, and `--no-auto-resume` opts out, winning if both are present; it is supported for every
  * harness with a limit-screen detector (a hard error otherwise).
+ * `harness --role <name> [options]` stands in place of the harness name: the remaining clauses are
+ * carried as scan tokens and each role entry's launch is built from them per harness, so the
+ * per-harness flag-support checks are deferred to attempt construction.
  * A trailing `with <prompt>` clause (after all options) carries free-text to inject into the new
  * harness once it is running; everything after the standalone `with` token to end of line is the
  * prompt, with internal spaces preserved verbatim. A `with` with no following text is a usage error.
@@ -208,6 +250,8 @@ export function parseHarnessCommand(input: string): HarnessParsed {
   if (subcommand) return subcommand;
   const groupClause = findGroupClause(scan);
   if ('error' in groupClause) return groupClause;
+  const roleLaunch = parseRoleLaunch(groupClause.tokens, remote, groupClause.group, prompt);
+  if (roleLaunch) return roleLaunch;
   const name = groupClause.tokens[0].toLowerCase();
   if (HARNESS_COMMANDS[name] === undefined) {
     return { error: `Unknown harness "${name}". Choose from: ${HARNESS_NAMES.join(', ')}.` };

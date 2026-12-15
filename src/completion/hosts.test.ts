@@ -13,6 +13,12 @@ describe('completeSavedHost', () => {
     }
   });
 
+  it('offers names at the on slot of a typed role command', () => {
+    const line = 'harness --role planning on ';
+    expect(complete(line, ['lab'])?.newInput).toBe(`${line}lab `);
+    expect(complete(`${line}la`, ['lab'])?.newInput).toBe(`${line}lab `);
+  });
+
   it('matches the subcommand case-insensitively', () => {
     expect(complete('HOSTS REMOVE la', ['lab'])?.newInput).toBe('HOSTS REMOVE lab ');
   });

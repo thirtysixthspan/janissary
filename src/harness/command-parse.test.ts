@@ -478,3 +478,72 @@ describe('parseHarnessCommand — error paths', () => {
     }
   });
 });
+
+describe('parseHarnessCommand — --role form', () => {
+  const roleUsage = String.raw`Usage: harness --role \<name\> [options].`;
+
+  it('parses the bare form with the remote key always present', () => {
+    expect(parseHarnessCommand('harness --role planning')).toEqual({
+      role: 'planning', tokens: [], remote: undefined, prompt: undefined,
+    });
+    expect(parseHarnessCommand('harness --role planning')).toHaveProperty('remote');
+  });
+
+  it('combines with the existing clauses in any order before with', () => {
+    expect(parseHarnessCommand('harness --role planning -y -b --no-mcp --no-memory --auto-resume --no-workspace'))
+      .toMatchObject({ role: 'planning', tokens: ['-y', '-b', '--no-mcp', '--no-memory', '--auto-resume', '--no-workspace'] });
+    expect(parseHarnessCommand('harness -y --role planning as bot'))
+      .toMatchObject({ role: 'planning', tokens: ['-y', 'as', 'bot'] });
+    expect(parseHarnessCommand('harness --role planning in group Review -w'))
+      .toMatchObject({ role: 'planning', tokens: ['-w'], group: 'Review' });
+    expect(parseHarnessCommand('harness --ROLE planning'))
+      .toMatchObject({ role: 'planning', tokens: [] });
+  });
+
+  it('parses the on clause in any position, blanking its operand in the tokens', () => {
+    expect(parseHarnessCommand('harness --role planning on devbox -y')).toMatchObject({
+      role: 'planning', tokens: ['on', '', '-y'], remote: { address: 'devbox', host: 'devbox' },
+    });
+    expect(parseHarnessCommand('harness on devbox --role planning')).toMatchObject({
+      role: 'planning', tokens: ['on', ''], remote: { address: 'devbox', host: 'devbox' },
+    });
+  });
+
+  it('keeps a with prompt out of flag scanning', () => {
+    expect(parseHarnessCommand('harness --role planning -y with fix --model now')).toMatchObject({
+      role: 'planning', tokens: ['-y'], prompt: 'fix --model now',
+    });
+  });
+
+  it('does not treat a role or label named like a harness as a conflict', () => {
+    expect(parseHarnessCommand('harness --role claude')).toMatchObject({ role: 'claude', tokens: [] });
+    expect(parseHarnessCommand('harness --role planning as codex'))
+      .toMatchObject({ role: 'planning', tokens: ['as', 'codex'] });
+    expect(parseHarnessCommand('harness --role planning on claude')).toMatchObject({
+      role: 'planning', remote: { address: 'claude' },
+    });
+  });
+
+  it('errors with the one role usage line for a harness name beside --role', () => {
+    expect(parseHarnessCommand('harness claude --role planning')).toEqual({ error: roleUsage });
+    expect(parseHarnessCommand('harness --role planning codex')).toEqual({ error: roleUsage });
+  });
+
+  it('errors with the one role usage line for --model or --effort beside --role', () => {
+    expect(parseHarnessCommand('harness --role planning --model gpt')).toEqual({ error: roleUsage });
+    expect(parseHarnessCommand('harness --role planning --effort high')).toEqual({ error: roleUsage });
+  });
+
+  it('errors with the one role usage line when --role has no name', () => {
+    expect(parseHarnessCommand('harness --role')).toEqual({ error: roleUsage });
+  });
+
+  it('still reads a saved host named --role as the on address', () => {
+    expect(parseHarnessCommand('harness claude on --role')).toMatchObject({
+      name: 'claude', remote: { address: '--role' },
+    });
+    expect(parseHarnessCommand('harness --role planning on --role')).toMatchObject({
+      role: 'planning', tokens: ['on', ''], remote: { address: '--role' },
+    });
+  });
+});
