@@ -2,7 +2,6 @@
 
 ## ready
 
-* websocket-rpc (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are that page-load requests never start a countdown on their own (only a disconnect does), and explicit wording that layout survives reconnect. Fix with one clarifying sentence each in `documentation/user-documentation/getting-started/startup.md` and `documentation/user-documentation/getting-started/sleep-and-resume.md`, evidenced by `product/specs/websocket-rpc.md`, `src/index.ts`, and `web/src/shared/ws/ws.ts`.
 
 ## development
 
@@ -11,6 +10,8 @@
 ## declined
 
 ## resolved
+
+* websocket-rpc — documented in documentation/user-documentation/getting-started/startup.md, documentation/user-documentation/getting-started/sleep-and-resume.md (removed 2026-12-15)
 
 * transcript — documented in documentation/user-documentation/getting-started/keyboard.md (removed 2026-12-15)
 
