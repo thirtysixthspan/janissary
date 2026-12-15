@@ -130,6 +130,51 @@ describe('RemoteChannel — attached', () => {
     expect(h.kill).not.toHaveBeenCalled();
   });
 
+  it('cancels the shutdown fallback when a disconnect kills the transport first', () => {
+    vi.useFakeTimers();
+    const h = attachedChannel();
+    h.channel.finish();
+    h.channel.closeAfterShutdown();
+    h.channel.disconnect();
+    expect(h.kill).toHaveBeenCalledOnce();
+
+    vi.advanceTimersByTime(REMOTE_SHUTDOWN_DRAIN_MS);
+    expect(h.kill).toHaveBeenCalledOnce();
+    expect(h.finalClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('ends every listener after writing the shutdown sequence on finish', () => {
+    const h = harness();
+    h.channel.sessionId = '12345678-1234-1234-1234-123456789abc';
+    h.channel.receive(`${encodeHandshake(h.channel.sessionId)}\n`);
+    h.channel.receive(`${encodeFrame({ type: 'attach-result', accepted: true })}\n`);
+    const onExit = vi.fn();
+    const onClose = vi.fn();
+    const onError = vi.fn();
+    h.channel.send({ type: 'spawn', id: 'r1', program: 'ls', command: 'ls', mode: 'pipe', cols: 80, rows: 24 });
+    h.channel.attach('r1', { onOutput: vi.fn(), onExit });
+    h.channel.attachNavigator('files1', { onReply: vi.fn(), onEvent: vi.fn(), onClose });
+    h.channel.attachAcp('a1', {
+      onReady: vi.fn(), onChunk: vi.fn(), onTurn: vi.fn(), onToolRequest: vi.fn(), onToolStep: vi.fn(),
+      onRunEnd: vi.fn(), onActivity: vi.fn(), onClosed: vi.fn(), onError,
+    });
+    h.written.length = 0;
+
+    h.channel.finish();
+
+    expect(h.written).toEqual([
+      `${encodeFrame({ type: 'kill', id: 'r1' })}\n`,
+      `${encodeFrame({ type: 'acp-close', id: 'a1' })}\n`,
+      `${encodeFrame({ type: 'filesystem-close', session: 'files1' })}\n`,
+      `${encodeFrame({ type: 'shutdown' })}\n`,
+    ]);
+    expect(onExit).toHaveBeenCalledExactlyOnceWith(1);
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledExactlyOnceWith('Remote session ended.', true);
+    expect(h.channel.sessionId).toBeUndefined();
+    expect(h.kill).not.toHaveBeenCalled();
+  });
+
   it('dispatches channel-level frames to the owner', () => {
     const h = attachedChannel();
     h.channel.receive(`${encodeFrame({ type: 'workspace-ready', dir: '/srv/ws' })}\n`);
