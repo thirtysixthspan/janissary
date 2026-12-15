@@ -2,6 +2,8 @@
 
 ## ready
 
+* when a nested child tab is selected and the label in the parent's tab is replaced with the child's label, the color of the dot should change to the color of the child's dot.
+
 ## deferred
 
 ## declined
