@@ -78,13 +78,23 @@ function optionalBooleansValid(...values: unknown[]): boolean {
   return values.every((value) => value === undefined || typeof value === 'boolean');
 }
 
+function shellNonceOf(shell: unknown): unknown {
+  const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
+    ? shell as Record<string, unknown> : undefined;
+  return shellRecord?.nonce;
+}
+
+// A shell marker, a launch override, and an env map each belong to a PTY session only.
+function ptyOnlyFieldsValid(mode: unknown, shell: unknown, shellNonce: unknown, launch: unknown, env: unknown): boolean {
+  if (shell !== undefined && !isShellMarkerNonce(shellNonce)) return false;
+  return mode === 'pty' || (shell === undefined && launch === undefined && env === undefined);
+}
+
 export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
   const { id, program, command, mode, harness, model, effort, cols, rows, offline, agentName, browser, autoApprove, autoResume, mcp, mcpScope, memory, shell, cwd } = record;
   const launch = decodeLaunch(record.launch);
   const env = decodeEnv(record.env);
-  const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
-    ? shell as Record<string, unknown> : undefined;
-  const shellNonce = shellRecord?.nonce;
+  const shellNonce = shellNonceOf(shell);
   if (!nonEmptyString(id) || !nonEmptyString(program) || !nonEmptyString(command)
     || !(mode === 'pty' || mode === 'pipe') || !optionalNonEmptyString(harness)
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
@@ -92,9 +102,8 @@ export function decodeSpawn(record: Record<string, unknown>): DecodeResult {
     || !optionalBooleansValid(offline, browser, autoApprove, autoResume)
     || !mcpFieldsValid(mcp, mcpScope)
     || !(memory === undefined || typeof memory === 'boolean')
-    || !(shell === undefined || isShellMarkerNonce(shellNonce))
-    || !(cwd === undefined || nonEmptyString(cwd)) || (shell !== undefined && mode !== 'pty')
-    || launch === false || env === false || ((launch !== undefined || env !== undefined) && mode !== 'pty')
+    || !optionalNonEmptyString(cwd) || launch === false || env === false
+    || !ptyOnlyFieldsValid(mode, shell, shellNonce, launch, env)
     || !optionalNonEmptyString(agentName)) return malformed('spawn');
   return {
     type: 'spawn', id, program, command, mode, cols, rows,
