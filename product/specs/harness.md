@@ -102,7 +102,9 @@ no line in the transcript.
 Pressing **Create** launches the harness tab immediately — it synthesizes the equivalent
 `harness <name> …` command and submits it through the normal command path, so all the usual parsing,
 validation, workspace/sandbox setup, and creator-transcript recording happen exactly as if the
-command had been typed. **Cancel** or **Escape** closes the dialog with nothing launched. The
+command had been typed. A role whose stored name contains whitespace is not offered in the
+dialog, because the command the dialog builds carries the role name as one token after `--role`
+and cannot express the full name. **Cancel** or **Escape** closes the dialog with nothing launched. The
 dialog's selections are remembered in memory for the rest of the app run (reopening restores them);
 they are never persisted to disk or restored. When the dialog reopens with
 remembered settings, keyboard focus lands on **Create** so hitting Return relaunches immediately;

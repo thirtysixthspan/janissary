@@ -32,7 +32,8 @@ export class HarnessLaunchDialogState {
       efforts: [...EFFORT_LEVELS],
     };
     this.launchableRoleNames = rolesListing(roles, catalog).roles
-      .filter((role) => role.models.length > 0).map((role) => role.name);
+      .filter((role) => role.models.length > 0 && !/\s/.test(role.name))
+      .map((role) => role.name);
     messageBus.emit('state', { type: 'dirty' });
   }
 

@@ -61,7 +61,7 @@ export type HarnessLaunchView = {
   // and each role's entry order. Effort is not carried.
   roleEntries: Array<Array<{ harness: string; model: string }>>;
   // The stored-spelling names, in file order, of roles with at least one catalog-enabled entry
-  // when the dialog opened.
+  // when the dialog opened whose names the dialog's command form can carry as one role token.
   launchableRoleNames: string[];
 };
 

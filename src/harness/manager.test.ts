@@ -912,7 +912,7 @@ describe('HarnessManager launch dialog view', () => {
     expect(manager.harnessLaunchView()!.roleEntries).toEqual(defaultEntries());
   });
 
-  it('carries launchable role names in file order and stored spelling, keeping only roles with an enabled entry', () => {
+  it('carries launchable role names in file order and stored spelling, keeping only single-token roles with an enabled entry', () => {
     const catalog = {
       claude: [{ id: 'enabled' }, { id: 'disabled', disabled: true }],
       opencode: [{ id: 'glm' }],
@@ -931,7 +931,7 @@ describe('HarnessManager launch dialog view', () => {
     const manager = new HarnessManager(managers);
     manager.openLaunchDialog();
 
-    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['First Role', 'second']);
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['second']);
   });
 
   it('carries no launchable role names when no role qualifies', () => {
