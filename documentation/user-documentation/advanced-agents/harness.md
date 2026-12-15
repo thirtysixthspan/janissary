@@ -14,7 +14,7 @@ harness claude in group review    join or create the review group
 
 The harness takes over the whole tab: no transcript, no command bar — you're talking straight to the harness's own interface, exactly as you would in a terminal. The launch command is written to the tab you ran it from before the new tab appears, so the launch stays on the record even if the binary turns out to be missing, in which case the harness tab closes as soon as it opens.
 
-It's looked up through your own shell, started interactively, so your startup files run first — `.zshrc` included. A harness installed by a version manager such as nvm is found here the same way it is when you type its name in your terminal.
+It's looked up through your own shell, started interactively, so your startup files run first — `.zshrc` included. A harness installed by a version manager such as nvm is found here the same way it is when you type its name in your terminal. Only `bash` and `zsh` launch shells get the interactive flag `-i`. Any other shell receives the command alone with `-c`, so that shell's interactive startup file does not run.
 
 It's started interactively but not as a login shell, and that second part matters if you have the same harness installed twice — say a fresh install in `~/.local/bin` and an older packaged one in `/opt/homebrew/bin`. A login shell rebuilds `PATH` from the system's own list of directories and tacks yours on the end, which can flip which copy wins. Skipping that keeps your `PATH` exactly as your terminal has it, so the copy you get in a harness tab is the copy you get when you type the name yourself.
 
@@ -191,6 +191,14 @@ A tab parked this way is deliberately quiet: its dot stops blinking and it is ne
 A harness launched with MCP and memory on gives its agents one shared memory store for the run, passed as `JANISSARY_MEMORY`. The harness and its subagents record what they learn there and search it before repeating the work. `--no-memory` opts out and leaves the MCP server on. Memory needs MCP, so a launch with `--no-mcp` or `--offline`, or one made while the MCP server is not running, gets no store id and no Memory flag. Every fresh launch mints a new id, so a later launch never reuses an earlier store. On a fresh launch the tab's Memory flag starts muted until a memory call creates the store, then turns green as an **Open memory store** button. See [Agent memory](/user-documentation/advanced-agents/agent-memory) for the actions, search language, refusals, remote behavior, and retention.
 
 Nothing is written to disk at launch. The first memory action other than `export` creates the store when it is missing, so a harness that never calls memory leaves no file. The store is one SQLite file named `<store id>.sqlite` in `.janissary/memory/` under the project directory, and a harness on another host keeps its store in that host's `.janissary/memory/`. A store stays on disk after its tab closes. At launch Janissary judges each store as one unit, its `.sqlite` database together with any `-wal` and `-shm` files beside it, and removes it once the newest of those files was last modified more than `logRetentionInDays` days before launch. The default is `7`, and a `0` removes every store last modified before launch.
+
+## Delegating to a child harness
+
+A harness can launch a delegated child through the MCP `harness` tool. See [the `harness` tool](/user-documentation/advanced-agents/mcp-server#delegate-a-child-with-the-harness-tool) for its actions and refusal codes. The launch answers with a receipt first, naming the `runId` and the initial status. The child's provisioning starts after that receipt, so a caller can record the run before the child tab appears.
+
+The child tab label is `<harness>-<last-12-hex>`, using the last 12 hexadecimal characters of the run ID. A run is `provisioning`, `running`, `waiting_for_input`, or `waiting_for_usage_limit` while it is live. It ends as `completed`, `failed`, `cancelled`, or `timed_out`. A caller-routed question holds the run at `waiting_for_input`. A pending usage-limit resume holds it at `waiting_for_usage_limit`.
+
+The run deadline defaults to 24 hours. A launch can set `timeoutMs` to a shorter deadline, up to 24 hours at most. The `result` action can wait at most 30 seconds for settlement with `waitMs`. Pass `events: false` when you will read the outcome with `result` or `status` and do not want the run's event prompts in the caller's terminal. A refused call uses `invalid_request`, `run_not_found`, `request_conflict`, or `invalid_state`, with the fixed messages listed on the [MCP server page](/user-documentation/advanced-agents/mcp-server#delegate-a-child-with-the-harness-tool).
 
 ## Giving a harness a browser
 
@@ -446,8 +454,8 @@ harness transcript <name>
 This opens the named harness tab's normalized session history in a regular editor tab. `<name>` is
 the existing tab label, matched exactly and case-sensitively. The transcript includes the harness's
 subagent prompts, tool calls, and results, even when the terminal shows only a collapsed progress
-line. Lines a subagent produced carry a `[subagent]` prefix naming it, so its work stays readable
-once it is interleaved with the parent's. The editor shows the file as it exists when you open it, so run the command again after more
+line. Lines a subagent produced carry a prefix naming it, so its work stays readable
+once it is interleaved with the parent's. In an opencode transcript the prefix is `[subagent <id>]`. In a claude transcript it is `[<agentType>: <description>]` when both are recorded, and a claude subagent line can also carry no prefix. The editor shows the file as it exists when you open it, so run the command again after more
 activity to open a newer point-in-time view.
 
 Transcript collection follows the current harness session from when the tab opens. It doesn't import earlier sessions as conversation history. The harness may create its session record only after its first turn, so a transcript isn't always available immediately. If OpenCode creates its database while Janissary is still looking for the session, Janissary picks up the new database.

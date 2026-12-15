@@ -2,8 +2,6 @@
 
 ## ready
 
-* harness (6/10) — 13 correct, 2 missing, and 1 wrong of 16 facts: docs claim subagent transcript lines carry `[subagent]`, but shipped opencode uses `[subagent <id>]` and claude uses `[<agentType>: <description>]` or unlabeled (wrong). Missing are the delegated MCP run contract (receipt-first launch, `<harness>-<last-12-hex>` child label, statuses `waiting_for_input`/`waiting_for_usage_limit`/`timed_out`, 24-hour deadline, 30-second maximum result wait, `events: false`, refusal codes) and that only `bash`/`zsh` launch shells get `-i` while other shells receive the command alone. Fix in `documentation/user-documentation/advanced-agents/harness.md` and `documentation/user-documentation/advanced-agents/mcp-server.md`, evidenced by `product/specs/harness.md`, `src/harness/transcript/render.ts`, `src/mcp/handler.ts`, and `src/shell/startup.ts`.
-
 * sandbox (6/10) — 16 correct, 1 missing, and 1 wrong of 18 facts: `documentation/user-documentation/advanced-agents/workspacing.md` groups `~/.claude/settings.json` under read-only home files, but the shipped profile prefix-allows its atomic-rename writes (wrong). Missing are that `sysctl-read` is allowed and sandboxed processes can read the macOS preferences service's shared-memory cache (`cfprefs`) so Bun/Codex startup does not trap. Fix in `documentation/user-documentation/advanced-agents/workspacing.md`, evidenced by `product/specs/sandbox.md`, `src/sandbox/paths.ts`, and `src/sandbox/profile.ts`.
 
 * agent-guidance (5/10) — 14 correct, 6 missing, and 0 wrong of 20 facts: missing are the orchestrator seeding the feature map itself in the prepared workspace rather than through a delegate, strict evidence rules (one full commit ID in the checkout's object format, exact in-repository files resolving the cited symbol or section, spaces/punctuation verified as written), builder verification of `feature-map identity pull-request opened-pr` against GitHub using the confirmed PR URL, the no-`SHA:` record using the plan immediately before the move, standalone retry of the same commit with adjusted transport settings, and deferred citations to a completed plan despite edits during the work. Fix in the feature-map section of `documentation/user-documentation/workflows/pull-request-review.md`, evidenced by `product/specs/agent-guidance.md`, `src/mcp/tools.ts`, `src/memory/command.ts`, `ai/tasks/feature/build-a-feature.md`, `ai/tasks/feature/build-a-complex-feature.md`, and `ai/tasks/feature/create-a-feature-map.md`.
@@ -95,6 +93,8 @@
 ## declined
 
 ## resolved
+
+* harness — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-15)
 
 * mcp-server — documented in documentation/user-documentation/advanced-agents/mcp-server.md, help/mcp.md (removed 2026-12-15)
 
