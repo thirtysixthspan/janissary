@@ -1292,7 +1292,9 @@ describe('delegation on the far host', () => {
     roots.length = 0;
   });
 
-  function fixture(catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner, runId?: string): {
+  function fixture(
+    catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner, runId?: string, rolesRelay?: ToolExecutor,
+  ): {
     processes: RemoteProcesses;
     clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
     delegation: RemoteDelegation;
@@ -1318,6 +1320,7 @@ describe('delegation on the far host', () => {
       newRunId: () => runId ?? `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
       ...(openCodeApi !== undefined && { openCodeApi }),
+      ...(rolesRelay !== undefined && { rolesRelay }),
     });
     processes.attachDelegation(delegation);
     return { processes, clones, delegation, root };
@@ -1347,6 +1350,56 @@ describe('delegation on the far host', () => {
     }, signal(), CALLER);
     await vi.advanceTimersByTimeAsync(0);
   }
+
+  type RoleEntrySpec = { harness: string; model: string; effort?: string };
+
+  function roleListing(roles: Array<{ name: string; models: RoleEntrySpec[] }>): string {
+    return JSON.stringify({
+      roles: roles.map((role) => ({ name: role.name, description: '', models: role.models, commands: [] })),
+    });
+  }
+
+  function fakeRolesRelay(answer: () => string): { relay: ToolExecutor; calls: string[] } {
+    const calls: string[] = [];
+    const relay: ToolExecutor = async (tool) => {
+      calls.push(tool);
+      return { text: answer(), isError: false };
+    };
+    return { relay, calls };
+  }
+
+  async function launchedRole(
+    f: ReturnType<typeof fixture>,
+    role = 'Planning',
+    extra: Record<string, unknown> = {},
+  ): Promise<{ text: string; isError: boolean }> {
+    await spawnCaller(f.processes);
+    const result = await farSideExecutor()('harness', {
+      action: 'launch', role, command: 'fix it', context: 'red', ...extra,
+    }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+    return result;
+  }
+
+  async function runView(f: ReturnType<typeof fixture>, runId = 'run-1'): Promise<Record<string, unknown>> {
+    const status = await farSideExecutor()('harness', { action: 'status', runId }, signal(), CALLER);
+    expect(status.isError).toBe(false);
+    return JSON.parse(status.text) as Record<string, unknown>;
+  }
+
+  function exitChildAt(index: number): void {
+    const host = vi.mocked(spawnPty).mock.calls[index]?.[3] as
+      { onExit: (id: string, code: number) => void } | undefined;
+    if (host === undefined) throw new Error(`expected spawn ${index}`);
+    host.onExit('run-1', 0);
+  }
+
+  const ROLE_CATALOG: ModelCatalog = {
+    claude: [{ id: 'claude-model' }],
+    codex: [{ id: 'codex-model' }],
+  };
+  const SIGN_IN_SCREEN = 'Welcome to Codex\r\n> 1. Sign in with ChatGPT\r\nPress enter to continue';
+  const SIGN_IN_ERROR = 'Codex requires sign-in on the host running this harness.';
 
   it('launches a child here in a fresh run clone with this host\'s memory id', async () => {
     const runId = '3f104f01-327c-4a5b-82dd-0123456789ab';
@@ -2183,6 +2236,511 @@ describe('delegation on the far host', () => {
 
     await vi.advanceTimersByTimeAsync(2 * 60_000);
     expect(toChild('resume the task you were working on.')).toBe(false);
+    f.processes.killAll();
+  });
+
+  it('walks a remote role launch through the relay, retrying an exact repeat entry', async () => {
+    const { relay, calls } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'claude-model', effort: 'high' },
+      ],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    const admitted = await launchedRole(f, ' planning ');
+    expect(admitted.isError).toBe(false);
+    expect(calls).toEqual(['roles']);
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    expect(ptyAt(CHILD_PTY).write).not.toHaveBeenCalled();
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledTimes(2);
+    expect(f.clones.create.mock.invocationCallOrder[0]).toBeLessThan(f.clones.release.mock.invocationCallOrder[0] ?? 0);
+    expect(f.clones.release.mock.invocationCallOrder[0]).toBeLessThan(f.clones.create.mock.invocationCallOrder[1] ?? 0);
+
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+    exitChildAt(GRANDCHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(vi.mocked(spawnPty).mock.calls.slice(1).map(([program]) => program)).toEqual(['codex', 'codex', 'claude']);
+    expect(written(3)('fix it')).toBe(true);
+    expect(written(3)('red')).toBe(true);
+    expect(await runView(f)).toMatchObject({
+      runId: 'run-1',
+      status: 'running',
+      attempts: [
+        { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: SIGN_IN_ERROR },
+        { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: SIGN_IN_ERROR },
+        { harness: 'claude', model: 'claude-model', effort: 'high', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('advances a remote role attempt on a limit after the task was typed but before any commit', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written(CHILD_PTY)('fix it')).toBe(true);
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(await runView(f)).toMatchObject({ status: 'running' });
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(written(GRANDCHILD_PTY)('fix it')).toBe(true);
+    expect(await runView(f)).toMatchObject({
+      status: 'running',
+      attempts: [
+        { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Usage limit reached.' },
+        { harness: 'codex', model: 'codex-model', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('parks the same far child on a limit first observed after a progress report commits the attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([{ id: 'r1', busy: false, unread: false }]);
+    await launchedRole(f);
+    const execute = farSideExecutor();
+    await execute('harness', { action: 'progress', runId: 'run-1', message: 'working on it' }, signal(), CHILD);
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(await runView(f)).toMatchObject({
+      status: 'waiting_for_usage_limit',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(written(CHILD_PTY)('resume the task you were working on.')).toBe(true);
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+
+    childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done. Anything else?\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(await runView(f)).toMatchObject({
+      status: 'running',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    f.processes.killAll();
+  });
+
+  it('advances past an entry the far catalog does not know before leasing anything for it', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'far-unknown' }, { harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    expect(f.clones.release).not.toHaveBeenCalled();
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+    expect(await runView(f)).toMatchObject({
+      status: 'running',
+      attempts: [
+        { harness: 'claude', model: 'far-unknown', outcome: 'advanced', error: 'Unknown model for harness "claude".' },
+        { harness: 'claude', model: 'claude-model', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('exhausts a remote role walk with the exact multi-line reason including the far-refused attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'far-unknown' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launchedRole(f, ' planning ');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+
+    const view = await runView(f);
+    expect(view).toMatchObject({
+      runId: 'run-1',
+      status: 'failed',
+      reason: [
+        'every model in the Planning role failed.',
+        '- claude far-unknown: Unknown model for harness "claude".',
+        `- codex codex-model: ${SIGN_IN_ERROR}`,
+      ].join('\n'),
+      attempts: [
+        { harness: 'claude', model: 'far-unknown', outcome: 'advanced', error: 'Unknown model for harness "claude".' },
+        { harness: 'codex', model: 'codex-model', outcome: 'failed', error: SIGN_IN_ERROR },
+      ],
+    });
+    expect(view).not.toHaveProperty('servedBy');
+    expect(f.clones.tracked.size).toBe(0);
+    f.processes.killAll();
+  });
+
+  it('advances a remote role attempt on an OpenCode session-selection refusal before any prompt', async () => {
+    const fakeApi: OpenCodeApiRunner = async (args, cwd) => {
+      switch (args[0]) {
+        case 'session.list': { return sessionList(cwd); }
+        case 'session.get': { return measuredModel('glm-5.2'); }
+        default: { return { ok: true }; }
+      }
+    };
+    const catalog: ModelCatalog = {
+      opencode: [{ id: 'opencode-go/deepseek-v4-pro' }],
+      claude: [{ id: 'claude-model' }],
+    };
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [
+        { harness: 'opencode', model: 'opencode-go/deepseek-v4-pro' },
+        { harness: 'claude', model: 'claude-model' },
+      ],
+    }]));
+    const f = fixture(catalog, fakeApi, undefined, relay);
+    const { childWrite, childKill } = separatePtys();
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(childKill).toHaveBeenCalled();
+    expect(childWrite).not.toHaveBeenCalled();
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(await runView(f)).toMatchObject({
+      status: 'running',
+      attempts: [
+        {
+          harness: 'opencode', model: 'opencode-go/deepseek-v4-pro', outcome: 'advanced',
+          error: 'OpenCode did not apply the requested model "opencode-go/deepseek-v4-pro".',
+        },
+        { harness: 'claude', model: 'claude-model', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('settles a remote role run with no fallback on an unexplained exit after progress, keeping servedBy', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launchedRole(f);
+    const execute = farSideExecutor();
+    await execute('harness', { action: 'progress', runId: 'run-1', message: 'working on it' }, signal(), CHILD);
+
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(await runView(f)).toMatchObject({
+      status: 'failed',
+      reason: 'Child harness exited.',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'failed', error: 'Child harness exited.' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(f.clones.tracked.size).toBe(0);
+    f.processes.killAll();
+  });
+
+  it('starts no next remote entry after cancellation during an attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launchedRole(f);
+    await farSideExecutor()('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(await runView(f)).toMatchObject({ status: 'cancelled', reason: 'Caller cancelled.' });
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+    f.processes.killAll();
+  });
+
+  it('starts no next remote entry after the one launch deadline expires during an attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await launchedRole(f, 'Planning', { timeoutMs: 1000 });
+    await vi.advanceTimersByTimeAsync(1000);
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(await runView(f)).toMatchObject({ status: 'timed_out', reason: 'Deadline reached.' });
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+    f.processes.killAll();
+  });
+
+  it('admits a later remote entry against the far catalog copy current at its attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'new-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launchedRole(f);
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+    f.delegation.updateCatalog({
+      codex: [{ id: 'codex-model' }],
+      claude: [{ id: 'new-model' }],
+    });
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(vi.mocked(spawnPty).mock.calls[2]?.[0]).toBe('claude');
+    expect(vi.mocked(spawnPty).mock.calls[2]?.[1]).toContain('new-model');
+    expect(await runView(f)).toMatchObject({
+      attempts: [
+        { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: SIGN_IN_ERROR },
+        { harness: 'claude', model: 'new-model', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('settles a remote role attempt cancelled when the near side closes its projected tab', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launchedRole(f);
+    f.processes.kill('run-1');
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+
+    expect(await runView(f)).toMatchObject({ status: 'cancelled', reason: 'Child tab closed.' });
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+    f.processes.killAll();
+  });
+
+  it('refuses an unknown role and an empty role before any run or clone exists', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([
+      { name: 'Planning', models: [{ harness: 'claude', model: 'claude-model' }] },
+      { name: 'Empty', models: [] },
+    ]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await spawnCaller(f.processes);
+    const execute = farSideExecutor();
+
+    const unknown = await execute('harness', { action: 'launch', role: '  Nope  ', command: 'fix it' }, signal(), CALLER);
+    expect(unknown).toEqual({ text: 'Invalid harness request. Unknown role "Nope".', isError: true });
+    const empty = await execute('harness', { action: 'launch', role: 'empty', command: 'fix it' }, signal(), CALLER);
+    expect(empty).toEqual({ text: 'Invalid harness request. Role "Empty" lists no models.', isError: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).not.toHaveBeenCalled();
+    const listed = await execute('harness', { action: 'list' }, signal(), CALLER);
+    expect(JSON.parse(listed.text)).toMatchObject({ runs: [] });
+    f.processes.killAll();
+  });
+
+  it('refuses a role launch when the relay fails, then admits the same requestId once it answers', async () => {
+    let answering = false;
+    const calls: string[] = [];
+    const relay: ToolExecutor = async (tool) => {
+      calls.push(tool);
+      return answering
+        ? { text: roleListing([{ name: 'Planning', models: [{ harness: 'claude', model: 'claude-model' }] }]), isError: false }
+        : { text: 'Janissary is not connected.', isError: true };
+    };
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await spawnCaller(f.processes);
+    const execute = farSideExecutor();
+    const launch = { action: 'launch', role: 'Planning', command: 'fix it', requestId: 'req-relay' };
+
+    const refused = await execute('harness', launch, signal(), CALLER);
+    expect(refused).toEqual({
+      text: 'Harness action is unavailable in the current state. Janissary is not connected.',
+      isError: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).not.toHaveBeenCalled();
+    const listed = await execute('harness', { action: 'list' }, signal(), CALLER);
+    expect(JSON.parse(listed.text)).toMatchObject({ runs: [] });
+
+    answering = true;
+    const admitted = await execute('harness', launch, signal(), CALLER);
+    expect(admitted.isError).toBe(false);
+    expect(JSON.parse(admitted.text)).toMatchObject({ runId: 'run-1' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    expect(calls).toEqual(['roles', 'roles']);
+    f.processes.killAll();
+  });
+
+  it('refuses a role launch whose relayed listing cannot be parsed', async () => {
+    const { relay } = fakeRolesRelay(() => '{"roles":[{"name":"Planning","description":"","models":"nope"}]}');
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await spawnCaller(f.processes);
+    const refused = await farSideExecutor()('harness', { action: 'launch', role: 'Planning', command: 'fix it' }, signal(), CALLER);
+    expect(refused).toEqual({
+      text: 'Harness action is unavailable in the current state. Roles listing is malformed.',
+      isError: true,
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).not.toHaveBeenCalled();
+    f.processes.killAll();
+  });
+
+  it('refuses a far role launch with no connected relay after the grace window', async () => {
+    const f = fixture(ROLE_CATALOG);
+    await spawnCaller(f.processes);
+    f.processes.linkChanged(performance.now() - 60_000);
+    const refused = await farSideExecutor()('harness', { action: 'launch', role: 'Planning', command: 'fix it' }, signal(), CALLER);
+    expect(refused).toEqual({
+      text: 'Harness action is unavailable in the current state. Janissary is not connected.',
+      isError: true,
+    });
+    expect(f.clones.create).not.toHaveBeenCalled();
+    f.processes.killAll();
+  });
+
+  it('refuses a remote role launch with no relay bound at all', async () => {
+    const f = fixture(ROLE_CATALOG);
+    const refused = await f.delegation.harness(
+      'harness',
+      { action: 'launch', launch: { role: 'Planning', command: 'fix it' } },
+      signal(),
+      CALLER,
+    );
+    expect(refused).toEqual({
+      text: 'Harness action is unavailable in the current state. Janissary is not connected.',
+      isError: true,
+    });
+    expect(f.clones.create).not.toHaveBeenCalled();
+    f.processes.killAll();
+  });
+
+  it('walks two concurrent remote role launches over interleaved relay answers with their own snapshots', async () => {
+    const answers: Array<(result: { text: string; isError: boolean }) => void> = [];
+    const relay: ToolExecutor = () => new Promise((resolve) => { answers.push(resolve); });
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await spawnCaller(f.processes);
+    const execute = farSideExecutor();
+
+    const alpha = execute('harness', { action: 'launch', role: 'Alpha', command: 'alpha task' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+    const beta = execute('harness', { action: 'launch', role: 'Beta', command: 'beta task' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(answers).toHaveLength(2);
+
+    answers[1]?.({
+      text: roleListing([{ name: 'Beta', models: [{ harness: 'codex', model: 'codex-model' }] }]),
+      isError: false,
+    });
+    const betaResult = await beta;
+    expect(betaResult.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    answers[0]?.({
+      text: roleListing([{ name: 'Alpha', models: [{ harness: 'claude', model: 'claude-model' }] }]),
+      isError: false,
+    });
+    const alphaResult = await alpha;
+    expect(alphaResult.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(await runView(f, 'run-1')).toMatchObject({
+      attempts: [{ harness: 'codex', model: 'codex-model', outcome: 'running' }],
+    });
+    expect(await runView(f, 'run-2')).toMatchObject({
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'running' }],
+    });
+    f.processes.killAll();
+  });
+
+  it('resolves a remote role launch over the real relay frame bound by the endpoint', async () => {
+    const f = fixture(ROLE_CATALOG);
+    await spawnCaller(f.processes);
+    const pending = farSideExecutor()('harness', { action: 'launch', role: 'Planning', command: 'fix it' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = relayedCall();
+    expect(frame.tool).toBe('roles');
+    f.processes.mcpResult({
+      type: 'mcp-result',
+      call: frame.call,
+      text: roleListing([{ name: 'Planning', models: [{ harness: 'claude', model: 'claude-model' }] }]),
+      isError: false,
+    });
+    const admitted = await pending;
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    expect(await runView(f)).toMatchObject({
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'running' }],
+    });
+    f.processes.killAll();
+  });
+
+  it('refuses a remote role launch from an unresolvable caller before any relay read', async () => {
+    const { relay, calls } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning', models: [{ harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await spawnCaller(f.processes);
+    const refused = await farSideExecutor()(
+      'harness', { action: 'launch', role: 'Planning', command: 'fix it' }, signal(), { sourceId: 'r1' },
+    );
+    expect(refused).toEqual({ text: 'Harness action is unavailable in the current state.', isError: true });
+    expect(calls).toEqual([]);
+    f.processes.killAll();
+  });
+
+  it('launches explicitly with a relay bound without triggering a relay read', async () => {
+    const { relay, calls } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning', models: [{ harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    await launched(f);
+    expect(calls).toEqual([]);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    f.processes.killAll();
+  });
+
+  it('launches explicitly with no relay bound at all', async () => {
+    const f = fixture(ROLE_CATALOG);
+    await launched(f);
+    expect(f.clones.create).toHaveBeenCalledWith('run-1');
+    expect(vi.mocked(spawnPty).mock.calls.some(([program]) => program === 'claude')).toBe(true);
     f.processes.killAll();
   });
 

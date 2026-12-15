@@ -8,6 +8,7 @@ import {
   type LaunchReceipt,
   type LaunchRefusal,
   type LaunchRequest,
+  type RoleResolution,
 } from './admission.js';
 import { answerClarification } from './caller-question.js';
 import { CallerWrites } from './caller-writes.js';
@@ -44,8 +45,12 @@ export type RunServiceOptions = Readonly<{
 }>;
 
 // A nested launch names the run that owns its caller tab. callerRun resolves it; the run record
-// only needs to keep the link.
-export type RunLaunchOptions = Readonly<{ callerRunId?: string }>;
+// only needs to keep the link. A per-launch role resolver replaces the service capability for that
+// one synchronous admission only, so concurrent launches never observe each other's snapshots.
+export type RunLaunchOptions = Readonly<{
+  callerRunId?: string;
+  resolveRole?: (role: string) => RoleResolution;
+}>;
 
 export type RunActionOutcome = Readonly<{ record: RunRecord }> | Readonly<{ refusal: Refusal }>;
 
@@ -90,7 +95,10 @@ export class RunService {
   // the receipt. The child start is queued so no workspace, tab, or PTY call can run before the
   // caller has the receipt.
   launch(caller: RunCaller, request: LaunchRequest, options: RunLaunchOptions = {}): LaunchOutcome {
-    const admission = admitLaunch(request, this.capabilities, this.link);
+    const capabilities = options.resolveRole === undefined
+      ? this.capabilities
+      : { ...this.capabilities, resolveRole: options.resolveRole };
+    const admission = admitLaunch(request, capabilities, this.link);
     if ('refusal' in admission) return admission;
     const { launch, snapshot } = admission;
     const fingerprint = launchFingerprint(launch);

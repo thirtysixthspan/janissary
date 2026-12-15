@@ -4,7 +4,7 @@ import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { HarnessRequest } from '../harness/delegation/tool.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
-import type { TypedToolExecutor } from '../mcp/tools.js';
+import type { ToolExecutor, TypedToolExecutor } from '../mcp/tools.js';
 import type { PendingQuestions } from './serve-pending-questions.js';
 
 // The remote server's process table. Every remote harness tab, every remote tab's persistent
@@ -51,6 +51,9 @@ export type FarSideDelegation = Readonly<{
   readCatalog: CatalogReader;
   incarnationOf: IncarnationResolver;
   questions: PendingQuestions;
+  // The endpoint owns the roles relay and hands it to the delegation when it is built, since the
+  // delegation is constructed before any endpoint exists. Absent on a delegation with no endpoint.
+  bindRolesRelay?: (relay: ToolExecutor) => void;
 }>;
 
 // The run host's own edges into the process table beside the endpoint wiring: a process that

@@ -77,6 +77,7 @@ export class FarSideMcp {
     );
     if (delegation !== undefined) {
       this.catalogSubscription = forwardCatalogChanges(this.handler.notify, delegation.readCatalog);
+      delegation.bindRolesRelay?.(this.relay);
     }
     this.server = createMcpServer(this.handler, this.token, this.scoped);
     this.ready = new Promise<void>((resolve, reject) => {
