@@ -36,12 +36,6 @@ export type SessionListener = {
 };
 
 type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
-type OutputFrame = Extract<ServerFrame, { type: 'output' }>;
-type HistoryFrame = Extract<ServerFrame, { type: 'shell-history' }>;
-type GateEventFrame = Extract<ServerFrame, { type: 'gate-event' }>;
-type BusyTransitionFrame = Extract<ServerFrame, { type: 'busy-transition' }>;
-type ResumeEventFrame = Extract<ServerFrame, { type: 'resume-event' }>;
-type ResumeCancelFrame = Extract<ServerFrame, { type: 'resume-cancel' }>;
 type ExitFrame = Extract<ServerFrame, { type: 'exit' }>;
 type ChildCreatedFrame = Extract<ServerFrame, { type: 'child-created' }>;
 type ChildStateFrame = Extract<ServerFrame, { type: 'child-state' }>;
@@ -55,20 +49,28 @@ export type SessionRouterHandlers = {
   onChildFrame?: (frame: ChildFrame) => void;
 };
 
-type HeldFrame = Exclude<PendingFrame, { type: 'exit' }>;
+type DeliveredFrame = Exclude<PendingFrame, ExitFrame | ChildFrame>;
 
-// Deliver one held frame to the listener that just registered, in arrival order. The exit frame is
-// the one that ends a listener's life, so `attach` handles it and this covers the rest.
-function deliverHeldFrame(listener: SessionListener, frame: HeldFrame): void {
-  if (frame.type === 'output') { listener.onOutput(frame.data); return; }
-  if (frame.type === 'shell-history') { listener.onHistory?.(frame.runs); return; }
-  if (frame.type === 'gate-event') { listener.onGateEvent?.(frame.message, frame.capturedAt, true, frame.capture); return; }
-  if (frame.type === 'busy-transition') { listener.onBusyTransition?.(frame.busy, frame.unread); return; }
-  if (frame.type === 'resume-event') { listener.onResumeEvent?.(frame.reset, frame.capturedAt, true, frame.capture); return; }
-  if (frame.type === 'resume-cancel') { listener.onResumeCancel?.(); return; }
-  if (frame.type === 'child-created') { listener.onChildCreated?.(frame); return; }
-  if (frame.type === 'child-state') { listener.onChildState?.(frame); return; }
-  listener.onChildClosed?.(frame);
+type Delivery = {
+  [K in DeliveredFrame['type']]: (listener: SessionListener, frame: Extract<DeliveredFrame, { type: K }>, replayed: boolean) => void;
+};
+
+// The one place a frame kind meets its listener callback, consulted both live and when `attach`
+// replays what was held. Every kind here is held for a late attach for the same reason: an attach
+// after a restart replays before its tabs exist, and the rebuilt tab registers its listener a moment
+// after the replay lands. `replayed` tells a gate or limit report which of those two paths it took.
+const DELIVERY: Delivery = {
+  'output': (listener, frame) => { listener.onOutput(frame.data); },
+  'shell-history': (listener, frame) => { listener.onHistory?.(frame.runs); },
+  'gate-event': (listener, frame, replayed) => { listener.onGateEvent?.(frame.message, frame.capturedAt, replayed, frame.capture); },
+  'busy-transition': (listener, frame) => { listener.onBusyTransition?.(frame.busy, frame.unread); },
+  'resume-event': (listener, frame, replayed) => { listener.onResumeEvent?.(frame.reset, frame.capturedAt, replayed, frame.capture); },
+  'resume-cancel': (listener) => { listener.onResumeCancel?.(); },
+};
+
+function deliver(listener: SessionListener, frame: DeliveredFrame, replayed: boolean): void {
+  const entry = DELIVERY[frame.type] as (listener: SessionListener, frame: DeliveredFrame, replayed: boolean) => void;
+  entry(listener, frame, replayed);
 }
 
 export class SessionRouter {
@@ -100,7 +102,7 @@ export class SessionRouter {
         continue;
       }
       if (isChildFrame(frame)) { this.child(frame); continue; }
-      deliverHeldFrame(listener, frame);
+      deliver(listener, frame, true);
     }
     if (this.pending.overflowed()) this.handlers.onTruncatedReplay?.();
   }
@@ -143,64 +145,20 @@ export class SessionRouter {
     );
   }
 
-  output(frame: OutputFrame): void {
+  // Every process frame enters here. Exit and the delegated-child family keep their own paths;
+  // the rest reach the listener through the delivery table, or are held while an attach settles.
+  route(frame: PendingFrame): void {
+    if (frame.type === 'exit') { this.exit(frame); return; }
+    if (isChildFrame(frame)) { this.child(frame); return; }
     const listener = this.sessions.get(frame.id);
-    if (listener) listener.onOutput(frame.data);
+    if (listener) deliver(listener, frame, false);
     else if (this.holding) this.pending.hold(frame);
   }
-
-  // Held for a tab still being built exactly as output is, and for the same reason: an attach after a
-  // restart replays before its tabs exist, and the history is the whole point of that replay.
-  history(frame: HistoryFrame): void {
-    const listener = this.sessions.get(frame.id);
-    if (listener) listener.onHistory?.(frame.runs);
-    else if (this.holding) this.pending.hold(frame);
-  }
-
-  // Held exactly like `output`/`history` for the same reason: a gate detected the instant an attach
-  // replays it must not be dropped just because the rebuilt tab's listener has not registered yet.
-  gateEvent(frame: GateEventFrame): void {
-    const listener = this.sessions.get(frame.id);
-    if (listener) listener.onGateEvent?.(frame.message, frame.capturedAt, false, frame.capture);
-    else if (this.holding) this.pending.hold(frame);
-  }
-
-  // Held the same way, for the one busy-transition frame `DetachedPeer.accept()` sends on a
-  // successful attach (decision 20 of the auto-accept-while-detached plan) — it can arrive before the
-  // rebuilt tab's listener registers just as easily as a replayed `output` frame can.
-  busyTransition(frame: BusyTransitionFrame): void {
-    const listener = this.sessions.get(frame.id);
-    if (listener) listener.onBusyTransition?.(frame.busy, frame.unread);
-    else if (this.holding) this.pending.hold(frame);
-  }
-
-  // Held the same way a gate event is: a limit detected the instant an attach replays it must
-  // reach the rebuilt tab, whose listener registers a moment after the replay lands.
-  resumeEvent(frame: ResumeEventFrame): void {
-    const listener = this.sessions.get(frame.id);
-    if (listener) listener.onResumeEvent?.(frame.reset, frame.capturedAt, false, frame.capture);
-    else if (this.holding) this.pending.hold(frame);
-  }
-
-  // Held exactly as the resume-event it withdraws is, so a limit that cleared while detached replays
-  // after the report it follows and the rebuilt tab ends up with no pending resume.
-  resumeCancel(frame: ResumeCancelFrame): void {
-    const listener = this.sessions.get(frame.id);
-    if (listener) listener.onResumeCancel?.();
-    else if (this.holding) this.pending.hold(frame);
-  }
-
-  // The delegated-child projection family, held and delivered exactly as output is: a replayed
-  // creation, edge, or closure can arrive before the attach that rebuilds the child's tab has
-  // registered its listener, and dropping it would leave the projection missing a child forever.
-  childCreated(frame: ChildCreatedFrame): void { this.child(frame); }
-
-  childState(frame: ChildStateFrame): void { this.child(frame); }
-
-  childClosed(frame: ChildClosedFrame): void { this.child(frame); }
 
   // A child frame goes to the process listener that declared the handler it needs, and otherwise
-  // to the caller-side projection, which owns the projected tab.
+  // to the caller-side projection, which owns the projected tab. Held like the rest while an
+  // attach settles: dropping a replayed creation, edge, or closure would leave the projection
+  // missing a child forever.
   private child(frame: ChildFrame): void {
     const listener = this.sessions.get(frame.id);
     if (listener === undefined) {
@@ -214,7 +172,7 @@ export class SessionRouter {
     this.handlers.onChildFrame?.(frame);
   }
 
-  exit(frame: ExitFrame): void {
+  private exit(frame: ExitFrame): void {
     const listener = this.sessions.get(frame.id);
     const spawned = this.spawned.get(frame.id);
     this.forget(frame.id);
