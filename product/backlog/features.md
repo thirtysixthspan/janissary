@@ -9,8 +9,6 @@
 
 * Let subplans with no dependency on each other run as concurrent harness children, each on its own branch, merged in subplan order.
 
-* update rate-plan-complexity based on recent planning outcomes.
-
 * Run a project setup script when a new workspace is provisioned. Conductor runs a repository-specific setup script after checkout to install dependencies or generate files. Janissary provisions a clean clone for a workspaced shell or harness, and profiles can launch a sequence of application commands (`product/specs/workspaced-agent.md`, `product/specs/profiles.md`). Let a project opt into a setup script that runs inside each new workspace before its first shell or harness starts, and show setup progress and failures alongside clone progress. Estimated complexity is high because setup has to participate in readiness and cancellation on both local and remote hosts. [Conductor workspace setup scripts](https://www.conductor.build/docs/reference/scripts#setup-scripts)
 
 ## deferred
