@@ -3,9 +3,6 @@
 ## ready
 
 
-* Reduce the cognitive complexity of `startAttempt()` in `src/remote/serve-delegation-role-walk.ts` (line 111), reported at 21 against the allowed 15 in a file scoring 55.68 FTA across 175 lines. The async attempt starter awaits workspace readiness, abort and terminal checks, and spawn, repeating the fail-or-unregister outcome and the quiet workspace release in each error path, so those cleanup blocks can be lifted into local helpers in the same file without changing the class's public surface. This target is risk-sensitive because it starts delegated harness runs over the remote channel and spawns their PTY child, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `startAttempt()` in `src/remote/serve-delegation-role-walk.ts`. Severity: **medium**.
-
-
 * Define each remote process frame's listener delivery once instead of separately for the live path and the attach-replay path.
 
 Existing Debt: A process frame kind is routed in three parallel tables — the type switch in `src/remote/channel/dispatch.ts`, one method per kind on `SessionRouter` in `src/remote/channel/sessions.ts`, and the held-frame replay switch `deliverHeldFrame` in the same file — so the rule for which listener callback a frame reaches, and whether it is held for a late attach, is written three times per kind. Severity: 5/10
