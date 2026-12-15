@@ -2,8 +2,6 @@
 
 ## ready
 
-* connections-tab (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are that "The heading row appears only when the list has rows.", the row tooltip composition (Name, then record title, then kind; a live row has no record-title line), and that a reader's preamble/query expand-or-collapse choice survives later streamed updates. Fix in `documentation/user-documentation/command-bar/connections.md`, optionally mirrored in `help/connections.md`, evidenced by `product/specs/connections-tab.md` and `web/src/plugins/connections/ConnectionList.tsx`.
-
 * editor-plugins (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that a plugin's implementation is fetched the first time one of its chords is pressed and reused afterwards (a session that never presses a plugin chord never downloads it), and the load/handler deadline implemented as 1000 ms with reason `handler timed out after 1000 ms`. Fix in the editor-plugin paragraph of `documentation/user-documentation/tab-types/editor.md` (with a keys-help note if brevity allows), evidenced by `product/specs/editor-plugins.md`, `web/src/editor/plugins/host.ts`, `web/src/editor/plugins/registry.ts`, and `src/plugins/guard.ts`.
 
 * editor-tab (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are caret geometry (accent-colored vertical line, 2 pixels wide, blinking hard on/off on a 1-second cycle, at the exact character column without shifting text), authorized first save creating the target and missing parents in one exclusive create (rival creator leaves nothing written plus the overwrite prompt; containment refusal creates no folder; other failure removes the partial file), and rename containment using a local boundary never the authorization root. Fix in `documentation/user-documentation/tab-types/editor.md`, evidenced by `product/specs/editor-tab.md`, `web/src/theme.css`, `src/editor/save.ts`, and `src/tab/rename-editor.ts`.
@@ -47,6 +45,8 @@
 ## declined
 
 ## resolved
+
+* connections-tab — documented in documentation/user-documentation/command-bar/connections.md, help/connections.md (removed 2026-12-15)
 
 * application-config — documented in documentation/user-documentation/getting-started/configuration.md (removed 2026-12-15)
 
