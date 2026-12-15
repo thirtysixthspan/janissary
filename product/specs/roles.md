@@ -252,3 +252,12 @@ The per-role MCP resource `roles://catalog/<role>` resolves a name the same way,
 its segment is percent-decoded, then trimmed and matched case-insensitively against only the role
 names in the file in effect, reporting the stored spelling, so a built-in name the file in effect
 does not contain does not match there even though it resolves here (see [[mcp-server]]).
+
+The role launch forms resolve a name that same file-in-effect-only way. A `harness` MCP `launch`
+carrying `role`, an interactive `harness --role <name>`, and the dialog command that form builds
+match the supplied name trimmed and case-insensitively against only the role names in the file in
+effect, reporting the stored spelling. A built-in name the file does not contain is unknown to
+these launch forms, and a role with no enabled entries has nothing to try; there is no
+built-in-entries fallback for them. That is unlike ACP role resolution above, whose built-in
+entries and grants for a missing role and built-in defaults for an existing role with no entries
+are unchanged.
