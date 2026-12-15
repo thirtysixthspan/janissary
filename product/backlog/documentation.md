@@ -2,8 +2,6 @@
 
 ## ready
 
-* activity-log (4/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: the page does not state that captured shell executions such as `!git status` from a tab command bar (and shell tool steps that append transcript entries) are logged, while interactive terminal sessions are not. Fix in `documentation/user-documentation/getting-started/activity-log.md`, evidenced by `product/specs/activity-log.md`, `src/commands/shell.ts`, `src/shell/manager.ts`, and `src/activity-log/logger.ts`.
-
 * agent-memory (4/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are owner-only store permissions ("The directory and the store files are readable by their owner only", tightened on open unless symlink/other-owner/unchangedable) and minus-runs reading as `NOT` (`alpha --"beta"`, `alpha --("beta" OR "gamma")`) plus `"a"*b` reading text after `"phrase"*` as a separate word. Fix in `documentation/user-documentation/advanced-agents/agent-memory.md` mirrored briefly in `help/memory.md`, evidenced by `product/specs/agent-memory.md`, `src/memory/store.ts`, `src/memory/query.ts`, and `src/memory/query-tokens.ts`.
 
 * file-list-stat (4/10) — 11 correct, 3 missing, and 0 wrong of 14 facts: missing for `file list` are directories-first then case-insensitive alphabetical listing order (symlinks sort with files), omission of `.svn`, `.hg`, `.DS_Store`, and `Thumbs.db`, and an unreadable directory answering `forbidden`. Fix in `help/file.md`, evidenced by `product/specs/file-list-stat.md`, `src/file-list/list-core.ts`, `src/file-list/command.ts`, `src/file-stat/command.ts`, and `src/file-row.ts`.
@@ -73,6 +71,8 @@
 ## declined
 
 ## resolved
+
+* activity-log — documented in documentation/user-documentation/getting-started/activity-log.md (removed 2026-12-15)
 
 * web-fetch — documented in help/web.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-15)
 

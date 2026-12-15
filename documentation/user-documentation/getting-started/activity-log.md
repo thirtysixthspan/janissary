@@ -30,7 +30,7 @@ Janissary creates the directory when it writes the first entry, so opening the a
 
 ## What gets logged
 
-Command input and its resulting output are logged as separate lines, so you can follow the request and the response in order. Core ACP prompts and responses are included.
+Command input and its resulting output are logged as separate lines, so you can follow the request and the response in order. Core ACP prompts and responses are included. Captured shell executions are logged too, such as `!git status` run from a tab's command bar, and shell tool steps that append transcript entries. Interactive terminal sessions are not logged here; they use their terminal recordings instead.
 
 Each line holds those three fields. The field named `agent` identifies the tab label; it does not name an agent-tab type.
 
