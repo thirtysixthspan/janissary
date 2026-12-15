@@ -2,8 +2,6 @@
 
 ## ready
 
-* pull-request-review (3/10) — 16 correct, 3 missing, and 0 wrong of 19 facts: missing are that references to other tasks provide detection guidance only and do not redirect implementation or substitute a human-only handoff, the final-recovery checkout-reset condition (only when clean with no branch-missing commits) with branch-dependency reinstall after manifest/lockfile change, and that a delegated step's checks measure from where its first attempt started with multi-commit publications reviewed as a range. Fix in `documentation/user-documentation/workflows/pull-request-review.md`, evidenced by `product/specs/pull-request-review.md`, `ai/guidelines/harness-delegation.md`, `ai/tasks/feature/build-a-complex-feature.md`, and `ai/tasks/feature/review-pull-request.md`.
-
 * pull-request-testing (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing is that a delegated feature-workflow test run installs nothing in its fresh workspace before its own preparation on `master` and its audited update. Fix in "Which branch runs" in `documentation/user-documentation/workflows/testing-a-pull-request.md`, evidenced by `product/specs/pull-request-testing.md` and `ai/tasks/feature/build-a-complex-feature.md`.
 
 * quit-confirmation (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are that `Enter` runs whichever button is currently selected in the plain quit dialog, that while a save runs repeated `y`, `Enter` on **Save**, and clicks on it do nothing, and that modal trapping continues through every prompt in a quit walk with no gap including `Cmd+W`/`Ctrl+W` doing nothing for the whole walk. Fix in `documentation/user-documentation/command-bar/commands.md` and `help/quit.md`, evidenced by `product/specs/quit-confirmation.md`, `web/src/QuitDialog/QuitDialog.tsx`, and `web/src/unsaved-work/SaveChangesDialog.tsx`.
@@ -27,6 +25,8 @@
 ## declined
 
 ## resolved
+
+* pull-request-review — documented in documentation/user-documentation/workflows/pull-request-review.md (removed 2026-12-15)
 
 * notifications — documented in documentation/user-documentation/tab-types/notifications.md, documentation/user-documentation/getting-started/configuration.md (removed 2026-12-15)
 
