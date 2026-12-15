@@ -2,7 +2,7 @@
 
 Your job: find the functions in `src/` and `web/src/` that carry too much cognitive complexity, and log each one as a new entry under the `## development` section of `product/backlog/technical-debt.md`. This task **researches and records** complexity hotspots. It never edits a source file, never extracts a helper, never touches a test. Resolving what lands here belongs to [`reduce-complexity.md`](../hygiene/reduce-complexity.md), and every entry you write says so explicitly.
 
-The signals are the same ones [`reduce-complexity.md`](../hygiene/reduce-complexity.md) reads: the `sonarjs/cognitive-complexity` warnings from `npm run lint`, and the per-file FTA scores from `npm run quality`. The difference is the output. That task refactors one function per run and verifies it. This task refactors nothing. It writes down the hotspots it found, with the before-numbers and the location, so whoever picks one up can go straight to the extraction without re-running the whole toolchain to rediscover the target.
+The signals are the ones [`reduce-complexity.md`](../hygiene/reduce-complexity.md) measures for its target: the `sonarjs/cognitive-complexity` warnings from `npm run lint`, and the per-file FTA scores from `npm run quality`. The difference is scope and output. That task measures and refactors only the one function it is named, and never searches for one, so this task is where targets come from. This task refactors nothing. It writes down the hotspots it found, with the before-numbers and the location, so whoever picks one up can go straight to the extraction without re-running the whole toolchain to rediscover the target.
 
 **Run only the two analysis commands named in Step 2.** `npm run lint` and `npm run quality` are this task's instruments and you must run them — a cognitive-complexity score is not something you can eyeball. Do not run `npm run test`, `npm run typecheck`, `npm run check`, `$janissary/scripts/run.mjs check-diff`, or any build. You are changing no code, so there is nothing to verify. Plain read-only shell commands used to navigate (`ls`, `find`, `grep`, `wc -l`, `git log`) are fine.
 
@@ -85,13 +85,13 @@ Cross out any candidate that `reduce-complexity.md` could not act on:
 3. **The complexity cannot come down without changing the file's public API.** An extraction that forces an exported signature to change, or breaks an existing `import`, is out of bounds for that task.
 4. **The fix would span more than one source file.** `reduce-complexity.md` edits exactly one.
 
-Note what you are **not** filtering on. `reduce-complexity.md` accepts a named work item even when the item would fail its own selection safeguards, so none of the following disqualify a candidate here:
+Note what you are **not** filtering on. `reduce-complexity.md` refactors whatever function it is named, with no threshold or excluded files, so none of the following disqualify a candidate here:
 
-- The file is `src/controller.ts`, `src/main.ts`, or another file that task would skip when choosing for itself.
+- The file is `src/controller.ts`, `src/main.ts`, or another of the tree's riskiest files.
 - The file handles security, crypto, shell execution, PTY/terminal, or network work.
 - The function is only slightly over the limit, or is not flagged by lint at all but reads as clearly tangled.
 
-These do not block the entry — they change how you describe it. Any candidate in that group is **risk-sensitive**, and its backlog bullet must say so plainly, in its own sentence, so the person who picks it up knows before they open the file that they are working somewhere the default selection rules would have avoided. A risk-sensitive entry never carries a severity above **medium**.
+These do not block the entry — they change how you describe it. Any candidate in that group is **risk-sensitive**, and its backlog bullet must say so plainly, in its own sentence, so the person who picks it up knows before they open the file that they are working somewhere that calls for extra care. A risk-sensitive entry never carries a severity above **medium**.
 
 What survives is your candidate list. Record, for each: the file, the function name and starting line, the reported complexity against the allowed limit, the file's FTA score and line count, and whether it is risk-sensitive.
 
