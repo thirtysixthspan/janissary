@@ -2,8 +2,6 @@
 
 ## ready
 
-* pull-request-testing (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing is that a delegated feature-workflow test run installs nothing in its fresh workspace before its own preparation on `master` and its audited update. Fix in "Which branch runs" in `documentation/user-documentation/workflows/testing-a-pull-request.md`, evidenced by `product/specs/pull-request-testing.md` and `ai/tasks/feature/build-a-complex-feature.md`.
-
 * quit-confirmation (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are that `Enter` runs whichever button is currently selected in the plain quit dialog, that while a save runs repeated `y`, `Enter` on **Save**, and clicks on it do nothing, and that modal trapping continues through every prompt in a quit walk with no gap including `Cmd+W`/`Ctrl+W` doing nothing for the whole walk. Fix in `documentation/user-documentation/command-bar/commands.md` and `help/quit.md`, evidenced by `product/specs/quit-confirmation.md`, `web/src/QuitDialog/QuitDialog.tsx`, and `web/src/unsaved-work/SaveChangesDialog.tsx`.
 
 * scheduling (3/10) — 15 correct, 4 missing, and 0 wrong of 19 facts: missing are the verbatim section titles `System Schedules`/`Tab Schedules`, docked Next Run showing time-of-day only (paused shown whole), schedules initial-selection/scroll/trash-and-`+` selection preservation, and the exact picker message `No valid runscripts. Add a valid .rs file under .janissary/scripts.` Fix in `documentation/user-documentation/automation/scheduling.md` (keys possibly also in `help/keys.md`), evidenced by `product/specs/scheduling.md`, `web/src/plugins/schedules/SchedulesRows.tsx`, and `web/src/ScheduleLaunchDialog/ScheduleDialog.tsx`.
@@ -25,6 +23,8 @@
 ## declined
 
 ## resolved
+
+* pull-request-testing — documented in documentation/user-documentation/workflows/testing-a-pull-request.md (removed 2026-12-15)
 
 * pull-request-review — documented in documentation/user-documentation/workflows/pull-request-review.md (removed 2026-12-15)
 
