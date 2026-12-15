@@ -9,7 +9,7 @@ import { RESUME_ENTRY_ID } from './auto-resume.js';
 import type { HarnessLaunch, HarnessRoleLaunch } from './command-parse.js';
 import type { RoleSignal } from './delegation/role-walk-classify.js';
 import { CHILD_EXITED_REASON } from './delegation/run-launch-outcome.js';
-import { createRoleWalk, formatRoleExhaustion, type RoleWalk } from './delegation/role-walk.js';
+import { createRoleWalk, formatRoleExhaustion, type RoleWalk, type RoleWalkEntry } from './delegation/role-walk.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { buildRoleAttemptLaunch, rolePreferenceRefusal, roleReplacementTab, roleSignalForCapture } from './role-tab-attempt.js';
 import { HarnessScreenReader, type ScreenCapture } from './screen.js';
@@ -141,44 +141,12 @@ export class RoleTabWalkDriver {
     }
     const liveTab = this.managers.tab.harnessTab(label);
     const tab = liveTab?.harness.status === 'exited' ? undefined : liveTab;
-    if (tab === undefined) {
-      // An exited harness status (a remote session left open as terminated) is a gone tab too.
-      // A remote label refusal relaunches the same launch under the next free name: the attempt
-      // tab vanished pre-ready and a harness tab with the current entry's harness name, absent
-      // when the attempt opened, stands in its place. Re-acquiring it reports nothing to the
-      // walker — same instance, current entry, latches, and ledger — and resets only the
-      // capture source and reader, keeping the prompt withheld. A same-model manual tab on the
-      // same remote can still be adopted when it is the unique qualifying candidate.
-      const replacement = walk.remote === undefined || walk.readySeen ? undefined
-        : roleReplacementTab(this.managers.tab.tabs, label, walk.knownLabels, entry, walk.remote);
-      if (replacement === undefined) {
-        this.disposeReader(walk);
-        this.report(walk, { kind: 'exit', error: CHILD_EXITED_REASON });
-      } else {
-        walk.label = replacement.label;
-        walk.knownLabels.add(replacement.label);
-        this.disposeReader(walk);
-      }
-      return;
-    }
+    if (tab === undefined) return this.releaseGoneTab(walk, label, entry);
     if (tab.harness.provisionError !== undefined) {
       this.report(walk, { kind: 'startup-refusal', error: tab.harness.provisionError });
       return;
     }
-    // Remote tabs have no local reader, so the driver builds its own on the attempt's PTY id —
-    // rebuilt when the id changes from the placeholder channel's to the far harness's — fed by
-    // the same PTY data events the remote session publishes locally.
-    let capture: ScreenCapture | undefined;
-    if (walk.remote === undefined) {
-      capture = this.opener.latestScreenText(label);
-    } else if (tab.harness.ptyId) {
-      if (walk.remoteReader?.ptyId !== tab.harness.ptyId) {
-        this.disposeReader(walk);
-        const dims = this.managers.pty.spawnDimensions();
-        walk.remoteReader = { ptyId: tab.harness.ptyId, reader: new HarnessScreenReader(tab.harness.ptyId, dims.cols, dims.rows) };
-      }
-      capture = walk.remoteReader.reader.latestCapture();
-    }
+    const capture = this.captureFor(walk, label, tab.harness.ptyId);
     const signal = capture === undefined ? undefined : roleSignalForCapture(entry.harness, capture.text);
     if (signal !== undefined) {
       this.report(walk, signal);
@@ -193,19 +161,55 @@ export class RoleTabWalkDriver {
       // Every tab starts busy, so busy before the first ready capture is startup, not work:
       // only a running, captured, idle, unquestioned tick is ready — the tick that releases
       // the withheld prompt, or, on a no-prompt launch, commits as the person's tab.
-      if (tab.harness.status === 'running' && capture !== undefined && !busy) {
-        walk.readySeen = true;
-        if (walk.variant.prompt === undefined) {
-          this.report(walk, { kind: 'working' });
-        } else {
-          this.managers.schedule.set(label, [oneShotRunEntry('run-1', walk.variant.prompt)]);
-        }
-      }
+      if (tab.harness.status === 'running' && capture !== undefined && !busy) this.markReady(walk, label);
       return;
     }
     // Busy after ready — after the prompt was released, or the person taking the tab over
     // while the prompt is still withheld — is the working commit.
     if (busy) this.report(walk, { kind: 'working' });
+  }
+
+  private markReady(walk: RoleWalkState, label: string): void {
+    walk.readySeen = true;
+    if (walk.variant.prompt === undefined) {
+      this.report(walk, { kind: 'working' });
+    } else {
+      this.managers.schedule.set(label, [oneShotRunEntry('run-1', walk.variant.prompt)]);
+    }
+  }
+
+  private releaseGoneTab(walk: RoleWalkState, label: string, entry: RoleWalkEntry): void {
+    // An exited harness status (a remote session left open as terminated) is a gone tab too.
+    // A remote label refusal relaunches the same launch under the next free name: the attempt
+    // tab vanished pre-ready and a harness tab with the current entry's harness name, absent
+    // when the attempt opened, stands in its place. Re-acquiring it reports nothing to the
+    // walker — same instance, current entry, latches, and ledger — and resets only the
+    // capture source and reader, keeping the prompt withheld. A same-model manual tab on the
+    // same remote can still be adopted when it is the unique qualifying candidate.
+    const replacement = walk.remote === undefined || walk.readySeen ? undefined
+      : roleReplacementTab(this.managers.tab.tabs, label, walk.knownLabels, entry, walk.remote);
+    if (replacement === undefined) {
+      this.disposeReader(walk);
+      this.report(walk, { kind: 'exit', error: CHILD_EXITED_REASON });
+    } else {
+      walk.label = replacement.label;
+      walk.knownLabels.add(replacement.label);
+      this.disposeReader(walk);
+    }
+  }
+
+  // Remote tabs have no local reader, so the driver builds its own on the attempt's PTY id —
+  // rebuilt when the id changes from the placeholder channel's to the far harness's — fed by
+  // the same PTY data events the remote session publishes locally.
+  private captureFor(walk: RoleWalkState, label: string, ptyId: string | undefined): ScreenCapture | undefined {
+    if (walk.remote === undefined) return this.opener.latestScreenText(label);
+    if (!ptyId) return undefined;
+    if (walk.remoteReader?.ptyId !== ptyId) {
+      this.disposeReader(walk);
+      const dims = this.managers.pty.spawnDimensions();
+      walk.remoteReader = { ptyId, reader: new HarnessScreenReader(ptyId, dims.cols, dims.rows) };
+    }
+    return walk.remoteReader.reader.latestCapture();
   }
 
   // Report one signal and act on the walker's outcome alone. A usage-limit report only latches
