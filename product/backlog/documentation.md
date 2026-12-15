@@ -2,8 +2,6 @@
 
 ## ready
 
-* application-config (3/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are the launch-sweep suffix restriction (`.txt` for transcripts and captures, `.cast` for recordings, `.json` for activity logs, `.log` for server logs, with captures and shell transcripts not stated `.txt`-only) and that unknown event names and non-object entries in `notifications.json` events are dropped. Fix in `documentation/user-documentation/getting-started/configuration.md`, evidenced by `product/specs/application-config.md`, `src/launch-sweeps.ts`, `src/notifications/config.ts`, and `src/config.ts`.
-
 * connections-tab (3/10) — 15 correct, 3 missing, and 0 wrong of 18 facts: missing are that "The heading row appears only when the list has rows.", the row tooltip composition (Name, then record title, then kind; a live row has no record-title line), and that a reader's preamble/query expand-or-collapse choice survives later streamed updates. Fix in `documentation/user-documentation/command-bar/connections.md`, optionally mirrored in `help/connections.md`, evidenced by `product/specs/connections-tab.md` and `web/src/plugins/connections/ConnectionList.tsx`.
 
 * editor-plugins (3/10) — 14 correct, 2 missing, and 0 wrong of 16 facts: missing are that a plugin's implementation is fetched the first time one of its chords is pressed and reused afterwards (a session that never presses a plugin chord never downloads it), and the load/handler deadline implemented as 1000 ms with reason `handler timed out after 1000 ms`. Fix in the editor-plugin paragraph of `documentation/user-documentation/tab-types/editor.md` (with a keys-help note if brevity allows), evidenced by `product/specs/editor-plugins.md`, `web/src/editor/plugins/host.ts`, `web/src/editor/plugins/registry.ts`, and `src/plugins/guard.ts`.
@@ -49,6 +47,8 @@
 ## declined
 
 ## resolved
+
+* application-config — documented in documentation/user-documentation/getting-started/configuration.md (removed 2026-12-15)
 
 * application-commands — documented in help/help.md, help/execute.md (removed 2026-12-15)
 
