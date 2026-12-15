@@ -2,8 +2,6 @@
 
 ## ready
 
-* sandbox (6/10) — 16 correct, 1 missing, and 1 wrong of 18 facts: `documentation/user-documentation/advanced-agents/workspacing.md` groups `~/.claude/settings.json` under read-only home files, but the shipped profile prefix-allows its atomic-rename writes (wrong). Missing are that `sysctl-read` is allowed and sandboxed processes can read the macOS preferences service's shared-memory cache (`cfprefs`) so Bun/Codex startup does not trap. Fix in `documentation/user-documentation/advanced-agents/workspacing.md`, evidenced by `product/specs/sandbox.md`, `src/sandbox/paths.ts`, and `src/sandbox/profile.ts`.
-
 * agent-guidance (5/10) — 14 correct, 6 missing, and 0 wrong of 20 facts: missing are the orchestrator seeding the feature map itself in the prepared workspace rather than through a delegate, strict evidence rules (one full commit ID in the checkout's object format, exact in-repository files resolving the cited symbol or section, spaces/punctuation verified as written), builder verification of `feature-map identity pull-request opened-pr` against GitHub using the confirmed PR URL, the no-`SHA:` record using the plan immediately before the move, standalone retry of the same commit with adjusted transport settings, and deferred citations to a completed plan despite edits during the work. Fix in the feature-map section of `documentation/user-documentation/workflows/pull-request-review.md`, evidenced by `product/specs/agent-guidance.md`, `src/mcp/tools.ts`, `src/memory/command.ts`, `ai/tasks/feature/build-a-feature.md`, `ai/tasks/feature/build-a-complex-feature.md`, and `ai/tasks/feature/create-a-feature-map.md`.
 
 * create (5/10) — 8 correct, 3 missing, and 0 wrong of 11 facts: `create script <name>` behavior is documented topically, but bare `help` has no create row and `help create` has no page, keyword case handling (`CREATE script deploy` works, `created` does not match, name stays lowercase-validated) is unstated, and the unsafe-path trigger for `Could not create runscript "<name>".` (symlinked or non-directory `.janissary`/`scripts`, symlinked or non-regular target) is unstated. Fix by adding `help/create.md` and an alphabetical `create script <name>` row in `help/commands.md`, evidenced by `src/commands/create.ts`, `src/schedule/system/runscript-files.ts`, `src/schedule/system/runscript.ts`, and `src/commands/create.test.ts`, with no dedicated spec at `product/specs/create.md` (relevant coverage in `product/specs/scheduling.md` and `product/specs/scripts-tab.md`) and current topical coverage in `documentation/user-documentation/command-bar/commands.md`.
@@ -93,6 +91,8 @@
 ## declined
 
 ## resolved
+
+* sandbox — documented in documentation/user-documentation/advanced-agents/workspacing.md (removed 2026-12-15)
 
 * harness — documented in documentation/user-documentation/advanced-agents/harness.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-15)
 
