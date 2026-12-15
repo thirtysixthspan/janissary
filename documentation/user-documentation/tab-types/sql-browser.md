@@ -58,7 +58,7 @@ Below the row, the grid header names what's on screen, or shows `—` when nothi
 
 The grid fits its columns to the tab automatically. When space is tight, the widest values are cut off with an ellipsis. Hover over a cut-off value to see it in full. If the tab is too narrow for all the column names, the grid scrolls sideways. The grid recalculates the fit when you resize or dock the tab. You can always see the full cell editor.
 
-To widen a column, move the mouse to the right edge of its header. When the edge lights up and the resize cursor appears, drag it to the right. The edge stays highlighted during the drag, and the grid scrolls sideways if the widened column needs more room. The grid remembers your adjustment while you page, sort, filter, or hide and show columns in the same result.
+To widen a column, move the mouse to the right edge of its header. When the edge lights up and the resize cursor appears, drag it to the right. The edge stays highlighted during the drag, and the grid scrolls sideways if the widened column needs more room. The grid remembers your adjustment while you page, sort, filter, or hide and show columns in the same result. Selecting a different table or view, or displaying a console result with a different statement or set of columns, resets widths to automatic instead of carrying your manual resize widths over.
 
 When you choose a different table or view, the tab keeps what still applies. Filters, hidden columns, and a sort on a column the new table doesn't have are dropped, and so is a switched-off filter on such a column. Anything on a column it does have stays. The **Search every column** term names no column, so it stays too.
 

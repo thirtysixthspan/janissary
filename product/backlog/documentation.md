@@ -2,8 +2,6 @@
 
 ## ready
 
-* sql-database (3/10) — 18 correct, 1 missing, and 0 wrong of 19 facts: missing is that selecting a different table/view, or displaying a console result with a different statement or set of columns, resets widths to automatic rather than carrying manual resize widths over. Fix beside the resize/automatic-fit discussion in `documentation/user-documentation/tab-types/sql-browser.md`, evidenced by `product/specs/sql-database.md` and `web/src/plugins/sql/ColumnResizeHandle.tsx`.
-
 * transcript (3/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: missing is that no wheel handler or step is set, so a wheel tick moves by the platform default (browser scrolling for the transcript, terminal scrolling in a shell tab), not by a fixed number of lines. Fix in `documentation/user-documentation/getting-started/keyboard.md` (optionally the shell section of `help/keys.md`), evidenced by `product/specs/transcript.md` and `web/src/shared/transcript/useTranscriptScroll.ts`.
 
 * websocket-rpc (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are that page-load requests never start a countdown on their own (only a disconnect does), and explicit wording that layout survives reconnect. Fix with one clarifying sentence each in `documentation/user-documentation/getting-started/startup.md` and `documentation/user-documentation/getting-started/sleep-and-resume.md`, evidenced by `product/specs/websocket-rpc.md`, `src/index.ts`, and `web/src/shared/ws/ws.ts`.
@@ -15,6 +13,8 @@
 ## declined
 
 ## resolved
+
+* sql-database — documented in documentation/user-documentation/tab-types/sql-browser.md (removed 2026-12-15)
 
 * shell — documented in documentation/user-documentation/command-bar/shell.md (removed 2026-12-15)
 
