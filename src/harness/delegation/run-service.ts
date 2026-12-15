@@ -25,7 +25,7 @@ import { roleAttemptWiring, type RoleStartRun } from './run-advance.js';
 import { createRoleWalk } from './role-walk.js';
 import { RunRegistry } from './run-registry.js';
 import { launchFingerprint, RunRetryIndex } from './run-retry.js';
-import { setRunProgress } from './run-settlement.js';
+import { queueRunProgressEvent, writeRunProgress } from './run-settlement.js';
 import type { RunList, RunResultView } from './run-status.js';
 import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait.js';
 
@@ -152,11 +152,12 @@ export class RunService {
   // run refuses it.
   progress(runId: string, identity: RunCaller, message: string): RunActionOutcome {
     return this.mutate(runId, identity, 'progress', (record) => {
-      if (!setRunProgress(record, message, this.now())) return false;
+      if (!writeRunProgress(record, message, this.now())) return false;
       if (record.roleWalk !== undefined) {
         record.roleWalk.report({ kind: 'progress' });
         if (record.roleWalk.servedBy !== undefined) record.servedBy = record.roleWalk.servedBy;
       }
+      queueRunProgressEvent(record);
       return true;
     });
   }

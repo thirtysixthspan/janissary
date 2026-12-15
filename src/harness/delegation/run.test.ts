@@ -2890,6 +2890,67 @@ describe('local role walk', () => {
     fx.service.dispose();
   });
 
+  it('shows the serving entry in the progress event queued by the first progress report on a role run', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    };
+    const { service } = launchService({
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+    });
+    const outcome = service.launch(caller, { role: ' planning ', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    attachRunChild(record, { ...child, incarnation: 'child-incarnation' }, '2026-01-01T00:00:01.000Z');
+    transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });
+    const identity = { label: child.label, incarnation: 'child-incarnation' };
+
+    expect(service.progress(record.runId, identity, 'working on it')).toHaveProperty('record');
+
+    const progress = record.events.entries.filter((entry) => entry.event === 'progress');
+    expect(progress).toHaveLength(1);
+    const prompt = progress[0]!.prompt;
+    const view = JSON.parse(prompt.slice(prompt.indexOf('\n') + 1)) as Record<string, unknown>;
+    expect(view).toMatchObject({
+      event: 'progress',
+      progress: 'working on it',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    service.dispose();
+  });
+
+  it('commits nothing and queues no progress event when a settled role run reports progress', async () => {
+    const snapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'claude-model' },
+        { harness: 'codex', model: 'codex-model' },
+      ],
+    };
+    const { service } = launchService({
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+    });
+    const outcome = service.launch(caller, { role: ' planning ', command: 'go' });
+    if (!('receipt' in outcome)) throw new Error('Expected a receipt.');
+    const record = service.get(outcome.receipt.runId)!;
+    attachRunChild(record, { ...child, incarnation: 'child-incarnation' }, '2026-01-01T00:00:01.000Z');
+    transitionRun(record, { status: 'running', now: '2026-01-01T00:00:02.000Z' });
+    expect(settleRun(record, { status: 'cancelled', now: '2026-01-01T00:00:03.000Z' })).toBe(true);
+    const identity = { label: child.label, incarnation: 'child-incarnation' };
+
+    expect(service.progress(record.runId, identity, 'working on it'))
+      .toEqual({ refusal: refusal('invalid_state') });
+    expect(record).not.toHaveProperty('progress');
+    expect(record).not.toHaveProperty('servedBy');
+    expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'running' }]);
+    expect(record.events.entries.filter((entry) => entry.event === 'progress')).toHaveLength(0);
+    service.dispose();
+  });
+
   it('parks the same child on a limit first observed after a progress report, with no fallback', async () => {
     const fx = roleWalkFixture(
       [{}],
