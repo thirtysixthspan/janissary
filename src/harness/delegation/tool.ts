@@ -146,14 +146,14 @@ export function projectRunEvent(record: RunRecord, event: HarnessRunEvent): Harn
 
 export type HarnessCallerResolver = (identity?: ToolIdentity) => RunCaller | undefined;
 
-function launchResult(outcome: LaunchOutcome): ToolResult {
+export function launchResult(outcome: LaunchOutcome): ToolResult {
   return 'refusal' in outcome ? refusalResult(outcome.refusal) : projection({ ...projectLaunchReceipt(outcome.receipt) });
 }
 
 // Without a resolved caller incarnation there is no delegation access at all. A launch or list has
 // no run to name, so it is an unavailable action; every run-addressed action uses the same
 // run_not_found an unknown ID gets, so the refusal never reveals whether a run exists.
-function identityRefusal(action: HarnessAction): ToolResult {
+export function identityRefusal(action: HarnessAction): ToolResult {
   return refusalResult(refusal(action === 'launch' || action === 'list' ? 'invalid_state' : 'run_not_found'));
 }
 

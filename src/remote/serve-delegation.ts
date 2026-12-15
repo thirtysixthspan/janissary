@@ -6,8 +6,8 @@ import { RunLink } from '../harness/delegation/run-link.js';
 import { refusal, REMOTE_CALLER_DISCONNECTED_REASON } from '../harness/delegation/refusals.js';
 import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { RunService } from '../harness/delegation/run-service.js';
-import { projection, refusalResult } from '../harness/delegation/tool-result.js';
-import { createHarnessExecutor, projectLaunchReceipt, type HarnessRequest } from '../harness/delegation/tool.js';
+import { refusalResult } from '../harness/delegation/tool-result.js';
+import { createHarnessExecutor, identityRefusal, launchResult, type HarnessRequest } from '../harness/delegation/tool.js';
 import type { CatalogReader } from '../mcp/catalog-resource.js';
 import type { IncarnationResolver, RunResourceReader } from '../mcp/handler.js';
 import type { QuestionArgs } from '../mcp/question-tool.js';
@@ -134,7 +134,7 @@ export class RemoteDelegation implements ProcessDelegation {
         return shared(name, request, signal, identity);
       }
       const caller = remoteCaller(identity);
-      if (caller === undefined) return refusalResult(refusal('invalid_state'));
+      if (caller === undefined) return identityRefusal(request.action);
       const resolution = await resolveRemoteRole(
         this.explicitRelay ?? this.boundRelay, request.launch.role, signal,
       );
@@ -146,9 +146,7 @@ export class RemoteDelegation implements ProcessDelegation {
         ...(parent !== undefined && { callerRunId: parent.runId }),
         resolveRole: () => resolution.resolution,
       });
-      return 'refusal' in outcome
-        ? refusalResult(outcome.refusal)
-        : projection({ ...projectLaunchReceipt(outcome.receipt) });
+      return launchResult(outcome);
     };
     this.callerQuestion = (_name, request, signal, identity) =>
       askCaller(this.service, options.processes, options.send, remoteCaller(identity), request, signal);
