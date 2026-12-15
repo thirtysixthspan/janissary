@@ -2,8 +2,6 @@
 
 ## ready
 
-* web-fetch (5/10) — 13 correct, 2 missing, and 1 wrong of 16 facts: the MCP doc says an unknown fetch `provider` is refused with the same line a typed search prints, but shipped fetch returns `Web fetch: unknown provider "<name>" (available: auto, tavily, tinyfish, local).` (wrong). Missing are TinyFish being asked never to serve a cached copy and `auto` with every eligible provider disabled printing their stored lines. Fix in `help/web.md` and the unknown-provider sentence in `documentation/user-documentation/advanced-agents/mcp-server.md`, evidenced by `product/specs/web-fetch.md`, `src/web/providers/tinyfish.ts`, `src/web/providers/fetch-resolution.ts`, and `src/mcp/web-tool.ts`.
-
 * activity-log (4/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: the page does not state that captured shell executions such as `!git status` from a tab command bar (and shell tool steps that append transcript entries) are logged, while interactive terminal sessions are not. Fix in `documentation/user-documentation/getting-started/activity-log.md`, evidenced by `product/specs/activity-log.md`, `src/commands/shell.ts`, `src/shell/manager.ts`, and `src/activity-log/logger.ts`.
 
 * agent-memory (4/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are owner-only store permissions ("The directory and the store files are readable by their owner only", tightened on open unless symlink/other-owner/unchangedable) and minus-runs reading as `NOT` (`alpha --"beta"`, `alpha --("beta" OR "gamma")`) plus `"a"*b` reading text after `"phrase"*` as a separate word. Fix in `documentation/user-documentation/advanced-agents/agent-memory.md` mirrored briefly in `help/memory.md`, evidenced by `product/specs/agent-memory.md`, `src/memory/store.ts`, `src/memory/query.ts`, and `src/memory/query-tokens.ts`.
@@ -75,6 +73,8 @@
 ## declined
 
 ## resolved
+
+* web-fetch — documented in help/web.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-15)
 
 * tab-plugins — documented in documentation/user-documentation/command-bar/plugins.md, help/plugins.md (removed 2026-12-15)
 
