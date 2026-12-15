@@ -4,7 +4,10 @@ import type { RemoteRunCloneAction } from '../run-clone-frames.js';
 import { SessionRouter, type SessionListener } from './sessions.js';
 import { drainFrames } from '../frame/lines.js';
 import { dispatchAcp, type AcpSessionListener } from './acp.js';
-import { settleAcpTransportLoss } from './acp-transport-loss.js';
+import {
+  CLOSE_ENDING, DISCONNECT_ENDING, FINISH_ENDING, TRANSPORT_DROPPED_ENDING, TRANSPORT_EXITED_ENDING,
+  failEnding, releaseChannelListeners, type ChannelEnding,
+} from './ending.js';
 import { dispatchNavigatorFrame, dispatchSessionFrame } from './dispatch.js';
 import { CaptureRequestTracker, type CaptureResult } from './capture.js';
 import { ShutdownDrain } from '../shutdown-drain.js';
@@ -107,22 +110,9 @@ export class RemoteChannel {
     this.transport.write(data);
   }
 
-  close(): void {
-    this.handlers.onFinalClose?.();
-    this.shutdownDrain.cancel();
-    this.state = 'closed';
-    settleAcpTransportLoss(this.acpSessions);
-    this.requests.settleAll('Remote connection lost.');
-    this.transport.kill();
-  }
+  close(): void { this.end(CLOSE_ENDING); }
 
-  disconnect(): void {
-    this.handlers.onFinalClose?.();
-    this.state = 'closed';
-    settleAcpTransportLoss(this.acpSessions);
-    this.requests.settleAll('Remote session detached.');
-    this.transport.kill();
-  }
+  disconnect(): void { this.end(DISCONNECT_ENDING); }
 
   replaceTransport(transport: ChannelTransport): void {
     this.transport = transport;
@@ -131,23 +121,7 @@ export class RemoteChannel {
     this.notifiedClose = false;
   }
 
-  finish(): void {
-    this.handlers.onFinalClose?.();
-    this.requests.settleAll('Remote session ended.');
-    for (const id of this.router.spawnedIds()) this.send({ type: 'kill', id });
-    for (const id of this.acpSessions.keys()) this.send({ type: 'acp-close', id });
-    for (const session of this.navigators.keys()) this.send({ type: 'filesystem-close', session });
-    this.send({ type: 'shutdown' });
-    this.state = 'closed';
-    this.sessionId = undefined;
-    this.router.finish();
-    for (const listener of this.navigators.values()) listener.onClose?.();
-    this.navigators.clear();
-    const acpListeners = [...this.acpSessions.values()];
-    for (const listener of acpListeners) listener.onError('Remote session ended.', true);
-    this.acpSessions.clear();
-    this.captures.settleAll();
-  }
+  finish(): void { this.end(FINISH_ENDING); }
 
   // A PTY kill can discard bytes that have been written but not yet delivered to ssh. Leave the
   // transport up briefly after the final shutdown frame, while still bounding a peer that cannot
@@ -170,25 +144,31 @@ export class RemoteChannel {
   closed(): void {
     if (this.notifiedClose) return;
     this.notifiedClose = true;
-    this.shutdownDrain.cancel();
-    settleAcpTransportLoss(this.acpSessions);
-    if (this.sessionId) {
-      this.captures.settleAll();
-      this.requests.settleAll('Remote connection lost.');
-      this.state = 'reconnecting';
-      this.buffer = '';
-      this.handlers.onClose();
-      return;
-    }
-    this.state = 'closed';
-    this.handlers.onFinalClose?.();
-    this.router.clear();
-    for (const listener of this.navigators.values()) listener.onClose?.();
-    this.navigators.clear();
-    this.acpSessions.clear();
-    this.captures.settleAll();
-    this.requests.settleAll('Remote connection lost.');
-    this.handlers.onClose();
+    this.end(this.sessionId ? TRANSPORT_DROPPED_ENDING : TRANSPORT_EXITED_ENDING);
+  }
+
+  // The one teardown every ending runs, in one order. Requests settle before the shutdown sequence
+  // is written, so a write that throws cannot strand them; the state changes before any listener
+  // hears, so a listener that sends gets the unavailable answer rather than a dead transport.
+  private end(ending: ChannelEnding): void {
+    if (ending.final) this.handlers.onFinalClose?.();
+    if (ending.transport !== 'shutdown') this.shutdownDrain.cancel();
+    this.requests.settleAll(ending.reason);
+    if (ending.transport === 'shutdown') this.sendShutdownFrames();
+    this.state = ending.final ? 'closed' : 'reconnecting';
+    this.buffer = '';
+    if (ending.listeners === 'ended') this.sessionId = undefined;
+    releaseChannelListeners(ending.listeners, { router: this.router, navigators: this.navigators, acpSessions: this.acpSessions });
+    if (ending.notify === 'close') this.handlers.onClose();
+    else if (ending.notify === 'error') this.handlers.onError(ending.reason);
+    if (ending.transport === 'kill') this.transport.kill();
+  }
+
+  private sendShutdownFrames(): void {
+    for (const id of this.router.spawnedIds()) this.send({ type: 'kill', id });
+    for (const id of this.acpSessions.keys()) this.send({ type: 'acp-close', id });
+    for (const session of this.navigators.keys()) this.send({ type: 'filesystem-close', session });
+    this.send({ type: 'shutdown' });
   }
 
   // Pass bytes to the terminal until the sentinel appears, holding back only a tail that could be
@@ -250,12 +230,5 @@ export class RemoteChannel {
     this.fail(`Unexpected remote frame "${frame.type}".`);
   }
 
-  private fail(message: string): void {
-    this.handlers.onFinalClose?.();
-    this.state = 'closed';
-    settleAcpTransportLoss(this.acpSessions);
-    this.requests.settleAll(message);
-    this.handlers.onError(message);
-    this.transport.kill();
-  }
+  private fail(message: string): void { this.end(failEnding(message)); }
 }

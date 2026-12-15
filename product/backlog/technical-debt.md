@@ -2,17 +2,6 @@
 
 ## ready
 
-* Give the remote channel one teardown path for its five endings instead of five hand-written settle-and-notify sequences.
-
-Existing Debt: `RemoteChannel` ends in five places — `close`, `disconnect`, `finish`, `closed`, and `fail` in `src/remote/channel/index.ts` — and each re-lists which listeners (process sessions, navigators, ACP sessions, captures, agent/SQL requests) get settled, notified, or cleared and which transport action follows, so the rule for what an ending releases lives in five copies rather than at the owner. Severity: 6/10
-
-Existing Risk: 5/10 - A new pending-request registry or listener map added to the channel must be remembered in every ending, and the one path that forgets it leaves a caller promise pending forever or a tab waiting on output that never arrives, with the failure surfacing far from the channel that caused it.
-
-Proposal Risk: 2/10 - One settle routine owns the shared steps and each ending keeps only its deliberate differences (message text, kill-the-transport, the farewell frames, reconnect-versus-close), but `finish` must still write its farewell frames before anything is settled and `closed` while reconnecting must still keep navigator and process routing, so a transcription slip trades one path's behaviour for another's.
-
-Proposal: In `src/remote/channel/index.ts`, replace the bodies of `close`, `disconnect`, `finish`, `closed`, and `fail` with calls to one private settle helper parametrized only by what genuinely differs per ending: the settle message for requests, whether `onFinalClose` fires, whether the shutdown drain is cancelled, whether navigator `onClose` and router clearing happen, whether the transport is killed, and whether the state lands in `reconnecting` or `closed`. Keep `finish`'s farewell frame writes (a kill per spawned id, `acp-close` per ACP session, `filesystem-close` per navigator, then `shutdown`) before the settle, and keep `closed`'s `notifiedClose` exactly-once guard and its reconnecting early return intact; `closeAfterShutdown` stays as it is. `ChannelRequests.settleAll` in `src/remote/channel/requests.ts` already settles captures, agents, and SQL together, and `settleAcpTransportLoss` in `src/remote/channel/acp-transport-loss.ts` already owns ACP loss, so the helper composes those two rather than re-listing registries; `markEntryEnded` in `src/remote/attach.ts` is the same one-release-point shape one layer up and is the pattern to mirror. `src/remote/channel/index.test.ts` pins each ending separately (the closing and final-close-cleanup groups, pending-request settlement on close, finish, and disconnect, and navigator notification) and needs no edits; `src/remote/attach.test.ts` covers the manager side. No caller changes how it invokes any of the five endings.
-
-
 * Reduce the cognitive complexity of `QuestionPanel()` in `web/src/shared/questions/QuestionPanel.tsx` (line 20), reported at 24 against the allowed 15 in a file scoring 52.32 FTA across 132 lines. The component renders a pending question by dispatching through nested `batch`/`choose`/`pick`/`ask` branches, each form built inline with the shared cancel and keydown handling woven through, so the form-selection block can be lifted into a local helper in the same file without touching the component's props or ref handle. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `QuestionPanel()` in `web/src/shared/questions/QuestionPanel.tsx`. Severity: **medium**.
 
 
