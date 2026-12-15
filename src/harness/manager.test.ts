@@ -911,6 +911,57 @@ describe('HarnessManager launch dialog view', () => {
     manager.openLaunchDialog();
     expect(manager.harnessLaunchView()!.roleEntries).toEqual(defaultEntries());
   });
+
+  it('carries launchable role names in file order and stored spelling, keeping only roles with an enabled entry', () => {
+    const catalog = {
+      claude: [{ id: 'enabled' }, { id: 'disabled', disabled: true }],
+      opencode: [{ id: 'glm' }],
+      codex: [{ id: 'gpt' }],
+    };
+    writeRolesFile(path.join(project, '.janissary', 'roles.json'), [
+      role('First Role', [
+        { harness: 'claude', model: 'disabled' },
+        { harness: 'claude', model: 'enabled' },
+      ]),
+      role('absent', [{ harness: 'claude', model: 'missing' }]),
+      role('empty', []),
+      role('second', [{ harness: 'codex', model: 'gpt' }]),
+    ]);
+    const { managers } = makeManagers(catalog, project);
+    const manager = new HarnessManager(managers);
+    manager.openLaunchDialog();
+
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['First Role', 'second']);
+  });
+
+  it('carries no launchable role names when no role qualifies', () => {
+    writeRolesFile(path.join(project, '.janissary', 'roles.json'), [
+      role('absent', [{ harness: 'claude', model: 'missing' }]),
+      role('empty', []),
+    ]);
+    const { managers } = makeManagers({ claude: [{ id: 'enabled' }] }, project);
+    const manager = new HarnessManager(managers);
+    manager.openLaunchDialog();
+
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual([]);
+  });
+
+  it('reads the launchable role names once per open, so a mid-dialog edit waits for the next open', () => {
+    const file = path.join(project, '.janissary', 'roles.json');
+    writeRolesFile(file, [role('only', [{ harness: 'claude', model: 'before' }])]);
+    const catalog = { claude: [{ id: 'before' }, { id: 'after' }] };
+    const { managers } = makeManagers(catalog, project);
+    const manager = new HarnessManager(managers);
+    manager.openLaunchDialog();
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['only']);
+
+    writeRolesFile(file, [role('renamed', [{ harness: 'claude', model: 'after' }])]);
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['only']);
+
+    manager.closeLaunchDialog();
+    manager.openLaunchDialog();
+    expect(manager.harnessLaunchView()!.launchableRoleNames).toEqual(['renamed']);
+  });
 });
 
 describe('HarnessManager model/effort', () => {

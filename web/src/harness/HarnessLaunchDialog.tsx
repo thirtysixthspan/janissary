@@ -7,7 +7,7 @@ import type { JanusClient } from '../shared/ws/ws';
 import { useLaunchDialog } from '../shared/use-launch-dialog';
 import type { HarnessLaunchFields } from './harness-launch-command';
 import {
-  autoApproveSupported, autoResumeSupported, effortSupported, initialFields, modelValid, nextFields,
+  autoApproveSupported, autoResumeSupported, effortSupported, initialFields, modelValid, nextFields, roleValid,
 } from './harness-launch-selection';
 import { useHarnessLaunchActions } from './useHarnessLaunchActions';
 
@@ -27,14 +27,16 @@ export function resetHarnessLaunchDialogMemory(): void {
 export function HarnessLaunchDialog({ view, client }: Properties) {
   const [fields, setFields] = useState<HarnessLaunchFields>(() => {
     const initial = remembered ?? initialFields(view);
-    return modelValid(view, initial.name, initial.model) ? initial : { ...initial, model: '' };
+    const withRole = roleValid(view, initial.role) ? initial : { ...initial, role: '' };
+    return modelValid(view, withRole.name, withRole.model) ? withRole : { ...withRole, model: '' };
   });
   const [hadRemembered] = useState(() => remembered !== null);
 
   const models = view.models[fields.name] ?? [];
-  const autoApproveEnabled = autoApproveSupported(view, fields.name);
+  const roleChosen = fields.role !== '';
+  const autoApproveEnabled = roleChosen || autoApproveSupported(view, fields.name);
   const autoApproveNames = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(view.autoApprove);
-  const autoResumeEnabled = autoResumeSupported(view, fields.name);
+  const autoResumeEnabled = roleChosen || autoResumeSupported(view, fields.name);
   const autoResumeNames = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' }).format(view.autoResume);
   const mcpEnabled = !fields.offline;
   const effortEnabled = effortSupported(fields.name, fields.model);
@@ -55,7 +57,7 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
   }, [view]);
 
   const modelText = fields.model.trim();
-  const canCreate = modelValid(view, fields.name, modelText);
+  const canCreate = modelValid(view, fields.name, modelText) && roleValid(view, fields.role);
 
   const { cancel, create } = useHarnessLaunchActions(client, { ...fields, model: modelText });
   const { dialogRef, submitButtonRef } = useLaunchDialog(cancel, create, canCreate, hadRemembered, yieldsKey);
@@ -65,8 +67,18 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
       <div ref={dialogRef} className="modal harness-launch" role="dialog" aria-modal="true" tabIndex={-1} data-doc-shot="harness-launch-dialog">
         <div className="modal-title">New harness</div>
         <div className="harness-launch-form">
+          <label>Role
+            <select
+              value={fields.role}
+              disabled={view.launchableRoleNames.length === 0}
+              onChange={(e) => update({ role: e.target.value })}
+            >
+              <option value="">(none)</option>
+              {view.launchableRoleNames.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
           <label>Harness
-            <select value={fields.name} onChange={(e) => update({ name: e.target.value })}>
+            <select value={fields.name} disabled={roleChosen} onChange={(e) => update({ name: e.target.value })}>
               {view.names.map((name) => <option key={name} value={name}>{name}</option>)}
             </select>
           </label>
@@ -110,7 +122,7 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
               disabled={!autoApproveEnabled}
               onChange={(e) => update({ autoApprove: e.target.checked })}
             />
-            Auto-approve (-y) — {autoApproveNames} only
+            Auto-approve (-y){roleChosen ? '' : ` — ${autoApproveNames} only`}
           </label>
           <label className={`harness-launch-check${autoResumeEnabled ? '' : ' disabled'}`}>
             <input
@@ -119,7 +131,7 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
               disabled={!autoResumeEnabled}
               onChange={(e) => update({ autoResume: e.target.checked })}
             />
-            Auto-resume (--auto-resume) — {autoResumeNames} only
+            Auto-resume (--auto-resume){roleChosen ? '' : ` — ${autoResumeNames} only`}
           </label>
           <label>Model
             <ModelSearchInput
@@ -130,14 +142,14 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
               onChange={(model) => update({ model })}
               placeholder="(default)"
               aria-label="Model"
-              disabled={models.length === 0}
+              disabled={models.length === 0 || roleChosen}
               onListChange={onListChange}
             />
           </label>
           <label>Effort
             <select
               value={fields.effort}
-              disabled={!effortEnabled}
+              disabled={!effortEnabled || roleChosen}
               onChange={(e) => update({ effort: e.target.value })}
             >
               <option value="">(default)</option>

@@ -1,8 +1,6 @@
-import { homedir } from 'node:os';
 import { distinctColor } from '../tab/colors.js';
 import { resolveLocalLaunchName } from '../launch-name/local.js';
 import { suffixCandidates } from '../launch-name/check.js';
-import { HARNESS_NAMES } from './index.js';
 import { parseHarnessCommand, type HarnessLaunch } from './command-parse.js';
 import { opencodeEffortRefusal } from './opencode-config.js';
 import { resolveRemoteLaunchAddress } from '../remote/saved-host.js';
@@ -11,8 +9,6 @@ import { errorText } from '../error-text.js';
 import { RoleTabWalkDriver, type RoleAttemptOpenResult } from './role-tab-walk.js';
 import type { HarnessLaunchView } from '../protocol.js';
 import type { ScreenCapture } from './screen.js';
-import { autoApproveHarnessNames } from './auto-approve.js';
-import { autoResumeHarnessNames } from './auto-resume.js';
 import { recordingOf, screenTextOf, tailerOf } from './runtime-access.js';
 import { HarnessTabSpawn } from './tab-spawn.js';
 import type { BackgroundLaunch, SpawnTabOptions } from './spawn-options.js';
@@ -22,14 +18,13 @@ import type { Tab } from '../tab/types.js';
 import { tabIncarnation } from '../tab/runtime.js';
 import { validateParentCandidate } from '../tab/hierarchy.js';
 import { centerPane, isCenterActionTab } from '../tab/placement.js';
-import { messageBus } from '../bus.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
 import { disposeLocalDelegation } from './delegation/local-service.js';
 import { delegatedHarnessLabel } from './delegation/child-label.js';
 import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';
-import { readRolesFile } from '../plugins/roles/roles-file.js';
+import { HarnessLaunchDialogState } from './launch-dialog.js';
 
 // A delegated launch whose caller tab is gone has no name check to explain it and no tab to open:
 // report the refusal so the run settles instead of provisioning until its deadline.
@@ -42,8 +37,7 @@ function reportCallerGone(background: BackgroundLaunch | undefined): void {
 // The controller owns the shared tab and PTY state; this module owns the harness-specific decisions
 // and wiring, and `HarnessTabSpawn` owns the tab creation itself.
 export class HarnessManager extends HarnessTabSpawn {
-  private launchDialogOpen = false;
-  private launchRoleEntries: HarnessLaunchView['roleEntries'] = [];
+  private readonly launchDialog = new HarnessLaunchDialogState(this.managers);
   private readonly backgroundLaunches = new Map<string, BackgroundLaunch>();
   private readonly roleWalks = new RoleTabWalkDriver(this.managers, this);
 
@@ -117,34 +111,16 @@ export class HarnessManager extends HarnessTabSpawn {
     return this.open({ ...parsed, remote }, invocation);
   }
 
-  // Open the "New harness" launch dialog (bare `harness`). Held as a flag, mirroring
-  // `CommandManager`'s `pendingRoute`; surfaced to the client via `harnessLaunchView()`.
   openLaunchDialog(): void {
-    this.launchDialogOpen = true;
-    // Read once per open. To make roles live while the dialog stays open, re-read here behind an
-    // mtime check rather than changing the shape of every snapshot.
-    const { roles } = readRolesFile(homedir(), this.managers.tab.launchDir, { create: false });
-    this.launchRoleEntries = roles.map((role) => role.entries.map(({ harness, model }) => ({ harness, model })));
-    messageBus.emit('state', { type: 'dirty' });
+    this.launchDialog.openLaunchDialog();
   }
 
-  // Close the launch dialog (Cancel/Escape, or once a launch has been submitted).
   closeLaunchDialog(): void {
-    this.launchDialogOpen = false;
-    this.launchRoleEntries = [];
-    messageBus.emit('state', { type: 'dirty' });
+    this.launchDialog.closeLaunchDialog();
   }
 
-  // The launch dialog's catalog while open, or null when closed: the harness names and each
-  // harness's known models, built fresh from `HARNESS_NAMES`/the catalog manager so an override of
-  // `known-models.json` is reflected.
   harnessLaunchView(): HarnessLaunchView | null {
-    if (!this.launchDialogOpen) return null;
-    const models = Object.fromEntries(HARNESS_NAMES.map((name) => [name, this.managers.models.modelsFor(name)]));
-    return {
-      names: HARNESS_NAMES, models, autoApprove: autoApproveHarnessNames(), autoResume: autoResumeHarnessNames(),
-      roleEntries: this.launchRoleEntries,
-    };
+    return this.launchDialog.harnessLaunchView();
   }
 
   // Open (and focus) a harness tab running `name`, labeled `label` if given (otherwise `name`).

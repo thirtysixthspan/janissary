@@ -60,6 +60,9 @@ export type HarnessLaunchView = {
   // The { harness, model } pairs of every role in effect when the dialog opened, in role order
   // and each role's entry order. Effort is not carried.
   roleEntries: Array<Array<{ harness: string; model: string }>>;
+  // The stored-spelling names, in file order, of roles with at least one catalog-enabled entry
+  // when the dialog opened.
+  launchableRoleNames: string[];
 };
 
 export type QuestionKind = 'ask' | 'approve' | 'choose' | 'pick';
