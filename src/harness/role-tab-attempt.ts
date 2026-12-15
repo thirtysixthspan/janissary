@@ -7,12 +7,14 @@ import type { RoleWalkEntry } from './delegation/role-walk.js';
 import type { RoleSignal } from './delegation/role-walk-classify.js';
 import { opencodeEffortRefusal } from './opencode-config.js';
 import type { RemoteAddress } from '../remote/address.js';
+import type { Tab } from '../tab/types.js';
 
-// Per-attempt launch construction and capture-to-signal mapping for an interactive role walk: the
-// pure half of the tab driver in `role-tab-walk.ts`. Walker state (snapshot, latches, ledger)
-// stays in `delegation/role-walk.ts`; this module only turns one walker entry plus the typed
-// `--role` tokens into the ordinary launch that entry's harness would open today, and one screen
-// capture into at most one walker signal with its per-kind ledger error text.
+// Per-attempt launch construction, replacement-tab selection, and capture-to-signal mapping for
+// an interactive role walk: the pure half of the tab driver in `role-tab-walk.ts`. Walker state
+// (snapshot, latches, ledger) stays in `delegation/role-walk.ts`; this module only turns one
+// walker entry plus the typed `--role` tokens into the ordinary launch that entry's harness would
+// open today, selects the unique tab matching an attempt, and turns one screen capture into at
+// most one walker signal with its per-kind ledger error text.
 
 export const ROLE_USAGE_LIMIT_MESSAGE = 'Usage limit reached.';
 
@@ -96,6 +98,19 @@ export function buildRoleAttemptLaunch(
     ...(remote !== undefined && { remote }),
     ...(variant.group !== undefined && { group: variant.group }),
   };
+}
+
+export function roleReplacementTab(
+  tabs: readonly Tab[],
+  label: string,
+  knownLabels: ReadonlySet<string>,
+  entry: RoleWalkEntry,
+  remote: RemoteAddress,
+): Tab | undefined {
+  const candidates = tabs.filter((t) => t.label !== label && t.view === 'harness'
+    && t.harness?.name === entry.harness && t.harness?.model === entry.model
+    && t.remote?.address === remote.address && !knownLabels.has(t.label));
+  return candidates.length === 1 ? candidates[0] : undefined;
 }
 
 // The eligible signal one capture shows for an attempt's harness, with its per-kind ledger error

@@ -11,7 +11,7 @@ import type { RoleSignal } from './delegation/role-walk-classify.js';
 import { CHILD_EXITED_REASON } from './delegation/run-launch-outcome.js';
 import { createRoleWalk, formatRoleExhaustion, type RoleWalk } from './delegation/role-walk.js';
 import { oneShotRunEntry } from './one-shot-run.js';
-import { buildRoleAttemptLaunch, rolePreferenceRefusal, roleSignalForCapture } from './role-tab-attempt.js';
+import { buildRoleAttemptLaunch, rolePreferenceRefusal, roleReplacementTab, roleSignalForCapture } from './role-tab-attempt.js';
 import { HarnessScreenReader, type ScreenCapture } from './screen.js';
 
 // The interactive tab driver for a `harness --role <name>` walk: it holds exactly one standalone
@@ -147,9 +147,10 @@ export class RoleTabWalkDriver {
       // tab vanished pre-ready and a harness tab with the current entry's harness name, absent
       // when the attempt opened, stands in its place. Re-acquiring it reports nothing to the
       // walker — same instance, current entry, latches, and ledger — and resets only the
-      // capture source and reader, keeping the prompt withheld.
+      // capture source and reader, keeping the prompt withheld. A same-model manual tab on the
+      // same remote can still be adopted when it is the unique qualifying candidate.
       const replacement = walk.remote === undefined || walk.readySeen ? undefined
-        : this.managers.tab.tabs.find((t) => t.label !== label && t.view === 'harness' && t.harness?.name === entry.harness && !walk.knownLabels.has(t.label));
+        : roleReplacementTab(this.managers.tab.tabs, label, walk.knownLabels, entry, walk.remote);
       if (replacement === undefined) {
         this.disposeReader(walk);
         this.report(walk, { kind: 'exit', error: CHILD_EXITED_REASON });

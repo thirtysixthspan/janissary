@@ -162,6 +162,12 @@ launch is repeated silently over a fresh ssh connection under the next free labe
 `claude-3`, …), up to 5 attempts in all; after the fifth,
 `Cannot launch "claude": "claude" through "claude-5" are already running on <host>.` is posted.
 
+A remote role walk whose attempt tab vanishes before the walk has seen it ready re-acquires a
+replacement tab only when exactly one tab opened since the attempt opened uniquely matches that
+attempt's harness, model, and remote address. When no tab or more than one tab matches, the walk
+ends silently as it does for a vanished attempt with no replacement, and no other tab is watched,
+prompted, or closed for it.
+
 If the ssh connection ends before the host answers (unreachable host, failed auth, or any other
 reason), the placeholder shows the connection's error and closes shortly after as before, and
 `Cannot launch "<label>": could not check <host> for an existing "<label>" — <reason>.` is posted.

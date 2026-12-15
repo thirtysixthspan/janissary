@@ -2440,16 +2440,20 @@ describe('HarnessManager interactive role walk', () => {
       .toMatchObject({ address: 'devbox', host: 'devbox' });
     expect(createWorkspace).not.toHaveBeenCalled();
 
-    handlers!.onNameRefused!({ type: 'name-in-use', label: 'claude' });
+    const attemptHandlers = handlers;
+    expect(manager.run('harness claude on devbox')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'claude', 'claude-2']);
+
+    attemptHandlers!.onNameRefused!({ type: 'name-in-use', label: 'claude' });
     await vi.advanceTimersByTimeAsync(0);
-    expect(labels()).toEqual(['janus', 'claude-2']);
+    expect(labels()).toEqual(['janus', 'claude-2', 'claude-3']);
 
     handlers!.onReady('/srv/ws');
     await vi.advanceTimersByTimeAsync(0);
     // One tick re-acquires the replacement tab, the next builds its remote reader.
     await vi.advanceTimersByTimeAsync(500);
     await settleData(ROLE_CLAUDE_LIMIT, 'rpty1');
-    expect(labels()).toEqual(['janus', 'codex']);
+    expect(labels()).toEqual(['janus', 'claude-2', 'codex']);
 
     handlers!.onReady('/srv/ws');
     await vi.advanceTimersByTimeAsync(0);
@@ -2462,10 +2466,89 @@ describe('HarnessManager interactive role walk', () => {
       '- claude claude-model: Usage limit reached.',
       '- codex codex-model: Usage limit reached.',
     ].join('\n');
-    expect(launched).toEqual(['claude', 'claude-2', 'codex']);
-    expect(labels()).toEqual(['janus']);
+    expect(launched).toEqual(['claude', 'claude-2', 'claude-3', 'codex']);
+    expect(labels()).toEqual(['janus', 'claude-2']);
     expect(appended.filter((entry) => entry.label === 'janus')).toEqual([{ label: 'janus', entry: { input: '', output: account } }]);
     expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused'))
       .toEqual([[managers, 'launch-refused', 'janus', account]]);
+  });
+
+  it('adopts no manual same-harness tab when a remote attempt is closed by the person', async () => {
+    const { managers, manager, scheduleSet, appended, labels } = setup(planning([
+      { harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' },
+    ]));
+    const channel = { ptyId: 'ssh-pty-1', attached: true, send: vi.fn() };
+    let handlers: RemoteHandlers | undefined;
+    const launched: string[] = [];
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({ dir: '/workspace/x' }));
+    (managers.pty as unknown as { registerRemotePty: unknown }).registerRemotePty = vi.fn(() => 'rpty1');
+    (managers as unknown as { remote: unknown }).remote = {
+      create: vi.fn((label: string, _address: unknown, _cwd: string, h: RemoteHandlers) => {
+        launched.push(label);
+        handlers = h;
+        return channel;
+      }),
+      get: vi.fn(() => channel),
+      transcriptSource: vi.fn(() => ({ poll: () => [], resolved: () => false })),
+    };
+
+    expect(manager.run('harness --role planning on devbox')).toBeUndefined();
+    expect(manager.run('harness claude on devbox')).toBeUndefined();
+    expect(labels()).toEqual(['janus', 'claude', 'claude-2']);
+
+    managers.tab.closeTab(managers.tab.findIndex('claude'));
+    await vi.advanceTimersByTimeAsync(250);
+    handlers!.onReady('/srv/ws');
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CLAUDE_LIMIT, 'rpty1');
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(labels()).toEqual(['janus', 'claude-2']);
+    expect(launched).toEqual(['claude', 'claude-2']);
+    expect(promptSchedules(scheduleSet)).toEqual([]);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
+  });
+
+  it('adopts neither candidate when a manual tab and the relaunch both match a remote attempt', async () => {
+    const { managers, manager, appended, labels } = setup(planning([
+      { harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' },
+    ]));
+    const channel = { ptyId: 'ssh-pty-1', attached: true, send: vi.fn() };
+    let handlers: RemoteHandlers | undefined;
+    const launched: string[] = [];
+    (managers.workspace as unknown as { create: unknown }).create = vi.fn(() => ({ dir: '/workspace/x' }));
+    (managers.pty as unknown as { registerRemotePty: unknown }).registerRemotePty = vi.fn(() => 'rpty1');
+    (managers as unknown as { remote: unknown }).remote = {
+      create: vi.fn((label: string, _address: unknown, _cwd: string, h: RemoteHandlers) => {
+        launched.push(label);
+        handlers = h;
+        return channel;
+      }),
+      get: vi.fn(() => channel),
+      transcriptSource: vi.fn(() => ({ poll: () => [], resolved: () => false })),
+    };
+
+    expect(manager.run('harness --role planning on devbox')).toBeUndefined();
+    const attemptHandlers = handlers;
+    expect(manager.run('harness claude on devbox --model claude-model')).toBeUndefined();
+    const manualHandlers = handlers;
+    expect(labels()).toEqual(['janus', 'claude', 'claude-2']);
+
+    attemptHandlers!.onNameRefused!({ type: 'name-in-use', label: 'claude' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(labels()).toEqual(['janus', 'claude-2', 'claude-3']);
+
+    await vi.advanceTimersByTimeAsync(500);
+    manualHandlers!.onReady('/srv/ws');
+    handlers!.onReady('/srv/ws');
+    await vi.advanceTimersByTimeAsync(250);
+    await settleData(ROLE_CLAUDE_LIMIT, 'rpty1');
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(labels()).toEqual(['janus', 'claude-2', 'claude-3']);
+    expect(launched).toEqual(['claude', 'claude-2', 'claude-3']);
+    expect(appended.filter((entry) => entry.label === 'janus')).toEqual([]);
+    expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
   });
 });
