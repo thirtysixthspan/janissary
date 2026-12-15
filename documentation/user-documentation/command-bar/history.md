@@ -32,13 +32,13 @@ The picker opens with the most recent row selected. `↑`/`↓` move the selecti
 
 Each row shows the command's first line of non-space text. A multiline command gets a muted `(N lines)` suffix. If the line is too long for the window, it is clipped before the suffix. Choosing the row still recalls or runs the full command; the suffix is not part of it.
 
-In a [shell tab](/user-documentation/command-bar/shell#open-a-shell-tab), `Ctrl+R` lists that shell's own history instead — the lines its command bar sent and the commands typed into its terminal — and `Return` puts the chosen line back in the bar rather than running it. The picker above is a shell tab's own list.
+In a [shell tab](/user-documentation/command-bar/shell#open-a-shell-tab), `Ctrl+R` lists that shell's own history instead — the lines its command bar sent and the commands typed into its terminal — and `Return` puts the chosen line back in the bar rather than running it. The picker above is a shell tab's own list. In that shell list, an immediate repeat shows once, while a repeat separated by another command keeps both entries.
 
 ## What's kept, and where
 
 <img class="agent-float left" src="/agents/aslan-south-east.png" alt="" />
 
-History is per-tab: each tab records its own commands (up to 100; older entries fall off), and that's what arrow-key recall and the picker draw from. Running the same command twice in a row stores it once. Per-tab history lasts as long as the tab does.
+History is per-tab: each tab records its own commands (up to 100; older entries fall off), and that's what arrow-key recall and the picker draw from. Running the same command twice in a row stores it once. Per-tab history lasts as long as the tab does. The shell tab's own list is the exception: it has no 100-entry cap.
 
 What gets stored is the trimmed command with its `##` comment removed, so `ls ## check the log` is remembered as `ls` and the comment never reaches history. The same stripped text is what runs, so the comment is dropped either way.
 
