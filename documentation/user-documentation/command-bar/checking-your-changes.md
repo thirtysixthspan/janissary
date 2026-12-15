@@ -91,7 +91,7 @@ test:web - skipped
 total: 4215ms
 ```
 
-A passing line carries no log path. A failing line names the cause and, when the check kept one, the path of its retained log instead of pasting tool output. A skipped check has no timing and no log. All status lines go to stdout, and no child output appears there.
+A passing line carries no log path. A failing line names the cause and, when the check kept one, the path of its retained log instead of pasting tool output. Search that retained log path with `rg -n`, or read the original log, instead of quoting a tool excerpt. A skipped check has no timing and no log. All status lines go to stdout, and no child output appears there.
 
 <img class="agent-float left" src="/agents/dogan-south-east.png" alt="" />
 
