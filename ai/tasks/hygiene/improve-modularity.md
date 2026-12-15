@@ -12,7 +12,7 @@ Read `ai/shared/agents.md` in full and follow the “Run autonomously” section
 
 If the extraction or move would require any of the following, it is blocked:
 
-1. **Changing the public API** of a file other files depend on — its exported symbols, signatures, or behavior. Re-exporting a moved symbol from the target so no other file changes is allowed, and so is updating import paths for a move.
+1. **Changing the public API** of a file other files depend on — its exported symbols' names, signatures, or behavior. Moving an exported symbol to a new module and updating its importers' paths is allowed within rule 2's limit; re-exporting it from the target is not (see [Imports and barrel files](../../guidelines/imports-and-barrel-files.md)).
 2. **Editing more than the target** — changing logic in any existing source file but the target, or updating import paths in more than 3 existing files. New module files do not count, and consumer edits may only update paths.
 3. **Changing test logic or assertions** (`*.test.ts`, `*.test.tsx`). Mechanical import-path updates for a moved module are allowed within rule 2's limit.
 
@@ -59,7 +59,7 @@ Decide which the file needs. Move it when its location obscures which feature ow
 **An extraction** moves one cohesive group of code out of the target into one or more new module files — code that belongs together and reads naturally as its own module, such as a set of related pure helpers, the body and helpers of one over-complex function, or a group of related types and constants with the small functions that operate on them. Within the **Blocked work** rules:
 
 - Put each new file beside the target or in an existing or new feature subdirectory, with a focused `kebab-case` name that does not repeat the directory's concern. Use `.tsx` when it contains JSX. Keep it under 200 lines.
-- Export from the new file exactly the symbols the target still needs, and import them back. If a moved symbol was exported and other files import it, re-export it from the target.
+- Export from the new file exactly the symbols the target still needs, and import them back. If a moved symbol was exported and other files import it, update those importers to import it from the new module, within rule 2's limit; never re-export it from the target.
 - Do not change behavior, signatures, return values, the order of side effects, or shared module state.
 
 **A move** relocates the target into the feature subdirectory that owns it and does nothing else — no extraction or cleanup alongside it:
