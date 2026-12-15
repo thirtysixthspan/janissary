@@ -2,8 +2,6 @@
 
 ## ready
 
-* shell (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are the exact startup flags (bash `--norc --noprofile`, zsh `--no-rcs`; docs state only that startup files are skipped) and that command plus completion sentinel are written as one shell line. Fix in `documentation/user-documentation/command-bar/shell.md`, optionally noting captured `!` in `help/shell.md`, evidenced by `product/specs/shell.md`, `src/shell/startup.ts`, and `src/shell/command-input.ts`.
-
 * sql-database (3/10) — 18 correct, 1 missing, and 0 wrong of 19 facts: missing is that selecting a different table/view, or displaying a console result with a different statement or set of columns, resets widths to automatic rather than carrying manual resize widths over. Fix beside the resize/automatic-fit discussion in `documentation/user-documentation/tab-types/sql-browser.md`, evidenced by `product/specs/sql-database.md` and `web/src/plugins/sql/ColumnResizeHandle.tsx`.
 
 * transcript (3/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: missing is that no wheel handler or step is set, so a wheel tick moves by the platform default (browser scrolling for the transcript, terminal scrolling in a shell tab), not by a fixed number of lines. Fix in `documentation/user-documentation/getting-started/keyboard.md` (optionally the shell section of `help/keys.md`), evidenced by `product/specs/transcript.md` and `web/src/shared/transcript/useTranscriptScroll.ts`.
@@ -17,6 +15,8 @@
 ## declined
 
 ## resolved
+
+* shell — documented in documentation/user-documentation/command-bar/shell.md (removed 2026-12-15)
 
 * script-runner — documented in documentation/user-documentation/command-bar/checking-your-changes.md (removed 2026-12-15)
 
