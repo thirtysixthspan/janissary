@@ -2,6 +2,7 @@
 
 ## ready
 
+* when a tab has nested children, and one of the children is selected, shown in the nested tab strip should be parent label, sibling tab labels, and child tab labels. Prefix the label with 'parent:', 'sibling:', 'child:' where the prefix become part of the label and thus consumes characters towards the limited number allowed in a label.  
 
 ## development
 
