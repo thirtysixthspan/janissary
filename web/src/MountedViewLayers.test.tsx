@@ -338,6 +338,20 @@ describe('MountedViewLayers', () => {
     expect(tabBodies()[1]).toHaveAttribute('inert');
   });
 
+  it('draws the displayed child body left border in the child dot color, not the parent one', () => {
+    const parent = { ...makeHarnessTab('parent', 'pty-parent'), tabIdentity: 'id-parent', dotColor: 'rgb(200, 0, 0)' } as TabView;
+    const child = {
+      ...makeHarnessTab('child', 'pty-child'), tabIdentity: 'id-child', parentIdentity: 'id-parent', dotColor: 'rgb(0, 170, 170)',
+    } as TabView;
+    const { container } = render(React.createElement(MountedViewLayers, {
+      tabs: [parent, child], current: child, client: { send: vi.fn() } as never, closeTab: vi.fn(),
+      harnessHandles: makeHarnessHandles(), tabHandles: makeEditorHandles(),
+    }));
+    const childBody = container.querySelector<HTMLElement>('.tab-body[data-tab-label="child"]');
+    expect(childBody?.style.display).toBe('flex');
+    expect(childBody?.style.borderLeft).toBe('4px solid rgb(0, 170, 170)');
+  });
+
   it('filters out tabs without harness payload', () => {
     const harnessHandles = makeHarnessHandles();
     const tabHandles = makeEditorHandles();
