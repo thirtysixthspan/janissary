@@ -2,8 +2,6 @@
 
 ## ready
 
-* agent-memory (4/10) — 17 correct, 2 missing, and 0 wrong of 19 facts: missing are owner-only store permissions ("The directory and the store files are readable by their owner only", tightened on open unless symlink/other-owner/unchangedable) and minus-runs reading as `NOT` (`alpha --"beta"`, `alpha --("beta" OR "gamma")`) plus `"a"*b` reading text after `"phrase"*` as a separate word. Fix in `documentation/user-documentation/advanced-agents/agent-memory.md` mirrored briefly in `help/memory.md`, evidenced by `product/specs/agent-memory.md`, `src/memory/store.ts`, `src/memory/query.ts`, and `src/memory/query-tokens.ts`.
-
 * file-list-stat (4/10) — 11 correct, 3 missing, and 0 wrong of 14 facts: missing for `file list` are directories-first then case-insensitive alphabetical listing order (symlinks sort with files), omission of `.svn`, `.hg`, `.DS_Store`, and `Thumbs.db`, and an unreadable directory answering `forbidden`. Fix in `help/file.md`, evidenced by `product/specs/file-list-stat.md`, `src/file-list/list-core.ts`, `src/file-list/command.ts`, `src/file-stat/command.ts`, and `src/file-row.ts`.
 
 * tab-navigator (4/10) — 13 correct, 2 missing, and 0 wrong of 15 facts: missing are that the navigator includes a nested descendant with no main-strip entry of its own, and selecting a nested tab shows it in its root's pane. Fix in `documentation/user-documentation/command-bar/tab-navigator.md` and optionally `help/nav.md`, evidenced by `product/specs/tab-navigator.md` and `web/src/pickers/tab-nav-match.ts`.
@@ -71,6 +69,8 @@
 ## declined
 
 ## resolved
+
+* agent-memory — documented in documentation/user-documentation/advanced-agents/agent-memory.md, help/memory.md (removed 2026-12-15)
 
 * activity-log — documented in documentation/user-documentation/getting-started/activity-log.md (removed 2026-12-15)
 
