@@ -2,8 +2,6 @@
 
 ## ready
 
-* file-head-tail (3/10) — 17 correct, 1 missing, and 0 wrong of 18 facts: missing are the remote-connection failure lines for `file head`/`file tail` (`Remote connection unavailable.`, `The remote connection ended.`, `The remote machine did not answer in time.`), stated in `help/file.md` only for neighbouring subcommands. Fix in the `file head`/`file tail` paragraph of `help/file.md`, evidenced by `product/specs/file-head-tail.md` and `src/file-head-tail/tab-head-tail.ts`.
-
 * file-navigator-tab (3/10) — 18 correct, 2 missing, and 0 wrong of 20 facts: missing are the 60-second deadline on branch/status reads behind the header text and coloring (an overrun counts as undeterminable for that refresh) and the exact rename-failure format `Could not rename 1 of 1 items: <name>. <reason>.` Fix in `documentation/user-documentation/tab-types/file-navigator.md`, evidenced by `product/specs/file-navigator-tab.md`, `src/git/timeouts.ts`, and `src/file-navigator/operation-report.ts`.
 
 * history (3/10) — 14 correct, 1 missing, and 0 wrong of 15 facts: missing is the shell-list exception that a repeat separated by another command is kept as both entries and the shell list has no 100-entry cap, while the history page states "up to 100" generically. Fix in `documentation/user-documentation/command-bar/history.md` or `documentation/user-documentation/command-bar/shell.md`, evidenced by `product/specs/history.md`, `web/src/plugins/shell/shell-history.ts`, and `web/src/plugins/shell/ShellTab.tsx`.
@@ -41,6 +39,8 @@
 ## declined
 
 ## resolved
+
+* file-head-tail — documented in help/file.md (removed 2026-12-15)
 
 * editor-tab — documented in documentation/user-documentation/tab-types/editor.md (removed 2026-12-15)
 
