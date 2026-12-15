@@ -1,6 +1,7 @@
 import type { JanusClient } from './shared/ws/ws';
 import { useLatestRef } from './shared/useLatestRef';
-import { useWindowKeys, type StateSnapshot, type Callbacks } from './useWindowKeys';
+import { useWindowKeys } from './useWindowKeys';
+import type { StateSnapshot, Callbacks } from './window-key-dispatch';
 import type { PluginChordRegistry } from './plugins/PluginChords';
 
 // Binds App's picker/chooser state and handlers to the window key handler: one useLatestRef snapshot
