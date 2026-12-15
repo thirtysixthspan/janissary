@@ -2,8 +2,6 @@
 
 ## ready
 
-* scheduling (3/10) — 15 correct, 4 missing, and 0 wrong of 19 facts: missing are the verbatim section titles `System Schedules`/`Tab Schedules`, docked Next Run showing time-of-day only (paused shown whole), schedules initial-selection/scroll/trash-and-`+` selection preservation, and the exact picker message `No valid runscripts. Add a valid .rs file under .janissary/scripts.` Fix in `documentation/user-documentation/automation/scheduling.md` (keys possibly also in `help/keys.md`), evidenced by `product/specs/scheduling.md`, `web/src/plugins/schedules/SchedulesRows.tsx`, and `web/src/ScheduleLaunchDialog/ScheduleDialog.tsx`.
-
 * script-runner (3/10) — 15 correct, 1 missing, and 0 wrong of 16 facts: missing is the failure-step instruction to search the retained log path with `rg -n` or read the original log instead of quoting a tool excerpt, which appears only in agent playbooks while user docs say only to read/search the retained log. Fix in `documentation/user-documentation/command-bar/checking-your-changes.md` (and optionally the `$janissary` section of `documentation/user-documentation/command-bar/tasks.md`), evidenced by `product/specs/script-runner.md`, `scripts/run.mjs`, and `ai/tasks/workspace/open-feature-pull-request.md`.
 
 * shell (3/10) — 15 correct, 2 missing, and 0 wrong of 17 facts: missing are the exact startup flags (bash `--norc --noprofile`, zsh `--no-rcs`; docs state only that startup files are skipped) and that command plus completion sentinel are written as one shell line. Fix in `documentation/user-documentation/command-bar/shell.md`, optionally noting captured `!` in `help/shell.md`, evidenced by `product/specs/shell.md`, `src/shell/startup.ts`, and `src/shell/command-input.ts`.
@@ -21,6 +19,8 @@
 ## declined
 
 ## resolved
+
+* scheduling — documented in documentation/user-documentation/automation/scheduling.md, help/keys.md (removed 2026-12-15)
 
 * quit-confirmation — documented in documentation/user-documentation/command-bar/commands.md, help/quit.md (removed 2026-12-15)
 

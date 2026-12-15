@@ -125,7 +125,7 @@ An audio tab in the other split pane ignores these bindings.
 | `Backspace` / `Delete` | Open the confirmation dialog to delete the selected schedule |
 | `Space` or `p` | Play / pause |
 
-On a selected recurring system row, Play means resume and Pause means pause: `Space` or `p` pauses the row when it is active and resumes it when it is paused, the same control the row's icon offers. One-shot system rows and tab-owned rows have no such control, and the keys do nothing when no row is selected.
+On a selected recurring system row, Play means resume and Pause means pause: `Space` or `p` pauses the row when it is active and resumes it when it is paused, the same control the row's icon offers. One-shot system rows and tab-owned rows have no such control, and the keys do nothing when no row is selected. The first row is selected when the list arrives, and moving the selection scrolls the list to keep the selected row in view.
 
 **Editor tab controls** (active only while an editor tab is focused):
 
