@@ -538,6 +538,17 @@ describe('parseHarnessCommand — --role form', () => {
     expect(parseHarnessCommand('harness --role')).toEqual({ error: roleUsage });
   });
 
+  it('errors with the one role usage line when as has no label', () => {
+    expect(parseHarnessCommand('harness --role planning as')).toEqual({ error: roleUsage });
+    expect(parseHarnessCommand('harness --role planning -y as')).toEqual({ error: roleUsage });
+  });
+
+  it('errors with the one role usage line when as is followed only by the blanked saved-host operand', () => {
+    // The group clause takes `on` as its group name, so removing it leaves `as` before the token
+    // blanked where the saved-host operand stood — no label token remains.
+    expect(parseHarnessCommand('harness --role planning as in group on devbox')).toEqual({ error: roleUsage });
+  });
+
   it('still reads a saved host named --role as the on address', () => {
     expect(parseHarnessCommand('harness claude on --role')).toMatchObject({
       name: 'claude', remote: { address: '--role' },

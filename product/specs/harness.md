@@ -137,6 +137,7 @@ harness opencode as quality -w
 ```
 
 - `harness claude as` (no label after `as`) — error: `Usage: harness <claude|opencode|codex> as <label>.`
+- `harness --role <name> as` (no label after `as`) — error: `Usage: harness --role <name> [options].`, returned before the role is resolved or any entry is walked.
 
 Every `harness` usage error is shown wherever the reply is rendered — a shell tab's terminal, an agent
 tab's transcript — with its `<placeholder>` tokens intact, exactly as the line above is worded.

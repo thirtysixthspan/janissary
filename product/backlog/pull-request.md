@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a missing label on the interactive role command at parse time instead of reporting every role entry as failed.
-
-Existing Issue: A typed role command ending in `as` with no label passes parsing and then fails each attempt's launch construction with the label usage error, so the walk exhausts and posts an every-model-failed account with a launch-refused notification instead of returning the one usage line an ordinary harness launch returns for the same mistake. Severity: 3/10
-
-Existing Risk: 3/10 - A person who mistypes the label clause is told every model in the role failed and gets a refusal notification, sending them to debug the role and models instead of correcting the command.
-
-Proposal Risk: 1/10 - The malformed command is refused before any role resolution or tab opens, and the only remaining risk is a validation edge the new tests do not name, which the ordinary launch's identical usage error bounds.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2550 "handle a missing label on the interactive role command at parse time". In src/harness/command-parse.ts, extend parseRoleLaunch so that when the first `as` in the remaining tokens has no following token, or its following token is the empty token left where the blanked `on` operand stood, it returns the role usage error it already returns for a missing role name and for harness, model, and effort conflicts, before HarnessManager.run in src/harness/manager.ts ever starts the walk in src/harness/role-tab-walk.ts. Place the check beside the existing label-position calculation so a harness-named label stays spared and a present label still passes untouched. Add cases to the role-form block in src/harness/command-parse.test.ts for a trailing `as` and for `as` followed only by the blanked saved-host operand, asserting the returned error equals the one role usage line and that no role launch is produced. The per-attempt launch construction in src/harness/role-tab-attempt.ts and the walker's startup-refusal advance keep their current behavior for genuine per-entry refusals; this change only stops a command-wide parse error from being lowered into one refusal per entry. Verify with the command-parse tests and the interactive role walk tests in src/harness/manager.test.ts, which must keep passing unchanged for starts that carry a label.
-
-
 * Stop a remote role walk from adopting an unrelated same-harness tab as its name-refusal replacement.
 
 Existing Issue: When a remote attempt tab vanishes before ready, the driver adopts the first harness tab with the entry's harness name that was absent when the attempt opened, so an unrelated same-harness tab opened in the meantime, whether a manual launch or another walk's attempt, can be taken for the relaunch tab and watched, prompted, and closed as this walk's attempt. Severity: 4/10

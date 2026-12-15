@@ -161,8 +161,9 @@ export function parseHarnessFlags(
 
 // The `harness --role <name>` form, found by flag scan anywhere in the post-group scan tokens.
 // Naming a known harness beside `--role`, or `--model`/`--effort` beside it, is the one role
-// usage error — as is `--role` with no value. A harness name used only as the `as` label or as
-// the role name itself is not a conflict; the saved `on` operand never reaches this scan (it is
+// usage error — as is `--role` with no value, or an `as` with no label token following it. A
+// harness name used only as the `as` label or as the role name itself is not a conflict; the
+// saved `on` operand never reaches this scan (it is
 // blanked) and the group clause has already been removed. Returns undefined when `--role` is absent.
 function parseRoleLaunch(
   tokens: string[],
@@ -179,6 +180,8 @@ function parseRoleLaunch(
   if (rest.some((t) => t.toLowerCase() === '--model' || t.toLowerCase() === '--effort')) return { error: roleUsage };
   const asIndex = rest.findIndex((t) => t.toLowerCase() === 'as');
   const labelIndex = asIndex === -1 ? -1 : asIndex + 1;
+  const label = rest[labelIndex];
+  if (asIndex !== -1 && !label) return { error: roleUsage };
   if (rest.some((t, position) => position !== labelIndex && HARNESS_NAMES.includes(t.toLowerCase()))) {
     return { error: roleUsage };
   }
