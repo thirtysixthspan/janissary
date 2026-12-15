@@ -2,8 +2,6 @@
 
 ## ready
 
-* roles (5/10) — 17 correct, 2 missing, and 1 wrong of 20 facts: the documented `mcp` resources example omits `roles://catalog, roles://catalog/{role}` (wrong; `help/mcp.md` lists them correctly), and missing are the exact `roles list` inner shape `models:[{harness,model,effort?}]` and the per-role MCP rule that the segment is percent-decoded and matched only against file-in-effect names, so a built-in absent from that file does not match there. Fix in `documentation/user-documentation/advanced-agents/mcp-server.md` and `documentation/user-documentation/tab-types/roles.md`, evidenced by `product/specs/roles.md`, `src/mcp/roles-resource.ts`, `src/commands/roles.ts`, and `src/commands/mcp.ts`.
-
 * tab-plugins (5/10) — 17 correct, 1 missing, and 1 wrong of 19 facts: the limits paragraph groups the 256 outstanding queue receipts cap and the zsh-hook nonce error as plugin-disabling failures, but shipped code throws non-fatal rejections for both (queue unchanged, no terminal started, plugin stays enabled) (wrong). Missing is that a plugin command matches its first token case-insensitively on a word boundary. Fix in `documentation/user-documentation/command-bar/plugins.md` mirrored in `help/plugins.md`, evidenced by `product/specs/tab-plugins.md`, `src/plugins/invoke.ts`, `src/plugins/command-adapter.ts`, `src/command-queue/receipts.ts`, and `src/tab/plugin-terminals.ts`.
 
 * web-fetch (5/10) — 13 correct, 2 missing, and 1 wrong of 16 facts: the MCP doc says an unknown fetch `provider` is refused with the same line a typed search prints, but shipped fetch returns `Web fetch: unknown provider "<name>" (available: auto, tavily, tinyfish, local).` (wrong). Missing are TinyFish being asked never to serve a cached copy and `auto` with every eligible provider disabled printing their stored lines. Fix in `help/web.md` and the unknown-provider sentence in `documentation/user-documentation/advanced-agents/mcp-server.md`, evidenced by `product/specs/web-fetch.md`, `src/web/providers/tinyfish.ts`, `src/web/providers/fetch-resolution.ts`, and `src/mcp/web-tool.ts`.
@@ -79,6 +77,8 @@
 ## declined
 
 ## resolved
+
+* roles — documented in documentation/user-documentation/tab-types/roles.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-15)
 
 * remote-server — documented in documentation/user-documentation/command-bar/shell.md, documentation/user-documentation/advanced-agents/remote-agents.md, documentation/user-documentation/advanced-agents/mcp-server.md (removed 2026-12-15)
 
