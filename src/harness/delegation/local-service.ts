@@ -1,11 +1,33 @@
+import { resolveRoleForLaunch } from '../../commands/roles.js';
 import type { Managers } from '../../managers.js';
+import type { NormalizedLaunch, RoleSnapshot } from './admission.js';
 import { CallerWrites } from './caller-writes.js';
-import { LocalLaunch } from './local-launch.js';
+import { LocalLaunch, type LocalLaunchOptions } from './local-launch.js';
 import { RunService } from './run-service.js';
 
 // One run service per Managers instance, so the listener and every relay in the same app share the
 // same records instead of each answering from its own empty map.
 const delegationServices = new WeakMap<Managers, RunService>();
+
+export function localLaunchOptionsFor(launch: NormalizedLaunch, snapshot?: RoleSnapshot): LocalLaunchOptions {
+  if (snapshot !== undefined) {
+    const entry = snapshot.entries[0];
+    if (entry === undefined) throw new Error('The role snapshot has no entries.');
+    return {
+      harness: entry.harness,
+      model: entry.model,
+      ...(entry.effort !== undefined && { effort: entry.effort }),
+      ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+    };
+  }
+  if (launch.harness === undefined) throw new Error('The launch has no harness and no role snapshot.');
+  return {
+    harness: launch.harness,
+    ...(launch.model !== undefined && { model: launch.model }),
+    ...(launch.effort !== undefined && { effort: launch.effort }),
+    ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+  };
+}
 
 export function localDelegationService(managers: Managers): RunService {
   const existing = delegationServices.get(managers);
@@ -15,9 +37,10 @@ export function localDelegationService(managers: Managers): RunService {
     callerWrites,
     capabilities: {
       isKnownModel: (harness, model) => managers.models.isKnownModel(harness, model),
+      resolveRole: (role) => resolveRoleForLaunch(managers, role),
     },
-    startRun: (record, launch, retireChild) => {
-      new LocalLaunch(managers, retireChild, callerWrites).start(record, launch);
+    startRun: (record, launch, retireChild, snapshot) => {
+      new LocalLaunch(managers, retireChild, callerWrites).start(record, localLaunchOptionsFor(launch, snapshot));
     },
   });
   delegationServices.set(managers, service);

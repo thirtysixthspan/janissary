@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { Managers } from '../managers.js';
 import type { Role } from '../plugins/roles/shared.js';
 import { findCommand } from './index.js';
-import { command, rolesListing, ROLES_LIST_USAGE } from './roles.js';
+import { command, resolveRoleForLaunch, rolesListing, ROLES_LIST_USAGE } from './roles.js';
 
 const state = vi.hoisted(() => ({ home: '' }));
 
@@ -44,6 +44,15 @@ function run(input: string, models: Record<string, string[]> = {}) {
   } as unknown as Managers;
   command.run(input, { label: 'janus', index: 0 }, managers);
   return { append, reload };
+}
+
+function launchManagers(models: Record<string, string[]> = {}) {
+  const reload = vi.fn();
+  const managers = {
+    tab: { launchDir: path.join(roots.at(-1)!, 'project') },
+    models: { reload, modelsFor: vi.fn((name: string) => models[name] ?? []) },
+  } as unknown as Managers;
+  return { managers, reload };
 }
 
 function outputOf(append: ReturnType<typeof vi.fn>): string {
@@ -113,5 +122,110 @@ describe('rolesListing', () => {
         commands: ['notify', 'notify'],
       }],
     });
+  });
+});
+
+describe('resolveRoleForLaunch', () => {
+  it('resolves a trimmed differently-cased name to the stored spelling and its enabled entries in file order', () => {
+    writeRoles({
+      Planning: {
+        description: 'Plan.',
+        entries: [
+          { harness: 'claude', model: 'enabled-model', effort: 'high' },
+          { harness: 'opencode', model: 'disabled-model' },
+          { harness: 'codex', model: 'codex-model' },
+          { harness: 'claude', model: 'enabled-model', effort: 'high' },
+        ],
+        commands: [],
+      },
+    });
+    const { managers, reload } = launchManagers({
+      claude: ['enabled-model'],
+      codex: ['codex-model'],
+      opencode: ['other-model'],
+    });
+    const resolved = resolveRoleForLaunch(managers, '  planning  ');
+    expect(resolved).toEqual({
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'enabled-model', effort: 'high' },
+        { harness: 'codex', model: 'codex-model' },
+        { harness: 'claude', model: 'enabled-model', effort: 'high' },
+      ],
+    });
+    expect(reload).toHaveBeenCalledTimes(1);
+    if ('error' in resolved) throw new Error('Expected a role snapshot.');
+    const again = resolveRoleForLaunch(managers, 'planning');
+    if ('error' in again) throw new Error('Expected a role snapshot.');
+    expect(again.entries).toEqual(resolved.entries);
+    expect(again.entries).not.toBe(resolved.entries);
+    expect(again.entries[0]).not.toBe(resolved.entries[0]);
+  });
+
+  it('refuses an unknown role with the trimmed supplied text, including a built-in name a present file omits', () => {
+    writeRoles({
+      planning: {
+        description: '',
+        entries: [{ harness: 'claude', model: 'enabled-model' }],
+        commands: [],
+      },
+    });
+    const { managers } = launchManagers({ claude: ['enabled-model'] });
+    expect(resolveRoleForLaunch(managers, '  missing role  ')).toEqual({
+      error: 'invalid_request',
+      message: 'Invalid harness request.',
+      reason: 'Unknown role "missing role".',
+    });
+    expect(resolveRoleForLaunch(managers, 'ask')).toEqual({
+      error: 'invalid_request',
+      message: 'Invalid harness request.',
+      reason: 'Unknown role "ask".',
+    });
+  });
+
+  it('refuses a present role with no enabled entries using the stored spelling', () => {
+    writeRoles({
+      Empty: {
+        description: '',
+        entries: [{ harness: 'claude', model: 'disabled-model' }],
+        commands: [],
+      },
+    });
+    const { managers } = launchManagers({ claude: ['other-model'] });
+    expect(resolveRoleForLaunch(managers, 'empty')).toEqual({
+      error: 'invalid_request',
+      message: 'Invalid harness request.',
+      reason: 'Role "Empty" lists no models.',
+    });
+  });
+
+  it('preserves internal spaces in a role name', () => {
+    writeRoles({
+      'code review': {
+        description: '',
+        entries: [{ harness: 'claude', model: 'enabled-model', effort: 'low' }],
+        commands: [],
+      },
+    });
+    const { managers } = launchManagers({ claude: ['enabled-model'] });
+    expect(resolveRoleForLaunch(managers, '  Code Review  ')).toEqual({
+      name: 'code review',
+      entries: [{ harness: 'claude', model: 'enabled-model', effort: 'low' }],
+    });
+  });
+
+  it('resolves the defaults through the reader without creating a roles file', () => {
+    const { managers } = launchManagers({
+      codex: ['gpt-6-sol'],
+      claude: ['claude-opus-5-5'],
+    });
+    expect(resolveRoleForLaunch(managers, '  PLANNING  ')).toEqual({
+      name: 'planning',
+      entries: [
+        { harness: 'codex', model: 'gpt-6-sol', effort: 'xhigh' },
+        { harness: 'claude', model: 'claude-opus-5-5', effort: 'xhigh' },
+      ],
+    });
+    expect(existsSync(path.join(state.home, '.janissary', 'roles.json'))).toBe(false);
   });
 });

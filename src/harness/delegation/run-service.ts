@@ -9,6 +9,7 @@ import {
   type LaunchRefusal,
   type LaunchRequest,
   type NormalizedLaunch,
+  type RoleSnapshot,
 } from './admission.js';
 import { answerClarification } from './caller-question.js';
 import { CallerWrites } from './caller-writes.js';
@@ -31,7 +32,7 @@ import { isResultWaitMs, MAX_RESULT_WAIT_MS, waitForRunResult } from './run-wait
 export type RunServiceOptions = Readonly<{
   now?: () => string;
   newRunId?: () => string;
-  startRun?: (record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void;
+  startRun?: (record: RunRecord, launch: NormalizedLaunch, retireChild: () => void, snapshot?: RoleSnapshot) => void;
   // The per-caller-terminal write queues. One registry per service keeps every run of a caller and
   // its caller-routed questions behind the same terminal, and the service owns their lifetime.
   callerWrites?: CallerWrites;
@@ -71,7 +72,7 @@ export class RunService {
   private readonly now: () => string;
   private readonly newRunId: () => string;
   private readonly startRun:
-    | ((record: RunRecord, launch: NormalizedLaunch, retireChild: () => void) => void)
+    | ((record: RunRecord, launch: NormalizedLaunch, retireChild: () => void, snapshot?: RoleSnapshot) => void)
     | undefined;
   private readonly capabilities: LaunchCapabilities;
   private readonly link: LaunchLink | undefined;
@@ -93,7 +94,7 @@ export class RunService {
   launch(caller: RunCaller, request: LaunchRequest, options: RunLaunchOptions = {}): LaunchOutcome {
     const admission = admitLaunch(request, this.capabilities, this.link);
     if ('refusal' in admission) return admission;
-    const { launch } = admission;
+    const { launch, snapshot } = admission;
     const fingerprint = launchFingerprint(launch);
     if (launch.requestId !== undefined) {
       const existing = this.retries.lookup(caller, launch.requestId, fingerprint);
@@ -121,7 +122,7 @@ export class RunService {
     if (this.startRun !== undefined) {
       const start = this.startRun;
       queueMicrotask(() => {
-        start(record, launch, () => { this.runs.closeChildTab(record.runId); });
+        start(record, launch, () => { this.runs.closeChildTab(record.runId); }, snapshot);
       });
     }
     return { receipt };

@@ -10,6 +10,8 @@ import {
   type LaunchCapabilities,
   type LaunchRequest,
   type NormalizedLaunch,
+  type RoleResolution,
+  type RoleSnapshot,
 } from './admission.js';
 import { beginClarification, endClarification } from './caller-question.js';
 import { LocalLaunch } from './local-launch.js';
@@ -681,6 +683,67 @@ describe('launch admission', () => {
     }
   });
 
+  it('admits a role launch with its snapshot beside a verbatim supplied role and no harness', () => {
+    const snapshot: RoleSnapshot = {
+      name: 'planning',
+      entries: [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one', effort: 'high' },
+        { harness: 'codex', model: 'model-two', effort: 'low' },
+      ],
+    };
+    const resolveRole = vi.fn((): RoleResolution => snapshot);
+    const capabilities: LaunchCapabilities = { ...launchCapabilities(), resolveRole };
+    expect(admitLaunch({ role: '  Planning  ', command: 'go' }, capabilities)).toEqual({
+      launch: { role: '  Planning  ', command: 'go' },
+      snapshot,
+    });
+    expect(resolveRole).toHaveBeenCalledWith('  Planning  ');
+  });
+
+  it('refuses a blank or non-string role with its reason and a role conflict bare', () => {
+    const capabilities: LaunchCapabilities = {
+      ...launchCapabilities(),
+      resolveRole: () => ({ name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }] }),
+    };
+    for (const role of ['', '  \n\t ', 7 as unknown as string, null as unknown as string]) {
+      expect(admitLaunch({ role, command: 'go' }, capabilities)).toEqual({
+        refusal: {
+          error: 'invalid_request',
+          message: REFUSAL_MESSAGES.invalid_request,
+          reason: 'role must not be blank.',
+        },
+      });
+    }
+    const conflicts: LaunchRequest[] = [
+      { role: 'planning', harness: 'claude', command: 'go' },
+      { role: 'planning', harness: '', command: 'go' },
+      { role: 'planning', model: 'model-one', command: 'go' },
+      { role: 'planning', effort: 'high', command: 'go' },
+    ];
+    for (const request of conflicts) {
+      expect(admitLaunch(request, capabilities)).toEqual({
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      });
+    }
+    expect(admitLaunch({ command: 'go' }, capabilities)).toMatchObject({
+      refusal: { error: 'invalid_request', reason: 'Unknown harness.' },
+    });
+  });
+
+  it('refuses a role launch when the capabilities carry no role resolver', () => {
+    for (const capabilities of [launchCapabilities(), undefined]) {
+      expect(admitLaunch({ role: 'planning', command: 'go' }, capabilities)).toEqual({
+        refusal: {
+          error: 'invalid_request',
+          message: REFUSAL_MESSAGES.invalid_request,
+          reason: 'Cannot validate the requested role without harness capabilities.',
+        },
+      });
+    }
+  });
+
   it('refuses a model when no capabilities are supplied instead of skipping the catalog check', () => {
     const refused = admitLaunch({ harness: 'claude', command: 'go', model: 'missing' });
     expect(refused).toMatchObject({ refusal: { error: 'invalid_request' } });
@@ -834,6 +897,105 @@ describe('run service launch and retries', () => {
       .toHaveProperty('receipt');
     await Promise.resolve();
     expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
+  it('refuses an invalid role launch before a record, startRun, or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const capabilities: LaunchCapabilities = {
+      ...launchCapabilities(),
+      resolveRole: () => ({ name: 'planning', entries: [{ harness: 'claude', model: 'model-one' }] }),
+    };
+    const { service, workspaceRequests } = launchService({ startRun, capabilities });
+    const refused: Array<{ request: LaunchRequest; refusal: Record<string, unknown> }> = [
+      {
+        request: { role: '  ', command: 'go', requestId: 'req-blank' },
+        refusal: { error: 'invalid_request', reason: 'role must not be blank.' },
+      },
+      {
+        request: { role: 'planning', harness: 'claude', command: 'go', requestId: 'req-conflict' },
+        refusal: { error: 'invalid_request', message: REFUSAL_MESSAGES.invalid_request },
+      },
+      {
+        request: { command: 'go', requestId: 'req-neither' },
+        refusal: { error: 'invalid_request', reason: 'Unknown harness.' },
+      },
+    ];
+    for (const { request, refusal: expected } of refused) {
+      expect(service.launch(caller, request)).toMatchObject({ refusal: expected });
+    }
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    for (const { request } of refused) {
+      const valid = service.launch(caller, { harness: 'claude', command: 'go', requestId: request.requestId });
+      expect(valid).toHaveProperty('receipt');
+    }
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledTimes(3);
+    service.dispose();
+  });
+
+  it('refuses a role launch without a resolver before a record or retry entry exists', async () => {
+    const startRun = vi.fn();
+    const { service, workspaceRequests } = launchService({ startRun, capabilities: launchCapabilities() });
+    expect(service.launch(caller, { role: 'planning', command: 'go', requestId: 'req-1' })).toEqual({
+      refusal: {
+        error: 'invalid_request',
+        message: REFUSAL_MESSAGES.invalid_request,
+        reason: 'Cannot validate the requested role without harness capabilities.',
+      },
+    });
+    await Promise.resolve();
+    expect(service.list(caller)).toEqual({ runs: [] });
+    expect(workspaceRequests).toHaveLength(0);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(service.launch(caller, { harness: 'claude', command: 'go', requestId: 'req-1' }))
+      .toHaveProperty('receipt');
+    await Promise.resolve();
+    expect(startRun).toHaveBeenCalledOnce();
+    service.dispose();
+  });
+
+  it('hands the role snapshot to startRun only on the new-record path and never fingerprints it', async () => {
+    const firstSnapshot: RoleSnapshot = {
+      name: 'Planning',
+      entries: [
+        { harness: 'claude', model: 'model-one' },
+        { harness: 'claude', model: 'model-one', effort: 'high' },
+      ],
+    };
+    let snapshot: RoleSnapshot = firstSnapshot;
+    const starts: Array<{ launch: NormalizedLaunch; snapshot: RoleSnapshot | undefined }> = [];
+    const service = new RunService({
+      newRunId: idSequence(),
+      capabilities: { ...launchCapabilities(), resolveRole: () => snapshot },
+      startRun: (_record, launch, _retireChild, startedSnapshot) => {
+        starts.push({ launch, snapshot: startedSnapshot });
+      },
+    });
+    const request: LaunchRequest = { role: 'planning', command: 'go', requestId: 'req-role' };
+    const first = service.launch(caller, request);
+    if (!('receipt' in first)) throw new Error('Expected a receipt.');
+    await Promise.resolve();
+    expect(starts).toEqual([
+      { launch: { role: 'planning', command: 'go', requestId: 'req-role' }, snapshot: firstSnapshot },
+    ]);
+    snapshot = { name: 'PLANNING', entries: [{ harness: 'codex', model: 'model-two' }] };
+    expect(service.launch(caller, { ...request })).toEqual(first);
+    const conflict = {
+      refusal: {
+        error: 'request_conflict',
+        message: REFUSAL_MESSAGES.request_conflict,
+        reason: 'The same requestId was used with different launch arguments.',
+      },
+    };
+    expect(service.launch(caller, { ...request, role: ' planning ' })).toEqual(conflict);
+    expect(service.launch(caller, { ...request, command: 'two' })).toEqual(conflict);
+    await Promise.resolve();
+    expect(starts).toHaveLength(1);
+    expect(service.list(caller).runs).toHaveLength(1);
     service.dispose();
   });
 
@@ -1867,7 +2029,14 @@ describe('OpenCode effort conversion', () => {
     const service = new RunService({
       newRunId: () => 'run-opencode-effort',
       capabilities: launchCapabilities(),
-      startRun: (record, launch, retireChild) => { new LocalLaunch(managers, retireChild).start(record, launch); },
+      startRun: (record, launch, retireChild) => {
+        new LocalLaunch(managers, retireChild).start(record, {
+          harness: launch.harness!,
+          ...(launch.model !== undefined && { model: launch.model }),
+          ...(launch.effort !== undefined && { effort: launch.effort }),
+          ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
+        });
+      },
     });
     const model = 'opencode-go/deepseek-v4-pro';
     expect(service.launch(caller, { harness: 'opencode', command: 'go', model, effort: 'high' })).toHaveProperty('receipt');

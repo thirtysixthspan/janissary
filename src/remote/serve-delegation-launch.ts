@@ -103,17 +103,19 @@ export class RemoteRunLaunch {
   }
 
   private async spawnChild(record: RunRecord, launch: NormalizedLaunch): Promise<void> {
+    const harness = launch.harness;
+    if (harness === undefined) throw new Error('The launch has no harness.');
     const directory = this.directories.get(record.runId);
     if (directory === undefined) throw new Error('The run clone is not ready.');
     const processId = record.runId;
-    const label = delegatedHarnessLabel(launch.harness, record.runId);
+    const label = delegatedHarnessLabel(harness, record.runId);
     // The run host owns this child's usage-limit continuation too: its resume is scheduled and
     // written here, never on the near-side tab schedule that an ordinary remote tab uses.
     const continuation = startRemoteContinuation({
       processes: this.options.processes,
       record,
       processId,
-      harnessName: launch.harness,
+      harnessName: harness,
       now: () => new Date(this.now()),
     });
     // The child's session is created before it spawns and its TUI adopts it with `-s`, because
@@ -122,15 +124,15 @@ export class RemoteRunLaunch {
     // selection discovers as before.
     const sessionId = await createOpenCodeSessionIf(
       this.options.openCodeApi ?? runOpenCodeApi, directory,
-      launch.harness === 'opencode' && launch.model !== undefined, record.abortController.signal,
+      harness === 'opencode' && launch.model !== undefined, record.abortController.signal,
     );
     const frame: SpawnFrame = {
-      type: 'spawn', id: processId, program: HARNESS_COMMANDS[launch.harness],
-      command: buildHarnessCommand(launch.harness, launch.model, launch.effort, { mcp: true, delegated: true, session: sessionId }),
-      mode: 'pty', harness: launch.harness, cols: 80, rows: 24, browser: true,
+      type: 'spawn', id: processId, program: HARNESS_COMMANDS[harness],
+      command: buildHarnessCommand(harness, launch.model, launch.effort, { mcp: true, delegated: true, session: sessionId }),
+      mode: 'pty', harness, cols: 80, rows: 24, browser: true,
       ...optionalModelAndEffort(launch.model, launch.effort),
-      autoApprove: supportsHarnessAutoApprove(launch.harness),
-      autoResume: supportsHarnessAutoResume(launch.harness),
+      autoApprove: supportsHarnessAutoApprove(harness),
+      autoResume: supportsHarnessAutoResume(harness),
       mcp: true, memory: true, agentName: label, cwd: directory,
     };
     if (!attachRunChild(record, { label, processId, incarnation: processId }, this.now())) return;
@@ -156,7 +158,7 @@ export class RemoteRunLaunch {
     }
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
-    this.announce(record, processId, launch.harness, label);
+    this.announce(record, processId, harness, label);
     this.startDeliveryAfterSelection(record, processId, launch, sessionId);
   }
 

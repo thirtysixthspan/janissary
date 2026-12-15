@@ -21,7 +21,7 @@ const ACTIONS = HARNESS_ACTIONS.join(', ');
 export const HARNESS_DESCRIPTION = [
   'Launch and manage a delegated harness child.',
   `action is one of ${ACTIONS}.`,
-  'launch starts a child from harness, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
+  'launch starts a child from harness or role, command, and optional context, model, effort, memoryId, timeoutMs, requestId, and events.',
   'Your own harness, model, and effort are in JANISSARY_HARNESS, JANISSARY_MODEL, and JANISSARY_EFFORT; pass them as harness, model, and effort, omitting any that is unset.',
   'list returns the runs you own; every other action addresses one run by runId.',
   'status and result read a run, send and progress take message, answer takes questionId and answer, and complete takes answer.',
@@ -57,9 +57,17 @@ function invalidArgs(reason: string): ArgsRefusal {
   return { error: refusalText(refusal('invalid_request', reason)) };
 }
 
+function roleLaunchConflict(args: Args): boolean {
+  return args.harness !== undefined || args.model !== undefined || args.effort !== undefined;
+}
+
 function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
-  if (!nonblank(args.harness) || !nonblank(args.command)) return invalidArgs(HARNESS_ERROR.launch);
-  const strings = ['context', 'model', 'effort', 'memoryId', 'requestId'] as const;
+  const hasRole = args.role !== undefined;
+  const sourceInvalid = hasRole
+    ? roleLaunchConflict(args) || !nonblank(args.command)
+    : !nonblank(args.harness) || !nonblank(args.command);
+  if (sourceInvalid) return invalidArgs(HARNESS_ERROR.launch);
+  const strings = ['context', 'model', 'effort', 'memoryId', 'requestId', 'role'] as const;
   if (strings.some((field) => args[field] !== undefined && typeof args[field] !== 'string')) {
     return invalidArgs(HARNESS_ERROR.launch);
   }
@@ -68,8 +76,8 @@ function readLaunch(args: Args): HarnessRequest | ArgsRefusal {
   return {
     action: 'launch',
     launch: {
-      harness: args.harness,
-      command: args.command,
+      ...(hasRole ? { role: args.role as string } : { harness: args.harness as string }),
+      command: args.command as string,
       ...(args.context !== undefined && { context: args.context as string }),
       ...(args.model !== undefined && { model: args.model as string }),
       ...(args.effort !== undefined && { effort: args.effort as string }),
