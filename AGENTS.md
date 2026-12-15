@@ -50,13 +50,6 @@ This completes in seconds and is the entire development loop. `check-diff` is sc
 
 **Leave it for the human to run exactly once, after all work is complete.** If you run it while iterating, it wastes time and blocks the human's workflow.
 
-## Summary
-
-| Command | When | Who | Speed |
-| --- | --- | --- | --- |
-| `npm --silent run check:diff -- --quiet` | After each change | AI (always) | ~10-40s |
-| `npm run check` | Once, end of work | Human only | ~2min |
-
 ## Capturing command output
 
 **Never re-run a slow command multiple times to filter its output differently.** Capture once, filter as needed — and don't use shell variable capture (`output=$(...)`) to do it: that syntax can't be statically matched against the Bash allowlist and triggers a permission prompt on the very first call.
@@ -82,27 +75,6 @@ npm run lint 2>&1 | tail -3
 ```
 
 This applies to any slow command: lint, typecheck, test runs, builds.
-
-## Avoid unnecessary file redirects in Bash calls
-
-When a command's output just needs to be read or passed to the next step, do not redirect it to a file with `>`/`>>` and then `cat` it back in a separate call. The Bash tool already returns stdout/stderr directly in the tool result — reading a redirected file is redundant, and in permission-gated environments a redirect is a distinct file-write capability that isn't covered by an allowlisted command prefix, so it can trigger an approval prompt even when the command itself is pre-approved.
-
-Instead:
-
-- Just run the command and read its output from the tool result.
-- If a later step needs the value, re-derive it (re-run the read-only command again) rather than stashing it in a file — shell variables don't persist across separate Bash calls anyway.
-- Only write output to a file when a downstream command genuinely requires a file path as input (e.g. a script argument that must be a file, not stdin), or when you need to filter one slow command's output multiple ways (see [Capturing command output](#capturing-command-output)) — and prefer the Write tool for that, not a shell redirect.
-- This applies to project workflow docs (`ai/**/*.md`, `product/specs/*.md`, `product/plans/**/*.md`) too: if an example command shows `> file` followed by `cat file`, treat that as a mistake to fix, not a pattern to replicate.
-
-```bash
-# ❌ Antipattern — redirect triggers a permission prompt even though `npm run coverage` alone is pre-approved
-mkdir -p ./temp && npm run coverage > ./temp/coverage.txt 2>&1; echo done
-```
-
-```bash
-# ✅ Correct — no redirect; read the result straight from the tool call
-npm run coverage 2>&1
-```
 
 ## Package updates
 
@@ -134,31 +106,6 @@ Implementation plans live in `product/plans/`, organized into folders by status.
 - `product/plans/deferred/` — intentionally put on hold; not planned for near-term work
 
 Backlogs of smaller items live in `product/backlog/`: `bugs.md`, `chores.md`, `documentation.md`, `features.md`, `issues.md`, and `technical-debt.md`.
-
-## Code guidelines
-
-Follow the [code guidelines](ai/guidelines/code-guidelines.md) for file size and modularization.
-
-## React code organization
-
-When adding or restructuring anything in `web/src/`, follow
-[`ai/guidelines/react-code-organization.md`](ai/guidelines/react-code-organization.md). It covers
-feature-based directories over type-named buckets, colocation and when to promote to shared, the
-one-way `shared → feature → app` dependency flow with no cross-feature imports, and the
-pure module / service / hook / component layering that keeps components thin and logic testable
-without a render.
-
-## Plugin architecture
-
-When designing or building anything loaded at runtime through a published contract, follow
-[`ai/guidelines/plugins.md`](ai/guidelines/plugins.md). It sets the design criteria for extension
-points and plugins — capability-narrow contexts, registry over conditionals, static declaration with
-lazy activation, API versioning and deprecation windows, failure isolation, performance budgets, and
-the server/client integration points.
-
-## Commits and pull requests
-
-All commit messages and PR titles must follow [Conventional Commits 1.0.0](ai/guidelines/conventional-commits.md).
 
 ## `$janissary`
 
