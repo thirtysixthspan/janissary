@@ -2352,6 +2352,216 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('advances a remote role attempt when clone creation fails, leaving no lease tracked for it', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    const secondClone = Promise.withResolvers<{ dir: string }>();
+    f.clones.create
+      .mockImplementationOnce(async () => ({ error: 'clone provisioning failed' }) as unknown as { dir: string })
+      .mockImplementationOnce(async (label) => {
+        const result = await secondClone.promise;
+        f.clones.tracked.add(label);
+        return result;
+      });
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.create).toHaveBeenCalledTimes(2);
+    expect(f.clones.tracked.size).toBe(0);
+    expect(await runView(f)).toMatchObject({
+      runId: 'run-1',
+      status: 'provisioning',
+      attempts: [
+        { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'clone provisioning failed' },
+        { harness: 'codex', model: 'codex-model', outcome: 'running' },
+      ],
+    });
+
+    mkdirSync(path.join(f.root, 'run-1'), { recursive: true });
+    secondClone.resolve({ dir: path.join(f.root, 'run-1') });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.tracked).toEqual(new Set(['run-1']));
+    expect(vi.mocked(spawnPty).mock.calls.map(([program]) => program)).toEqual(['opencode', 'codex']);
+    f.processes.killAll();
+  });
+
+  it('advances a remote role attempt when the child spawn fails, releasing its lease', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    const callerPty = { id: 'pty-caller', program: 'opencode', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
+    vi.mocked(spawnPty)
+      .mockImplementationOnce(() => callerPty)
+      .mockImplementationOnce(() => { throw new Error('spawn failed'); });
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(f.clones.create).toHaveBeenCalledTimes(2);
+    expect(f.clones.create.mock.invocationCallOrder[0]).toBeLessThan(f.clones.release.mock.invocationCallOrder[0] ?? 0);
+    expect(f.clones.release.mock.invocationCallOrder[0]).toBeLessThan(f.clones.create.mock.invocationCallOrder[1] ?? 0);
+    expect(f.clones.tracked).toEqual(new Set(['run-1']));
+    expect(vi.mocked(spawnPty).mock.calls.map(([program]) => program)).toEqual(['opencode', 'claude', 'codex']);
+    expect(await runView(f)).toMatchObject({
+      runId: 'run-1',
+      status: 'running',
+      attempts: [
+        { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'spawn failed' },
+        { harness: 'codex', model: 'codex-model', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('parks the same far child on a limit after a busy tick commits it with no progress report', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    let childBusy = false;
+    vi.spyOn(f.processes, 'latestCapture').mockImplementation(() => ({ text: '> ', capturedAt: Date.now(), settled: true }));
+    vi.spyOn(f.processes, 'busyStates').mockImplementation(() => [
+      { id: 'r1', busy: false, unread: false },
+      { id: 'run-1', busy: childBusy, unread: false },
+    ]);
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written(CHILD_PTY)('fix it')).toBe(true);
+    const beforeCommit = await runView(f);
+    expect(beforeCommit).not.toHaveProperty('servedBy');
+    expect(beforeCommit).not.toHaveProperty('progress');
+
+    const execute = farSideExecutor();
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'follow-up' }, signal(), CALLER);
+    childBusy = true;
+    await vi.advanceTimersByTimeAsync(250);
+    const committed = await runView(f);
+    expect(committed).toMatchObject({
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    expect(committed).not.toHaveProperty('progress');
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(await runView(f)).toMatchObject({
+      status: 'waiting_for_usage_limit',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+    expect(ptyAt(CHILD_PTY).kill).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(6 * 60_000);
+    expect(written(CHILD_PTY)('resume the task you were working on.')).toBe(true);
+    expect(f.clones.create).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(spawnPty).mock.calls).toHaveLength(2);
+
+    childBusy = false;
+    childScreen('run-1', '\u{1B}[2J\u{1B}[HAll done. Anything else?\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(await runView(f)).toMatchObject({
+      status: 'running',
+      attempts: [{ harness: 'claude', model: 'claude-model', outcome: 'served' }],
+      servedBy: { harness: 'claude', model: 'claude-model' },
+    });
+    f.processes.killAll();
+  });
+
+  it('delivers a follow-up queued before the first prompt shifts behind the retained prompt on the next attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    const writesOf = (index: number): string => ptyAt(index).write.mock.calls.map(([text]) => String(text)).join('');
+    const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+    await launchedRole(f);
+    const execute = farSideExecutor();
+    const sent = await execute('harness', { action: 'send', runId: 'run-1', message: 'queued follow-up' }, signal(), CALLER);
+    expect(sent.isError).toBe(false);
+    expect(written(CHILD_PTY)('fix it')).toBe(false);
+
+    childScreen('run-1', SIGN_IN_SCREEN);
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    expect(ptyAt(CHILD_PTY).write).not.toHaveBeenCalled();
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const nextWrites = writesOf(GRANDCHILD_PTY);
+    expect(occurrences(nextWrites, 'fix it')).toBe(1);
+    expect(occurrences(nextWrites, 'queued follow-up')).toBe(1);
+    expect(nextWrites.indexOf('fix it')).toBeLessThan(nextWrites.indexOf('queued follow-up'));
+    expect(writesOf(CHILD_PTY)).toBe('');
+    expect(await runView(f)).toMatchObject({
+      runId: 'run-1',
+      status: 'running',
+      attempts: [
+        { harness: 'codex', model: 'codex-model', outcome: 'advanced', error: SIGN_IN_ERROR },
+        { harness: 'claude', model: 'claude-model', outcome: 'running' },
+      ],
+    });
+    f.processes.killAll();
+  });
+
+  it('delivers a follow-up queued after the first prompt shifts behind the retained prompt on the next attempt', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model' }, { harness: 'codex', model: 'codex-model' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    vi.spyOn(f.processes, 'busyStates').mockReturnValue([]);
+    const writesOf = (index: number): string => ptyAt(index).write.mock.calls.map(([text]) => String(text)).join('');
+    const occurrences = (text: string, needle: string): number => text.split(needle).length - 1;
+    await launchedRole(f);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written(CHILD_PTY)('fix it')).toBe(true);
+    expect(occurrences(writesOf(CHILD_PTY), 'fix it')).toBe(1);
+
+    const execute = farSideExecutor();
+    const pendingQuestion = execute('question', ARGS, signal(), CHILD);
+    await vi.advanceTimersByTimeAsync(0);
+    const frame = relayedCall();
+    await execute('harness', { action: 'send', runId: 'run-1', message: 'queued follow-up' }, signal(), CALLER);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(written(CHILD_PTY)('queued follow-up')).toBe(false);
+
+    childScreen('run-1', 'Claude usage limit reached. Your limit will reset in 5 minutes.\r\n❯ ');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(ptyAt(CHILD_PTY).kill).toHaveBeenCalledOnce();
+    expect(await runView(f)).toMatchObject({
+      runId: 'run-1',
+      status: 'running',
+      attempts: [
+        { harness: 'claude', model: 'claude-model', outcome: 'advanced', error: 'Usage limit reached.' },
+        { harness: 'codex', model: 'codex-model', outcome: 'running' },
+      ],
+    });
+    exitChildAt(CHILD_PTY);
+    await vi.advanceTimersByTimeAsync(0);
+    f.processes.mcpResult({ type: 'mcp-result', call: frame.call, text: 'yes', isError: false });
+    await expect(pendingQuestion).resolves.toEqual({ text: 'yes', isError: false });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    const nextWrites = writesOf(GRANDCHILD_PTY);
+    expect(occurrences(nextWrites, 'fix it')).toBe(1);
+    expect(occurrences(nextWrites, 'queued follow-up')).toBe(1);
+    expect(nextWrites.indexOf('fix it')).toBeLessThan(nextWrites.indexOf('queued follow-up'));
+    expect(occurrences(writesOf(CHILD_PTY), 'fix it')).toBe(1);
+    expect(occurrences(writesOf(CHILD_PTY), 'queued follow-up')).toBe(0);
+    f.processes.killAll();
+  });
+
   it('advances past an entry the far catalog does not know before leasing anything for it', async () => {
     const { relay } = fakeRolesRelay(() => roleListing([{
       name: 'Planning',

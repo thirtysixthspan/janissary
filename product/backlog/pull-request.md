@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Add remote role walk tests for provisioning failure, a working-commit limit, and follow-ups queued across an advance.
-
-Existing Issue: The new remote walk's provisioning-failure advance, working-commit limit parking, and follow-up requeue across an advance have no colocated test, although each is new sequencing logic in the driver, the delivery wiring, and the queue rebuild. Severity: 5/10
-
-Existing Risk: 5/10 - A regression in those paths ships silently, so a clone or spawn failure could hang the walk instead of advancing, a limit after the child starts working could restart the task on the next entry instead of parking the same child, or a queued follow-up could be delivered twice or lost at the advance boundary.
-
-Proposal Risk: 2/10 - The work adds tests only, but the fake-timer harness in this file is timing-sensitive, so the new tests must follow its existing advance-and-settle patterns closely to avoid flakiness.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2550 "add remote role walk tests for provisioning failure, working-commit limits, and follow-up requeue". In src/remote/serve-mcp.test.ts, using the fixture, fake roles relay, separate PTYs, and child-screen helpers already there, add three tests: make clone creation fail for a role attempt and separately make spawn fail, asserting the attempt records the provisioning error as a startup refusal, the next entry launches under the same run ID, and no clone lease stays tracked; launch a remote role attempt, let the first prompt be typed and the child report busy on a delivery tick with no progress report, then show a usage-limit screen and assert the same child parks with clones.create still called once and resumes the same child after the reset, mirroring the existing progress-commit parking test while pinning the onWorking wiring through src/remote/serve-delegation-terminal.ts and src/remote/serve-delegation-launch.ts; and queue a caller follow-up while the first attempt is running but before it shifts the first prompt, plus a second variant after it has shifted, force an advance such as the sign-in screen, and assert the next attempt receives the retained first prompt exactly once ahead of the follow-up with no duplicate delivery of the original. Production code should not need to change, and if a test exposes a defect, fix it minimally in the driver, attach, or roles module and keep the test as the regression pin.
-
-
 * Share the role walk advance-boundary rebuild between the local and remote walks instead of keeping two copies that can drift.
 
 Existing Issue: The remote walk keeps its own copy of the advance-boundary queue rebuild and entry-launch construction, duplicating the local walk's logic with slight field differences already present. Severity: 4/10
