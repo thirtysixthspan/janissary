@@ -59,6 +59,7 @@ export type ParentageActions = {
 };
 
 export function retainedChildOf(frame: ChildCreatedFrame, directory?: string, label?: string): RetainedChild {
+  const dir = frame.directory ?? directory;
   return {
     runId: frame.runId, processId: frame.id, caller: frame.caller,
     title: frame.title, harness: frame.harness,
@@ -66,7 +67,7 @@ export function retainedChildOf(frame: ChildCreatedFrame, directory?: string, la
     ...(frame.effort !== undefined && { effort: frame.effort }),
     ...(frame.role !== undefined && { role: frame.role }),
     ...launchFlagFields(frame),
-    ...(directory !== undefined && { directory }),
+    ...(dir !== undefined && { directory: dir }),
     ...(label !== undefined && { label }),
   };
 }
@@ -78,6 +79,7 @@ export function frameOfRetained(record: RetainedChild): ChildCreatedFrame {
     ...(record.model !== undefined && { model: record.model }),
     ...(record.effort !== undefined && { effort: record.effort }),
     ...(record.role !== undefined && { role: record.role }),
+    ...(record.directory !== undefined && { directory: record.directory }),
     ...launchFlagFields(record),
   };
 }

@@ -1407,10 +1407,10 @@ describe('delegation on the far host', () => {
     const f = fixture(undefined, undefined, runId);
     await launched(f);
 
-    expect(f.clones.create).toHaveBeenCalledWith(runId);
+    expect(f.clones.create).toHaveBeenCalledWith(label);
     const childSpawn = vi.mocked(spawnPty).mock.calls.find(([program]) => program === 'claude');
     expect(childSpawn?.[1]).not.toContain('check_for_update_on_startup');
-    expect(childSpawn?.[2]).toBe(path.join(f.root, runId));
+    expect(childSpawn?.[2]).toBe(path.join(f.root, label));
     const env = childSpawn?.[7] as Record<string, string>;
     expect(env.JANISSARY_TAB).toBe(label);
     expect(env.JANISSARY_MEMORY).toMatch(UUID);
@@ -1420,7 +1420,14 @@ describe('delegation on the far host', () => {
     }));
     expect(send).toHaveBeenCalledWith(expect.objectContaining({
       type: 'child-created', id: runId, runId, title: label, harness: 'claude', caller: 'r1',
+      directory: path.join(f.root, label),
     }));
+
+    const onExit = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+    onExit.onExit(runId, 0);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.clones.release).toHaveBeenCalledWith(label);
+    expect(f.clones.tracked.size).toBe(0);
     f.processes.killAll();
   });
 

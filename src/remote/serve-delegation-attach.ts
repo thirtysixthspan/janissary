@@ -1,5 +1,6 @@
 import { errorText } from '../error-text.js';
 import type { NormalizedLaunch } from '../harness/delegation/admission.js';
+import { delegatedHarnessLabel } from '../harness/delegation/child-label.js';
 import type { DeliveryDeps } from '../harness/delegation/delivery.js';
 import { runOpenCodeApi, type OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 import { openCodeSessionFor, selectOpenCodeSession, type OpenCodeSessionHost } from '../harness/delegation/opencode-session.js';
@@ -136,13 +137,13 @@ export class RemoteChildAttach {
 
   announce(
     record: RunRecord, processId: string, harness: string, title: string, model?: string, effort?: string, role?: string,
-    flags?: ChildLaunchFlags,
+    flags?: ChildLaunchFlags, directory?: string,
   ): void {
     this.announced.add(processId);
     this.send({
       type: 'child-created', id: processId, runId: record.runId, title, harness, caller: record.caller.label,
       ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
-      ...(role !== undefined && { role }),
+      ...(role !== undefined && { role }), ...(directory !== undefined && { directory }),
       ...(flags?.autoApprove !== undefined && { autoApprove: flags.autoApprove }),
       ...(flags?.autoResume !== undefined && { autoResume: flags.autoResume }),
       ...(flags?.browser !== undefined && { browser: flags.browser }),
@@ -161,7 +162,7 @@ export function remoteWorkspaceRequest(
   directories: Map<string, string>,
   record: RunRecord,
 ): WorkspaceRequest {
-  const label = record.runId;
+  const label = delegatedHarnessLabel(record.runId);
   const ready = (async () => {
     const result = await runClones.create(label);
     if (result.dir === undefined) throw new Error(result.error ?? 'The run clone is unavailable.');

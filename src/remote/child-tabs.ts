@@ -86,18 +86,19 @@ export class RemoteChildTabs {
   private created(entry: RemoteEntry, frame: ChildCreatedFrame, directory?: string): void {
     const children = this.children(entry);
     const existing = children.get(frame.runId);
+    const dir = directory ?? frame.directory;
     if (existing !== undefined) {
-      if (directory !== undefined) {
-        existing.directory = directory;
-        this.managers.tab.setCwd(existing.label, directory);
+      if (dir !== undefined) {
+        existing.directory = dir;
+        this.managers.tab.setCwd(existing.label, dir);
       }
-      this.parentage.update(entry, retainedChildOf(frame, directory, existing.label));
+      this.parentage.update(entry, retainedChildOf(frame, dir, existing.label));
       this.refresh(existing.label, frame);
       this.sweepParentage(entry);
       return;
     }
     if (this.managers.pty.isRunning(frame.id)) return;
-    this.parentage.remember(entry, retainedChildOf(frame, directory));
+    this.parentage.remember(entry, retainedChildOf(frame, dir));
     this.sweepParentage(entry);
   }
 

@@ -465,6 +465,11 @@ describe('child projection codec', () => {
     expect(roundTrip(frame)).toEqual(frame);
   });
 
+  it('round-trips a child-created frame carrying the run-clone directory', () => {
+    const frame: RemoteFrame = { ...created, directory: '/srv/.janissary/workspace/run-1' };
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
   it('carries only the projection fields, never progress, question, or answer text', () => {
     const keys = (frame: RemoteFrame) => Object.keys(JSON.parse(encodeFrame(frame)) as Record<string, unknown>).toSorted((a, b) => a.localeCompare(b));
     expect(keys(created)).toEqual(['caller', 'harness', 'id', 'runId', 'title', 'type']);
@@ -482,6 +487,8 @@ describe('child projection codec', () => {
     ['child-created with a non-string effort', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', effort: true }],
     ['child-created with an empty role', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', role: '' }],
     ['child-created with a non-string role', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', role: 7 }],
+    ['child-created with an empty directory', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', directory: '' }],
+    ['child-created with a non-string directory', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', directory: 7 }],
     ['child-created with a non-boolean autoApprove flag', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', autoApprove: 'yes' }],
     ['child-created with a non-boolean memory flag', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', memory: 1 }],
     ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
