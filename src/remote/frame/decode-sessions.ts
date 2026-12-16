@@ -28,7 +28,7 @@ function flagFields(record: Record<string, unknown>) {
 function decodeProcessState(value: unknown): RemoteProcessState | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
   const record = value as Record<string, unknown>;
-  const { id, program, mode, harness, model, effort, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller } = record;
+  const { id, program, mode, harness, model, effort, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller, role } = record;
   const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
     ? shell as Record<string, unknown> : undefined;
   const shellNonce = shellRecord?.nonce;
@@ -40,7 +40,8 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     || !(shell === undefined || isShellMarkerNonce(shellNonce))
     || !optionalNonEmptyString(cwd)
     || !optionalNonEmptyString(agentName)
-    || !optionalNonEmptyString(runId) || !optionalNonEmptyString(title) || !optionalNonEmptyString(caller)) return;
+    || !optionalNonEmptyString(runId) || !optionalNonEmptyString(title) || !optionalNonEmptyString(caller)
+    || !optionalNonEmptyString(role)) return;
   return {
     id, program, mode,
     ...flagFields(record),
@@ -53,6 +54,7 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     ...(runId !== undefined && { runId }),
     ...(title !== undefined && { title }),
     ...(caller !== undefined && { caller }),
+    ...(role !== undefined && { role }),
   };
 }
 

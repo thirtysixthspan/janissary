@@ -19,7 +19,7 @@ export type RemoteChildTerminalStatus = (typeof CHILD_TERMINAL_STATUSES)[number]
 
 export type ChildCreatedFrame = Readonly<{
   type: 'child-created'; id: string; runId: string; title: string; harness: string; caller: string;
-  model?: string; effort?: string;
+  model?: string; effort?: string; role?: string;
 }>;
 
 export type ChildStateFrame = Readonly<{
@@ -41,13 +41,15 @@ function isTerminalStatus(value: unknown): value is RemoteChildTerminalStatus {
 }
 
 export function decodeChildCreated(record: Record<string, unknown>): DecodeResult {
-  const { id, runId, title, harness, caller, model, effort } = record;
+  const { id, runId, title, harness, caller, model, effort, role } = record;
   if (!nonEmptyString(id) || !nonEmptyString(runId) || !nonEmptyString(title)
     || !nonEmptyString(harness) || !nonEmptyString(caller)
-    || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)) return malformed('child-created');
+    || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
+    || !optionalNonEmptyString(role)) return malformed('child-created');
   return {
     type: 'child-created', id, runId, title, harness, caller,
     ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
+    ...(role !== undefined && { role }),
   };
 }
 

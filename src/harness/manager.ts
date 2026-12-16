@@ -99,7 +99,7 @@ export class HarnessManager extends HarnessTabSpawn {
     if ('capture' in parsed) return captureSubcommand(this.managers, (l) => this.latestScreenText(l), input, parsed.label);
     if ('transcript' in parsed) return transcriptSubcommand(this.managers, (l) => this.transcriptTailer(l), input, parsed.label);
     const originLabel = invocation?.caller.label ?? this.managers.tab.cur().label;
-    if ('role' in parsed) {
+    if ('tokens' in parsed) {
       return this.roleWalks.start(parsed, invocation, originLabel, parsed.remote === undefined ? undefined : resolveRemoteLaunchAddress(this.managers, originLabel, parsed.remote));
     }
     if (parsed.model && !this.managers.models.isKnownModel(parsed.name, parsed.model)) {
@@ -139,7 +139,7 @@ export class HarnessManager extends HarnessTabSpawn {
     roleRefused?: (message: string) => void,
   ): string | undefined {
     const {
-      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, prompt, remote,
+      name, workspace, offline, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, prompt, remote, role,
     } = launch;
     const creator = retry?.creator ?? (invocation === undefined
       ? this.managers.tab.cur()
@@ -168,7 +168,7 @@ export class HarnessManager extends HarnessTabSpawn {
       : undefined;
     this.spawnTab({
       name, label, cwd, workspaceDir, offline, group: group.id, groupName: group.name, groupColor: group.color,
-      dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, ready, workspaceCancel, remote,
+      dotColor, autoApprove, autoResume, browser, mcp, memory, memoryId, model, effort, role, ready, workspaceCancel, remote,
       ...(nameRetry && { nameRetry }),
       ...(background !== undefined && { background }),
       ...(parentIncarnation !== undefined && { parentIncarnation }),

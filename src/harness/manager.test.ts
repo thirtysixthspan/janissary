@@ -2273,6 +2273,23 @@ describe('HarnessManager interactive role walk', () => {
     expect(vi.mocked(notify).mock.calls.filter((call) => call[1] === 'launch-refused')).toEqual([]);
   });
 
+  it('stamps the role and the serving entry model and effort on each attempt tab', async () => {
+    const { managers, manager, labels } = setup(planning([
+      { harness: 'codex', model: 'codex-model', effort: 'low' }, { harness: 'claude', model: 'claude-model' },
+    ]));
+    expect(manager.run('harness --role planning with fix it')).toBeUndefined();
+    expect(managers.tab.harnessTab('codex')?.harness).toMatchObject({
+      role: 'planning', model: 'codex-model', effort: 'low',
+    });
+
+    await settleData(ROLE_SIGN_IN);
+    expect(labels()).toEqual(['janus', 'claude']);
+    expect(managers.tab.harnessTab('claude')?.harness).toMatchObject({
+      role: 'planning', model: 'claude-model',
+    });
+    expect(managers.tab.harnessTab('claude')?.harness.effort).toBeUndefined();
+  });
+
   it('advances on a limit after prompt release but before busy, and re-carries the prompt afresh', async () => {
     const { managers, manager, scheduleSet, scheduleCancel, labels } = setup(planning([
       { harness: 'codex', model: 'codex-model' }, { harness: 'claude', model: 'claude-model' },

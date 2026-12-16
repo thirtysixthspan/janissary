@@ -21,6 +21,9 @@ export type LocalLaunchOptions = Readonly<{
   // OpenCode takes the model on the command line and the effort as a session variant.
   model?: string;
   effort?: string;
+  // The role named at launch, in its stored spelling, when this child came from a role launch.
+  // Display only: it reaches the child's metadata row ahead of model and effort.
+  role?: string;
   // The private OpenCode session for the child, resolved by tab label. The production default
   // finds it through the terminal attached to the tab; tests supply a fake.
   openCodeSession?: (label: string, sessionId?: string) => OpenCodeSession | undefined;
@@ -43,6 +46,7 @@ function delegatedLaunch(options: LocalLaunchOptions): HarnessLaunch {
     ...(options.memoryId !== undefined && { memoryId: options.memoryId }),
     ...(options.model !== undefined && { model: options.model }),
     ...(options.effort !== undefined && { effort: options.effort }),
+    ...(options.role !== undefined && { role: options.role }),
   };
 }
 

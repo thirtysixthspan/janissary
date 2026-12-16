@@ -41,6 +41,9 @@ export interface SpawnTabOptions {
   memoryId?: string;
   model?: string;
   effort?: string;
+  // The role named at launch, when this tab came from a role launch. Display only: the metadata
+  // row's leading chip reads it ahead of model and effort.
+  role?: string;
   // The OpenCode session created for a delegated launch before its TUI spawns, attached to
   // that TUI with `-s` so selection can address it before any prompt is submitted.
   openCodeSessionId?: string;

@@ -453,6 +453,11 @@ describe('child projection codec', () => {
     expect(roundTrip(frame)).toEqual(frame);
   });
 
+  it('round-trips a child-created frame carrying the launch role', () => {
+    const frame: RemoteFrame = { ...created, model: 'opus', effort: 'high', role: 'Planning' };
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
   it('carries only the projection fields, never progress, question, or answer text', () => {
     const keys = (frame: RemoteFrame) => Object.keys(JSON.parse(encodeFrame(frame)) as Record<string, unknown>).toSorted((a, b) => a.localeCompare(b));
     expect(keys(created)).toEqual(['caller', 'harness', 'id', 'runId', 'title', 'type']);
@@ -468,6 +473,8 @@ describe('child projection codec', () => {
     ['child-created without a caller', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode' }],
     ['child-created with an empty model', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', model: '' }],
     ['child-created with a non-string effort', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', effort: true }],
+    ['child-created with an empty role', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', role: '' }],
+    ['child-created with a non-string role', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', role: 7 }],
     ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
     ['child-state with an unknown edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
     ['child-state carrying a terminal status', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'completed' }],
@@ -1234,6 +1241,24 @@ describe('session-state frames', () => {
     const decoded = roundTrip(frame);
     expect(decoded).toEqual(frame);
     expect(Object.hasOwn((decoded as typeof frame).processes[0], 'effort')).toBe(false);
+  });
+
+  it('round-trips a delegated-child process carrying its launch role', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{
+        id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude',
+        runId: 'run-1', title: 'child', caller: 'r1', role: 'Planning',
+      }],
+    } as const;
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
+  it('refuses a process whose role is not a nonempty string', () => {
+    expect(roundTrip({
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', role: '' }],
+    })).toMatchObject({ error: expect.stringContaining('Malformed remote frame') });
   });
 
   it('round-trips the far-minted store id alongside the memory launch decision', () => {

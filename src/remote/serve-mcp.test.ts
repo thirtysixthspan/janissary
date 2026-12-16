@@ -1507,6 +1507,24 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('announces a role-launched delegated child with its role beside the entry model and effort', async () => {
+    const { relay } = fakeRolesRelay(() => roleListing([{
+      name: 'Planning',
+      models: [{ harness: 'claude', model: 'claude-model', effort: 'high' }],
+    }]));
+    const f = fixture(ROLE_CATALOG, undefined, undefined, relay);
+    const admitted = await launchedRole(f);
+    expect(admitted.isError).toBe(false);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
+      model: 'claude-model', effort: 'high', role: 'Planning',
+    }));
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: 'run-1', runId: 'run-1', model: 'claude-model', effort: 'high', role: 'Planning',
+    }));
+    f.processes.killAll();
+  });
+
   it('serves the provisioned catalog and follows updateCatalog', async () => {
     const catalog: ModelCatalog = {
       claude: [

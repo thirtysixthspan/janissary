@@ -67,6 +67,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
         flags={flags}
         remote={remote}
         connectionInFlags
+        role={harness.role}
         model={harness.model}
         effort={harness.effort}
         onOpenFileNavigator={intents.onOpenFileNavigator}

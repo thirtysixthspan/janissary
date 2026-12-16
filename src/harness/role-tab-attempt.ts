@@ -78,13 +78,15 @@ export function rolePreferenceRefusal(
 // One attempt's launch: the variant's tokens run through the per-harness flag parser with the
 // entry's harness name (its support errors, defaults, and remote-forces-workspace rule are
 // exactly a typed launch's), the entry's model and effort merged over any parsed ones, the
-// OpenCode-effort rule run as a typed launch runs it, and no prompt field — the driver releases
-// the withheld prompt itself once the attempt proves ready. A refusal is returned as its exact
-// error text for the driver to report as the attempt's startup-refusal ending.
+// walk's role (its stored spelling) carried for the metadata row, the OpenCode-effort rule run
+// as a typed launch runs it, and no prompt field — the driver releases the withheld prompt
+// itself once the attempt proves ready. A refusal is returned as its exact error text for the
+// driver to report as the attempt's startup-refusal ending.
 export function buildRoleAttemptLaunch(
   variant: HarnessRoleLaunch,
   entry: RoleWalkEntry,
   remote: RemoteAddress | undefined,
+  role: string,
 ): HarnessLaunch | { error: string } {
   const flags = parseHarnessFlags(withoutUnsupportedPreferences(variant.tokens, entry.harness), entry.harness, remote);
   if ('error' in flags) return flags;
@@ -94,6 +96,7 @@ export function buildRoleAttemptLaunch(
     name: entry.harness,
     ...flags,
     model: entry.model,
+    role,
     ...(entry.effort !== undefined && { effort: entry.effort }),
     ...(remote !== undefined && { remote }),
     ...(variant.group !== undefined && { group: variant.group }),

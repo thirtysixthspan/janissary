@@ -14,6 +14,10 @@ import { isValidGroupSelector } from '../tab/groups.js';
 export type HarnessLaunch = {
   name: string; workspace: boolean; offline: boolean; autoApprove: boolean; browser: boolean; autoResume: boolean; mcp: boolean; memory: boolean;
   label?: string; model?: string; effort?: string; memoryId?: string; prompt?: string; remote?: RemoteAddress; group?: string;
+  // The role named at launch, in its stored spelling, when this launch came from a role rather
+  // than directly from a harness name. Carried for the metadata row only; the launch itself
+  // already holds the serving entry's harness, model, and effort.
+  role?: string;
 };
 
 // The `--role` variant of `HarnessParsed`: the role name plus the remaining scan tokens (the

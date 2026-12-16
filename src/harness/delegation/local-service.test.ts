@@ -48,11 +48,19 @@ describe('local delegation service', () => {
           { harness: 'codex', model: 'model-two' },
         ],
       },
-    )).toEqual({ harness: 'claude', model: 'model-one', effort: 'high', memoryId });
+    )).toEqual({ harness: 'claude', model: 'model-one', effort: 'high', role: 'planning', memoryId });
     expect(localLaunchOptionsFor(
       { role: 'planning', command: 'go' },
       { name: 'planning', entries: [{ harness: 'codex', model: 'model-two' }] },
-    )).toEqual({ harness: 'codex', model: 'model-two' });
+    )).toEqual({ harness: 'codex', model: 'model-two', role: 'planning' });
+  });
+
+  it('builds local options for a role advance from the walker role and the entry launch', () => {
+    expect(localLaunchOptionsFor(
+      { harness: 'codex', command: 'go', model: 'model-two', effort: 'low' },
+      undefined,
+      'planning',
+    )).toEqual({ harness: 'codex', model: 'model-two', effort: 'low', role: 'planning' });
   });
 
   it('builds local options from an explicit launch unchanged', () => {
