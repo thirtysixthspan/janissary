@@ -708,6 +708,32 @@ describe('buildTabView', () => {
     expect(view.cwdDisplay).toBe('$workspace/bekir/src');
   });
 
+  it('reads a projected child\'s run-clone prefix ahead of the entry workspace', () => {
+    const tab = makeTab('0123456789ab', '#fff');
+    tab.remote = { host: 'devbox', address: 'devbox' };
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      cwd: '/srv/.janissary/workspace/0123456789ab/src',
+      workspaceOf: (label) => (label === '0123456789ab' ? '/srv/.janissary/workspace/work' : undefined),
+      projectedWorkspaceOf: (label) => (label === '0123456789ab' ? '/srv/.janissary/workspace/0123456789ab' : undefined),
+    });
+    expect(view.cwdDisplay).toBe('$workspace/0123456789ab/src');
+    expect(view.flags).not.toContain('provisioning');
+  });
+
+  it('still reads provisioning from the entry workspace when only the projected prefix is known', () => {
+    const tab = makeTab('0123456789ab', '#fff');
+    tab.remote = { host: 'devbox', address: 'devbox' };
+    const view = buildTabView(tab, {
+      ...defaultContext,
+      cwd: '/srv/.janissary/workspace/0123456789ab',
+      workspaceOf: (): string | undefined => {},
+      projectedWorkspaceOf: () => '/srv/.janissary/workspace/0123456789ab',
+    });
+    expect(view.cwdDisplay).toBe('$workspace/0123456789ab');
+    expect(view.flags).toContain('provisioning');
+  });
+
   it('falls back to the ordinary abbreviation once the remote workspace is gone', () => {
     const tab = makeTab('bekir', '#fff');
     tab.remote = { host: 'devbox', address: 'devbox' };
@@ -906,6 +932,7 @@ describe('buildTabViews', () => {
       remote: {
         workspaceOf: overrides.workspaceOf ?? noWorkspace,
         reconnectingOf: overrides.reconnectingOf ?? (() => false),
+        projectedChildOf: ((): undefined => { return; }),
       },
       plugins: { declarations: [] },
     } as unknown as Managers;

@@ -154,7 +154,7 @@ export class RemoteRunLaunch {
       mcp: true, memory: true, agentName: label, cwd: directory,
     };
     if (!attachRunChild(record, { label, processId, incarnation: processId }, this.now())) return;
-    this.attach.lease(processId, record.runId);
+    this.attach.lease(processId, label);
     record.stopChild = () => { this.options.processes.kill(processId); };
     this.attach.watch(record, processId);
     try {
@@ -182,7 +182,7 @@ export class RemoteRunLaunch {
     continuation.start();
     this.attach.announce(record, processId, harness, label, launch.model, launch.effort, record.roleWalk?.role, {
       autoApprove: frame.autoApprove, autoResume: frame.autoResume, browser: frame.browser, mcp: frame.mcp, memory: frame.memory,
-    });
+    }, directory);
     this.startDeliveryAfterSelection(record, processId, launch, sessionId, token);
   }
 

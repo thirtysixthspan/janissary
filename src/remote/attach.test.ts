@@ -586,6 +586,29 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('projects a child from a creation frame with its own run directory', () => {
+    const h = setup();
+    h.frame({ ...created, directory: '/remote/run-1' });
+
+    expect(h.remote.projectedChildOf(created.title)).toMatchObject({
+      processId: 'child1', directory: '/remote/run-1',
+    });
+    expect(h.managers.tab.setCwd).toHaveBeenCalledWith(created.title, '/remote/run-1');
+    h.remote.dispose();
+  });
+
+  it('keeps a projected child\'s run directory on a repeated frame without one and updates it on one with one', () => {
+    const h = setup();
+    h.frame({ ...created, directory: '/remote/run-1' });
+    h.frame(created);
+    expect(h.remote.projectedChildOf(created.title)?.directory).toBe('/remote/run-1');
+
+    h.frame({ ...created, directory: '/remote/run-2' });
+    expect(h.remote.projectedChildOf(created.title)?.directory).toBe('/remote/run-2');
+    expect(h.managers.tab.setCwd).toHaveBeenCalledWith(created.title, '/remote/run-2');
+    h.remote.dispose();
+  });
+
   it('never roots a projected child\'s file port at the caller workspace before its run directory is known', () => {
     const h = setup();
     h.frame(created);

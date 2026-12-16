@@ -820,6 +820,8 @@ describe('HarnessTabSpawn background launch', () => {
   it('reports the tab and PTY without focusing it, keeping every delegated flag on', () => {
     const { managers, tabs } = makeManagers();
     withMcp(managers, MCP);
+    (managers.workspace as unknown as { create: (label: string) => { dir: string } }).create =
+      (label: string) => ({ dir: `/workspace/${label}` });
     const reports: HarnessLaunchOutcome[] = [];
     const error = new HarnessManager(managers).openDelegated(
       {
@@ -842,6 +844,7 @@ describe('HarnessTabSpawn background launch', () => {
     ]);
     expect(tabs.at(-1)).toMatchObject({
       browser: true, mcp: true, memory: true, autoApprove: true, autoResume: true,
+      workspaceDir: '/workspace/0123456789ab',
     });
     expect((spawnArgs(managers)[6] as Record<string, string>).JANISSARY_TAB).toBe(tabs.at(-1)?.label);
   });

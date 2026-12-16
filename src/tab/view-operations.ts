@@ -38,6 +38,7 @@ export function buildManagedTabView(
     shorten,
     pendingQuestion: managers.questions.pendingFor(tab.label),
     workspaceOf: (label) => managers.remote.workspaceOf(label),
+    projectedWorkspaceOf: (label) => managers.remote.projectedChildOf(label)?.directory,
     reconnectingOf: (label) => managers.remote.reconnectingOf(label),
     remoteConnectedOf: (label) => managers.remote.connectedOf(label),
     workspaceProvisioning: (dir) => managers.workspace.provisioning(dir),

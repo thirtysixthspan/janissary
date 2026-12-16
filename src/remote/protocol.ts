@@ -308,7 +308,10 @@
 // The same two shapes also carry the child's five launch flags (`autoApprove`, `autoResume`,
 // `browser`, `mcp`, and `memory`) as optional booleans, which extend this note the same way: a
 // peer that never heard of them shows the child's tab with no launch flag icons, and a newer
-// peer projecting a child for an older one simply leaves them out.
+// peer projecting a child for an older one simply leaves them out. The `child-created` frame
+// also carries the child's run-clone directory as an optional field, which extends this note
+// the same way: a peer that never heard of it projects the child's tab at the caller's working
+// directory instead of its own workspace.
 export const REMOTE_PROTOCOL_VERSION = 54;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

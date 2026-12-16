@@ -19,7 +19,7 @@ export type RemoteChildTerminalStatus = (typeof CHILD_TERMINAL_STATUSES)[number]
 
 export type ChildCreatedFrame = Readonly<{
   type: 'child-created'; id: string; runId: string; title: string; harness: string; caller: string;
-  model?: string; effort?: string; role?: string;
+  model?: string; effort?: string; role?: string; directory?: string;
   autoApprove?: boolean; autoResume?: boolean; browser?: boolean; mcp?: boolean; memory?: boolean;
 }>;
 
@@ -46,16 +46,16 @@ function optionalBooleansValid(...values: unknown[]): boolean {
 }
 
 export function decodeChildCreated(record: Record<string, unknown>): DecodeResult {
-  const { id, runId, title, harness, caller, model, effort, role, autoApprove, autoResume, browser, mcp, memory } = record;
+  const { id, runId, title, harness, caller, model, effort, role, directory, autoApprove, autoResume, browser, mcp, memory } = record;
   if (!nonEmptyString(id) || !nonEmptyString(runId) || !nonEmptyString(title)
     || !nonEmptyString(harness) || !nonEmptyString(caller)
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
-    || !optionalNonEmptyString(role)
+    || !optionalNonEmptyString(role) || !optionalNonEmptyString(directory)
     || !optionalBooleansValid(autoApprove, autoResume, browser, mcp, memory)) return malformed('child-created');
   return {
     type: 'child-created', id, runId, title, harness, caller,
     ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
-    ...(role !== undefined && { role }),
+    ...(role !== undefined && { role }), ...(directory !== undefined && { directory }),
     ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),
     ...(autoResume !== undefined && { autoResume: autoResume as boolean }),
     ...(browser !== undefined && { browser: browser as boolean }),
