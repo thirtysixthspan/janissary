@@ -7,15 +7,11 @@ import { encodeFrame, REMOTE_PROTOCOL_VERSION } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { ReplayHistory } from './replay-history.js';
 import { peerRecordPath, readPeerRecord, writePeerRecord } from './peer-record.js';
+import { BoundedFrameQueue } from './channel/pending.js';
 import { classifyPreAttachFrame, encodeCaptureReply, busyTransitionFrames } from './serve-detach-capture.js';
 import { terminatePeer } from './serve-detach-terminate.js';
 
 export const REMOTE_DETACH_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
-
-// However long a peer stays detached, its replay buffer never grows past this — an ordinary
-// detachment (minutes to hours) never comes close, while even a week of a chatty ACP agent or a
-// busy remote shell cannot exhaust the remote host's memory.
-export const PENDING_BUFFER_BUDGET_BYTES = 1_000_000;
 
 export class DetachedPeer {
   private server: Server | undefined;
@@ -24,9 +20,7 @@ export class DetachedPeer {
   private socketPath: string | undefined;
   private expiry: ReturnType<typeof setTimeout> | undefined;
   private sink: ((data: string) => void) | undefined;
-  private pending: ServerFrame[] = [];
-  private pendingBytes = 0;
-  private dropped = false;
+  private pending = new BoundedFrameQueue<ServerFrame>();
   private record: string;
   private stopped = false;
   private connections = new Set<Socket>();
@@ -87,15 +81,7 @@ export class DetachedPeer {
     // sends one fresh frame from the classifier's retained value instead.
     if (frame.type === 'busy-transition') return;
     if (frame.type === 'output' && !this.pipes.has(frame.id)) return;
-    const encoded = encodeFrame(frame);
     this.pending.push(frame);
-    this.pendingBytes += encoded.length;
-    while (this.pendingBytes > PENDING_BUFFER_BUDGET_BYTES) {
-      const removed = this.pending.shift();
-      if (!removed) break;
-      this.pendingBytes -= encodeFrame(removed).length;
-      this.dropped = true;
-    }
   }
 
   track(frame: Extract<ClientFrame, { type: 'spawn' }>): void {
@@ -123,8 +109,7 @@ export class DetachedPeer {
   dispose(): void {
     this.stopped = true;
     this.sink = undefined;
-    this.pending = [];
-    this.pendingBytes = 0;
+    this.pending.clear();
     this.history.clear();
     clearTimeout(this.expiry);
     this.socket?.destroy();
@@ -166,17 +151,14 @@ export class DetachedPeer {
       const mcpPending = this.mcpPendingCalls?.();
       this.emit({
         type: 'attach-result', accepted: true,
-        ...((this.dropped || this.history.truncated) && { truncated: true }),
+        ...((this.pending.overflowed() || this.history.truncated) && { truncated: true }),
         ...(mcpPending !== undefined && { mcpPending }),
       });
-      this.dropped = false;
       const history = this.history.frames(classified.restore === true);
       for (const replay of history) socket.write(`${encodeFrame(replay)}\n`);
-      const pending = this.pending.filter((pending) => !classified.restore || (pending.type !== 'transcript' && pending.type !== 'output'))
+      const pending = this.pending.drain().filter((pending) => !classified.restore || (pending.type !== 'transcript' && pending.type !== 'output'))
         .toSorted((a, b) => Number(a.type === 'exit') - Number(b.type === 'exit'));
       for (const frame of pending) socket.write(`${encodeFrame(frame)}\n`);
-      this.pending = [];
-      this.pendingBytes = 0;
       for (const busyFrame of busyTransitionFrames(this.currentBusyStates())) socket.write(`${encodeFrame(busyFrame)}\n`);
       this.linkChanged(true);
       this.receive(buffer.slice(newline + 1));
