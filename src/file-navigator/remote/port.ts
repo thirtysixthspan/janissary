@@ -55,15 +55,15 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
     this.opened = this.openSession();
   }
 
-  dispose(): void {
+  dispose({ reason = CLOSED_REASON, closeRemote = true }: { reason?: string; closeRemote?: boolean } = {}): void {
     if (this.closeReason) return;
-    this.closeReason = CLOSED_REASON;
-    if (this.openSent) {
+    this.closeReason = reason;
+    if (this.openSent && closeRemote) {
       try { this.channel.send({ type: 'filesystem-close', session: this.session }); } catch { /* transport already closed */ }
     }
     void this.opened.catch(() => {});
     this.channel.detachNavigator(this.session);
-    this.requests.failAll(CLOSED_REASON);
+    this.requests.failAll(reason);
     this.watchers.clear();
   }
 
@@ -78,6 +78,7 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   onClose(): void {
     if (this.closeReason) return;
     this.closeReason = ENDED_REASON;
+    void this.opened.catch(() => {});
     this.requests.failAll(ENDED_REASON);
     this.watchers.clear();
   }

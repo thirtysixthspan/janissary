@@ -6,6 +6,7 @@ import { makeTab } from '../tab/index.js';
 import { messageBus } from '../bus.js';
 import { notify } from '../notifications/index.js';
 import { clearRemoteFileCacheForWorkspace } from '../file-navigator/remote/file-cache.js';
+import { ENDED_REASON } from '../file-navigator/remote/port-requests.js';
 import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { repairSelections as repairSelectionsOp, type TabSelectionPort } from '../tab/selection-operations.js';
 import { placeBranchUnderCaller } from '../tab/branch-placement.js';
@@ -14,7 +15,7 @@ import type { Managers } from '../managers.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { Tab } from '../tab/types.js';
 import { HarnessManager } from '../harness/manager.js';
-import { releaseRemoteFileToolPort, remoteFileToolPort } from '../mcp/remote-file-port.js';
+import { remoteFileToolPort } from '../mcp/remote-file-port.js';
 
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
 vi.mock('../file-navigator/remote/file-cache.js', () => ({ clearRemoteFileCacheForWorkspace: vi.fn() }));
@@ -105,6 +106,33 @@ function setup() {
 describe('remote attachment', () => {
   beforeEach(() => { vi.useFakeTimers(); vi.clearAllMocks(); });
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); messageBus.clear(); });
+
+  it.each(['release', 'close', 'closeAll', 'detach'] as const)(
+    'retires file-tool ports on %s after the source tab gives up its share',
+    async (ending) => {
+      const h = setup();
+      const entry = h.remote.entryOf(h.tab.label)!;
+      const tool = remoteFileToolPort(h.managers, h.tab.label)!;
+      const wire = h.transports[0].write;
+      await vi.waitFor(() => expect(wire).toHaveBeenCalledWith(`${encodeFrame({ type: 'filesystem-open', session: tool.session })}\n`));
+
+      expect(h.remote.attach('sibling', h.tab.label)).toBe(true);
+      h.remote.release(h.tab.label);
+      expect(entry.fileToolPorts?.get(tool.session)).toBe(tool);
+      expect(entry.closed).toBe(false);
+      wire.mockClear();
+
+      if (ending === 'closeAll') h.remote.closeAll();
+      else h.remote[ending]('sibling');
+      expect(entry.closed).toBe(true);
+      expect(entry.fileToolPorts).toBeUndefined();
+      expect(wire.mock.calls.filter(([frame]) => frame === `${encodeFrame({ type: 'filesystem-close', session: tool.session })}\n`))
+        .toHaveLength(ending === 'detach' ? 0 : 1);
+      await expect(tool.port.writeFile('/remote/work', 'notes.txt', Buffer.from('change')))
+        .resolves.toMatchObject({ ok: false, reason: ENDED_REASON });
+      h.remote.dispose();
+    },
+  );
 
   it('replaces SSH, retains the channel and cache, and accepts the existing peer', () => {
     const h = setup();
@@ -454,10 +482,12 @@ describe('delegated child projection', () => {
       processId: 'child1', directory: '/remote/run-1',
     });
     expect(h.managers.tab.setCwd).toHaveBeenCalledWith('opencode-run-1', '/remote/run-1');
+    const callerTool = remoteFileToolPort(h.managers, h.tab.label);
     const tool = remoteFileToolPort(h.managers, 'opencode-run-1');
     expect(tool?.root).toBe('/remote/run-1');
     expect(tool?.root).not.toBe('/remote/work');
-    releaseRemoteFileToolPort('opencode-run-1');
+    expect(callerTool?.root).toBe('/remote/work');
+    expect(remoteFileToolPort(h.managers, h.tab.label)).toBe(callerTool);
     h.remote.dispose();
   });
 

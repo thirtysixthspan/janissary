@@ -11,7 +11,6 @@ import { forwardCatalogChanges } from './catalog-updates.js';
 import { discardDelegationCaller } from './executor.js';
 import type { ScopedBearer } from './guard.js';
 import { mcpUrl } from './listener.js';
-import { releaseRemoteFileToolPortOnClose } from './remote-file-port.js';
 import { startListener } from './start-listener.js';
 
 const SYSTEM_LABEL = 'janus';
@@ -117,12 +116,10 @@ export class McpManager {
   closeTab(label: string): void {
     const incarnation = this.managers.tab.byLabel(label)?.runtime?.incarnation;
     this.scoped.delete(label);
-    releaseRemoteFileToolPortOnClose(label);
     if (incarnation !== undefined) {
       // Deferred until after the close walk writes the post-close tab array: cancelling a run
       // closes its child tab and re-enters that walk, whose nested write the outer walk would
-      // otherwise overwrite from its pre-close snapshot. The bearer delete and the remote
-      // file-tool port release above stay synchronous.
+      // otherwise overwrite from its pre-close snapshot. The bearer delete stays synchronous.
       queueMicrotask(() => { discardDelegationCaller(this.managers, { label, incarnation }); });
     }
   }
