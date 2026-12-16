@@ -175,9 +175,16 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     }
   }
   class FakeShape {
-    moveTo() {}
-    lineTo() {}
-    quadraticCurveTo() {}
+    points = [];
+    moveTo(xValue, yValue) {
+      this.points.push({ x: xValue, y: yValue });
+    }
+    lineTo(xValue, yValue) {
+      this.points.push({ x: xValue, y: yValue });
+    }
+    quadraticCurveTo(_controlX, _controlY, xValue, yValue) {
+      this.points.push({ x: xValue, y: yValue });
+    }
   }
   class FakeLight {
     position = new FakeTransform();
@@ -752,12 +759,41 @@ describe('demo/janus headwear, sash, and weapons', () => {
     expect(stock).toBeDefined();
     expect(stock.position.x).toBeCloseTo(-0.202);
     expect(stock.position.z).toBeCloseTo(0.255);
+    const rightWrist = nodes.find((node) => node.name === 'right-wrist');
+    expect(rightWrist).toBeDefined();
+    const stockPoints = stock.geometry.args[0].points;
+    expect(stockPoints.length).toBeGreaterThan(0);
+    const stockMinY = Math.min(...stockPoints.map((point) => point.y));
+    const stockMaxY = Math.max(...stockPoints.map((point) => point.y));
+    const fingerMidpoints = nodes
+      .filter((node) => /^right-(?:index|middle|ring|pinky)-finger-\d$/.test(node.name))
+      .map((node) => ({
+        x: rightWrist.position.x + node.position.x,
+        y: rightWrist.position.y + node.position.y,
+        z: rightWrist.position.z + node.position.z,
+      }))
+      .filter((point) => point.y >= stockMinY && point.y <= stockMaxY);
+    expect(fingerMidpoints.length).toBeGreaterThan(0);
+    const fingerMinY = Math.min(...fingerMidpoints.map((point) => point.y));
+    const fingerMaxY = Math.max(...fingerMidpoints.map((point) => point.y));
+    expect(stockMinY).toBeLessThan(fingerMinY);
+    expect(stockMaxY).toBeGreaterThan(fingerMaxY);
+    expect(fingerMidpoints.some((point) => point.x < -0.241)).toBe(true);
+    expect(fingerMidpoints.some((point) => point.x > -0.199)).toBe(true);
+    const frontEdgeZ = stock.position.z + Math.max(...stockPoints.map((point) => point.x));
+    expect(fingerMidpoints.some((point) => point.x >= -0.241 && point.x <= -0.199 && Math.abs(point.z - frontEdgeZ) <= 0.01)).toBe(true);
     const scabbard = nodes.find((node) => node.name === 'yatagan-scabbard');
     expect(scabbard).toBeDefined();
-    expect(scabbard.position.x).toBeGreaterThan(0.3);
     const leftWrist = nodes.find((node) => node.name === 'left-wrist');
     expect(leftWrist).toBeDefined();
-    expect(scabbard.position.x).toBeGreaterThan(leftWrist.position.x);
+    const guard = nodes.find((node) => node.name === 'yatagan-guard');
+    expect(guard).toBeDefined();
+    expect(Math.abs(guard.position.x - leftWrist.position.x)).toBeLessThanOrEqual(0.05);
+    const leftPalm = nodes.find((node) => node.name === 'left-palm');
+    expect(leftPalm).toBeDefined();
+    const leftPalmZ = leftWrist.position.z + leftPalm.position.z;
+    expect(guard.position.z).toBeGreaterThan(leftPalmZ);
+    expect(guard.position.z - leftPalmZ).toBeLessThan(0.1);
     const barrel = nodes.find((node) => node.name === 'matchlock-barrel');
     expect(barrel).toBeDefined();
     const barrelPoints = barrel.geometry.args[0].points;

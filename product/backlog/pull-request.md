@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Strengthen the weapon seating test to check the right-hand curl around the stock and the yatağan beside the left hand instead of only mesh x positions.
-
-Existing Issue: The seating test asserts only the stock mesh position values and that the scabbard origin x is greater than the left wrist x, without referencing the right hand, the finger curl, or either seating height in y. Severity: 4/10
-
-Existing Risk: 4/10 - A later pose or profile edit that moves the right hand off the stock or lifts the yatağan away from the left hand passes this test silently and breaks the grip the figure is posed around.
-
-Proposal Risk: 2/10 - Binding the test to finger and wrist node positions makes deliberate pose changes update the test with the pose, which is visible in review instead of being a silent failure.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "strengthen the matchlock and yatağan seating test to check the hands". In scripts/demo-janus.test.mjs, extend the seating test in the headwear, sash, and weapons describe block, reusing runSoldierScript and collectRuntimeNodes: find the right hand finger segment nodes (names such as right-index-finger-0, whose fake mesh positions are segment midpoints) and assert that at finger heights overlapping the stock, midpoints lie on both x sides of the stock cross-section (stock x about -0.241 to -0.199) and at its front edge, so the curl wraps the stock volume rather than merely existing in the scene; then assert the yatagan-guard position x is within about 0.05 of the left-wrist x and its z is ahead of the left-palm node by less than about 0.1, replacing the single scabbard-origin x comparison. If the stock profile height range needs pinning, extend the FakeShape class in the same file to record moveTo and quadraticCurveTo points per shape instance and assert the matchlock-stock shape points span the hand heights, since the stock mesh position y is always 0 and the heights live in the shape. Keep every existing part-name assertion in the block passing unchanged.
-
-
 * Move the sash back trim onto the outer surface of the middle sash wrap instead of inside its tube.
 
 Existing Issue: The sash back trim centerline runs about 0.007 from the middle wrap centerline ellipse, far inside that wrap tube radius of 0.022, so the brass cord is wholly enclosed by the leather tube it is meant to trim. Severity: 3/10

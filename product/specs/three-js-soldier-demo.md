@@ -20,6 +20,10 @@ The matchlock's trigger guard bows outside the back edge of the wooden stock, an
 
 The matchlock's steel barrel sits half-proud along the front edge of the wooden fore-end instead of inside the solid stock, so the barrel renders along the fore-end from above the shoulder down to the lock. Its muzzle, brass bands, and stock pins line up on that same seating, the wooden ramrod lies in front of the barrel and ends at the top of the fore-end, and the brass fore-end cap rings the stock and barrel together near the top of the fore-end. The steel barrel tang lies along the back edge of the stock at the wrist instead of inside the stock.
 
+### Weapon seating at the hands
+
+The matchlock stock runs through the curl of the right hand: at the heights where the stock runs, the fingers wrap both sides of the stock and cross its front edge, so the weapon is gripped rather than standing beside the hand. The yatağan guard sits beside the left wrist and just ahead of the left palm, so the sword hangs at the relaxed hand instead of away from it. If a pose change moves either hand off its weapon, the automated checks fail.
+
 ### Lofted body verification
 
 The automated checks build the clothed figure and verify its named clothing hierarchy and every lofted cloth surface, including open-front and capped forms. Every lofted surface is also pinned by name, including the linen collar, the waistband, and each boot foot, so removing one or replacing it with a non-lofted surface fails the checks. Every such surface must have finite vertex positions and indices within its vertex count, so a corrupted loft fails the checks instead of passing silently until manual rendering. These checks do not prove real WebGL rendering or final placement, which still need manual browser inspection.
