@@ -3,8 +3,6 @@
 ## ready
 
 
-* Reduce the cognitive complexity of `applyReplayProtocol()` in `src/file-navigator/replay-protocol.ts` (line 48), reported at 16 against the allowed 15 in a file scoring 46.40 FTA across 74 lines. The replay applies the undo or redo legs after collecting preflight and forced conflicts, skipping conflicted items under policy, and rebuilding the source and destination stacks only when the step on top is still the one replayed, so the conflict collection and the stack-rebuild blocks can be lifted into local helpers in the same file without touching the module's exports. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `applyReplayProtocol()` in `src/file-navigator/replay-protocol.ts`. Severity: **low**.
-
 ## development
 
 ## deferred
