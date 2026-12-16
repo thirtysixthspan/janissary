@@ -8,26 +8,13 @@ import { isShellMarkerNonce } from '../../value-guards.js';
 // have one: `decode.ts` is the dispatcher, and a frame carrying a list of records is more
 // validation than a dispatcher arm should hold.
 
-function decodeProcessState(value: unknown): RemoteProcessState | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
-  const { id, program, mode, harness, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller } = value as Record<string, unknown>;
-  const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
-    ? shell as Record<string, unknown> : undefined;
-  const shellNonce = shellRecord?.nonce;
-  if (!nonEmptyString(id) || !nonEmptyString(program) || !(mode === 'pty' || mode === 'pipe')
-    || !optionalNonEmptyString(harness)
-    || !(autoApprove === undefined || typeof autoApprove === 'boolean')
-    || !(autoResume === undefined || typeof autoResume === 'boolean')
-    || !(mcp === undefined || typeof mcp === 'boolean')
-    || !optionalNonEmptyString(mcpScope)
-    || !(memory === undefined || typeof memory === 'boolean')
-    || !optionalNonEmptyString(store)
-    || !(shell === undefined || isShellMarkerNonce(shellNonce))
-    || !(offline === undefined || typeof offline === 'boolean') || !(cwd === undefined || nonEmptyString(cwd))
-    || !optionalNonEmptyString(agentName)
-    || !optionalNonEmptyString(runId) || !optionalNonEmptyString(title) || !optionalNonEmptyString(caller)) return;
+function optionalBooleansValid(...values: unknown[]): boolean {
+  return values.every((value) => value === undefined || typeof value === 'boolean');
+}
+
+function flagFields(record: Record<string, unknown>) {
+  const { harness, autoApprove, autoResume, mcp, mcpScope, memory, store } = record as Partial<Pick<RemoteProcessState, 'harness' | 'autoApprove' | 'autoResume' | 'mcp' | 'mcpScope' | 'memory' | 'store'>>;
   return {
-    id, program, mode,
     ...(harness !== undefined && { harness }),
     ...(autoApprove !== undefined && { autoApprove }),
     ...(autoResume !== undefined && { autoResume }),
@@ -35,9 +22,31 @@ function decodeProcessState(value: unknown): RemoteProcessState | undefined {
     ...(mcpScope !== undefined && { mcpScope }),
     ...(memory !== undefined && { memory }),
     ...(store !== undefined && { store }),
+  };
+}
+
+function decodeProcessState(value: unknown): RemoteProcessState | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
+  const record = value as Record<string, unknown>;
+  const { id, program, mode, harness, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller } = record;
+  const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
+    ? shell as Record<string, unknown> : undefined;
+  const shellNonce = shellRecord?.nonce;
+  if (!nonEmptyString(id) || !nonEmptyString(program) || !(mode === 'pty' || mode === 'pipe')
+    || !optionalNonEmptyString(harness)
+    || !optionalBooleansValid(autoApprove, autoResume, mcp, memory, offline)
+    || !optionalNonEmptyString(mcpScope)
+    || !optionalNonEmptyString(store)
+    || !(shell === undefined || isShellMarkerNonce(shellNonce))
+    || !optionalNonEmptyString(cwd)
+    || !optionalNonEmptyString(agentName)
+    || !optionalNonEmptyString(runId) || !optionalNonEmptyString(title) || !optionalNonEmptyString(caller)) return;
+  return {
+    id, program, mode,
+    ...flagFields(record),
     ...(agentName !== undefined && { agentName }),
     ...(shell !== undefined && { shell: { nonce: shellNonce as string } }),
-    ...(offline !== undefined && { offline }),
+    ...(offline !== undefined && { offline: offline as boolean }),
     ...(cwd !== undefined && { cwd }),
     ...(runId !== undefined && { runId }),
     ...(title !== undefined && { title }),
