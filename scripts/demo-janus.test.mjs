@@ -10,6 +10,9 @@ const SOLDIER_JS = readFileSync(path.join(DEMO_DIR, 'soldier.js'), 'utf8');
 const LOAD_FAILED = 'This demo could not load its 3D viewer.';
 const WEBGL_UNAVAILABLE = 'This demo requires WebGL, which is unavailable in this browser.';
 const BUNDLE_SHA256 = 'fb21626de00e3407b77f40a7b6663c02b30a44aceddfe67e5fdcaa84f8d85a6b';
+// Every runtime test here executes the whole demo startup in a fake THREE sandbox, which takes
+// seconds on its own and longer on a loaded CI runner, so the 5s default timeout is too tight.
+const SCRIPT_TIMEOUT = 30_000;
 
 function scriptTags(html) {
   return [...html.matchAll(/<script([^>]*)>(.*?)<\/script>/gs)].map((match) => ({
@@ -697,7 +700,7 @@ describe('demo/janus file-based page shell', () => {
 });
 
 // Real WebGL context creation still needs the manual browser check; these fakes cannot prove it.
-describe('demo/janus soldier.js startup paths', () => {
+describe('demo/janus soldier.js startup paths', { timeout: SCRIPT_TIMEOUT }, () => {
   it('shows the load-failure sentence and creates no renderer when the vendored global is missing', () => {
     const result = runSoldierScript({ hasThree: false });
     expect(result.status.textContent).toBe(LOAD_FAILED);
@@ -745,7 +748,7 @@ describe('demo/janus soldier.js startup paths', () => {
   });
 });
 
-describe('demo/janus lofted clothed body', () => {
+describe('demo/janus lofted clothed body', { timeout: SCRIPT_TIMEOUT }, () => {
   it('builds the cloth forms with lofted BufferGeometry along CatmullRomCurve3 spines', () => {
     for (const apiName of ['BufferGeometry', 'CatmullRomCurve3', 'ExtrudeGeometry', 'TubeGeometry', 'MeshStandardMaterial']) {
       expect(SOLDIER_JS).toContain(apiName);
@@ -889,7 +892,7 @@ describe('demo/janus lofted clothed body', () => {
   });
 });
 
-describe('demo/janus anatomical head and articulated hands', () => {
+describe('demo/janus anatomical head and articulated hands', { timeout: SCRIPT_TIMEOUT }, () => {
   it('builds the head base with LatheGeometry and the mustache locks with TubeGeometry', () => {
     expect(SOLDIER_JS).toContain('LatheGeometry');
     expect(SOLDIER_JS).toContain('TubeGeometry');
@@ -978,7 +981,7 @@ describe('demo/janus anatomical head and articulated hands', () => {
   });
 });
 
-describe('demo/janus headwear, sash, and weapons', () => {
+describe('demo/janus headwear, sash, and weapons', { timeout: SCRIPT_TIMEOUT }, () => {
   it('builds the headdress and weapons with lathe, extrude, and tube construction', () => {
     for (const apiName of ['LatheGeometry', 'ExtrudeGeometry', 'TubeGeometry']) {
       expect(SOLDIER_JS).toContain(apiName);
@@ -1234,7 +1237,7 @@ describe('demo/janus headwear, sash, and weapons', () => {
   });
 });
 
-describe('demo/janus procedural textures and tuned PBR materials', () => {
+describe('demo/janus procedural textures and tuned PBR materials', { timeout: SCRIPT_TIMEOUT }, () => {
   const textureZones = [
     'crimson-wool',
     'white-linen',
@@ -1672,7 +1675,7 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
   });
 });
 
-describe('demo/janus studio lighting, measured camera, and turntable animation', () => {
+describe('demo/janus studio lighting, measured camera, and turntable animation', { timeout: SCRIPT_TIMEOUT }, () => {
   const FIGURE_SIZE = { x: 0.8, y: 1.8, z: 0.5 };
   const BOUNDING_SPHERE_RADIUS = Math.hypot(FIGURE_SIZE.x, FIGURE_SIZE.y, FIGURE_SIZE.z) / 2;
   const RADIANS_PER_SECOND = (18 * Math.PI) / 180;
