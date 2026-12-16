@@ -45,13 +45,7 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
     } else if (char === '"') {
       const close = query.indexOf('"', index + 1);
       if (close === -1) return { error: 'unbalanced quote' };
-      const prefix = query.charAt(close + 1) === '*';
-      const phrase = phraseToken(query.slice(index + 1, close), prefix);
-      if (phrase !== undefined) {
-        if (opensNegation(query, runStart, index)) tokens.push(NOT);
-        tokens.push(phrase);
-      }
-      index = close + (prefix ? 2 : 1);
+      index = appendQuotedPhrase(tokens, query, runStart, index, close);
       runStart = index;
     } else {
       const end = wordEnd(query, index);
@@ -60,6 +54,16 @@ export function tokenizeMemoryQuery(query: string): TokenizeResult {
     }
   }
   return { tokens };
+}
+
+function appendQuotedPhrase(tokens: MemoryToken[], query: string, runStart: number, index: number, close: number): number {
+  const prefix = query.charAt(close + 1) === '*';
+  const phrase = phraseToken(query.slice(index + 1, close), prefix);
+  if (phrase !== undefined) {
+    if (opensNegation(query, runStart, index)) tokens.push(NOT);
+    tokens.push(phrase);
+  }
+  return close + (prefix ? 2 : 1);
 }
 
 /**
