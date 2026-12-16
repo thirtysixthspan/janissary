@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { spawnPty } from '../pty.js';
 import { shellStartupEnvironment } from '../shell/zsh-startup/script.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
@@ -20,7 +21,7 @@ import { clearEntryStore } from './serve-processes-store.js';
 import { cancelSqlArtifacts } from './serve-sql-artifacts.js';
 import { restoreAdoptedScope } from './serve-adopt.js';
 import { reportFarStoreReady } from './serve-store-ready.js';
-import { processShellCwd } from './serve-processes-cwd.js';
+import { processShellPlace } from './serve-processes-cwd.js';
 import { PendingQuestions } from './serve-pending-questions.js';
 import { ProcessWrites } from './serve-processes-writes.js';
 import { busyStatesOf, forgetChildOf, latestCaptureOf, processStates, resumeDeliveredTo } from './serve-processes-reads.js';
@@ -44,6 +45,7 @@ export class RemoteProcesses {
     private workspaceDir: string,
     private label: string,
     private tokens: ProjectTokens = {},
+    private workspaceBase: string = path.dirname(workspaceDir),
   ) {
     this.unsubscribeStoreReady = reportFarStoreReady(() => this.states(), send);
   }
@@ -166,9 +168,10 @@ export class RemoteProcesses {
 
   private spawnPty(frame: SpawnFrame, mcp?: McpLaunch, options: RemoteSpawnOptions = {}): ProcessResources {
     const shell = frame.shell;
-    const workspaceDir = options.workspaceDir ?? this.workspaceDir;
+    const place = shell === undefined ? undefined : processShellPlace(this.workspaceDir, this.workspaceBase, frame.cwd);
+    const workspaceDir = options.workspaceDir ?? place?.workspaceDir ?? this.workspaceDir;
     const label = options.label ?? this.label;
-    const cwd = shell === undefined ? workspaceDir : processShellCwd(this.workspaceDir, frame.cwd);
+    const cwd = place?.cwd ?? workspaceDir;
     // `spawn` awaits the endpoint bind first, so the URL placed here is one this host actually
     // bound. Frames for this id that arrived during that wait were held by `PendingSpawns`: a kill or
     // `killAll` cancelled the spawn before it got here, and input and the latest resize are replayed

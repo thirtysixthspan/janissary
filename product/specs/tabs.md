@@ -292,7 +292,7 @@ diff in the workspace". It is a flat, muted icon that brightens on hover and dim
 opens the diff tab on that tab's own workspace, through the same guarded sibling hook the new-shell
 button uses, and is disabled while the workspace is still provisioning. A remote tab shows none: its
 workspace lives on the far side, where this application has no git to read.
-See [[diff-tab]] for what the tab shows and does. When the shown tab is a nested delegated child projected from a remote host, the file-navigator, new-shell, and diff buttons act on the child's own workspace clone rather than its caller's — the navigator opens at the child's clone, the new shell starts there, and the diff tab reads the child's changes — falling back to the caller's workspace until the child's clone directory is known.
+See [[diff-tab]] for what the tab shows and does. When the shown tab is a nested delegated child projected from a remote host, the file-navigator, new-shell, and diff buttons act on the child's own workspace clone rather than its caller's — the navigator opens at the child's clone, the new shell starts there in the child's workspace, and the diff tab reads the child's changes — falling back to the caller's workspace until the child's clone directory is known.
 
 Harness tabs show a clipboard-icon button, tooltip "Open transcript", but clicking it opens
 the harness's **session transcript** file instead (the same file `harness transcript` opens — see

@@ -203,10 +203,35 @@ describe('RemoteProcesses interactive zsh', () => {
     const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'shell');
     processes.spawn({
       type: 'spawn', id: 'shell1', program: 'zsh', command: 'zsh', mode: 'pty', cols: 80, rows: 24,
-      shell: { nonce: 'b'.repeat(32) }, cwd: '/remote/outside',
+      shell: { nonce: 'b'.repeat(32) }, cwd: '/outside',
     });
 
     expect(vi.mocked(spawnPty).mock.calls[0]?.[2]).toBe('/remote/workspace');
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[6]).toMatchObject({ workspaceDir: '/remote/workspace' });
+    processes.killAll();
+  });
+
+  it('starts a shell in a sibling run clone under the workspace base, confined to that clone', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'shell');
+    processes.spawn({
+      type: 'spawn', id: 'shell1', program: 'zsh', command: 'zsh', mode: 'pty', cols: 80, rows: 24,
+      shell: { nonce: 'b'.repeat(32) }, cwd: '/remote/run-1',
+    });
+
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[2]).toBe('/remote/run-1');
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[6]).toMatchObject({ workspaceDir: '/remote/run-1' });
+    processes.killAll();
+  });
+
+  it('starts a shell in a directory inside a sibling run clone, confined to that clone', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'shell');
+    processes.spawn({
+      type: 'spawn', id: 'shell1', program: 'zsh', command: 'zsh', mode: 'pty', cols: 80, rows: 24,
+      shell: { nonce: 'b'.repeat(32) }, cwd: '/remote/run-1/src',
+    });
+
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[2]).toBe('/remote/run-1/src');
+    expect(vi.mocked(spawnPty).mock.calls[0]?.[6]).toMatchObject({ workspaceDir: '/remote/run-1' });
     processes.killAll();
   });
 

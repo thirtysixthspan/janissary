@@ -26,15 +26,19 @@ export function terminalConfinement(
   source: TabClone | undefined,
   own: TabClone | undefined,
   remoteWorkspace?: { dir: string; offline: boolean },
+  sourceRemoteWorkspace?: { dir: string; offline: boolean },
 ): TerminalConfinement {
   if (requested === undefined) return { fromSource: false };
   const fromOwn = confineTo(own, requested);
   if (fromOwn) return { workspace: fromOwn, fromSource: false };
   const fromSource = confineTo(source, requested);
   if (fromSource) return { workspace: fromSource, fromSource: true };
-  if (remoteWorkspace?.dir === requested.dir) {
+  // A tab joined from a projected child names the child's clone, which is the source tab's
+  // remote workspace rather than the opened tab's entry workspace.
+  const remote = sourceRemoteWorkspace?.dir === requested.dir ? sourceRemoteWorkspace : remoteWorkspace;
+  if (remote?.dir === requested.dir) {
     return {
-      workspace: { dir: requested.dir, offline: remoteWorkspace.offline || (requested.offline ?? false) },
+      workspace: { dir: requested.dir, offline: remote.offline || (requested.offline ?? false) },
       fromSource: true,
       remote: true,
     };

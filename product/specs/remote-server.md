@@ -462,8 +462,9 @@ not forwarded to the tab.
 
 A remote shell spawn uses an interactive zsh with the host's zsh startup hooks, its own marker nonce,
 the same workspace sandbox and credential environment as a remote harness, and offline mode when
-requested. Its requested working directory is resolved on the remote host; a path outside the
-workspace starts at the workspace root. The startup files are kept for the peer's lifetime and
+requested. Its requested working directory is resolved on the remote host; a path in a sibling
+clone under the workspace base starts there confined to that clone, and a path outside the base
+starts at the workspace root. The startup files are kept for the peer's lifetime and
 removed when that peer shuts down. A shell process is reported as a shell termination when it exits,
 so the owning local tab and remote session are cleaned up through the ordinary process-exit path.
 

@@ -21,6 +21,7 @@ import { retargetEditorTab as retargetEditorTabOp } from './retarget-editor.js';
 import { inheritGroupNames } from './groups.js';
 import { userCloseTab } from './user-close.js';
 import { arrangeTab, type TabArrangement } from './arrange.js';
+import { remoteWorkspaceOf as remoteWorkspaceOfOp } from './remote-workspace.js';
 
 export class TabManager extends TabTranscriptState {
   tabs: Tab[] = [];
@@ -222,10 +223,7 @@ export class TabManager extends TabTranscriptState {
   }
 
   remoteWorkspaceOf(label: string): { dir: string; offline: boolean } | undefined {
-    const dir = this.managers.remote?.workspaceOf?.(label);
-    if (dir === undefined) return undefined;
-    const tab = this.byLabel(label);
-    return { dir, offline: tab?.offline ?? false };
+    return remoteWorkspaceOfOp(this.managers, label);
   }
 
   spawnRemoteTerminal(label: string, options: TabPluginTerminalOptions, recordedPtyId?: string): TabPluginTerminal {
