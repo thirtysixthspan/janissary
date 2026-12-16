@@ -53,6 +53,53 @@ function activate(
   messageBus.emit('state', { type: 'dirty' });
 }
 
+// The terminals were spawned before this tab had a label, so they are adopted onto the one just
+// minted. Adopt before publishing state so the first host-state delivery sees every terminal row.
+// Every terminal the factory started is adopted, not just the first — one left on the label it was
+// spawned under would belong to no tab, and neither the per-tab walk nor a plugin disable would
+// ever release it.
+function adoptMintedTab(
+  target: OpenTarget,
+  pluginId: string,
+  instanceKey: string,
+  preset: PluginTabPreset | undefined,
+  own: { workspaceDir: string; offline: boolean } | undefined,
+  source: Tab | undefined,
+  terminalCwd: string | undefined,
+  confinedToSource: boolean,
+  terminalIds: string[],
+): void {
+  const minted = target.tabs.find(
+    (tab) => tab.plugin?.id === pluginId && tab.plugin.instanceKey === instanceKey,
+  );
+  if (minted === undefined) return;
+  if (preset?.remote !== undefined) minted.remote = preset.remote;
+  if (!getConfig().logEnabled && target.recordsTerminals(pluginId)) minted.recordingOff = true;
+  // The directory the terminal really started in, not the source's: a plugin may start it
+  // elsewhere, as a shell does when its source has left the project, and the source's directory
+  // would otherwise stand until zsh's first report, which never comes for an unmounted shell.
+  const startCwd = terminalCwd ?? preset?.cwd;
+  if (startCwd !== undefined) tabRuntime(minted).cwd = startCwd;
+  // A preset clone was already counted by the `create` that started it; only a borrowed one is retained.
+  if (own) {
+    minted.workspaceDir = own.workspaceDir;
+    minted.offline = own.offline;
+    minted.workspaceCancel = preset?.workspace?.cancel;
+  } else if (confinedToSource && source?.workspaceDir) {
+    minted.workspaceDir = source.workspaceDir;
+    minted.offline = source.offline;
+    target.retainWorkspace(source.workspaceDir);
+  }
+  for (const ptyId of terminalIds) target.adoptTerminal(ptyId, minted.label);
+  // Recording starts here rather than at the spawn above, and that placement is the whole reason
+  // this step sits after the adoption: a recording is named for the tab that owns it, and no tab
+  // owns the terminal until the label has been minted. Nothing is missed by waiting — the span
+  // between the two is synchronous, and a PTY's first output reaches the host on a later turn of
+  // the event loop — and in exchange the runtime is registered under its real label from the
+  // first moment, so closing the tab finds it with no relabelling anywhere.
+  for (const ptyId of terminalIds) target.recordTerminal(ptyId, minted.label, pluginId);
+}
+
 // Runs a plugin factory with a registration window open around it, and reports back every reference
 // it registered and the terminals it started, if any, with the directory the first of them started
 // in. The window closes as soon as the factory
@@ -147,41 +194,10 @@ export function openPluginTab(
     fileRefs,
     sourceLabel,
   }, agentNamed, rows, preset?.label, group), () => {
-    // The terminals were spawned before this tab had a label, so they are adopted onto the one just
-    // minted. Adopt before publishing state so the first host-state delivery sees every terminal row.
-    // Every terminal the factory started is adopted, not just the first — one left on the label it was
-    // spawned under would belong to no tab, and neither the per-tab walk nor a plugin disable would
-    // ever release it.
-    const minted = target.tabs.find(
-      (tab) => tab.plugin?.id === pluginId && tab.plugin.instanceKey === instanceKey,
+    adoptMintedTab(
+      target, pluginId, instanceKey, preset, own, source,
+      terminalCwd, confinedToSource, terminalIds,
     );
-    if (minted !== undefined) {
-      if (preset?.remote !== undefined) minted.remote = preset.remote;
-      if (!getConfig().logEnabled && target.recordsTerminals(pluginId)) minted.recordingOff = true;
-      // The directory the terminal really started in, not the source's: a plugin may start it
-      // elsewhere, as a shell does when its source has left the project, and the source's directory
-      // would otherwise stand until zsh's first report, which never comes for an unmounted shell.
-      const startCwd = terminalCwd ?? preset?.cwd;
-      if (startCwd !== undefined) tabRuntime(minted).cwd = startCwd;
-      // A preset clone was already counted by the `create` that started it; only a borrowed one is retained.
-      if (own) {
-        minted.workspaceDir = own.workspaceDir;
-        minted.offline = own.offline;
-        minted.workspaceCancel = preset?.workspace?.cancel;
-      } else if (confinedToSource && source?.workspaceDir) {
-        minted.workspaceDir = source.workspaceDir;
-        minted.offline = source.offline;
-        target.retainWorkspace(source.workspaceDir);
-      }
-      for (const ptyId of terminalIds) target.adoptTerminal(ptyId, minted.label);
-      // Recording starts here rather than at the spawn above, and that placement is the whole reason
-      // this step sits after the adoption: a recording is named for the tab that owns it, and no tab
-      // owns the terminal until the label has been minted. Nothing is missed by waiting — the span
-      // between the two is synchronous, and a PTY's first output reaches the host on a later turn of
-      // the event loop — and in exchange the runtime is registered under its real label from the
-      // first moment, so closing the tab finds it with no relabelling anywhere.
-      for (const ptyId of terminalIds) target.recordTerminal(ptyId, minted.label, pluginId);
-    }
   });
 }
 

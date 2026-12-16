@@ -3,9 +3,6 @@
 ## ready
 
 
-* Reduce the cognitive complexity of `openPluginTab()` in `src/tab/openers.ts` (line 149), reported at 16 against the allowed 15 in a file scoring 56.68 FTA across 180 lines. The callback that adopts the just-spawned terminals onto the newly minted plugin tab branches over the remote preset, recording-off, the real start directory, and the owned-versus-confined workspace assignment before adopting and recording each terminal, so that adoption block can be lifted into a named local helper in the same file without changing the exported opener. This target is risk-sensitive because it adopts spawned PTYs onto the new tab and starts their recording, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `openPluginTab()` in `src/tab/openers.ts`. Severity: **low**.
-
-
 * Reduce the cognitive complexity of `applyReplayProtocol()` in `src/file-navigator/replay-protocol.ts` (line 48), reported at 16 against the allowed 15 in a file scoring 46.40 FTA across 74 lines. The replay applies the undo or redo legs after collecting preflight and forced conflicts, skipping conflicted items under policy, and rebuilding the source and destination stacks only when the step on top is still the one replayed, so the conflict collection and the stack-rebuild blocks can be lifted into local helpers in the same file without touching the module's exports. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `applyReplayProtocol()` in `src/file-navigator/replay-protocol.ts`. Severity: **low**.
 
 ## development
