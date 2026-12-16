@@ -2,7 +2,7 @@
 
 ### The demo page
 
-The Janissary soldier demo opens directly from a local file in a browser, with no server, network request, or build step. One canvas fills the window over a dark charcoal-to-black studio backdrop, with no scrollbars, and the page offers no controls: the soldier rotates on its own while the visitor watches. Apart from a centered status message, no text is shown on the page. The document title is `Janissary`, and the canvas is exposed to assistive technology as `Rotating 3D rendering of a Janissary soldier`.
+The Janissary soldier demo opens directly from a local file in a browser, with no server, network request, or build step. One canvas fills the window over a dark charcoal-to-black studio backdrop, with no scrollbars, and the page offers no controls: the soldier rotates on its own while the visitor watches. Apart from a centered status message, no text is shown on the page. The document title is `Janissary`, and the canvas is exposed to assistive technology as an image named `Rotating 3D rendering of a Janissary soldier`.
 
 ### The rendered soldier
 

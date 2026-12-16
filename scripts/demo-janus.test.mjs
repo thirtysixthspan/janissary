@@ -653,7 +653,10 @@ describe('demo/janus file-based page shell', () => {
 
   it('carries the exact title, accessible name, and loading line', () => {
     expect(INDEX_HTML).toContain('<title>Janissary</title>');
-    expect(INDEX_HTML).toContain('aria-label="Rotating 3D rendering of a Janissary soldier"');
+    const canvasSlot = INDEX_HTML.match(/<canvas[^>]*id="janus-canvas"[^>]*>/);
+    expect(canvasSlot).not.toBeNull();
+    expect(canvasSlot[0]).toContain('role="img"');
+    expect(canvasSlot[0]).toContain('aria-label="Rotating 3D rendering of a Janissary soldier"');
     expect(INDEX_HTML).toContain('>Loading 3D viewer…<');
     const statusSlot = INDEX_HTML.match(/<div[^>]*id="janus-status"[^>]*>/);
     expect(statusSlot).not.toBeNull();
