@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useMemo, useSyncExternalStore } from 'react';
+import { useLatestRef } from './shared/useLatestRef';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from './shared/ws/ws';
 import type { CommandInputDropHandle } from './shared/drop-handles';
@@ -48,12 +49,9 @@ export type UseOverlayPluginsOptions = {
 export function useOverlayPlugins(options: UseOverlayPluginsOptions): OverlayPluginHost {
   const { client, dropRef, maxEntries, currentTab, focusHarness, tabLabel } = options;
 
-  const maxEntriesRef = useRef(maxEntries);
-  maxEntriesRef.current = maxEntries;
-  const currentTabRef = useRef(currentTab);
-  currentTabRef.current = currentTab;
-  const focusHarnessRef = useRef(focusHarness);
-  focusHarnessRef.current = focusHarness;
+  const maxEntriesRef = useLatestRef(maxEntries);
+  const currentTabRef = useLatestRef(currentTab);
+  const focusHarnessRef = useLatestRef(focusHarness);
 
   const onDisabled = useMemo(
     () => (plugin: string, reason: string) => {
@@ -77,7 +75,7 @@ export function useOverlayPlugins(options: UseOverlayPluginsOptions): OverlayPlu
       }),
       get maxEntries() { return maxEntriesRef.current; },
     }),
-    [client, dropRef, onDisabled],
+    [client, dropRef, onDisabled, currentTabRef, focusHarnessRef, maxEntriesRef],
   );
 
   // A contributed overlay opening or closing changes nothing in React state, so this is what puts it

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { useLatestRef } from './shared/useLatestRef';
 import type { TabView } from '@shared/protocol';
 import { isReportingTab } from '@shared/tab/placement';
 import type React from 'react';
@@ -60,10 +61,8 @@ function focusSection(section: Section, focusCenter: () => void): void {
 export function useSectionNav(
   tabs: TabView[], focusCenter: () => void, keyboardCapturedRef: React.RefObject<boolean>,
 ): void {
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
-  const focusCenterRef = useRef(focusCenter);
-  focusCenterRef.current = focusCenter;
+  const tabsRef = useLatestRef(tabs);
+  const focusCenterRef = useLatestRef(focusCenter);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -78,5 +77,5 @@ export function useSectionNav(
     };
     globalThis.addEventListener('keydown', onKeyDown, { capture: true });
     return () => globalThis.removeEventListener('keydown', onKeyDown, { capture: true });
-  }, [keyboardCapturedRef]);
+  }, [keyboardCapturedRef, focusCenterRef, tabsRef]);
 }

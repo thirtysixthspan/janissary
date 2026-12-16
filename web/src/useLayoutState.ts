@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLatestRef } from './shared/useLatestRef';
 import type { JanusClient } from './shared/ws/ws';
 import { DEFAULT_REPORTING_PCT, DEFAULT_SIDEBAR_WIDTH_PX, DEFAULT_SPLIT_PCT } from './layout-defaults';
 
@@ -29,8 +30,7 @@ export function useLayoutState(client: JanusClient): LayoutState {
   const [splitPct, setSplitPct] = useState(DEFAULT_SPLIT_PCT);
   const [focusLeft, setFocusLeft] = useState<DockedView | undefined>(undefined);
   const [focusRight, setFocusRight] = useState<DockedView | undefined>(undefined);
-  const layoutRef = useRef({ sidebarLeftWidth, sidebarRightWidth, reportingHeightPct, splitPct });
-  layoutRef.current = { sidebarLeftWidth, sidebarRightWidth, reportingHeightPct, splitPct };
+  const layoutRef = useLatestRef({ sidebarLeftWidth, sidebarRightWidth, reportingHeightPct, splitPct });
 
   useEffect(() => client.onLayout((event) => {
     if (event.sidebarLeft !== undefined) setSidebarLeftWidth(event.sidebarLeft);
@@ -58,7 +58,7 @@ export function useLayoutState(client: JanusClient): LayoutState {
     });
     report();
     return unsubscribe;
-  }, [client]);
+  }, [client, layoutRef]);
 
   // Report a manual resize back to the server (the reverse of the `layout` event above), so
   // bare `layout` can read the live sizes. Not fired for server-driven updates (the setters

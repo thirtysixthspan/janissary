@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isSaveEditResult } from '@shared/plugins/image/shared';
-import { useTransientValue, type TabPluginClientCapabilities } from '../api';
+import { useLatestRef, useTransientValue, type TabPluginClientCapabilities } from '../api';
 import {
   activeOperations, applyOperation, emptyEditModel, outputSize,
   redoOperation, sameOperations, undoOperation, type EditModel, type ImageOperation, type Size,
@@ -144,10 +144,8 @@ export function useImageEdit(capabilities: TabPluginClientCapabilities) {
   // Read through refs so the handle can answer for the latest state without the host having to be
   // told about every keystroke — but re-register whenever the dirty answer itself changes, because
   // that is how the tab strip learns to show or drop the unsaved marker.
-  const dirtyRef = useRef(dirty);
-  dirtyRef.current = dirty;
-  const saveRef = useRef(save);
-  saveRef.current = save;
+  const dirtyRef = useLatestRef(dirty);
+  const saveRef = useLatestRef(save);
 
   useEffect(() => {
     const register = capabilities.registerDirtyHandle;
@@ -157,7 +155,7 @@ export function useImageEdit(capabilities: TabPluginClientCapabilities) {
       save: () => saveRef.current(),
       focus: () => canvasRef.current?.focus(),
     });
-  }, [canvasRef, capabilities, dirty]);
+  }, [canvasRef, capabilities, dirty, dirtyRef, saveRef]);
 
   const onSourceLoad = useCallback((element: HTMLImageElement) => {
     const size = { width: element.naturalWidth, height: element.naturalHeight };

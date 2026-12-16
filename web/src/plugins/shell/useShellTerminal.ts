@@ -3,7 +3,7 @@ import type { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import type { ShellAcpReceipt, ShellConnectionRow } from '@shared/plugins/shell/shared';
 import {
-  copySelectionChord, createAppTerminal, isMacPlatform, registerTerminalSelection, terminalColors,
+  copySelectionChord, createAppTerminal, isMacPlatform, registerTerminalSelection, terminalColors, useLatestRef,
   type PluginTerminal, type TerminalColors,
 } from '../api';
 import { shellTerminalTheme } from './shell-terminal-theme';
@@ -89,35 +89,27 @@ export function useShellTerminal({
   const placementRef = useRef(new ReplyPlacement());
   const markersRef = useRef(createReplyMarkers());
   const [attachedPtyId, setAttachedPtyId] = useState<string | null>(null);
-  const exitRef = useRef(onExit);
-  exitRef.current = onExit;
-  const runningRef = useRef(onCommandRunning);
-  runningRef.current = onCommandRunning;
-  const cwdRef = useRef(onCwd);
-  cwdRef.current = onCwd;
-  const commandRef = useRef(onCommand);
-  commandRef.current = onCommand;
+  const exitRef = useLatestRef(onExit);
+  const runningRef = useLatestRef(onCommandRunning);
+  const cwdRef = useLatestRef(onCwd);
+  const commandRef = useLatestRef(onCommand);
   // `attachTerminal` is read through a ref rather than closed over, and deliberately kept out of the
   // effect's dependencies below. It arrives on a capability object the host rebuilds whenever the tab
   // becomes visible or hidden, so depending on its identity tore the emulator down and built a new one
   // on every tab switch — losing the buffer, and with it the scrollback, each time. Nothing about the
   // attachment changes when visibility does.
-  const attachRef = useRef(attachTerminal);
-  attachRef.current = attachTerminal;
-  const copyTextRef = useRef(copyText);
-  copyTextRef.current = copyText;
-  const hookNonceRef = useRef(hookNonce);
-  hookNonceRef.current = hookNonce;
+  const attachRef = useLatestRef(attachTerminal);
+  const copyTextRef = useLatestRef(copyText);
+  const hookNonceRef = useLatestRef(hookNonce);
 
   // Once per PTY, after mount, and read rather than watched: a theme change afterwards must not
   // rewrite the colors a session already started under. Reading at mount also beats the recorder's
   // own first output, which is what writes the header these colors go into.
-  const reportColorsRef = useRef(reportColors);
-  reportColorsRef.current = reportColors;
+  const reportColorsRef = useLatestRef(reportColors);
   useEffect(() => {
     if (!ptyId) return;
     reportColorsRef.current?.(ptyId, terminalColors());
-  }, [ptyId]);
+  }, [ptyId, reportColorsRef]);
 
   useLayoutEffect(() => {
     const container = containerRef.current;
@@ -232,7 +224,7 @@ export function useShellTerminal({
       promptMask?.dispose();
       app.dispose();
     };
-  }, [ptyId, connectPtyId, containerRef]);
+  }, [ptyId, connectPtyId, containerRef, attachRef, copyTextRef, hookNonceRef, runningRef, commandRef, cwdRef, exitRef]);
 
   const write = useCallback((data: string) => { handleRef.current?.write(data); }, []);
   const display = useCallback((data: string) => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import type { FileNavigatorRow } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { parentPath, resolveDropTarget, type DropTarget } from './file/navigator-drag';
@@ -38,17 +39,14 @@ export function useFileNavigatorDrag(
   const [dragPosition, setDragPosition] = useState<{ x: number; y: number } | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget>(null);
   const moves = useFileNavigatorMoveOperations(client, label);
-  const rowsRef = useRef(rows);
-  rowsRef.current = rows;
-  const dropTargetRef = useRef<DropTarget>(null);
-  dropTargetRef.current = dropTarget;
+  const rowsRef = useLatestRef(rows);
+  const dropTargetRef = useLatestRef<DropTarget>(dropTarget);
   const gestureRef = useRef<Gesture | null>(null);
   // The exact listener-removal closure for the live gesture, if any. One disposer serves every way
   // a gesture ends — mouse-up, blur, Escape, the public `drop`, and unmount — so a gesture can
   // never outlive the surface that started it.
   const endGestureRef = useRef<(() => void) | null>(null);
-  const latestDropRef = useRef(dropRef);
-  latestDropRef.current = dropRef;
+  const latestDropRef = useLatestRef(dropRef);
   const [commandBar] = useState(() => createCommandBarDropTarget(() => latestDropRef.current?.current));
   const overEditorRef = useRef<string | null>(null);
   const overHarnessRef = useRef<string | null>(null);

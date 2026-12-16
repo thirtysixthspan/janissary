@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import { errorText } from '@shared/error-text';
 import { SplitTabButton } from '../shared/SplitTabButton';
 import {
@@ -51,22 +52,19 @@ export function usePluginCapabilities({
   const [failed, setFailed] = useState(false);
   // The caller rebuilds `onSplit` on every render, so calling through a ref is what actually keeps
   // the capability object stable — memoizing on `onSplit` itself would rebuild it every time.
-  const onSplitRef = useRef(onSplit);
-  onSplitRef.current = onSplit;
+  const onSplitRef = useLatestRef(onSplit);
   const splittable = onSplit !== undefined;
-  const split = useCallback(() => { onSplitRef.current?.(); }, []);
+  const split = useCallback(() => { onSplitRef.current?.(); }, [onSplitRef]);
   // Same ref treatment as `onSplit`, and for the same reason: the caller closes over a tab index
   // that changes, so calling through a ref is what keeps the capability object stable.
-  const onCloseRef = useRef(onClose);
-  onCloseRef.current = onClose;
-  const close = useCallback((reason?: { terminalExited: string }) => { onCloseRef.current(reason); }, []);
+  const onCloseRef = useLatestRef(onClose);
+  const close = useCallback((reason?: { terminalExited: string }) => { onCloseRef.current(reason); }, [onCloseRef]);
   // Same ref treatment again: the handle registration must survive the capability object staying
   // stable, or a plugin would drop its dirty state every time the host rebuilt this callback.
-  const onDirtyHandleRef = useRef(onDirtyHandle);
-  onDirtyHandleRef.current = onDirtyHandle;
+  const onDirtyHandleRef = useLatestRef(onDirtyHandle);
   const registerDirty = useCallback((handle: TabDirtyHandle | null) => {
     onDirtyHandleRef.current?.(handle);
-  }, []);
+  }, [onDirtyHandleRef]);
   // The host accepted these chord ids from the tab's wire view. State broadcasts rebuild that view,
   // so keep the existing array while its joined form is unchanged.
   const claimedChords = requestedChords ?? NO_CHORDS;
@@ -101,13 +99,12 @@ export function usePluginCapabilities({
     [active, client, close, dock, host, label, pluginId, registerDirty, splitAction, chords, dotColor,
       recording, recordingOff, transcript, remoteCapabilities, tabState],
   );
-  const capabilitiesRef = useRef(capabilities);
-  capabilitiesRef.current = capabilities;
+  const capabilitiesRef = useLatestRef(capabilities);
   // `reportFailure` deduplicates per plugin id, so a second boundary failure sends nothing.
   const fail = useCallback((error: unknown) => {
     setFailed(true);
     capabilitiesRef.current.reportFailure(errorText(error));
-  }, []);
+  }, [capabilitiesRef]);
 
   return { capabilities, failed, fail };
 }
