@@ -296,6 +296,23 @@ describe('RemoteProcesses session state', () => {
     ]);
   });
 
+  it('carries a spawn frame\'s launch model and effort in its state, and neither when it names neither', () => {
+    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'claude');
+    processes.spawn({
+      type: 'spawn', id: 'r1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', model: 'claude-opus-5-5', effort: 'high',
+    });
+    processes.spawn({
+      type: 'spawn', id: 'r2', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude',
+    });
+
+    expect(processes.states()).toEqual([
+      { id: 'r1', program: 'claude', mode: 'pty', harness: 'claude', model: 'claude-opus-5-5', effort: 'high' },
+      { id: 'r2', program: 'claude', mode: 'pty', harness: 'claude' },
+    ]);
+  });
+
   // The entry goes when the process does, so the answer is the live set rather than the launch
   // history — an empty one is what tells the local side to end the session instead of attaching.
   it('answers an empty list once every process has exited', () => {

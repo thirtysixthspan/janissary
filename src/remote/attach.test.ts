@@ -358,6 +358,38 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('puts the launch model and effort on the projected tab', () => {
+    const h = setup();
+    h.frame({ ...created, model: 'opencode/big-pickle', effort: 'high' });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness).toMatchObject({ model: 'opencode/big-pickle', effort: 'high' });
+    h.remote.dispose();
+  });
+
+  it('replaces the projected tab model and effort on a repeated creation frame', () => {
+    const h = setup();
+    h.frame({ ...created, model: 'opencode/big-pickle', effort: 'high' });
+    h.frame({ ...created, model: 'opencode/deepseek-v4-pro' });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness?.model).toBe('opencode/deepseek-v4-pro');
+    expect(child?.harness?.effort).toBeUndefined();
+    h.remote.dispose();
+  });
+
+  it('puts only the launch model on a tab projected from the inventory', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      {
+        id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode',
+        runId: 'run-1', title: 'opencode-run-1', caller: 'r1', model: 'opencode/big-pickle',
+      },
+    ] });
+    const child = h.tabs.find((candidate) => candidate.label === 'opencode-run-1');
+    expect(child?.harness?.model).toBe('opencode/big-pickle');
+    expect(child?.harness?.effort).toBeUndefined();
+    h.remote.dispose();
+  });
+
   it('uses the advertised label from inventory with a numeric suffix when taken', () => {
     const h = setup();
     const title = '0123456789ab';

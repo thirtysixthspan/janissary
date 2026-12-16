@@ -1490,6 +1490,23 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('announces a delegated child with its launch model and effort', async () => {
+    const f = fixture({ claude: [{ id: 'known-model' }] });
+    await spawnCaller(f.processes);
+    const admitted = await farSideExecutor()(
+      'harness', { action: 'launch', harness: 'claude', command: 'fix it', model: 'known-model', effort: 'high' }, signal(), CALLER,
+    );
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1', model: 'known-model', effort: 'high',
+    }));
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: 'run-1', runId: 'run-1', model: 'known-model', effort: 'high',
+    }));
+    f.processes.killAll();
+  });
+
   it('serves the provisioned catalog and follows updateCatalog', async () => {
     const catalog: ModelCatalog = {
       claude: [

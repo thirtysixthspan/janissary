@@ -301,6 +301,9 @@
 // Version 54 adds the optional catalog on the `provision` frame and the `models-catalog`
 // client frame carrying the local model catalog as plain JSON. A version-53 peer would drop
 // them after the handshake had passed, so the exact-version handshake refuses that pairing first.
+// The `child-created` frame and a `session-state-result` process also carry the delegated
+// child's launch model and effort as optional fields, which extend this note without moving
+// the constant: a peer that never heard of them shows the child's tab with no such chips.
 export const REMOTE_PROTOCOL_VERSION = 54;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

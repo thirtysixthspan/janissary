@@ -446,6 +446,13 @@ describe('child projection codec', () => {
     }
   });
 
+  it('round-trips a child-created frame carrying the launch model and effort', () => {
+    const frame: RemoteFrame = {
+      ...created, model: 'opencode-go/deepseek-v4-pro', effort: 'high',
+    };
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
   it('carries only the projection fields, never progress, question, or answer text', () => {
     const keys = (frame: RemoteFrame) => Object.keys(JSON.parse(encodeFrame(frame)) as Record<string, unknown>).toSorted((a, b) => a.localeCompare(b));
     expect(keys(created)).toEqual(['caller', 'harness', 'id', 'runId', 'title', 'type']);
@@ -459,6 +466,8 @@ describe('child projection codec', () => {
     ['child-created with an empty harness', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: '', caller: 'build' }],
     ['child-created with an empty run id', { type: 'child-created', id: 'r1', runId: '', title: 't', harness: 'opencode', caller: 'build' }],
     ['child-created without a caller', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode' }],
+    ['child-created with an empty model', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', model: '' }],
+    ['child-created with a non-string effort', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', effort: true }],
     ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
     ['child-state with an unknown edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
     ['child-state carrying a terminal status', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'completed' }],
@@ -1215,6 +1224,16 @@ describe('session-state frames', () => {
     const decoded = roundTrip(frame);
     expect(decoded).toEqual(frame);
     expect(Object.hasOwn((decoded as typeof frame).processes[0], 'memory')).toBe(true);
+  });
+
+  it('round-trips a process carrying only its launch model', () => {
+    const frame = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', model: 'claude-opus-5-5' }],
+    } as const;
+    const decoded = roundTrip(frame);
+    expect(decoded).toEqual(frame);
+    expect(Object.hasOwn((decoded as typeof frame).processes[0], 'effort')).toBe(false);
   });
 
   it('round-trips the far-minted store id alongside the memory launch decision', () => {
