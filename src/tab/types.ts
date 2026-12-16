@@ -114,12 +114,17 @@ export type HarnessView = {
 
 // A tab whose harness or agent runs on another host, reached over one ssh session (see
 // `product/specs/remote-server.md`). `address` is the `on <address>` token exactly as typed — the
-// metadata chip's tooltip; `host` is its bare host, which
-// is what the chip itself shows. Distinct from `HarnessView.destination`: that marks a tab that
-// *is* an ssh session, this marks a tab that *runs over* one.
+// metadata chip's tooltip; `host` is its bare host. When the launch resolved from a saved host,
+// `hostName` is the name that host was stored under and is what the chip shows in its place,
+// while `address` and `host` keep naming the real destination. Distinct from
+// `HarnessView.destination`: that marks a tab that *is* an ssh session, this marks a tab that
+// *runs over* one.
 export type RemoteTarget = {
   address: string;
   host: string;
+  // Set only when the launch resolved from a saved host: the name the host was stored under,
+  // captured at launch so editing the catalog later does not rename the tab.
+  hostName?: string;
 };
 
 export type PluginTabRecord = {

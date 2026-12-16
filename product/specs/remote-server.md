@@ -917,9 +917,11 @@ the tab shows them on one line, separated by `; `.
 The tab's label is derived exactly as it is today — the harness name or the agent name,
 de-duplicated with `-2`, `-3`, … — and the host does not appear in the label or the tab strip. The
 metadata row gains a chip showing the bare host at the **left of the row, ahead of the working
-directory**, so the row reads "where, then what path there". It uses the same chip styling as the
+directory**, so the row reads "where, then what path there" — or the saved host's name in its
+place when the tab was launched from a saved host, captured at launch so editing the catalog
+later does not rename the row. It uses the same chip styling as the
 model and effort chips, with a tooltip carrying the full destination (`Remote:
-admin@devbox:/srv/proj`). A harness tab names its remote workspace on its workspaced flag's
+admin@devbox:/srv/proj`) either way. A harness tab names its remote workspace on its workspaced flag's
 tooltip (`Workspace: <name>`, with only the part below the workspace shown as working-directory
 text), since the far host's own path has no meaning to local `$root` abbreviation — and the tab
 carries the workspaced flag icon like any other workspaced tab. A shell tab's row, local or

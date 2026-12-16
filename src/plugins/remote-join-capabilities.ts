@@ -19,7 +19,7 @@ export function remoteJoinCapabilities(input: {
       if (!source?.remote || !managers.remote.get(sourceLabel)) return false;
       if (managers.remote.reconnectingOf(sourceLabel)) return false;
       if (!managers.remote.attach(tab.label, sourceLabel)) return false;
-      managers.remote.setRemoteTarget(tab, { address: source.remote.address, host: source.remote.host });
+      managers.remote.setRemoteTarget(tab, { address: source.remote.address, host: source.remote.host, ...(source.remote.hostName !== undefined && { hostName: source.remote.hostName }) });
       const session = managers.remote.entryOf(sourceLabel)?.channel.sessionId;
       if (session !== undefined && source.harness?.ptyId !== undefined) {
         tab.memorySqlSource = { session, process: source.harness.ptyId, key: instanceKey };

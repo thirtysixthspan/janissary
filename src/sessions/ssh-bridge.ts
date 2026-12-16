@@ -25,7 +25,7 @@ export function startSshBridge(managers: Managers, launch: RemoteSshBridge): voi
     resolved, color, managers.tab.tabs.length + 1, creator?.group ?? 1, creator?.groupColor ?? color,
     harness,
   );
-  tab.remote = { address: address.address, host: address.host };
+  tab.remote = { address: address.address, host: address.host, ...(address.hostName !== undefined && { hostName: address.hostName }) };
   managers.tab.insertTabInGroup(tab);
   managers.tab.setCwd(resolved, cwd);
   managers.tab.addBusy(resolved);

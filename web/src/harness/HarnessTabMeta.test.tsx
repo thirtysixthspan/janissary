@@ -573,6 +573,18 @@ describe('HarnessTabMeta', () => {
       expect(chip).toHaveAttribute('title', 'Remote: admin@devbox:/srv/proj');
     });
 
+    it('shows the saved host name when the launch resolved from one, keeping the full destination as its tooltip', () => {
+      const { getByLabelText } = render(
+        <HarnessTabMeta
+          cwd="/srv/proj"
+          remote={{ address: 'anonymouscoward@10.27.1.94:/srv/proj', host: '10.27.1.94', hostName: 'thecandykingdom' }}
+        />,
+      );
+      const chip = getByLabelText('Remote');
+      expect(chip).toHaveTextContent('thecandykingdom');
+      expect(chip).toHaveAttribute('title', 'Remote: anonymouscoward@10.27.1.94:/srv/proj');
+    });
+
     it('reuses the metadata chip styling', () => {
       const { getByLabelText } = render(<HarnessTabMeta cwd="/srv/proj" remote={remote} />);
       expect(getByLabelText('Remote')).toHaveClass('tab-meta-chip');

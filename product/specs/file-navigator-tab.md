@@ -815,8 +815,9 @@ close button — while docked, the sidebar's own strip (see `sidebars.md`) shows
 the close affordance, so a docked tree is closed from there (`close files` by label still works as
 a fallback).
 
-A remote tree's header begins with a host chip ahead of the root path and branch. It shows the bare
-host and uses the full remote destination as its tooltip, matching the chip in the owning tab's
+A remote tree's header begins with a host chip ahead of the root path and branch. It shows the saved
+name the host was launched under when it was launched from a saved host, in place of the bare host,
+and uses the full remote destination as its tooltip either way, matching the chip in the owning tab's
 metadata row.
 
 In the centre tab strip the header is a single line, with the root path and branch at the leading

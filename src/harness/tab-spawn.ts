@@ -80,7 +80,7 @@ export class HarnessTabSpawn {
     }
     // Deliberately left with no `workspaceDir`: a remote tab's clone lives on the other host, and
     // `src/tab/cleanup.ts` reads that field to schedule a recursive delete of the *local* path.
-    if (remote) tab.remote = { address: remote.address, host: remote.host };
+    if (remote) tab.remote = { address: remote.address, host: remote.host, ...(remote.hostName !== undefined && { hostName: remote.hostName }) };
     this.managers.tab.insertTabInGroup(tab);
     if (options.pane !== undefined) {
       const liveTab = this.managers.tab.byLabel(label);

@@ -81,7 +81,7 @@ function launchAddressedRemotePluginTab(
         input.validate(payload);
         return payload;
       },
-      { label, cwd: launchCwd(input), remote: { address: resolved.address, host: resolved.host },
+      { label, cwd: launchCwd(input), remote: { address: resolved.address, host: resolved.host, ...(resolved.hostName !== undefined && { hostName: resolved.hostName }) },
         ...(request.group !== undefined && { group: request.group }) },
     );
   } catch (error) {
