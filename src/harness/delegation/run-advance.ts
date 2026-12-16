@@ -10,7 +10,7 @@ export const USAGE_LIMIT_REASON = 'Usage limit reached.';
 const COMMIT_KINDS: ReadonlySet<RoleSignal['kind']> = new Set(['progress', 'clarification', 'working']);
 
 // One attempt's reporter to its record's walker. It forwards endings, limit signals, and commit
-// signals to the walker and copies the walker's serving entry onto the record after each report.
+// signals to the walker, which owns the serving entry the status projection reads.
 // Its committed gate is local wiring state only: set when it forwards a commit signal, and also
 // answered from the walker's serving entry, which covers commits reported straight to the walker.
 export class RoleAttemptReporter {
@@ -31,7 +31,6 @@ export class RoleAttemptReporter {
     if (walk === undefined) return { outcome: 'ignore' };
     if (COMMIT_KINDS.has(signal.kind)) this.committedGate = true;
     const report = walk.report(signal);
-    if (walk.servedBy !== undefined) this.record.servedBy = walk.servedBy;
     return report;
   }
 

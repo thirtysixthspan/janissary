@@ -38,7 +38,7 @@ import {
   type RunRecord,
 } from './run-record.js';
 import { RunRegistry } from './run-registry.js';
-import { CALLER_SESSION_ENDED_REASON, RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
+import { awaitRunWorkspace, CALLER_SESSION_ENDED_REASON, RunLifecycle, type WorkspaceRequest } from './run-lifecycle.js';
 import { RunService, type RunServiceOptions } from './run-service.js';
 import {
   attachRunChild,
@@ -1046,7 +1046,6 @@ describe('run service launch and retries', () => {
     expect(record.roleWalk).toBeDefined();
     expect(record.attempts).toBe(record.roleWalk!.attempts);
     expect(record.roleWalk!.role).toBe('Planning');
-    expect(record).not.toHaveProperty('servedBy');
 
     const runningAttempts = [{ harness: 'claude', model: 'model-one', outcome: 'running' }];
     expect(record.attempts).toEqual(runningAttempts);
@@ -1072,7 +1071,6 @@ describe('run service launch and retries', () => {
     expect(record.attempts).toHaveLength(1);
 
     expect(record.roleWalk!.report({ kind: 'progress' })).toEqual({ outcome: 'commit' });
-    record.servedBy = record.roleWalk!.servedBy;
     const servedAttempts = [{ harness: 'claude', model: 'model-one', outcome: 'served' }];
     const servedBy = { harness: 'claude', model: 'model-one' };
     expect(projectRunStatus(record)).toMatchObject({ attempts: servedAttempts, servedBy });
@@ -1089,7 +1087,6 @@ describe('run service launch and retries', () => {
     const explicit = service.get(explicitOutcome.receipt.runId)!;
     expect(explicit.roleWalk).toBeUndefined();
     expect(explicit).not.toHaveProperty('attempts');
-    expect(explicit).not.toHaveProperty('servedBy');
     expect(projectRunStatus(explicit)).not.toHaveProperty('attempts');
     expect(projectRunStatus(explicit)).not.toHaveProperty('servedBy');
     expect(projectRunResult(explicit)).not.toHaveProperty('attempts');
@@ -1681,6 +1678,59 @@ describe('run cancellation lifecycle', () => {
 
   // The caller-prompt direction is not wired yet: the launch path does not thread the caller's
   // prompt controller into the run, so aborting it cannot be asserted against a run record.
+});
+
+describe('shared workspace await', () => {
+  function publishedRecord(): RunRecord {
+    return new RunRegistry().publish({ runId: 'run-1', caller, now: '2026-01-01T00:00:00.000Z' });
+  }
+
+  it('answers ready on a live run with the request cleared and nothing released', async () => {
+    const record = publishedRecord();
+    const workspace = fakeWorkspace();
+    const waiting = awaitRunWorkspace(record, workspace.handle);
+    expect(record.workspaceRequest).toBe(workspace.handle);
+    workspace.resolve();
+    await expect(waiting).resolves.toEqual({ kind: 'ready' });
+    expect(record.workspaceRequest).toBeUndefined();
+    expect(workspace.state).toEqual({ cancelled: 0, released: 0 });
+  });
+
+  it('answers failed with the error and leaves a later request installed on the record', async () => {
+    const record = publishedRecord();
+    const workspace = fakeWorkspace();
+    const later = fakeWorkspace();
+    const waiting = awaitRunWorkspace(record, workspace.handle);
+    record.workspaceRequest = later.handle;
+    const error = new Error('clone failed');
+    workspace.reject(error);
+    await expect(waiting).resolves.toEqual({ kind: 'failed', error });
+    expect(record.workspaceRequest).toBe(later.handle);
+    expect(record.status).toBe('provisioning');
+  });
+
+  it('leaves a later request installed when this one becomes ready', async () => {
+    const record = publishedRecord();
+    const workspace = fakeWorkspace();
+    const later = fakeWorkspace();
+    const waiting = awaitRunWorkspace(record, workspace.handle);
+    record.workspaceRequest = later.handle;
+    workspace.resolve();
+    await expect(waiting).resolves.toEqual({ kind: 'ready' });
+    expect(record.workspaceRequest).toBe(later.handle);
+  });
+
+  it('releases a workspace that becomes ready after the run settled and answers settled', async () => {
+    const record = publishedRecord();
+    const workspace = fakeWorkspace();
+    const waiting = awaitRunWorkspace(record, workspace.handle);
+    settleRun(record, { status: 'failed', reason: 'gone', now: '2026-01-01T00:00:01.000Z' });
+    workspace.resolve();
+    await expect(waiting).resolves.toEqual({ kind: 'settled' });
+    expect(record.workspaceRequest).toBeUndefined();
+    expect(workspace.state).toEqual({ cancelled: 0, released: 1 });
+    expect(record.status).toBe('failed');
+  });
 });
 
 describe('run completion lifecycle', () => {
@@ -2741,7 +2791,7 @@ describe('local role walk', () => {
       { harness: 'claude', model: 'claude-model', outcome: 'running' },
     ]);
     expect(record.status).toBe('running');
-    expect(record).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(record)).not.toHaveProperty('servedBy');
     expect(fx.writtenTo('pty-1')).toEqual([]);
     expect(fx.writtenTo('pty-2').filter((d) => d.includes('task\n\nwhy\n\nJanissary delegated run ID: run-role.'))).toHaveLength(1);
     expect(fx.closeTab).toHaveBeenCalledTimes(1);
@@ -2858,7 +2908,7 @@ describe('local role walk', () => {
     expect(record.attempts).toEqual([
       { harness: 'claude', model: 'claude-model', outcome: 'failed', error: 'Child harness exited.' },
     ]);
-    expect(record).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(record)).not.toHaveProperty('servedBy');
     expect(fx.launches).toHaveLength(1);
     fx.service.dispose();
   });
@@ -2875,7 +2925,7 @@ describe('local role walk', () => {
     await fx.flush();
     const identity = { label: record.childLabel!, incarnation: record.childIncarnation! };
     expect(fx.service.progress(record.runId, identity, 'working on it')).toHaveProperty('record');
-    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(projectRunStatus(record).servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
     expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
 
     fx.reportBackground(0, { type: 'exited', label: 'child-1' });
@@ -2885,7 +2935,7 @@ describe('local role walk', () => {
     expect(record.attempts).toEqual([
       { harness: 'claude', model: 'claude-model', outcome: 'failed', error: 'Child harness exited.' },
     ]);
-    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(projectRunStatus(record).servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
     expect(fx.launches).toHaveLength(1);
     fx.service.dispose();
   });
@@ -2945,7 +2995,7 @@ describe('local role walk', () => {
     expect(service.progress(record.runId, identity, 'working on it'))
       .toEqual({ refusal: refusal('invalid_state') });
     expect(record).not.toHaveProperty('progress');
-    expect(record).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(record)).not.toHaveProperty('servedBy');
     expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'running' }]);
     expect(record.events.entries.filter((entry) => entry.event === 'progress')).toHaveLength(0);
     service.dispose();
@@ -2970,7 +3020,7 @@ describe('local role walk', () => {
     expect(record.status).toBe('waiting_for_usage_limit');
     expect(record.continuation?.kind).toBe('scheduled');
     expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
-    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(projectRunStatus(record).servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
     expect(fx.launches).toHaveLength(1);
     expect(fx.closeTab).not.toHaveBeenCalled();
     expect(fx.scheduleFor('child-1')).toHaveLength(1);
@@ -2989,12 +3039,12 @@ describe('local role walk', () => {
     await fx.flush();
     await fx.tick(1);
     expect(fx.writtenTo('pty-1').filter((d) => d.includes('task\n\nwhy'))).toHaveLength(1);
-    expect(record).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(record)).not.toHaveProperty('servedBy');
 
     expect(fx.service.send(record.runId, caller, 'follow-up')).toHaveProperty('record');
     fx.setBusy(true);
     await fx.tick(1);
-    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(projectRunStatus(record).servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
     expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
 
     fx.fireLimit(CLAUDE_NATIVE);
@@ -3024,7 +3074,7 @@ describe('local role walk', () => {
       new AbortController().signal,
     );
     expect(questionId).toBeDefined();
-    expect(record.servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
+    expect(projectRunStatus(record).servedBy).toEqual({ harness: 'claude', model: 'claude-model' });
     expect(record.attempts).toEqual([{ harness: 'claude', model: 'claude-model', outcome: 'served' }]);
 
     fx.fireLimit(CLAUDE_STOP);
@@ -3048,7 +3098,7 @@ describe('local role walk', () => {
     await fx.flush();
     await fx.tick(1);
     expect(fx.writtenTo('pty-1').filter((d) => d.includes('task\n\nwhy'))).toHaveLength(1);
-    expect(record).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(record)).not.toHaveProperty('servedBy');
     fx.fireLimit(CLAUDE_STOP);
     await fx.flush();
     fx.fireLimit(CLAUDE_STOP);
@@ -3319,7 +3369,7 @@ describe('local role walk', () => {
         outcome: 'failed', error: 'OpenCode refused model "opencode-model" with effort "high".',
       },
     ]);
-    expect(record).not.toHaveProperty('servedBy');
+    expect(projectRunStatus(record)).not.toHaveProperty('servedBy');
     expect(fx.closeTab).toHaveBeenCalledTimes(3);
     fx.service.dispose();
   });
