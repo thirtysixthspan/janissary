@@ -760,6 +760,27 @@ describe('demo/janus headwear, sash, and weapons', () => {
     expect(scabbard.position.x).toBeGreaterThan(leftWrist.position.x);
   });
 
+  it('renders the matchlock trigger and trigger guard outside the stock back edge', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const guard = nodes.find((node) => node.name === 'matchlock-trigger-guard');
+    expect(guard).toBeDefined();
+    const points = guard.geometry.args[0].points;
+    expect(Math.min(...points.map((point) => point.z))).toBeLessThan(0.226);
+    for (const endPoint of [points[0], points.at(-1)]) {
+      expect(endPoint.z).toBeGreaterThan(0.22);
+      expect(endPoint.z).toBeLessThan(0.24);
+    }
+    for (const point of points) {
+      expect(point.y).toBeLessThan(1.36);
+    }
+    const trigger = nodes.find((node) => node.name === 'matchlock-trigger');
+    expect(trigger).toBeDefined();
+    expect(trigger.position.x).toBeCloseTo(-0.22);
+    expect(trigger.position.z).toBeLessThan(0.226);
+  });
+
   it('loads nothing from the network with the equipment added', () => {
     expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
     expect(SOLDIER_JS).not.toContain('XMLHttpRequest');

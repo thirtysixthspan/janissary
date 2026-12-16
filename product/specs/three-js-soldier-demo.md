@@ -12,6 +12,10 @@ If the bundled 3D viewer library fails to load, the centered message slot shows 
 
 The message slot is a polite live region, so assistive technology announces the change when a failure sentence replaces the loading line. When the first frame renders successfully, the message slot is hidden and the page records that the first frame has rendered, so a later script load failure does not replace the rendered scene with a failure sentence and no success announcement is expected.
 
+### Matchlock trigger placement
+
+The matchlock's trigger guard bows outside the back edge of the wooden stock, anchored on that edge at its upper and lower ends, and the trigger protrudes from the stock into the bow. Both parts render clear of the stock profile, below the curled fingers of the hand gripping the weapon, instead of lying hidden inside the solid stock.
+
 ### Lofted body verification
 
 The automated checks build the clothed figure and verify its named clothing hierarchy and every lofted cloth surface, including open-front and capped forms. Every lofted surface is also pinned by name, including the linen collar, the waistband, and each boot foot, so removing one or replacing it with a non-lofted surface fails the checks. Every such surface must have finite vertex positions and indices within its vertex count, so a corrupted loft fails the checks instead of passing silently until manual rendering. These checks do not prove real WebGL rendering or final placement, which still need manual browser inspection.

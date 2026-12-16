@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the matchlock trigger and trigger guard render outside the stock instead of inside its solid profile.
-
-Existing Issue: The trigger-guard cord arcs across the stock profile between its back and front edges and the trigger segment sits at the stock center, so both parts lie wholly inside the stock prism and are hidden from every viewing direction. Severity: 5/10
-
-Existing Risk: 4/10 - The finished weapon silently lacks its trigger assembly on the lock side, and the omission only becomes visible when the figure is shown from the side or turned.
-
-Proposal Risk: 1/10 - Moving the bow outside the back edge is a coordinate-only change in one cord and one segment, and keeping the bow below the right-hand fingers avoids any clash with the grip or sleeve.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "make the matchlock trigger and trigger guard render outside the stock". In demo/janus/soldier.js, the matchlock stock is the stockShape extrude placed at [-0.202, 0, 0.255] with rotation [0, -Math.PI/2, 0], so shape x maps to world z and the stock occupies roughly z 0.226 to 0.280 including bevel at heights y 1.27 to 1.34 and x -0.241 to -0.199. Rebuild the matchlock-trigger-guard cordMesh points in the matchlock group so both ends anchor on the stock back edge (smaller z, near the existing first point at y 1.335, z 0.232) and the bow arcs toward smaller z outside that edge, ending near the back edge at the lower height, instead of crossing to the front edge at z 0.275; move the matchlock-trigger segmentMesh to protrude from the stock underside into that bow, roughly from [-0.22, 1.32, 0.235] to [-0.22, 1.29, 0.205], keeping x at the stock center -0.22 and the whole bow below the right fingers, which sit at y 1.36 and above. Keep the part names matchlock-trigger-guard and matchlock-trigger unchanged so the existing runtime name tests in scripts/demo-janus.test.mjs still pin them, and add to the headwear, sash, and weapons describe block there an assertion that reads the trigger-guard curve points from the fake TubeGeometry arguments of the named node and checks the bow apex z is smaller than the stock back-edge z at that height (about 0.226 including bevel), so the guard cannot regress inside the prism. Verify with a side screenshot of the demo that the guard and trigger render clear of the stock and below the curled fingers with no intersection.
-
-
 * Seat the matchlock barrel on the stock fore-end front edge so the barrel, muzzle, bands, and ramrod render along the fore-end instead of inside it.
 
 Existing Issue: The barrel axis at z 0.262 with radius 0.0155 ends at z 0.2775, behind the beveled fore-end front edge near z 0.280 at fore-end heights, so the barrel tube lies wholly inside the stock below the stock top and only its length above the stock renders. Severity: 4/10
