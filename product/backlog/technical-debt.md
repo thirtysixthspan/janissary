@@ -3,9 +3,6 @@
 ## ready
 
 
-* Reduce the cognitive complexity of `decodeProcessState()` in `src/remote/frame/decode-sessions.ts` (line 11), reported at 18 against the allowed 15 in a file scoring 43.47 FTA across 51 lines. The decoder validates one remote process-state record through a single long compound condition over identity, mode, harness/MCP/memory flags, the shell nonce, cwd, and caller metadata, so splitting that validation into grouped local checks in the same file can bring it down. This target is risk-sensitive because it decodes remote-network session frames describing PTY processes, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `decodeProcessState()` in `src/remote/frame/decode-sessions.ts`. Severity: **low**.
-
-
 * Reduce the cognitive complexity of `runSystemSchedule()` in `src/commands/schedule.ts` (line 64), reported at 17 against the allowed 15 in a file scoring 51.72 FTA across 121 lines. The dispatcher handles the system-scope schedule actions — list, add, pause, resume, cancel, and clear — with the resume, cancel, and clear existence checks and result messages inline while add and pause already delegate to helpers, so those inline action blocks can be lifted into local helpers in the same file. This target is risk-sensitive because it resumes, cancels, and clears system schedules whose entries run commands, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `runSystemSchedule()` in `src/commands/schedule.ts`. Severity: **low**.
 
 
