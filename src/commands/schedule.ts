@@ -83,10 +83,7 @@ function runSystemSchedule(
     return;
   }
   if (parsed.action === 'resume') {
-    const count = owner.list().filter((entry) => entry.id === parsed.id && entry.paused === true).length;
-    if (count === 0) { append(`No paused scheduled command "${parsed.id}" in system.`); return; }
-    const result = owner.resumeByName(parsed.id);
-    append(result.ok ? `Resumed ${parsed.id} in system.` : 'Could not save system schedules.');
+    resumeSystemSchedule(parsed, append, managers);
     return;
   }
   if (parsed.action === 'cancel') {
@@ -100,6 +97,18 @@ function runSystemSchedule(
   if (count === 0) { append('No scheduled commands in system.'); return; }
   const result = owner.clear();
   append(result.ok ? `Cleared ${count} scheduled commands in system.` : 'Could not save system schedules.');
+}
+
+function resumeSystemSchedule(
+  parsed: Extract<ScheduleParseResult, { scope: 'system'; action: 'resume' }>,
+  append: (text: string) => void,
+  managers: CommandManagers,
+): void {
+  const owner = managers.systemSchedule;
+  const count = owner.list().filter((entry) => entry.id === parsed.id && entry.paused === true).length;
+  if (count === 0) { append(`No paused scheduled command "${parsed.id}" in system.`); return; }
+  const result = owner.resumeByName(parsed.id);
+  append(result.ok ? `Resumed ${parsed.id} in system.` : 'Could not save system schedules.');
 }
 
 function pauseSystemSchedule(
