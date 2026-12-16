@@ -45,6 +45,19 @@ function buildReplayResult<Item, Step>(options: ReplayOptions<Item, Step>, faile
   };
 }
 
+function rebuildReplayStacks<Item, Step>(
+  options: ReplayOptions<Item, Step>,
+  successful: Set<Item>,
+  replayedStep: Step | undefined,
+): void {
+  if (successful.size === 0 || replayedStep === undefined || options.fromStack.at(-1) !== replayedStep) return;
+  options.fromStack.pop();
+  const remaining = options.groupItems.filter((item) => !successful.has(item));
+  if (remaining.length > 0) options.fromStack.push(options.makeStep(remaining));
+  options.toStack.push(options.makeStep(options.groupItems.filter((item) => successful.has(item))));
+  options.rebuild();
+}
+
 export function applyReplayProtocol<Item, Step>(options: ReplayOptions<Item, Step>): UndoRedoResult {
   const replayedStep = options.fromStack.at(-1);
   const replay = options.replayItems.map((item) => options.leg(item));
@@ -70,13 +83,7 @@ export function applyReplayProtocol<Item, Step>(options: ReplayOptions<Item, Ste
     else failed.set(current.item, result.reason);
   }
 
-  if (successful.size > 0 && replayedStep !== undefined && options.fromStack.at(-1) === replayedStep) {
-    options.fromStack.pop();
-    const remaining = options.groupItems.filter((item) => !successful.has(item));
-    if (remaining.length > 0) options.fromStack.push(options.makeStep(remaining));
-    options.toStack.push(options.makeStep(options.groupItems.filter((item) => successful.has(item))));
-    options.rebuild();
-  }
+  rebuildReplayStacks(options, successful, replayedStep);
 
   return buildReplayResult(options, failed);
 }
