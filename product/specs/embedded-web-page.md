@@ -28,6 +28,8 @@ ways:
 - `open page <address>` — the `page` keyword forces web interpretation and supplies a default
   `https://` scheme, so a bare address works. Example: `open page slashdot.org` opens
   `https://slashdot.org`.
+- `open page <path>` — when the target names an existing local file, the page tab shows that file
+  instead of a web address (see "Local pages" below). Example: `open page reports/coverage.html`.
 
 Pages can also be opened by clicking a web link in a command reply rendered as HTML in a shell tab's terminal. Connection tabs show preambles and activity as plain text, so their links are not clickable, and ACP transcript snapshots open in the plain-text editor without clickable web links.
 Clicking an `http` or `https` link in a Markdown-rendered message sends `open <url>` as a command,
@@ -47,6 +49,20 @@ opener). The external presentation instead opens the address in the OS default b
 Errors are surfaced in the active tab before any tab is created: a missing address yields the
 `open` usage message; an unviewable scheme or malformed address yields a message reporting the
 address is invalid.
+
+### Local pages
+
+A page tab opened on a local file renders the file's content as an HTML document. Its name in the
+strip is the file's name, and its metadata header shows the file's absolute path where a web page
+shows its address. Opening the same file again focuses its existing page tab.
+
+A local page is shown in an isolated frame that runs no scripts and cannot reach the app or the
+session token, so a file opened this way cannot act on the app. Inline styles render; scripts,
+forms, and resources beside the file, such as a separate stylesheet or image, are not loaded.
+Reload reads the file from disk again and shows its current content. If the file cannot be read,
+the page area reads `Failed to load <name>`. Following a link in a local page to a web address
+turns the tab into an ordinary web page tab on that address. The address editor treats what is
+typed as a web address, as for any page tab.
 
 ### Reopening an address already open
 
@@ -82,7 +98,9 @@ A page tab is distinguished from an ordinary tab by a **view kind** marking it a
 Alongside it the tab carries the data the view needs:
 
 - **domain** — the root domain (for the name shown in the tab strip).
-- **address** — the normalized `http`/`https` URL loaded into the view.
+- **address** — the normalized `http`/`https` URL loaded into the view, or, for a local page, the
+  reference the app serves the file under.
+- **path** — for a local page only, the file's absolute path.
 
 ### Page tab layout
 
@@ -161,9 +179,8 @@ A page tab can be closed five ways, all equivalent in their teardown:
 Closing performs the same teardown the `close` command does for a non-last tab: the tab is removed
 from the strip, its in-memory state is dropped, and, if it was the active tab, focus is restored to
 whichever tab was focused immediately before it became active (falling back to an adjacent tab if
-that one no longer exists). Because a page tab owns no shell, agent session, browser, workspace, or
-served file, those teardown steps simply do
-nothing for it. Closing the last remaining tab quits the app, exactly as the `close` command does
+that one no longer exists). Because a page tab owns no shell, agent session, browser, or workspace,
+those teardown steps simply do nothing for it; a local page releases the served file it was showing. Closing the last remaining tab quits the app, exactly as the `close` command does
 (see `tabs.md`).
 
 ### Closing by name

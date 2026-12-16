@@ -10,6 +10,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export type PagePayload = {
   url: string;
   domain: string;
+  path?: string;
 };
 
 // The address typed into the header. Deliberately unvalidated here beyond being a string: what makes
@@ -27,7 +28,8 @@ export type SyncIntent = {
 
 export function isPagePayload(value: unknown): value is PagePayload {
   if (!isRecord(value)) return false;
-  return typeof value.url === 'string' && typeof value.domain === 'string';
+  return typeof value.url === 'string' && typeof value.domain === 'string'
+    && (value.path === undefined || typeof value.path === 'string');
 }
 
 export function isNavigateIntent(value: unknown): value is NavigateIntent {

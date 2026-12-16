@@ -27,6 +27,7 @@ The command takes optional `external` and `page` keywords and a target:
 Before dispatch the target is classified as a web address or a file:
 
 - **Web address** — a target with an explicit `http://` or `https://` scheme, or any target preceded by the **`page`** keyword, is handed to the web opener. So is any other target written as a URL (`carriesUrlScheme` in `src/commands/open.ts`): a scheme followed by `//` (`file:///etc/passwd`, `ftp://example.com`), or one of the schemes a browser acts on without one (`file`, `javascript`, `data`, `vbscript`, `about`, `blob`, `mailto`, `tel`, `sms`). The web opener rejects all of those as invalid, so `open javascript:alert(1)` answers `open: invalid URL "javascript:alert(1)"` rather than a missing-file message. The rule is deliberately narrower than the URI grammar: a local file name such as `notes:v2.md` is syntactically a URI too, and stays a file. The `page` keyword also supplies a default `https://` scheme, so a bare address (`open page slashdot.org`) is viewable; only `http`/`https` schemes are accepted.
+- **Local page** — a target after the `page` keyword that is not written as a URL and names an existing regular file is a local page: its path resolves like any file path (against the active tab's working directory, with `~/` and `$root/` expanded), and the file is handed to the web opener to be shown as a rendered page (see Web opener). An absolute path after `page` that names no file reports `open: <path>: no such file`. Any other `page` target, including a bare name that matches a directory or no file, stays a web address.
 - **File** — any other target. Relative paths resolve against the active tab's working directory, and the file's extension (case insensitive) is matched against the registered file openers.
 
 The chosen presentation of the selected opener is then invoked.
@@ -113,8 +114,10 @@ A path with no wildcard characters is always a single literal target (so a name 
 
 - `open <path>` — open a file **in the app** (the inline presentation; for images, a new image tab).
 - `open <url>` / `open page <address>` — open a web page **in the app** (an embedded page tab; see [[embedded-web-page]]).
+- `open page <path>` — show a local file, such as an HTML report, rendered in a page tab.
 - `open external <path>` — hand a file to an **external program** (for images, the OS image viewer).
 - `open external <url>` / `open external page <address>` — open a web address in the **OS default browser**.
+- `open external page <path>` — hand a local file to the OS default viewer for it, normally the browser for an HTML file.
 
 Malformed invocations return a usage message; an unrecognized file type reports that no opener is registered — in the notifications feed — when opened in the app, and goes to the operating system's handler when opened externally.
 
@@ -308,3 +311,7 @@ Hands the address to the operating system's default browser, launched detached s
 ### `open <url>` / `open page <address>` — page tab
 
 Opens the address in an embedded **page tab**: a non-agent view tab showing the live web page, with no command bar. The new tab is created and focused exactly like an image tab (placed within the active tab's group, distinct dot color); it is a live, in-memory view and is not persisted or restored. Opening an address that a page tab is already showing focuses that tab instead of embedding the same site twice, the same de-duplication every plugin view gets. The page tab — its domain name, what renders, and how it is closed — is described in [[embedded-web-page]].
+
+### `open page <path>` — local page
+
+Opens an existing local file in a page tab, rendered as an HTML document and titled with the file's name. Opening a file that a page tab is already showing focuses that tab. `open external page <path>` hands the file to the operating system instead, confirming with `Opening <name> in your default browser…`, or `No browser available. The file is at <path>` when nothing can open it. What a local page renders, and what it does not, is described in [[embedded-web-page]].

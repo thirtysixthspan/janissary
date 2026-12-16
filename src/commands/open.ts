@@ -11,7 +11,7 @@ const OPAQUE_SCHEMES = new Set(['file', 'javascript', 'data', 'vbscript', 'about
 // `file:///`, `ftp://`), or one of the opaque schemes above. Narrower than the URI grammar on
 // purpose — a local file name like `notes:v2.md` is also a syntactically valid URI, and must still
 // open as a file.
-function carriesUrlScheme(target: string): boolean {
+export function carriesUrlScheme(target: string): boolean {
   const match = /^([a-z][a-z\d+\-.]*):/i.exec(target);
   if (!match) return false;
   return target.startsWith('//', match[0].length) || OPAQUE_SCHEMES.has(match[1].toLowerCase());

@@ -100,7 +100,7 @@
 | `notify` | `notify <message>` pushes a custom line into the notifications feed |
 | `open` | Open a file in its viewer, including SQLite files in the SQL tab and terminal recordings in the recording player, or show a web page in an embedded tab. Sites that refuse framing still render |
 | `open external` | Open a file or URL in the OS viewer or browser |
-| `open page` | Open a web page in an embedded tab |
+| `open page` | Open a web page, or a local HTML file, in an embedded tab |
 | `pdf` | `pdf <path>` opens a PDF through the bundled PDF tab plugin; accepts the same paths and wildcards as `open` |
 | `play` | Play a file in the tab for its type: `play devbox`, a video, or an audio file |
 | `plugins` | Print bundled tab plugin statuses in the transcript, including API version, state, activation time, or disabled reason |
