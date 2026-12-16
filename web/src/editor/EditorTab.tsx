@@ -16,7 +16,7 @@ import { useEditorInteractions } from './useEditorInteractions';
 import { useEditorScrollRetention } from './useEditorScrollRetention';
 import { findMatchHighlight } from './find-highlight';
 import { selectionsText } from './model';
-import { keepCaretRowVisible } from './scroll';
+import { useEditorCaretScroll } from './use-editor-caret-scroll';
 import { useFindPreviewScroll } from './useFindPreviewScroll';
 import { EditorConnectionsPanel } from './EditorConnectionsPanel';
 import { LineFind } from '../shared/line-find/LineFind';
@@ -105,28 +105,7 @@ export const EditorTab = forwardRef<DirtyTabHandle, {
   useEffect(() => {
     if (active && loaded && !renaming && !overlayOpen) textareaRef.current?.focus({ preventScroll: true });
   }, [active, loaded, renaming, overlayOpen]);
-  const initialScrollDone = useRef(false);
-  const lastCursorRef = useRef<{ line: number; col: number } | null>(null);
-  useEffect(() => {
-    if (!active || !state) return;
-    if (!initialScrollDone.current) {
-      initialScrollDone.current = true;
-      lastCursorRef.current = { line: state.cursor.line, col: state.cursor.col };
-      caretRef.current?.scrollIntoView({ block: editor.line === undefined ? 'nearest' : 'center' });
-      return;
-    }
-    // Reactivating the tab re-runs this effect even when the cursor hasn't moved since it was
-    // last visible; only scroll when the cursor position actually changed, so returning to a tab
-    // never overrides a scroll position the user set deliberately while it was inactive.
-    const last = lastCursorRef.current;
-    const moved = !last || last.line !== state.cursor.line || last.col !== state.cursor.col;
-    lastCursorRef.current = { line: state.cursor.line, col: state.cursor.col };
-    // The whole screen row the caret lands on comes into view with it, not just the caret's own box:
-    // a row is taller than the caret, so bounding the caret alone leaves the line it is on clipped
-    // at the edge the move came from — below the fold, going down.
-    if (moved && bodyRef.current && caretRef.current) keepCaretRowVisible(bodyRef.current, caretRef.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- stable refs hold caret/scroll state; active and cursor changes trigger scrolling
-  }, [active, state?.cursor.line, state?.cursor.col]);
+  useEditorCaretScroll(active, state?.cursor, editor.line, bodyRef, caretRef);
 
   const dirtyRef = useRef(file.dirty);
   dirtyRef.current = file.dirty;

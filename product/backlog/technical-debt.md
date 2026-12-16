@@ -3,17 +3,6 @@
 ## ready
 
 
-* Move the editor tab's caret-scroll-on-activation rule out of the tab component into a hook beside its sibling scroll hooks, so the rule no longer lives between the component's other hook calls.
-
-Existing Debt: `web/src/editor/EditorTab.tsx` declares two refs mid-component and a twenty-line effect carrying the rule that reactivation must not override a scroll position the user set deliberately — first activation scrolls to the requested line or nearest, later ones scroll only when the cursor actually moved — in violation of §5 (components render, they do not decide: move data shaping and rules to hooks or plain modules). Severity: 4/10
-
-Existing Risk: 4/10 - Anyone changing editor scrolling must hold this inline effect, `useEditorScrollRetention`'s offset restore, and `useEditorLineJump`'s centre-on-jump scroll in mind at once inside a 224-line component, and a change to the moved-cursor rule is only exercised by rendering the whole editor tab.
-
-Proposal Risk: 2/10 - The rule becomes a hook its siblings sit beside, but the extraction is behaviour-preserving only by construction: the existing whole-tab tests pin the two scroll outcomes, so a transcription slip in the hook's refs or conditions would surface there rather than in a unit test of the hook itself.
-
-Proposal: Create `web/src/editor/useEditorCaretScroll.ts` exporting a hook that takes the activation flag, the current cursor, the view's requested initial line, and the body and caret refs, owns the two refs the effect needs, and runs the identical effect body (initial `scrollIntoView` with `nearest` versus `center`, then `keepCaretRowVisible` only when the cursor moved since it was last seen). In `web/src/editor/EditorTab.tsx`, delete the two refs and the effect and call the new hook in their place, leaving `useEditorScrollRetention` and `useEditorLineJump` untouched because they own different scroll concerns (offset restore on visibility, centre-on-jump). `EditorTab`'s props and imperative handle do not change, no other file imports it differently, and `web/src/editor/EditorTab.test.tsx` — including its cases that pin scroll-on-cursor-move and no-rescroll-on-reactivation — needs no edit and must keep passing. Resolve by running the `ai/tasks/hygiene/improve-modularity.md` task against `web/src/editor/EditorTab.tsx`.
-
-
 * Publish the latest-ref hook through the plugin client API and replace the hand-rolled ref pairs plugin and host hooks currently repeat.
 
 Existing Debt: `useLatestRef` exists in `web/src/shared/useLatestRef.ts` and only a handful of host files use it, but it is not published through `web/src/plugins/api.ts` the way `useTransientValue` and `useListSelection` are, so roughly forty-five call sites across some twenty-five files hand-roll the same two lines (`useRef(value)` then `ref.current = value`) and each new hook re-derives the pattern. Severity: 4/10
