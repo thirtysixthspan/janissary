@@ -3,9 +3,6 @@
 ## ready
 
 
-* Reduce the cognitive complexity of `buildTabView()` in `src/tab/view.ts` (line 83), reported at 16 against the allowed 15 in a file scoring 58.02 FTA across 190 lines. The projection assembles the plugin, harness, and editor sub-objects and the base view's conditional spreads — remote reconnecting and provisioning flags, recorded fields, and per-line cwd shortening — inline, so those sub-object constructions can be lifted into local builders in the same file without changing its exported signature. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `buildTabView()` in `src/tab/view.ts`. Severity: **low**.
-
-
 * Reduce the cognitive complexity of `openPluginTab()` in `src/tab/openers.ts` (line 149), reported at 16 against the allowed 15 in a file scoring 56.68 FTA across 180 lines. The callback that adopts the just-spawned terminals onto the newly minted plugin tab branches over the remote preset, recording-off, the real start directory, and the owned-versus-confined workspace assignment before adopting and recording each terminal, so that adoption block can be lifted into a named local helper in the same file without changing the exported opener. This target is risk-sensitive because it adopts spawned PTYs onto the new tab and starts their recording, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `openPluginTab()` in `src/tab/openers.ts`. Severity: **low**.
 
 

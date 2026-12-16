@@ -78,6 +78,25 @@ function projectFileNavigator(
   } : undefined;
 }
 
+function pluginView(
+  tab: Tab,
+  recorded: ReturnType<typeof recordingFields>,
+  declarationOf: BuildTabViewContext['declarationOf'],
+): TabViewBase['plugin'] {
+  if (!tab.plugin) return undefined;
+  // Likewise read from the tab rather than the transcript writer, which is released when the PTY
+  // exits while the tab and its file outlive it.
+  const transcript = tab.transcript;
+  return {
+    id: tab.plugin.id,
+    schemaVersion: tab.plugin.schemaVersion,
+    payload: tab.plugin.payload,
+    ...recorded,
+    ...(transcript !== undefined && { transcript }),
+    ...declaredFields(declarationOf?.(tab.plugin.id)),
+  };
+}
+
 // Converts one internal Tab into the wire-format TabView sent to the client — the shape the
 // client actually renders, as opposed to Tab's server-side bookkeeping fields.
 export function buildTabView(tab: Tab, {
@@ -105,19 +124,9 @@ export function buildTabView(tab: Tab, {
   // it. Absent until the session has produced its first output. `recordingOff` rides beside it.
   const recorded = recordingFields(tab);
   const harnessFacts = harnessFields(recorded, memoryOpenable);
-  // Likewise read from the tab rather than the transcript writer, which is released when the PTY
-  // exits while the tab and its file outlive it.
-  const transcript = tab.transcript;
   const queue = queueProjection(tab, declarationOf?.(tab.plugin?.id ?? ''), commandQueue);
   const revealBlocked = tab.editor ? editorRevealBlocked(tab.editor) : undefined;
-  const plugin = tab.plugin ? {
-    id: tab.plugin.id,
-    schemaVersion: tab.plugin.schemaVersion,
-    payload: tab.plugin.payload,
-    ...recorded,
-    ...(transcript !== undefined && { transcript }),
-    ...declaredFields(declarationOf?.(tab.plugin.id)),
-  } : undefined;
+  const plugin = pluginView(tab, recorded, declarationOf);
   // The harness-view payload is the tab's own, spread rather than rebuilt, so this one field is
   // mirrored onto it wherever a harness or ssh tab's row looks for the rest of its facts.
   const harness = tab.harness && (Object.keys(harnessFacts).length === 0
