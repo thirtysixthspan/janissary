@@ -11,20 +11,17 @@ import {
 } from './harness-launch-selection';
 import { useHarnessLaunchActions } from './useHarnessLaunchActions';
 
-type Properties = { view: HarnessLaunchView; client: JanusClient };
-
-// Remembered across reopen within a single app run (module-level, never persisted to disk).
-let remembered: HarnessLaunchFields | null = null;
-
-// Test support: clear the remembered selections so cases start from defaults.
-export function resetHarnessLaunchDialogMemory(): void {
-  remembered = null;
-}
+type Properties = {
+  view: HarnessLaunchView;
+  client: JanusClient;
+  remembered: HarnessLaunchFields | null;
+  onRemember: (fields: HarnessLaunchFields) => void;
+};
 
 // The "New harness" launch dialog (opened by typing bare `harness`). A small form over the delivered
 // catalog: it enforces the flag constraints by disabling controls that would build an invalid
 // command, so Create can only ever submit a valid `harness …` string via the normal command path.
-export function HarnessLaunchDialog({ view, client }: Properties) {
+export function HarnessLaunchDialog({ view, client, remembered, onRemember }: Properties) {
   const [fields, setFields] = useState<HarnessLaunchFields>(() => {
     const initial = remembered ?? initialFields(view);
     const withRole = roleValid(view, initial.role) ? initial : { ...initial, role: '' };
@@ -48,13 +45,11 @@ export function HarnessLaunchDialog({ view, client }: Properties) {
     return state.open && (event.key === 'Escape' || (event.key === 'Enter' && state.highlighted));
   }, []);
 
-  const update = useCallback((patch: Partial<HarnessLaunchFields>) => {
-    setFields((prev) => {
-      const next = nextFields(prev, patch, view);
-      remembered = modelValid(view, next.name, next.model) ? next : { ...next, model: '' };
-      return next;
-    });
-  }, [view]);
+  function update(patch: Partial<HarnessLaunchFields>) {
+    const next = nextFields(fields, patch, view);
+    setFields(next);
+    onRemember(modelValid(view, next.name, next.model) ? next : { ...next, model: '' });
+  }
 
   const modelText = fields.model.trim();
   const canCreate = modelValid(view, fields.name, modelText) && roleValid(view, fields.role);

@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { render, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
+import type { ScheduleLaunchView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
-import { ScheduleDialog, resetScheduleDialogMemory } from './ScheduleDialog';
+import { ScheduleDialog } from './ScheduleDialog';
+import type { ScheduleFields } from './schedule-command';
 
 const view = { targets: ['janus', 'claude'], active: 'janus', runscripts: ['deploy', 'cleanup'] };
 
@@ -11,19 +13,24 @@ function makeClient() {
   return { client: { send } as unknown as JanusClient, send };
 }
 
-function renderDialog(customView: { targets: string[]; active: string; runscripts: string[] } = view) {
-  const { client, send } = makeClient();
-  const utils = render(<ScheduleDialog view={customView} client={client} />);
-  return { ...utils, send };
+function DialogOwner({ launchView, client }: { launchView: ScheduleLaunchView | null; client: JanusClient }) {
+  const [remembered, onRemember] = useState<ScheduleFields | null>(null);
+  return launchView && <ScheduleDialog view={launchView} client={client} remembered={remembered} onRemember={onRemember} />;
 }
 
+function renderDialog(launchView: ScheduleLaunchView = view) {
+  const { client, send } = makeClient();
+  const utils = render(<DialogOwner launchView={launchView} client={client} />);
+  return {
+    ...utils, send,
+    show: (nextView: ScheduleLaunchView | null = view) => utils.rerender(<DialogOwner launchView={nextView} client={client} />),
+  };
+}
 const CLOSE = { method: 'closeScheduleLaunch', params: {} };
 
 function command(text: string) {
   return { method: 'command', params: { text } };
 }
-
-beforeEach(() => resetScheduleDialogMemory());
 
 describe('ScheduleDialog', () => {
   it('renders a target option per delivered tab, defaulting to the active tab', () => {
@@ -123,14 +130,14 @@ describe('ScheduleDialog', () => {
   });
 
   it('restores the previous selections when reopened within the run', () => {
-    const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Name'), { target: { value: 'fetch' } });
-    fireEvent.change(first.getByLabelText(/Schedule target/), { target: { value: 'tab:claude' } });
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'fetch' } });
+    fireEvent.change(dialog.getByLabelText(/Schedule target/), { target: { value: 'tab:claude' } });
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText('Name') as HTMLInputElement).value).toBe('fetch');
-    expect((second.getByLabelText(/Schedule target/) as HTMLSelectElement).value).toBe('tab:claude');
+    dialog.show();
+    expect((dialog.getByLabelText('Name') as HTMLInputElement).value).toBe('fetch');
+    expect((dialog.getByLabelText(/Schedule target/) as HTMLSelectElement).value).toBe('tab:claude');
   });
 
   it('defaults to project ownership when opened from the managed system shell', () => {
@@ -169,31 +176,31 @@ describe('ScheduleDialog', () => {
   });
 
   it('keeps a removed runscript cleared after catalog refresh and dialog reopen', () => {
-    const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Name'), { target: { value: 'deploy-nightly' } });
-    fireEvent.change(first.getByLabelText('Command'), { target: { value: 'echo retained' } });
-    fireEvent.change(first.getByLabelText(/Schedule target/), { target: { value: 'system' } });
-    fireEvent.change(first.getByLabelText(/Runscript/), { target: { value: 'deploy' } });
-    fireEvent.change(first.getByLabelText(/Time/), { target: { value: '3pm' } });
-    first.rerender(<ScheduleDialog view={{ ...view, runscripts: ['cleanup'] }} client={{ send: first.send } as unknown as JanusClient} />);
-    expect((first.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('');
-    expect(first.getByText('Schedule')).toBeDisabled();
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'deploy-nightly' } });
+    fireEvent.change(dialog.getByLabelText('Command'), { target: { value: 'echo retained' } });
+    fireEvent.change(dialog.getByLabelText(/Schedule target/), { target: { value: 'system' } });
+    fireEvent.change(dialog.getByLabelText(/Runscript/), { target: { value: 'deploy' } });
+    fireEvent.change(dialog.getByLabelText(/Time/), { target: { value: '3pm' } });
+    dialog.show({ ...view, runscripts: ['cleanup'] });
+    expect((dialog.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('');
+    expect(dialog.getByText('Schedule')).toBeDisabled();
 
-    first.rerender(<ScheduleDialog view={view} client={{ send: first.send } as unknown as JanusClient} />);
-    expect((first.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('');
-    expect(first.getByText('Schedule')).toBeDisabled();
-    fireEvent.change(first.getByLabelText(/Schedule target/), { target: { value: 'tab:janus' } });
-    expect((first.getByLabelText('Command') as HTMLInputElement).value).toBe('echo retained');
-    first.unmount();
+    dialog.show(view);
+    expect((dialog.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('');
+    expect(dialog.getByText('Schedule')).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText(/Schedule target/), { target: { value: 'tab:janus' } });
+    expect((dialog.getByLabelText('Command') as HTMLInputElement).value).toBe('echo retained');
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText('Name') as HTMLInputElement).value).toBe('deploy-nightly');
-    expect((second.getByLabelText(/Schedule target/) as HTMLSelectElement).value).toBe('tab:janus');
-    fireEvent.change(second.getByLabelText(/Schedule target/), { target: { value: 'system' } });
-    expect((second.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('');
-    expect(second.getByText('Schedule')).toBeDisabled();
-    fireEvent.change(second.getByLabelText(/Runscript/), { target: { value: 'deploy' } });
-    expect(second.getByText('Schedule')).not.toBeDisabled();
+    dialog.show();
+    expect((dialog.getByLabelText('Name') as HTMLInputElement).value).toBe('deploy-nightly');
+    expect((dialog.getByLabelText(/Schedule target/) as HTMLSelectElement).value).toBe('tab:janus');
+    fireEvent.change(dialog.getByLabelText(/Schedule target/), { target: { value: 'system' } });
+    expect((dialog.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('');
+    expect(dialog.getByText('Schedule')).toBeDisabled();
+    fireEvent.change(dialog.getByLabelText(/Runscript/), { target: { value: 'deploy' } });
+    expect(dialog.getByText('Schedule')).not.toBeDisabled();
   });
 
   it('preserves the tab command draft while switching to and from system mode', () => {
@@ -206,15 +213,15 @@ describe('ScheduleDialog', () => {
   });
 
   it('remembers the project target and runscript across dialog reopens', () => {
-    const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Name'), { target: { value: 'deploy' } });
-    fireEvent.change(first.getByLabelText(/Schedule target/), { target: { value: 'system' } });
-    fireEvent.change(first.getByLabelText(/Runscript/), { target: { value: 'cleanup' } });
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'deploy' } });
+    fireEvent.change(dialog.getByLabelText(/Schedule target/), { target: { value: 'system' } });
+    fireEvent.change(dialog.getByLabelText(/Runscript/), { target: { value: 'cleanup' } });
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText(/Schedule target/) as HTMLSelectElement).value).toBe('system');
-    expect((second.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('cleanup');
+    dialog.show();
+    expect((dialog.getByLabelText(/Schedule target/) as HTMLSelectElement).value).toBe('system');
+    expect((dialog.getByLabelText(/Runscript/) as HTMLSelectElement).value).toBe('cleanup');
   });
 
   it('does not focus the Schedule button on a fresh dialog with no remembered settings', () => {
@@ -222,15 +229,24 @@ describe('ScheduleDialog', () => {
     expect(document.activeElement).not.toBe(getByText('Schedule'));
   });
 
-  it('focuses the Schedule button when reopened with remembered settings', () => {
+  it('starts from defaults in a fresh owner after another owner was edited', () => {
     const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Name'), { target: { value: 'fetch' } });
-    fireEvent.change(first.getByLabelText('Command'), { target: { value: 'echo hi' } });
-    fireEvent.change(first.getByLabelText(/Time/), { target: { value: '3pm' } });
+    fireEvent.change(first.getByLabelText('Name'), { target: { value: 'deploy' } });
     first.unmount();
 
-    const second = renderDialog();
-    expect(document.activeElement).toBe(second.getByText('Schedule'));
+    const fresh = renderDialog();
+    expect(fresh.getByLabelText('Name')).toHaveValue('');
+  });
+
+  it('focuses the Schedule button when reopened with remembered settings', () => {
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'fetch' } });
+    fireEvent.change(dialog.getByLabelText('Command'), { target: { value: 'echo hi' } });
+    fireEvent.change(dialog.getByLabelText(/Time/), { target: { value: '3pm' } });
+    dialog.show(null);
+
+    dialog.show();
+    expect(document.activeElement).toBe(dialog.getByText('Schedule'));
   });
 
   it('Schedule is enabled for the `on` type once a date is entered', () => {

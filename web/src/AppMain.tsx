@@ -1,11 +1,13 @@
-import React from 'react';
+import React, { useState } from 'react';
 import type { HarnessLaunchView, ScheduleLaunchView, TabView } from '@shared/protocol';
 import type { JanusClient } from './shared/ws/ws';
 import { AppShell } from './AppShell';
 import { AppCenterActionArea } from './AppCenterActionArea';
 import { AppReportingSection } from './AppReportingSection';
 import { HarnessLaunchDialog } from './harness/HarnessLaunchDialog';
+import type { HarnessLaunchFields } from './harness/harness-launch-command';
 import { ScheduleDialog } from './ScheduleLaunchDialog/ScheduleDialog';
+import type { ScheduleFields } from './ScheduleLaunchDialog/schedule-command';
 import { QuitDialog } from './QuitDialog/QuitDialog';
 import { CloseSaveGuard } from './unsaved-work/CloseSaveGuard';
 import { PickerOverlays } from './pickers/PickerOverlays';
@@ -68,6 +70,8 @@ export function AppMain({
   harnessLaunch, scheduleLaunch, confirmQuit, cancelQuit,
   quitWalkRef, saveWalkOpenRef, onQuit, revealDocked, guardRef,
 }: AppMainProps) {
+  const [harnessRemembered, setHarnessRemembered] = useState<HarnessLaunchFields | null>(null);
+  const [scheduleRemembered, setScheduleRemembered] = useState<ScheduleFields | null>(null);
   const pickerOverlays = <PickerOverlays {...pickers} />;
 
   return (
@@ -102,8 +106,12 @@ export function AppMain({
       />
       <AppReportingSection entries={reportingEntries} client={client} onClose={closeTab}
         heightPct={reportingHeightPct} onHeightPctChange={setReportingHeightPct} />
-      {harnessLaunch && <HarnessLaunchDialog view={harnessLaunch} client={client} />}
-      {scheduleLaunch && <ScheduleDialog view={scheduleLaunch} client={client} />}
+      {harnessLaunch && (
+        <HarnessLaunchDialog view={harnessLaunch} client={client} remembered={harnessRemembered} onRemember={setHarnessRemembered} />
+      )}
+      {scheduleLaunch && (
+        <ScheduleDialog view={scheduleLaunch} client={client} remembered={scheduleRemembered} onRemember={setScheduleRemembered} />
+      )}
       {quitConfirmOpen && <QuitDialog onConfirm={confirmQuit} onCancel={cancelQuit} />}
       <CloseSaveGuard
         tabs={tabs} activeTab={activeTab} tabHandles={tabHandles} client={client} guardRef={guardRef}
