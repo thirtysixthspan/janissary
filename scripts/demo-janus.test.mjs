@@ -25,7 +25,7 @@ function attribute(tag, name) {
   return match ? match[1] : undefined;
 }
 
-function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false, capturePixels = false } = {}) {
+function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false } = {}) {
   const status = { textContent: '', style: {} };
   const canvas = { id: 'janus-canvas' };
   const createdCanvases = [];
@@ -53,13 +53,11 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
                 return { data: new Uint8ClampedArray(widthValue * heightValue * 4), width: widthValue, height: heightValue };
               },
               putImageData(imageData) {
-                if (capturePixels) {
-                  createdCanvas.imageData = {
-                    data: new Uint8ClampedArray(imageData.data),
-                    width: imageData.width,
-                    height: imageData.height,
-                  };
-                }
+                createdCanvas.imageData = {
+                  data: new Uint8ClampedArray(imageData.data),
+                  width: imageData.width,
+                  height: imageData.height,
+                };
               },
             };
           }
@@ -1092,7 +1090,7 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
   });
 
   it('points normal-map vertical slopes away from height peaks along the flipped texture axis', () => {
-    const result = runSoldierScript({ capturePixels: true });
+    const result = runSoldierScript();
     expect(typeof result.createTextureSet).toBe('function');
     const size = 5;
     const peakX = 2;
@@ -1137,6 +1135,80 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
     for (const neighbor of [above, below, left, right]) {
       expect(neighbor.blue).toBeGreaterThan(128);
       expect(neighbor.alpha).toBe(255);
+    }
+  });
+
+  it('regenerates byte-identical canvas pixels for all nine seeded texture sets', () => {
+    const canvasHashes = (result) => {
+      expect(result.textures, 'texture count').toHaveLength(27);
+      const textureCanvases = result.textures.map((texture) => texture.image);
+      expect(result.createdCanvases.filter((createdCanvas) => createdCanvas.imageData !== undefined), 'recorded canvas count').toEqual(textureCanvases);
+      const hashes = [];
+      for (let setIndex = 0; setIndex < 9; setIndex += 1) {
+        for (let mapIndex = 0; mapIndex < 3; mapIndex += 1) {
+          const texture = result.textures[setIndex * 3 + mapIndex];
+          const imageCanvas = texture.image;
+          expect(imageCanvas, `set ${setIndex} map ${mapIndex}`).toBeDefined();
+          expect(imageCanvas.width, `set ${setIndex} map ${mapIndex}`).toBe(512);
+          expect(imageCanvas.height, `set ${setIndex} map ${mapIndex}`).toBe(512);
+          expect(imageCanvas.imageData, `set ${setIndex} map ${mapIndex}`).toBeDefined();
+          expect(imageCanvas.imageData.width, `set ${setIndex} map ${mapIndex}`).toBe(512);
+          expect(imageCanvas.imageData.height, `set ${setIndex} map ${mapIndex}`).toBe(512);
+          expect(imageCanvas.imageData.data, `set ${setIndex} map ${mapIndex}`).toBeInstanceOf(Uint8ClampedArray);
+          expect(imageCanvas.imageData.data, `set ${setIndex} map ${mapIndex}`).toHaveLength(512 * 512 * 4);
+          hashes.push(createHash('sha256').update(imageCanvas.imageData.data).digest('hex'));
+        }
+      }
+      return hashes;
+    };
+    const firstHashes = canvasHashes(runSoldierScript());
+    const secondHashes = canvasHashes(runSoldierScript());
+    expect(firstHashes).toHaveLength(27);
+    expect(secondHashes).toHaveLength(27);
+    expect(firstHashes).toEqual(secondHashes);
+  });
+
+  it('gives every seeded texture family non-constant maps within valid channel ranges', () => {
+    const result = runSoldierScript();
+    expect(result.textures, 'texture count').toHaveLength(27);
+    for (let setIndex = 0; setIndex < 9; setIndex += 1) {
+      for (let mapIndex = 0; mapIndex < 3; mapIndex += 1) {
+        const label = `set ${setIndex} map ${mapIndex}`;
+        const imageCanvas = result.textures[setIndex * 3 + mapIndex].image;
+        expect(imageCanvas.imageData, label).toBeDefined();
+        const { data, width, height } = imageCanvas.imageData;
+        expect(width, label).toBe(512);
+        expect(height, label).toBe(512);
+        expect(data, label).toBeInstanceOf(Uint8ClampedArray);
+        expect(data, label).toHaveLength(512 * 512 * 4);
+        const channelMin = [255, 255, 255];
+        const channelMax = [0, 0, 0];
+        let alphaValid = true;
+        for (let offset = 0; offset < data.length; offset += 4) {
+          for (let channel = 0; channel < 3; channel += 1) {
+            const value = data[offset + channel];
+            if (!Number.isSafeInteger(value) || value < 0 || value > 255) {
+              channelMin[channel] = -1;
+              channelMax[channel] = -1;
+            } else {
+              channelMin[channel] = Math.min(channelMin[channel], value);
+              channelMax[channel] = Math.max(channelMax[channel], value);
+            }
+          }
+          if (data[offset + 3] !== 255) {
+            alphaValid = false;
+          }
+        }
+        expect(alphaValid, label).toBe(true);
+        for (let channel = 0; channel < 3; channel += 1) {
+          expect(channelMin[channel], `${label} channel ${channel} minimum`).toBeGreaterThanOrEqual(0);
+          expect(channelMax[channel], `${label} channel ${channel} maximum`).toBeLessThanOrEqual(255);
+          expect(channelMin[channel], `${label} channel ${channel} variation`).toBeLessThan(channelMax[channel]);
+        }
+        if (mapIndex === 2) {
+          expect(channelMin[2], `${label} normal blue range`).toBeGreaterThan(127);
+        }
+      }
     }
   });
 
