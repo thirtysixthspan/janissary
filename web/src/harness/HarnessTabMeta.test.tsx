@@ -646,6 +646,23 @@ describe('HarnessTabMeta', () => {
       expect(screen.queryByLabelText('Detach session on devbox')).toBeNull();
     });
 
+    it('shows no detach button on a tab that has a parent, but keeps the connection plug', () => {
+      const onAction = vi.fn();
+      const { container } = render(
+        <HarnessTabMeta cwd="/srv/proj" remote={remote} hasParent remoteSession={{ state: 'active', onAction }} />,
+      );
+      expect(screen.queryByLabelText('Detach session on devbox')).toBeNull();
+      expect(container.querySelector('.connection-plug')).not.toBeNull();
+      expect(onAction).not.toHaveBeenCalled();
+    });
+
+    it('shows no attach button on a reconnecting tab that has a parent', () => {
+      render(
+        <HarnessTabMeta cwd="/srv/proj" remote={remote} hasParent remoteSession={{ state: 'reconnecting', onAction: vi.fn() }} />,
+      );
+      expect(screen.queryByLabelText('Attach session on devbox')).toBeNull();
+    });
+
     it('sits at the right end of the row, among the other buttons', () => {
       const { getByLabelText } = control();
       const chip = getByLabelText('Remote');

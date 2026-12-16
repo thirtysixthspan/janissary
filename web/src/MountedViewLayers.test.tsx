@@ -15,12 +15,12 @@ let harnessMountCounts: Record<string, number> = {};
 vi.mock('./harness/HarnessTab', () => {
   const { forwardRef, useEffect, useImperativeHandle, useState, createElement } = React;
   return {
-    HarnessTab: forwardRef(({ harness }: { harness?: { ptyId: string } }, ref) => {
+    HarnessTab: forwardRef(({ harness, hasParent }: { harness?: { ptyId: string }; hasParent?: boolean }, ref) => {
       const ptyId = harness?.ptyId ?? 'unknown';
       const [marker] = useState(() => `${ptyId}-scrollback`);
       useImperativeHandle(ref, () => ({ focus: () => {} }), []);
       useEffect(() => { harnessMountCounts[ptyId] = (harnessMountCounts[ptyId] ?? 0) + 1; }, [ptyId]);
-      return createElement('div', { 'data-testid': 'harness', 'data-pty-id': ptyId, 'data-marker': marker });
+      return createElement('div', { 'data-testid': 'harness', 'data-pty-id': ptyId, 'data-marker': marker, 'data-has-parent': String(hasParent ?? false) });
     }),
   };
 });
@@ -336,6 +336,21 @@ describe('MountedViewLayers', () => {
     expect(markers()).toEqual(['pty-parent-scrollback', 'pty-child-scrollback']);
     expect(tabBodies().map((body) => body.style.display)).toEqual(['flex', 'none']);
     expect(tabBodies()[1]).toHaveAttribute('inert');
+  });
+
+  it('hands hasParent to a harness tab carrying a parent identity and not to its parent', () => {
+    const parent = { ...makeHarnessTab('parent', 'pty-parent'), tabIdentity: 'id-parent' } as TabView;
+    const child = {
+      ...makeHarnessTab('child', 'pty-child'), tabIdentity: 'id-child', parentIdentity: 'id-parent',
+    } as TabView;
+    const { container } = render(React.createElement(MountedViewLayers, {
+      tabs: [parent, child], current: parent, client: { send: vi.fn() } as never, closeTab: vi.fn(),
+      harnessHandles: makeHarnessHandles(), tabHandles: makeEditorHandles(),
+    }));
+    const harnessElements = [...container.querySelectorAll<HTMLElement>('[data-testid="harness"]')];
+    const byPtyId = new Map(harnessElements.map((element) => [element.dataset.ptyId, element.dataset.hasParent]));
+    expect(byPtyId.get('pty-parent')).toBe('false');
+    expect(byPtyId.get('pty-child')).toBe('true');
   });
 
   it('draws the displayed child body left border in the child dot color, not the parent one', () => {

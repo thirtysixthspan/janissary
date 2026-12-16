@@ -187,7 +187,10 @@ Every remote tab's metadata row leads with the connection's plug, ahead of the h
 reads how, where, and what path there — coloured exactly as the sessions tab colours it. The control
 itself sits at the other end of the row, right-aligned among the row's other
 buttons and light on dark, and carries the same verb glyphs the list's rows carry: detach while the
-session is healthy, attach while its transport is being retried. It is disabled while the tab is
+session is healthy, attach while its transport is being retried. A harness tab that has a parent
+keeps the plug and the host chip but has no such control: the control appears only on a harness tab
+with no parent, since pressing it acts on the whole shared connection rather than the tab it was
+pressed on. It is disabled while the tab is
 provisioning and shows a spinner while an action is in flight. The spinner clears when the action is
 answered — including when it was refused, and including when nothing answers at all — so the control
 is never left reading as mid-operation on a tab that is still open. An attach pressed on a tab whose
