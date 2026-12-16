@@ -24,6 +24,10 @@ The matchlock's steel barrel sits half-proud along the front edge of the wooden 
 
 The matchlock stock runs through the curl of the right hand: at the heights where the stock runs, the fingers wrap both sides of the stock and cross its front edge, so the weapon is gripped rather than standing beside the hand. The yatağan guard sits beside the left wrist and just ahead of the left palm, so the sword hangs at the relaxed hand instead of away from it. If a pose change moves either hand off its weapon, the automated checks fail.
 
+### Sash back trim placement
+
+The brass trim across the back of the sash sits on the outer surface of the middle leather wrap, slightly embedded in the leather and proud of it, so the brass cord is visible across the back of the sash instead of hidden inside the wrap tube. The trim runs across the back of the middle wrap without floating clear of the sash, and the automated checks verify its centerline reaches that surface.
+
 ### Lofted body verification
 
 The automated checks build the clothed figure and verify its named clothing hierarchy and every lofted cloth surface, including open-front and capped forms. Every lofted surface is also pinned by name, including the linen collar, the waistband, and each boot foot, so removing one or replacing it with a non-lofted surface fails the checks. Every such surface must have finite vertex positions and indices within its vertex count, so a corrupted loft fails the checks instead of passing silently until manual rendering. These checks do not prove real WebGL rendering or final placement, which still need manual browser inspection.

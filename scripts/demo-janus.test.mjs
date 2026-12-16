@@ -751,6 +751,17 @@ describe('demo/janus headwear, sash, and weapons', () => {
     expect(names.filter((name) => name.includes('-reverse'))).toHaveLength(3);
   });
 
+  it('seats the sash back trim proud of the middle wrap across the back', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const trim = nodes.find((node) => node.name === 'sash-wrap-back-trim');
+    expect(trim).toBeDefined();
+    const points = trim.geometry.args[0].points;
+    expect(points.length).toBeGreaterThan(0);
+    expect(Math.min(...points.map((point) => point.z))).toBeLessThanOrEqual(-0.172);
+  });
+
   it('seats the matchlock stock through the right-hand curl and the yatağan at the left hip', () => {
     const result = runSoldierScript();
     expect(result.scene).not.toBeNull();

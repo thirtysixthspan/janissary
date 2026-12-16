@@ -1002,10 +1002,8 @@
     );
     const sashBackTrimPoints = [];
     for (let step = 0; step <= 8; step += 1) {
-      const fraction = step / 8;
-      const xValue = -0.185 + fraction * 0.37;
-      const zValue = -0.158 * Math.sqrt(Math.max(0.05, 1 - (xValue / 0.21) ** 2)) - 0.004;
-      sashBackTrimPoints.push([xValue, 1.017, zValue]);
+      const angle = Math.PI * 1.5 + (step / 8 - 0.5) * (Math.PI * 2 / 3);
+      sashBackTrimPoints.push([Math.cos(angle) * 0.228, 1.017, Math.sin(angle) * 0.175]);
     }
     sashGroup.add(cordMesh(sashBackTrimPoints, 0.0045, materials.brass, 'sash-wrap-back-trim', false, 48));
     sashGroup.add(
