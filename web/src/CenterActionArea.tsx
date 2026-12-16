@@ -3,7 +3,7 @@ import { TabStrip } from './TabStrip';
 import { ResizeButton } from './ResizeButton';
 import { beginResizeDrag } from './shared/drag-resize';
 import type { TabEntry } from './tab-entries';
-import { currentEntryForPane, entriesInPane, rootEntriesInPane, rootEntryOf, selectedIndexForPane, slotTabsInPane } from './center-panes';
+import { currentEntryForPane, entriesInPane, rootEntriesInPane, rootEntryOf, selectedIndexForPane, slotDisplayedEntry, slotTabsInPane } from './center-panes';
 import type { BaseCenterActionAreaProps } from './CenterActionAreaProps';
 import { DEFAULT_SPLIT_PCT } from './layout-defaults';
 import { useAppSettingsContext } from './AppSettings';
@@ -42,7 +42,7 @@ export function CenterActionArea({
     const rootEntries = rootEntriesInPane(entries, pane);
     const localActive = rootEntries.indexOf(rootEntryOf(current, entries));
     const slotTargetIndex = (slotIndex: number): number =>
-      (slotIndex === localActive ? current : rootEntries[slotIndex]).index;
+      slotDisplayedEntry(rootEntries[slotIndex], entries, pane, current).index;
     return (
       <>
         <TabStrip
@@ -50,7 +50,8 @@ export function CenterActionArea({
           tabs={slotTabsInPane(entries, pane, current)}
           activeTab={localActive}
           onSelect={(index) => client.send({
-            method: 'setActiveTab', params: { index: rootEntries[index].index },
+            method: 'setActiveTab',
+            params: { index: index === localActive ? rootEntries[index].index : slotTargetIndex(index) },
           })}
           onClose={(index) => closeTab(slotTargetIndex(index))}
           onRename={(index, title) => client.renameTab(slotTargetIndex(index), title)}

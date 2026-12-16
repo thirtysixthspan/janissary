@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TabView } from '@shared/protocol';
 import type { TabEntry } from './tab-entries';
-import { rootEntriesInPane, rootEntryOf, slotTabsInPane } from './center-panes';
+import { rootEntriesInPane, rootEntryOf, slotDisplayedEntry, slotTabsInPane } from './center-panes';
 
 function makeEntry(
   label: string,
@@ -160,5 +160,77 @@ describe('slotTabsInPane', () => {
     const slots = slotTabsInPane(entries, 'left', entries[2]);
     expect(slots.map((slot) => slot.label)).toEqual(['left-root']);
     expect(slots[0]).toBe(entries[0].tab);
+  });
+
+  it('labels and colors an inactive root slot from its remembered child', () => {
+    const entries = paneEntries();
+    entries[0] = makeEntry('root-left', 0, {
+      tabIdentity: 'id-root-left', displayedDescendantIdentity: 'id-child-left',
+      dotColor: '#root-dot', groupColor: '#root-group', hasUnread: true,
+    });
+    const slots = slotTabsInPane(entries, 'left', entries[3]);
+    expect(slots.map((slot) => slot.label)).toEqual(['child-left', 'shell-left']);
+    expect(slots[0].dotColor).toBe('#child-dot');
+    expect(slots[0].groupColor).toBe('#child-group');
+    expect(slots[0].busy).toBe(true);
+    expect(slots[0].hasUnread).toBe(true);
+  });
+
+  it('labels an inactive root slot from its remembered grandchild', () => {
+    const entries = paneEntries();
+    entries[0] = makeEntry('root-left', 0, {
+      tabIdentity: 'id-root-left', displayedDescendantIdentity: 'id-grandchild-left',
+    });
+    const slots = slotTabsInPane(entries, 'left', entries[3]);
+    expect(slots.map((slot) => slot.label)).toEqual(['grandchild-left', 'shell-left']);
+    expect(slots[0].dotColor).toBe('#grandchild-dot');
+  });
+
+  it('ignores a stale remembered identity or one outside the hierarchy or pane', () => {
+    for (const identity of ['id-missing', 'id-shell-left', 'id-child-right']) {
+      const entries = paneEntries();
+      entries[0] = makeEntry('root-left', 0, {
+        tabIdentity: 'id-root-left', displayedDescendantIdentity: identity,
+      });
+      const slots = slotTabsInPane(entries, 'left', entries[3]);
+      expect(slots.map((slot) => slot.label)).toEqual(['root-left', 'shell-left']);
+    }
+  });
+
+  it('shows the root slot unchanged when the root itself is displayed over a remembered identity', () => {
+    const entries = paneEntries();
+    entries[0] = makeEntry('root-left', 0, {
+      tabIdentity: 'id-root-left', displayedDescendantIdentity: 'id-child-left',
+    });
+    const slots = slotTabsInPane(entries, 'left', entries[0]);
+    expect(slots.map((slot) => slot.label)).toEqual(['root-left', 'shell-left']);
+    expect(slots[0]).toBe(entries[0].tab);
+  });
+});
+
+describe('slotDisplayedEntry', () => {
+  it('uses the current entry for the active slot and the remembered descendant for an inactive one', () => {
+    const entries = [
+      makeEntry('root', 0, { tabIdentity: 'id-root', displayedDescendantIdentity: 'id-child' }),
+      makeEntry('child', 1, { tabIdentity: 'id-child', parentIdentity: 'id-root' }),
+      makeEntry('shell', 2, { tabIdentity: 'id-shell' }),
+    ];
+    expect(slotDisplayedEntry(entries[0], entries, 'left', entries[1])).toBe(entries[1]);
+    expect(slotDisplayedEntry(entries[0], entries, 'left', entries[2])).toBe(entries[1]);
+    expect(slotDisplayedEntry(entries[2], entries, 'left', entries[2])).toBe(entries[2]);
+  });
+
+  it('falls back to the root when the remembered identity is stale or in another pane', () => {
+    const entries = [
+      makeEntry('root', 0, { tabIdentity: 'id-root', displayedDescendantIdentity: 'id-missing' }),
+      makeEntry('other', 1, { tabIdentity: 'id-other' }),
+    ];
+    expect(slotDisplayedEntry(entries[0], entries, 'left', entries[1])).toBe(entries[0]);
+    entries[0] = makeEntry('root', 0, { tabIdentity: 'id-root', displayedDescendantIdentity: 'id-right-child' });
+    entries.push(
+      makeEntry('right-root', 2, { pane: 'right', tabIdentity: 'id-right-root' }),
+      makeEntry('right-child', 3, { pane: 'right', tabIdentity: 'id-right-child', parentIdentity: 'id-right-root' }),
+    );
+    expect(slotDisplayedEntry(entries[0], entries, 'left', entries[1])).toBe(entries[0]);
   });
 });

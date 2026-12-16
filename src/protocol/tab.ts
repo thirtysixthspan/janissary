@@ -143,6 +143,9 @@ export type TabViewBase = {
   label: string;
   tabIdentity?: string;
   parentIdentity?: string;
+  // On a hierarchy root, the stable identity of the nested descendant last displayed in its
+  // main-strip slot, so the slot can stay labelled by it and return to it when selected again.
+  displayedDescendantIdentity?: string;
   backgroundReplies?: BackgroundReplyView[];
   pendingAcpReplyNames?: PendingAcpReplyNameView[];
   number: number;

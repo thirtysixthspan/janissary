@@ -3,6 +3,7 @@ import { recordLeavingActiveTab as recordLeavingActiveTabOp, popFocusHistory as 
 import { clearUnreadTab, markUnreadQuestionTab, markUnreadTab } from './transcript/events.js';
 import { repairPaneSelections } from './split-selection.js';
 import { applyOpenResult as applyOpenResultOp } from './open-result.js';
+import { recordDisplayedSelection } from './displayed-descendant.js';
 
 // The manager operations that decide which tab is selected and maintain the focus history behind
 // it. Split out of `manager.ts` when the by-label lookups pushed that file past the size limit;
@@ -43,10 +44,16 @@ export function popFocusHistory(
   return index;
 }
 
+function recordDisplayedMembers(port: TabSelectionPort): void {
+  recordDisplayedSelection(port.tabs, port.tabs[port.activeTab]?.label);
+  recordDisplayedSelection(port.tabs, port.secondaryTabLabel);
+}
+
 export function repairSelections(port: TabSelectionPort): void {
   const selection = repairPaneSelections(port.tabs, port.activeTab, port.secondaryTabLabel, () => port.tabs);
   port.activeTab = selection.activeTab;
   port.secondaryTabLabel = selection.secondaryTabLabel;
+  recordDisplayedMembers(port);
 }
 
 export function mostRecentFileNavigatorLabel(port: TabSelectionPort): string | undefined {
@@ -65,4 +72,5 @@ export function applyOpenResult(
   port.activeTab = next.activeTab;
   port.secondaryTabLabel = next.secondaryTabLabel;
   port.focusHistory = next.focusHistory;
+  recordDisplayedMembers(port);
 }

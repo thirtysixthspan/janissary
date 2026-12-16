@@ -97,6 +97,16 @@ describe('buildTabView', () => {
     expect('parentIdentity' in view).toBe(false);
   });
 
+  it('publishes the remembered displayed descendant identity only when the tab carries one', () => {
+    const root = makeTab('root', '#fff');
+    const descendant = makeTab('child', '#fff');
+    const descendantIdentity = buildTabView(descendant, defaultContext).tabIdentity;
+    if (root.runtime) root.runtime.displayedDescendantIdentity = descendantIdentity;
+
+    expect(buildTabView(root, defaultContext).displayedDescendantIdentity).toBe(descendantIdentity);
+    expect('displayedDescendantIdentity' in buildTabView(makeTab('plain', '#fff'), defaultContext)).toBe(false);
+  });
+
   it('omits the removed response property while retaining ACP, transcript, question, busy and replies', () => {
     const tab = makeTab('shell', '#fff');
     tab.view = 'plugin';
