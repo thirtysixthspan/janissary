@@ -95,6 +95,29 @@
     const ringCenters = [];
     const ringTangents = [];
     const ringFrames = [];
+    const ringPoint = (along, center, frame, column) => {
+      const section = interpolatedSection(sections, along * (sections.length - 1));
+      const arc = ringArc(options, section.gapHalf);
+      const power = 2 / section.exponent;
+      const angleColumn = closed && column === radialSegments ? 0 : column;
+      const angle = arc[0] + (angleColumn / radialSegments) * arc[1];
+      const cosine = Math.cos(angle);
+      const sine = Math.sin(angle);
+      const shapeA = Math.sign(cosine) * (Math.abs(cosine) ** power);
+      const shapeB = Math.sign(sine) * (Math.abs(sine) ** power);
+      const radialScale = foldRadialScale(options, along, angle);
+      const offsetA = shapeA * section.radiusA * radialScale;
+      const offsetB = shapeB * section.radiusB * radialScale;
+      return {
+        position: [
+          center[0] + frame[1][0] * offsetA + frame[2][0] * offsetB,
+          center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
+          center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
+        ],
+        planarU: 0.5 + shapeA / 2,
+        planarV: 0.5 + shapeB / 2,
+      };
+    };
     for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
       const along = ringIndex / (ringCount - 1);
       const centerPoint = spine.getPoint(along);
@@ -104,24 +127,9 @@
       ringCenters.push(center);
       ringTangents.push(frame[0]);
       ringFrames.push(frame);
-      const section = interpolatedSection(sections, along * (sections.length - 1));
-      const arc = ringArc(options, section.gapHalf);
-      const power = 2 / section.exponent;
       for (let column = 0; column < columns; column += 1) {
-        const angleColumn = closed && column === radialSegments ? 0 : column;
-        const angle = arc[0] + (angleColumn / radialSegments) * arc[1];
-        const cosine = Math.cos(angle);
-        const sine = Math.sin(angle);
-        const shapeA = Math.sign(cosine) * (Math.abs(cosine) ** power);
-        const shapeB = Math.sign(sine) * (Math.abs(sine) ** power);
-        const radialScale = foldRadialScale(options, along, angle);
-        const offsetA = shapeA * section.radiusA * radialScale;
-        const offsetB = shapeB * section.radiusB * radialScale;
-        positions.push(
-          center[0] + frame[1][0] * offsetA + frame[2][0] * offsetB,
-          center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
-          center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
-        );
+        const point = ringPoint(along, center, frame, column);
+        positions.push(...point.position);
         uvs.push(column / radialSegments, along);
       }
     }
@@ -147,28 +155,11 @@
       const centerIndex = positions.length / 3;
       positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
       uvs.push(0.5, 0.5);
-      const section = interpolatedSection(sections, along * (sections.length - 1));
-      const arc = ringArc(options, section.gapHalf);
-      const power = 2 / section.exponent;
       const rimIndex = positions.length / 3;
       for (let column = 0; column < columns; column += 1) {
-        const angleColumn = closed && column === radialSegments ? 0 : column;
-        const angle = arc[0] + (angleColumn / radialSegments) * arc[1];
-        const cosine = Math.cos(angle);
-        const sine = Math.sin(angle);
-        const shapeA = Math.sign(cosine) * (Math.abs(cosine) ** power);
-        const shapeB = Math.sign(sine) * (Math.abs(sine) ** power);
-        const radialScale = foldRadialScale(options, along, angle);
-        const offsetA = shapeA * section.radiusA * radialScale;
-        const offsetB = shapeB * section.radiusB * radialScale;
-        positions.push(
-          center[0] + frame[1][0] * offsetA + frame[2][0] * offsetB,
-          center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
-          center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
-        );
-        const planarU = 0.5 + offsetA / (2 * section.radiusA * radialScale);
-        const planarV = 0.5 + offsetB / (2 * section.radiusB * radialScale);
-        uvs.push(planarU, isEnd ? planarV : 1 - planarV);
+        const point = ringPoint(along, center, frame, column);
+        positions.push(...point.position);
+        uvs.push(point.planarU, isEnd ? point.planarV : 1 - point.planarV);
       }
       for (let column = 0; column < radialSegments; column += 1) {
         if (isEnd) {

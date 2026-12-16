@@ -1416,6 +1416,50 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
     }
   });
 
+  it('keeps capped closed loft cap rims aligned with their boundary-ring side-wall vertices', () => {
+    const cappedClosedLofts = [
+      ['torso', ['start', 'end']],
+      ['right-sleeve', ['start', 'end']],
+      ['left-sleeve', ['start', 'end']],
+      ['right-salvar-leg', ['start']],
+      ['left-salvar-leg', ['start']],
+      ['right-boot-foot', ['end']],
+      ['left-boot-foot', ['end']],
+    ];
+    const result = runSoldierScript();
+    const lofted = loftedMeshMap(result);
+    for (const [partName, capSides] of cappedClosedLofts) {
+      const geometry = lofted.get(partName).geometry;
+      const triangles = geometryTriangles(geometry);
+      const centers = capFanCenters(geometry);
+      expect(centers, partName).toHaveLength(capSides.length);
+      const sideVertices = new Map(sideWallTriangles(geometry, centers).flat().map((vertex) => [vertex.index, vertex]));
+      const sideIndices = [...sideVertices.keys()];
+      const boundaryRing = (vValue) =>
+        sideIndices
+          .filter((vertexIndex) => sideVertices.get(vertexIndex).v === vValue)
+          .toSorted((left, right) => left - right)
+          .map((vertexIndex) => sideVertices.get(vertexIndex));
+      const boundaryRings = { start: boundaryRing(0), end: boundaryRing(1) };
+      for (const [capIndex, center] of centers.entries()) {
+        const side = capSides[capIndex];
+        const rimByIndex = new Map(
+          triangles
+            .filter((triangle) => triangle.some((vertex) => vertex.index === center))
+            .flat()
+            .filter((vertex) => vertex.index !== center)
+            .map((vertex) => [vertex.index, vertex]),
+        );
+        const rimVertices = [...rimByIndex.keys()].toSorted((left, right) => left - right).map((vertexIndex) => rimByIndex.get(vertexIndex));
+        const boundaryVertices = boundaryRings[side];
+        expect(rimVertices, `${partName} ${side} rim`).toHaveLength(boundaryVertices.length);
+        for (const [column, rimVertex] of rimVertices.entries()) {
+          expect(positionsMatch(rimVertex, boundaryVertices[column]), `${partName} ${side} column ${column}`).toBe(true);
+        }
+      }
+    }
+  });
+
   it('gives every lofted cloth surface texture coordinates without removing its named parts', () => {
     const result = runSoldierScript();
     expect(result.scene).not.toBeNull();
