@@ -844,6 +844,447 @@
     }
     figure.add(headGroup);
 
+    const headwearGroup = new THREE.Group();
+    headwearGroup.name = 'headwear';
+    const borkGroup = new THREE.Group();
+    borkGroup.name = 'börk';
+    const borkProfile = [
+      [0.001, 0.36],
+      [0.048, 0.358],
+      [0.08, 0.342],
+      [0.096, 0.315],
+      [0.103, 0.27],
+      [0.107, 0.21],
+      [0.11, 0.145],
+      [0.113, 0.09],
+      [0.119, 0.045],
+      [0.123, 0.02],
+      [0.111, 0.005],
+      [0.103, 0.01],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height));
+    borkGroup.add(
+      detailMesh(new THREE.LatheGeometry(borkProfile, 64), materials.felt, 'bork-crown', [0, 1.78, 0.002], undefined, [1, 1, 0.92]),
+      ringMesh([0, 1.798, 0.002], [0, 1, 0], 0.121, 0.111, 0.0095, materials.felt, 'bork-brim-edge'),
+      ringMesh([0, 2.105, 0.002], [0, 1, 0], 0.099, 0.091, 0.015, materials.felt, 'bork-crown-roll'),
+      ringMesh([0, 1.88, 0.002], [0, 1, 0], 0.114, 0.105, 0.004, materials.felt, 'bork-fold-ring-0'),
+      ringMesh([0, 2.01, 0.002], [0, 1, 0], 0.109, 0.1, 0.004, materials.felt, 'bork-fold-ring-1'),
+    );
+    const borkSeamAngles = [0.35, 1.15, 1.95, 2.75, 3.55, 4.35, 5.15, 5.95];
+    const borkSeamProfile = [
+      [0.124, 0.02],
+      [0.12, 0.045],
+      [0.114, 0.09],
+      [0.111, 0.145],
+      [0.108, 0.21],
+      [0.104, 0.27],
+      [0.097, 0.315],
+      [0.081, 0.342],
+    ];
+    for (const [seamIndex, seamAngle] of borkSeamAngles.entries()) {
+      const seamPoints = borkSeamProfile.map(([radius, height]) => [
+        Math.cos(seamAngle) * radius,
+        1.78 + height,
+        0.002 + Math.sin(seamAngle) * radius * 0.92,
+      ]);
+      borkGroup.add(cordMesh(seamPoints, 0.0032, materials.felt, 'bork-panel-seam-' + seamIndex, false, 48));
+    }
+    headwearGroup.add(borkGroup);
+
+    const kasiklikGroup = new THREE.Group();
+    kasiklikGroup.name = 'kaşıklık';
+    kasiklikGroup.position.set(0, 1.96, 0.11);
+    kasiklikGroup.rotation.set(0.3, 0, 0);
+    const kasiklikProfile = [
+      [0.001, -0.055],
+      [0.026, -0.05],
+      [0.034, -0.02],
+      [0.036, 0.02],
+      [0.03, 0.055],
+      [0.018, 0.075],
+      [0.001, 0.082],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height));
+    kasiklikGroup.add(
+      detailMesh(new THREE.LatheGeometry(kasiklikProfile, 40), materials.brass, 'kasiklik-body', [0, 0, 0]),
+      detailMesh(new THREE.TorusGeometry(0.035, 0.0055, 10, 36), materials.brass, 'kasiklik-collar-0', [0, -0.028, 0], [Math.PI / 2, 0, 0]),
+      detailMesh(new THREE.TorusGeometry(0.037, 0.006, 10, 36), materials.brass, 'kasiklik-collar-1', [0, 0.005, 0], [Math.PI / 2, 0, 0]),
+      detailMesh(new THREE.TorusGeometry(0.033, 0.005, 10, 36), materials.brass, 'kasiklik-collar-2', [0, 0.045, 0], [Math.PI / 2, 0, 0]),
+      detailMesh(new THREE.SphereGeometry(0.014, 18, 12), materials.brass, 'kasiklik-finial', [0.032, 0.075, 0], undefined, [1, 1.25, 1]),
+      segmentMesh([0.032, 0.085, 0], [0.04, 0.115, 0], 0.0045, materials.brass, 'kasiklik-finial-spike'),
+      detailMesh(new THREE.SphereGeometry(0.01, 16, 12), materials.brass, 'kasiklik-base-scroll-right', [-0.033, -0.04, 0.004]),
+      detailMesh(new THREE.SphereGeometry(0.01, 16, 12), materials.brass, 'kasiklik-base-scroll-left', [0.033, -0.04, 0.004]),
+    );
+    headwearGroup.add(kasiklikGroup);
+    const kasiklikPlaque = panelMesh(0.045, 0.03, 0.2, 0.008, materials.brass, 'kasiklik-front-plaque');
+    kasiklikPlaque.position.set(0, 1.91, 0.107);
+    kasiklikPlaque.rotation.set(-0.12, 0, 0);
+    headwearGroup.add(kasiklikPlaque);
+    for (const [studIndex, studPosition] of [[0, 1.86, 0.12], [0, 1.93, 0.115], [0, 2, 0.11]].entries()) {
+      headwearGroup.add(
+        detailMesh(new THREE.SphereGeometry(0.008, 14, 10), materials.brass, 'kasiklik-plaque-stud-' + studIndex, studPosition, undefined, [1, 1, 0.6]),
+      );
+    }
+
+    const plumeGroup = new THREE.Group();
+    plumeGroup.name = 'plume';
+    plumeGroup.position.set(0, 2.03, 0.125);
+    plumeGroup.rotation.set(-0.18, 0, 0.06);
+    const plumeBaseProfile = [
+      [0.001, -0.01],
+      [0.02, -0.005],
+      [0.026, 0.015],
+      [0.02, 0.035],
+      [0.008, 0.045],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height));
+    plumeGroup.add(
+      detailMesh(new THREE.LatheGeometry(plumeBaseProfile, 32), materials.brass, 'plume-base', [0, 0, 0]),
+      cordMesh(
+        [
+          [0, 0, 0],
+          [0.004, 0.09, -0.004],
+          [0.002, 0.18, -0.012],
+          [-0.004, 0.27, -0.028],
+          [-0.01, 0.34, -0.05],
+        ],
+        0.0055,
+        materials.plume,
+        'plume-quill',
+        false,
+        48,
+      ),
+    );
+    const plumeVaneData = [
+      { height: 0.1, length: 0.085, angle: 0.85 },
+      { height: 0.15, length: 0.11, angle: 0.72 },
+      { height: 0.2, length: 0.125, angle: 0.6 },
+      { height: 0.25, length: 0.115, angle: 0.48 },
+      { height: 0.29, length: 0.095, angle: 0.36 },
+    ];
+    for (const layer of [[0.007, 'front'], [-0.007, 'back']]) {
+      for (const sideSign of [-1, 1]) {
+        const sideName = sideSign < 0 ? 'right' : 'left';
+        for (const [vaneIndex, vane] of plumeVaneData.entries()) {
+          const featherVane = panelMesh(0.03, 0.003, vane.length, 0.002, materials.plume, 'plume-vane-' + layer[1] + '-' + sideName + '-' + vaneIndex);
+          featherVane.position.set(
+            sideSign * Math.sin(vane.angle) * vane.length * 0.42,
+            vane.height + Math.cos(vane.angle) * vane.length * 0.42,
+            -vane.height * 0.14 + layer[0],
+          );
+          featherVane.rotation.set(0, 0, -sideSign * vane.angle);
+          plumeGroup.add(featherVane);
+        }
+      }
+    }
+    for (const layer of [[0.007, 'front'], [-0.007, 'back']]) {
+      const tipVane = panelMesh(0.026, 0.003, 0.1, 0.002, materials.plume, 'plume-vane-tip-' + layer[1]);
+      tipVane.position.set(-0.008, 0.335, -0.045 + layer[0]);
+      tipVane.rotation.set(0, 0, 0.15);
+      plumeGroup.add(tipVane);
+    }
+    headwearGroup.add(plumeGroup);
+    figure.add(headwearGroup);
+
+    const sashGroup = new THREE.Group();
+    sashGroup.name = 'sash';
+    sashGroup.add(
+      ringMesh([0, 0.975, 0], [0, 1, 0], 0.202, 0.15, 0.021, materials.leather, 'sash-wrap-0'),
+      ringMesh([0, 1.017, 0], [0, 1, 0], 0.208, 0.155, 0.022, materials.leather, 'sash-wrap-1'),
+      ringMesh([0, 1.059, 0], [0, 1, 0], 0.204, 0.151, 0.021, materials.leather, 'sash-wrap-2'),
+    );
+    const sashRollProfile = [
+      [0.196, -0.009],
+      [0.206, -0.004],
+      [0.208, 0.004],
+      [0.2, 0.01],
+      [0.194, 0.012],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height));
+    sashGroup.add(
+      detailMesh(new THREE.LatheGeometry(sashRollProfile, 48), materials.leather, 'sash-roll', [0, 1.082, 0], undefined, [1, 1, 0.735]),
+    );
+    const sashBackTrimPoints = [];
+    for (let step = 0; step <= 8; step += 1) {
+      const fraction = step / 8;
+      const xValue = -0.185 + fraction * 0.37;
+      const zValue = -0.158 * Math.sqrt(Math.max(0.05, 1 - (xValue / 0.21) ** 2)) - 0.004;
+      sashBackTrimPoints.push([xValue, 1.017, zValue]);
+    }
+    sashGroup.add(cordMesh(sashBackTrimPoints, 0.0045, materials.brass, 'sash-wrap-back-trim', false, 48));
+    sashGroup.add(
+      detailMesh(new THREE.SphereGeometry(0.032, 20, 14), materials.leather, 'sash-knot', [0.198, 1.025, 0.095], undefined, [1.15, 0.8, 0.85]),
+      detailMesh(new THREE.TorusGeometry(0.03, 0.009, 10, 28), materials.leather, 'sash-knot-loop-front', [0.222, 1.005, 0.125], [0.25, -0.45, 0.35]),
+      detailMesh(new THREE.TorusGeometry(0.024, 0.008, 10, 28), materials.leather, 'sash-knot-loop-lower', [0.21, 0.975, 0.13], [0.5, -0.3, -0.2]),
+    );
+    const sashTail = panelMesh(0.06, 0.045, 0.26, 0.01, materials.leather, 'sash-tail');
+    sashTail.position.set(0.215, 0.86, 0.105);
+    sashTail.rotation.set(-0.08, -0.35, -0.12);
+    sashGroup.add(
+      sashTail,
+      cordMesh(
+        [
+          [0.245, 0.98, 0.115],
+          [0.255, 0.86, 0.12],
+          [0.25, 0.74, 0.11],
+        ],
+        0.004,
+        materials.brass,
+        'sash-tail-edge',
+        false,
+        32,
+      ),
+      detailMesh(new THREE.CylinderGeometry(0.013, 0.017, 0.03, 16), materials.leather, 'sash-tassel-head', [0.232, 0.712, 0.108]),
+    );
+    for (let strandIndex = 0; strandIndex < 5; strandIndex += 1) {
+      const offset = -0.012 + strandIndex * 0.006;
+      sashGroup.add(
+        cordMesh(
+          [
+            [0.232 + offset, 0.7, 0.108],
+            [0.232 + offset * 1.5, 0.655, 0.112],
+            [0.232 + offset * 1.9, 0.615, 0.108],
+          ],
+          0.0028,
+          materials.leather,
+          'sash-tassel-strand-' + strandIndex,
+          false,
+          16,
+        ),
+      );
+    }
+    figure.add(sashGroup);
+
+    const yataganGroup = new THREE.Group();
+    yataganGroup.name = 'yatağan';
+    const scabbardShape = new THREE.Shape();
+    scabbardShape.moveTo(-0.006, 0);
+    scabbardShape.quadraticCurveTo(0.016, 0.06, 0.02, 0.18);
+    scabbardShape.quadraticCurveTo(0.024, 0.32, 0.022, 0.46);
+    scabbardShape.quadraticCurveTo(0, 0.475, -0.022, 0.46);
+    scabbardShape.quadraticCurveTo(-0.024, 0.32, -0.02, 0.18);
+    scabbardShape.quadraticCurveTo(-0.016, 0.06, -0.006, 0);
+    const scabbardGeometry = new THREE.ExtrudeGeometry(scabbardShape, {
+      depth: 0.02,
+      bevelEnabled: true,
+      bevelThickness: 0.0035,
+      bevelSize: 0.0035,
+      bevelSegments: 2,
+      curveSegments: 10,
+    });
+    const bladeShape = new THREE.Shape();
+    bladeShape.moveTo(-0.02, 0.44);
+    bladeShape.quadraticCurveTo(-0.019, 0.5, -0.01, 0.525);
+    bladeShape.quadraticCurveTo(0.004, 0.545, 0.016, 0.53);
+    bladeShape.quadraticCurveTo(0.022, 0.49, 0.02, 0.44);
+    bladeShape.quadraticCurveTo(0, 0.432, -0.02, 0.44);
+    const bladeGeometry = new THREE.ExtrudeGeometry(bladeShape, {
+      depth: 0.012,
+      bevelEnabled: true,
+      bevelThickness: 0.0025,
+      bevelSize: 0.0025,
+      bevelSegments: 2,
+      curveSegments: 8,
+    });
+    const yataganTilt = [0.2, 0, 0.22];
+    yataganGroup.add(
+      detailMesh(scabbardGeometry, materials.leather, 'yatagan-scabbard', [0.345, 0.565, 0.015], yataganTilt),
+      detailMesh(bladeGeometry, materials.steel, 'yatagan-blade', [0.345, 0.565, 0.019], yataganTilt),
+      detailMesh(new THREE.BoxGeometry(0.075, 0.016, 0.034), materials.brass, 'yatagan-guard', [0.228, 1.091, 0.131], yataganTilt),
+      segmentMesh([0.226, 1.102, 0.123], [0.209, 1.18, 0.138], 0.015, materials.leather, 'yatagan-grip'),
+      detailMesh(new THREE.SphereGeometry(0.011, 16, 12), materials.brass, 'yatagan-pommel', [0.207, 1.193, 0.14]),
+      detailMesh(new THREE.SphereGeometry(0.0125, 16, 12), materials.brass, 'yatagan-pommel-ear-outer', [0.227, 1.194, 0.14], undefined, [1, 1.25, 0.85]),
+      detailMesh(new THREE.SphereGeometry(0.0125, 16, 12), materials.brass, 'yatagan-pommel-ear-inner', [0.187, 1.185, 0.14], undefined, [1, 1.25, 0.85]),
+    );
+    for (const [ribIndex, ribPosition] of [[0.221, 1.126, 0.128], [0.216, 1.151, 0.132], [0.21, 1.175, 0.137]].entries()) {
+      yataganGroup.add(
+        ringMesh(ribPosition, [-0.214, 0.968, 0.194], 0.0165, 0.0165, 0.0032, materials.leather, 'yatagan-grip-rib-' + ribIndex),
+      );
+    }
+    const yataganBandData = [
+      ['throat', [0.252, 0.986, 0.124], [0.251, 0.992, 0.096]],
+      ['mid', [0.295, 0.792, 0.086], [0.294, 0.798, 0.058]],
+      ['chape', [0.333, 0.618, 0.051], [0.332, 0.624, 0.023]],
+    ];
+    for (const [bandName, frontPosition, backPosition] of yataganBandData) {
+      yataganGroup.add(
+        detailMesh(new THREE.BoxGeometry(0.05, 0.03, 0.004), materials.brass, 'yatagan-' + bandName + '-band-front', frontPosition, yataganTilt),
+        detailMesh(new THREE.BoxGeometry(0.05, 0.03, 0.004), materials.brass, 'yatagan-' + bandName + '-band-back', backPosition, yataganTilt),
+      );
+    }
+    yataganGroup.add(
+      cordMesh(
+        [
+          [0.252, 0.99, 0.125],
+          [0.235, 1.04, 0.135],
+          [0.215, 1.075, 0.13],
+        ],
+        0.0055,
+        materials.leather,
+        'yatagan-suspension-strap-front',
+        false,
+        24,
+      ),
+      cordMesh(
+        [
+          [0.251, 0.995, 0.096],
+          [0.23, 1.045, 0.1],
+          [0.205, 1.08, 0.09],
+        ],
+        0.0055,
+        materials.leather,
+        'yatagan-suspension-strap-back',
+        false,
+        24,
+      ),
+      detailMesh(new THREE.TorusGeometry(0.011, 0.0035, 8, 20), materials.brass, 'yatagan-strap-ring-front', [0.252, 1.005, 0.128], [0.3, 0, 0.2]),
+      detailMesh(new THREE.TorusGeometry(0.011, 0.0035, 8, 20), materials.brass, 'yatagan-strap-ring-back', [0.251, 1, 0.093], [0.3, 0, 0.2]),
+    );
+    figure.add(yataganGroup);
+
+    const matchlockGroup = new THREE.Group();
+    matchlockGroup.name = 'matchlock';
+    const stockShape = new THREE.Shape();
+    stockShape.moveTo(-0.048, 0.99);
+    stockShape.quadraticCurveTo(-0.052, 0.95, -0.03, 0.93);
+    stockShape.quadraticCurveTo(0.002, 0.915, 0.012, 0.96);
+    stockShape.quadraticCurveTo(0.02, 1.08, 0.021, 1.24);
+    stockShape.quadraticCurveTo(0.022, 1.42, 0.021, 1.6);
+    stockShape.quadraticCurveTo(0.02, 1.7, 0.014, 1.765);
+    stockShape.quadraticCurveTo(0.002, 1.775, -0.008, 1.72);
+    stockShape.quadraticCurveTo(-0.014, 1.6, -0.017, 1.48);
+    stockShape.quadraticCurveTo(-0.024, 1.3, -0.034, 1.14);
+    stockShape.quadraticCurveTo(-0.044, 1.04, -0.048, 0.99);
+    const stockGeometry = new THREE.ExtrudeGeometry(stockShape, {
+      depth: 0.036,
+      bevelEnabled: true,
+      bevelThickness: 0.003,
+      bevelSize: 0.003,
+      bevelSegments: 2,
+      curveSegments: 10,
+    });
+    matchlockGroup.add(
+      detailMesh(stockGeometry, materials.wood, 'matchlock-stock', [-0.202, 0, 0.255], [0, -Math.PI / 2, 0]),
+      cordMesh(
+        [
+          [-0.22, 1.52, 0.262],
+          [-0.22, 1.74, 0.262],
+          [-0.22, 1.96, 0.262],
+        ],
+        0.0155,
+        materials.steel,
+        'matchlock-barrel',
+        false,
+        32,
+      ),
+      cordMesh(
+        [
+          [-0.22, 1.58, 0.283],
+          [-0.22, 1.82, 0.283],
+          [-0.22, 2, 0.282],
+        ],
+        0.0042,
+        materials.wood,
+        'matchlock-ramrod',
+        false,
+        32,
+      ),
+    );
+    const muzzleProfile = [
+      [0.0155, 0],
+      [0.017, 0.03],
+      [0.021, 0.06],
+      [0.027, 0.085],
+      [0.028, 0.1],
+      [0.024, 0.105],
+      [0.017, 0.1],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height));
+    matchlockGroup.add(
+      detailMesh(new THREE.LatheGeometry(muzzleProfile, 36), materials.steel, 'matchlock-muzzle', [-0.22, 1.94, 0.262]),
+      detailMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 24), materials.hair, 'matchlock-bore', [-0.22, 2.042, 0.262]),
+      ringMesh([-0.22, 1.735, 0.259], [0, 1, 0], 0.022, 0.021, 0.0045, materials.brass, 'matchlock-fore-end-cap'),
+      detailMesh(new THREE.BoxGeometry(0.014, 0.11, 0.018), materials.steel, 'matchlock-barrel-tang', [-0.22, 1.55, 0.25], [0.35, 0, 0]),
+      detailMesh(new THREE.BoxGeometry(0.007, 0.15, 0.048), materials.steel, 'matchlock-lock-plate', [-0.244, 1.45, 0.258]),
+      detailMesh(new THREE.BoxGeometry(0.007, 0.15, 0.048), materials.steel, 'matchlock-lock-plate-reverse', [-0.199, 1.45, 0.258]),
+      detailMesh(new THREE.BoxGeometry(0.04, 0.06, 0.006), materials.brass, 'matchlock-butt-plate', [-0.22, 0.955, 0.208], [0.4, 0, 0]),
+    );
+    for (const [bandIndex, bandHeight] of [1.63, 1.8, 1.93].entries()) {
+      matchlockGroup.add(
+        ringMesh([-0.22, bandHeight, 0.262], [0, 1, 0], 0.0185, 0.0185, 0.0045, materials.brass, 'matchlock-barrel-band-' + bandIndex),
+      );
+    }
+    for (const [pinIndex, pinHeight] of [1.6, 1.7].entries()) {
+      matchlockGroup.add(
+        detailMesh(new THREE.SphereGeometry(0.006, 12, 10), materials.brass, 'matchlock-stock-pin-outer-' + pinIndex, [-0.245, pinHeight, 0.262]),
+        detailMesh(new THREE.SphereGeometry(0.006, 12, 10), materials.brass, 'matchlock-stock-pin-inner-' + pinIndex, [-0.197, pinHeight, 0.262]),
+      );
+    }
+    matchlockGroup.add(
+      cordMesh(
+        [
+          [-0.247, 1.46, 0.262],
+          [-0.257, 1.53, 0.274],
+          [-0.254, 1.6, 0.266],
+          [-0.242, 1.635, 0.256],
+        ],
+        0.0058,
+        materials.brass,
+        'matchlock-serpentine',
+        false,
+        32,
+      ),
+      cordMesh(
+        [
+          [-0.196, 1.46, 0.262],
+          [-0.186, 1.53, 0.274],
+          [-0.189, 1.6, 0.266],
+          [-0.201, 1.635, 0.256],
+        ],
+        0.005,
+        materials.brass,
+        'matchlock-serpentine-reverse',
+        false,
+        32,
+      ),
+      cordMesh(
+        [
+          [-0.242, 1.635, 0.256],
+          [-0.26, 1.58, 0.27],
+          [-0.262, 1.5, 0.282],
+          [-0.252, 1.44, 0.278],
+        ],
+        0.0032,
+        materials.leather,
+        'matchlock-slow-match-cord',
+        false,
+        32,
+      ),
+      cordMesh(
+        [
+          [-0.201, 1.635, 0.256],
+          [-0.19, 1.59, 0.27],
+          [-0.192, 1.54, 0.276],
+        ],
+        0.003,
+        materials.leather,
+        'matchlock-slow-match-cord-reverse',
+        false,
+        24,
+      ),
+      detailMesh(new THREE.SphereGeometry(0.007, 12, 10), materials.leather, 'matchlock-slow-match-tip', [-0.252, 1.44, 0.278]),
+      cordMesh(
+        [
+          [-0.22, 1.335, 0.232],
+          [-0.22, 1.272, 0.245],
+          [-0.22, 1.268, 0.268],
+          [-0.22, 1.335, 0.275],
+        ],
+        0.0042,
+        materials.brass,
+        'matchlock-trigger-guard',
+        false,
+        32,
+      ),
+      segmentMesh([-0.22, 1.34, 0.252], [-0.22, 1.29, 0.258], 0.0048, materials.steel, 'matchlock-trigger'),
+    );
+    figure.add(matchlockGroup);
+
     const rightWrist = new THREE.Group();
     rightWrist.name = 'right-wrist';
     rightWrist.position.set(rightWristPoint[0], rightWristPoint[1], rightWristPoint[2]);
@@ -970,6 +1411,11 @@
     sclera: new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
     iris: new THREE.MeshStandardMaterial({ color: '#5a3a20', side: THREE.DoubleSide }),
     pupil: new THREE.MeshStandardMaterial({ color: '#140d09', side: THREE.DoubleSide }),
+    felt: new THREE.MeshStandardMaterial({ color: '#e8e1d2', side: THREE.DoubleSide }),
+    plume: new THREE.MeshStandardMaterial({ color: '#f5efe3', side: THREE.DoubleSide }),
+    brass: new THREE.MeshStandardMaterial({ color: '#b8863b', side: THREE.DoubleSide }),
+    steel: new THREE.MeshStandardMaterial({ color: '#aeb6ba', side: THREE.DoubleSide }),
+    wood: new THREE.MeshStandardMaterial({ color: '#5a361d', side: THREE.DoubleSide }),
   };
   materials.wool.name = 'crimson-wool';
   materials.linen.name = 'white-linen';
@@ -981,6 +1427,11 @@
   materials.sclera.name = 'eye-sclera';
   materials.iris.name = 'eye-iris';
   materials.pupil.name = 'eye-pupil';
+  materials.felt.name = 'warm-ivory-felt';
+  materials.plume.name = 'white-plume';
+  materials.brass.name = 'aged-brass';
+  materials.steel.name = 'brushed-steel';
+  materials.wood.name = 'walnut-wood';
 
   try {
     const canvas = document.querySelector('#janus-canvas');

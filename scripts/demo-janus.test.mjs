@@ -404,7 +404,7 @@ describe('demo/janus lofted clothed body', () => {
     expect(SOLDIER_JS).not.toContain('metalness');
   });
 
-  it('carries the clothing hierarchy and wrist attachment points at runtime without later-subplan groups', () => {
+  it('carries the clothing hierarchy and wrist attachment points at runtime', () => {
     const result = runSoldierScript();
     expect(result.scene).not.toBeNull();
     const nodes = collectRuntimeNodes(result.scene);
@@ -417,9 +417,6 @@ describe('demo/janus lofted clothed body', () => {
     const figureChildNames = figure.children.map((child) => child.name);
     for (const childName of ['linen-undershirt', 'kaftan', 'şalvar', 'boots', 'right-wrist', 'left-wrist']) {
       expect(figureChildNames).toContain(childName);
-    }
-    for (const laterPart of ['headwear', 'sash', 'yatağan', 'matchlock']) {
-      expect(names).not.toContain(laterPart);
     }
   });
 
@@ -612,6 +609,158 @@ describe('demo/janus anatomical head and articulated hands', () => {
   });
 
   it('still loads nothing from the network', () => {
+    expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
+    expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
+    expect(SOLDIER_JS).not.toContain('TextureLoader');
+    expect(SOLDIER_JS).not.toContain('GLTFLoader');
+  });
+});
+
+describe('demo/janus headwear, sash, and weapons', () => {
+  it('builds the headdress and weapons with lathe, extrude, and tube construction', () => {
+    for (const apiName of ['LatheGeometry', 'ExtrudeGeometry', 'TubeGeometry']) {
+      expect(SOLDIER_JS).toContain(apiName);
+    }
+    for (const marker of ['bork-crown', 'kasiklik-body', 'plume-quill', 'plume-vane-', 'sash-wrap-', 'yatagan-scabbard', 'yatagan-blade', 'matchlock-stock', 'matchlock-barrel']) {
+      expect(SOLDIER_JS).toContain(marker);
+    }
+    for (const anchor of ['#e8e1d2', '#b8863b', '#5a361d']) {
+      expect(SOLDIER_JS).toContain(anchor);
+    }
+  });
+
+  it('carries the named börk, kaşıklık, and plume parts at runtime', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const names = runtimeNames(nodes);
+    const figure = nodes.find((node) => node.name === 'figure');
+    expect(figure).toBeDefined();
+    expect(figure.children.map((child) => child.name)).toContain('headwear');
+    for (const groupName of ['headwear', 'börk', 'kaşıklık', 'plume']) {
+      expect(names).toContain(groupName);
+    }
+    const expectedParts = [
+      'bork-crown',
+      'bork-brim-edge',
+      'bork-crown-roll',
+      'bork-fold-ring-0',
+      'bork-fold-ring-1',
+      'kasiklik-body',
+      'kasiklik-collar-0',
+      'kasiklik-collar-1',
+      'kasiklik-collar-2',
+      'kasiklik-finial',
+      'kasiklik-finial-spike',
+      'kasiklik-front-plaque',
+      'plume-base',
+      'plume-quill',
+    ];
+    for (let seamIndex = 0; seamIndex < 8; seamIndex += 1) {
+      expectedParts.push(`bork-panel-seam-${seamIndex}`);
+    }
+    for (const layerName of ['front', 'back']) {
+      expectedParts.push(`plume-vane-tip-${layerName}`);
+      for (const sideName of ['right', 'left']) {
+        for (let vaneIndex = 0; vaneIndex < 5; vaneIndex += 1) {
+          expectedParts.push(`plume-vane-${layerName}-${sideName}-${vaneIndex}`);
+        }
+      }
+    }
+    for (const partName of expectedParts) {
+      expect(names).toContain(partName);
+    }
+    expect(names.filter((name) => name.startsWith('plume-vane-'))).toHaveLength(22);
+    expect(names.filter((name) => name.startsWith('bork-panel-seam-'))).toHaveLength(8);
+  });
+
+  it('carries the named sash, yatağan, and matchlock parts at runtime on both faces', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const names = runtimeNames(nodes);
+    const figure = nodes.find((node) => node.name === 'figure');
+    expect(figure).toBeDefined();
+    for (const groupName of ['sash', 'yatağan', 'matchlock']) {
+      expect(names).toContain(groupName);
+      expect(figure.children.map((child) => child.name)).toContain(groupName);
+    }
+    const expectedParts = [
+      'sash-wrap-0',
+      'sash-wrap-1',
+      'sash-wrap-2',
+      'sash-wrap-back-trim',
+      'sash-roll',
+      'sash-knot',
+      'sash-knot-loop-front',
+      'sash-knot-loop-lower',
+      'sash-tail',
+      'sash-tail-edge',
+      'sash-tassel-head',
+      'yatagan-scabbard',
+      'yatagan-blade',
+      'yatagan-guard',
+      'yatagan-grip',
+      'yatagan-pommel',
+      'yatagan-pommel-ear-outer',
+      'yatagan-pommel-ear-inner',
+      'yatagan-suspension-strap-front',
+      'yatagan-suspension-strap-back',
+      'matchlock-stock',
+      'matchlock-barrel',
+      'matchlock-muzzle',
+      'matchlock-bore',
+      'matchlock-ramrod',
+      'matchlock-lock-plate',
+      'matchlock-lock-plate-reverse',
+      'matchlock-serpentine',
+      'matchlock-serpentine-reverse',
+      'matchlock-slow-match-cord',
+      'matchlock-slow-match-cord-reverse',
+      'matchlock-slow-match-tip',
+      'matchlock-trigger',
+      'matchlock-trigger-guard',
+      'matchlock-butt-plate',
+      'matchlock-fore-end-cap',
+      'matchlock-barrel-tang',
+    ];
+    for (let strandIndex = 0; strandIndex < 5; strandIndex += 1) {
+      expectedParts.push(`sash-tassel-strand-${strandIndex}`);
+    }
+    for (let ribIndex = 0; ribIndex < 3; ribIndex += 1) {
+      expectedParts.push(`yatagan-grip-rib-${ribIndex}`);
+    }
+    for (const bandName of ['throat', 'mid', 'chape']) {
+      expectedParts.push(`yatagan-${bandName}-band-front`, `yatagan-${bandName}-band-back`);
+    }
+    for (let bandIndex = 0; bandIndex < 3; bandIndex += 1) {
+      expectedParts.push(`matchlock-barrel-band-${bandIndex}`);
+    }
+    for (const partName of expectedParts) {
+      expect(names).toContain(partName);
+    }
+    expect(names.filter((name) => name.startsWith('yatagan-') && name.endsWith('-band-front'))).toHaveLength(3);
+    expect(names.filter((name) => name.startsWith('yatagan-') && name.endsWith('-band-back'))).toHaveLength(3);
+    expect(names.filter((name) => name.includes('-reverse'))).toHaveLength(3);
+  });
+
+  it('seats the matchlock stock through the right-hand curl and the yatağan at the left hip', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const stock = nodes.find((node) => node.name === 'matchlock-stock');
+    expect(stock).toBeDefined();
+    expect(stock.position.x).toBeCloseTo(-0.202);
+    expect(stock.position.z).toBeCloseTo(0.255);
+    const scabbard = nodes.find((node) => node.name === 'yatagan-scabbard');
+    expect(scabbard).toBeDefined();
+    expect(scabbard.position.x).toBeGreaterThan(0.3);
+    const leftWrist = nodes.find((node) => node.name === 'left-wrist');
+    expect(leftWrist).toBeDefined();
+    expect(scabbard.position.x).toBeGreaterThan(leftWrist.position.x);
+  });
+
+  it('loads nothing from the network with the equipment added', () => {
     expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
     expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
     expect(SOLDIER_JS).not.toContain('TextureLoader');
