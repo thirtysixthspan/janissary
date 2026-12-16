@@ -1,5 +1,6 @@
-import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, renameSync } from 'node:fs';
 import path from 'node:path';
+import { GuardedLogWriter } from '../state/guarded-log-writer.js';
 import { isRecord } from '../value-guards.js';
 import type { RecordedNotification } from './queue.js';
 
@@ -12,29 +13,23 @@ import type { RecordedNotification } from './queue.js';
 
 let recordPath = '';
 
-// Set once a write fails. A record file that cannot be written (no permission, disk full, a
-// read-only checkout) must not cost a syscall per notification for the rest of the run, and must
-// not be reported as a notification either — a notification about failing to record notifications
-// would itself need recording.
-let abandoned = false;
+// The writer stops appending after the first failure. Reporting a recording failure as a
+// notification would itself require recording.
+let writer: GuardedLogWriter | undefined;
 
 export function initNotificationRecord(projectDir?: string): void {
-  abandoned = false;
-  if (!projectDir) { recordPath = ''; return; }
+  recordPath = '';
+  writer = undefined;
+  if (!projectDir) return;
   const stateDir = path.join(projectDir, '.janissary');
-  try {
-    mkdirSync(stateDir);
-  } catch {
-    // An existing directory is expected; validate it below before trusting the record path.
-  }
-  if (!isSafeDirectory(stateDir)) { recordPath = ''; return; }
   const logDir = path.join(stateDir, 'logs');
+  const nextWriter = new GuardedLogWriter([stateDir, logDir]);
   try {
-    mkdirSync(logDir);
+    nextWriter.prepare();
   } catch {
-    // An existing directory is expected; validate it below before trusting the record path.
+    return;
   }
-  if (!isSafeDirectory(logDir)) { recordPath = ''; return; }
+  writer = nextWriter;
   recordPath = path.join(logDir, 'notifications.json');
   migrateLegacyRecord(stateDir, recordPath);
 }
@@ -58,28 +53,6 @@ function migrateLegacyRecord(stateDir: string, destination: string): void {
   }
 }
 
-function isSafeDirectory(dir: string): boolean {
-  try {
-    const stat = lstatSync(dir);
-    return stat.isDirectory() && !stat.isSymbolicLink();
-  } catch {
-    return false;
-  }
-}
-
-function writeRecord(contents: string, append: boolean): void {
-  if (!isSafeDirectory(path.dirname(recordPath))) throw new Error('Unsafe notification record directory');
-  const flags = constants.O_WRONLY | constants.O_CREAT | constants.O_NOFOLLOW | constants.O_NONBLOCK
-    | (append ? constants.O_APPEND : constants.O_TRUNC);
-  const descriptor = openSync(recordPath, flags, 0o666);
-  try {
-    if (!fstatSync(descriptor).isFile()) throw new Error('Notification record is not a regular file');
-    writeSync(descriptor, contents);
-  } finally {
-    closeSync(descriptor);
-  }
-}
-
 export function notificationRecordPath(): string {
   return recordPath;
 }
@@ -90,29 +63,18 @@ export function notificationRecordPath(): string {
 // the link targets when the event carries them. The dot color is deliberately absent — it is a
 // rendering detail of a session this file outlives.
 export function appendNotificationRecord(notification: RecordedNotification): void {
-  if (!recordPath || abandoned) return;
-  const line = {
+  writer?.append(recordPath, () => JSON.stringify({
     detectedAt: notification.detectedAt.toISOString(),
     event: notification.event,
     tab: notification.tabLabel,
     message: notification.message,
     ...(notification.openFile && { openFile: notification.openFile }),
     ...(notification.openTab && { openTab: notification.openTab }),
-  };
-  try {
-    writeRecord(JSON.stringify(line) + '\n', true);
-  } catch {
-    abandoned = true;
-  }
+  }) + '\n');
 }
 
 // Empty the record without removing it, for `notifications clear`. A truncation that fails is
 // swallowed on the same terms as a failed append.
 export function clearNotificationRecord(): void {
-  if (!recordPath) return;
-  try {
-    writeRecord('', false);
-  } catch {
-    abandoned = true;
-  }
+  writer?.truncate(recordPath);
 }

@@ -1,4 +1,3 @@
-import { mkdirSync, appendFileSync } from 'node:fs';
 import path from 'node:path';
 import type { ActivityLogRecord } from './types.js';
 import { getDateStr, getTimeStr } from '../datetime.js';
@@ -6,17 +5,23 @@ import type { Subscription } from '../bus.js';
 import { messageBus } from '../bus.js';
 import { getConfig } from '../config.js';
 import { errorText } from '../error-text.js';
+import { GuardedLogWriter } from '../state/guarded-log-writer.js';
 import { reapFilesOlderThan } from '../state/reaper.js';
 
 let logDir = '';
-let abandoned = false;
+let writer: GuardedLogWriter | undefined;
 
 const DAY_MS = 86_400_000;
 
 // Points the activity log at a project's directory without subscribing to transcript events, so a
 // process that only reaps old logs can name the directory and record nothing.
 export function initActivityLogDirectory(projectDir: string): void {
-  logDir = path.join(projectDir, '.janissary', 'logs', 'activity');
+  const stateDir = path.join(projectDir, '.janissary');
+  const logsDir = path.join(stateDir, 'logs');
+  logDir = path.join(logsDir, 'activity');
+  writer = new GuardedLogWriter([stateDir, logsDir, logDir], (error) => {
+    process.stderr.write(`activity log: write failed, not logging for the rest of this run: ${errorText(error)}\n`);
+  });
 }
 
 export class ActivityLogger {
@@ -25,21 +30,13 @@ export class ActivityLogger {
   }
 
   static append(entry: ActivityLogRecord): void {
-    if (!logDir || abandoned || !getConfig().logEnabled) return;
-    const logPath = path.join(logDir, `${getDateStr()}.json`);
-    try {
-      mkdirSync(logDir, { recursive: true });
-      appendFileSync(logPath, JSON.stringify(entry) + '\n');
-    } catch (error) {
-      process.stderr.write(`activity log: write failed, not logging for the rest of this run: ${errorText(error)}\n`);
-      abandoned = true;
-    }
+    if (!writer || !getConfig().logEnabled) return;
+    writer.append(path.join(logDir, `${getDateStr()}.json`), () => JSON.stringify(entry) + '\n');
   }
 
   private sub: Subscription;
 
   constructor(projectDir?: string) {
-    abandoned = false;
     if (projectDir) initActivityLogDirectory(projectDir);
     this.sub = messageBus.on('transcript', 'entry:appended', (event) => {
       if (event.type !== 'entry:appended') return;
@@ -56,6 +53,6 @@ export class ActivityLogger {
 }
 
 export async function reapActivityLogs(launchedAt: number, days: number): Promise<void> {
-  if (!logDir) return;
+  if (!writer?.hasSafeDirectories()) return;
   await reapFilesOlderThan(logDir, '.json', launchedAt - days * DAY_MS);
 }

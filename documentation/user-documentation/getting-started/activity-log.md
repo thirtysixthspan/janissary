@@ -40,13 +40,13 @@ Each line holds those three fields. The field named `agent` identifies the tab l
 
 Set `logEnabled` to `false` in `.janissary/config.json` to stop writing activity entries. The default is `true`. With `false`, Janissary writes no entries and creates no log directory. Monitors keep receiving transcript entries with `false`. Set it before you launch the app.
 
-If a write fails, Janissary writes `activity log: write failed, not logging for the rest of this run:` to `.janissary/logs/server/latest.log`, the current run's [server log](/user-documentation/getting-started/startup#troubleshooting), and stops logging for the rest of that run. It does not retry later entries.
+Janissary treats a symbolic link in the activity log path or a non-regular daily file as a write failure. If a write fails, Janissary writes `activity log: write failed, not logging for the rest of this run:` to `.janissary/logs/server/latest.log`, the current run's server log, and stops logging for the rest of that run. See [Startup troubleshooting](/user-documentation/getting-started/startup#troubleshooting).
 
 ## Retention
 
 <img class="agent-float" src="/agents/mahir-south.png" alt="" />
 
-At each launch, Janissary deletes daily files last modified more than `logRetentionInDays` days earlier. The default is `7` days. With `0`, it keeps no files from earlier launches. The sweep looks only at regular `.json` files directly inside `.janissary/logs/activity/`, and it leaves subdirectories and links in place. Each directory Janissary sweeps at launch runs on its own, so a failure in one directory does not stop the others. Negative, fractional, and non-number values fall back to `7`. Set the value in `.janissary/config.json`; the sweep reads it at launch, so a change takes effect the next time you start the app. See [App configuration](/user-documentation/getting-started/configuration).
+At each launch, Janissary deletes daily files last modified more than `logRetentionInDays` days earlier. The default is `7` days. With `0`, it keeps no files from earlier launches. The sweep looks only at regular `.json` files directly inside `.janissary/logs/activity/`. It leaves links and subdirectories in place and skips the directory if its path contains a symbolic link under the project root. Each directory Janissary sweeps at launch runs on its own, so a failure in one directory does not stop the others. Negative, fractional, and non-number values fall back to `7`. Set the value in `.janissary/config.json`. The sweep reads it at launch, so a change takes effect the next time you start the app. See [App configuration](/user-documentation/getting-started/configuration).
 
 The sweep runs whether `logEnabled` is on or off, and Janissary never compacts the files it keeps. For messages from the app itself, see [Troubleshooting](/user-documentation/getting-started/startup#troubleshooting).
 

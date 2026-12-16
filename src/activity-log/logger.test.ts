@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { readFileSync, existsSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtempSync } from 'node:fs';
@@ -226,5 +226,52 @@ describe('ActivityLogger', () => {
     expect(lines[0]).toMatch(/^activity log: write failed, not logging for the rest of this run: .+\n$/);
     expect(lines[0].endsWith('\n')).toBe(true);
     expect(lines.some((line) => line.includes('message bus:'))).toBe(false);
+  });
+
+  it.each(['.janissary', '.janissary/logs', '.janissary/logs/activity'])(
+    'refuses a directory link at %s', (relativePath) => {
+      const directory = path.join(tmpDir, relativePath);
+      const fixture = path.join(tmpDir, 'fixture');
+      mkdirSync(path.dirname(directory), { recursive: true });
+      mkdirSync(fixture);
+      symlinkSync(fixture, directory, 'dir');
+      createLogger();
+      const stderrWrite = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+      ActivityLogger.append({ timestamp: '22:55:20.690', agent: 'janus', text: 'hello' });
+
+      expect(readdirSync(fixture)).toEqual([]);
+      expect(stderrWrite).toHaveBeenCalledOnce();
+    },
+  );
+
+  it('refuses a linked daily file and skips later writes after the link is removed', () => {
+    createLogger();
+    const fixture = path.join(tmpDir, 'fixture.json');
+    const logPath = path.join(ActivityLogger.logDir, `${getDateStr()}.json`);
+    mkdirSync(ActivityLogger.logDir, { recursive: true });
+    writeFileSync(fixture, 'keep this');
+    symlinkSync(fixture, logPath);
+    const stderrWrite = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    ActivityLogger.append({ timestamp: '22:55:20.690', agent: 'janus', text: 'hello' });
+    rmSync(logPath);
+    ActivityLogger.append({ timestamp: '22:55:21.000', agent: 'janus', text: 'again' });
+
+    expect(readFileSync(fixture, 'utf8')).toBe('keep this');
+    expect(existsSync(logPath)).toBe(false);
+    expect(stderrWrite).toHaveBeenCalledOnce();
+  });
+
+  it('refuses a directory in place of a daily log file', () => {
+    createLogger();
+    const logPath = path.join(ActivityLogger.logDir, `${getDateStr()}.json`);
+    mkdirSync(logPath, { recursive: true });
+    const stderrWrite = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+
+    ActivityLogger.append({ timestamp: '22:55:20.690', agent: 'janus', text: 'hello' });
+
+    expect(readdirSync(logPath)).toEqual([]);
+    expect(stderrWrite).toHaveBeenCalledOnce();
   });
 });
