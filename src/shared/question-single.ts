@@ -126,6 +126,12 @@ function parsePickCommand(tokens: string[]): ParsedPickQuestion | { error: strin
     }
     break;
   }
+  return parsePickTail(tokens, index, question, defaultOptions, max);
+}
+
+function parsePickTail(
+  tokens: string[], index: number, question: string, defaultOptions: string[], max: number | undefined,
+): ParsedPickQuestion | { error: string } {
   const choices = parseOptionTail(tokens, index);
   if (choices === undefined) return { error: QUESTION_USAGE };
   const result = validatePickRequest(question, choices, defaultOptions, max);
