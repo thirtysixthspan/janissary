@@ -146,6 +146,21 @@ describe('recordOf process rows', () => {
     return entry({ channel: { sessionId: 'session-1', spawnedProcesses: () => states } as never });
   }
 
+  // A projected child's spawn frame carries the child's own label as its agent name, so the
+  // record names the child process for the child tab rather than collapsing it onto the parent.
+  it('describes a child harness process by the child tab\'s own label', () => {
+    const record = recordOf(managers([harnessTab('claude'), harnessTab('opencode-run-1')]), withProcesses([
+      { id: 'p1', mode: 'pty', harness: 'claude', agentName: 'claude' },
+      { id: 'p2', mode: 'pty', harness: 'opencode', agentName: 'opencode-run-1' },
+    ]), 7);
+
+    expect(record?.processes).toEqual([
+      { id: 'p1', label: 'claude', kind: 'harness', harness: 'claude' },
+      { id: 'p2', label: 'opencode-run-1', kind: 'harness', harness: 'opencode' },
+    ]);
+    expect(record?.launchKind).toBe('harness');
+  });
+
   it('describes a harness process as the tab that launched the channel', () => {
     const record = recordOf(managers([harnessTab('claude')]), withProcesses([{ id: 'p1', mode: 'pty', harness: 'claude' }]), 7);
 

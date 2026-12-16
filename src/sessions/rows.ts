@@ -154,7 +154,13 @@ function detachedActions(launching: boolean, failed: boolean): RemoteSessionActi
 
 function detachedRows(entry: SessionDetached): RemoteSessionView[] {
   const { record, failure, terminating } = entry;
-  return record.processes.filter((process) => process.kind !== 'agent').map((process) => ({
+  const launchingHarness = record.processes.findIndex(
+    (process) => process.kind === 'harness' && process.label === record.launchLabel,
+  );
+  const visible = record.processes.filter(
+    (process, index) => process.kind !== 'agent' && (process.kind !== 'harness' || index === launchingHarness),
+  );
+  return visible.map((process) => ({
     id: `${record.session}:${process.id}`,
     host: record.host,
     ...(record.hostName !== undefined && { hostName: record.hostName }),

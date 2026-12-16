@@ -140,6 +140,21 @@ describe('composeSessionRows live channels', () => {
     expect(rows[1].joined).toBe(true);
   });
 
+  // A child tab live on the channel is a joined row under its parent — the row that returns on
+  // reattach after being hidden while the parent was detached.
+  it('shows a live child harness tab as a joined row under the launching row', () => {
+    const rows = composeSessionRows(snapshot({
+      channels: [channel({
+        members: [
+          { label: 'claude', name: 'claude', kind: 'harness', activity: 100 },
+          { label: 'opencode-run-1', name: 'opencode-run-1', kind: 'harness', activity: 95 },
+        ],
+      })],
+    }));
+    expect(rows[1]).toMatchObject({ label: 'opencode-run-1', kind: 'harness', joined: true });
+    expect(rows[1].actions).toEqual(['focus', 'close', 'diff']);
+  });
+
   it('marks a navigator riding the channel as joined and closable', () => {
     const rows = composeSessionRows(snapshot({
       channels: [channel({
@@ -251,6 +266,56 @@ describe('composeSessionRows detached records', () => {
     expect(rows).toHaveLength(2);
     expect(rows.map((row) => row.state)).toEqual(['detached', 'detached']);
     expect(rows.map((row) => row.name)).toEqual(['claude-2', 'bekir-2']);
+  });
+
+  // A child tab rides its parent's connection and returns from the far side's inventory on
+  // reattach, so while the parent is parked it gets no row of its own — grandchildren likewise.
+  it('shows no row for a detached session\'s child or grandchild harness processes', () => {
+    const rows = composeSessionRows(snapshot({
+      detached: [{
+        record: record({
+          processes: [
+            { id: 'spawn-1', label: 'claude-2', kind: 'harness', harness: 'claude' },
+            { id: 'spawn-2', label: 'opencode-run-1', kind: 'harness', harness: 'opencode' },
+            { id: 'spawn-3', label: 'codex-run-1', kind: 'harness', harness: 'codex' },
+          ],
+        }),
+      }],
+    }));
+    expect(rows.map((row) => row.name)).toEqual(['claude-2']);
+    expect(rows[0].actions).toEqual(['attach', 'terminate']);
+  });
+
+  // Records written before a child process carried its own label name it with the launch label a
+  // second time; the duplicate must not read as a second row for the parent.
+  it('shows one harness row for a legacy record naming a child with the launch label', () => {
+    const rows = composeSessionRows(snapshot({
+      detached: [{
+        record: record({
+          processes: [
+            { id: 'spawn-1', label: 'claude-2', kind: 'harness', harness: 'claude' },
+            { id: 'spawn-2', label: 'claude-2', kind: 'harness', harness: 'opencode' },
+          ],
+        }),
+      }],
+    }));
+    expect(rows.map((row) => row.id)).toEqual(['aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee:spawn-1']);
+  });
+
+  it('still lists a detached shell beside the launching harness when a child harness is hidden', () => {
+    const rows = composeSessionRows(snapshot({
+      detached: [{
+        record: record({
+          processes: [
+            { id: 'spawn-1', label: 'claude-2', kind: 'harness', harness: 'claude' },
+            { id: 'spawn-2', label: 'opencode-run-1', kind: 'harness', harness: 'opencode' },
+            { id: 'spawn-3', label: 'bekir-2', kind: 'shell', shell: { nonce: 'a'.repeat(32) }, offline: true, cwd: '/srv/ws' },
+          ],
+        }),
+      }],
+    }));
+    expect(rows.map((row) => row.name)).toEqual(['claude-2', 'bekir-2']);
+    expect(rows[1]).toMatchObject({ kind: 'shell', joined: true, actions: ['attach'] });
   });
 
   it('lists a detached shell with kind shell', () => {
