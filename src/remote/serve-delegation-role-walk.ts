@@ -6,7 +6,7 @@ import { CHILD_EXITED_REASON, CHILD_TAB_CLOSED_REASON } from '../harness/delegat
 import type { RoleSignal } from '../harness/delegation/role-walk-classify.js';
 import { formatRoleExhaustion } from '../harness/delegation/role-walk.js';
 import type { RunRecord } from '../harness/delegation/run-record.js';
-import type { WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
+import { awaitRunWorkspace, releaseWorkspace, type WorkspaceRequest } from '../harness/delegation/run-lifecycle.js';
 import { settleRun } from '../harness/delegation/run-settlement.js';
 import { createRemoteRoleAttemptToken, type RemoteRoleAttemptToken } from './serve-delegation-role-token.js';
 import { remoteEntryAdmissionRefusal } from './serve-delegation-roles.js';
@@ -30,8 +30,7 @@ type EndingOutcome = 'advance' | 'settle' | 'exhausted';
 
 // The remote role walk's sequencing driver, constructed by the far launch per role run. It orders
 // admission, lease, spawn, release, kill, and re-launch across entries under one run ID and reports
-// every ending to the walker the run service created at publish, copying `servedBy` through the
-// per-attempt reporter subplan 3 defines.
+// every ending to the walker the run service created at publish through the per-attempt reporter.
 export class RemoteRoleWalkDriver {
   private generation = 0;
   private current: RemoteRoleAttemptToken | undefined;
@@ -110,21 +109,15 @@ export class RemoteRoleWalkDriver {
 
   private async startAttempt(token: RemoteRoleAttemptToken, launch: NormalizedLaunch): Promise<void> {
     const workspace = this.host.requestWorkspace(this.record);
-    this.record.workspaceRequest = workspace;
-    try {
-      await workspace.ready;
-    } catch (error) {
-      this.clearWorkspaceRequest(workspace);
-      this.refuseOrUnregister(token, error);
+    const outcome = await awaitRunWorkspace(this.record, workspace);
+    if (outcome.kind === 'failed') {
+      this.refuseOrUnregister(token, outcome.error);
       return;
     }
-    if (this.record.abortController.signal.aborted || this.record.terminalStatus !== undefined) {
-      this.clearWorkspaceRequest(workspace);
-      await releaseQuietly(workspace);
+    if (outcome.kind === 'settled') {
       this.host.unregister(this.record);
       return;
     }
-    this.record.workspaceRequest = undefined;
     try {
       await this.host.spawn(this.record, launch, token);
     } catch (error) {
@@ -134,14 +127,10 @@ export class RemoteRoleWalkDriver {
     if (this.record.terminalStatus !== undefined && !token.spawned) {
       if (this.current === token) this.current = undefined;
       token.resolveFinished();
-      await releaseQuietly(workspace);
+      await releaseWorkspace(workspace);
       this.host.resetAttempt(this.record);
       this.host.unregister(this.record);
     }
-  }
-
-  private clearWorkspaceRequest(workspace: WorkspaceRequest): void {
-    if (this.record.workspaceRequest === workspace) this.record.workspaceRequest = undefined;
   }
 
   private refuseOrUnregister(token: RemoteRoleAttemptToken, error: unknown): void {
@@ -187,13 +176,5 @@ export class RemoteRoleWalkDriver {
       now: this.host.now(),
     });
     this.host.unregister(record);
-  }
-}
-
-async function releaseQuietly(workspace: WorkspaceRequest): Promise<void> {
-  try {
-    await workspace.release();
-  } catch {
-    // The run is already settled; a failed release cannot change its outcome.
   }
 }

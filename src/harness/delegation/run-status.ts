@@ -42,7 +42,7 @@ export function projectRunStatus(record: RunRecord): RunStatusView {
     ...(record.resumeAt !== undefined && { resumeAt: record.resumeAt }),
     ...(record.progress !== undefined && { progress: record.progress }),
     ...(record.attempts !== undefined && { attempts: record.attempts }),
-    ...(record.servedBy !== undefined && { servedBy: record.servedBy }),
+    ...(record.roleWalk?.servedBy !== undefined && { servedBy: record.roleWalk.servedBy }),
     ...(pending !== undefined && { questionId: pending.questionId, question: pending.question }),
   };
 }

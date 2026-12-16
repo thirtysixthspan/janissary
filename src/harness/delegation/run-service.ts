@@ -161,10 +161,7 @@ export class RunService {
   progress(runId: string, identity: RunCaller, message: string): RunActionOutcome {
     return this.mutate(runId, identity, 'progress', (record) => {
       if (!writeRunProgress(record, message, this.now())) return false;
-      if (record.roleWalk !== undefined) {
-        record.roleWalk.report({ kind: 'progress' });
-        if (record.roleWalk.servedBy !== undefined) record.servedBy = record.roleWalk.servedBy;
-      }
+      record.roleWalk?.report({ kind: 'progress' });
       queueRunProgressEvent(record);
       return true;
     });

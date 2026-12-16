@@ -25,12 +25,41 @@ export type ProvisioningHooks = Readonly<{
   spawnChild: (record: RunRecord) => void | Promise<void>;
 }>;
 
-async function releaseWorkspace(workspace: RunWorkspaceRequest): Promise<void> {
+export type WorkspaceOutcome =
+  | Readonly<{ kind: 'ready' }>
+  | Readonly<{ kind: 'failed'; error: unknown }>
+  | Readonly<{ kind: 'settled' }>;
+
+export async function releaseWorkspace(workspace: RunWorkspaceRequest): Promise<void> {
   try {
     await workspace.release();
   } catch {
     // The run is already settled; a failed release cannot change its outcome.
   }
+}
+
+function clearWorkspaceRequest(record: RunRecord, workspace: WorkspaceRequest): void {
+  if (record.workspaceRequest === workspace) record.workspaceRequest = undefined;
+}
+
+// The workspace wait both hosts share: the request sits on the record while it is pending so
+// cancellation can reach it, and is cleared only while it is still this request, so a later
+// attempt's request survives. A workspace that becomes ready after settlement is released. The
+// outcome is returned rather than reported, because each host reports a failure its own way.
+export async function awaitRunWorkspace(record: RunRecord, workspace: WorkspaceRequest): Promise<WorkspaceOutcome> {
+  record.workspaceRequest = workspace;
+  try {
+    await workspace.ready;
+  } catch (error) {
+    clearWorkspaceRequest(record, workspace);
+    return { kind: 'failed', error };
+  }
+  clearWorkspaceRequest(record, workspace);
+  if (record.abortController.signal.aborted || record.terminalStatus !== undefined) {
+    await releaseWorkspace(workspace);
+    return { kind: 'settled' };
+  }
+  return { kind: 'ready' };
 }
 
 function cancelWorkspace(workspace: RunWorkspaceRequest): void {
@@ -103,20 +132,9 @@ export class RunLifecycle {
     if (record.terminalStatus !== undefined) return record.status;
     const workspace = this.requestWorkspace(record, hooks);
     if (workspace === undefined) return record.status;
-    record.workspaceRequest = workspace;
-    try {
-      await workspace.ready;
-    } catch (error) {
-      if (record.workspaceRequest === workspace) record.workspaceRequest = undefined;
-      this.fail(record, error);
-      return record.status;
-    }
-    if (record.abortController.signal.aborted || record.terminalStatus !== undefined) {
-      if (record.workspaceRequest === workspace) record.workspaceRequest = undefined;
-      await releaseWorkspace(workspace);
-      return record.status;
-    }
-    record.workspaceRequest = undefined;
+    const outcome = await awaitRunWorkspace(record, workspace);
+    if (outcome.kind === 'failed') this.fail(record, outcome.error);
+    if (outcome.kind !== 'ready') return record.status;
     try {
       await hooks.spawnChild(record);
     } catch (error) {

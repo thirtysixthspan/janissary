@@ -60,10 +60,7 @@ export async function beginClarification(
     resolve,
   }, now());
   if (!held) return undefined;
-  if (record.roleWalk !== undefined) {
-    record.roleWalk.report({ kind: 'clarification' });
-    if (record.roleWalk.servedBy !== undefined) record.servedBy = record.roleWalk.servedBy;
-  }
+  record.roleWalk?.report({ kind: 'clarification' });
   // A pending caller question is the run's waiting_for_input state: delivery stays blocked even
   // when the child's screen looks idle.
   transitionRun(record, { status: 'waiting_for_input', now: now() });
