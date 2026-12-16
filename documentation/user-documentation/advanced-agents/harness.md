@@ -142,7 +142,7 @@ harness opencode --model opencode-go/deepseek-v4-pro --effort high
 
 `--model` and `--effort` can be combined with each other and with `as <label>`, `-w`, and `-y` in any order.
 
-Whichever of `--model` and `--effort` you set show up as small chips in the harness tab's metadata row, next to the working directory — see [the tab metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). A launch with `--role` shows the role as a chip ahead of those, beside the model and effort of the role entry serving the tab. A launch with neither flag and no role shows no chips. Hover a chip to see its name and value, `Role: <value>`, `Model: <value>`, or `Effort: <value>`.
+Whichever of `--model` and `--effort` you set show up as small chips in the harness tab's metadata row, next to the working directory — see [the tab metadata row](/user-documentation/getting-started/tabs#the-tab-metadata-row). A launch with `--role` shows the role as a chip ahead of those, beside the model and effort of the role entry serving the tab. A launch with neither flag and no role shows no chips. The model chip shows only the part of the model id after the last `/`. Hover a chip to see its name and value, `Role: <value>`, `Model: <full model id>`, or `Effort: <value>`.
 
 ## Workspaces
 

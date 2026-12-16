@@ -56,9 +56,13 @@ function workspaceFromDisplay(cwdDisplay: string | undefined): { name: string; r
   return { name, remainder: slash === -1 ? '' : rest.slice(slash + 1) };
 }
 
-function MetaChip({ label, value }: { label: string; value: string }) {
+function modelLastSegment(model: string): string {
+  return model.slice(model.lastIndexOf('/') + 1);
+}
+
+function MetaChip({ label, value, tooltipValue }: { label: string; value: string; tooltipValue?: string }) {
   return (
-    <span className="tab-meta-chip" aria-label={label} title={`${label}: ${value}`}>
+    <span className="tab-meta-chip" aria-label={label} title={`${label}: ${tooltipValue ?? value}`}>
       {value}
     </span>
   );
@@ -81,7 +85,7 @@ export function HarnessTabMeta({
       {remote !== undefined && <RemoteChip remote={remote} />}
       {cwdText ? <span className="tab-cwd">{cwdText}</span> : null}
       {role !== undefined && <MetaChip label="Role" value={role} />}
-      {model !== undefined && <MetaChip label="Model" value={model} />}
+      {model !== undefined && <MetaChip label="Model" value={modelLastSegment(model)} tooltipValue={model} />}
       {effort !== undefined && <MetaChip label="Effort" value={effort} />}
       <span className="tab-flags">
         {remote !== undefined && remoteSession !== undefined && connectionInFlags && (
