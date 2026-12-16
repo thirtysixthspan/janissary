@@ -654,7 +654,12 @@ describe('originTab with a label', () => {
         byLabelOrAlias: (name: string) => tabs.find((tab) => tab.label?.toLowerCase() === name.toLowerCase()
           || tab.title?.toLowerCase() === name.toLowerCase()),
       },
-      remote: { workspaceOf: (label: string) => (label === 'remote' ? '/srv/work' : undefined) },
+      remote: {
+        workspaceOf: (label: string) => (label === 'remote' || label === 'child-1' ? '/srv/work' : undefined),
+        projectedChildOf: (label: string) => (label === 'child-1'
+          ? { processId: 'child1', label, directory: '/srv/run-clone' }
+          : undefined),
+      },
       workspace: { provisioning: workspaceProvisioning },
     } as unknown as Managers;
     return { managers };
@@ -766,6 +771,24 @@ describe('originTab with a label', () => {
       label: 'remote', remote: true, workspace: { dir: '/srv/work' },
     });
     expect(contextWith(landed.managers).originTab('remote')?.provisioning).toBeUndefined();
+  });
+
+  it('answers a projected child\'s own run clone instead of its caller\'s entry workspace', () => {
+    const { managers } = managersWith([
+      { label: 'remote', remote: { address: 'devbox:/srv/project', host: 'devbox' }, offline: false },
+      {
+        label: 'child-1', view: 'harness',
+        remote: { address: 'devbox:/srv/project', host: 'devbox' }, offline: false,
+      },
+    ]);
+
+    expect(contextWith(managers).originTab('child-1')).toMatchObject({
+      label: 'child-1', remote: true,
+      workspace: { dir: '/srv/run-clone', label: 'run-clone', display: '$workspace/run-clone' },
+    });
+    expect(contextWith(managers).originTab('remote')).toMatchObject({
+      label: 'remote', remote: true, workspace: { dir: '/srv/work' },
+    });
   });
 
   it('still answers the invoking tab when called with no label', () => {

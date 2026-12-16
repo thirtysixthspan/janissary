@@ -19,13 +19,13 @@ export function remoteCapabilities(input: {
   // The tab the call came from, which is the tab riding the channel: an intent on a diff tab names
   // that tab, and a command names the tab it was typed in.
   const label = answeringLabel ?? originLabel;
-  const ride = () => {
+  const ride = (root?: string) => {
     if (!isEnabled()) return;
-    const resource = remoteResources.get(managers, label);
+    const resource = remoteResources.get(managers, label, root);
     const entry = managers.remote?.entryOf(label);
     const owner = entry && remoteCacheOwner(entry);
     return resource && owner
-      ? { resource, port: resource.port, root: owner.workspaceRoot, owner }
+      ? { resource, port: resource.port, root: root ?? owner.workspaceRoot, owner }
       : undefined;
   };
   // The plugin's own open tab, named by its instance key rather than by the call's tab: a scan
@@ -65,12 +65,12 @@ export function remoteCapabilities(input: {
     },
     // A tab riding no channel is answered with nothing rather than an error: the question is about a
     // directory that is not on another machine, and the caller decides what that means.
-    readWorkspaceChangeSet: (fullFiles, source = 'all') => {
-      const channel = ride();
+    readWorkspaceChangeSet: (fullFiles, source = 'all', root?: string) => {
+      const channel = ride(root);
       return channel ? channel.port.changeSet(channel.root, fullFiles, source) : null;
     },
-    materializeRemoteFile: async (relPath) => {
-      const channel = ride();
+    materializeRemoteFile: async (relPath, root?: string) => {
+      const channel = ride(root);
       if (!channel) return null;
       // The local path a remote file has been materialized to, through the same cache a remote
       // navigator's row opens through. The record it leaves names this port, so a save from an editor

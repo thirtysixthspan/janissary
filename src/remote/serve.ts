@@ -135,7 +135,7 @@ export class RemoteServer {
     case 'sql-artifact-ack': { ackSqlArtifact(frame); return; }
     case 'filesystem-open': {
       if (!this.provisioned) { this.refuse('No remote workspace has been provisioned.'); return; }
-      this.provisioned.files.open(frame.session);
+      this.provisioned.files.open(frame.session, frame.root);
       return;
     }
     case 'filesystem-close': { this.provisioned?.files.close(frame.session); return; }

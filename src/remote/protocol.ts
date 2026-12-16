@@ -312,6 +312,10 @@
 // also carries the child's run-clone directory as an optional field, which extends this note
 // the same way: a peer that never heard of it projects the child's tab at the caller's working
 // directory instead of its own workspace.
+// The `filesystem-open` frame likewise carries an optional `root`: the directory the session
+// serves instead of the entry workspace, which extends this note the same way — a peer that
+// never heard of it opens the session at its own workspace, exactly as a session without the
+// field does today.
 export const REMOTE_PROTOCOL_VERSION = 54;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

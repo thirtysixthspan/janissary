@@ -207,6 +207,34 @@ describe('diff plugin activation', () => {
     activation.dispose?.();
   });
 
+  it('roots a remote workspace diff at the origin directory when the join reports the entry workspace', async () => {
+    const entryWorkspace = '/srv/proj/.janissary/workspace/entry';
+    const childClone = '/srv/proj/.janissary/workspace/run-clone';
+    const launching = makeCapabilities({
+      originTab: vi.fn(() => ({
+        label: 'child', cwd: childClone, root: repo, remote: true as const,
+        workspace: { dir: childClone }, ...shellRecord(),
+      })),
+      readWorkspaceChangeSet: vi.fn(() => Promise.resolve({ kind: 'files', files: [] })),
+    });
+    const ready = makeCapabilities({
+      readWorkspaceChangeSet: vi.fn(() => Promise.resolve({ kind: 'files', files: [] })),
+    });
+    const activation = activate();
+    activation.openSibling?.(launching.capabilities);
+    const call = launching.launchTab.mock.calls[0] as unknown as [
+      string, unknown,
+      (resources: never, start: { label: string; cwd: string; workspaceDir: string; host: string }) => unknown,
+      (event: unknown, capabilities: never) => void,
+    ];
+    call[2](undefined as never, { label: 'diff-2', cwd: childClone, workspaceDir: entryWorkspace, host: 'devbox' });
+    call[3]({ label: 'diff-2' }, ready.capabilities);
+    const readyRead = (ready.capabilities as { readWorkspaceChangeSet: ReturnType<typeof vi.fn> }).readWorkspaceChangeSet;
+    await vi.waitFor(() => { expect(readyRead).toHaveBeenCalledTimes(1); });
+    expect(readyRead).toHaveBeenCalledWith([], 'all', childClone);
+    activation.dispose?.();
+  });
+
   it('scopes to a path argument and abbreviates the root for the header', async () => {
     mkdirSync(path.join(repo, 'sub'));
     writeFileSync(path.join(repo, 'sub', 'inner.txt'), 'x');

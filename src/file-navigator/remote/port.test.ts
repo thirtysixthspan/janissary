@@ -9,7 +9,7 @@ import { OUTSIDE_ROOT_REASON } from '../file-operation-result.js';
 import { RemoteFileSystemPort } from './port.js';
 import { CLOSED_REASON, ENDED_REASON, LONG_REQUEST_DEADLINE_MS, REQUEST_DEADLINE_MS, TIMED_OUT_REASON } from './port-requests.js';
 
-function harness(ready: Promise<unknown> = Promise.resolve('/remote/ws')) {
+function harness(ready: Promise<unknown> = Promise.resolve('/remote/ws'), sessionRoot?: string) {
   const sent: ClientFrame[] = [];
   let listener: NavigatorListener | undefined;
   const channel = {
@@ -17,7 +17,7 @@ function harness(ready: Promise<unknown> = Promise.resolve('/remote/ws')) {
     detachNavigator: vi.fn(),
     send: (frame: ClientFrame) => { sent.push(frame); },
   } as unknown as RemoteChannel;
-  const port = new RemoteFileSystemPort(channel, 'files-1', ready);
+  const port = new RemoteFileSystemPort(channel, 'files-1', ready, sessionRoot);
   const reply = (result: unknown, error?: string) => {
     const request = sent.findLast((frame) => frame.type === 'filesystem-request');
     if (request?.type !== 'filesystem-request') throw new Error('No request was sent.');
@@ -54,6 +54,18 @@ describe('RemoteFileSystemPort', () => {
     });
     h.reply([{ name: 'index.ts', dir: false }]);
     await expect(pending).resolves.toEqual([{ name: 'index.ts', dir: false }]);
+  });
+
+  it('opens its session at its session root and maps paths relative to it', async () => {
+    const h = harness(Promise.resolve('/remote/ws'), '/remote/run-1');
+    const pending = h.port.readDirectory('/remote/run-1', 'src');
+    await vi.waitFor(() => expect(h.sent).toHaveLength(2));
+    expect(h.sent[0]).toEqual({ type: 'filesystem-open', session: 'files-1', root: '/remote/run-1' });
+    expect(h.sent[1]).toMatchObject({
+      type: 'filesystem-request', session: 'files-1', operation: 'read-directory', args: { path: 'src' },
+    });
+    h.reply([]);
+    await expect(pending).resolves.toEqual([]);
   });
 
   it('round-trips binary file content through the base64 operation payload', async () => {

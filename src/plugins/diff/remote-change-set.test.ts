@@ -53,6 +53,15 @@ describe('readRemoteChangeSet', () => {
     expect(readWorkspaceChangeSet.mock.calls).toEqual([[[], 'staged'], [['a.txt'], 'commit']]);
   });
 
+  it('forwards the tab root so a child clone diff reads its own changes', async () => {
+    const { capabilities, readWorkspaceChangeSet } = capabilitiesAnswering(
+      Promise.resolve({ kind: 'files', files: [] }),
+    );
+
+    await readRemoteChangeSet(capabilities, new Set(), 'all', '/srv/run-clone');
+    expect(readWorkspaceChangeSet).toHaveBeenCalledWith([], 'all', '/srv/run-clone');
+  });
+
   it('passes a not-repository answer through, rather than reporting a failure', async () => {
     const { capabilities } = capabilitiesAnswering(Promise.resolve({ kind: 'not-repository' }));
 

@@ -168,7 +168,7 @@ export class DiffTab {
       capabilities.openInEditor(path.join(this.root, relPath), line);
       return;
     }
-    const local = capabilities.materializeRemoteFile(relPath);
+    const local = capabilities.materializeRemoteFile(relPath, this.root);
     if (local === null) return;
     void Promise.resolve(local).then((materialized) => {
       if (materialized === null) return;
@@ -184,7 +184,7 @@ export class DiffTab {
       void capabilities.dispatchLineWithOutput(`open ${path.join(this.root, relPath)}`);
       return;
     }
-    const local = capabilities.materializeRemoteFile(relPath);
+    const local = capabilities.materializeRemoteFile(relPath, this.root);
     if (local === null) return;
     void Promise.resolve(local).then((materialized) => {
       if (materialized === null) return;
