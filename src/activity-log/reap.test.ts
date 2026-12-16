@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { ActivityLogger, reapActivityLogs } from './logger.js';
 import { messageBus } from '../bus.js';
@@ -9,24 +11,29 @@ const { reapFilesOlderThan } = vi.hoisted(() => ({
 
 vi.mock('../state/reaper.js', () => ({ reapFilesOlderThan }));
 
-const activityDir = path.join('/test/project', '.janissary', 'logs', 'activity');
-
 let loggers: ActivityLogger[] = [];
+let projectDir: string | undefined;
 
 afterEach(() => {
   for (const logger of loggers) logger.unsubscribe();
   loggers = [];
   messageBus.clear();
   vi.clearAllMocks();
+  if (projectDir) rmSync(projectDir, { recursive: true, force: true });
+  projectDir = undefined;
 });
 
-function setDirectory(): void {
-  loggers.push(new ActivityLogger('/test/project'));
+function setDirectory(): string {
+  projectDir = mkdtempSync(path.join(tmpdir(), 'activity-reap-'));
+  const activityDir = path.join(projectDir, '.janissary', 'logs', 'activity');
+  mkdirSync(activityDir, { recursive: true });
+  loggers.push(new ActivityLogger(projectDir));
+  return activityDir;
 }
 
 describe('reapActivityLogs', () => {
   it('reaps .json files older than the retention window', async () => {
-    setDirectory();
+    const activityDir = setDirectory();
     const launchedAt = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
     await reapActivityLogs(launchedAt, 7);
     expect(reapFilesOlderThan).toHaveBeenCalledOnce();
@@ -38,10 +45,22 @@ describe('reapActivityLogs', () => {
   });
 
   it('uses launch as the cutoff when retention is zero', async () => {
-    setDirectory();
+    const activityDir = setDirectory();
     const launchedAt = Date.UTC(2026, 6, 10, 18, 30, 5, 123);
     await reapActivityLogs(launchedAt, 0);
     expect(reapFilesOlderThan).toHaveBeenCalledWith(activityDir, '.json', launchedAt);
+  });
+
+  it('skips a linked activity directory', async () => {
+    const activityDir = setDirectory();
+    const sibling = path.join(path.dirname(activityDir), 'fixture');
+    rmSync(activityDir, { recursive: true });
+    mkdirSync(sibling);
+    symlinkSync(sibling, activityDir, 'dir');
+
+    await reapActivityLogs(Date.now(), 0);
+
+    expect(reapFilesOlderThan).not.toHaveBeenCalled();
   });
 
   it('reaps nothing before a directory has been chosen', async () => {

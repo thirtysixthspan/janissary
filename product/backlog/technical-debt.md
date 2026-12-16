@@ -3,17 +3,6 @@
 ## ready
 
 
-* Give the activity log the same guarded append the notification record already uses, instead of a per-entry append that follows symlinks.
-
-Existing Debt: Two writers append JSON lines under `.janissary/logs/` with opposite discipline: `appendNotificationRecord` in `src/notifications/record.ts` re-checks its directory with `lstat` on every write and opens with `O_NOFOLLOW` after an `fstat` regular-file check, while `ActivityLogger.append` in `src/activity-log/logger.ts` runs `mkdirSync` and `appendFileSync` on every transcript entry with no symlink or file-type check at all. Severity: 5/10
-
-Existing Risk: 4/10 - A project carrying a planted `.janissary/logs/activity` symlink (or a symlinked daily log file) redirects every transcript entry into the target directory under a predictable date filename, the exact redirect the notification record's checks exist to refuse.
-
-Proposal Risk: 2/10 - Both log writers share one guarded append and the activity log stops paying a mkdir per entry, but the guard's per-write directory check is the notification record's existing cost model, so the activity log trades its mkdir for an `lstat` per entry on the transcript hot path.
-
-Proposal: Extract the notification record's write path (safe-directory check on the target directory, open with `O_WRONLY|O_CREAT|O_NOFOLLOW|O_APPEND`, `fstat` regular-file check, abandon-once latching) from `src/notifications/record.ts` into a small shared module under `src/state/`, import it from both `src/notifications/record.ts` and `src/activity-log/logger.ts`, and have `ActivityLogger.append` write through it instead of `mkdirSync` plus `appendFileSync`, ensuring the `activity` directory once at `initActivityLogDirectory` (with the same safe-directory validation) rather than per append. Keep each writer's existing failure surface: the record stays silently abandoned after one failure, the activity log still writes its one stderr line through `errorText`. `src/notifications/record.test.ts` pins the symlink and abandonment refusals against the shared helper after the move, and `src/activity-log/logger.test.ts` pins append, disabled-logging, and abandonment behaviour for the activity side. This concerns janissary's own log files only; the file-operation containment policy for user files is the separate deferred entry.
-
-
 * Move the editor tab's caret-scroll-on-activation rule out of the tab component into a hook beside its sibling scroll hooks, so the rule no longer lives between the component's other hook calls.
 
 Existing Debt: `web/src/editor/EditorTab.tsx` declares two refs mid-component and a twenty-line effect carrying the rule that reactivation must not override a scroll position the user set deliberately — first activation scrolls to the requested line or nearest, later ones scroll only when the cursor actually moved — in violation of §5 (components render, they do not decide: move data shaping and rules to hooks or plain modules). Severity: 4/10
