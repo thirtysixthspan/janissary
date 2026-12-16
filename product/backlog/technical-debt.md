@@ -3,17 +3,6 @@
 ## ready
 
 
-* Share one bounded frame-queue core between the detached peer's pending buffer and the channel's held frames instead of accounting and evicting in two places.
-
-Existing Debt: The same bounded-queue algorithm — push a frame, add its encoded length, evict oldest whole frames while over `PENDING_BUFFER_BUDGET_BYTES`, latch a dropped flag — is implemented in `DetachedPeer.emit` in `src/remote/serve-detach.ts` (re-encoding each evicted frame to subtract its length) and in `PendingFrames` in `src/remote/channel/pending.ts` (storing the length beside each frame), sharing the budget constant but not the mechanism. Severity: 4/10
-
-Existing Risk: 3/10 - An accounting or eviction fix made in one implementation silently misses the other, so the far side's detached memory bound and the near side's hold window drift apart, and the detached peer pays a re-encode per eviction on large frames under burst load.
-
-Proposal Risk: 1/10 - One queue core owns push, evict, and drop accounting (storing each frame's encoded length once), and the callers keep only their differing drains — per-id claim on the near side, filter, sort, and drain-all on attach at the far side — behaviour the existing suites pin frame for frame.
-
-Proposal: Extract the push, evict, and accounting core from both sites into one small class in `src/remote/channel/pending.ts`: `push(frame)` encodes once, stores `{ frame, bytes }`, evicts oldest while over `PENDING_BUFFER_BUDGET_BYTES` (already exported from `src/remote/serve-detach.ts` and imported by `pending.ts`), and latches `dropped`. `PendingFrames` keeps its per-id `claim`, `claimChildren`, and `clear` over that core, and `DetachedPeer` in `src/remote/serve-detach.ts` holds its pending frames in the same core, replacing its `pending` and `pendingBytes` fields and the re-encode-on-evict subtraction, while keeping its drain-on-attach filtering (the restore-time transcript/output exclusion and exit-last sort) and its `dispose` clearing at the call site. `ReplayHistory`'s char-trimmed text buffer in `src/remote/replay-history.ts` is a different mechanism (partial-entry trimming) and stays out of this. `src/remote/channel/pending.test.ts` pins claim order, budget eviction, and the dropped flag, and `src/remote/serve.test.ts` pins detached replay and truncation; neither needs edits beyond imports.
-
-
 * Reduce the cognitive complexity of `decodeProcessState()` in `src/remote/frame/decode-sessions.ts` (line 11), reported at 18 against the allowed 15 in a file scoring 43.47 FTA across 51 lines. The decoder validates one remote process-state record through a single long compound condition over identity, mode, harness/MCP/memory flags, the shell nonce, cwd, and caller metadata, so splitting that validation into grouped local checks in the same file can bring it down. This target is risk-sensitive because it decodes remote-network session frames describing PTY processes, so take the extraction slowly. Resolve by running the `ai/tasks/hygiene/reduce-complexity.md` task against `decodeProcessState()` in `src/remote/frame/decode-sessions.ts`. Severity: **low**.
 
 

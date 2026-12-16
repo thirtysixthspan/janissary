@@ -1,6 +1,5 @@
 import { encodeFrame } from '../protocol.js';
 import type { RemoteFrame, ServerFrame } from '../protocol-frames.js';
-import { PENDING_BUFFER_BUDGET_BYTES } from '../serve-detach.js';
 
 // Output, retained-history, and exit frames whose process id has no listener yet.
 //
@@ -35,16 +34,25 @@ export function isProcessFrame(frame: RemoteFrame): frame is PendingFrame {
   return Object.hasOwn(PROCESS_FRAME_TYPES, frame.type);
 }
 
-// The encoded length is kept beside each frame so a claim subtracts only what left, instead of
-// re-encoding every survivor to recompute the total.
-type HeldFrame = { frame: PendingFrame; bytes: number };
+// However long a peer stays detached, its replay buffer never grows past this — an ordinary
+// detachment (minutes to hours) never comes close, while even a week of a chatty ACP agent or a
+// busy remote shell cannot exhaust the remote host's memory.
+export const PENDING_BUFFER_BUDGET_BYTES = 1_000_000;
 
-export class PendingFrames {
-  private frames: HeldFrame[] = [];
+// The encoded length is kept beside each frame so a removal subtracts only what left, instead of
+// re-encoding every survivor to recompute the total.
+type StoredFrame<F> = { frame: F; bytes: number };
+
+// One bounded queue of frames: push encodes once, evicting the oldest whole frames while over
+// the budget, and latches that a drop happened so the caller can report it once. Both the
+// detached peer's pending buffer and the channel's held frames are this queue; only their
+// drains differ.
+export class BoundedFrameQueue<F extends ServerFrame> {
+  private frames: StoredFrame<F>[] = [];
   private bytes = 0;
   private dropped = false;
 
-  hold(frame: PendingFrame): void {
+  push(frame: F): void {
     const bytes = encodeFrame(frame).length;
     this.frames.push({ frame, bytes });
     this.bytes += bytes;
@@ -56,33 +64,22 @@ export class PendingFrames {
     }
   }
 
-  // Everything held for this id, in arrival order, removed from the buffer. Arrival order is the
-  // whole point: a process's output and the exit that ends it must reach its tab in the sequence the
-  // far side produced them, or the tab shows a session that ended before it spoke.
-  claim(id: string): PendingFrame[] {
-    const claimed = this.frames.filter((held) => held.frame.id === id);
-    if (claimed.length === 0) return [];
-    this.frames = this.frames.filter((held) => held.frame.id !== id);
-    this.bytes -= claimed.reduce((total, held) => total + held.bytes, 0);
-    return claimed.map((held) => held.frame);
-  }
-
-  // Every delegated-child frame still held, in arrival order, removed from the buffer. A child
-  // frame is addressed to a run rather than to one process's tab, so an attach that settles
-  // without claiming it still has the caller-side projection to hand it to; its bytes leave too,
-  // so the budget keeps describing only what is still held.
-  claimChildren(): PendingChildFrame[] {
-    const kept: HeldFrame[] = [];
-    const claimed: PendingChildFrame[] = [];
-    let bytes = this.bytes;
+  takeWhere<T extends F>(predicate: (frame: F) => frame is T): T[];
+  takeWhere(predicate: (frame: F) => boolean): F[];
+  takeWhere(predicate: (frame: F) => boolean): F[] {
+    const taken: F[] = [];
+    const kept: StoredFrame<F>[] = [];
     for (const held of this.frames) {
-      if (!isChildFrame(held.frame)) { kept.push(held); continue; }
-      claimed.push(held.frame);
-      bytes -= held.bytes;
+      if (!predicate(held.frame)) { kept.push(held); continue; }
+      taken.push(held.frame);
+      this.bytes -= held.bytes;
     }
     this.frames = kept;
-    this.bytes = bytes;
-    return claimed;
+    return taken;
+  }
+
+  drain(): F[] {
+    return this.takeWhere(() => true);
   }
 
   // Whether anything was dropped since this was last asked, clearing the flag so one overflow is
@@ -97,5 +94,38 @@ export class PendingFrames {
     this.frames = [];
     this.bytes = 0;
     this.dropped = false;
+  }
+}
+
+export class PendingFrames {
+  private frames = new BoundedFrameQueue<PendingFrame>();
+
+  hold(frame: PendingFrame): void {
+    this.frames.push(frame);
+  }
+
+  // Everything held for this id, in arrival order, removed from the buffer. Arrival order is the
+  // whole point: a process's output and the exit that ends it must reach its tab in the sequence the
+  // far side produced them, or the tab shows a session that ended before it spoke.
+  claim(id: string): PendingFrame[] {
+    return this.frames.takeWhere((frame) => frame.id === id);
+  }
+
+  // Every delegated-child frame still held, in arrival order, removed from the buffer. A child
+  // frame is addressed to a run rather than to one process's tab, so an attach that settles
+  // without claiming it still has the caller-side projection to hand it to; its bytes leave too,
+  // so the budget keeps describing only what is still held.
+  claimChildren(): PendingChildFrame[] {
+    return this.frames.takeWhere(isChildFrame);
+  }
+
+  // Whether anything was dropped since this was last asked, clearing the flag so one overflow is
+  // reported once rather than on every subsequent attach.
+  overflowed(): boolean {
+    return this.frames.overflowed();
+  }
+
+  clear(): void {
+    this.frames.clear();
   }
 }
