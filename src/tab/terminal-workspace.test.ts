@@ -36,6 +36,16 @@ describe('terminalConfinement', () => {
     )).toThrow(TabPluginRejection);
   });
 
+  it('routes to the source tab remote workspace when the requested directory names it', () => {
+    expect(terminalConfinement(
+      { dir: '/remote/run-1', offline: false }, {}, undefined,
+      { dir: '/remote/workspace', offline: false },
+      { dir: '/remote/run-1', offline: true },
+    )).toEqual({
+      workspace: { dir: '/remote/run-1', offline: true }, fromSource: true, remote: true,
+    });
+  });
+
   it('lets a plugin ask for offline on a clone that is online', () => {
     expect(terminalConfinement({ dir: own.workspaceDir, offline: true }, undefined, own).workspace)
       .toEqual({ dir: own.workspaceDir, offline: true });

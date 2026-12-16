@@ -273,7 +273,37 @@ describe('launchRemotePluginTab', () => {
 
     launchRemotePluginTab(h.input, 'shell-1', { remote: { join: true } }, joinedFactory, ready);
 
-    expect(joinedFactory).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ cwd: '/remote/run-1' }));
+    expect(joinedFactory).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      cwd: '/remote/run-1', workspaceDir: '/remote/run-1',
+    }));
+  });
+
+  it('starts a joined shell in a projected child\'s workspace when the source cwd is elsewhere', () => {
+    const h = harness({
+      sourceRemote: { address: 'devbox', host: 'devbox' }, workspaceDir: '/remote/work',
+      cwd: '/remote/other', childDirectory: '/remote/run-1',
+    });
+    const joinedFactory = vi.fn((_resources: object, start: TabPluginLaunchStart) => ({ title: 'shell', payload: start }));
+
+    launchRemotePluginTab(h.input, 'shell-1', { remote: { join: true } }, joinedFactory, ready);
+
+    expect(joinedFactory).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      cwd: '/remote/run-1', workspaceDir: '/remote/run-1',
+    }));
+  });
+
+  it('starts a joined shell in a directory inside a projected child\'s clone, in the child\'s workspace', () => {
+    const h = harness({
+      sourceRemote: { address: 'devbox', host: 'devbox' }, workspaceDir: '/remote/work',
+      cwd: '/remote/run-1/src', childDirectory: '/remote/run-1',
+    });
+    const joinedFactory = vi.fn((_resources: object, start: TabPluginLaunchStart) => ({ title: 'shell', payload: start }));
+
+    launchRemotePluginTab(h.input, 'shell-1', { remote: { join: true } }, joinedFactory, ready);
+
+    expect(joinedFactory).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      cwd: '/remote/run-1/src', workspaceDir: '/remote/run-1',
+    }));
   });
 
   it('releases the joined channel reference when the shell factory fails', () => {

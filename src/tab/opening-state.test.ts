@@ -94,6 +94,41 @@ describe('TabOpeningState.openPluginTab', () => {
     expect(tm.tabs[tm.activeTab].runtime?.cwd).toBe('/remote/workspace/src');
   });
 
+  it('routes a terminal confined to a projected child source\'s clone over its channel', () => {
+    const channel = {};
+    const registerRemotePty = vi.fn(() => 'remote-pty-2');
+    const tm = makeTabManager({
+      remote: {
+        workspaceOf: vi.fn(() => '/remote/workspace'),
+        projectedChildOf: vi.fn((label: string) => (
+          label === 'child-1' ? { processId: 'run-1', label, directory: '/remote/run-1' } : undefined
+        )),
+        get: vi.fn(() => channel),
+      },
+      pty: {
+        registerRemotePty, spawnDimensions: () => ({ cols: 80, rows: 24 }), isRunning: () => true,
+        adopt: vi.fn(),
+      },
+      plugins: { declarations: [] },
+    });
+    tm.tabs.push({ label: 'child-1', remote: { address: 'dev@example.test', host: 'example.test' } } as never);
+
+    tm.openPluginTab('fixture', 'fixture', 'remote-shell', 1, 'child-1', (resources) => {
+      resources.spawnTerminal({
+        cwd: '/remote/run-1', workspace: { dir: '/remote/run-1', offline: false },
+        zshHooks: { nonce: 'a'.repeat(32) },
+      });
+      return { title: 'shell', payload: {} };
+    }, {
+      label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' },
+    });
+
+    expect(registerRemotePty).toHaveBeenCalledWith('remote-shell', channel, expect.objectContaining({
+      cwd: '/remote/run-1',
+    }));
+    expect(tm.tabs[tm.activeTab].runtime?.cwd).toBe('/remote/run-1');
+  });
+
   it('refuses a remote workspace when opening without a preset label', () => {
     const tm = makeTabManager({ remote: { workspaceOf: vi.fn(() => '/remote/workspace') } });
     tm.tabs.push({ label: 'remote-shell', remote: { address: 'dev@example.test', host: 'example.test' } } as never);

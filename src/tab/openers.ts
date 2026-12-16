@@ -113,6 +113,7 @@ function withResources<Result>(
   clones: { source?: TabClone; own?: TabClone },
   remoteLabel?: string,
   recordedPtyId?: string,
+  sourceLabel?: string,
 ): { result: Result; fileRefs: string[]; terminalIds: string[]; terminalCwd?: string; confinedToSource: boolean } {
   const fileRefs: string[] = [];
   const terminals: string[] = [];
@@ -130,7 +131,11 @@ function withResources<Result>(
       spawnTerminal: (options) => {
         if (!acceptingResources) throw new Error('plugin tab resources are no longer available');
         const remoteWorkspace = remoteLabel === undefined ? undefined : target.remoteWorkspaceOf(remoteLabel);
-        const confinement = terminalConfinement(options.workspace, clones.source, clones.own, remoteWorkspace);
+        // A tab joined from a projected child confines to the child's clone, which is the
+        // source tab's remote workspace rather than the opened tab's entry workspace. It is
+        // consulted only when a preset label is known to route the spawn remotely.
+        const sourceWorkspace = remoteLabel !== undefined && sourceLabel !== undefined ? target.remoteWorkspaceOf(sourceLabel) : undefined;
+        const confinement = terminalConfinement(options.workspace, clones.source, clones.own, remoteWorkspace, sourceWorkspace);
         const terminal = confinement.remote && remoteLabel !== undefined
           ? target.spawnRemoteTerminal(remoteLabel, { ...options, workspace: confinement.workspace }, recordedPtyId)
           : target.spawnTerminal({ ...options, workspace: confinement.workspace });
@@ -185,7 +190,7 @@ export function openPluginTab(
     : undefined;
   const {
     result: created, fileRefs, terminalIds, terminalCwd, confinedToSource,
-  } = withResources(target, factory, { source, own }, preset?.label, preset?.recordedPtyId);
+  } = withResources(target, factory, { source, own }, preset?.label, preset?.recordedPtyId, sourceLabel);
   activate(target, addPluginTab(target.tabs, creatorIndex, labelPrefix, created.title, {
     id: pluginId,
     instanceKey,
@@ -220,7 +225,7 @@ export function updatePluginTab(
     (candidate) => candidate.plugin?.id === pluginId && candidate.plugin.instanceKey === instanceKey,
   );
   if (!tab?.plugin) return;
-  const { result: update, fileRefs, terminalIds } = withResources(target, factory, { source: tab, own: tab }, tab.label);
+  const { result: update, fileRefs, terminalIds } = withResources(target, factory, { source: tab, own: tab }, tab.label, undefined, tab.label);
   const rekeyed = update.instanceKey !== undefined && update.instanceKey !== instanceKey
     && target.tabs.every((candidate) => candidate.plugin?.id !== pluginId
       || candidate.plugin.instanceKey !== update.instanceKey);

@@ -104,7 +104,7 @@ export async function provisionRemoteWorkspace(
   // Built only after main readiness, from the already-merged tokens and the main label, so no
   // service is published for a failed or stopped main provisioning.
   const runClones = new RemoteRunClones(workspaces, tokens, label);
-  const processes = new RemoteProcesses(emit, result.dir, label, tokens);
+  const processes = new RemoteProcesses(emit, result.dir, label, tokens, workspacePath(''));
   const delegation = new RemoteDelegation({
     processes, runClones, send: emit, catalog,
     followTranscript: context.followTranscript, forgetTranscript: context.forgetTranscript,

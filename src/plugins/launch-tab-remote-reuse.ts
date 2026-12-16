@@ -69,17 +69,20 @@ export function launchJoinedRemotePluginTab(
   if (label === undefined) return undefined;
   if (!managers.remote.attach(label, sourceLabel)) { unavailable(); return undefined; }
 
-  const sourceCwd = managers.tab.cwdOf(sourceLabel) ?? workspaceDir;
   // A projected child's run clone is a sibling of the entry workspace under the same far-side
-  // workspace base, never inside it — but it is the source tab's own place, so a shell joined
-  // from a nested child shown in its metadatabar starts there rather than at the caller's root.
+  // workspace base, never inside it — but it is the source tab's own place, so a tab joined
+  // from a nested child shown in its metadatabar starts in the child's clone, in the child's
+  // workspace, rather than at the caller's root in the caller's workspace. Until the child's
+  // directory is known the entry workspace is both, exactly as before.
   const childDir = managers.remote.projectedChildOf?.(sourceLabel)?.directory;
-  const cwd = isInsideRoot(workspaceDir, sourceCwd) || sourceCwd === childDir ? sourceCwd : workspaceDir;
+  const startWorkspaceDir = childDir ?? workspaceDir;
+  const sourceCwd = managers.tab.cwdOf(sourceLabel) ?? startWorkspaceDir;
+  const cwd = isInsideRoot(startWorkspaceDir, sourceCwd) ? sourceCwd : startWorkspaceDir;
   try {
     managers.tab.openPluginTab(
       declaration.id, declaration.tabLabelPrefix, instanceKey, declaration.payloadSchemaVersion, sourceLabel,
       (resources) => {
-        const payload = factory(resources, { label, cwd, workspaceDir, host: source.remote?.host });
+        const payload = factory(resources, { label, cwd, workspaceDir: startWorkspaceDir, host: source.remote?.host });
         input.validate(payload);
         return payload;
       },
