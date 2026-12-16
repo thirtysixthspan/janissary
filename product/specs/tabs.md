@@ -137,18 +137,29 @@ In the nested harness strip on a harness tab, dragging a sibling moves that sibl
 Shell and harness tabs each show a small metadata row above their
 body: the tab's current working directory (abbreviated the same way as other tab header locations),
 followed by an icon for each of the tab's currently-active flags. A flag with no active state
-contributes no icon — there is no "disabled" indicator — and the row always renders, showing at
-least the working directory, even when a tab has zero active flags.
+contributes no icon — there is no "disabled" indicator — and the row always renders, even when a
+tab has zero active flags, showing at least the working directory. The one case with no
+working-directory text is a workspaced harness tab at its workspace root, whose workspace is
+named on its workspaced flag instead (below), so its row shows no working-directory text.
 
-A workspaced tab's working directory is shown with the workspace symbol instead of the clone's
+A shell tab's working directory is shown with the workspace symbol instead of the clone's
 physical location: the workspace dir itself reads as `$workspace/<name>` (its clone name after the
 symbol, e.g. `$workspace/salih`), and anything the tab `cd`s into inside it as
-`$workspace/<name>/<rest>`. This applies to a remote tab's clone exactly as to a local one —
+`$workspace/<name>/<rest>`. This applies to a remote shell tab's clone exactly as to a local one —
 the remote clone's own path is unusable shorthand for the local `$root` abbreviation, and naming
 the clone keeps a strip of parallel workspaced tabs distinguishable. The symbol changes only
 what the metadata row shows; the working
 directory value itself keeps its ordinary abbreviated form everywhere else (transcript prompt lines,
 search command defaults, file drag-and-drop resolution).
+
+A harness tab does not print its workspace in the bar. Hovering its workspaced (box) flag reads
+`Workspace: <name>` — for example `Workspace: opencode` — naming the clone the same way, and at
+the workspace root no working-directory text appears in its place; below the root, only the part
+below the workspace is shown. This applies to a remote harness tab's clone exactly as to a local
+one, including a projected delegated child, whose own workspace is named on its flag rather than
+the caller's. A harness tab whose working directory is not inside its workspace, or whose
+workspace is not yet known, shows its ordinary working directory as before, and its workspaced
+flag reads "Workspaced".
 
 A remote harness (see `remote-server.md`) shows one extra element: a host chip at the
 **left** of the row, ahead of the working directory, so the row reads "where, then what path there".
@@ -180,7 +191,10 @@ shell tabs, and no others (see `harness-recording.md` § The recording flag). A 
 shows no lit Memory flag until its readiness is published.
 They appear in that order, with the recording icon **first**, so the browser icon sits to the right of the others, the MCP icon to the right of the browser, and the memory icon to the right of the MCP icon. Hovering a flag's
 icon shows a tooltip naming it ("Workspaced", "Auto-permitting", "Auto-resume" or "Auto-resuming",
-"E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). More flags of the
+"E2E browser", "MCP server" or "MCP server in use", "Memory", "recording" or "not recording"). The
+one tooltip that carries a value is the harness workspaced flag's: when the harness tab's
+workspace is named, it reads `Workspace: <name>`; a shell tab's workspaced flag, and a harness
+tab whose workspace is not named, read "Workspaced". More flags of the
 same kind are expected in the future. The workspaced flag is drawn in the same green as the
 browser-in-use flag. While a tab's workspace is still being provisioned, a transient provisioning
 indicator takes the workspaced flag's place, and the workspaced flag replaces it once provisioning

@@ -220,6 +220,48 @@ describe('HarnessTabMeta', () => {
     expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
   });
 
+  it('names the workspace on the workspaced icon instead of showing it in the bar at the workspace root', () => {
+    const { container, getByRole, queryByText } = render(
+      <HarnessTabMeta cwd="~/project/.janissary/workspace/opencode" cwdDisplay="$workspace/opencode" flags={['workspaced']} />,
+    );
+    const flag = getByRole('img', { name: 'Workspace: opencode' });
+    expect(flag).toHaveAttribute('title', 'Workspace: opencode');
+    expect(flag.querySelector('svg[data-icon="box"]')).not.toBeNull();
+    expect(flag).toHaveClass('tab-flag', 'tab-flag--active');
+    expect(container.querySelector('.tab-cwd')).toBeNull();
+    expect(queryByText('$workspace/opencode')).toBeNull();
+  });
+
+  it('keeps only the part below the workspace in the bar for a tab inside its workspace', () => {
+    const { container, getByRole } = render(
+      <HarnessTabMeta cwd="~/project/.janissary/workspace/opencode/src/nested" cwdDisplay="$workspace/opencode/src/nested" flags={['workspaced']} />,
+    );
+    expect(container.querySelector('.tab-cwd')).toHaveTextContent('src/nested');
+    expect(getByRole('img', { name: 'Workspace: opencode' })).toHaveAttribute('title', 'Workspace: opencode');
+  });
+
+  it('names a remote tab workspace on its icon with the host chip still leading the row', () => {
+    const { container, getByLabelText, getByRole } = render(
+      <HarnessTabMeta
+        cwd="/srv/proj/.janissary/workspace/0123456789ab"
+        cwdDisplay="$workspace/0123456789ab"
+        flags={['workspaced']}
+        remote={{ address: 'admin@devbox:/srv/proj', host: 'devbox' }}
+      />,
+    );
+    expect(getByLabelText('Remote')).toHaveTextContent('devbox');
+    expect(container.querySelector('.tab-cwd')).toBeNull();
+    expect(getByRole('img', { name: 'Workspace: 0123456789ab' })).toHaveAttribute('title', 'Workspace: 0123456789ab');
+  });
+
+  it('keeps the symbol text and the plain Workspaced label when the display form names no workspace', () => {
+    const { container, getByRole } = render(
+      <HarnessTabMeta cwd="~/project/.janissary/workspace/bekir" cwdDisplay="$workspace" flags={['workspaced']} />,
+    );
+    expect(container.querySelector('.tab-cwd')).toHaveTextContent('$workspace');
+    expect(getByRole('img', { name: 'Workspaced' })).toHaveAttribute('title', 'Workspaced');
+  });
+
   it('renders the memory flag as a lit brain icon that is a picture, not a control', () => {
     const { getByRole } = render(<HarnessTabMeta cwd="~/project" flags={['memory']} />);
     const flag = getByRole('img', { name: 'Memory' });

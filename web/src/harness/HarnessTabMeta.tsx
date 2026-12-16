@@ -47,6 +47,15 @@ const memoryStates: Record<string, MemoryFlagState | undefined> = {
   memoryDisconnected: 'memoryDisconnected',
 };
 
+function workspaceFromDisplay(cwdDisplay: string | undefined): { name: string; remainder: string } | undefined {
+  if (cwdDisplay === undefined || !cwdDisplay.startsWith('$workspace/')) return undefined;
+  const rest = cwdDisplay.slice('$workspace/'.length);
+  const slash = rest.indexOf('/');
+  const name = slash === -1 ? rest : rest.slice(0, slash);
+  if (!name) return undefined;
+  return { name, remainder: slash === -1 ? '' : rest.slice(slash + 1) };
+}
+
 function MetaChip({ label, value }: { label: string; value: string }) {
   return (
     <span className="tab-meta-chip" aria-label={label} title={`${label}: ${value}`}>
@@ -62,13 +71,15 @@ export function HarnessTabMeta({
   connectionsButton, scheduleButton, onSplit, remoteSession,
 }: Properties) {
   const workspaced = flags?.some((flag) => flag === 'workspaced' || flag === 'provisioning') ?? false;
+  const workspace = workspaceFromDisplay(cwdDisplay);
+  const cwdText = workspace === undefined ? (cwdDisplay ?? cwd) : workspace.remainder;
   return (
     <div className="tab-meta">
       {remote !== undefined && remoteSession !== undefined && !connectionInFlags && (
         <ConnectionPlug state={remoteSession.state} />
       )}
       {remote !== undefined && <RemoteChip remote={remote} />}
-      <span className="tab-cwd">{cwdDisplay ?? cwd}</span>
+      {cwdText ? <span className="tab-cwd">{cwdText}</span> : null}
       {role !== undefined && <MetaChip label="Role" value={role} />}
       {model !== undefined && <MetaChip label="Model" value={model} />}
       {effort !== undefined && <MetaChip label="Effort" value={effort} />}
@@ -87,8 +98,9 @@ export function HarnessTabMeta({
           }
           const display = tabFlagDisplay[flag];
           if (!display) return null;
+          const label = flag === 'workspaced' && workspace !== undefined ? `Workspace: ${workspace.name}` : display.label;
           return (
-            <span key={flag} className={display.className ? `tab-flag ${display.className}` : 'tab-flag'} role="img" aria-label={display.label} title={display.label}>
+            <span key={flag} className={display.className ? `tab-flag ${display.className}` : 'tab-flag'} role="img" aria-label={label} title={label}>
               <FontAwesomeIcon icon={display.icon} />
             </span>
           );
