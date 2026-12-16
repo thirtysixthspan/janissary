@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { PassThrough } from 'node:stream';
 import { HarnessTranscriptTailer } from './tailer.js';
 import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from '../transcript-file.js';
 import { createWriteStream } from 'node:fs';
+import { MAX_PENDING_APPEND_BYTES } from '../../bounded-append-file.js';
 import type { TranscriptSource } from './source.js';
 
 vi.mock('../transcript-file.js', () => ({
@@ -11,11 +13,14 @@ vi.mock('../transcript-file.js', () => ({
 
 const streamMock = vi.hoisted(() => ({ writes: [] as string[], ended: 0 }));
 vi.mock('node:fs', () => ({
-  createWriteStream: vi.fn(() => ({
-    on: vi.fn(),
-    write: vi.fn((chunk: string) => { streamMock.writes.push(chunk); }),
-    end: vi.fn(() => { streamMock.ended += 1; }),
-  })),
+  createWriteStream: vi.fn(() => {
+    const stream = new PassThrough();
+    return Object.assign(stream, {
+      write: vi.fn((chunk: string) => { streamMock.writes.push(chunk); }),
+      end: vi.fn(() => { streamMock.ended += 1; stream.emit('close'); }),
+      destroy: vi.fn(),
+    });
+  }),
 }));
 
 // A source under the test's control: `queue` is drained one poll at a time, and `resolves` decides
@@ -79,6 +84,55 @@ describe('HarnessTranscriptTailer', () => {
     expect(codex.transcriptFile()).toBe('/project/.janissary/transcripts/harness/codex-now.txt');
     claude.dispose();
     codex.dispose();
+  });
+
+  it('reports a directory failure once and still collects later entries', () => {
+    vi.mocked(ensureHarnessTranscriptDirectory).mockImplementationOnce(() => { throw new Error('read only'); });
+    const onUnavailable = vi.fn();
+    const onFileFailure = vi.fn();
+    const tailer = new HarnessTranscriptTailer(
+      'claude', fakeSource([['first'], ['later']]), onUnavailable, true, onFileFailure,
+    );
+    vi.advanceTimersByTime(POLL_MS * 2);
+    expect(tailer.entriesAfter(0)).toEqual(['first', 'later']);
+    expect(onFileFailure).toHaveBeenCalledOnce();
+    expect(onUnavailable).not.toHaveBeenCalled();
+    expect(ensureHarnessTranscriptDirectory).toHaveBeenCalledOnce();
+    expect(createWriteStream).not.toHaveBeenCalled();
+    expect(tailer.transcriptFile()).toBeUndefined();
+    tailer.dispose();
+  });
+
+  it('abandons a failed stream once and retains the path to earlier entries', () => {
+    const onFileFailure = vi.fn();
+    const tailer = new HarnessTranscriptTailer(
+      'claude', fakeSource([['first'], ['later']]), vi.fn(), true, onFileFailure,
+    );
+    vi.advanceTimersByTime(POLL_MS);
+    const stream = vi.mocked(createWriteStream).mock.results[0]?.value;
+    stream.emit('error', new Error('disk full'));
+    stream.emit('error', new Error('disk full'));
+    vi.advanceTimersByTime(POLL_MS);
+    expect(stream.destroy).toHaveBeenCalledOnce();
+    expect(onFileFailure).toHaveBeenCalledOnce();
+    expect(createWriteStream).toHaveBeenCalledOnce();
+    expect(streamMock.writes).toEqual(['first\n\n']);
+    expect(tailer.transcriptFile()).toBe('/project/.janissary/transcripts/harness/claude-now.txt');
+    expect(tailer.entriesAfter(0)).toEqual(['first', 'later']);
+    tailer.dispose();
+  });
+
+  it('abandons a batch that exceeds the pending byte limit', () => {
+    const oversized = 'x'.repeat(MAX_PENDING_APPEND_BYTES);
+    const onFileFailure = vi.fn();
+    const tailer = new HarnessTranscriptTailer(
+      'claude', fakeSource([[oversized], ['later']]), vi.fn(), true, onFileFailure,
+    );
+    vi.advanceTimersByTime(POLL_MS * 2);
+    expect(onFileFailure).toHaveBeenCalledOnce();
+    expect(streamMock.writes).toEqual([]);
+    expect(tailer.entriesAfter(1)).toEqual(['later']);
+    tailer.dispose();
   });
 
   it('serves entries after a caller\'s own index', () => {

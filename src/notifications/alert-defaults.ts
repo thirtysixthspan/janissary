@@ -17,6 +17,7 @@ export const NOTIFICATION_ALERT_DEFAULTS: Record<NotificationEventType, Notifica
   'file-operation': { desktop: true, sound: 'error' },
   'harness-idle': { desktop: true, sound: 'warning' },
   'harness-recording-failed': { desktop: true, sound: 'error' },
+  'harness-transcript-failed': { desktop: true, sound: 'error' },
   'launch-refused': { desktop: true, sound: 'warning' },
   'launch-root-cloned': { desktop: true, sound: 'warning' },
   'launch-workspace-cleaned': { desktop: true, sound: 'warning' },

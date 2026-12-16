@@ -79,6 +79,7 @@ export function notificationText(event: NotificationEventType, tabLabel: string,
     }
     case 'ssh-recording-failed': { return 'ssh recording failed'; }
     case 'harness-recording-failed': { return 'harness recording failed'; }
+    case 'harness-transcript-failed': { return 'harness transcript failed'; }
     case 'shell-recording-failed': { return 'shell recording failed'; }
     case 'shell-transcript-failed': { return 'shell transcript failed'; }
     case 'e2e-browser-gone': { return detail ?? 'e2e browser stopped'; }
