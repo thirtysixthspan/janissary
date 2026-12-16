@@ -3,6 +3,7 @@ import { HarnessAutoApprover } from '../harness/auto-approve.js';
 import { HarnessAutoResumer, RESUME_ENTRY_ID } from '../harness/auto-resume.js';
 import { BusyTracker, type BusyTransition } from '../harness/busy-status.js';
 import { BUSY_TABLE } from '../harness/busy-classify.js';
+import { detectCapture } from '../harness/capture/detect.js';
 import type { ServerFrame } from './protocol-frames.js';
 
 export type HarnessDetection = {
@@ -76,18 +77,11 @@ export function buildHarnessDetection(
       onSettled: resume === undefined ? () => {} : () => { resume.settled(); },
     })
     : undefined;
-  // A settled capture skips the approver and the resumer for the same reason `captureWiring()` does.
+  // The same detection step `captureWiring()` runs locally decides what each capture means; only the
+  // reporting differs, as a frame here instead of a tab write.
   const reader = new HarnessScreenReader(id, cols, rows, (capture) => {
-    let gate: boolean | undefined;
-    if (!capture.settled) {
-      gate = approver?.onCapture(capture);
-      resumer?.onCapture(capture);
-    }
-    const transition = tracker?.observe(capture, harnessName, {
-      gate,
-      stuck: !approver || approver.isStuck,
-      parked: resumer?.isParked ?? false,
-    });
+    const observation = detectCapture(capture, harnessName, approver, resumer);
+    const transition = tracker?.observe(capture, harnessName, observation);
     if (transition) send({ type: 'busy-transition', id, busy: transition.busy, unread: transition.unread });
   });
   return {

@@ -3,17 +3,6 @@
 ## ready
 
 
-* Share the per-capture detection step between the local harness wiring and the far-side remote detection instead of deriving gate, stuck, and parked twice.
-
-Existing Debt: The settled-capture skip and the gate, stuck, and parked inputs to `BusyTracker.observe` are computed in `busyStatusHandler` in `src/harness/busy-status.ts` for local tabs and again inline in `buildHarnessDetection` in `src/remote/serve-processes-detect.ts` for far-side spawns, so the rule deciding what a capture means for busy, gate, and parked state has two owners. Severity: 5/10
-
-Existing Risk: 4/10 - A change to when a settled capture still counts, or to what makes a harness stuck or parked, that lands in only one wiring makes the same harness screen read as working locally and blocked (or the reverse) over a remote session, and the divergence surfaces as a tab dot or a resume that disagrees between local and remote tabs.
-
-Proposal Risk: 2/10 - The observation step becomes one function both sinks call, but the local handler's tab writes (busy and unread application, the gate-needs-user record, dirty emission) and the far side's frame sends stay separate by design, so the extraction must share only the decision and not the reporting.
-
-Proposal: Add an exported helper in `src/harness/busy-status.ts` beside `BusyTracker` that takes the tracker, the harness name, the approver, the resumer, and a capture, and returns the gate, stuck, and parked facts plus the `BusyTransition` from `tracker.observe` — owning the settled-capture skip (the gate is read only from an unsettled capture) and the `stuck` (`!approver || approver.isStuck`) and `parked` (`resumer?.isParked`) derivations both callers currently repeat. Have `busyStatusHandler` in the same file call it and keep everything tab-side exactly as it is (the dot snapshot, `applyBusyTransition`, `recordGateNeedsUser` fed by `gate && !parked && stuck`, and the dirty emission), and have `buildHarnessDetection` in `src/remote/serve-processes-detect.ts` call it from its reader callback, keeping its frame sends (`busy-transition` now carrying the returned transition) and its `ResumeHandlers` redirection untouched. Approver and resumer construction stays split between `buildAutoApprover` in `src/harness/auto-approve-wire.ts` and `buildAutoResumer` in `src/harness/auto-resume-wire.ts` on the local side and the frame sinks on the far side, because those sinks genuinely differ. `src/harness/busy-status.test.ts`, `src/harness/capture/wire.test.ts`, and `src/harness/observers.test.ts` pin the local behaviour, and `src/remote/serve-processes.test.ts` pins the far-side detection; none needs edits beyond imports if the helper's shape forces it.
-
-
 * Give the activity log the same guarded append the notification record already uses, instead of a per-entry append that follows symlinks.
 
 Existing Debt: Two writers append JSON lines under `.janissary/logs/` with opposite discipline: `appendNotificationRecord` in `src/notifications/record.ts` re-checks its directory with `lstat` on every write and opens with `O_NOFOLLOW` after an `fstat` regular-file check, while `ActivityLogger.append` in `src/activity-log/logger.ts` runs `mkdirSync` and `appendFileSync` on every transcript entry with no symlink or file-type check at all. Severity: 5/10

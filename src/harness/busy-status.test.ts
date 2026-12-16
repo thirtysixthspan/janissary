@@ -3,6 +3,8 @@ import { busyStatusHandler, BusyTracker } from './busy-status.js';
 import { endsWithRecap, classifyBusy } from './busy-classify.js';
 import { HarnessScreenReader, type ScreenCapture } from './screen.js';
 import { HarnessAutoApprover } from './auto-approve.js';
+import type { HarnessAutoResumer } from './auto-resume.js';
+import { detectCapture } from './capture/detect.js';
 import { HARNESS_IDLE_ESCALATION_MS, disposeHarnessIdleEscalations } from './idle-notification.js';
 import { NotificationQueue } from '../notifications/queue.js';
 import { fakeNotificationsHost } from '../notifications/tab-test-fixture.js';
@@ -269,8 +271,9 @@ describe('busyStatusHandler debounce', () => {
       markUnread: vi.fn(),
       clearUnread: vi.fn(),
     };
-    const handler = busyStatusHandler(name, name, { tab } as unknown as Managers, undefined);
-    if (!handler) throw new Error(`no busy entry for ${name}`);
+    const busyHandler = busyStatusHandler(name, name, { tab } as unknown as Managers);
+    if (!busyHandler) throw new Error(`no busy entry for ${name}`);
+    const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, name, undefined, undefined)); };
     return { tab, handler };
   }
 
@@ -355,7 +358,7 @@ describe('busyStatusHandler debounce', () => {
 
   it('returns undefined for a harness with no table entry', () => {
     const tab = { addBusy: vi.fn(), deleteBusy: vi.fn(), markUnread: vi.fn() };
-    expect(busyStatusHandler('mystery', 'mystery', { tab } as unknown as Managers, undefined)).toBeUndefined();
+    expect(busyStatusHandler('mystery', 'mystery', { tab } as unknown as Managers)).toBeUndefined();
   });
 
   it('claude: does not badge the tab unread when the ready transition\'s last line is a recap', () => {
@@ -401,12 +404,9 @@ describe('busyStatusHandler state push', () => {
     const approver = autoApprove
       ? new HarnessAutoApprover({ harnessName: name, approve: vi.fn(), notify: vi.fn() })
       : undefined;
-    const busyHandler = busyStatusHandler(name, name, { tab } as unknown as Managers, approver);
+    const busyHandler = busyStatusHandler(name, name, { tab } as unknown as Managers);
     if (!busyHandler) throw new Error(`no busy entry for ${name}`);
-    const handler = (next: ScreenCapture) => {
-      approver?.onCapture(next);
-      busyHandler(next);
-    };
+    const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, name, approver, undefined)); };
     return { tabs, handler };
   }
 
@@ -505,12 +505,9 @@ describe('busyStatusHandler and the gate the user has to answer', () => {
     const approver = autoApprove
       ? new HarnessAutoApprover({ harnessName: name, approve: vi.fn(), notify: vi.fn() })
       : undefined;
-    const busyHandler = busyStatusHandler(name, name, { tab } as unknown as Managers, approver);
+    const busyHandler = busyStatusHandler(name, name, { tab } as unknown as Managers);
     if (!busyHandler) throw new Error(`no busy entry for ${name}`);
-    const handler = (next: ScreenCapture) => {
-      approver?.onCapture(next);
-      busyHandler(next);
-    };
+    const handler = (next: ScreenCapture) => { busyHandler(next, detectCapture(next, name, approver, undefined)); };
     return { tabs, handler };
   }
 
@@ -601,12 +598,12 @@ describe('busyStatusHandler idle escalation', () => {
       },
       notifications: new NotificationQueue(),
     } as unknown as Managers;
-    const resumer = { isParked: false };
-    const busy = busyStatusHandler(name, name, managers, approver, resumer);
+    // A stand-in whose parked state a case sets directly, rather than one that recognizes a limit itself.
+    const resumer = { isParked: false, onCapture: () => {} };
+    const busy = busyStatusHandler(name, name, managers);
     if (!busy) throw new Error(`no busy entry for ${name}`);
     const handler = (next: ScreenCapture) => {
-      approver?.onCapture(next);
-      busy(next);
+      busy(next, detectCapture(next, name, approver, resumer as unknown as HarnessAutoResumer));
     };
     const messages = () => managers.notifications.all.map((n) => n.message);
     current = managers;

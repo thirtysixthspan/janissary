@@ -1,6 +1,6 @@
 import type { ScreenCapture } from './screen.js';
-import { detectPermissionGate, type HarnessAutoApprover } from './auto-approve.js';
-import type { HarnessAutoResumer } from './auto-resume.js';
+import { detectPermissionGate } from './auto-approve.js';
+import type { CaptureObservation } from './capture/detect.js';
 import { BUSY_TABLE, classifyBusy, endsWithRecap } from './busy-classify.js';
 import { armHarnessIdleEscalation } from './idle-notification.js';
 import { messageBus } from '../bus.js';
@@ -12,10 +12,9 @@ type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean };
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
-// or server-side against a remote harness with no tab state to read at all. `stuck` is the caller's
-// `!approver || approver.isStuck` — auto-approve missing or unable to clear the gate — since only the
-// caller knows whether an approver exists for this tab. `parked` is the caller's resumer's `isParked`
-// — a usage limit the app has recognized and scheduled a resume for.
+// or server-side against a remote harness with no tab state to read at all. Both callers take `gate`,
+// `stuck` (auto-approve missing or unable to clear the gate), and `parked` (a usage limit the app has
+// recognized and scheduled a resume for) from `detectCapture`, which owns what a capture means for them.
 //
 // A visible permission gate outranks the busy/ready signals: the harness is idle, blocked on the
 // user, so busy clears immediately, and `unread` is raised exactly when nothing is going to answer
@@ -105,30 +104,29 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
 
 // Build the per-tab capture handler that keeps the tab's busy dot in sync with the harness's
 // actual state, or undefined when the harness has no detector (leaving the coarse spawn-to-exit
-// busy behavior untouched). Whenever a capture flips the busy flag or the unread badge,
-// `state: dirty` is emitted so clients see the change immediately — without it, a backgrounded
-// tab's dot would sit stale until the next unrelated state push.
+// busy behavior untouched). Each capture arrives with what `detectCapture` resolved it to mean, so
+// this handler only reports that decision onto the tab. Whenever a capture flips the busy flag or the
+// unread badge, `state: dirty` is emitted so clients see the change immediately — without it, a
+// backgrounded tab's dot would sit stale until the next unrelated state push.
 export function busyStatusHandler(
-  name: string, label: string, managers: Managers, approver: HarnessAutoApprover | undefined,
-  resumer?: HarnessAutoResumer,
-): ((capture: ScreenCapture, gate?: boolean) => void) | undefined {
+  name: string, label: string, managers: Managers,
+): ((capture: ScreenCapture, observation: CaptureObservation) => void) | undefined {
   if (!Object.hasOwn(BUSY_TABLE, name)) return undefined;
   const tracker = new BusyTracker();
-  return (capture, gate = detectPermissionGate(capture.text, name)) => {
+  return (capture, observation) => {
     // The snapshot decides whether to emit at all, and the gate is part of it: a tab flipping into or out
     // of a permission prompt with no busy or badge change is still a change the launcher's needs-input
     // tier has to hear about, and comparing only the dot would leave it silent until some unrelated
     // mutation moved something else.
     const before = dotSnapshot(managers, label);
-    const parked = resumer?.isParked ?? false;
     // What the tab is recorded as is not whether a gate is on screen but whether anybody has to answer
     // it — the same question `observe` is asked through `stuck`, from the same inputs. A gate the
     // approver is clearing, and a tab parked on a resume the application has already scheduled, are
     // waiting on nobody, and recording them as needing the user would raise the launcher's highest tier
     // for a prompt that is already being answered.
-    const stuck = !approver || approver.isStuck;
+    const { gate, stuck, parked } = observation;
     const needsUser = gate && !parked && stuck;
-    const transition = tracker.observe(capture, name, { gate, stuck, parked });
+    const transition = tracker.observe(capture, name, observation);
     if (transition) applyBusyTransition(managers, label, transition);
     // A gate is a screen state the tab has to remember, because nothing downstream can re-read the
     // capture it was seen in — the launcher's needs-input tier asks whether this tab is waiting on the
