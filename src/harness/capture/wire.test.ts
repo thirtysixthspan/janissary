@@ -52,7 +52,21 @@ describe('captureWiring', () => {
     handler?.(frame);
 
     expect(approver.onCapture).toHaveBeenCalledExactlyOnceWith(frame);
-    expect(busy).toHaveBeenCalledExactlyOnceWith(frame, gate);
+    expect(busy).toHaveBeenCalledExactlyOnceWith(frame, { gate, stuck: false, parked: false });
+  });
+
+  it('hands the busy handler the approver’s stuck state and the resumer’s parked state', () => {
+    approver.isStuck = true;
+    resumer.isParked = true;
+    approver.onCapture.mockReturnValue(false);
+    try {
+      const { handler } = captureWiring(managers, 'codex', 'codex', 'pty-1', true, true);
+      handler?.(capture());
+      expect(busy).toHaveBeenCalledExactlyOnceWith(capture(), { gate: false, stuck: true, parked: true });
+    } finally {
+      approver.isStuck = false;
+      resumer.isParked = false;
+    }
   });
 
   it('feeds a settled re-read to the busy handler only', () => {
@@ -60,7 +74,7 @@ describe('captureWiring', () => {
     handler?.(capture(true));
     expect(approver.onCapture).not.toHaveBeenCalled();
     expect(resumer.onCapture).not.toHaveBeenCalled();
-    expect(busy).toHaveBeenCalledWith(capture(true), undefined);
+    expect(busy).toHaveBeenCalledWith(capture(true), { gate: false, stuck: false, parked: false });
   });
 
   it('builds no resumer for a launch with auto-resume off, and reports none', () => {
