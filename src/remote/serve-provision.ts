@@ -41,6 +41,8 @@ export type ProvisionContext = {
   idle: () => boolean;
   stopping: () => boolean;
   provisioned: (workspace: ProvisionedWorkspace) => void;
+  followTranscript?: (id: string, harness: string, dir: string) => void;
+  forgetTranscript?: (id: string) => void;
 };
 
 /**
@@ -103,7 +105,10 @@ export async function provisionRemoteWorkspace(
   // service is published for a failed or stopped main provisioning.
   const runClones = new RemoteRunClones(workspaces, tokens, label);
   const processes = new RemoteProcesses(emit, result.dir, label, tokens);
-  const delegation = new RemoteDelegation({ processes, runClones, send: emit, catalog });
+  const delegation = new RemoteDelegation({
+    processes, runClones, send: emit, catalog,
+    followTranscript: context.followTranscript, forgetTranscript: context.forgetTranscript,
+  });
   processes.attachDelegation(delegation);
   context.provisioned({
     dir: result.dir,

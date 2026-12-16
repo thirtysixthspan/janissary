@@ -36,6 +36,8 @@ export type RemoteDelegationOptions = Readonly<{
   rolesRelay?: ToolExecutor;
   now?: () => string;
   newRunId?: () => string;
+  followTranscript?: (id: string, harness: string, dir: string) => void;
+  forgetTranscript?: (id: string) => void;
 }>;
 
 // The identity a remote harness's scoped bearer resolves to. On this host the process id is the
@@ -93,6 +95,7 @@ export class RemoteDelegation implements ProcessDelegation {
   private readonly service: RunService;
   private readonly launch: RemoteRunLaunch;
   private readonly link: RunLink;
+  private readonly forgetTranscript: ((id: string) => void) | undefined;
   private readonly explicitRelay: ToolExecutor | undefined;
   private boundRelay: ToolExecutor | undefined;
   readonly bindRolesRelay = (relay: ToolExecutor): void => {
@@ -101,6 +104,7 @@ export class RemoteDelegation implements ProcessDelegation {
 
   constructor(options: RemoteDelegationOptions) {
     this.questions = options.processes.questions;
+    this.forgetTranscript = options.forgetTranscript;
     this.explicitRelay = options.rolesRelay;
     this.catalog = copyModelCatalog(options.catalog);
     this.link = new RunLink({
@@ -123,6 +127,7 @@ export class RemoteDelegation implements ProcessDelegation {
       send: options.send,
       ...(options.openCodeApi !== undefined && { openCodeApi: options.openCodeApi }),
       ...(options.now !== undefined && { now: options.now }),
+      ...(options.followTranscript !== undefined && { followTranscript: options.followTranscript }),
       isKnownModel: (harness, model) => knownModel(this.catalog, harness, model),
     });
     const shared = createHarnessExecutor(this.service, remoteCaller);
@@ -158,7 +163,10 @@ export class RemoteDelegation implements ProcessDelegation {
     messageBus.emit('models', { type: 'changed' });
   }
 
-  processFinished(id: string): void { this.launch.processFinished(id); }
+  processFinished(id: string): void {
+    this.forgetTranscript?.(id);
+    this.launch.processFinished(id);
+  }
 
   processClosed(id: string): void { this.launch.processClosed(id); }
 

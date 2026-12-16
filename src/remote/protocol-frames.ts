@@ -217,7 +217,9 @@ export type ServerFrame =
   // local tab's browser flag as in use. The id alone: a start has nothing to say beyond that it
   // happened, and `browser-exited` ends it.
   | { type: 'browser-started'; id: string }
-  | { type: 'transcript'; blocks: string[]; error?: string }
+  // `id` names the process whose session record the blocks came from — optional so a far side
+  // that never heard of it still feeds the entry owner's transcript, exactly as before.
+  | { type: 'transcript'; id?: string; blocks: string[]; error?: string }
   // One piped process's retained history, as the runs the far side saw them in: what was written to
   // it and what it produced, in order. Sent only when an attach is rebuilding tabs, and never for a
   // `pty` process, whose tty already echoed its input into the retained output. It is a frame of its

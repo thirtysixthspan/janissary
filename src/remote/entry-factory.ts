@@ -158,7 +158,7 @@ export function createRemoteEntry({
         case 'mcp-cancel': { mcpRelay.cancel(frame); break; }
         case 'browser-exited': { notifyBrowserGone(managers, frame.id, frame.message); break; }
         case 'browser-started': { notifyBrowserStarted(managers, frame.id); break; }
-        default: { transcript.push(frame.blocks, frame.error); }
+        default: { managers.remote.pushTranscript(entry, frame); }
         }
       },
       onError: (message) => {

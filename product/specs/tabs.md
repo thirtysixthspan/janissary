@@ -297,7 +297,9 @@ See [[diff-tab]] for what the tab shows and does. When the shown tab is a nested
 Harness tabs show a clipboard-icon button, tooltip "Open transcript", but clicking it opens
 the harness's **session transcript** file instead (the same file `harness transcript` opens — see
 [[harness]] § Session transcript), since a harness tab has no command-bar transcript of its own. The
-button is a no-op when the harness has no session transcript available yet. Shell tabs show the same
+button is a no-op when the harness has no session transcript available yet. When the shown tab is a
+nested delegated child projected from a remote host, the button opens the child's own session
+transcript, fed by the child's session record on the far host — never the caller's. Shell tabs show the same
 button once the shell's text transcript file has opened, and it opens that file in an editor tab (see
 [[shell-tab]] § Text transcript).
 

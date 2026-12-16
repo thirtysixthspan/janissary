@@ -619,6 +619,44 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('routes transcript frames to the child source and the owner source by process id', () => {
+    const h = setup();
+    h.frame(created);
+    const owner = h.remote.transcriptSource(h.tab.label, 'r1');
+    const child = h.remote.transcriptSource(created.title, 'child1');
+    expect(child).not.toBe(owner);
+
+    h.frame({ type: 'transcript', id: 'child1', blocks: ['child block'] });
+    h.frame({ type: 'transcript', id: 'r1', blocks: ['owner block'] });
+    h.frame({ type: 'transcript', blocks: ['unaddressed block'] });
+
+    expect(child?.poll()).toEqual(['child block']);
+    expect(owner?.poll()).toEqual(['owner block', 'unaddressed block']);
+    h.remote.dispose();
+  });
+
+  it('buffers a child\'s transcript frames that arrive before its tab is projected', () => {
+    const h = setup();
+    h.frame({ type: 'transcript', id: 'child1', blocks: ['early child block'] });
+    h.frame(created);
+
+    expect(h.remote.transcriptSource(created.title, 'child1')?.poll()).toEqual(['early child block']);
+    h.remote.dispose();
+  });
+
+  it('drops a released child\'s transcript source', () => {
+    const h = setup();
+    h.frame(created);
+    h.remote.transcriptSource(created.title, 'child1');
+    const entry = h.remote.entryOf(h.tab.label)!;
+    expect(entry.transcripts?.has('child1')).toBe(true);
+
+    h.remote.release(created.title);
+
+    expect(entry.transcripts?.has('child1')).toBe(false);
+    h.remote.dispose();
+  });
+
   it('reconciles the projected child set after a reconnect without duplicates', () => {
     vi.useFakeTimers();
     const h = setup();

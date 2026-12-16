@@ -681,6 +681,7 @@ describe('frame codec', () => {
       { type: 'output', id: 'r1', data: 'done' },
       { type: 'exit', id: 'r1', exitCode: 0 },
       { type: 'transcript', blocks: ['first', 'second'] },
+      { type: 'transcript', id: 'child1', blocks: ['child line'] },
       {
         type: 'shell-history', id: 'agent',
         runs: [
@@ -957,6 +958,8 @@ describe('frame codec', () => {
     ['output without string data', { type: 'output', id: 'r1', data: [] }],
     ['exit with a fractional code', { type: 'exit', id: 'r1', exitCode: 1.5 }],
     ['transcript with a non-string block', { type: 'transcript', blocks: ['b25l', 2] }],
+    ['transcript with an empty process id', { type: 'transcript', id: '', blocks: [] }],
+    ['transcript with a non-string process id', { type: 'transcript', id: 7, blocks: [] }],
     ['shell-history without an id', { type: 'shell-history', runs: [] }],
     ['shell-history without a runs list', { type: 'shell-history', id: 'agent' }],
     ['shell-history with an unknown run source', { type: 'shell-history', id: 'agent', runs: [{ source: 'echo', text: 'bHM=' }] }],

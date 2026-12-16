@@ -191,6 +191,8 @@ export class RemoteServer {
         this.provisioned = workspace;
         workspace.processes.linkChanged(this.disconnectedAt);
       },
+      followTranscript: (id, harness, dir) => { this.transcripts.follow(id, harness, dir); },
+      forgetTranscript: (id) => { this.transcripts.forget(id); },
     }, frame.label, frame.tokens ?? {}, frame.identity ?? {}, cloned, frame.depth, frame.catalog);
   }
 
@@ -220,7 +222,7 @@ export class RemoteServer {
       this.emit({ type: 'exit', id: frame.id, exitCode: 1 });
       return;
     }
-    if (frame.harness !== undefined) this.transcripts.follow(frame.harness, this.provisioned?.dir);
+    if (frame.harness !== undefined) this.transcripts.follow(frame.id, frame.harness, this.provisioned?.dir);
   }
 
   linked(): boolean {

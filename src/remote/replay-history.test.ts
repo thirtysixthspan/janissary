@@ -43,6 +43,20 @@ describe('ReplayHistory', () => {
     expect(history.frames(true)).toEqual([]);
   });
 
+  it('replays transcript blocks grouped per process, each with its own error', () => {
+    const history = new ReplayHistory();
+    history.record({ type: 'transcript', id: 'owner', blocks: ['owner first'] });
+    history.record({ type: 'transcript', id: 'child', blocks: ['child first'] });
+    history.record({ type: 'transcript', id: 'owner', blocks: ['owner second'] });
+    history.record({ type: 'transcript', id: 'child', blocks: [], error: 'child read failed' });
+
+    expect(history.frames(false)).toEqual([]);
+    expect(history.frames(true)).toEqual([
+      { type: 'transcript', id: 'owner', blocks: ['owner first', 'owner second'] },
+      { type: 'transcript', id: 'child', blocks: ['child first'], error: 'child read failed' },
+    ]);
+  });
+
   it('bounds history and keeps the newest part of an oversized terminal chunk', () => {
     const history = new ReplayHistory();
     history.record({ type: 'output', id: 'pty', data: 'old'.repeat(REPLAY_HISTORY_CHARS) + 'latest' });
