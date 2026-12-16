@@ -410,7 +410,7 @@ describe('demo/janus lofted clothed body', () => {
     const nodes = collectRuntimeNodes(result.scene);
     const bufferGeometries = new Set(result.bufferGeometries);
     const meshByName = new Map(nodes.filter((node) => node.geometry).map((node) => [node.name, node]));
-    for (const partName of ['torso', 'kaftan-bodice', 'kaftan-skirt', 'right-sleeve', 'left-sleeve', 'right-salvar-leg', 'left-salvar-leg', 'right-boot-shaft', 'left-boot-shaft', 'linen-placket']) {
+    for (const partName of ['torso', 'kaftan-bodice', 'kaftan-skirt', 'right-sleeve', 'left-sleeve', 'right-salvar-leg', 'left-salvar-leg', 'right-boot-shaft', 'left-boot-shaft', 'linen-placket', 'linen-collar', 'waistband', 'right-boot-foot', 'left-boot-foot']) {
       const mesh = meshByName.get(partName);
       expect(mesh).toBeDefined();
       expect(bufferGeometries.has(mesh.geometry)).toBe(true);
