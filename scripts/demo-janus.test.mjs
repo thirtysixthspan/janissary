@@ -54,6 +54,7 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
   const rendererCalls = [];
   const setSizeCalls = [];
   const renderCalls = [];
+  const bufferGeometries = [];
   class FakeWebGLRenderer {
     constructor(options) {
       rendererCalls.push(options);
@@ -102,6 +103,9 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
   class FakeBufferGeometry {
     attributes = {};
     index = null;
+    constructor() {
+      bufferGeometries.push(this);
+    }
     setAttribute(attributeName, value) {
       this.attributes[attributeName] = value;
     }
@@ -211,7 +215,28 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
   }
   vm.createContext(sandbox);
   new vm.Script(SOLDIER_JS).runInContext(sandbox);
-  return { status, canvas, window: windowFake, rendererCalls, setSizeCalls, renderCalls };
+  return { status, canvas, window: windowFake, rendererCalls, setSizeCalls, renderCalls, scene: renderCalls[0]?.[0] ?? null, bufferGeometries };
+}
+
+function collectRuntimeNodes(root) {
+  const nodes = [];
+  const visit = (node) => {
+    if (node === null || typeof node !== 'object') {
+      return;
+    }
+    nodes.push(node);
+    if (Array.isArray(node.children)) {
+      for (const child of node.children) {
+        visit(child);
+      }
+    }
+  };
+  visit(root);
+  return nodes;
+}
+
+function runtimeNames(nodes) {
+  return nodes.map((node) => node.name).filter((name) => typeof name === 'string' && name !== '');
 }
 
 describe('demo/janus file-based page shell', () => {
@@ -344,9 +369,7 @@ describe('demo/janus lofted clothed body', () => {
     for (const apiName of ['BufferGeometry', 'CatmullRomCurve3', 'ExtrudeGeometry', 'TubeGeometry', 'MeshStandardMaterial']) {
       expect(SOLDIER_JS).toContain(apiName);
     }
-    for (const partName of ['loftMesh', "'torso'", "'kaftan-bodice'", "'kaftan-skirt'", "'right-sleeve'", "'left-sleeve'", "'-salvar-leg'", "'-boot-shaft'"]) {
-      expect(SOLDIER_JS).toContain(partName);
-    }
+    expect(SOLDIER_JS).toContain('loftMesh');
     expect(SOLDIER_JS).toContain('foldAngle');
     expect(SOLDIER_JS).toContain('foldAlong');
     expect(SOLDIER_JS).toContain('capEnd: true');
@@ -362,36 +385,121 @@ describe('demo/janus lofted clothed body', () => {
     expect(SOLDIER_JS).not.toContain('metalness');
   });
 
-  it('names the clothing parts and wrist attachment points without later-subplan groups', () => {
-    for (const partName of ["'kaftan'", "'linen-undershirt'", "'şalvar'", "'boots'", "'right-wrist'", "'left-wrist'", "'-boot'"]) {
-      expect(SOLDIER_JS).toContain(partName);
+  it('carries the clothing hierarchy and wrist attachment points at runtime without later-subplan groups', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const names = runtimeNames(nodes);
+    for (const groupName of ['figure', 'linen-undershirt', 'kaftan', 'şalvar', 'boots', 'right-boot', 'left-boot', 'right-wrist', 'left-wrist']) {
+      expect(names).toContain(groupName);
     }
-    for (const laterPart of ["'head'", "'hands'", "'headwear'", "'sash'", "'yatağan'", "'matchlock'"]) {
-      expect(SOLDIER_JS).not.toContain(laterPart);
+    const figure = nodes.find((node) => node.name === 'figure');
+    expect(figure).toBeDefined();
+    const figureChildNames = figure.children.map((child) => child.name);
+    for (const childName of ['linen-undershirt', 'kaftan', 'şalvar', 'boots', 'right-wrist', 'left-wrist']) {
+      expect(figureChildNames).toContain(childName);
+    }
+    for (const laterPart of ['head', 'hands', 'headwear', 'sash', 'yatağan', 'matchlock']) {
+      expect(names).not.toContain(laterPart);
     }
   });
 
-  it('carries the layered collar, trim, closure, and boot details', () => {
-    for (const detailName of [
-      "'linen-placket'",
-      "'linen-collar'",
-      '-lapel',
-      '-collar-flap',
-      '-braid-trim-',
-      '-frog-button-',
-      "'back-seam'",
-      "'hem-trim'",
-      "'back-vent'",
-      '-cuff',
-      '-sole',
-      '-heel',
-      '-toe-cap',
-      '-heel-counter',
-      '-buckle',
-      '-ankle-crease',
-      '-boot-back-seam',
-    ]) {
-      expect(SOLDIER_JS).toContain(detailName);
+  it('builds the named loft meshes with runtime buffer geometry', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const bufferGeometries = new Set(result.bufferGeometries);
+    const meshByName = new Map(nodes.filter((node) => node.geometry).map((node) => [node.name, node]));
+    for (const partName of ['torso', 'kaftan-bodice', 'kaftan-skirt', 'right-sleeve', 'left-sleeve', 'right-salvar-leg', 'left-salvar-leg', 'right-boot-shaft', 'left-boot-shaft', 'linen-placket']) {
+      const mesh = meshByName.get(partName);
+      expect(mesh).toBeDefined();
+      expect(bufferGeometries.has(mesh.geometry)).toBe(true);
+    }
+  });
+
+  it('keeps every lofted buffer geometry finite with in-bounds integer indices', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const bufferGeometries = new Set(result.bufferGeometries);
+    const loftMeshes = nodes.filter((node) => node.geometry && bufferGeometries.has(node.geometry));
+    expect(loftMeshes).toHaveLength(result.bufferGeometries.length);
+    expect(loftMeshes.length).toBeGreaterThan(0);
+    for (const mesh of loftMeshes) {
+      const geometry = mesh.geometry;
+      const position = geometry.attributes.position;
+      expect(position).toBeDefined();
+      expect(position.itemSize).toBeGreaterThan(0);
+      expect(position.values.length % position.itemSize).toBe(0);
+      const vertexCount = position.values.length / position.itemSize;
+      expect(vertexCount).toBeGreaterThan(0);
+      for (const value of position.values) {
+        expect(Number.isFinite(value)).toBe(true);
+      }
+      expect(Array.isArray(geometry.index)).toBe(true);
+      expect(geometry.index.length).toBeGreaterThan(0);
+      for (const index of geometry.index) {
+        expect(Number.isSafeInteger(index)).toBe(true);
+        expect(index).toBeGreaterThanOrEqual(0);
+        expect(index).toBeLessThan(vertexCount);
+      }
+    }
+  });
+
+  it('carries the layered collar, trim, closure, and boot details at runtime', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const names = runtimeNames(collectRuntimeNodes(result.scene));
+    const detailNames = [
+      'linen-placket',
+      'linen-collar',
+      'right-lapel',
+      'left-lapel',
+      'right-collar-flap',
+      'left-collar-flap',
+      'back-collar',
+      'back-seam',
+      'hem-trim',
+      'back-vent',
+      'waistband',
+      'right-cuff',
+      'left-cuff',
+      'right-cuff-flap',
+      'left-cuff-flap',
+      'right-sole',
+      'left-sole',
+      'right-heel',
+      'left-heel',
+      'right-toe-cap',
+      'left-toe-cap',
+      'right-heel-counter',
+      'left-heel-counter',
+      'right-buckle',
+      'left-buckle',
+      'right-ankle-crease',
+      'left-ankle-crease',
+      'right-ankle-crease-lower',
+      'left-ankle-crease-lower',
+      'right-boot-back-seam',
+      'left-boot-back-seam',
+      'right-boot-strap',
+      'left-boot-strap',
+      'right-vent-trim',
+      'left-vent-trim',
+    ];
+    for (const sideName of ['right', 'left']) {
+      for (let cordIndex = 0; cordIndex < 2; cordIndex += 1) {
+        detailNames.push(`${sideName}-braid-trim-${cordIndex}`);
+      }
+      for (let rowIndex = 0; rowIndex < 3; rowIndex += 1) {
+        detailNames.push(`${sideName}-frog-button-${rowIndex}`);
+      }
+    }
+    for (let rowIndex = 0; rowIndex < 3; rowIndex += 1) {
+      detailNames.push(`frog-closure-${rowIndex}`);
+    }
+    for (const detailName of detailNames) {
+      expect(names).toContain(detailName);
     }
   });
 
