@@ -12,29 +12,6 @@ export type RemoteFileToolPort = {
   owner: RemoteFileCacheOwner;
 };
 
-// One port per live remote channel, kept after the read: the cache record a file-tool editor leaves
-// points at this port, so later saves and renames ride the same session. A channel that ends still
-// answers through it with the connection's own reason, the way a navigator port does.
-const ports = new Map<string, RemoteFileToolPort>();
-
-function forgetPort(label: string): RemoteFileToolPort | undefined {
-  const existing = ports.get(label);
-  if (existing) ports.delete(label);
-  return existing;
-}
-
-export function releaseRemoteFileToolPort(label: string): void {
-  forgetPort(label)?.port.dispose();
-}
-
-export function releaseRemoteFileToolPortOnClose(label: string): void {
-  const existing = ports.get(label);
-  if (!existing || existing.channel.attached) return;
-  ports.delete(label);
-  existing.channel.detachNavigator(existing.session);
-  existing.port.dispose();
-}
-
 export function remoteFileToolPort(managers: Managers, label: string): RemoteFileToolPort | undefined {
   const tab = managers.tab.byLabel(label);
   const entry = managers.remote.entryOf(label);
@@ -48,12 +25,13 @@ export function remoteFileToolPort(managers: Managers, label: string): RemoteFil
     : child.directory;
   const owner = remoteCacheOwner(entry);
   if (!channel || !ready || !root || !owner) return undefined;
-  const existing = ports.get(label);
-  if (existing?.channel === channel && existing.root === root) return existing;
-  if (existing) releaseRemoteFileToolPort(label);
   const session = `mcp-${label}`;
+  const ports = entry.fileToolPorts ??= new Map<string, RemoteFileToolPort>();
+  const existing = ports.get(session);
+  if (existing?.channel === channel && existing.root === root) return existing;
+  existing?.port.dispose();
   const port = new RemoteFileSystemPort(channel, session, ready);
   const created = { channel, session, port, root, owner };
-  ports.set(label, created);
+  ports.set(session, created);
   return created;
 }

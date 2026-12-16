@@ -2,6 +2,8 @@ import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { clearRemoteFileCacheForWorkspace, type RemoteFileCacheOwner } from '../file-navigator/remote/file-cache.js';
+import { ENDED_REASON } from '../file-navigator/remote/port-requests.js';
+import type { RemoteFileToolPort } from '../mcp/remote-file-port.js';
 import type { RemoteChannel } from './channel/index.js';
 import type { RemoteProcessState } from './protocol-frames.js';
 import type { RemoteTranscriptSource } from './transcript-source.js';
@@ -20,6 +22,7 @@ export type RemoteEntry = {
   resolveReady: (dir: string) => void;
   rejectReady: (error: Error) => void;
   workspaceDir?: string;
+  fileToolPorts?: Map<string, RemoteFileToolPort>;
   home?: string;
   settled: boolean;
   closed: boolean;
@@ -103,11 +106,14 @@ export function dropRemoteLabels(entries: Map<string, RemoteEntry>, entry: Remot
  * returned rather than called, since only some endings tell the tabs (see `terminateRemoteEntry`).
  * The labels are left for the caller, which knows the table they sit in (`dropRemoteLabels`).
  */
-export function markEntryEnded(entry: RemoteEntry): RemoteLaunchHandlers[] {
+export function markEntryEnded(entry: RemoteEntry, closeRemote = true): RemoteLaunchHandlers[] {
   if (entry.closed) return [];
   entry.closed = true;
   entry.attach.stop();
   cancelSessionState(entry);
+  const fileToolPorts = entry.fileToolPorts?.values() ?? [];
+  for (const { port } of fileToolPorts) port.dispose({ reason: ENDED_REASON, closeRemote });
+  entry.fileToolPorts = undefined;
   const owner = remoteCacheOwner(entry);
   if (owner) clearRemoteFileCacheForWorkspace(owner);
   const handlers = [...entry.handlers.values()];
@@ -224,7 +230,7 @@ export function dropTerminatedSessionRecord(managers: Managers, session: string 
  */
 export function detachRemoteEntry(entry: RemoteEntry): boolean {
   if (entry.closed || !isEstablished(entry)) return false;
-  markEntryEnded(entry);
+  markEntryEnded(entry, false);
   entry.channel.disconnect();
   return true;
 }
