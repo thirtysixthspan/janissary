@@ -152,22 +152,27 @@ function readBatch(args: Record<string, unknown>): QuestionArgs | { error: strin
   return { tab: typeof args.tab === 'string' ? args.tab : '', kind: 'batch', questions: items };
 }
 
-function readSingle(args: Record<string, unknown>): QuestionArgs | { error: string } {
-  const { tab, kind, question, options, defaultOption, defaultOptions, max } = args;
-  if (kind !== 'ask' && kind !== 'approve' && kind !== 'choose' && kind !== 'pick') {
-    return { error: QUESTION_ERROR.invalidKind };
-  }
-  if (kind === 'pick' || defaultOptions !== undefined || max !== undefined) {
-    return readPick(tab, kind, question, options, defaultOptions, max);
-  }
-  if (kind === 'choose') {
-    const parsed = readChoices(options, defaultOption);
-    const normalized = parsed && typeof question === 'string'
-      ? validateChoiceRequest(question, parsed.choices, parsed.defaultOption)
-      : undefined;
-    if (!normalized) return { error: QUESTION_ERROR.invalidChoice };
-    return { tab: typeof tab === 'string' ? tab : '', kind, ...normalized };
-  }
+function readChoose(
+  tab: unknown,
+  kind: 'choose',
+  question: unknown,
+  options: unknown,
+  defaultOption: unknown,
+): QuestionArgs | { error: string } {
+  const parsed = readChoices(options, defaultOption);
+  const normalized = parsed && typeof question === 'string'
+    ? validateChoiceRequest(question, parsed.choices, parsed.defaultOption)
+    : undefined;
+  if (!normalized) return { error: QUESTION_ERROR.invalidChoice };
+  return { tab: typeof tab === 'string' ? tab : '', kind, ...normalized };
+}
+
+function readAskOrApprove(
+  tab: unknown,
+  kind: 'ask' | 'approve',
+  question: unknown,
+  options: unknown,
+): QuestionArgs | { error: string } {
   if (typeof question !== 'string' || question.trim() === '') return { error: QUESTION_ERROR.emptyQuestion };
   const listed = readOptions(options);
   if (!listed) return { error: QUESTION_ERROR.invalidOptions };
@@ -180,6 +185,20 @@ function readSingle(args: Record<string, unknown>): QuestionArgs | { error: stri
     question,
     ...listed,
   };
+}
+
+function readSingle(args: Record<string, unknown>): QuestionArgs | { error: string } {
+  const { tab, kind, question, options, defaultOption, defaultOptions, max } = args;
+  if (kind !== 'ask' && kind !== 'approve' && kind !== 'choose' && kind !== 'pick') {
+    return { error: QUESTION_ERROR.invalidKind };
+  }
+  if (kind === 'pick' || defaultOptions !== undefined || max !== undefined) {
+    return readPick(tab, kind, question, options, defaultOptions, max);
+  }
+  if (kind === 'choose') {
+    return readChoose(tab, kind, question, options, defaultOption);
+  }
+  return readAskOrApprove(tab, kind, question, options);
 }
 
 export function validateQuestionArgs(args: Record<string, unknown>): QuestionArgs | { error: string } {
