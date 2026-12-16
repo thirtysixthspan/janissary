@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the functionality gap where generated normal maps invert the vertical slope and make surface relief read as recessed.
-
-Existing Issue: In demo/janus/soldier.js, createTextureSet computes normalY from (up - down) * normalStrength using canvas row order that runs opposite to the flipped CanvasTexture's +V axis, so every generated normal map's green channel points toward height peaks instead of away from them. Severity: 5/10
-
-Existing Risk: 5/10 - Every textured material lights its weave, creases, rings, and streaks with inverted vertical relief, making the surfaces look dented along one axis and undermining the procedural detail feature.
-
-Proposal Risk: 2/10 - Negating the tangent-space Y slope and pinning it with a synthetic height-map test fixes the convention, though final visual quality still depends on manual inspection under the demo's lights.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "correct the generated normal maps' vertical slope". In demo/janus/soldier.js, change normal-map generation in createTextureSet so normalY is computed as (down - up) * normalStrength or otherwise inverted before packing into the green channel, matching the OpenGL tangent-space +V convention of Three.js normal maps after CanvasTexture flipY; leave normalX, normalized Z, the seeded height sampling, color and roughness maps, and all material tuning unchanged. Extend scripts/demo-janus.test.mjs by capturing the generated ImageData through the fake 2d context (or extracting the normal packing into a testable helper) and feeding a synthetic height peak so the test asserts the green-channel slopes on opposite sides point away from the peak and agree in sign with the red-channel slopes, while the existing structural, material-response, and network-absence tests keep passing. Manual browser inspection is still needed to confirm the rendered lighting because the tests do not run WebGL.
-
-
 * Close the technical debt in the texture test double, whose discarded pixels leave the procedural generation logic unverified.
 
 Existing Issue: The fake 2d context in scripts/demo-janus.test.mjs returns ImageData that putImageData discards and never exposes pixel data, so the new seeded sampling, map derivation, and determinism behavior has no runtime assertion despite tests named for texture generation. Severity: 4/10

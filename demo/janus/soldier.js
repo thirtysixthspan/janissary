@@ -573,7 +573,7 @@
         const up = heights[previousRow + x];
         const down = heights[nextRow + x];
         const normalX = (left - right) * normalStrength;
-        const normalY = (up - down) * normalStrength;
+        const normalY = (down - up) * normalStrength;
         const scale = 1 / Math.sqrt(normalX * normalX + normalY * normalY + 1);
         const offset = (currentRow + x) << 2;
         normalImage.data[offset] = (normalX * scale * 0.5 + 0.5) * 255;
@@ -1997,4 +1997,5 @@
   }
 
   completeFirstFrame(statusSlot);
+  return { createTextureSet };
 })();

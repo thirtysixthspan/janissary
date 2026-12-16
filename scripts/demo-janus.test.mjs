@@ -25,7 +25,7 @@ function attribute(tag, name) {
   return match ? match[1] : undefined;
 }
 
-function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false } = {}) {
+function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false, capturePixels = false } = {}) {
   const status = { textContent: '', style: {} };
   const canvas = { id: 'janus-canvas' };
   const createdCanvases = [];
@@ -52,7 +52,15 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
               createImageData(widthValue, heightValue) {
                 return { data: new Uint8ClampedArray(widthValue * heightValue * 4), width: widthValue, height: heightValue };
               },
-              putImageData() {},
+              putImageData(imageData) {
+                if (capturePixels) {
+                  createdCanvas.imageData = {
+                    data: new Uint8ClampedArray(imageData.data),
+                    width: imageData.width,
+                    height: imageData.height,
+                  };
+                }
+              },
             };
           }
           if (trialContextThrows) {
@@ -336,7 +344,7 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     };
   }
   vm.createContext(sandbox);
-  new vm.Script(SOLDIER_JS).runInContext(sandbox);
+  const scriptResult = new vm.Script(SOLDIER_JS).runInContext(sandbox);
   return {
     status,
     canvas,
@@ -349,6 +357,7 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     createdCanvases,
     materials: createdMaterials,
     textures,
+    createTextureSet: scriptResult?.createTextureSet,
   };
 }
 
@@ -1080,6 +1089,55 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
     }
     const seeds = [...SOLDIER_JS.matchAll(/seed: \d+/g)];
     expect(seeds.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('points normal-map vertical slopes away from height peaks along the flipped texture axis', () => {
+    const result = runSoldierScript({ capturePixels: true });
+    expect(typeof result.createTextureSet).toBe('function');
+    const size = 5;
+    const peakX = 2;
+    const peakY = 2;
+    const maps = result.createTextureSet(
+      { capabilities: { getMaxAnisotropy: () => 16 } },
+      {
+        size,
+        seed: 17,
+        repeat: [1, 1],
+        normalStrength: 1,
+        createSample: () => (u, v, out) => {
+          const x = Math.floor(u * size);
+          const y = Math.floor(v * size);
+          out.height = x === peakX && y === peakY ? 1 : 0;
+          out.red = 1;
+          out.green = 1;
+          out.blue = 1;
+          out.roughness = 0.5;
+        },
+      },
+    );
+    const normalCanvas = maps.normalMap.image;
+    expect(normalCanvas.imageData).toBeDefined();
+    expect(normalCanvas.imageData.width).toBe(size);
+    expect(normalCanvas.imageData.height).toBe(size);
+    const { data } = normalCanvas.imageData;
+    const pixelAt = (x, y) => {
+      const offset = (y * size + x) * 4;
+      return { red: data[offset], green: data[offset + 1], blue: data[offset + 2], alpha: data[offset + 3] };
+    };
+    const above = pixelAt(peakX, peakY - 1);
+    const below = pixelAt(peakX, peakY + 1);
+    const left = pixelAt(peakX - 1, peakY);
+    const right = pixelAt(peakX + 1, peakY);
+    expect(above.green).toBeGreaterThan(128);
+    expect(below.green).toBeLessThan(128);
+    expect(right.red).toBeGreaterThan(128);
+    expect(left.red).toBeLessThan(128);
+    expect(Math.sign(above.green - 128)).toBe(Math.sign(right.red - 128));
+    expect(Math.sign(below.green - 128)).toBe(Math.sign(left.red - 128));
+    for (const neighbor of [above, below, left, right]) {
+      expect(neighbor.blue).toBeGreaterThan(128);
+      expect(neighbor.alpha).toBe(255);
+    }
   });
 
   it('tunes physical material zones with sheen, clearcoat, metalness, and roughness at the palette anchors', () => {
