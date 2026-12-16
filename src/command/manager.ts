@@ -1,4 +1,4 @@
-import { resolveInTab } from './resolve-in-tab.js';
+import { resolveDispatch } from './dispatch-resolution.js';
 import { findCommand } from '../commands/index.js';
 import { recordGlobalHistory } from '../global-history.js';
 import type { Managers } from '../managers.js';
@@ -35,23 +35,28 @@ export class CommandManager {
   }
 
   private run(input: string, label: string, index: number): void {
-    const res = resolveInTab(input, label, this.managers);
-    const refusal = res.kind === 'empty' ? undefined : refuseDisabledCommand(this.managers, input, res.cmd, label);
+    const { resolution, refusal } = resolveDispatch(input, label, this.managers);
     if (refusal !== undefined) {
       this.managers.tab.append(label, { input, output: refusal });
       return;
     }
-    switch (res.kind) {
-      case 'empty': { return;
+    switch (resolution.kind) {
+      case 'empty': {
+        return;
       }
       case 'output':
-      case 'unknown': { this.managers.tab.append(label, { input, output: res.output, markdown: res.kind === 'output' }); return;
+      case 'unknown': {
+        this.managers.tab.append(label, { input, output: resolution.output, markdown: resolution.kind === 'output' });
+        return;
       }
       case 'app': {
         void this.executeCommandWithContext(
-          res.name, res.cmd, label, index, createInvocationContext(this.managers, label, input),
+          resolution.name, resolution.cmd, label, index, createInvocationContext(this.managers, label, input),
         );
         return;
+      }
+      default: {
+        return resolution satisfies never;
       }
     }
   }
@@ -109,21 +114,30 @@ export class CommandManager {
     captureLimitMs: number | undefined,
     invocation: CommandInvocationContext,
   ): Promise<{ dispatched: boolean; output: string; coreResponse?: boolean; result?: unknown }> {
-    const resolution = resolveInTab(input, label, this.managers);
-    const refusal = resolution.kind === 'empty'
-      ? undefined
-      : refuseDisabledCommand(this.managers, input, resolution.cmd, label);
+    const { resolution, refusal } = resolveDispatch(input, label, this.managers);
     if (refusal !== undefined) {
       if (!fromHostsTab(this.managers, resolution.kind === 'app' ? resolution.name : '', label)) {
         this.managers.tab.append(label, { input, output: refusal });
       }
       return { dispatched: true, output: refusal };
     }
-    if (resolution.kind === 'output') {
-      this.managers.tab.append(label, { input, output: resolution.output, markdown: true });
-      return { dispatched: true, output: resolution.output };
+    switch (resolution.kind) {
+      case 'output': {
+        this.managers.tab.append(label, { input, output: resolution.output, markdown: true });
+        return { dispatched: true, output: resolution.output };
+      }
+      case 'empty':
+      case 'unknown': {
+        return { dispatched: false, output: '' };
+      }
+      case 'app': {
+        break;
+      }
+      default: {
+        return resolution satisfies never;
+      }
     }
-    if (resolution.kind !== 'app' || (resolution.name === 'shell' && resolution.cmd.startsWith('!'))) {
+    if (resolution.name === 'shell' && resolution.cmd.startsWith('!')) {
       return { dispatched: false, output: '' };
     }
 

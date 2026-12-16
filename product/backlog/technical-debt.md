@@ -3,17 +3,6 @@
 ## ready
 
 
-* Give command dispatch one resolution-and-refusal step shared by the typed-line and captured-output paths instead of resolving and refusing twice.
-
-Existing Debt: `CommandManager.run` and `CommandManager.dispatchLine` in `src/command/manager.ts` each call `resolveInTab` and `refuseDisabledCommand` with their own handling of the resolution kinds afterwards, so which kinds append, which report unclaimed, and which are refused lives in two switches that must be kept in step by hand. Severity: 4/10
-
-Existing Risk: 4/10 - A resolution kind or a refusal-policy change added to one path and not the other makes a typed line and a plugin-captured line disagree about the same input — one appends a refusal the other never shows — and a new resolution kind falls through both switches unhandled with no compiler error, since neither switch is exhaustive-checked.
-
-Proposal Risk: 2/10 - Resolution and refusal happen once in a shared step and only the per-path side effects remain separate, but the two paths genuinely differ afterwards (fire-and-forget append versus captured result and the hosts-row ssh exemption), so the extraction must share the decision and not flatten the handling.
-
-Proposal: In `src/command/manager.ts`, extract the `resolveInTab` plus `refuseDisabledCommand` block both `run` and `dispatchLine` perform into one private helper returning the resolution and any refusal, keeping `refuseDisabledCommand`'s notify behaviour (`src/native-commands/dispatch-policy.ts`, unchanged) and placing the `fromHostsTab` exemption only on `dispatchLine`'s refusal append, where it already lives. Both callers then branch on that result, and `executeCommandWithContext` keeps its own refusal check as the executor-level guard for direct `executeCommand` callers. Keep the deliberate outcome differences byte-identical: `run` still appends `output` and `unknown` results (markdown only for `output`) and returns nothing, while `dispatchLine` still returns `{ dispatched: false }` for unresolved and shell lines and still routes `coreResponse` and `structuredResult` commands through `executeAndCapture`. The `Resolution` union in `src/resolve.ts` does not change. `src/command/manager.test.ts` pins typed dispatch, captured dispatch, disabled-command refusal, and the hosts exemption across both paths and needs no edits beyond imports.
-
-
 * Share one bounded frame-queue core between the detached peer's pending buffer and the channel's held frames instead of accounting and evicting in two places.
 
 Existing Debt: The same bounded-queue algorithm — push a frame, add its encoded length, evict oldest whole frames while over `PENDING_BUFFER_BUDGET_BYTES`, latch a dropped flag — is implemented in `DetachedPeer.emit` in `src/remote/serve-detach.ts` (re-encoding each evicted frame to subtract its length) and in `PendingFrames` in `src/remote/channel/pending.ts` (storing the length beside each frame), sharing the budget constant but not the mechanism. Severity: 4/10
