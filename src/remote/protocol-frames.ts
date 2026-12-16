@@ -317,6 +317,7 @@ export type RemoteProcessState = {
   model?: string; effort?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
+  browser?: boolean;
   mcp?: boolean; mcpScope?: string;
   memory?: boolean;
   store?: string;

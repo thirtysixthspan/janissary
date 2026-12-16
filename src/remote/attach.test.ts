@@ -366,6 +366,44 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('puts the five launch flags on the projected tab', () => {
+    const h = setup();
+    h.frame({
+      ...created, autoApprove: true, autoResume: true, browser: true, mcp: true, memory: true,
+    });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child).toMatchObject({
+      autoApprove: true, autoResume: true, browser: true, mcp: true, memory: true,
+    });
+    h.remote.dispose();
+  });
+
+  it('puts the five launch flags on a tab projected from the inventory', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      {
+        id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode',
+        runId: 'run-1', title: 'opencode-run-1', caller: 'r1',
+        autoApprove: true, autoResume: true, browser: true, mcp: true, memory: true,
+      },
+    ] });
+    const child = h.tabs.find((candidate) => candidate.label === 'opencode-run-1');
+    expect(child).toMatchObject({
+      autoApprove: true, autoResume: true, browser: true, mcp: true, memory: true,
+    });
+    h.remote.dispose();
+  });
+
+  it('clears a launch flag on a repeated creation frame that no longer carries it', () => {
+    const h = setup();
+    h.frame({ ...created, autoApprove: true, browser: true, mcp: true });
+    h.frame({ ...created, autoApprove: true, mcp: true });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.browser).toBeFalsy();
+    expect(child).toMatchObject({ autoApprove: true, mcp: true });
+    h.remote.dispose();
+  });
+
   it('replaces the projected tab model and effort on a repeated creation frame', () => {
     const h = setup();
     h.frame({ ...created, model: 'opencode/big-pickle', effort: 'high' });

@@ -26,6 +26,21 @@ describe('spawnFrameState', () => {
     })).toEqual({ id: 'rpty1', program: 'claude', mode: 'pty', harness: 'claude', mcp: true, memory: true });
   });
 
+  it('reports the browser decision a harness spawn was launched with', () => {
+    expect(spawnFrameState({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', browser: true,
+    })).toEqual({ id: 'rpty1', program: 'claude', mode: 'pty', harness: 'claude', browser: true });
+  });
+
+  it('leaves the browser key out when the spawn carries none', () => {
+    const state = spawnFrameState({
+      type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,
+      harness: 'claude', mcp: true,
+    });
+    expect(Object.hasOwn(state, 'browser')).toBe(false);
+  });
+
   it('leaves the memory key out when the spawn carries none', () => {
     const state = spawnFrameState({
       type: 'spawn', id: 'rpty1', program: 'claude', command: 'claude', mode: 'pty', cols: 80, rows: 24,

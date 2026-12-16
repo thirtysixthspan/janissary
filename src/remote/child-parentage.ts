@@ -14,9 +14,38 @@ export type RetainedChild = {
   model?: string;
   effort?: string;
   role?: string;
+  autoApprove?: boolean;
+  autoResume?: boolean;
+  browser?: boolean;
+  mcp?: boolean;
+  memory?: boolean;
   directory?: string;
   label?: string;
 };
+
+const LAUNCH_FLAG_KEYS = ['autoApprove', 'autoResume', 'browser', 'mcp', 'memory'] as const;
+
+export type ChildLaunchFlags = Pick<RetainedChild, (typeof LAUNCH_FLAG_KEYS)[number]>;
+
+// The launch-flag fields a source carries, each present only when the source carries it: the one
+// shape the projection frame, the retained record, and the process-state description share.
+export function launchFlagFields(source: ChildLaunchFlags): ChildLaunchFlags {
+  const fields: ChildLaunchFlags = {};
+  for (const key of LAUNCH_FLAG_KEYS) {
+    const value = source[key];
+    if (value !== undefined) fields[key] = value;
+  }
+  return fields;
+}
+
+// Authoritatively merge one record's launch flags onto another: a flag the new record carries
+// replaces the old value, and a flag it does not carry is cleared.
+export function mergeLaunchFlags(target: ChildLaunchFlags, source: ChildLaunchFlags): void {
+  for (const key of LAUNCH_FLAG_KEYS) {
+    if (source[key] === undefined) delete target[key];
+    else target[key] = source[key];
+  }
+}
 
 export type VerifiedCaller = { tab: Tab; incarnation: string };
 
@@ -36,6 +65,7 @@ export function retainedChildOf(frame: ChildCreatedFrame, directory?: string, la
     ...(frame.model !== undefined && { model: frame.model }),
     ...(frame.effort !== undefined && { effort: frame.effort }),
     ...(frame.role !== undefined && { role: frame.role }),
+    ...launchFlagFields(frame),
     ...(directory !== undefined && { directory }),
     ...(label !== undefined && { label }),
   };
@@ -48,6 +78,7 @@ export function frameOfRetained(record: RetainedChild): ChildCreatedFrame {
     ...(record.model !== undefined && { model: record.model }),
     ...(record.effort !== undefined && { effort: record.effort }),
     ...(record.role !== undefined && { role: record.role }),
+    ...launchFlagFields(record),
   };
 }
 
@@ -85,6 +116,7 @@ export class RemoteChildParentage {
     else existing.effort = record.effort;
     if (record.role === undefined) delete existing.role;
     else existing.role = record.role;
+    mergeLaunchFlags(existing, record);
     if (record.caller !== '') existing.caller = record.caller;
     if (record.directory !== undefined) existing.directory = record.directory;
     if (record.label !== undefined) existing.label = record.label;
