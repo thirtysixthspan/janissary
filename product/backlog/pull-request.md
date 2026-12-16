@@ -1,14 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-
-* Handle startup failures honestly: log the error, blame WebGL only for renderer and first-render failures, and keep resize working without ResizeObserver.
-
-Existing Issue: In `demo/janus/soldier.js`, the `try` that wraps the whole scene setup ends in a bare `catch` that shows `This demo requires WebGL, which is unavailable in this browser.` and returns, so a failure in texture generation, figure construction, the PMREM environment, the floor, the lights, the camera, the timer, or `new ResizeObserver` is reported as missing WebGL, and once the first frame has hidden the status slot the same message is written into a hidden element while resize handling is silently lost. Severity: 3/10
-
-Existing Risk: 3/10 - A regression anywhere in scene construction sends whoever debugs it toward WebGL settings instead of the real error, and on a browser without `ResizeObserver` the demo renders once but never reframes, with no visible explanation.
-
-Proposal Risk: 1/10 - Splitting the guard and keeping the error changes only failure-path reporting: the success path, the exact WebGL sentence for renderer and first-render failures, and every existing startup test stay as they are.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "report non-WebGL startup failures honestly and keep resize working without ResizeObserver". In `demo/janus/soldier.js`, bind the error in the startup `catch`, log it with `console.error(error)`, and keep the WebGL sentence only for the two failures it describes - renderer construction and the synchronous first render - while any other setup failure shows `This demo could not load its 3D viewer.` instead of claiming WebGL is unavailable. Guard the resize setup in its own block after `completeFirstFrame`: observe the canvas with `ResizeObserver` when `typeof ResizeObserver === 'function'`, and otherwise attach a `window` `resize` listener that runs the same sizing and `frameCamera` work, so a missing observer no longer leaves the figure cropped. In `scripts/demo-janus.test.mjs`, extend `runSoldierScript` so a non-renderer THREE constructor (for example `PMREMGenerator.fromScene`) can throw and so `ResizeObserver` can be omitted with a recording `window.addEventListener`, then add startup-path tests asserting the non-renderer failure shows the load-failure sentence rather than the WebGL one, and that a window resize without `ResizeObserver` still records a `setSize` call and reframes the camera. The existing success, trial-context, throwing-probe, and renderer-throws tests must keep passing unchanged.

@@ -2078,8 +2078,10 @@
     camera.updateProjectionMatrix();
   }
 
+  const loadFailureMessage = 'This demo could not load its 3D viewer.';
+
   if (typeof THREE === 'undefined') {
-    showStatus('This demo could not load its 3D viewer.');
+    showStatus(loadFailureMessage);
     return;
   }
 
@@ -2092,16 +2094,20 @@
 
   const statusSlot = document.querySelector('#janus-status');
 
+  let canvas;
+  let width;
+  let height;
+  let renderer;
   try {
-    const canvas = document.querySelector('#janus-canvas');
-    const renderer = new THREE.WebGLRenderer({
+    canvas = document.querySelector('#janus-canvas');
+    width = canvas.clientWidth || window.innerWidth;
+    height = canvas.clientHeight || window.innerHeight;
+    renderer = new THREE.WebGLRenderer({
       canvas: canvas,
       alpha: true,
       antialias: true,
       powerPreference: 'high-performance',
     });
-    let width = canvas.clientWidth || window.innerWidth;
-    let height = canvas.clientHeight || window.innerHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2109,8 +2115,18 @@
     renderer.toneMappingExposure = 1.05;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  } catch (error) {
+    console.error(error);
+    showStatus(webglUnavailableMessage);
+    return;
+  }
 
-    const scene = new THREE.Scene();
+  let scene;
+  let camera;
+  let figureSize;
+  let animate;
+  try {
+    scene = new THREE.Scene();
     const pmrem = new THREE.PMREMGenerator(renderer);
     scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
@@ -2119,7 +2135,7 @@
     const figure = buildFigure(materials);
     figure.position.set(0, -0.78, 0);
     const bounds = new THREE.Box3().setFromObject(figure);
-    const figureSize = bounds.getSize(new THREE.Vector3());
+    figureSize = bounds.getSize(new THREE.Vector3());
     const figureCenter = bounds.getCenter(new THREE.Vector3());
     figure.position.x -= figureCenter.x;
     figure.position.y -= bounds.min.y;
@@ -2137,35 +2153,47 @@
       scene.add(studioObject);
     }
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
     frameCamera(camera, figureSize, width / height);
 
     const timer = new THREE.Timer();
     timer.connect(document);
     const radiansPerSecond = THREE.MathUtils.degToRad(18);
-    const animate = (timestamp) => {
+    animate = (timestamp) => {
       timer.update(timestamp);
       const delta = Math.min(timer.getDelta(), 0.1);
       figure.rotation.y += radiansPerSecond * delta;
       renderer.render(scene, camera);
     };
+  } catch (error) {
+    console.error(error);
+    showStatus(loadFailureMessage);
+    return;
+  }
 
+  try {
     renderer.render(scene, camera);
-    completeFirstFrame(statusSlot);
-    renderer.setAnimationLoop(animate);
-
-    const resizeObserver = new ResizeObserver(() => {
-      width = canvas.clientWidth || window.innerWidth;
-      height = canvas.clientHeight || window.innerHeight;
-      renderer.setSize(width, height, false);
-      frameCamera(camera, figureSize, width / height);
-    });
-    resizeObserver.observe(canvas);
-  } catch {
+  } catch (error) {
+    console.error(error);
     showStatus(webglUnavailableMessage);
     return;
   }
 
   completeFirstFrame(statusSlot);
+  renderer.setAnimationLoop(animate);
+
+  const resize = () => {
+    width = canvas.clientWidth || window.innerWidth;
+    height = canvas.clientHeight || window.innerHeight;
+    renderer.setSize(width, height, false);
+    frameCamera(camera, figureSize, width / height);
+  };
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(resize).observe(canvas);
+  } else {
+    // eslint-disable-next-line unicorn/prefer-observer-apis -- this branch runs only when ResizeObserver is unavailable
+    window.addEventListener('resize', resize);
+  }
+
   return { createTextureSet };
 })();

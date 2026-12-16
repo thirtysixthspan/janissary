@@ -28,7 +28,14 @@ function attribute(tag, name) {
   return match ? match[1] : undefined;
 }
 
-function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false } = {}) {
+function runSoldierScript({
+  hasThree = true,
+  trialContext = {},
+  trialContextThrows = false,
+  rendererThrows = false,
+  pmremThrows = false,
+  hasResizeObserver = true,
+} = {}) {
   const status = { textContent: '', style: {} };
   const canvas = { id: 'janus-canvas' };
   const createdCanvases = [];
@@ -74,7 +81,18 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       return createdCanvas;
     },
   };
-  const windowFake = { innerWidth: 800, innerHeight: 600, devicePixelRatio: 3 };
+  const windowResizeListeners = [];
+  const consoleErrors = [];
+  const windowFake = {
+    innerWidth: 800,
+    innerHeight: 600,
+    devicePixelRatio: 3,
+    addEventListener(type, listener) {
+      if (type === 'resize') {
+        windowResizeListeners.push(listener);
+      }
+    },
+  };
   const rendererCalls = [];
   const renderers = [];
   const setSizeCalls = [];
@@ -423,6 +441,9 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       pmremGenerators.push(this);
     }
     fromScene(sceneValue, sigma) {
+      if (pmremThrows) {
+        throw new Error('pmrem failed');
+      }
       this.fromSceneArgs = [sceneValue, sigma];
       return { texture: { name: 'pmrem-environment-texture' } };
     }
@@ -469,7 +490,18 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       this.projectionUpdates += 1;
     }
   }
-  const sandbox = { document: documentFake, window: windowFake, ResizeObserver: FakeResizeObserver };
+  const sandbox = {
+    document: documentFake,
+    window: windowFake,
+    console: {
+      error: (error) => {
+        consoleErrors.push(error);
+      },
+    },
+  };
+  if (hasResizeObserver) {
+    sandbox.ResizeObserver = FakeResizeObserver;
+  }
   if (hasThree) {
     sandbox.THREE = {
       WebGLRenderer: FakeWebGLRenderer,
@@ -530,6 +562,8 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     timerUpdates,
     pmremGenerators,
     resizeObservers,
+    windowResizeListeners,
+    consoleErrors,
     createdCanvases,
     materials: createdMaterials,
     textures,
@@ -732,6 +766,17 @@ describe('demo/janus soldier.js startup paths', { timeout: SCRIPT_TIMEOUT }, () 
     expect(result.renderCalls).toHaveLength(0);
     expect(result.window.janusFirstFrameRendered).not.toBe(true);
     expect(result.status.style.display).not.toBe('none');
+  });
+
+  it('shows the load-failure sentence instead of the WebGL one when scene setup fails', () => {
+    const result = runSoldierScript({ pmremThrows: true });
+    expect(result.status.textContent).toBe(LOAD_FAILED);
+    expect(result.status.textContent).not.toBe(WEBGL_UNAVAILABLE);
+    expect(result.renderCalls).toHaveLength(0);
+    expect(result.window.janusFirstFrameRendered).not.toBe(true);
+    expect(result.status.style.display).not.toBe('none');
+    expect(result.consoleErrors).toHaveLength(1);
+    expect(result.consoleErrors[0].message).toBe('pmrem failed');
   });
 
   it('renders once, sets the first-frame flag, and hides the status on success', () => {
@@ -1789,6 +1834,22 @@ describe('demo/janus studio lighting, measured camera, and turntable animation',
     result.window.innerWidth = 200;
     result.window.innerHeight = 800;
     observer.callback();
+    expect(result.setSizeCalls.at(-1)).toEqual([200, 800, false]);
+    expect(camera.aspect).toBe(0.25);
+    const portraitDistance = Math.hypot(camera.position.values[0], camera.position.values[2]);
+    expect(portraitDistance).toBeGreaterThan(landscapeDistance);
+    expect(result.status.style.display).toBe('none');
+  });
+
+  it('falls back to a window resize listener when ResizeObserver is unavailable', () => {
+    const result = runSoldierScript({ hasResizeObserver: false });
+    expect(result.resizeObservers).toHaveLength(0);
+    expect(result.windowResizeListeners).toHaveLength(1);
+    const camera = cameraOf(result);
+    const landscapeDistance = Math.hypot(camera.position.values[0], camera.position.values[2]);
+    result.window.innerWidth = 200;
+    result.window.innerHeight = 800;
+    result.windowResizeListeners[0]();
     expect(result.setSizeCalls.at(-1)).toEqual([200, 800, false]);
     expect(camera.aspect).toBe(0.25);
     const portraitDistance = Math.hypot(camera.position.values[0], camera.position.values[2]);
