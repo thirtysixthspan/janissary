@@ -15,9 +15,6 @@
 
 * Show a run history for system schedules. GitHub Actions lists past runs by workflow and opens each run's status and logs. Janissary's Schedules tab lists upcoming occurrences, and the firing notice means the runscript was queued (`product/specs/scheduling.md`, `product/specs/notifications.md`). Give each system schedule a retained history of its occurrences, with queued, completed, failed, or missed outcomes and a link to the relevant output when available. Estimated complexity is high because each queued line needs to contribute to the outcome of the right occurrence. [GitHub Actions run history](https://docs.github.com/en/actions/how-tos/monitor-workflows/view-workflow-run-history)
 
-* Expose role tools to ACP models as direct MCP tools
-Every tool a role grants to an ACP session becomes a real MCP tool advertised straight to the model in the provider's tool list, with no Code Mode indirection. The model calls those tools through the provider's native tool-calling channel; OpenCode executes them against a Janissary-owned MCP server; the server runs the corresponding Janissary role tool and returns the result. The same works for local and remote ACP sessions, and each tool call and result is rendered as a tool entry in the connection transcript. The current mechanism — primed text commands extracted from the model's final reply line, run by `runAcpToolLoop`, with `acp-tool-request`/`acp-tool-result` frames on the remote channel — is removed entirely.
-
 * Bundle janissary as a mac application that can be dowloaded and installed into /Applications and launched from an icon in the toolbar.
 
 * Durable flows across relaunch - capture exit information from a harness and be able to use it to restart a session. a relaunch harness picker. workspace dir would need saved and re-created.
