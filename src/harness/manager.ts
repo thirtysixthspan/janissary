@@ -196,7 +196,7 @@ export class HarnessManager extends HarnessTabSpawn {
     const tried = retry?.tried ?? [];
     const systemSchedule = invocation?.systemSchedule !== undefined || retry?.systemSchedule === true;
     const defaultLabel = background !== undefined && invocation !== undefined
-      ? delegatedHarnessLabel(name, invocation.runId)
+      ? delegatedHarnessLabel(invocation.runId)
       : name;
     const baseLabel = retry?.baseLabel ?? label_ ?? defaultLabel;
     const label = resolveLocalLaunchName(this.managers, {
