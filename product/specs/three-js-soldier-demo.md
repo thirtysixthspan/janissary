@@ -1,5 +1,17 @@
 # Three.js soldier demo
 
+### The demo page
+
+The Janissary soldier demo opens directly from a local file in a browser, with no server, network request, or build step. One canvas fills the window over a dark charcoal-to-black studio backdrop, with no scrollbars, and the page offers no controls: the soldier rotates on its own while the visitor watches. Apart from a centered status message, no text is shown on the page. The document title is `Janissary`, and the canvas is exposed to assistive technology as `Rotating 3D rendering of a Janissary soldier`.
+
+### The rendered soldier
+
+The figure is a detailed Janissary soldier standing at attention: a tall white felt börk with a brass kaşıklık and a single white plume, a deep crimson kaftan over a white linen undershirt, a leather sash with a curved yatağan in a brass-trimmed scabbard at the left hip, dark blue şalvar trousers, brown knee-high boots, and a wooden-handled matchlock held upright against the right shoulder. The face carries a thick mustache, a clean-shaven chin, and short dark hair beneath the börk, and both hands have articulated fingers, the right wrapped around the matchlock. Every part is finished in the round, since the rotation shows every side.
+
+### Studio presentation and motion
+
+The soldier stands on a dark circular turntable floor with a soft contact shadow, lit by a warm key light with a cool rim and fill so the crimson cloth, white felt, and brass read richly. The camera holds a slight three-quarter view at about waist-to-chest height and frames the whole figure with margin, reframing on resize so nothing is cropped in landscape or narrow portrait. Only the figure turns: one full revolution every 20 seconds, with the front turning toward the viewer's right first, continuing without pause.
+
 ### Vendored library integrity
 
 The demo's bundled 3D library is an exact pinned build whose contents are verified before the automated checks evaluate it. Any change to the bundled bytes makes the check fail first, even a change that would preserve the library's apparent version and features, so a tampered or corrupted bundle cannot pass silently.
