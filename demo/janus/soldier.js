@@ -17,6 +17,590 @@
     statusSlot.style.display = 'none';
   }
 
+  function smoothBlend(fraction) {
+    return fraction * fraction * (3 - 2 * fraction);
+  }
+
+  function cross3(a, b) {
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  }
+
+  function normalize3(vector) {
+    const size = Math.hypot(vector[0], vector[1], vector[2]) || 1;
+    return [vector[0] / size, vector[1] / size, vector[2] / size];
+  }
+
+  function frameForTangent(tangentRaw) {
+    const tangent = normalize3(tangentRaw);
+    const reference = Math.abs(tangent[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0];
+    const side = normalize3(cross3(reference, tangent));
+    const front = normalize3(cross3(tangent, side));
+    return [tangent, side, front];
+  }
+
+  function interpolatedSection(sections, at) {
+    const lastIndex = sections.length - 1;
+    const lowerIndex = Math.min(Math.floor(at), lastIndex);
+    const upperIndex = Math.min(lowerIndex + 1, lastIndex);
+    const fraction = upperIndex === lowerIndex ? 0 : smoothBlend(at - lowerIndex);
+    const lower = sections[lowerIndex];
+    const upper = sections[upperIndex];
+    const mix = (first, second) => first + (second - first) * fraction;
+    return {
+      radiusA: mix(lower.radiusA, upper.radiusA),
+      radiusB: mix(lower.radiusB, upper.radiusB),
+      exponent: mix(lower.exponent ?? 2, upper.exponent ?? 2),
+      gapHalf: mix(lower.gapHalf ?? 0, upper.gapHalf ?? 0),
+    };
+  }
+
+  function ringArc(options, gapHalf) {
+    const center = options.arcCenter ?? options.gapCenter ?? Math.PI / 2;
+    return options.arcHalf === undefined
+      ? [center + gapHalf, Math.PI * 2 - gapHalf * 2]
+      : [center - options.arcHalf, options.arcHalf * 2];
+  }
+
+  function foldRadialScale(options, along, angle) {
+    let scale = 1;
+    if (options.foldAngle !== undefined) {
+      const fold = options.foldAngle;
+      const growth = fold.growth ?? 0;
+      const envelope = growth === 0 ? 1 : Math.pow(along, growth);
+      scale *= 1 + fold.amplitude * Math.sin(angle * fold.waves + (fold.phase ?? 0)) * envelope;
+    }
+    if (options.foldAlong !== undefined) {
+      const fold = options.foldAlong;
+      const width = fold.width ?? 0.16;
+      const envelope = fold.center === undefined ? 1 : Math.exp(-(((along - fold.center) / width) ** 2));
+      scale *= 1 + fold.amplitude * Math.sin(along * fold.waves * Math.PI * 2 + (fold.phase ?? 0)) * envelope;
+    }
+    return scale;
+  }
+
+  function loftGeometry(sections, options = {}) {
+    const radialSegments = options.radialSegments ?? 28;
+    const subdivisions = options.subdivisions ?? 3;
+    const spine = new THREE.CatmullRomCurve3(
+      sections.map((section) => new THREE.Vector3(section.center[0], section.center[1], section.center[2])),
+      false,
+      'centripetal',
+    );
+    const hasGap = sections.some((section) => (section.gapHalf ?? 0) > 0);
+    const closed = options.arcHalf === undefined && !hasGap;
+    const columns = closed ? radialSegments : radialSegments + 1;
+    const ringCount = (sections.length - 1) * subdivisions + 1;
+    const positions = [];
+    const ringCenters = [];
+    const ringTangents = [];
+    for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
+      const along = ringIndex / (ringCount - 1);
+      const centerPoint = spine.getPoint(along);
+      const tangentPoint = spine.getTangent(along);
+      const center = [centerPoint.x, centerPoint.y, centerPoint.z];
+      const frame = frameForTangent([tangentPoint.x, tangentPoint.y, tangentPoint.z]);
+      ringCenters.push(center);
+      ringTangents.push(frame[0]);
+      const section = interpolatedSection(sections, along * (sections.length - 1));
+      const arc = ringArc(options, section.gapHalf);
+      const power = 2 / section.exponent;
+      for (let column = 0; column < columns; column += 1) {
+        const angle = arc[0] + (column / radialSegments) * arc[1];
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+        const shapeA = Math.sign(cosine) * (Math.abs(cosine) ** power);
+        const shapeB = Math.sign(sine) * (Math.abs(sine) ** power);
+        const radialScale = foldRadialScale(options, along, angle);
+        const offsetA = shapeA * section.radiusA * radialScale;
+        const offsetB = shapeB * section.radiusB * radialScale;
+        positions.push(
+          center[0] + frame[1][0] * offsetA + frame[2][0] * offsetB,
+          center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
+          center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
+        );
+      }
+    }
+    const capInset = options.capInset ?? 0.02;
+    const startCapIndex = ringCount * columns;
+    if (options.capStart) {
+      const center = ringCenters[0];
+      const tangent = ringTangents[0];
+      positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
+    }
+    const endCapIndex = startCapIndex + (options.capStart ? 1 : 0);
+    if (options.capEnd) {
+      const lastRing = ringCount - 1;
+      const center = ringCenters[lastRing];
+      const tangent = ringTangents[lastRing];
+      positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
+    }
+    const indices = [];
+    const quadColumns = closed ? columns : radialSegments;
+    for (let ringIndex = 0; ringIndex < ringCount - 1; ringIndex += 1) {
+      for (let column = 0; column < quadColumns; column += 1) {
+        const nextColumn = closed ? (column + 1) % radialSegments : column + 1;
+        const a = ringIndex * columns + column;
+        const b = (ringIndex + 1) * columns + column;
+        const c = (ringIndex + 1) * columns + nextColumn;
+        const d = ringIndex * columns + nextColumn;
+        indices.push(a, d, b, b, d, c);
+      }
+    }
+    if (options.capStart) {
+      for (let column = 0; column < quadColumns; column += 1) {
+        const nextColumn = closed ? (column + 1) % radialSegments : column + 1;
+        indices.push(startCapIndex, column, nextColumn);
+      }
+    }
+    if (options.capEnd) {
+      const base = (ringCount - 1) * columns;
+      for (let column = 0; column < quadColumns; column += 1) {
+        const nextColumn = closed ? (column + 1) % radialSegments : column + 1;
+        indices.push(endCapIndex, base + nextColumn, base + column);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  function loftMesh(sections, options, material, partName) {
+    const mesh = new THREE.Mesh(loftGeometry(sections, options), material);
+    mesh.name = partName;
+    return mesh;
+  }
+
+  function cordMesh(points, radius, material, partName, closed = false, segments = 48) {
+    const curve = new THREE.CatmullRomCurve3(
+      points.map((point) => new THREE.Vector3(point[0], point[1], point[2])),
+      closed,
+      'centripetal',
+    );
+    const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 10, closed), material);
+    mesh.name = partName;
+    return mesh;
+  }
+
+  function ringMesh(center, tangent, radiusA, radiusB, tubeRadius, material, partName) {
+    const frame = frameForTangent(tangent);
+    const points = [];
+    const count = 20;
+    for (let index = 0; index < count; index += 1) {
+      const angle = (index / count) * Math.PI * 2;
+      const offsetA = Math.cos(angle) * radiusA;
+      const offsetB = Math.sin(angle) * radiusB;
+      points.push([
+        center[0] + frame[1][0] * offsetA + frame[2][0] * offsetB,
+        center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
+        center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
+      ]);
+    }
+    return cordMesh(points, tubeRadius, material, partName, true, 64);
+  }
+
+  function panelMesh(widthBottom, widthTop, height, depth, material, partName) {
+    const halfBottom = widthBottom / 2;
+    const halfTop = widthTop / 2;
+    const halfHeight = height / 2;
+    const shape = new THREE.Shape();
+    shape.moveTo(-halfBottom + 0.015, -halfHeight);
+    shape.lineTo(halfBottom - 0.015, -halfHeight);
+    shape.quadraticCurveTo(halfBottom, -halfHeight, halfBottom - 0.01, -halfHeight + 0.02);
+    shape.lineTo(halfTop + 0.01, halfHeight - 0.02);
+    shape.quadraticCurveTo(halfTop, halfHeight, halfTop - 0.015, halfHeight);
+    shape.lineTo(-halfTop + 0.015, halfHeight);
+    shape.quadraticCurveTo(-halfTop, halfHeight, -halfTop - 0.01, halfHeight - 0.02);
+    shape.lineTo(-halfBottom + 0.01, -halfHeight + 0.02);
+    shape.quadraticCurveTo(-halfBottom, -halfHeight, -halfBottom + 0.015, -halfHeight);
+    const geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: depth,
+      bevelEnabled: true,
+      bevelThickness: 0.004,
+      bevelSize: 0.004,
+      bevelSegments: 2,
+      curveSegments: 6,
+    });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = partName;
+    return mesh;
+  }
+
+  function detailMesh(geometry, material, partName, position, rotation, scale) {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = partName;
+    mesh.position.set(position[0], position[1], position[2]);
+    if (rotation !== undefined) {
+      mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
+    }
+    if (scale !== undefined) {
+      mesh.scale.set(scale[0], scale[1], scale[2]);
+    }
+    return mesh;
+  }
+
+  function buildFigure(materials) {
+    const figure = new THREE.Group();
+    figure.name = 'figure';
+
+    const linenGroup = new THREE.Group();
+    linenGroup.name = 'linen-undershirt';
+    linenGroup.add(
+      loftMesh(
+        [
+          { center: [0, 0.88, 0], radiusA: 0.165, radiusB: 0.115, exponent: 2.6 },
+          { center: [0, 1.02, 0], radiusA: 0.155, radiusB: 0.11, exponent: 2.6 },
+          { center: [0, 1.15, 0.005], radiusA: 0.175, radiusB: 0.125, exponent: 2.6 },
+          { center: [0, 1.3, 0.005], radiusA: 0.185, radiusB: 0.125, exponent: 2.6 },
+          { center: [0, 1.42, 0], radiusA: 0.165, radiusB: 0.11, exponent: 2.6 },
+          { center: [0, 1.5, 0], radiusA: 0.095, radiusB: 0.085, exponent: 2.4 },
+        ],
+        { capStart: true, capEnd: true, capInset: 0.025, radialSegments: 36, subdivisions: 3 },
+        materials.linen,
+        'torso',
+      ),
+    );
+    linenGroup.add(
+      loftMesh(
+        [
+          { center: [0, 1, 0], radiusA: 0.162, radiusB: 0.117, exponent: 2.6 },
+          { center: [0, 1.15, 0.005], radiusA: 0.182, radiusB: 0.132, exponent: 2.6 },
+          { center: [0, 1.3, 0.005], radiusA: 0.192, radiusB: 0.132, exponent: 2.6 },
+          { center: [0, 1.44, 0], radiusA: 0.17, radiusB: 0.116, exponent: 2.6 },
+        ],
+        { arcCenter: Math.PI / 2, arcHalf: 0.36, radialSegments: 12, subdivisions: 3 },
+        materials.linen,
+        'linen-placket',
+      ),
+      loftMesh(
+        [
+          { center: [0, 1.44, 0], radiusA: 0.11, radiusB: 0.1, exponent: 2.4 },
+          { center: [0, 1.495, 0], radiusA: 0.102, radiusB: 0.094, exponent: 2.4 },
+          { center: [0, 1.52, 0], radiusA: 0.094, radiusB: 0.087, exponent: 2.4 },
+        ],
+        { radialSegments: 28, subdivisions: 2 },
+        materials.linen,
+        'linen-collar',
+      ),
+    );
+    figure.add(linenGroup);
+
+    const kaftanGroup = new THREE.Group();
+    kaftanGroup.name = 'kaftan';
+    kaftanGroup.add(
+      loftMesh(
+        [
+          { center: [0, 0.98, 0], radiusA: 0.178, radiusB: 0.128, exponent: 2.6, gapHalf: 0.62 },
+          { center: [0, 1.12, 0.005], radiusA: 0.195, radiusB: 0.143, exponent: 2.6, gapHalf: 0.58 },
+          { center: [0, 1.28, 0.005], radiusA: 0.203, radiusB: 0.143, exponent: 2.6, gapHalf: 0.52 },
+          { center: [0, 1.4, 0], radiusA: 0.185, radiusB: 0.128, exponent: 2.6, gapHalf: 0.42 },
+          { center: [0, 1.48, 0], radiusA: 0.125, radiusB: 0.11, exponent: 2.4, gapHalf: 0.34 },
+        ],
+        { radialSegments: 40, subdivisions: 3 },
+        materials.wool,
+        'kaftan-bodice',
+      ),
+      loftMesh(
+        [
+          { center: [0, 1.04, 0], radiusA: 0.185, radiusB: 0.135, exponent: 2.6 },
+          { center: [0, 0.92, 0], radiusA: 0.205, radiusB: 0.152, exponent: 2.6 },
+          { center: [0, 0.78, 0], radiusA: 0.235, radiusB: 0.172, exponent: 2.6 },
+          { center: [0, 0.64, 0], radiusA: 0.265, radiusB: 0.192, exponent: 2.6 },
+        ],
+        { radialSegments: 44, subdivisions: 4, foldAngle: { amplitude: 0.05, waves: 14, growth: 1 } },
+        materials.wool,
+        'kaftan-skirt',
+      ),
+      loftMesh(
+        [
+          { center: [0, 0.97, 0], radiusA: 0.19, radiusB: 0.138, exponent: 2.6 },
+          { center: [0, 1.02, 0], radiusA: 0.192, radiusB: 0.14, exponent: 2.6 },
+          { center: [0, 1.07, 0], radiusA: 0.188, radiusB: 0.136, exponent: 2.6 },
+        ],
+        { radialSegments: 36, subdivisions: 2 },
+        materials.wool,
+        'waistband',
+      ),
+    );
+
+    const rightWristPoint = [-0.25, 1.34, 0.145];
+    const leftWristPoint = [0.258, 0.95, 0.05];
+    kaftanGroup.add(
+      loftMesh(
+        [
+          { center: [-0.185, 1.4, 0.01], radiusA: 0.07, radiusB: 0.068, exponent: 2.2 },
+          { center: [-0.255, 1.26, 0.03], radiusA: 0.062, radiusB: 0.06, exponent: 2.2 },
+          { center: [-0.28, 1.1, 0.06], radiusA: 0.055, radiusB: 0.054, exponent: 2.2 },
+          { center: [-0.272, 1.22, 0.115], radiusA: 0.052, radiusB: 0.051, exponent: 2.2 },
+          { center: rightWristPoint, radiusA: 0.048, radiusB: 0.047, exponent: 2.2 },
+          { center: [-0.246, 1.365, 0.152], radiusA: 0.058, radiusB: 0.057, exponent: 2.2 },
+        ],
+        {
+          capStart: true,
+          capEnd: true,
+          capInset: 0.03,
+          radialSegments: 24,
+          subdivisions: 4,
+          foldAlong: { amplitude: 0.1, waves: 3, center: 0.4, width: 0.12 },
+        },
+        materials.wool,
+        'right-sleeve',
+      ),
+      loftMesh(
+        [
+          { center: [0.185, 1.4, 0.01], radiusA: 0.07, radiusB: 0.068, exponent: 2.2 },
+          { center: [0.245, 1.28, 0.03], radiusA: 0.062, radiusB: 0.06, exponent: 2.2 },
+          { center: [0.262, 1.14, 0.04], radiusA: 0.055, radiusB: 0.054, exponent: 2.2 },
+          { center: [0.262, 1.02, 0.045], radiusA: 0.052, radiusB: 0.051, exponent: 2.2 },
+          { center: leftWristPoint, radiusA: 0.048, radiusB: 0.047, exponent: 2.2 },
+          { center: [0.257, 0.925, 0.052], radiusA: 0.058, radiusB: 0.057, exponent: 2.2 },
+        ],
+        {
+          capStart: true,
+          capEnd: true,
+          capInset: 0.03,
+          radialSegments: 24,
+          subdivisions: 4,
+          foldAlong: { amplitude: 0.1, waves: 3, center: 0.4, width: 0.12 },
+        },
+        materials.wool,
+        'left-sleeve',
+      ),
+    );
+    for (const sideSign of [-1, 1]) {
+      const sideName = sideSign < 0 ? 'right' : 'left';
+      const lapel = panelMesh(0.055, 0.075, 0.42, 0.014, materials.wool, sideName + '-lapel');
+      lapel.position.set(sideSign * 0.098, 1.22, 0.122);
+      lapel.rotation.set(-0.06, sideSign * 0.48, sideSign * 0.06);
+      kaftanGroup.add(lapel);
+      const collarFlap = panelMesh(0.075, 0.095, 0.12, 0.014, materials.wool, sideName + '-collar-flap');
+      collarFlap.position.set(sideSign * 0.088, 1.435, 0.098);
+      collarFlap.rotation.set(-0.25, sideSign * 0.55, sideSign * -0.12);
+      kaftanGroup.add(collarFlap);
+      for (let cordIndex = 0; cordIndex < 2; cordIndex += 1) {
+        const braidPoints = [];
+        for (let step = 0; step <= 10; step += 1) {
+          const fraction = step / 10;
+          const wave = Math.sin(fraction * Math.PI * 6 + cordIndex * Math.PI) * 0.009;
+          braidPoints.push([
+            sideSign * (0.065 + fraction * 0.038 + wave),
+            1.42 - fraction * 0.38,
+            0.132 - fraction * 0.015 + wave * 0.4,
+          ]);
+        }
+        kaftanGroup.add(cordMesh(braidPoints, 0.006, materials.wool, sideName + '-braid-trim-' + cordIndex, false, 64));
+      }
+      const ventPoints = [
+        [sideSign * 0.03, 0.81, -0.186],
+        [sideSign * 0.03, 0.72, -0.2],
+        [sideSign * 0.03, 0.63, -0.21],
+      ];
+      kaftanGroup.add(cordMesh(ventPoints, 0.0055, materials.wool, sideName + '-vent-trim', false, 24));
+    }
+    const backCollar = panelMesh(0.17, 0.15, 0.075, 0.014, materials.wool, 'back-collar');
+    backCollar.position.set(0, 1.455, -0.1);
+    backCollar.rotation.set(-0.55, 0, 0);
+    kaftanGroup.add(backCollar);
+    const frogRows = [
+      { height: 1.32, halfWidth: 0.105, radiusA: 0.19, radiusB: 0.126 },
+      { height: 1.22, halfWidth: 0.108, radiusA: 0.182, radiusB: 0.122 },
+      { height: 1.12, halfWidth: 0.108, radiusA: 0.178, radiusB: 0.12 },
+    ];
+    for (const [rowIndex, row] of frogRows.entries()) {
+      const frogPoints = [];
+      for (let step = 0; step <= 6; step += 1) {
+        const fraction = step / 6;
+        const xValue = -row.halfWidth + fraction * row.halfWidth * 2;
+        const surfaceZ = row.radiusB * Math.sqrt(Math.max(0.05, 1 - (xValue / row.radiusA) ** 2));
+        frogPoints.push([xValue, row.height, surfaceZ + 0.014 + 0.01 * (1 - (xValue / row.halfWidth) ** 2)]);
+      }
+      kaftanGroup.add(cordMesh(frogPoints, 0.0075, materials.wool, 'frog-closure-' + rowIndex, false, 32));
+      const endZ = row.radiusB * Math.sqrt(Math.max(0.05, 1 - (row.halfWidth / row.radiusA) ** 2)) + 0.016;
+      for (const sideSign of [-1, 1]) {
+        const buttonSide = sideSign < 0 ? 'right' : 'left';
+        kaftanGroup.add(
+          detailMesh(
+            new THREE.SphereGeometry(0.013, 16, 12),
+            materials.leather,
+            buttonSide + '-frog-button-' + rowIndex,
+            [sideSign * row.halfWidth, row.height, endZ],
+            undefined,
+            [1, 1, 0.65],
+          ),
+        );
+      }
+    }
+    kaftanGroup.add(
+      ringMesh([0.258, 0.945, 0.051], [0, -1, 0.08], 0.062, 0.06, 0.01, materials.wool, 'left-cuff'),
+      ringMesh([-0.248, 1.355, 0.149], [0.03, 0.25, 0.07], 0.062, 0.06, 0.01, materials.wool, 'right-cuff'),
+      cordMesh(
+        [
+          [0, 1.44, -0.122],
+          [0, 1.32, -0.15],
+          [0, 1.18, -0.152],
+          [0, 1.04, -0.15],
+          [0, 0.92, -0.163],
+          [0, 0.78, -0.188],
+          [0, 0.66, -0.21],
+        ],
+        0.006,
+        materials.wool,
+        'back-seam',
+        false,
+        64,
+      ),
+      ringMesh([0, 0.648, 0], [0, 1, 0], 0.278, 0.202, 0.009, materials.wool, 'hem-trim'),
+      detailMesh(new THREE.BoxGeometry(0.05, 0.18, 0.01), materials.salvar, 'back-vent', [0, 0.72, -0.192], [0.18, 0, 0]),
+    );
+    const leftCuffFlap = panelMesh(0.06, 0.07, 0.085, 0.012, materials.wool, 'left-cuff-flap');
+    leftCuffFlap.position.set(0.264, 0.955, 0.096);
+    leftCuffFlap.rotation.set(-0.08, 0.28, 0);
+    kaftanGroup.add(leftCuffFlap);
+    const rightCuffFlap = panelMesh(0.06, 0.07, 0.085, 0.012, materials.wool, 'right-cuff-flap');
+    rightCuffFlap.position.set(-0.264, 1.27, 0.168);
+    rightCuffFlap.rotation.set(0.35, -0.15, 0);
+    kaftanGroup.add(rightCuffFlap);
+    figure.add(kaftanGroup);
+
+    const salvarGroup = new THREE.Group();
+    salvarGroup.name = 'şalvar';
+    const bootsGroup = new THREE.Group();
+    bootsGroup.name = 'boots';
+    for (const sideSign of [-1, 1]) {
+      const sideName = sideSign < 0 ? 'right' : 'left';
+      const legX = sideSign * 0.1;
+      salvarGroup.add(
+        loftMesh(
+          [
+            { center: [legX * 0.82, 0.98, 0], radiusA: 0.1, radiusB: 0.1, exponent: 2.2 },
+            { center: [legX * 0.92, 0.78, 0.005], radiusA: 0.105, radiusB: 0.1, exponent: 2.2 },
+            { center: [legX * 1.08, 0.54, 0.01], radiusA: 0.085, radiusB: 0.08, exponent: 2.2 },
+            { center: [legX * 1.12, 0.47, 0.01], radiusA: 0.068, radiusB: 0.064, exponent: 2.2 },
+          ],
+          {
+            capStart: true,
+            capInset: 0.03,
+            radialSegments: 28,
+            subdivisions: 4,
+            foldAlong: { amplitude: 0.09, waves: 4, center: 0.72, width: 0.16 },
+          },
+          materials.salvar,
+          sideName + '-salvar-leg',
+        ),
+      );
+      const bootGroup = new THREE.Group();
+      bootGroup.name = sideName + '-boot';
+      bootGroup.add(
+        loftMesh(
+          [
+            { center: [legX * 1.15, 0.54, 0.008], radiusA: 0.084, radiusB: 0.08, exponent: 2.3 },
+            { center: [legX * 1.18, 0.42, 0.002], radiusA: 0.082, radiusB: 0.076, exponent: 2.3 },
+            { center: [legX * 1.2, 0.3, 0], radiusA: 0.072, radiusB: 0.068, exponent: 2.3 },
+            { center: [legX * 1.2, 0.18, 0.002], radiusA: 0.064, radiusB: 0.062, exponent: 2.3 },
+            { center: [legX * 1.2, 0.1, 0.01], radiusA: 0.062, radiusB: 0.066, exponent: 2.3 },
+          ],
+          {
+            radialSegments: 28,
+            subdivisions: 4,
+            foldAlong: { amplitude: 0.06, waves: 3, center: 0.78, width: 0.14 },
+          },
+          materials.leather,
+          sideName + '-boot-shaft',
+        ),
+        loftMesh(
+          [
+            { center: [legX * 1.2, 0.095, 0.005], radiusA: 0.055, radiusB: 0.062, exponent: 2.2 },
+            { center: [legX * 1.2, 0.07, 0.07], radiusA: 0.048, radiusB: 0.064, exponent: 2.2 },
+            { center: [legX * 1.2, 0.052, 0.14], radiusA: 0.04, radiusB: 0.06, exponent: 2.2 },
+            { center: [legX * 1.2, 0.045, 0.185], radiusA: 0.03, radiusB: 0.048, exponent: 2.2 },
+          ],
+          { capEnd: true, capInset: 0.02, radialSegments: 24, subdivisions: 3 },
+          materials.leather,
+          sideName + '-boot-foot',
+        ),
+      );
+      const soleShape = new THREE.Shape();
+      soleShape.moveTo(-0.052, -0.078);
+      soleShape.lineTo(0.052, -0.078);
+      soleShape.quadraticCurveTo(0.068, -0.078, 0.068, -0.03);
+      soleShape.lineTo(0.066, 0.07);
+      soleShape.quadraticCurveTo(0.064, 0.13, 0.03, 0.165);
+      soleShape.quadraticCurveTo(0, 0.185, -0.03, 0.165);
+      soleShape.quadraticCurveTo(-0.064, 0.13, -0.066, 0.07);
+      soleShape.lineTo(-0.068, -0.03);
+      soleShape.quadraticCurveTo(-0.068, -0.078, -0.052, -0.078);
+      const soleGeometry = new THREE.ExtrudeGeometry(soleShape, {
+        depth: 0.026,
+        bevelEnabled: true,
+        bevelThickness: 0.004,
+        bevelSize: 0.004,
+        bevelSegments: 2,
+        curveSegments: 8,
+      });
+      bootGroup.add(
+        detailMesh(soleGeometry, materials.leather, sideName + '-sole', [legX * 1.2, 0.03, 0.012], [Math.PI / 2, 0, 0]),
+        detailMesh(
+          new THREE.SphereGeometry(0.055, 24, 16),
+          materials.leather,
+          sideName + '-toe-cap',
+          [legX * 1.2, 0.052, 0.138],
+          undefined,
+          [1.04, 0.58, 1.1],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.06, 24, 16),
+          materials.leather,
+          sideName + '-heel-counter',
+          [legX * 1.2, 0.13, -0.035],
+          undefined,
+          [1.05, 1.05, 0.55],
+        ),
+        ringMesh([legX * 1.2, 0.175, 0.002], [0, 1, 0], 0.068, 0.066, 0.007, materials.leather, sideName + '-ankle-crease'),
+        ringMesh([legX * 1.2, 0.135, 0.006], [0, 1, 0], 0.066, 0.064, 0.006, materials.leather, sideName + '-ankle-crease-lower'),
+        cordMesh(
+          [
+            [legX * 1.2, 0.5, -0.075],
+            [legX * 1.2, 0.34, -0.071],
+            [legX * 1.2, 0.2, -0.062],
+            [legX * 1.2, 0.11, -0.057],
+          ],
+          0.005,
+          materials.leather,
+          sideName + '-boot-back-seam',
+          false,
+          32,
+        ),
+        ringMesh([legX * 1.15, 0.495, 0.008], [0, 1, 0], 0.088, 0.084, 0.011, materials.leather, sideName + '-boot-strap'),
+        detailMesh(
+          new THREE.TorusGeometry(0.024, 0.0055, 10, 24),
+          materials.leather,
+          sideName + '-buckle',
+          [legX * 1.15, 0.495, 0.102],
+          undefined,
+          [1.3, 0.85, 1],
+        ),
+      );
+      const heelBlock = panelMesh(0.1, 0.104, 0.085, 0.042, materials.leather, sideName + '-heel');
+      heelBlock.position.set(legX * 1.2, 0.046, -0.028);
+      heelBlock.rotation.set(Math.PI / 2, 0, 0);
+      bootGroup.add(heelBlock);
+      bootsGroup.add(bootGroup);
+    }
+    figure.add(salvarGroup);
+    figure.add(bootsGroup);
+
+    const rightWrist = new THREE.Group();
+    rightWrist.name = 'right-wrist';
+    rightWrist.position.set(rightWristPoint[0], rightWristPoint[1], rightWristPoint[2]);
+    figure.add(rightWrist);
+    const leftWrist = new THREE.Group();
+    leftWrist.name = 'left-wrist';
+    leftWrist.position.set(leftWristPoint[0], leftWristPoint[1], leftWristPoint[2]);
+    figure.add(leftWrist);
+    return figure;
+  }
+
   if (typeof THREE === 'undefined') {
     showStatus('This demo could not load its 3D viewer.');
     return;
@@ -30,12 +614,29 @@
   }
 
   const statusSlot = document.querySelector('#janus-status');
+  const materials = {
+    wool: new THREE.MeshStandardMaterial({ color: '#7a1622', side: THREE.DoubleSide }),
+    linen: new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
+    salvar: new THREE.MeshStandardMaterial({ color: '#1d2b4a', side: THREE.DoubleSide }),
+    leather: new THREE.MeshStandardMaterial({ color: '#4a2c1a', side: THREE.DoubleSide }),
+  };
+  materials.wool.name = 'crimson-wool';
+  materials.linen.name = 'white-linen';
+  materials.salvar.name = 'indigo-salvar';
+  materials.leather.name = 'chestnut-leather';
 
   try {
     const canvas = document.querySelector('#janus-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     const scene = new THREE.Scene();
+    const figure = buildFigure(materials);
+    figure.position.set(0, -0.78, 0);
+    scene.add(figure);
+    scene.add(new THREE.AmbientLight('#ffffff', 0.9));
+    const keyLight = new THREE.DirectionalLight('#ffffff', 1.8);
+    keyLight.position.set(2.5, 3, 4);
+    scene.add(keyLight);
     const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
     camera.position.set(0, 0, 5);
     renderer.render(scene, camera);

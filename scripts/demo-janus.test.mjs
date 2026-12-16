@@ -68,7 +68,111 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       };
     }
   }
-  class FakeScene {}
+  class FakeTransform {
+    x = 0;
+    y = 0;
+    z = 0;
+    set(xValue, yValue, zValue) {
+      this.x = xValue;
+      this.y = yValue;
+      this.z = zValue;
+    }
+  }
+  class FakeGroup {
+    name = '';
+    children = [];
+    position = new FakeTransform();
+    rotation = new FakeTransform();
+    scale = new FakeTransform();
+    add(...children) {
+      this.children.push(...children);
+    }
+  }
+  class FakeScene extends FakeGroup {}
+  class FakeMesh {
+    name = '';
+    position = new FakeTransform();
+    rotation = new FakeTransform();
+    scale = new FakeTransform();
+    constructor(geometry, material) {
+      this.geometry = geometry;
+      this.material = material;
+    }
+  }
+  class FakeBufferGeometry {
+    attributes = {};
+    index = null;
+    setAttribute(attributeName, value) {
+      this.attributes[attributeName] = value;
+    }
+    setIndex(value) {
+      this.index = value;
+    }
+    computeVertexNormals() {}
+  }
+  class FakeFloat32BufferAttribute {
+    constructor(values, itemSize) {
+      this.values = values;
+      this.itemSize = itemSize;
+    }
+  }
+  class FakeVector3 {
+    constructor(xValue, yValue, zValue) {
+      this.x = xValue;
+      this.y = yValue;
+      this.z = zValue;
+    }
+  }
+  class FakeCatmullRomCurve3 {
+    constructor(points) {
+      this.points = points;
+    }
+    getPoint(at) {
+      const scaled = at * (this.points.length - 1);
+      const lowerIndex = Math.min(Math.floor(scaled), this.points.length - 1);
+      const upperIndex = Math.min(lowerIndex + 1, this.points.length - 1);
+      const fraction = upperIndex === lowerIndex ? 0 : scaled - lowerIndex;
+      const from = this.points[lowerIndex];
+      const to = this.points[upperIndex];
+      return {
+        x: from.x + (to.x - from.x) * fraction,
+        y: from.y + (to.y - from.y) * fraction,
+        z: from.z + (to.z - from.z) * fraction,
+      };
+    }
+    getTangent(at) {
+      const before = this.getPoint(Math.max(0, at - 0.01));
+      const after = this.getPoint(Math.min(1, at + 0.01));
+      const dx = after.x - before.x;
+      const dy = after.y - before.y;
+      const dz = after.z - before.z;
+      const size = Math.hypot(dx, dy, dz) || 1;
+      return { x: dx / size, y: dy / size, z: dz / size };
+    }
+  }
+  class FakeGeometry {
+    constructor(...args) {
+      this.args = args;
+    }
+  }
+  class FakeShape {
+    moveTo() {}
+    lineTo() {}
+    quadraticCurveTo() {}
+  }
+  class FakeLight {
+    position = new FakeTransform();
+    constructor(color, intensity) {
+      this.color = color;
+      this.intensity = intensity;
+    }
+  }
+  class FakeMeshStandardMaterial {
+    name = '';
+    constructor(options) {
+      this.options = options;
+    }
+  }
   class FakePerspectiveCamera {
     constructor(...args) {
       this.args = args;
@@ -87,6 +191,22 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       WebGLRenderer: FakeWebGLRenderer,
       Scene: FakeScene,
       PerspectiveCamera: FakePerspectiveCamera,
+      Group: FakeGroup,
+      Mesh: FakeMesh,
+      BufferGeometry: FakeBufferGeometry,
+      Float32BufferAttribute: FakeFloat32BufferAttribute,
+      Vector3: FakeVector3,
+      CatmullRomCurve3: FakeCatmullRomCurve3,
+      Shape: FakeShape,
+      TubeGeometry: FakeGeometry,
+      ExtrudeGeometry: FakeGeometry,
+      SphereGeometry: FakeGeometry,
+      BoxGeometry: FakeGeometry,
+      TorusGeometry: FakeGeometry,
+      AmbientLight: FakeLight,
+      DirectionalLight: FakeLight,
+      MeshStandardMaterial: FakeMeshStandardMaterial,
+      DoubleSide: 2,
     };
   }
   vm.createContext(sandbox);
@@ -216,5 +336,69 @@ describe('demo/janus soldier.js startup paths', () => {
     expect(result.window.janusFirstFrameRendered).toBe(true);
     expect(result.status.style.display).toBe('none');
     expect(result.status.textContent).toBe('');
+  });
+});
+
+describe('demo/janus lofted clothed body', () => {
+  it('builds the cloth forms with lofted BufferGeometry along CatmullRomCurve3 spines', () => {
+    for (const apiName of ['BufferGeometry', 'CatmullRomCurve3', 'ExtrudeGeometry', 'TubeGeometry', 'MeshStandardMaterial']) {
+      expect(SOLDIER_JS).toContain(apiName);
+    }
+    for (const partName of ['loftMesh', "'torso'", "'kaftan-bodice'", "'kaftan-skirt'", "'right-sleeve'", "'left-sleeve'", "'-salvar-leg'", "'-boot-shaft'"]) {
+      expect(SOLDIER_JS).toContain(partName);
+    }
+    expect(SOLDIER_JS).toContain('foldAngle');
+    expect(SOLDIER_JS).toContain('foldAlong');
+    expect(SOLDIER_JS).toContain('capEnd: true');
+  });
+
+  it('uses plain MeshStandardMaterial zones at the palette anchors with no tuned values', () => {
+    for (const anchor of ['#7a1622', '#1d2b4a', '#4a2c1a', '#ffffff']) {
+      expect(SOLDIER_JS).toContain(anchor);
+    }
+    expect(SOLDIER_JS).not.toContain('MeshPhysicalMaterial');
+    expect(SOLDIER_JS).not.toContain('CanvasTexture');
+    expect(SOLDIER_JS).not.toContain('roughness');
+    expect(SOLDIER_JS).not.toContain('metalness');
+  });
+
+  it('names the clothing parts and wrist attachment points without later-subplan groups', () => {
+    for (const partName of ["'kaftan'", "'linen-undershirt'", "'şalvar'", "'boots'", "'right-wrist'", "'left-wrist'", "'-boot'"]) {
+      expect(SOLDIER_JS).toContain(partName);
+    }
+    for (const laterPart of ["'head'", "'hands'", "'headwear'", "'sash'", "'yatağan'", "'matchlock'"]) {
+      expect(SOLDIER_JS).not.toContain(laterPart);
+    }
+  });
+
+  it('carries the layered collar, trim, closure, and boot details', () => {
+    for (const detailName of [
+      "'linen-placket'",
+      "'linen-collar'",
+      '-lapel',
+      '-collar-flap',
+      '-braid-trim-',
+      '-frog-button-',
+      "'back-seam'",
+      "'hem-trim'",
+      "'back-vent'",
+      '-cuff',
+      '-sole',
+      '-heel',
+      '-toe-cap',
+      '-heel-counter',
+      '-buckle',
+      '-ankle-crease',
+      '-boot-back-seam',
+    ]) {
+      expect(SOLDIER_JS).toContain(detailName);
+    }
+  });
+
+  it('loads nothing from the network', () => {
+    expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
+    expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
+    expect(SOLDIER_JS).not.toContain('TextureLoader');
+    expect(SOLDIER_JS).not.toContain('GLTFLoader');
   });
 });
