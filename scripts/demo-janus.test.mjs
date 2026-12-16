@@ -71,23 +71,46 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       return createdCanvas;
     },
   };
-  const windowFake = { innerWidth: 800, innerHeight: 600 };
+  const windowFake = { innerWidth: 800, innerHeight: 600, devicePixelRatio: 3 };
   const rendererCalls = [];
+  const renderers = [];
   const setSizeCalls = [];
+  const pixelRatioCalls = [];
   const renderCalls = [];
+  const animationLoops = [];
   const bufferGeometries = [];
+  const boxMeasurements = [];
+  const timers = [];
+  const timerUpdates = [];
+  const pmremGenerators = [];
+  const resizeObservers = [];
   class FakeWebGLRenderer {
+    pixelRatio = 1;
     constructor(options) {
       rendererCalls.push(options);
       if (rendererThrows) {
         throw new Error('renderer failed');
       }
+      renderers.push(this);
       this.capabilities = { getMaxAnisotropy: () => 16 };
+      this.shadowMap = { enabled: false, type: null };
+      this.setPixelRatio = (value) => {
+        pixelRatioCalls.push(value);
+        this.pixelRatio = value;
+      };
       this.setSize = (...args) => {
         setSizeCalls.push(args);
       };
       this.render = (...args) => {
         renderCalls.push(args);
+      };
+      this.setAnimationLoop = (callback) => {
+        animationLoops.push({
+          callback,
+          renderCallsAtStart: renderCalls.length,
+          firstFrameFlagAtStart: windowFake.janusFirstFrameRendered,
+          statusDisplayAtStart: status.style.display,
+        });
       };
     }
   }
@@ -110,6 +133,16 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     add(...children) {
       this.children.push(...children);
     }
+    traverse(visitor) {
+      visitor(this);
+      for (const child of this.children) {
+        if (typeof child.traverse === 'function') {
+          child.traverse(visitor);
+        } else {
+          visitor(child);
+        }
+      }
+    }
   }
   class FakeScene extends FakeGroup {}
   class FakeQuaternion {
@@ -122,6 +155,9 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
   }
   class FakeMesh {
     name = '';
+    isMesh = true;
+    castShadow = false;
+    receiveShadow = false;
     position = new FakeTransform();
     rotation = new FakeTransform();
     scale = new FakeTransform();
@@ -205,6 +241,12 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       this.x = xValue;
       this.y = yValue;
     }
+    get width() {
+      return this.x;
+    }
+    get height() {
+      return this.y;
+    }
     set(xValue, yValue) {
       this.x = xValue;
       this.y = yValue;
@@ -216,6 +258,12 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       this.x = xValue;
       this.y = yValue;
       this.z = zValue;
+    }
+    set(xValue, yValue, zValue) {
+      this.x = xValue;
+      this.y = yValue;
+      this.z = zValue;
+      return this;
     }
   }
   class FakeCatmullRomCurve3 {
@@ -262,11 +310,31 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       this.points.push({ x: xValue, y: yValue });
     }
   }
+  class FakeShadowCamera {
+    left = 0;
+    right = 0;
+    top = 0;
+    bottom = 0;
+    near = 0;
+    far = 0;
+    projectionUpdates = 0;
+    updateProjectionMatrix() {
+      this.projectionUpdates += 1;
+    }
+  }
   class FakeLight {
     position = new FakeTransform();
+    target = { position: new FakeTransform(), name: '' };
+    castShadow = false;
     constructor(color, intensity) {
       this.color = color;
       this.intensity = intensity;
+      this.shadow = {
+        mapSize: new FakeVector2(0, 0),
+        bias: 0,
+        normalBias: 0,
+        camera: new FakeShadowCamera(),
+      };
     }
   }
   class FakeMeshStandardMaterial {
@@ -296,9 +364,93 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       textures.push(this);
     }
   }
+  class FakeMeshBasicMaterial {
+    name = '';
+    constructor(options = {}) {
+      Object.assign(this, options);
+      createdMaterials.push(this);
+    }
+  }
+  class FakeBox3 {
+    constructor() {
+      this.min = new FakeVector3(-0.4, -0.78, -0.25);
+      this.max = new FakeVector3(0.4, 1.02, 0.25);
+    }
+    setFromObject(object) {
+      boxMeasurements.push(object);
+      return this;
+    }
+    getSize(target) {
+      return target.set(this.max.x - this.min.x, this.max.y - this.min.y, this.max.z - this.min.z);
+    }
+    getCenter(target) {
+      return target.set(
+        (this.min.x + this.max.x) / 2,
+        (this.min.y + this.max.y) / 2,
+        (this.min.z + this.max.z) / 2,
+      );
+    }
+  }
+  class FakeTimer {
+    document = null;
+    previous = null;
+    delta = 0;
+    constructor() {
+      timers.push(this);
+    }
+    connect(documentValue) {
+      this.document = documentValue;
+    }
+    update(timestamp) {
+      if (this.previous !== null) {
+        this.delta = Math.max(0, (timestamp - this.previous) / 1000);
+      }
+      this.previous = timestamp;
+      timerUpdates.push(timestamp);
+    }
+    getDelta() {
+      return this.delta;
+    }
+  }
+  class FakePMREMGenerator {
+    constructor(renderer) {
+      this.renderer = renderer;
+      this.disposed = false;
+      this.fromSceneArgs = null;
+      pmremGenerators.push(this);
+    }
+    fromScene(sceneValue, sigma) {
+      this.fromSceneArgs = [sceneValue, sigma];
+      return { texture: { name: 'pmrem-environment-texture' } };
+    }
+    dispose() {
+      this.disposed = true;
+    }
+  }
+  class FakeRoomEnvironment extends FakeScene {
+    kind = 'room-environment';
+  }
+  class FakeResizeObserver {
+    disconnected = false;
+    constructor(callback) {
+      this.callback = callback;
+      this.observed = [];
+      resizeObservers.push(this);
+    }
+    observe(element) {
+      this.observed.push(element);
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
+  }
   class FakePerspectiveCamera {
     constructor(...args) {
       this.args = args;
+      this.fov = args[0];
+      this.aspect = args[1];
+      this.projectionUpdates = 0;
+      this.lookAtValues = null;
       const position = {
         values: null,
         set(...values) {
@@ -307,8 +459,14 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       };
       this.position = position;
     }
+    lookAt(...values) {
+      this.lookAtValues = values;
+    }
+    updateProjectionMatrix() {
+      this.projectionUpdates += 1;
+    }
   }
-  const sandbox = { document: documentFake, window: windowFake };
+  const sandbox = { document: documentFake, window: windowFake, ResizeObserver: FakeResizeObserver };
   if (hasThree) {
     sandbox.THREE = {
       WebGLRenderer: FakeWebGLRenderer,
@@ -330,15 +488,24 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       SphereGeometry: FakeGeometry,
       BoxGeometry: FakeGeometry,
       TorusGeometry: FakeGeometry,
+      CircleGeometry: FakeGeometry,
       AmbientLight: FakeLight,
       DirectionalLight: FakeLight,
       MeshStandardMaterial: FakeMeshStandardMaterial,
       MeshPhysicalMaterial: FakeMeshPhysicalMaterial,
+      MeshBasicMaterial: FakeMeshBasicMaterial,
       CanvasTexture: FakeCanvasTexture,
+      Box3: FakeBox3,
+      Timer: FakeTimer,
+      PMREMGenerator: FakePMREMGenerator,
+      RoomEnvironment: FakeRoomEnvironment,
+      MathUtils: { degToRad: (degrees) => (degrees * Math.PI) / 180 },
       SRGBColorSpace: 'srgb',
       NoColorSpace: '',
       RepeatWrapping: 1000,
       DoubleSide: 2,
+      ACESFilmicToneMapping: 'aces-filmic',
+      PCFSoftShadowMap: 'pcf-soft',
     };
   }
   vm.createContext(sandbox);
@@ -348,10 +515,18 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     canvas,
     window: windowFake,
     rendererCalls,
+    renderers,
     setSizeCalls,
+    pixelRatioCalls,
     renderCalls,
+    animationLoops,
     scene: renderCalls[0]?.[0] ?? null,
     bufferGeometries,
+    boxMeasurements,
+    timers,
+    timerUpdates,
+    pmremGenerators,
+    resizeObservers,
     createdCanvases,
     materials: createdMaterials,
     textures,
@@ -430,6 +605,13 @@ function sideWallTriangles(geometry, fanCenters) {
 
 function positionsMatch(first, second) {
   return first.position.every((value, axis) => Math.abs(value - second.position[axis]) < 1e-9);
+}
+
+function seededTextures(result) {
+  const contactShadow = result.textures.filter((texture) => texture.name === 'contact-shadow-texture');
+  expect(contactShadow, 'contact shadow texture').toHaveLength(1);
+  expect(contactShadow[0].image.imageData, 'contact shadow pixels').toBeDefined();
+  return result.textures.filter((texture) => texture.name !== 'contact-shadow-texture');
 }
 
 describe('demo/janus file-based page shell', () => {
@@ -548,12 +730,18 @@ describe('demo/janus soldier.js startup paths', () => {
 
   it('renders once, sets the first-frame flag, and hides the status on success', () => {
     const result = runSoldierScript();
-    expect(result.rendererCalls).toEqual([{ canvas: result.canvas, alpha: true, antialias: true }]);
+    expect(result.rendererCalls).toEqual([
+      { canvas: result.canvas, alpha: true, antialias: true, powerPreference: 'high-performance' },
+    ]);
     expect(result.setSizeCalls).toEqual([[800, 600, false]]);
     expect(result.renderCalls).toHaveLength(1);
     expect(result.window.janusFirstFrameRendered).toBe(true);
     expect(result.status.style.display).toBe('none');
     expect(result.status.textContent).toBe('');
+    expect(result.animationLoops).toHaveLength(1);
+    expect(result.animationLoops[0].renderCallsAtStart).toBe(1);
+    expect(result.animationLoops[0].firstFrameFlagAtStart).toBe(true);
+    expect(result.animationLoops[0].statusDisplayAtStart).toBe('none');
   });
 });
 
@@ -1140,13 +1328,14 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
 
   it('regenerates byte-identical canvas pixels for all nine seeded texture sets', () => {
     const canvasHashes = (result) => {
-      expect(result.textures, 'texture count').toHaveLength(27);
+      const seeded = seededTextures(result);
+      expect(seeded, 'seeded texture count').toHaveLength(27);
       const textureCanvases = result.textures.map((texture) => texture.image);
       expect(result.createdCanvases.filter((createdCanvas) => createdCanvas.imageData !== undefined), 'recorded canvas count').toEqual(textureCanvases);
       const hashes = [];
       for (let setIndex = 0; setIndex < 9; setIndex += 1) {
         for (let mapIndex = 0; mapIndex < 3; mapIndex += 1) {
-          const texture = result.textures[setIndex * 3 + mapIndex];
+          const texture = seeded[setIndex * 3 + mapIndex];
           const imageCanvas = texture.image;
           expect(imageCanvas, `set ${setIndex} map ${mapIndex}`).toBeDefined();
           expect(imageCanvas.width, `set ${setIndex} map ${mapIndex}`).toBe(512);
@@ -1170,11 +1359,12 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
 
   it('gives every seeded texture family non-constant maps within valid channel ranges', () => {
     const result = runSoldierScript();
-    expect(result.textures, 'texture count').toHaveLength(27);
+    const seeded = seededTextures(result);
+    expect(seeded, 'seeded texture count').toHaveLength(27);
     for (let setIndex = 0; setIndex < 9; setIndex += 1) {
       for (let mapIndex = 0; mapIndex < 3; mapIndex += 1) {
         const label = `set ${setIndex} map ${mapIndex}`;
-        const imageCanvas = result.textures[setIndex * 3 + mapIndex].image;
+        const imageCanvas = seeded[setIndex * 3 + mapIndex].image;
         expect(imageCanvas.imageData, label).toBeDefined();
         const { data, width, height } = imageCanvas.imageData;
         expect(width, label).toBe(512);
@@ -1225,7 +1415,7 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
   it('assigns every named surface zone sRGB color, linear roughness and normal maps, repeat wrapping, and anisotropy capped at 8', () => {
     const result = runSoldierScript();
     expect(result.scene).not.toBeNull();
-    expect(result.textures).toHaveLength(27);
+    expect(seededTextures(result), 'seeded texture count').toHaveLength(27);
     const materialByName = new Map(result.materials.map((material) => [material.name, material]));
     for (const zoneName of textureZones) {
       const material = materialByName.get(zoneName);
@@ -1479,5 +1669,188 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
     expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
     expect(SOLDIER_JS).not.toContain('TextureLoader');
     expect(SOLDIER_JS).not.toContain('GLTFLoader');
+  });
+});
+
+describe('demo/janus studio lighting, measured camera, and turntable animation', () => {
+  const FIGURE_SIZE = { x: 0.8, y: 1.8, z: 0.5 };
+  const BOUNDING_SPHERE_RADIUS = Math.hypot(FIGURE_SIZE.x, FIGURE_SIZE.y, FIGURE_SIZE.z) / 2;
+  const RADIANS_PER_SECOND = (18 * Math.PI) / 180;
+
+  function namedNode(result, nodeName) {
+    return collectRuntimeNodes(result.scene).find((node) => node.name === nodeName);
+  }
+
+  function cameraOf(result) {
+    return result.renderCalls[0][1];
+  }
+
+  it('configures the sRGB ACES renderer with high-performance preference, capped pixel ratio, and soft shadow maps', () => {
+    const result = runSoldierScript();
+    const renderer = result.renderers[0];
+    expect(renderer.outputColorSpace).toBe('srgb');
+    expect(renderer.toneMapping).toBe('aces-filmic');
+    expect(renderer.toneMappingExposure).toBeGreaterThan(0);
+    expect(renderer.toneMappingExposure).toBeLessThan(2);
+    expect(renderer.shadowMap.enabled).toBe(true);
+    expect(renderer.shadowMap.type).toBe('pcf-soft');
+    expect(result.pixelRatioCalls).toEqual([2]);
+    expect(result.setSizeCalls[0]).toEqual([800, 600, false]);
+  });
+
+  it('prefilters RoomEnvironment through PMREMGenerator into the scene environment', () => {
+    const result = runSoldierScript();
+    expect(result.pmremGenerators).toHaveLength(1);
+    const generator = result.pmremGenerators[0];
+    expect(generator.fromSceneArgs[0].kind).toBe('room-environment');
+    expect(generator.fromSceneArgs[1]).toBeGreaterThanOrEqual(0);
+    expect(result.scene.environment).toBeDefined();
+    expect(result.scene.environment.name).toBe('pmrem-environment-texture');
+    expect(generator.disposed).toBe(true);
+  });
+
+  it('fits a 2048-pixel soft shadow camera around the measured figure bounds', () => {
+    const result = runSoldierScript();
+    const keyLight = namedNode(result, 'key-light');
+    expect(keyLight).toBeDefined();
+    expect(keyLight.castShadow).toBe(true);
+    expect(keyLight.shadow.mapSize.width).toBe(2048);
+    expect(keyLight.shadow.mapSize.height).toBe(2048);
+    expect(keyLight.shadow.bias).toBeLessThan(0);
+    expect(keyLight.shadow.normalBias).toBeGreaterThan(0);
+    expect(keyLight.shadow.camera.projectionUpdates).toBeGreaterThan(0);
+    expect(keyLight.shadow.camera.right).toBeGreaterThanOrEqual(BOUNDING_SPHERE_RADIUS);
+    expect(keyLight.shadow.camera.top).toBeGreaterThanOrEqual(BOUNDING_SPHERE_RADIUS);
+    expect(keyLight.shadow.camera.left).toBe(-keyLight.shadow.camera.right);
+    expect(keyLight.shadow.camera.bottom).toBe(-keyLight.shadow.camera.top);
+    expect(keyLight.shadow.camera.far).toBeGreaterThan(BOUNDING_SPHERE_RADIUS);
+    expect(keyLight.target.position.y).toBeCloseTo(FIGURE_SIZE.y / 2, 10);
+    expect(namedNode(result, 'rim-light')).toBeDefined();
+    expect(namedNode(result, 'fill-light')).toBeDefined();
+    expect(result.boxMeasurements).toHaveLength(1);
+    expect(result.boxMeasurements[0].name).toBe('figure');
+  });
+
+  it('places the beveled turntable floor and contact shadow at the measured lowest point', () => {
+    const result = runSoldierScript();
+    const figure = namedNode(result, 'figure');
+    const floor = namedNode(result, 'turntable-floor');
+    expect(namedNode(result, 'turntable')).toBeDefined();
+    expect(figure.position.y).toBeCloseTo(0, 10);
+    expect(floor.receiveShadow).toBe(true);
+    const [radiusTop, radiusBottom, thickness] = floor.geometry.args;
+    const footprintRadius = Math.hypot(FIGURE_SIZE.x / 2, FIGURE_SIZE.z / 2);
+    expect(radiusTop).toBeGreaterThan(footprintRadius);
+    expect(radiusTop).toBeGreaterThan(radiusBottom * 0.9);
+    expect(floor.position.y).toBeCloseTo(-thickness / 2, 10);
+    for (const ringName of ['turntable-ring-inner', 'turntable-ring-outer']) {
+      const ring = namedNode(result, ringName);
+      expect(ring).toBeDefined();
+      expect(ring.position.y).toBeGreaterThan(floor.position.y + thickness / 2);
+      expect(ring.rotation.x).toBeCloseTo(-Math.PI / 2, 10);
+    }
+    const contact = namedNode(result, 'contact-shadow');
+    expect(contact.position.y).toBeGreaterThan(0);
+    expect(contact.position.y).toBeLessThan(0.01);
+    expect(contact.material.transparent).toBe(true);
+    expect(contact.material.depthWrite).toBe(false);
+    expect(contact.material.map).toBeDefined();
+  });
+
+  it('frames the measured figure at waist-to-chest height from a three-quarter start', () => {
+    const result = runSoldierScript();
+    const camera = cameraOf(result);
+    expect(camera.fov).toBeGreaterThanOrEqual(35);
+    expect(camera.fov).toBeLessThanOrEqual(40);
+    expect(camera.projectionUpdates).toBeGreaterThan(0);
+    const [x, y, z] = camera.position.values;
+    expect(y).toBeGreaterThan(FIGURE_SIZE.y * 0.5);
+    expect(y).toBeLessThan(FIGURE_SIZE.y * 0.7);
+    expect(x).toBeGreaterThan(0);
+    expect(z).toBeGreaterThan(0);
+    expect(camera.lookAtValues).toEqual([0, FIGURE_SIZE.y / 2, 0]);
+    const expectedDistance = FIGURE_SIZE.y / (2 * 0.8 * Math.tan(((38 * Math.PI) / 180) / 2));
+    expect(Math.hypot(x, z)).toBeCloseTo(expectedDistance, 1);
+  });
+
+  it('reframes through ResizeObserver on resize and keeps the figure uncropped in narrow portrait', () => {
+    const result = runSoldierScript();
+    expect(result.resizeObservers).toHaveLength(1);
+    const observer = result.resizeObservers[0];
+    expect(observer.observed).toEqual([result.canvas]);
+    const camera = cameraOf(result);
+    const landscapeDistance = Math.hypot(camera.position.values[0], camera.position.values[2]);
+    result.window.innerWidth = 200;
+    result.window.innerHeight = 800;
+    observer.callback();
+    expect(result.setSizeCalls.at(-1)).toEqual([200, 800, false]);
+    expect(camera.aspect).toBe(0.25);
+    const portraitDistance = Math.hypot(camera.position.values[0], camera.position.values[2]);
+    expect(portraitDistance).toBeGreaterThan(landscapeDistance);
+    expect(result.status.style.display).toBe('none');
+  });
+
+  it('rotates only the figure at 18 degrees per second with the delta clamped to 0.1 seconds', () => {
+    const result = runSoldierScript();
+    const figure = namedNode(result, 'figure');
+    const turntable = namedNode(result, 'turntable');
+    const camera = cameraOf(result);
+    const cameraBefore = [...camera.position.values];
+    const animate = result.animationLoops[0].callback;
+    animate(0);
+    expect(figure.rotation.y).toBe(0);
+    animate(100);
+    expect(figure.rotation.y).toBeCloseTo(RADIANS_PER_SECOND * 0.1, 10);
+    animate(5100);
+    expect(figure.rotation.y).toBeCloseTo(RADIANS_PER_SECOND * 0.2, 10);
+    expect(turntable.rotation.y).toBe(0);
+    expect(camera.position.values).toEqual(cameraBefore);
+    expect(result.status.style.display).toBe('none');
+    expect(result.window.janusFirstFrameRendered).toBe(true);
+    expect(result.timers).toHaveLength(1);
+    expect(result.timers[0].document).toBeDefined();
+  });
+
+  it('creates no geometry, material, texture, or environment object while the turntable runs', () => {
+    const result = runSoldierScript();
+    const animate = result.animationLoops[0].callback;
+    const counts = {
+      geometries: result.bufferGeometries.length,
+      materials: result.materials.length,
+      textures: result.textures.length,
+      environments: result.pmremGenerators.length,
+      renders: result.renderCalls.length,
+    };
+    animate(0);
+    animate(16);
+    animate(32);
+    expect(result.bufferGeometries).toHaveLength(counts.geometries);
+    expect(result.materials).toHaveLength(counts.materials);
+    expect(result.textures).toHaveLength(counts.textures);
+    expect(result.pmremGenerators).toHaveLength(counts.environments);
+    expect(result.renderCalls).toHaveLength(counts.renders + 3);
+  });
+
+  it('keeps the studio, measured framing, and turntable markers in the classic script', () => {
+    for (const marker of [
+      'setAnimationLoop',
+      'THREE.Timer',
+      'connect(document)',
+      'Math.min(timer.getDelta(), 0.1)',
+      'degToRad(18)',
+      'ResizeObserver',
+      'setSize(width, height, false)',
+      'Box3',
+      'PMREMGenerator',
+      'RoomEnvironment',
+      'scene.environment',
+      'mapSize.set(2048, 2048)',
+      'PCFSoftShadowMap',
+      'ACESFilmicToneMapping',
+      'Math.min(window.devicePixelRatio || 1, 2)',
+      'powerPreference',
+    ]) {
+      expect(SOLDIER_JS).toContain(marker);
+    }
   });
 });

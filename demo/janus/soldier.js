@@ -1952,6 +1952,132 @@
     return materials;
   }
 
+  const STUDIO_FIT_FRACTION = 0.8;
+
+  function contactShadowTexture() {
+    const size = 128;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const context = canvas.getContext('2d');
+    const image = context.createImageData(size, size);
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        const offsetX = ((x + 0.5) / size) * 2 - 1;
+        const offsetY = ((y + 0.5) / size) * 2 - 1;
+        const falloff = Math.max(0, 1 - Math.hypot(offsetX, offsetY));
+        const offset = (y * size + x) * 4;
+        image.data[offset + 3] = Math.round(255 * 0.62 * falloff * falloff);
+      }
+    }
+    context.putImageData(image, 0, 0);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.name = 'contact-shadow-texture';
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return texture;
+  }
+
+  function createTurntableFloor(floorRadius, footprintRadius) {
+    const turntable = new THREE.Group();
+    turntable.name = 'turntable';
+    const thickness = 0.04;
+    const floorMaterial = new THREE.MeshPhysicalMaterial({
+      color: '#17171b',
+      roughness: 0.38,
+      metalness: 0.25,
+      clearcoat: 0.55,
+      clearcoatRoughness: 0.3,
+    });
+    floorMaterial.name = 'turntable-floor';
+    const floor = new THREE.Mesh(
+      new THREE.CylinderGeometry(floorRadius, floorRadius * 1.015, thickness, 96, 1),
+      floorMaterial,
+    );
+    floor.name = 'turntable-floor';
+    floor.position.y = -thickness / 2;
+    floor.receiveShadow = true;
+    turntable.add(floor);
+
+    const ringMaterial = new THREE.MeshPhysicalMaterial({
+      color: '#3a332a',
+      roughness: 0.28,
+      metalness: 0.85,
+      clearcoat: 0.25,
+    });
+    ringMaterial.name = 'turntable-ring';
+    const ringRadii = [floorRadius * 0.7, floorRadius * 0.92];
+    for (const [index, ringRadius] of ringRadii.entries()) {
+      const ring = new THREE.Mesh(
+        new THREE.TorusGeometry(ringRadius, floorRadius * 0.004, 8, 128),
+        ringMaterial,
+      );
+      ring.name = index === 0 ? 'turntable-ring-inner' : 'turntable-ring-outer';
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.0015;
+      turntable.add(ring);
+    }
+
+    const contactMaterial = new THREE.MeshBasicMaterial({
+      map: contactShadowTexture(),
+      transparent: true,
+      depthWrite: false,
+      opacity: 0.9,
+    });
+    contactMaterial.name = 'contact-shadow';
+    const contact = new THREE.Mesh(new THREE.CircleGeometry(footprintRadius * 0.62, 48), contactMaterial);
+    contact.name = 'contact-shadow';
+    contact.rotation.x = -Math.PI / 2;
+    contact.position.y = 0.0025;
+    turntable.add(contact);
+    return turntable;
+  }
+
+  function createStudioLighting(figureSize) {
+    const centerHeight = figureSize.y / 2;
+    const radius = Math.hypot(figureSize.x, figureSize.y, figureSize.z) / 2;
+    const key = new THREE.DirectionalLight('#ffe2b8', 2.6);
+    key.name = 'key-light';
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.bias = -0.0004;
+    key.shadow.normalBias = 0.02;
+    key.shadow.camera.left = -radius;
+    key.shadow.camera.right = radius;
+    key.shadow.camera.top = radius;
+    key.shadow.camera.bottom = -radius;
+    key.shadow.camera.near = 0.1;
+    key.shadow.camera.far = radius * 9;
+    key.shadow.camera.updateProjectionMatrix();
+    key.position.set(radius * 2.4, centerHeight + radius * 2.6, radius * 2.8);
+    key.target.position.set(0, centerHeight, 0);
+
+    const rim = new THREE.DirectionalLight('#9fc4ff', 1.5);
+    rim.name = 'rim-light';
+    rim.position.set(-radius * 3, centerHeight + radius * 1.8, -radius * 3.2);
+
+    const fill = new THREE.DirectionalLight('#b8d0ff', 0.55);
+    fill.name = 'fill-light';
+    fill.position.set(-radius * 3.2, centerHeight * 0.7, radius * 2.6);
+
+    return [key, key.target, rim, fill];
+  }
+
+  function frameCamera(camera, figureSize, aspect) {
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const verticalDistance = figureSize.y / (2 * STUDIO_FIT_FRACTION * tanHalf);
+    const horizontalDistance = Math.max(figureSize.x, figureSize.z) / (2 * STUDIO_FIT_FRACTION * aspect * tanHalf);
+    const distance = Math.max(verticalDistance, horizontalDistance);
+    const azimuth = THREE.MathUtils.degToRad(28);
+    camera.aspect = aspect;
+    camera.position.set(
+      Math.sin(azimuth) * distance,
+      figureSize.y * 0.56,
+      Math.cos(azimuth) * distance,
+    );
+    camera.lookAt(0, figureSize.y / 2, 0);
+    camera.updateProjectionMatrix();
+  }
+
   if (typeof THREE === 'undefined') {
     showStatus('This demo could not load its 3D viewer.');
     return;
@@ -1968,20 +2094,73 @@
 
   try {
     const canvas = document.querySelector('#janus-canvas');
-    const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
-    renderer.setSize(window.innerWidth, window.innerHeight, false);
+    const renderer = new THREE.WebGLRenderer({
+      canvas: canvas,
+      alpha: true,
+      antialias: true,
+      powerPreference: 'high-performance',
+    });
+    let width = canvas.clientWidth || window.innerWidth;
+    let height = canvas.clientHeight || window.innerHeight;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height, false);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
     const scene = new THREE.Scene();
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+    pmrem.dispose();
+
     const materials = createMaterials(renderer);
     const figure = buildFigure(materials);
     figure.position.set(0, -0.78, 0);
+    const bounds = new THREE.Box3().setFromObject(figure);
+    const figureSize = bounds.getSize(new THREE.Vector3());
+    const figureCenter = bounds.getCenter(new THREE.Vector3());
+    figure.position.x -= figureCenter.x;
+    figure.position.y -= bounds.min.y;
+    figure.position.z -= figureCenter.z;
+    figure.traverse((part) => {
+      if (part.isMesh) {
+        part.castShadow = true;
+      }
+    });
     scene.add(figure);
-    scene.add(new THREE.AmbientLight('#ffffff', 0.9));
-    const keyLight = new THREE.DirectionalLight('#ffffff', 1.8);
-    keyLight.position.set(2.5, 3, 4);
-    scene.add(keyLight);
-    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(0, 0, 5);
+
+    const footprintRadius = Math.hypot(figureSize.x / 2, figureSize.z / 2);
+    scene.add(createTurntableFloor(footprintRadius * 1.7, footprintRadius));
+    for (const studioObject of createStudioLighting(figureSize)) {
+      scene.add(studioObject);
+    }
+
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.1, 100);
+    frameCamera(camera, figureSize, width / height);
+
+    const timer = new THREE.Timer();
+    timer.connect(document);
+    const radiansPerSecond = THREE.MathUtils.degToRad(18);
+    const animate = (timestamp) => {
+      timer.update(timestamp);
+      const delta = Math.min(timer.getDelta(), 0.1);
+      figure.rotation.y += radiansPerSecond * delta;
+      renderer.render(scene, camera);
+    };
+
     renderer.render(scene, camera);
+    completeFirstFrame(statusSlot);
+    renderer.setAnimationLoop(animate);
+
+    const resizeObserver = new ResizeObserver(() => {
+      width = canvas.clientWidth || window.innerWidth;
+      height = canvas.clientHeight || window.innerHeight;
+      renderer.setSize(width, height, false);
+      frameCamera(camera, figureSize, width / height);
+    });
+    resizeObserver.observe(canvas);
   } catch {
     showStatus(webglUnavailableMessage);
     return;
