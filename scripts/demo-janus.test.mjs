@@ -137,12 +137,61 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     setIndex(value) {
       this.index = value;
     }
-    computeVertexNormals() {}
+    computeVertexNormals() {
+      const position = this.attributes.position;
+      const vertexCount = position.values.length / position.itemSize;
+      const normals = Array.from({ length: vertexCount * 3 }, () => 0);
+      for (let offset = 0; offset < this.index.length; offset += 3) {
+        const a = this.index[offset] * 3;
+        const b = this.index[offset + 1] * 3;
+        const c = this.index[offset + 2] * 3;
+        const abx = position.values[b] - position.values[a];
+        const aby = position.values[b + 1] - position.values[a + 1];
+        const abz = position.values[b + 2] - position.values[a + 2];
+        const acx = position.values[c] - position.values[a];
+        const acy = position.values[c + 1] - position.values[a + 1];
+        const acz = position.values[c + 2] - position.values[a + 2];
+        const nx = aby * acz - abz * acy;
+        const ny = abz * acx - abx * acz;
+        const nz = abx * acy - aby * acx;
+        normals[a] += nx;
+        normals[a + 1] += ny;
+        normals[a + 2] += nz;
+        normals[b] += nx;
+        normals[b + 1] += ny;
+        normals[b + 2] += nz;
+        normals[c] += nx;
+        normals[c + 1] += ny;
+        normals[c + 2] += nz;
+      }
+      for (let vertex = 0; vertex < vertexCount; vertex += 1) {
+        const offset = vertex * 3;
+        const length = Math.hypot(normals[offset], normals[offset + 1], normals[offset + 2]) || 1;
+        normals[offset] /= length;
+        normals[offset + 1] /= length;
+        normals[offset + 2] /= length;
+      }
+      this.setAttribute('normal', new FakeFloat32BufferAttribute(normals, 3));
+    }
   }
   class FakeFloat32BufferAttribute {
     constructor(values, itemSize) {
       this.values = values;
       this.itemSize = itemSize;
+    }
+    getX(index) {
+      return this.values[index * this.itemSize];
+    }
+    getY(index) {
+      return this.values[index * this.itemSize + 1];
+    }
+    getZ(index) {
+      return this.values[index * this.itemSize + 2];
+    }
+    setXYZ(index, xValue, yValue, zValue) {
+      this.values[index * this.itemSize] = xValue;
+      this.values[index * this.itemSize + 1] = yValue;
+      this.values[index * this.itemSize + 2] = zValue;
     }
   }
   class FakeVector2 {
@@ -322,6 +371,58 @@ function collectRuntimeNodes(root) {
 
 function runtimeNames(nodes) {
   return nodes.map((node) => node.name).filter((name) => typeof name === 'string' && name !== '');
+}
+
+function loftedMeshMap(result) {
+  const nodes = collectRuntimeNodes(result.scene);
+  const bufferGeometries = new Set(result.bufferGeometries);
+  return new Map(
+    nodes
+      .filter((node) => node.geometry && bufferGeometries.has(node.geometry))
+      .map((node) => [node.name, node]),
+  );
+}
+
+function geometryTriangles(geometry) {
+  const position = geometry.attributes.position.values;
+  const uv = geometry.attributes.uv.values;
+  const triangles = [];
+  for (let offset = 0; offset < geometry.index.length; offset += 3) {
+    const vertexIndices = [geometry.index[offset], geometry.index[offset + 1], geometry.index[offset + 2]];
+    triangles.push(
+      vertexIndices.map((vertexIndex) => ({
+        index: vertexIndex,
+        u: uv[vertexIndex * 2],
+        v: uv[vertexIndex * 2 + 1],
+        position: [position[vertexIndex * 3], position[vertexIndex * 3 + 1], position[vertexIndex * 3 + 2]],
+      })),
+    );
+  }
+  return triangles;
+}
+
+function capFanCenters(geometry) {
+  const counts = new Map();
+  for (let offset = 0; offset < geometry.index.length; offset += 1) {
+    const vertexIndex = geometry.index[offset];
+    counts.set(vertexIndex, (counts.get(vertexIndex) ?? 0) + 1);
+  }
+  const centers = [];
+  for (const [vertexIndex, count] of counts) {
+    if (count > 12) {
+      centers.push(vertexIndex);
+    }
+  }
+  return centers;
+}
+
+function sideWallTriangles(geometry, fanCenters) {
+  const centers = new Set(fanCenters);
+  return geometryTriangles(geometry).filter((triangle) => triangle.every((vertex) => !centers.has(vertex.index)));
+}
+
+function positionsMatch(first, second) {
+  return first.position.every((value, axis) => Math.abs(value - second.position[axis]) < 1e-9);
 }
 
 describe('demo/janus file-based page shell', () => {
@@ -1060,6 +1161,129 @@ describe('demo/janus procedural textures and tuned PBR materials', () => {
     expect(wood.metalness).toBe(0);
     expect(lips.color).not.toBe(skin.color);
     expect(lips.color).toBe('#9a4f45');
+  });
+
+  it('advances closed loft seam UVs by one radial step with matching duplicated seam normals', () => {
+    const closedLoftNames = [
+      'torso',
+      'linen-collar',
+      'kaftan-skirt',
+      'waistband',
+      'right-sleeve',
+      'left-sleeve',
+      'right-salvar-leg',
+      'left-salvar-leg',
+      'right-boot-shaft',
+      'left-boot-shaft',
+      'right-boot-foot',
+      'left-boot-foot',
+    ];
+    const result = runSoldierScript();
+    const lofted = loftedMeshMap(result);
+    const sortNames = (names) => names.toSorted((left, right) => left.localeCompare(right));
+    expect(sortNames([...lofted.keys()])).toEqual(sortNames([...closedLoftNames, 'linen-placket', 'kaftan-bodice']));
+    for (const partName of closedLoftNames) {
+      const geometry = lofted.get(partName).geometry;
+      const sideTriangles = sideWallTriangles(geometry, capFanCenters(geometry));
+      expect(sideTriangles.length, partName).toBeGreaterThan(0);
+      const vertices = new Map(sideTriangles.flat().map((vertex) => [vertex.index, vertex]));
+      const sideIndices = [...vertices.keys()];
+      const uniqueU = [...new Set(sideIndices.map((vertexIndex) => vertices.get(vertexIndex).u))].toSorted((left, right) => left - right);
+      expect(uniqueU[0], partName).toBe(0);
+      expect(uniqueU.at(-1), partName).toBe(1);
+      expect(uniqueU.length, partName).toBeGreaterThan(1);
+      const step = 1 / (uniqueU.length - 1);
+      for (const triangle of sideTriangles) {
+        const uValues = triangle.map((vertex) => vertex.u);
+        expect(Math.max(...uValues) - Math.min(...uValues), partName).toBeCloseTo(step, 10);
+      }
+      const firstColumn = sideIndices.filter((vertexIndex) => vertices.get(vertexIndex).u === 0);
+      const seamColumn = sideIndices.filter((vertexIndex) => vertices.get(vertexIndex).u === 1);
+      expect(seamColumn.length, partName).toBe(firstColumn.length);
+      expect(seamColumn.length, partName).toBeGreaterThan(1);
+      const normals = geometry.attributes.normal;
+      expect(normals, partName).toBeDefined();
+      for (const seamIndex of seamColumn) {
+        const seamVertex = vertices.get(seamIndex);
+        const firstIndex = firstColumn.find((vertexIndex) => positionsMatch(seamVertex, vertices.get(vertexIndex)));
+        expect(firstIndex, partName).toBeDefined();
+        expect(normals.getX(seamIndex), partName).toBeCloseTo(normals.getX(firstIndex), 6);
+        expect(normals.getY(seamIndex), partName).toBeCloseTo(normals.getY(firstIndex), 6);
+        expect(normals.getZ(seamIndex), partName).toBeCloseTo(normals.getZ(firstIndex), 6);
+      }
+    }
+  });
+
+  it('keeps open-arc and gapped loft UVs spanning the arc without seam duplication', () => {
+    const result = runSoldierScript();
+    const lofted = loftedMeshMap(result);
+    for (const partName of ['linen-placket', 'kaftan-bodice']) {
+      const geometry = lofted.get(partName).geometry;
+      const sideTriangles = sideWallTriangles(geometry, []);
+      expect(sideTriangles.length, partName).toBeGreaterThan(0);
+      const vertices = new Map(sideTriangles.flat().map((vertex) => [vertex.index, vertex]));
+      const sideIndices = [...vertices.keys()];
+      const uniqueU = [...new Set(sideIndices.map((vertexIndex) => vertices.get(vertexIndex).u))].toSorted((left, right) => left - right);
+      expect(uniqueU[0], partName).toBe(0);
+      expect(uniqueU.at(-1), partName).toBe(1);
+      expect(uniqueU.length, partName).toBeGreaterThan(1);
+      const step = 1 / (uniqueU.length - 1);
+      for (const triangle of sideTriangles) {
+        const uValues = triangle.map((vertex) => vertex.u);
+        expect(Math.max(...uValues) - Math.min(...uValues), partName).toBeCloseTo(step, 10);
+      }
+      const startIndices = sideIndices.filter((vertexIndex) => vertices.get(vertexIndex).u === 0);
+      const endIndices = sideIndices.filter((vertexIndex) => vertices.get(vertexIndex).u === 1);
+      expect(startIndices.length, partName).toBe(endIndices.length);
+      const seamDuplicated = startIndices.some((startIndex) =>
+        endIndices.some((endIndex) => positionsMatch(vertices.get(startIndex), vertices.get(endIndex))),
+      );
+      expect(seamDuplicated, partName).toBe(false);
+    }
+  });
+
+  it('gives capped loft ends planar UV fans with finite nonzero area', () => {
+    const cappedLofts = [
+      ['torso', 2],
+      ['right-sleeve', 2],
+      ['left-sleeve', 2],
+      ['right-salvar-leg', 1],
+      ['left-salvar-leg', 1],
+      ['right-boot-foot', 1],
+      ['left-boot-foot', 1],
+    ];
+    const result = runSoldierScript();
+    const lofted = loftedMeshMap(result);
+    for (const [partName, expectedCaps] of cappedLofts) {
+      const geometry = lofted.get(partName).geometry;
+      const triangles = geometryTriangles(geometry);
+      const centers = capFanCenters(geometry);
+      expect(centers, partName).toHaveLength(expectedCaps);
+      for (const center of centers) {
+        const fanTriangles = triangles.filter((triangle) => triangle.some((vertex) => vertex.index === center));
+        expect(fanTriangles.length, partName).toBeGreaterThanOrEqual(24);
+        const uValues = [];
+        const vValues = [];
+        let area = 0;
+        for (const triangle of fanTriangles) {
+          for (const vertex of triangle) {
+            expect(Number.isFinite(vertex.u), partName).toBe(true);
+            expect(Number.isFinite(vertex.v), partName).toBe(true);
+            expect(vertex.u, partName).toBeGreaterThanOrEqual(-1e-6);
+            expect(vertex.u, partName).toBeLessThanOrEqual(1 + 1e-6);
+            expect(vertex.v, partName).toBeGreaterThanOrEqual(-1e-6);
+            expect(vertex.v, partName).toBeLessThanOrEqual(1 + 1e-6);
+            uValues.push(vertex.u);
+            vValues.push(vertex.v);
+          }
+          const [a, b, c] = triangle;
+          area += Math.abs((b.u - a.u) * (c.v - a.v) - (b.v - a.v) * (c.u - a.u)) / 2;
+        }
+        expect(Math.max(...uValues) - Math.min(...uValues), partName).toBeGreaterThan(0.5);
+        expect(Math.max(...vValues) - Math.min(...vValues), partName).toBeGreaterThan(0.5);
+        expect(area, partName).toBeGreaterThan(0.1);
+      }
+    }
   });
 
   it('gives every lofted cloth surface texture coordinates without removing its named parts', () => {

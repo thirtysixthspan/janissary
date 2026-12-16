@@ -88,12 +88,13 @@
     );
     const hasGap = sections.some((section) => (section.gapHalf ?? 0) > 0);
     const closed = options.arcHalf === undefined && !hasGap;
-    const columns = closed ? radialSegments : radialSegments + 1;
+    const columns = radialSegments + 1;
     const ringCount = (sections.length - 1) * subdivisions + 1;
     const positions = [];
     const uvs = [];
     const ringCenters = [];
     const ringTangents = [];
+    const ringFrames = [];
     for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
       const along = ringIndex / (ringCount - 1);
       const centerPoint = spine.getPoint(along);
@@ -102,11 +103,13 @@
       const frame = frameForTangent([tangentPoint.x, tangentPoint.y, tangentPoint.z]);
       ringCenters.push(center);
       ringTangents.push(frame[0]);
+      ringFrames.push(frame);
       const section = interpolatedSection(sections, along * (sections.length - 1));
       const arc = ringArc(options, section.gapHalf);
       const power = 2 / section.exponent;
       for (let column = 0; column < columns; column += 1) {
-        const angle = arc[0] + (column / radialSegments) * arc[1];
+        const angleColumn = closed && column === radialSegments ? 0 : column;
+        const angle = arc[0] + (angleColumn / radialSegments) * arc[1];
         const cosine = Math.cos(angle);
         const sine = Math.sin(angle);
         const shapeA = Math.sign(cosine) * (Math.abs(cosine) ** power);
@@ -122,27 +125,10 @@
         uvs.push(column / radialSegments, along);
       }
     }
-    const capInset = options.capInset ?? 0.02;
-    const startCapIndex = ringCount * columns;
-    if (options.capStart) {
-      const center = ringCenters[0];
-      const tangent = ringTangents[0];
-      positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
-      uvs.push(0.5, 0);
-    }
-    const endCapIndex = startCapIndex + (options.capStart ? 1 : 0);
-    if (options.capEnd) {
-      const lastRing = ringCount - 1;
-      const center = ringCenters[lastRing];
-      const tangent = ringTangents[lastRing];
-      positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
-      uvs.push(0.5, 1);
-    }
     const indices = [];
-    const quadColumns = closed ? columns : radialSegments;
     for (let ringIndex = 0; ringIndex < ringCount - 1; ringIndex += 1) {
-      for (let column = 0; column < quadColumns; column += 1) {
-        const nextColumn = closed ? (column + 1) % radialSegments : column + 1;
+      for (let column = 0; column < radialSegments; column += 1) {
+        const nextColumn = column + 1;
         const a = ringIndex * columns + column;
         const b = (ringIndex + 1) * columns + column;
         const c = (ringIndex + 1) * columns + nextColumn;
@@ -150,24 +136,80 @@
         indices.push(a, d, b, b, d, c);
       }
     }
-    if (options.capStart) {
-      for (let column = 0; column < quadColumns; column += 1) {
-        const nextColumn = closed ? (column + 1) % radialSegments : column + 1;
-        indices.push(startCapIndex, column, nextColumn);
+    const capInset = options.capInset ?? 0.02;
+    const capSeams = [];
+    const addCap = (isEnd) => {
+      const along = isEnd ? 1 : 0;
+      const ringIndex = isEnd ? ringCount - 1 : 0;
+      const center = ringCenters[ringIndex];
+      const tangent = ringTangents[ringIndex];
+      const frame = ringFrames[ringIndex];
+      const centerIndex = positions.length / 3;
+      positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
+      uvs.push(0.5, 0.5);
+      const section = interpolatedSection(sections, along * (sections.length - 1));
+      const arc = ringArc(options, section.gapHalf);
+      const power = 2 / section.exponent;
+      const rimIndex = positions.length / 3;
+      for (let column = 0; column < columns; column += 1) {
+        const angleColumn = closed && column === radialSegments ? 0 : column;
+        const angle = arc[0] + (angleColumn / radialSegments) * arc[1];
+        const cosine = Math.cos(angle);
+        const sine = Math.sin(angle);
+        const shapeA = Math.sign(cosine) * (Math.abs(cosine) ** power);
+        const shapeB = Math.sign(sine) * (Math.abs(sine) ** power);
+        const radialScale = foldRadialScale(options, along, angle);
+        const offsetA = shapeA * section.radiusA * radialScale;
+        const offsetB = shapeB * section.radiusB * radialScale;
+        positions.push(
+          center[0] + frame[1][0] * offsetA + frame[2][0] * offsetB,
+          center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
+          center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
+        );
+        const planarU = 0.5 + offsetA / (2 * section.radiusA * radialScale);
+        const planarV = 0.5 + offsetB / (2 * section.radiusB * radialScale);
+        uvs.push(planarU, isEnd ? planarV : 1 - planarV);
       }
+      for (let column = 0; column < radialSegments; column += 1) {
+        if (isEnd) {
+          indices.push(centerIndex, rimIndex + column + 1, rimIndex + column);
+        } else {
+          indices.push(centerIndex, rimIndex + column, rimIndex + column + 1);
+        }
+      }
+      if (closed) {
+        capSeams.push([rimIndex, rimIndex + radialSegments]);
+      }
+    };
+    if (options.capStart) {
+      addCap(false);
     }
     if (options.capEnd) {
-      const base = (ringCount - 1) * columns;
-      for (let column = 0; column < quadColumns; column += 1) {
-        const nextColumn = closed ? (column + 1) % radialSegments : column + 1;
-        indices.push(endCapIndex, base + nextColumn, base + column);
-      }
+      addCap(true);
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
+    if (closed) {
+      const normals = geometry.attributes.normal;
+      const blendSeamNormals = (first, second) => {
+        const nx = normals.getX(first) + normals.getX(second);
+        const ny = normals.getY(first) + normals.getY(second);
+        const nz = normals.getZ(first) + normals.getZ(second);
+        const size = Math.hypot(nx, ny, nz) || 1;
+        normals.setXYZ(first, nx / size, ny / size, nz / size);
+        normals.setXYZ(second, nx / size, ny / size, nz / size);
+      };
+      for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
+        const first = ringIndex * columns;
+        blendSeamNormals(first, first + radialSegments);
+      }
+      for (const [first, second] of capSeams) {
+        blendSeamNormals(first, second);
+      }
+    }
     return geometry;
   }
 

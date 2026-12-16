@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the functionality gap where lofted meshes compress textures at closed seams and collapse them onto one row at capped ends.
-
-Existing Issue: In demo/janus/soldier.js, loftGeometry closes a ring with u values only up to (radialSegments - 1) / radialSegments before the final quad wraps back to u = 0, and gives the capStart and capEnd center vertices the same v as their rim rings, so every closed loft gets a compressed seam strip and every capped loft samples a single texture row across its cap. Severity: 5/10
-
-Existing Risk: 5/10 - The new procedural textures show a dense compressed band along one column of every closed cloth and boot loft and flat, smeared detail on capped ends, so the surface-detail feature visibly fails normal browser inspection.
-
-Proposal Risk: 2/10 - Proper seam and planar cap coordinates remove the artifact, but the duplicated boundary vertices must keep matching normals so no new shading seam appears, and manual browser inspection remains the only check of real WebGL output.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "fix lofted surface UV mapping at closed seams and end caps". In demo/janus/soldier.js, update loftGeometry so a closed loft duplicates its seam column at the existing ring positions with u = 1 and connects the final quad across that duplicate rather than wrapping its UV back to 0, averaging the duplicated seam normals so shading stays smooth; give capStart and capEnd fan vertices their own cap vertices with planar UVs derived from local radial offsets instead of reusing the side-wall v = 0 or v = 1 values, while leaving shape, positions, hierarchy, and pose unchanged and preserving the open-arc and gapped UV layout used by linen-placket and kaftan-bodice. Extend scripts/demo-janus.test.mjs to assert that every closed loft's seam triangles advance u by one radial step without wrapping backward and that every capped loft's cap UVs span nonzero area with finite coordinates, alongside the existing finite-position, index, hierarchy, and named-part checks. Because the tests use faked geometry and canvases, real seam and cap appearance still needs manual browser inspection.
-
-
 * Close the functionality gap where generated normal maps invert the vertical slope and make surface relief read as recessed.
 
 Existing Issue: In demo/janus/soldier.js, createTextureSet computes normalY from (up - down) * normalStrength using canvas row order that runs opposite to the flipped CanvasTexture's +V axis, so every generated normal map's green channel points toward height peaks instead of away from them. Severity: 5/10
