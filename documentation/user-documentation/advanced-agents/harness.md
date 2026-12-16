@@ -111,7 +111,7 @@ In the **Model** field you type to filter the selected harness's enabled models.
 
 ![The New harness dialog, with fields for harness, label, workspace, offline, E2E browser, auto-approve, auto-resume, model, and effort.](/screenshots/harness-launch-dialog.png)
 
-Claude, opencode, and codex all accept auto-approval, so switching harnesses keeps your **Auto-approve** choice. Switching to claude clears and disables **Auto-resume**, since it is the only harness that does not accept it. **Create** launches the harness right away, the same as typing the equivalent command by hand. **Cancel** or `Escape` closes the dialog with nothing launched. Your choices are remembered for the rest of the session, so reopening the dialog restores your last picks and puts focus on **Create** so Return relaunches immediately.
+Claude, opencode, and codex all accept auto-approval, so switching harnesses keeps your **Auto-approve** choice. Switching to claude clears and disables **Auto-resume**, since it is the only harness that does not accept it. **Create** launches the harness right away, the same as typing the equivalent command by hand. **Cancel** or `Escape` closes the dialog with nothing launched. Reopening the dialog in the same app window restores your last picks and puts focus on **Create** so Return relaunches immediately. Reloading the page starts the dialog from its defaults.
 
 ## Choosing a model and effort level
 

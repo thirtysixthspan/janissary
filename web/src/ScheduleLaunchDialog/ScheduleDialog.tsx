@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type { ScheduleLaunchView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { useLaunchDialog } from '../shared/use-launch-dialog';
@@ -7,7 +7,12 @@ import { initialFields, selectTarget } from './schedule-fields';
 import { reconcileScheduleFields } from './schedule-selection';
 import { useScheduleLaunchActions } from './useScheduleLaunchActions';
 
-type Properties = { view: ScheduleLaunchView; client: JanusClient };
+type Properties = {
+  view: ScheduleLaunchView;
+  client: JanusClient;
+  remembered: ScheduleFields | null;
+  onRemember: (fields: ScheduleFields) => void;
+};
 
 const SCHEDULE_TYPES: { value: ScheduleType; label: string }[] = [
   { value: 'at', label: 'At a time (today/next day)' },
@@ -19,18 +24,10 @@ const SCHEDULE_TYPES: { value: ScheduleType; label: string }[] = [
 
 const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
-// Remembered across reopen within a single app run (module-level, never persisted to disk).
-let remembered: ScheduleFields | null = null;
-
-// Test support: clear the remembered selections so cases start from defaults.
-export function resetScheduleDialogMemory(): void {
-  remembered = null;
-}
-
 // The "New schedule" dialog (opened by typing bare `schedule`). A small form over the five
 // schedule forms: it assembles the equivalent `schedule …` string and submits it through the
 // normal command path, so the server's existing parsing/validation/firing runs unchanged.
-export function ScheduleDialog({ view, client }: Properties) {
+export function ScheduleDialog({ view, client, remembered, onRemember }: Properties) {
   const [storedFields, setFields] = useState<ScheduleFields>(() => remembered ?? initialFields(view));
   const fields = reconcileScheduleFields(storedFields, view);
   const [hadRemembered] = useState(() => remembered !== null);
@@ -38,16 +35,14 @@ export function ScheduleDialog({ view, client }: Properties) {
   useEffect(() => {
     if (fields.script === storedFields.script) return;
     setFields(fields);
-    remembered = fields;
-  }, [fields, storedFields.script]);
+    onRemember(fields);
+  }, [fields, storedFields.script, onRemember]);
 
-  const update = useCallback((patch: Partial<ScheduleFields>) => {
-    setFields((prev) => {
-      const next = reconcileScheduleFields({ ...prev, ...patch }, view);
-      remembered = next;
-      return next;
-    });
-  }, [view]);
+  function update(patch: Partial<ScheduleFields>) {
+    const next = reconcileScheduleFields({ ...storedFields, ...patch }, view);
+    setFields(next);
+    onRemember(next);
+  }
 
   const { cancel, create, canSubmit } = useScheduleLaunchActions(client, fields);
   const { dialogRef, submitButtonRef } = useLaunchDialog(cancel, create, canSubmit, hadRemembered);

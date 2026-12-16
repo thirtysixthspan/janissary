@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { render, fireEvent } from '@testing-library/react';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import type { HarnessLaunchView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
-import { HarnessLaunchDialog, resetHarnessLaunchDialogMemory } from './HarnessLaunchDialog';
+import { HarnessLaunchDialog } from './HarnessLaunchDialog';
+import type { HarnessLaunchFields } from './harness-launch-command';
 
 const view: HarnessLaunchView = {
   names: ['claude', 'opencode', 'codex'],
@@ -19,18 +20,23 @@ function makeClient() {
   return { client: { send } as unknown as JanusClient, send };
 }
 
-function renderDialog(launchView: HarnessLaunchView = view) {
-  const { client, send } = makeClient();
-  const utils = render(<HarnessLaunchDialog view={launchView} client={client} />);
-  return { ...utils, client, send };
+function DialogOwner({ launchView, client }: { launchView: HarnessLaunchView | null; client: JanusClient }) {
+  const [remembered, onRemember] = useState<HarnessLaunchFields | null>(null);
+  return launchView && <HarnessLaunchDialog view={launchView} client={client} remembered={remembered} onRemember={onRemember} />;
 }
 
+function renderDialog(launchView: HarnessLaunchView = view) {
+  const { client, send } = makeClient();
+  const utils = render(<DialogOwner launchView={launchView} client={client} />);
+  return {
+    ...utils, send,
+    show: (nextView: HarnessLaunchView | null = view) => utils.rerender(<DialogOwner launchView={nextView} client={client} />),
+  };
+}
 const modelList = (container: HTMLElement) => container.querySelector('.model-search-list');
 const modelRows = (container: HTMLElement) =>
   [...container.querySelectorAll('.model-search-row:not(.model-search-muted)')];
 const highlightedRow = (container: HTMLElement) => container.querySelector('.model-search-row.highlighted');
-
-beforeEach(() => resetHarnessLaunchDialogMemory());
 
 describe('HarnessLaunchDialog', () => {
   it('defaults workspace and supported auto-approve on', () => {
@@ -201,14 +207,14 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('restores the previous selections when reopened within the run', () => {
-    const first = renderDialog();
-    fireEvent.click(first.getByLabelText(/Workspace/));
-    fireEvent.change(first.getByLabelText('Harness'), { target: { value: 'opencode' } });
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.click(dialog.getByLabelText(/Workspace/));
+    fireEvent.change(dialog.getByLabelText('Harness'), { target: { value: 'opencode' } });
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText('Harness') as HTMLSelectElement).value).toBe('opencode');
-    expect((second.getByLabelText(/Workspace/) as HTMLInputElement).checked).toBe(false);
+    dialog.show();
+    expect((dialog.getByLabelText('Harness') as HTMLSelectElement).value).toBe('opencode');
+    expect((dialog.getByLabelText(/Workspace/) as HTMLInputElement).checked).toBe(false);
   });
 
   it('does not focus the Create button on a fresh dialog with no remembered settings', () => {
@@ -216,13 +222,22 @@ describe('HarnessLaunchDialog', () => {
     expect(document.activeElement).not.toBe(getByText('Create'));
   });
 
-  it('focuses the Create button when reopened with remembered settings', () => {
+  it('starts from defaults in a fresh owner after another owner was edited', () => {
     const first = renderDialog();
     fireEvent.click(first.getByLabelText(/Workspace/));
     first.unmount();
 
-    const second = renderDialog();
-    expect(document.activeElement).toBe(second.getByText('Create'));
+    const fresh = renderDialog();
+    expect(fresh.getByLabelText(/Workspace/)).toBeChecked();
+  });
+
+  it('focuses the Create button when reopened with remembered settings', () => {
+    const dialog = renderDialog();
+    fireEvent.click(dialog.getByLabelText(/Workspace/));
+    dialog.show(null);
+
+    dialog.show();
+    expect(document.activeElement).toBe(dialog.getByText('Create'));
   });
 
   it('Effort dropdown lists the five supported levels plus a default option', () => {
@@ -299,12 +314,12 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('remembers the E2E browser checkbox across reopen', () => {
-    const first = renderDialog();
-    fireEvent.click(first.getByLabelText(/E2E browser/));
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.click(dialog.getByLabelText(/E2E browser/));
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText(/E2E browser/) as HTMLInputElement).checked).toBe(false);
+    dialog.show();
+    expect((dialog.getByLabelText(/E2E browser/) as HTMLInputElement).checked).toBe(false);
   });
 
   it('renders the MCP server checkbox, defaulted on', () => {
@@ -430,12 +445,12 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('remembers an unchecked Memory checkbox across reopen', () => {
-    const first = renderDialog();
-    fireEvent.click(first.getByLabelText(/Memory/));
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.click(dialog.getByLabelText(/Memory/));
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText(/Memory/) as HTMLInputElement).checked).toBe(false);
+    dialog.show();
+    expect((dialog.getByLabelText(/Memory/) as HTMLInputElement).checked).toBe(false);
   });
 
   it('builds no --model for blank or whitespace-only text', () => {
@@ -531,27 +546,27 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('restores a remembered model that is still in the catalog and clears one that is not', () => {
-    const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Model'), { target: { value: 'sonnet' } });
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Model'), { target: { value: 'sonnet' } });
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect(second.getByLabelText('Model')).toHaveValue('sonnet');
-    second.unmount();
+    dialog.show();
+    expect(dialog.getByLabelText('Model')).toHaveValue('sonnet');
+    dialog.show(null);
 
     const withoutSonnet: HarnessLaunchView = { ...view, models: { ...view.models, claude: ['opus'] } };
-    const third = renderDialog(withoutSonnet);
-    expect(third.getByLabelText('Model')).toHaveValue('');
-    expect((third.getByText('Create') as HTMLButtonElement).disabled).toBe(false);
+    dialog.show(withoutSonnet);
+    expect(dialog.getByLabelText('Model')).toHaveValue('');
+    expect((dialog.getByText('Create') as HTMLButtonElement).disabled).toBe(false);
   });
 
   it('keeps typed text but disables Create when a new view drops the id from the catalog', () => {
     const withoutSonnet: HarnessLaunchView = { ...view, models: { ...view.models, claude: ['opus'] } };
-    const { getByLabelText, getByText, rerender, client } = renderDialog();
+    const { getByLabelText, getByText, show } = renderDialog();
     fireEvent.change(getByLabelText('Model'), { target: { value: 'sonnet' } });
     expect((getByText('Create') as HTMLButtonElement).disabled).toBe(false);
 
-    rerender(<HarnessLaunchDialog view={withoutSonnet} client={client} />);
+    show(withoutSonnet);
     expect(getByLabelText('Model')).toHaveValue('sonnet');
     expect((getByText('Create') as HTMLButtonElement).disabled).toBe(true);
   });
@@ -673,32 +688,32 @@ describe('HarnessLaunchDialog', () => {
   });
 
   it('restores a remembered role on reopen with Create focused', () => {
-    const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Role'), { target: { value: 'planning' } });
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Role'), { target: { value: 'planning' } });
+    dialog.show(null);
 
-    const second = renderDialog();
-    expect((second.getByLabelText('Role') as HTMLSelectElement).value).toBe('planning');
-    expect((second.getByLabelText('Harness') as HTMLSelectElement).disabled).toBe(true);
-    expect(document.activeElement).toBe(second.getByText('Create'));
+    dialog.show();
+    expect((dialog.getByLabelText('Role') as HTMLSelectElement).value).toBe('planning');
+    expect((dialog.getByLabelText('Harness') as HTMLSelectElement).disabled).toBe(true);
+    expect(document.activeElement).toBe(dialog.getByText('Create'));
   });
 
   it('resets a remembered role that is no longer delivered to (none) on reopen', () => {
-    const first = renderDialog();
-    fireEvent.change(first.getByLabelText('Role'), { target: { value: 'planning' } });
-    first.unmount();
+    const dialog = renderDialog();
+    fireEvent.change(dialog.getByLabelText('Role'), { target: { value: 'planning' } });
+    dialog.show(null);
 
-    const second = renderDialog({ ...view, launchableRoleNames: ['implementation'] });
-    expect((second.getByLabelText('Role') as HTMLSelectElement).value).toBe('');
-    expect((second.getByLabelText('Harness') as HTMLSelectElement).disabled).toBe(false);
+    dialog.show({ ...view, launchableRoleNames: ['implementation'] });
+    expect((dialog.getByLabelText('Role') as HTMLSelectElement).value).toBe('');
+    expect((dialog.getByLabelText('Harness') as HTMLSelectElement).disabled).toBe(false);
   });
 
   it('disables Create when a new view drops the chosen role mid-dialog, until (none) is chosen', () => {
-    const { getByLabelText, getByText, rerender, client, send } = renderDialog();
+    const { getByLabelText, getByText, show, send } = renderDialog();
     fireEvent.change(getByLabelText('Role'), { target: { value: 'planning' } });
     expect((getByText('Create') as HTMLButtonElement).disabled).toBe(false);
 
-    rerender(<HarnessLaunchDialog view={{ ...view, launchableRoleNames: ['implementation'] }} client={client} />);
+    show({ ...view, launchableRoleNames: ['implementation'] });
     expect((getByText('Create') as HTMLButtonElement).disabled).toBe(true);
     fireEvent.keyDown(document, { key: 'Enter' });
     expect(send).not.toHaveBeenCalledWith(expect.objectContaining({ method: 'command' }));
