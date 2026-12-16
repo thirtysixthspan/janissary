@@ -4,6 +4,9 @@
 
 * current harnesses launched via MCP are named something like `<harness>-<id>`. Instead use `<id>` without the harness prefix.
 
+* harnesses launched via MCP should show the model and effort they were launched with in the metadata bar.
+
+
 ## deferred
 
 ## declined
