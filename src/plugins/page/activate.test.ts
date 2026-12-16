@@ -16,8 +16,8 @@ function fakeCapabilities({ browser = true }: { browser?: boolean } = {}) {
   const externals: string[] = [];
   const capabilities = {
     note: (text: string) => { notes.push(text); },
-    openOrFocusTab: (key: string, factory: () => TabPluginPayload) => {
-      opened.push({ key, value: factory() });
+    openOrFocusTab: (key: string, factory: (resources: { registerFile: (file: string) => string }) => TabPluginPayload) => {
+      opened.push({ key, value: factory({ registerFile: () => '/open/7' }) });
     },
     updateTab: (key: string, factory: () => TabPluginTabUpdate) => {
       updated.push({ key, value: factory() });
@@ -103,6 +103,43 @@ describe('page plugin opener', () => {
   });
 });
 
+// The host forwards an absolute target only after confirming the file exists, so the plugin reads
+// one as a local file rather than as an address.
+describe('page plugin opener for a local file', () => {
+  it('opens a tab keyed by the path, titled with the file name, serving the file by reference', () => {
+    const fixture = fakeCapabilities();
+
+    activate().opener.inline('/work/reports/coverage.html', fixture.capabilities);
+
+    expect(fixture.opened).toEqual([{
+      key: '/work/reports/coverage.html',
+      value: {
+        title: 'coverage.html',
+        payload: { url: '/open/7', domain: 'coverage.html', path: '/work/reports/coverage.html' },
+      },
+    }]);
+    expect(fixture.notes).toEqual([]);
+  });
+
+  it('hands the file to the OS and confirms with its name', () => {
+    const fixture = fakeCapabilities();
+
+    activate().opener.external('/work/reports/coverage.html', fixture.capabilities);
+
+    expect(fixture.externals).toEqual(['/work/reports/coverage.html']);
+    expect(fixture.notes).toEqual(['Opening coverage.html in your default browser…']);
+    expect(fixture.opened).toEqual([]);
+  });
+
+  it('reports the file path when the OS cannot open it', () => {
+    const fixture = fakeCapabilities({ browser: false });
+
+    activate().opener.external('/work/reports/coverage.html', fixture.capabilities);
+
+    expect(fixture.notes).toEqual(['No browser available. The file is at /work/reports/coverage.html']);
+  });
+});
+
 describe('page plugin intents', () => {
   const intent = (
     name: string, payload: unknown, fixture: ReturnType<typeof fakeCapabilities>,
@@ -157,6 +194,32 @@ describe('page plugin intents', () => {
     expect(fixture.snapshots).toEqual([{ key: 'https://slashdot.org/story/1', text: 'story text' }]);
   });
 
+  const LOCAL_PAYLOAD = { url: '/open/7', domain: 'coverage.html', path: '/work/coverage.html' };
+
+  it('snapshots a local page under its path without moving it for the frame address', () => {
+    const fixture = fakeCapabilities();
+
+    intent('sync', { url: 'about:srcdoc', text: 'report text' }, fixture, LOCAL_PAYLOAD);
+
+    expect(fixture.updated).toEqual([]);
+    expect(fixture.snapshots).toEqual([{ key: '/work/coverage.html', text: 'report text' }]);
+  });
+
+  it('turns a local page into a web page when it navigates to an address', () => {
+    const fixture = fakeCapabilities();
+
+    intent('navigate', { url: 'example.com' }, fixture, LOCAL_PAYLOAD);
+
+    expect(fixture.updated).toEqual([{
+      key: '/work/coverage.html',
+      value: {
+        instanceKey: 'https://example.com/',
+        title: 'example.com',
+        payload: { url: 'https://example.com/', domain: 'example.com' },
+      },
+    }]);
+  });
+
   it('answers malformed and unknown intents with a rejection, not a plugin failure', () => {
     const fixture = fakeCapabilities();
     for (const [name, payload, message] of [
@@ -194,12 +257,17 @@ describe('isPagePayload', () => {
     expect(isPagePayload(TAB_PAYLOAD)).toBe(true);
   });
 
+  it('accepts a local file payload carrying its path', () => {
+    expect(isPagePayload({ ...TAB_PAYLOAD, path: '/work/coverage.html' })).toBe(true);
+  });
+
   it.each([
     ['null', null],
     ['an array', [TAB_PAYLOAD]],
     ['a missing url', { domain: 'slashdot.org' }],
     ['a missing domain', { url: 'https://slashdot.org/' }],
     ['a non-string url', { url: 1, domain: 'slashdot.org' }],
+    ['a non-string path', { url: '/open/7', domain: 'coverage.html', path: 7 }],
   ])('rejects %s', (_name, value) => {
     expect(isPagePayload(value)).toBe(false);
   });

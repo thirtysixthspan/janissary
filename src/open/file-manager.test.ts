@@ -381,6 +381,43 @@ describe('OpenFileManager.run', () => {
     expect(runOpener).toHaveBeenCalledWith('page', presentation, target, { label: 'janus', command });
   });
 
+  it('hands the page claimant the absolute path of an existing local file', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'janus-open-page-'));
+    mkdirSync(path.join(dir, 'reports'));
+    writeFileSync(path.join(dir, 'reports', 'coverage.html'), '<h1>Coverage</h1>');
+    const runOpener = vi.fn();
+    const managers = {
+      tab: { cwdOf: () => dir, workingDirOf: () => dir, launchDir: dir, registerFile: vi.fn(), append: vi.fn() },
+      plugins: { runOpener },
+    } as unknown as Managers;
+
+    await new OpenFileManager(managers).run('open page reports/coverage.html', 'janus');
+
+    expect(runOpener).toHaveBeenCalledWith(
+      'page', 'inline', path.join(dir, 'reports', 'coverage.html'),
+      { label: 'janus', command: 'open page reports/coverage.html' },
+    );
+  });
+
+  it('reports a missing absolute page path without reaching the page claimant', async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'janus-open-page-'));
+    const missing = path.join(dir, 'missing.html');
+    const notes: { input: string; output: string }[] = [];
+    const runOpener = vi.fn();
+    const managers = {
+      tab: {
+        cwdOf: () => dir, workingDirOf: () => dir, launchDir: dir, registerFile: vi.fn(),
+        append: (_label: string, entry: { input: string; output: string }) => { notes.push(entry); },
+      },
+      plugins: { runOpener },
+    } as unknown as Managers;
+
+    await new OpenFileManager(managers).run(`open page ${missing}`, 'janus');
+
+    expect(runOpener).not.toHaveBeenCalled();
+    expect(notes).toEqual([{ input: `open page ${missing}`, output: `open: ${missing}: no such file` }]);
+  });
+
   it('awaits async plugin openers in sorted order across a glob', async () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'janus-run-'));
     for (const name of ['c.mp4', 'a.mp4', 'b.mp4']) writeFileSync(path.join(dir, name), 'video');

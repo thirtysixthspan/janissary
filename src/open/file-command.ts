@@ -3,6 +3,7 @@ import { isGlobPattern, parseOpen } from '../commands/open.js';
 import { expandUserPath } from '../paths.js';
 import { webClaimPluginId } from '../openers/index.js';
 import type { OpenContext } from '../openers/types.js';
+import { resolvePageTarget } from './page-target.js';
 import type { Managers } from '../managers.js';
 import { TabManager } from '../tab/manager.js';
 
@@ -67,7 +68,9 @@ export function runOpenCommand(
       context.note('open: no viewer for web addresses');
       return;
     }
-    return context.runPluginOpener(webClaimPluginId, parsed.external ? 'external' : 'inline', target);
+    const page = resolvePageTarget(target, cwd);
+    if ('error' in page) { context.note(page.error); return; }
+    return context.runPluginOpener(webClaimPluginId, parsed.external ? 'external' : 'inline', page.target);
   }
 
   if (isGlobPattern(target)) {

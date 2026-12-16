@@ -1,6 +1,6 @@
 import React from 'react';
-import { act, fireEvent, render } from '@testing-library/react';
-import { describe, it, expect, vi } from 'vitest';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import type { PagePayload } from '@shared/plugins/page/shared';
 import type { TabPluginClientCapabilities } from '../api';
 import { PageTab } from './PageTab';
@@ -208,5 +208,67 @@ describe('PageTab', () => {
     renderTab(makePage(), { active: false, close });
     act(() => { globalThis.dispatchEvent(new Event('beforeunload', { cancelable: true })); });
     expect(close).not.toHaveBeenCalled();
+  });
+});
+
+describe('PageTab for a local file', () => {
+  const localPage = () => makePage({ url: '/open/7', domain: 'coverage.html', path: '/work/coverage.html' });
+
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  function stubFetch(respond: () => Response) {
+    const fetchMock = vi.fn(async (_input: string, _init?: RequestInit) => respond());
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  it('renders the fetched file in a sandboxed frame with no address of its own', async () => {
+    const fetchMock = stubFetch(() => new Response('<h1>Coverage</h1>'));
+    const { container } = renderTab(localPage());
+
+    await waitFor(() => {
+      expect(container.querySelector('iframe')?.getAttribute('srcdoc')).toBe('<h1>Coverage</h1>');
+    });
+    const iframe = container.querySelector('iframe')!;
+    expect(fetchMock.mock.calls[0][0]).toBe('/open/7');
+    expect(iframe.getAttribute('sandbox')).toBe('');
+    expect(iframe.hasAttribute('src')).toBe(false);
+    expect(iframe.title).toBe('coverage.html');
+  });
+
+  it('shows the file path in the metadata header and as the edit draft', () => {
+    stubFetch(() => new Response(''));
+    const { container } = renderTab(localPage());
+
+    expect(container.querySelector('.page-url')?.textContent).toBe('/work/coverage.html');
+    fireEvent.doubleClick(container.querySelector('.page-url') as Element);
+    expect((container.querySelector('.page-url-input') as HTMLInputElement).value).toBe('/work/coverage.html');
+  });
+
+  it('fetches the file again on reload', async () => {
+    let body = 'first';
+    const fetchMock = stubFetch(() => new Response(body));
+    const { container } = renderTab(localPage());
+    await waitFor(() => {
+      expect(container.querySelector('iframe')?.getAttribute('srcdoc')).toBe('first');
+    });
+
+    body = 'second';
+    fireEvent.click(container.querySelector('.page-reload') as Element);
+
+    await waitFor(() => {
+      expect(container.querySelector('iframe')?.getAttribute('srcdoc')).toBe('second');
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a file that could not be loaded', async () => {
+    stubFetch(() => new Response('forbidden', { status: 403 }));
+    const { container } = renderTab(localPage());
+
+    await waitFor(() => {
+      expect(container.querySelector('.page-load-failed')?.textContent).toBe('Failed to load coverage.html');
+    });
+    expect(container.querySelector('iframe')).toBeNull();
   });
 });

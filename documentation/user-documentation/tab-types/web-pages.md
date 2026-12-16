@@ -15,6 +15,16 @@ The new tab lands in the same [group](/user-documentation/getting-started/groups
 
 Only `http` and `https` addresses can be embedded; anything else (`javascript:`, `file:`, …) is rejected as invalid. A bare address without the `page` keyword is treated as a file path — the keyword is what makes `slashdot.org` a web address.
 
+## Local HTML files
+
+When the target after `page` names a file that exists, the page tab shows that file rendered instead:
+
+```
+open page reports/coverage.html
+```
+
+The tab is labeled with the file name, and the header shows the file's full path. Opening the same file again focuses its tab. The file is shown in an isolated frame that can't reach the app, so its scripts don't run and its forms don't submit. Inline styles render, but files beside it, such as a separate stylesheet or image, aren't loaded. Reload reads the file from disk again. If the file can't be read, the tab shows `Failed to load <name>`. `open external page reports/coverage.html` hands the file to your system's default viewer instead.
+
 ## Viewing, not driving
 
 <img class="agent-float" src="/agents/dogan-south-west.png" alt="" />

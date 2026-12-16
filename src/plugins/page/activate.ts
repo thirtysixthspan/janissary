@@ -1,6 +1,8 @@
+import path from 'node:path';
 import {
   defineIntents, type TabPluginActivation, type TabPluginServerCapabilities,
 } from '../api.js';
+import { openFileExternally } from '../files.js';
 import { normalizeWebUrl, rootDomain } from '../../openers/web-target.js';
 import {
   isNavigateIntent,
@@ -20,11 +22,24 @@ function resolve(target: string): PagePayload | undefined {
   return { url: normalized.url, domain: rootDomain(new URL(normalized.url).hostname) };
 }
 
+function keyOf(page: PagePayload): string {
+  return page.path ?? page.url;
+}
+
+function openLocalPage(file: string, capabilities: TabPluginServerCapabilities): void {
+  const name = path.basename(file);
+  capabilities.openOrFocusTab(file, (resources) => ({
+    title: name,
+    payload: { url: resources.registerFile(file), domain: name, path: file },
+  }));
+}
+
 export function activate(): TabPluginActivation {
   return {
     isPayload: isPagePayload,
     opener: {
       inline: (target, capabilities) => {
+        if (path.isAbsolute(target)) { openLocalPage(target, capabilities); return; }
         const page = resolve(target);
         if (!page) { capabilities.note(`open: invalid URL "${target}"`); return; }
         capabilities.openOrFocusTab(page.url, () => ({ title: page.domain, payload: page }));
@@ -32,6 +47,7 @@ export function activate(): TabPluginActivation {
       // The OS browser, not a tab. The two messages are the whole feedback: unlike the inline
       // presentation there is no new tab to be the confirmation.
       external: (target, capabilities) => {
+        if (path.isAbsolute(target)) { openFileExternally(target, capabilities, 'browser'); return; }
         const page = resolve(target);
         if (!page) { capabilities.note(`open: invalid URL "${target}"`); return; }
         capabilities.note(capabilities.openExternally(page.url)
@@ -56,7 +72,7 @@ export function activate(): TabPluginActivation {
         payload: isSyncIntent,
         run: (current, payload: SyncIntent, capabilities) => {
           const moved = navigate(current, payload.url, capabilities);
-          capabilities.snapshotTab(moved?.url ?? current.url, payload.text);
+          capabilities.snapshotTab(moved?.url ?? keyOf(current), payload.text);
           return null;
         },
       },
@@ -71,7 +87,7 @@ function navigate(
 ): PagePayload | undefined {
   const page = resolve(target);
   if (!page || page.url === current.url) return undefined;
-  capabilities.updateTab(current.url, () => ({
+  capabilities.updateTab(keyOf(current), () => ({
     instanceKey: page.url, title: page.domain, payload: page,
   }));
   return page;

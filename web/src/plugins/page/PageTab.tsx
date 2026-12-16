@@ -6,6 +6,8 @@ import { fireIntent, type TabPluginClientCapabilities } from '../api';
 import { usePageContentSync } from './usePageContentSync';
 import { usePageFrame } from './usePageFrame';
 import { PageAddressInput } from './PageAddressInput';
+import { LocalPageFrame } from './LocalPageFrame';
+import { useLocalPageHtml } from './useLocalPageHtml';
 
 // The marker the bundled extension's content script obeys a back or forward request under — must
 // match `chrome-extension/content-script.js`'s `HISTORY_SOURCE` constant.
@@ -20,6 +22,9 @@ export function PageTab({
 }: { payload: PagePayload; capabilities: TabPluginClientCapabilities }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const frame = usePageFrame(page.url);
+  const local = page.path !== undefined;
+  const address = page.path ?? page.url;
+  const localHtml = useLocalPageHtml(local ? capabilities.resourceUrl(page.url) : undefined, frame.key);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const cancelledRef = useRef(false);
@@ -33,9 +38,9 @@ export function PageTab({
   }, [capabilities]);
   const { followFrame } = frame;
   const sync = useCallback((url: string, text: string) => {
-    followFrame(url);
+    if (!local) followFrame(url);
     send('sync', { url, text });
-  }, [followFrame, send]);
+  }, [local, followFrame, send]);
   const navigate = useCallback((url: string) => { send('navigate', { url }); }, [send]);
   usePageContentSync(iframeRef, page.url, sync);
 
@@ -62,12 +67,12 @@ export function PageTab({
   const goBack = () => step('back');
   const goForward = () => step('forward');
 
-  const startEdit = () => { cancelledRef.current = false; setDraft(page.url); setEditing(true); };
+  const startEdit = () => { cancelledRef.current = false; setDraft(address); setEditing(true); };
   const commit = () => {
     if (cancelledRef.current) return;
     setEditing(false);
     const target = draft.trim();
-    if (target && target !== page.url) navigate(target);
+    if (target && target !== address) navigate(target);
   };
   const cancel = () => { cancelledRef.current = true; setEditing(false); };
 
@@ -78,7 +83,7 @@ export function PageTab({
           {editing ? (
             <PageAddressInput value={draft} onChange={setDraft} onCommit={commit} onCancel={cancel} />
           ) : (
-            <span className="page-url" onDoubleClick={startEdit}>{page.url}</span>
+            <span className="page-url" onDoubleClick={startEdit}>{address}</span>
           )}
         </div>
         <div className="page-actions">
@@ -107,13 +112,17 @@ export function PageTab({
       </div>
       {/* Replaced for a typed address or a reload, but kept when the page reported the address
           itself, so the page's own history survives the address following it. */}
-      <iframe
-        key={frame.key}
-        ref={iframeRef}
-        className="page-frame"
-        src={frame.src}
-        title={page.domain}
-      />
+      {local ? (
+        <LocalPageFrame key={frame.key} ref={iframeRef} content={localHtml} name={page.domain} />
+      ) : (
+        <iframe
+          key={frame.key}
+          ref={iframeRef}
+          className="page-frame"
+          src={frame.src}
+          title={page.domain}
+        />
+      )}
       {!active && <div className="page-focus-catcher" aria-label={`Focus ${page.domain}`} />}
     </div>
   );

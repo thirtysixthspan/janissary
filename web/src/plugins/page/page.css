@@ -21,6 +21,7 @@
 }
 .page-back:hover, .page-forward:hover, .page-reload:hover { color: var(--fg); }
 .page-frame { flex: 1; width: 100%; height: 100%; border: 0; background: #fff; }
+.page-load-failed { box-sizing: border-box; padding: 12px; color: var(--muted); background: transparent; }
 
 /* Transparent cover over an inactive page's iframe: a click lands on the tab rather than inside the
    embedded document, so activating the tab never also clicks the page. */

@@ -23,6 +23,8 @@ The target stays together, including spaces. For example, `open meeting notes.md
 
 Targets with an `http://` or `https://` scheme are treated as web addresses; the `page` keyword forces web interpretation and assumes `https://` for a bare address like `example.com`. So are other targets written as a URL, like `file:///etc/passwd`, `ftp://example.com`, `data:…`, or `javascript:…`, but only `http` and `https` pages can be opened, so those are rejected as invalid. Anything else is a file path, including a file whose name happens to contain a colon, like `notes:v2.md`.
 
+When the target after `page` names a file that exists, such as `open page reports/coverage.html`, the file is shown rendered in a page tab instead of being read as an address. An absolute path after `page` that names no file reports `open: <path>: no such file`. See [Embedded web pages](/user-documentation/tab-types/web-pages#local-html-files).
+
 ## Supported file formats
 
 These bundled viewers match extensions without regard to letter case:
