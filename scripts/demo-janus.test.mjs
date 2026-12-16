@@ -25,6 +25,72 @@ function attribute(tag, name) {
   return match ? match[1] : undefined;
 }
 
+function runSoldierScript({ hasThree = true, trialContext = {}, rendererThrows = false } = {}) {
+  const status = { textContent: '', style: {} };
+  const canvas = { id: 'janus-canvas' };
+  const trialCanvas = {
+    getContext() {
+      return trialContext;
+    },
+  };
+  const documentFake = {
+    querySelector(selector) {
+      if (selector === '#janus-status') {
+        return status;
+      }
+      if (selector === '#janus-canvas') {
+        return canvas;
+      }
+      return null;
+    },
+    createElement() {
+      return trialCanvas;
+    },
+  };
+  const windowFake = { innerWidth: 800, innerHeight: 600 };
+  const rendererCalls = [];
+  const setSizeCalls = [];
+  const renderCalls = [];
+  class FakeWebGLRenderer {
+    constructor(options) {
+      rendererCalls.push(options);
+      if (rendererThrows) {
+        throw new Error('renderer failed');
+      }
+      this.setSize = (...args) => {
+        setSizeCalls.push(args);
+      };
+      this.render = (...args) => {
+        renderCalls.push(args);
+      };
+    }
+  }
+  class FakeScene {}
+  class FakePerspectiveCamera {
+    constructor(...args) {
+      this.args = args;
+      const position = {
+        values: null,
+        set(...values) {
+          position.values = values;
+        },
+      };
+      this.position = position;
+    }
+  }
+  const sandbox = { document: documentFake, window: windowFake };
+  if (hasThree) {
+    sandbox.THREE = {
+      WebGLRenderer: FakeWebGLRenderer,
+      Scene: FakeScene,
+      PerspectiveCamera: FakePerspectiveCamera,
+    };
+  }
+  vm.createContext(sandbox);
+  new vm.Script(SOLDIER_JS).runInContext(sandbox);
+  return { status, canvas, window: windowFake, rendererCalls, setSizeCalls, renderCalls };
+}
+
 describe('demo/janus file-based page shell', () => {
   it('loads only relative classic scripts and a relative stylesheet that exist on disk', () => {
     const tags = scriptTags(INDEX_HTML);
@@ -100,5 +166,41 @@ describe('demo/janus file-based page shell', () => {
     expect(sandbox.console).not.toBe(console);
     expect(sandbox.THREE.REVISION).toBe('187');
     expect(typeof sandbox.THREE.RoomEnvironment).toBe('function');
+  });
+});
+
+// Real WebGL context creation still needs the manual browser check; these fakes cannot prove it.
+describe('demo/janus soldier.js startup paths', () => {
+  it('shows the load-failure sentence and creates no renderer when the vendored global is missing', () => {
+    const result = runSoldierScript({ hasThree: false });
+    expect(result.status.textContent).toBe(LOAD_FAILED);
+    expect(result.rendererCalls).toHaveLength(0);
+    expect(result.window.janusFirstFrameRendered).not.toBe(true);
+  });
+
+  it('shows the WebGL sentence and creates no renderer when the trial context is unavailable', () => {
+    const result = runSoldierScript({ trialContext: null });
+    expect(result.status.textContent).toBe(WEBGL_UNAVAILABLE);
+    expect(result.rendererCalls).toHaveLength(0);
+    expect(result.window.janusFirstFrameRendered).not.toBe(true);
+  });
+
+  it('shows the WebGL sentence when renderer creation throws', () => {
+    const result = runSoldierScript({ rendererThrows: true });
+    expect(result.status.textContent).toBe(WEBGL_UNAVAILABLE);
+    expect(result.rendererCalls).toHaveLength(1);
+    expect(result.renderCalls).toHaveLength(0);
+    expect(result.window.janusFirstFrameRendered).not.toBe(true);
+    expect(result.status.style.display).not.toBe('none');
+  });
+
+  it('renders once, sets the first-frame flag, and hides the status on success', () => {
+    const result = runSoldierScript();
+    expect(result.rendererCalls).toEqual([{ canvas: result.canvas, alpha: true, antialias: true }]);
+    expect(result.setSizeCalls).toEqual([[800, 600, false]]);
+    expect(result.renderCalls).toHaveLength(1);
+    expect(result.window.janusFirstFrameRendered).toBe(true);
+    expect(result.status.style.display).toBe('none');
+    expect(result.status.textContent).toBe('');
   });
 });
