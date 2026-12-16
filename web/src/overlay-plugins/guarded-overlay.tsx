@@ -1,31 +1,13 @@
-import React, { Component, type ReactNode } from 'react';
+import React from 'react';
 import { errorFirstLine } from '@shared/error-text';
 import type { ContributedOverlay } from '../shared/contributed-overlays';
+import { ErrorBoundary } from '../shared/ErrorBoundary';
 
 // Every host call into a started overlay crosses the plugin boundary, so each one is guarded here,
 // once, before the overlay is published: a throw disables that one plugin with its reason and
 // leaves the window running. Unguarded, a throw while rendering unmounted the whole app to a blank
 // window, and a throw in `onKey` escaped the window's key handler on every keystroke while the
 // plugin stayed enabled.
-
-class OverlayErrorBoundary extends Component<{
-  children: ReactNode;
-  onFailure(error: unknown): void;
-}, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    this.props.onFailure(error);
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 // The plugin's own `render` is called here, inside the boundary, rather than by whoever asked for the
 // node — so a throw from the call itself is caught the same way as one from what it rendered, and is
@@ -40,9 +22,9 @@ export function guardOverlay(overlay: ContributedOverlay, fail: (reason: string)
     name: overlay.name,
     claimsCommandBar: overlay.claimsCommandBar,
     render: (anchor) => (
-      <OverlayErrorBoundary onFailure={failWith}>
+      <ErrorBoundary onFailure={failWith}>
         <RenderedOverlay overlay={overlay} anchor={anchor} />
-      </OverlayErrorBoundary>
+      </ErrorBoundary>
     ),
     onKey: (event) => {
       try { overlay.onKey(event); } catch (error) { failWith(error); }
