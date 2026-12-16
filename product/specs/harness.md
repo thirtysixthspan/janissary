@@ -1463,7 +1463,8 @@ working directory, then model, then effort, then flags). A harness launched with
 that role as a chip ahead of the model chip, so its row reads working directory, then role,
 then model, then effort, then flags, with the model and effort of the role entry serving that
 tab. Each chip is shown only when its value was set — a harness launched with neither flag and
-no role shows no chips and its row is unchanged. The chip displays the value verbatim; long
+no role shows no chips and its row is unchanged. The role and effort chips display their values
+verbatim, while the model chip displays only the last `/`-separated segment of the model id; long
 values are visually truncated, and hovering a chip shows a tooltip carrying its label and full
-value (`Role: <value>`, `Model: <value>`, or `Effort: <value>`). These chips appear on harness
+value (`Role: <value>`, `Model: <full model id>`, or `Effort: <value>`). These chips appear on harness
 tabs only — shell tabs' metadata rows are unaffected.

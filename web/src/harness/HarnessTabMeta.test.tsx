@@ -212,6 +212,17 @@ describe('HarnessTabMeta', () => {
     expect(container.querySelectorAll('.tab-meta-chip').length).toBe(2);
   });
 
+  it.each([
+    ['kilo/deepseek/deepseek-v4.1-flash-1017', 'deepseek-v4.1-flash-1017'],
+    ['opencode-go/deepseek-v4.1-flash', 'deepseek-v4.1-flash'],
+    ['opus', 'opus'],
+  ])('shows only the last segment of the model id %s, keeping the full id in its tooltip', (model, display) => {
+    const { getByLabelText } = render(<HarnessTabMeta cwd="~/project" model={model} />);
+    const chip = getByLabelText('Model');
+    expect(chip.textContent).toBe(display);
+    expect(chip).toHaveAttribute('title', `Model: ${model}`);
+  });
+
   it('renders the workspaced flag as a box icon with its accessible label', () => {
     const { getByRole } = render(<HarnessTabMeta cwd="~/project" flags={['workspaced']} />);
     const flag = getByRole('img', { name: 'Workspaced' });
