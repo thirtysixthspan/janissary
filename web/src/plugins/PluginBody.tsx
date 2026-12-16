@@ -1,5 +1,4 @@
 import React, {
-  Component,
   Suspense,
   useCallback,
   useEffect,
@@ -14,27 +13,9 @@ import { type ClientPluginRegistration } from './registry';
 import { usePluginRemote } from './usePluginRemote';
 import { usePluginCapabilities } from './usePluginCapabilities';
 import { QuestionPanel } from '../shared/questions/QuestionPanel';
+import { ErrorBoundary } from '../shared/ErrorBoundary';
 
 const CLIENT_ACTIVATION_MS = 5000;
-
-class PluginErrorBoundary extends Component<{
-  children: React.ReactNode;
-  onFailure(error: unknown): void;
-}, { failed: boolean }> {
-  state = { failed: false };
-
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-
-  componentDidCatch(error: unknown) {
-    this.props.onFailure(error);
-  }
-
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
 
 // Reports one pre-mount failure (unknown id, schema mismatch) from an effect rather than during
 // render. `reason` is a string and `fail` is stable, so this fires once instead of on every render.
@@ -74,11 +55,11 @@ function PluginContent({
 
   const Plugin = registration.Component;
   return (
-    <PluginErrorBoundary onFailure={onFailure}>
+    <ErrorBoundary onFailure={onFailure}>
       <Suspense fallback={<div className="plugin-loading">Loading {id}…</div>}>
         <Plugin payload={payload} capabilities={capabilities} agentRun={agentRun} onMounted={onMounted} />
       </Suspense>
-    </PluginErrorBoundary>
+    </ErrorBoundary>
   );
 }
 
