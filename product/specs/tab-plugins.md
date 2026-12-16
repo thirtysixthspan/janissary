@@ -330,4 +330,6 @@ The server API exports `createUntrustedFraming` for prompts that include third-p
 
 The server and client APIs export `isAgentTerminalStatus` for the final status shared by the run view and the retained record. It recognizes `Completed`, `Failed`, `Partial`, and `Terminated`. This addition requires no capability declaration and is available under API v3.
 
+The v3 client API exports `useLatestRef(value)`. A mounted plugin receives the same ref on each render, with `current` set to that render's value. A long-lived callback can read the latest value through the ref. This addition requires no capability declaration.
+
 Explicit API v1 and v2 declarations are refused before loading behavior. Both frozen fixture implementations are preserved outside production catalogs and loader maps. Their historical declarations are rejected under the real v3 host, while the same representative opener, command, intent, rejection, failure, cleanup, and disposal behavior round-trips when explicitly declared at the current API version in the host test harness.

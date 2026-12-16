@@ -5,6 +5,7 @@ import * as clientApi from './api';
 import { nextListSelection as sharedNextListSelection } from '../shared/list-selection';
 import { spliceIntoTextarea as sharedSpliceIntoTextarea } from '../shared/command-bar/textarea-splice';
 import { ModelSearchInput as sharedModelSearchInput } from '../shared/model-search/ModelSearchInput';
+import { useLatestRef as sharedUseLatestRef } from '../shared/useLatestRef';
 import { createPluginHost, type PluginHost } from './host';
 
 function makeClient(request?: () => Promise<unknown>) {
@@ -252,6 +253,12 @@ describe('nextListSelection', () => {
 describe('ModelSearchInput', () => {
   it('publishes the shared model-search input itself', () => {
     expect(ModelSearchInput).toBe(sharedModelSearchInput);
+  });
+});
+
+describe('useLatestRef', () => {
+  it('publishes the shared latest-value hook itself', () => {
+    expect(clientApi.useLatestRef).toBe(sharedUseLatestRef);
   });
 });
 

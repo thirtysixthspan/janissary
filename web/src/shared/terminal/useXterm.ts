@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useLatestRef } from '../useLatestRef';
 import type { Terminal } from '@xterm/xterm';
 import { FitAddon } from '@xterm/addon-fit';
 import type { PtyActions } from './pty-actions';
@@ -31,13 +32,11 @@ export type UseXtermResult = {
 export function useXterm({ ptyId, actions, containerRef, keyFilter, onMount, active, exited }: UseXtermOptions): UseXtermResult {
   const termRef = useRef<Terminal | null>(null);
   // Keep a ref to the latest filter so the handler closure never goes stale.
-  const keyFilterRef = useRef(keyFilter);
-  keyFilterRef.current = keyFilter;
+  const keyFilterRef = useLatestRef(keyFilter);
   const selection = useSelectionLayer({ containerRef, termRef, inactive: active === false, exited });
   // Keep a ref to the latest selection object as well, for the same reason: the setup effect below
   // must never depend on the layer's state, and its setup callbacks read the live layer here.
-  const selectionRef = useRef(selection);
-  selectionRef.current = selection;
+  const selectionRef = useLatestRef(selection);
 
   useEffect(() => {
     // The terminal and the selection overlay above it both read the same custom properties, so a

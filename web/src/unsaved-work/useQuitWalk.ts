@@ -1,4 +1,5 @@
-import { useCallback, useRef, type RefObject } from 'react';
+import { useCallback, type RefObject } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import type { DirtyTabHandle } from '../shared/tab/handles';
@@ -28,10 +29,8 @@ export function useQuitWalk({
   tabs, tabHandles, client, onQuit, revealDocked, saveWalkOpenRef,
   request, startSave, isCurrentAttempt, openQuitWalk, advanceQuitWalk, dismiss,
 }: Properties) {
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
-  const requestRef = useRef(request);
-  requestRef.current = request;
+  const tabsRef = useLatestRef(tabs);
+  const requestRef = useLatestRef(request);
 
   const isDirty = useCallback(
     (label: string) => tabHandles.current.get(label)?.isDirty() === true,
@@ -39,7 +38,7 @@ export function useQuitWalk({
   );
   const isPresent = useCallback(
     (label: string) => tabsRef.current.some((tab) => tab.label === label),
-    [],
+    [tabsRef],
   );
   const reveal = useCallback((label: string) => {
     if (!revealDocked(label)) client.send({ method: 'focusTab', params: { label } });
@@ -59,7 +58,7 @@ export function useQuitWalk({
     }
     reveal(next);
     advanceQuitWalk(next);
-  }, [advanceQuitWalk, dismiss, isDirty, onQuit, reveal, saveWalkOpenRef]);
+  }, [advanceQuitWalk, dismiss, isDirty, onQuit, reveal, saveWalkOpenRef, requestRef, tabsRef]);
 
   const start = useCallback(() => {
     if (saveWalkOpenRef.current || requestRef.current !== null) return true;
@@ -69,7 +68,7 @@ export function useQuitWalk({
     reveal(first);
     openQuitWalk(first);
     return true;
-  }, [isDirty, openQuitWalk, reveal, saveWalkOpenRef]);
+  }, [isDirty, openQuitWalk, reveal, saveWalkOpenRef, requestRef, tabsRef]);
 
   const save = useCallback(async () => {
     const current = requestRef.current;
@@ -97,12 +96,12 @@ export function useQuitWalk({
     }
     if (!isCurrentAttempt(attempt)) return;
     advance();
-  }, [advance, dismiss, isCurrentAttempt, isPresent, saveWalkOpenRef, startSave, tabHandles]);
+  }, [advance, dismiss, isCurrentAttempt, isPresent, saveWalkOpenRef, startSave, tabHandles, requestRef]);
 
   const discard = useCallback(() => {
     if (requestRef.current?.kind !== 'quit') return;
     advance();
-  }, [advance]);
+  }, [advance, requestRef]);
 
   const cancel = useCallback(() => {
     const current = requestRef.current;
@@ -115,7 +114,7 @@ export function useQuitWalk({
     saveWalkOpenRef.current = false;
     dismiss();
     handle.focus();
-  }, [advance, dismiss, isPresent, saveWalkOpenRef, tabHandles]);
+  }, [advance, dismiss, isPresent, saveWalkOpenRef, tabHandles, requestRef]);
 
   const quitTab = request?.kind === 'quit'
     ? tabs.find((tab) => tab.label === request.label)

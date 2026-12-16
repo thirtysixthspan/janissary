@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useRef } from 'react';
+import { useCallback, useMemo } from 'react';
+import { useLatestRef } from '../api';
 import type { Terminal } from '@xterm/xterm';
 import type { TabPluginClientCapabilities } from '../api';
 import type { ShellAcpReceipt, ShellConnectionRow } from '@shared/plugins/shell/shared';
@@ -25,13 +26,10 @@ type Inputs = {
 };
 
 export function useShellReplyWriters({ terminalRef, placementRef, markersRef, replyIds, openLink, openConnection, label }: Inputs) {
-  const openLinkRef = useRef(openLink);
-  openLinkRef.current = openLink;
-  const openConnectionRef = useRef(openConnection);
-  openConnectionRef.current = openConnection;
-  const labelRef = useRef(label);
-  labelRef.current = label;
-  const opening = useMemo<Opening>(() => ({ openConnection: openConnectionRef, label: labelRef }), []);
+  const openLinkRef = useLatestRef(openLink);
+  const openConnectionRef = useLatestRef(openConnection);
+  const labelRef = useLatestRef(label);
+  const opening = useMemo<Opening>(() => ({ openConnection: openConnectionRef, label: labelRef }), [labelRef, openConnectionRef]);
   const echoCommand = useCallback((rawLine: string, receipt?: ShellAcpReceipt, questionId?: string) => {
     const terminal = terminalRef.current;
     if (!terminal) return;
@@ -59,6 +57,6 @@ export function useShellReplyWriters({ terminalRef, placementRef, markersRef, re
     writeShellReply(
       terminal, placementRef.current, rawLine, rawMarkdown, (href) => { openLinkRef.current?.(href); }, onHeadMarker, reply?.id,
     );
-  }, [terminalRef, placementRef, markersRef, opening, replyIds, echoCommand]);
+  }, [terminalRef, placementRef, markersRef, opening, replyIds, echoCommand, openLinkRef]);
   return { displayReply, echoCommand };
 }

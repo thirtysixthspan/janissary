@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import { createKeyedRegistry } from '../shared/keyed-registry';
 
 // A chord a plugin tab claims while it is the visible one. The handler runs instead of the
@@ -79,12 +80,9 @@ export function usePluginChordClaims(
   handler: PluginChordHandler,
 ): void {
   const registry = usePluginChords();
-  const handlerRef = useRef(handler);
-  handlerRef.current = handler;
-  const chordsRef = useRef(chords);
-  chordsRef.current = chords;
-  const currentLabel = useRef(tabLabel);
-  currentLabel.current = tabLabel;
+  const handlerRef = useLatestRef(handler);
+  const chordsRef = useLatestRef(chords);
+  const currentLabel = useLatestRef(tabLabel);
   const claimed = chords.join(' ');
   useEffect(() => {
     const ids = chordsRef.current;
@@ -92,5 +90,5 @@ export function usePluginChordClaims(
     const releases = ids.map((chordId) =>
       registry.register(pluginId, currentLabel.current, chordId, () => { handlerRef.current(chordId); }));
     return () => { for (const release of releases) release(); };
-  }, [registry, pluginId, tabLabel, active, claimed]);
+  }, [registry, pluginId, tabLabel, active, claimed, chordsRef, currentLabel, handlerRef]);
 }

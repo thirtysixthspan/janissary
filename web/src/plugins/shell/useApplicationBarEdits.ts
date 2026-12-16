@@ -1,5 +1,5 @@
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import { spliceIntoTextarea, type AppCommandBar } from '../api';
+import { useLatestRef, spliceIntoTextarea, type AppCommandBar } from '../api';
 
 // The two ways the application writes into this shell's bar. While the queue popup is open over this
 // tab, the selected queued line is mirrored into the bar for editing, and closing the popup clears it.
@@ -12,8 +12,7 @@ export function useApplicationBarEdits(
   setDraft: Dispatch<SetStateAction<string>>,
 ): void {
   const queueWasOpen = useRef(false);
-  const draftReference = useRef(draft);
-  draftReference.current = draft;
+  const draftReference = useLatestRef(draft);
   const { queueOpen, queueIndex, queueItems, registerCommandLineInsertion, registerCommandLineReplacement } = appBar;
 
   useEffect(() => {
@@ -31,7 +30,7 @@ export function useApplicationBarEdits(
     if (!element) return;
     element.focus();
     spliceIntoTextarea(element, draftReference.current, text);
-  }), [inputReference, registerCommandLineInsertion]);
+  }), [inputReference, registerCommandLineInsertion, draftReference]);
 
   useEffect(() => registerCommandLineReplacement((text) => {
     const element = inputReference.current;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestRef } from './shared/useLatestRef';
 import type React from 'react';
 import type { TabView } from '@shared/protocol';
 import { startDrag } from './shared/drag-resize';
@@ -27,12 +28,9 @@ export function useTabReorder(
   const [drag, setDrag] = useState<Drag | null>(null);
   // The drag callbacks outlive the render that created them, and reconciling against the list as it
   // stood at `mousedown` would miss exactly the change this is here to catch.
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
-  const callbackRef = useRef(onReorder);
-  callbackRef.current = onReorder;
-  const crossStripDropRef = useRef(crossStripDrop);
-  crossStripDropRef.current = crossStripDrop;
+  const tabsRef = useLatestRef(tabs);
+  const callbackRef = useLatestRef(onReorder);
+  const crossStripDropRef = useLatestRef(crossStripDrop);
 
   const cancel = useCallback(() => {
     const current = dragRef.current;
@@ -96,7 +94,7 @@ export function useTabReorder(
       dragRef.current = null;
       setDrag(null);
     });
-  }, [onKeyDown]);
+  }, [onKeyDown, callbackRef, crossStripDropRef, tabsRef]);
 
   const transformFor = (index: number): TabDragTransform | undefined => {
     if (!drag) return undefined;

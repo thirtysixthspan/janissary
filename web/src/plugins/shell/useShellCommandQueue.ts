@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react';
-import { useCommandQueue } from '../api';
-import type { TabPluginClientCapabilities } from '../api';
+import { useCallback, useEffect, useRef } from 'react';
+import { useCommandQueue, useLatestRef, type TabPluginClientCapabilities } from '../api';
 import { isShellQueuedCommand } from '@shared/plugins/shell/shared';
 import { reportShellIntentFailure } from './report-shell-intent-failure';
 import { createQueuedCommandAdapter } from './queued-command-adapter';
@@ -15,11 +14,9 @@ export function useShellCommandQueue(
   terminalReady: boolean,
   terminalGeneration?: string,
 ) {
-  const capabilitiesReference = useRef(capabilities);
-  capabilitiesReference.current = capabilities;
-  const runReference = useRef(run);
-  runReference.current = run;
-  const createAdapter = () => createQueuedCommandAdapter({
+  const capabilitiesReference = useLatestRef(capabilities);
+  const runReference = useLatestRef(run);
+  const createAdapter = useCallback(() => createQueuedCommandAdapter({
       dequeue: async () => {
         try {
           const command = await capabilitiesReference.current.intent<unknown>('dequeue-command', null);
@@ -32,7 +29,7 @@ export function useShellCommandQueue(
       discard: async (receipt) => {
         await capabilitiesReference.current.intent('dispatch-command', { receipt, discard: true });
       },
-    }, (line, queued, receipt) => runReference.current(line, !queued, receipt));
+    }, (line, queued, receipt) => runReference.current(line, !queued, receipt)), [capabilitiesReference, runReference]);
   const adapterReference = useRef<ReturnType<typeof createQueuedCommandAdapter> | null>(null);
   adapterReference.current ??= createAdapter();
   const generationReference = useRef(terminalGeneration);
@@ -41,7 +38,7 @@ export function useShellCommandQueue(
     void adapterReference.current?.dispose();
     adapterReference.current = createAdapter();
     generationReference.current = terminalGeneration;
-  }, [terminalGeneration]);
+  }, [terminalGeneration, createAdapter]);
   useEffect(() => {
     adapterReference.current?.attach();
     return () => { void adapterReference.current?.dispose(); };

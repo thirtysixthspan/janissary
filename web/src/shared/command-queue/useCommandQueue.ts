@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useLatestRef } from '../useLatestRef';
 import { CommandQueue, type QueueTransport, type QueuedLineRunner } from './command-queue';
 
 // Keeps one drain alive across renders; tab-specific routing and transport arrive as callbacks.
@@ -9,12 +10,9 @@ export function useCommandQueue(
   onQueued: (line: string) => void,
   queuedLines: readonly string[],
 ): { queue: CommandQueue; submit: (line: string) => void } {
-  const transportReference = useRef(transport);
-  transportReference.current = transport;
-  const runReference = useRef(run);
-  runReference.current = run;
-  const onQueuedReference = useRef(onQueued);
-  onQueuedReference.current = onQueued;
+  const transportReference = useLatestRef(transport);
+  const runReference = useLatestRef(run);
+  const onQueuedReference = useLatestRef(onQueued);
   const [queue] = useState(() => new CommandQueue({
     enqueue: (line) => transportReference.current.enqueue(line),
     dequeue: () => transportReference.current.dequeue(),
@@ -29,6 +27,6 @@ export function useCommandQueue(
   }, [queue, queuedLines]);
   const submit = useCallback((line: string) => {
     if (queue.submit(line)) onQueuedReference.current(line);
-  }, [queue]);
+  }, [queue, onQueuedReference]);
   return { queue, submit };
 }

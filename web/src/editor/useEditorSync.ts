@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import type { EditorState } from './model';
 import { toText } from './model';
 import type { JanusClient } from '../shared/ws/ws';
@@ -14,8 +15,7 @@ const DEBOUNCE_MS = 500;
 // `state` too, but are filtered out by comparing against the latest desired text.
 export function useEditorSync(state: EditorState | null, url: string, client: JanusClient): void {
   const [sync] = useState(() => new DraftSync(DEBOUNCE_MS));
-  const stateRef = useRef(state);
-  stateRef.current = state;
+  const stateRef = useLatestRef(state);
 
   useEffect(() => {
     if (stateRef.current) sync.update(toText(stateRef.current));
@@ -25,7 +25,7 @@ export function useEditorSync(state: EditorState | null, url: string, client: Ja
     }, client.connectionStatus === 'connected');
     const unsubscribe = client.onConnectionStatus((phase) => sync.setConnected(phase === 'connected'));
     return () => { unsubscribe(); sync.detach(); };
-  }, [sync, client, url]);
+  }, [sync, client, url, stateRef]);
 
   useEffect(() => {
     if (state) sync.update(toText(state));

@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
+import { useLatestRef } from './useLatestRef';
 import { openModal } from './modal-open';
 
 // A key→handler map, keyed by lowercased `KeyboardEvent.key` ('y', 'enter', 'arrowleft', …).
@@ -28,8 +29,7 @@ export function useDialogKeyboard(
   dialogRef: React.RefObject<HTMLDivElement | null>,
   onKeyDown: ((e: KeyboardEvent) => void) | DialogKeyMap,
 ): void {
-  const onKeyDownRef = useRef<(e: KeyboardEvent) => void>(() => { /* replaced below on every render */ });
-  onKeyDownRef.current = typeof onKeyDown === 'function' ? onKeyDown : dispatchByKey(onKeyDown);
+  const onKeyDownRef = useLatestRef(typeof onKeyDown === 'function' ? onKeyDown : dispatchByKey(onKeyDown));
 
   useEffect(() => {
     dialogRef.current?.focus();
@@ -48,5 +48,5 @@ export function useDialogKeyboard(
       globalThis.removeEventListener('click', onClickOutside, { capture: true });
       releaseModal();
     };
-  }, [dialogRef]);
+  }, [dialogRef, onKeyDownRef]);
 }

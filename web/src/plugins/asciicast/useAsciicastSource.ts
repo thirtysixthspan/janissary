@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useLatestRef } from '../api';
 import { AsciicastReader, EMPTY_SOURCE, type AsciicastSource } from './source-reader';
 
 export type AsciicastSourceOptions = {
@@ -12,8 +13,7 @@ export function useAsciicastSource(options: AsciicastSourceOptions): AsciicastSo
   const { url, active, liveAtOpen } = options;
   const [source, setSource] = useState<AsciicastSource>(EMPTY_SOURCE);
   const reader = useRef<AsciicastReader | null>(null);
-  const latest = useRef(options);
-  latest.current = options;
+  const latest = useLatestRef(options);
 
   useEffect(() => {
     if (!url) { setSource(EMPTY_SOURCE); return; }
@@ -21,7 +21,7 @@ export function useAsciicastSource(options: AsciicastSourceOptions): AsciicastSo
     reader.current = current;
     current.start(latest.current.active);
     return () => { current.dispose(); reader.current = null; };
-  }, [url]);
+  }, [url, latest]);
 
   useEffect(() => { reader.current?.setActive(active); }, [active]);
   useEffect(() => { reader.current?.setLive(liveAtOpen); }, [liveAtOpen]);

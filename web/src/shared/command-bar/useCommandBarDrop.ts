@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
+import { useLatestRef } from '../useLatestRef';
 import { registerCommandBarDrop } from '../drop-registry';
 import { spliceIntoTextarea } from './textarea-splice';
 
@@ -12,8 +13,7 @@ export function useCommandBarDrop(
   value: string,
   enabled: boolean,
 ): void {
-  const valueReference = useRef(value);
-  valueReference.current = value;
+  const valueReference = useLatestRef(value);
   useEffect(() => {
     const element = root.current;
     if (!enabled || !element) return;
@@ -26,5 +26,5 @@ export function useCommandBarDrop(
       },
       setDropHighlighted: (active) => { element.classList.toggle('drop-target', active); },
     });
-  }, [enabled, inputRef, root]);
+  }, [enabled, inputRef, root, valueReference]);
 }

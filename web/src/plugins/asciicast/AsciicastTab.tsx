@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef } from 'react';
-import { isTextEntryElement, type TabPluginClientCapabilities } from '../api';
+import { useLatestRef, isTextEntryElement, type TabPluginClientCapabilities } from '../api';
 import { AsciicastMeta } from './AsciicastMeta';
 import { TransportBar } from './TransportBar';
 import { usePlayback } from './usePlayback';
@@ -47,8 +47,7 @@ export function AsciicastTab({
   // `active` is read through a ref rather than listed as a dependency: the listener is installed once
   // and decides per keystroke whether the tab is on screen, which is the same gate the host's `active`
   // exists for and the same reason a mounted-but-hidden tab must not answer keys.
-  const visible = useRef(active);
-  visible.current = active;
+  const visible = useLatestRef(active);
 
   const onKey = useMemo(() => (event: KeyboardEvent) => {
     if (!visible.current || event.altKey || event.metaKey || event.ctrlKey) return false;
@@ -62,7 +61,7 @@ export function AsciicastTab({
       case ']': { playback.cycleSpeed(1); return true; }
       default: { return false; }
     }
-  }, [playback]);
+  }, [playback, visible]);
 
   useEffect(() => {
     const listener = (event: KeyboardEvent) => { if (onKey(event)) event.preventDefault(); };

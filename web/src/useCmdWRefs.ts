@@ -1,4 +1,5 @@
 import type React from 'react';
+import { useLatestRef } from './shared/useLatestRef';
 import { useRef } from 'react';
 import { keyboardCaptured, type OverlayOpenState } from './pickers/overlay-registry';
 
@@ -12,10 +13,10 @@ export function useCmdWRefs(
   saveWalkOpenRef: React.RefObject<boolean>,
   overlays: OverlayOpenState,
 ) {
-  const overlaysRef = useRef(overlays); overlaysRef.current = overlays;
-  const activeTabRef = useRef(activeTab); activeTabRef.current = activeTab;
-  const quitConfirmOpenMirror = useRef(quitConfirmOpen); quitConfirmOpenMirror.current = quitConfirmOpen;
-  const saveWalkOpenMirror = useRef(saveWalkOpenRef); saveWalkOpenMirror.current = saveWalkOpenRef;
+  const overlaysRef = useLatestRef(overlays);
+  const activeTabRef = useLatestRef(activeTab);
+  const quitConfirmOpenMirror = useLatestRef(quitConfirmOpen);
+  const saveWalkOpenMirror = useLatestRef(saveWalkOpenRef);
   const quitConfirmOpenRef = useRef({
     get current(): boolean { return quitConfirmOpenMirror.current || saveWalkOpenMirror.current.current; },
   }).current;

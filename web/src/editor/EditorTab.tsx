@@ -1,4 +1,5 @@
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import type { EditorView, TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import { useEditor } from './useEditor';
@@ -107,8 +108,7 @@ export const EditorTab = forwardRef<DirtyTabHandle, {
   }, [active, loaded, renaming, overlayOpen]);
   useEditorCaretScroll(active, state?.cursor, editor.line, bodyRef, caretRef);
 
-  const dirtyRef = useRef(file.dirty);
-  dirtyRef.current = file.dirty;
+  const dirtyRef = useLatestRef(file.dirty);
 
   useImperativeHandle(ref, () => ({
     isDirty: () => dirtyRef.current,

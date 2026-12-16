@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import type React from 'react';
 import { startDrag } from '../shared/drag-resize';
 import {
@@ -68,10 +69,8 @@ export function useNestedStripReorder(
   const dragRef = useRef<NestedDrag | null>(null);
   const suppressClickRef = useRef(false);
   const [drag, setDrag] = useState<NestedDrag | null>(null);
-  const entriesRef = useRef(entries);
-  entriesRef.current = entries;
-  const intentRef = useRef(onReorderSibling);
-  intentRef.current = onReorderSibling;
+  const entriesRef = useLatestRef(entries);
+  const intentRef = useLatestRef(onReorderSibling);
 
   const cancel = useCallback(() => {
     const current = dragRef.current;
@@ -133,7 +132,7 @@ export function useNestedStripReorder(
       dragRef.current = null;
       setDrag(null);
     });
-  }, [onEscape, openSelector, stripRef]);
+  }, [onEscape, openSelector, stripRef, entriesRef, intentRef]);
 
   const transformFor = (index: number): NestedStripDragTransform | undefined => {
     if (!drag) return undefined;
@@ -169,7 +168,7 @@ export function useNestedStripReorder(
     if (!neighbour || !source?.tabIdentity || !neighbour.tabIdentity || !source.parentIdentity) return;
     intentRef.current?.(source.parentIdentity, source.tabIdentity, neighbour.tabIdentity);
     if (stripRef.current) refocusControl(stripRef.current, kind, label);
-  }, [stripRef]);
+  }, [stripRef, entriesRef, intentRef]);
 
   const consumeSuppressedClick = useCallback((detail: number): boolean => {
     const suppressed = suppressClickRef.current;

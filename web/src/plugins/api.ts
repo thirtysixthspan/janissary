@@ -171,6 +171,7 @@ export { copyText, tryCopyText } from '../shared/system-clipboard';
 // confirmation (a saved file name) restarts on each new one and cannot fire after unmount, instead
 // of hand-rolling a timer. Additive, so `TAB_PLUGIN_API_VERSION` does not move.
 export { useTransientValue } from '../shared/useTransientValue';
+export { useLatestRef } from '../shared/useLatestRef';
 
 // The selection *state* behind that rule, for a plugin list whose rows arrive whole: which row is
 // highlighted, which row the user confirmed, and the three rules that keep both inside a list the

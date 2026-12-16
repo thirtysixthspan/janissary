@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from '../shared/ws/ws';
 import type { DirtyTabHandle } from '../shared/tab/handles';
@@ -31,8 +32,7 @@ export function CloseSaveGuard({
   } = useSaveConfirm();
   const localWalkOpenRef = useRef(false);
   const effectiveWalkOpenRef = saveWalkOpenRef ?? localWalkOpenRef;
-  const tabsRef = useRef(tabs);
-  tabsRef.current = tabs;
+  const tabsRef = useLatestRef(tabs);
   const pendingFocusLabelRef = useRef<string | undefined>(undefined);
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export function CloseSaveGuard({
       return false;
     };
     return () => { guardRef.current = null; };
-  }, [tabHandles, openClose, guardRef, effectiveWalkOpenRef]);
+  }, [tabHandles, openClose, guardRef, effectiveWalkOpenRef, tabsRef]);
 
   useEffect(() => {
     if (!quitWalkRef) return;

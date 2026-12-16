@@ -1,4 +1,5 @@
-import { useEffect, useRef, type RefObject } from 'react';
+import { useEffect, type RefObject } from 'react';
+import { useLatestRef } from '../shared/useLatestRef';
 import { registerEditorDrop } from '../shared/drop-registry';
 
 // A file-navigator drag released over this editor's body inserts its paths at the cursor. The body
@@ -16,10 +17,8 @@ export function useEditorDrop(
   label: string, visible: boolean, textareaRef: RefObject<HTMLTextAreaElement | null>,
   insert: (text: string) => void, paste?: (text: string) => void,
 ): void {
-  const insertRef = useRef(insert);
-  insertRef.current = insert;
-  const pasteRef = useRef(paste);
-  pasteRef.current = paste;
+  const insertRef = useLatestRef(insert);
+  const pasteRef = useLatestRef(paste);
   useEffect(() => {
     if (!visible) return;
     const focus = () => textareaRef.current?.focus();
@@ -27,5 +26,5 @@ export function useEditorDrop(
       insertAtCaret: (text: string) => { focus(); insertRef.current(text); },
       pasteAtCaret: (text: string) => { focus(); pasteRef.current?.(text); },
     });
-  }, [label, visible, textareaRef]);
+  }, [label, visible, textareaRef, insertRef, pasteRef]);
 }

@@ -3,17 +3,6 @@
 ## ready
 
 
-* Publish the latest-ref hook through the plugin client API and replace the hand-rolled ref pairs plugin and host hooks currently repeat.
-
-Existing Debt: `useLatestRef` exists in `web/src/shared/useLatestRef.ts` and only a handful of host files use it, but it is not published through `web/src/plugins/api.ts` the way `useTransientValue` and `useListSelection` are, so roughly forty-five call sites across some twenty-five files hand-roll the same two lines (`useRef(value)` then `ref.current = value`) and each new hook re-derives the pattern. Severity: 4/10
-
-Existing Risk: 4/10 - A hand-rolled site that forgets or misplaces its `.current` assignment leaves a stable listener calling the first render's callback — a stale closure that reads as a tab ignoring a shortcut or acting on a closed-over label — and nothing distinguishes it from the correct sites beside it.
-
-Proposal Risk: 2/10 - Every converted site becomes the same hook call and the pattern can no longer be forgotten half-way, but refs whose assignment is deliberately conditional are not latest-refs and must stay hand-written, so the conversion is per-site judgment rather than a blind sweep.
-
-Proposal: Publish `useLatestRef` from `web/src/plugins/api.ts` beside the other additive shared-hook exports (`useTransientValue`, `useListSelection`), so plugin bodies that reach host facilities only through the client contract can use it. Then replace the unconditional render-assignment pairs in the plugin hooks — `web/src/plugins/shell/useShellTerminal.ts` (eight sites), `web/src/plugins/shell/useShellReplyWriters.ts`, `web/src/plugins/shell/useShellCommandQueue.ts`, `web/src/plugins/shell/useApplicationBarEdits.ts`, `web/src/plugins/image/useImageEdit.ts`, `web/src/plugins/asciicast/useAsciicastSource.ts`, `web/src/plugins/asciicast/AsciicastTab.tsx`, `web/src/plugins/diff/useDiffRefresh.ts`, `web/src/plugins/PluginChords.tsx`, and `web/src/plugins/usePluginCapabilities.tsx` except its conditional chords ref — and in the host hooks that hand-roll the same pair (`web/src/useTabReorder.ts`, `web/src/useSectionNav.ts`, `web/src/useSidebarSelection.ts`, `web/src/useOverlayPlugins.ts`, `web/src/unsaved-work/CloseSaveGuard.tsx`, `web/src/unsaved-work/useQuitWalk.ts`, `web/src/file-navigator/useFileNavigatorDrag.ts`, `web/src/harness/useNestedStripReorder.ts`, `web/src/shared/terminal/useXterm.ts`, `web/src/shared/command-queue/useCommandQueue.ts`, `web/src/editor/useEditorDrop.ts`, `web/src/editor/useEditorSync.ts`), finding any remaining sites by the adjacent `useRef(value)` and `.current = value` pattern and converting only the unconditional ones. Each affected hook's colocated suite pins its current behaviour and needs no edits; `web/src/shared/useLatestRef.test.ts` pins the hook itself.
-
-
 * Give command dispatch one resolution-and-refusal step shared by the typed-line and captured-output paths instead of resolving and refusing twice.
 
 Existing Debt: `CommandManager.run` and `CommandManager.dispatchLine` in `src/command/manager.ts` each call `resolveInTab` and `refuseDisabledCommand` with their own handling of the resolution kinds afterwards, so which kinds append, which report unclaimed, and which are refused lives in two switches that must be kept in step by hand. Severity: 4/10

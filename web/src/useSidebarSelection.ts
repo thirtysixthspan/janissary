@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useLatestRef } from './shared/useLatestRef';
 import type { TabView } from '@shared/protocol';
 import type { JanusClient } from './shared/ws/ws';
 import { sidebarSelectionFor } from './sidebar-selection-coordinator';
@@ -41,11 +42,9 @@ export function useSidebarSelection(
     setSelectedLabel(revealed.tab.label);
   }, [entries]);
 
-  const entriesRef = useRef(entries);
-  entriesRef.current = entries;
+  const entriesRef = useLatestRef(entries);
   const pendingRevealRef = useRef<'left' | 'right' | null>(null);
-  const applyRevealRef = useRef<(dock: 'left' | 'right') => void>(() => {});
-  applyRevealRef.current = (dock) => {
+  const applyRevealRef = useLatestRef<(dock: 'left' | 'right') => void>((dock) => {
     if (dock !== side) return;
     const notifications = entriesRef.current.find((entry) => entry.tab.view === 'notifications');
     if (notifications) {
@@ -54,12 +53,12 @@ export function useSidebarSelection(
     } else {
       pendingRevealRef.current = dock;
     }
-  };
+  });
 
-  useEffect(() => client.onNotificationsReveal?.((dock) => applyRevealRef.current(dock)), [client]);
+  useEffect(() => client.onNotificationsReveal?.((dock) => applyRevealRef.current(dock)), [client, applyRevealRef]);
   useEffect(() => {
     if (pendingRevealRef.current) applyRevealRef.current(pendingRevealRef.current);
-  }, [entries, side]);
+  }, [entries, side, applyRevealRef]);
 
   const current = entries.find((entry) => entry.tab.label === selectedLabel) ?? entries[0];
   const activeIndex = current ? entries.indexOf(current) : -1;
@@ -75,7 +74,7 @@ export function useSidebarSelection(
     if (entriesRef.current.every((entry) => entry.tab.label !== label)) return false;
     setSelectedLabel(label);
     return true;
-  }), [client, side]);
+  }), [client, side, entriesRef]);
   const plugins = tabs.map((tab, index) => ({ tab, index }))
     .filter((entry) => entry.tab.dock === side && entry.tab.view === 'plugin' && entry.tab.plugin);
 
