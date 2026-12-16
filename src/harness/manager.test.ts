@@ -1840,7 +1840,7 @@ describe('HarnessManager remote launch', () => {
       address: 'admin@devbox:/srv/proj', destination: 'admin@devbox', host: 'devbox', port: 2222, hostName: 'lab',
     });
     expect(tabs.at(-1)).toMatchObject({
-      remote: { address: 'admin@devbox:/srv/proj', host: 'devbox' },
+      remote: { address: 'admin@devbox:/srv/proj', host: 'devbox', hostName: 'lab' },
     });
   });
 
@@ -1863,7 +1863,7 @@ describe('HarnessManager remote launch', () => {
     expect(readHostsFile).toHaveBeenCalledTimes(1);
     expect(vi.mocked(managers.remote.create).mock.calls[1]?.[1]).toEqual(first);
     expect(first).toMatchObject({ address: 'devbox', host: 'devbox', port: 2222, hostName: 'lab' });
-    expect(tabs.at(-1)).toMatchObject({ remote: { address: 'devbox', host: 'devbox' } });
+    expect(tabs.at(-1)).toMatchObject({ remote: { address: 'devbox', host: 'devbox', hostName: 'lab' } });
   });
 
   it('promotes the tab to running with a remote PtySession once the workspace is ready', async () => {

@@ -84,6 +84,15 @@ describe('ShellTabMeta remote controls', () => {
     expect(screen.queryByRole('button', { name: /session on/ })).not.toBeInTheDocument();
   });
 
+  it('shows the saved host name when the launch resolved from one, keeping the full destination as its title', () => {
+    const savedRemote: RemoteTargetView = { address: 'admin@devbox:/srv/proj', host: 'devbox', hostName: 'lab' };
+    render(<ShellTabMeta payload={payload} capabilities={capabilities({ remote: savedRemote })} />);
+
+    const host = screen.getByLabelText('Remote');
+    expect(host).toHaveTextContent('lab');
+    expect(host).toHaveAttribute('title', 'Remote: admin@devbox:/srv/proj');
+  });
+
   it('offers attach while reconnecting and detach while healthy', () => {
     const reconnecting = capabilities({
       remote,

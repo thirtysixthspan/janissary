@@ -48,7 +48,7 @@ export function FileNavigatorHeader({
       <div className="files-meta">
         {remote && (
           <span className="files-loc" aria-label="Remote host" title={`Remote: ${remote.address}`}>
-            {remote.host}
+            {remote.hostName ?? remote.host}
           </span>
         )}
         <span className="files-loc">{root}</span>

@@ -313,7 +313,7 @@ describe('launchRemotePluginTab', () => {
     expect(vi.mocked(h.managers.remote.create).mock.calls[0]?.[1]).toMatchObject({
       address: 'admin@devbox:/srv/proj', destination: 'admin@devbox', host: 'devbox', port: 2222, hostName: 'lab',
     });
-    expect(h.opened[0]?.remote).toEqual({ address: 'admin@devbox:/srv/proj', host: 'devbox' });
+    expect(h.opened[0]?.remote).toEqual({ address: 'admin@devbox:/srv/proj', host: 'devbox', hostName: 'lab' });
   });
 
   it('keeps the resolved endpoint on a name-refusal retry even if the catalog changes', async () => {

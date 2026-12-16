@@ -1,4 +1,4 @@
-import type { Tab, FileNavigatorView } from './types.js';
+import type { Tab, FileNavigatorView, RemoteTarget } from './types.js';
 import type {
   TabPluginPayload, TabPluginResources, TabPluginTabUpdate,
   TabPluginTerminal, TabPluginTerminalOptions,
@@ -19,7 +19,7 @@ export type PluginTabPreset = {
   label?: string;
   cwd?: string;
   workspace?: { dir: string; offline: boolean; cancel?: () => void };
-  remote?: { address: string; host: string };
+  remote?: RemoteTarget;
   recordedPtyId?: string;
   group?: string;
 };

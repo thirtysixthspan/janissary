@@ -163,12 +163,16 @@ flag reads "Workspaced".
 
 A remote harness (see `remote-server.md`) shows one extra element: a host chip at the
 **left** of the row, ahead of the working directory, so the row reads "where, then what path there".
-The chip shows the bare host and carries the full destination in its tooltip
-("Remote: admin@devbox:/srv/proj"); the working directory beside it is the remote workspace path. It
+The chip shows the saved name the host was launched under when it was launched from a saved host,
+in place of the bare host, and carries the full destination in its tooltip
+("Remote: admin@devbox:/srv/proj") either way; the name belongs to the launch, so editing or
+removing the saved host later does not rename the row, and a tab launched with a literal
+destination keeps the bare host even when a saved host points at the same place. The working
+directory beside it is the remote workspace path. It
 uses the same chip styling as the model and effort chips. On a remote harness tab, the connection
 plug appears in the flag group after the working directory; on a remote shell tab, it leads the row
-ahead of the host chip. A standalone remote shell shows its host as ordinary text styled like the
-working directory, with the connection plug in the flag group. A tab with no remote host renders the
+ahead of the host chip. A standalone remote shell shows its host the same way, as ordinary text
+styled like the working directory, with the connection plug in the flag group. A tab with no remote host renders the
 row exactly as before. Remote shell metadata follows its working directory.
 
 Text content in metadata rows and headers throughout the application is selectable with the mouse,

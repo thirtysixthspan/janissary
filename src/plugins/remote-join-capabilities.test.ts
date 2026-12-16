@@ -74,6 +74,16 @@ describe('remoteJoinCapabilities', () => {
     expect(emit).toHaveBeenCalledWith('state', { type: 'dirty' });
   });
 
+  it('copies the saved host name from a source launched from one', () => {
+    const { own, source, managers, remote } = setup();
+    source.remote = { address: 'admin@devbox:/srv/proj', host: 'devbox', hostName: 'lab' };
+
+    expect(caps(managers).joinRemoteWorkspace('k1', SOURCE)).toBe(true);
+    expect(remote.setRemoteTarget).toHaveBeenCalledWith(own, { address: 'admin@devbox:/srv/proj', host: 'devbox', hostName: 'lab' });
+    expect(own.remote).toEqual({ address: 'admin@devbox:/srv/proj', host: 'devbox', hostName: 'lab' });
+    expect(own.remote).not.toBe(source.remote);
+  });
+
   it('refuses a source with no remote, no channel, or reconnecting, without attaching', () => {
     const noRemote = setup();
     delete noRemote.source.remote;

@@ -29,6 +29,17 @@ describe('FileNavigatorHeader', () => {
     expect(children?.[3].querySelector('.connection-plug')).toHaveAttribute('aria-label', 'Connected');
   });
 
+  it('shows the saved host name when the launch resolved from one, keeping the full destination as its title', () => {
+    render(
+      <FileNavigatorHeader
+        root="/remote/ws"
+        remote={{ host: '10.27.1.94', address: 'anonymouscoward@10.27.1.94:/srv/project', hostName: 'thecandykingdom' }}
+        {...callbacks}
+      />,
+    );
+    expect(screen.getByTitle('Remote: anonymouscoward@10.27.1.94:/srv/project')).toHaveTextContent('thecandykingdom');
+  });
+
   it('renders no remote chip for a local tree', () => {
     render(<FileNavigatorHeader root="/local/ws" {...callbacks} />);
     expect(screen.queryByLabelText('Remote')).toBeNull();
