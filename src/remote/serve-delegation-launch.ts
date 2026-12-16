@@ -125,7 +125,7 @@ export class RemoteRunLaunch {
     const directory = this.attach.directoryOf(record.runId);
     if (directory === undefined) throw new Error('The run clone is not ready.');
     const processId = record.runId;
-    const label = delegatedHarnessLabel(harness, record.runId);
+    const label = delegatedHarnessLabel(record.runId);
     // The run host owns this child's usage-limit continuation too: its resume is scheduled and
     // written here, never on the near-side tab schedule that an ordinary remote tab uses.
     const continuation = startRemoteContinuation({
