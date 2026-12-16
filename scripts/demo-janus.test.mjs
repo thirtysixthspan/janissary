@@ -129,6 +129,10 @@ describe('demo/janus file-based page shell', () => {
     expect(INDEX_HTML).toContain('<title>Janissary</title>');
     expect(INDEX_HTML).toContain('aria-label="Rotating 3D rendering of a Janissary soldier"');
     expect(INDEX_HTML).toContain('>Loading 3D viewer…<');
+    const statusSlot = INDEX_HTML.match(/<div[^>]*id="janus-status"[^>]*>/);
+    expect(statusSlot).not.toBeNull();
+    expect(statusSlot[0]).toContain('role="status"');
+    expect(statusSlot[0]).toContain('aria-live="polite"');
   });
 
   it('shows both failure sentences and names the first-frame flag in both script files', () => {
