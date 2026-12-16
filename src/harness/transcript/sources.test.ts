@@ -63,9 +63,9 @@ describe('OpenCode transcript data location', () => {
     const frames: ServerFrame[] = [];
     const follow = new RemoteTranscriptFollow((frame) => { frames.push(frame); });
     try {
-      follow.follow('opencode', cwd);
+      follow.follow('p1', 'opencode', cwd);
       vi.advanceTimersByTime(2000);
-      expect(frames).toEqual([{ type: 'transcript', blocks: ['user: private session'] }]);
+      expect(frames).toEqual([{ type: 'transcript', id: 'p1', blocks: ['user: private session'] }]);
     } finally {
       follow.dispose();
     }

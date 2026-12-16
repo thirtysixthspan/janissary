@@ -84,7 +84,7 @@ describe('harnessRuntime', () => {
       // dot directory.
       expect(recorderMock.instances).toHaveLength(1);
       expect(tailerMock.instances).toHaveLength(1);
-      expect(managers.remote.transcriptSource).toHaveBeenCalledWith('claude');
+      expect(managers.remote.transcriptSource).toHaveBeenCalledWith('claude', 'r1');
     } finally { runtime.dispose(); }
   });
 

@@ -68,6 +68,7 @@ export class RemoteChildTabs {
     for (const [runId, child] of children) {
       if (child.label !== label) continue;
       children.delete(runId);
+      entry.transcripts?.delete(child.processId);
       this.parentage.clear(entry, runId);
       entry.channel.detach(child.processId);
       return;
@@ -187,6 +188,7 @@ export class RemoteChildTabs {
   private close(entry: RemoteEntry, runId: string, child: ProjectedChild): void {
     this.parentage.clear(entry, runId);
     this.children(entry).delete(runId);
+    entry.transcripts?.delete(child.processId);
     this.recordClosed(entry, runId);
     entry.channel.detach(child.processId);
     const index = this.managers.tab.findIndex(child.label);

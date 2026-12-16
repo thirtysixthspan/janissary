@@ -7,6 +7,7 @@ import type { RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteProcessState, ServerFrame } from './protocol-frames.js';
 import type { RootRefusal } from './root-refusal.js';
 import type { RemoteTranscriptSource } from './transcript-source.js';
+import { pushEntryTranscript, resolveEntryTranscript } from './entry-transcripts.js';
 import { detachRemoteEntry, dropTerminatedSessionRecord, dropRemoteLabels, emitSessionsChanged, isUsableEntry, markEntryEnded, terminateRemoteEntry, resumeRemote, type RemoteEntry as Entry } from './attach.js';
 import type { RemoteResume } from './resume.js';
 import { remoteChannelClosed } from './manager-closed.js';
@@ -118,7 +119,15 @@ export class RemoteManager {
   }
 
   // The tab's local transcript source: what the remote's own `createTranscriptSource` pushes into.
-  transcriptSource(label: string): RemoteTranscriptSource | undefined { return this.entries.get(label)?.transcript; }
+  transcriptSource(label: string, processId?: string): RemoteTranscriptSource | undefined {
+    const entry = this.entries.get(label);
+    if (entry === undefined) return undefined;
+    return resolveEntryTranscript(entry, processId, this.projectedChildOf(label)?.processId);
+  }
+
+  pushTranscript(entry: Entry, frame: Extract<ServerFrame, { type: 'transcript' }>): void {
+    pushEntryTranscript(entry, frame);
+  }
 
   readyOf(label: string): Promise<string> | undefined { return this.entries.get(label)?.ready; }
 

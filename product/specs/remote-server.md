@@ -407,7 +407,7 @@ stop could reach the peer.
 After the handshake, every frame is validated before dispatch. Process, workspace, and ACP session
 identifiers must be nonempty strings; terminal dimensions must be positive integers; spawn modes and
 optional flags must use their declared values; exit codes must be integers; transcript blocks must
-all be strings; and the provisioning token map accepts only known token names with nonempty string
+all be strings, and a transcript frame's process id, when present, must be a nonempty string; and the provisioning token map accepts only known token names with nonempty string
 values, as does the git identity record beside it — an unknown key or an empty value in either is a
 mismatched sender rather than a field to quietly drop. Filesystem frames additionally require nonempty session and request ids, an operation from
 the declared closed set, and the exact argument shape for that operation; paths and history entries
@@ -677,7 +677,9 @@ since there is no local process to write one. Detaching closes the tab's recordi
 local transcript polling, and the attach that brings the tab back starts a fresh recording file
 rather than appending to the one closed at detach. `harness transcript` is the other exception: its source
 is the harness binary's own session record, which lives in the remote's dot directory, so the remote
-reads it and pushes the rendered blocks across.
+reads it and pushes the rendered blocks across — for the session's own harness and for each delegated
+child it runs, in the child's run clone, each process's blocks addressed by its process id so every
+tab's transcript holds only its own harness's blocks.
 
 #### Detached-session auto-accept, notifications, and captures
 

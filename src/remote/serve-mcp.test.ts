@@ -1294,6 +1294,10 @@ describe('delegation on the far host', () => {
 
   function fixture(
     catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner, runId?: string, rolesRelay?: ToolExecutor,
+    transcripts?: {
+      followTranscript?: (id: string, harness: string, dir: string) => void;
+      forgetTranscript?: (id: string) => void;
+    },
   ): {
     processes: RemoteProcesses;
     clones: { create: ReturnType<typeof vi.fn>; release: ReturnType<typeof vi.fn>; tracked: Set<string> };
@@ -1321,6 +1325,8 @@ describe('delegation on the far host', () => {
       now: () => '2026-12-07T00:00:00.000Z',
       ...(openCodeApi !== undefined && { openCodeApi }),
       ...(rolesRelay !== undefined && { rolesRelay }),
+      ...(transcripts?.followTranscript !== undefined && { followTranscript: transcripts.followTranscript }),
+      ...(transcripts?.forgetTranscript !== undefined && { forgetTranscript: transcripts.forgetTranscript }),
     });
     processes.attachDelegation(delegation);
     return { processes, clones, delegation, root };
@@ -2121,6 +2127,21 @@ describe('delegation on the far host', () => {
     expect(child).not.toHaveProperty('runId');
     expect(child).not.toHaveProperty('title');
     expect(child).not.toHaveProperty('caller');
+    f.processes.killAll();
+  });
+
+  it('follows the delegated child transcript from its run clone and forgets it when the child finishes', async () => {
+    const followTranscript = vi.fn(), forgetTranscript = vi.fn();
+    const f = fixture(undefined, undefined, undefined, undefined, { followTranscript, forgetTranscript });
+    await launched(f);
+
+    expect(followTranscript).toHaveBeenCalledWith('run-1', 'claude', path.join(f.root, 'run-1'));
+
+    const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
+    child.onExit('run-1', 0);
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(forgetTranscript).toHaveBeenCalledWith('run-1');
     f.processes.killAll();
   });
 

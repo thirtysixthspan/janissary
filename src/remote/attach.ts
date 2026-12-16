@@ -14,6 +14,11 @@ import { cancelSessionState } from './resume.js';
 export type RemoteEntry = {
   channel: RemoteChannel;
   transcript: RemoteTranscriptSource;
+  // One transcript source per delegated child's process id, created when the child is projected
+  // or when its frames arrive first; the owner's process id once its tab has taken the entry
+  // source above, so its frames keep routing there.
+  transcripts?: Map<string, RemoteTranscriptSource>;
+  ownerTranscriptId?: string;
   address: RemoteAddress;
   labels: Set<string>;
   runRefs: Set<string>;

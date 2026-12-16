@@ -315,7 +315,10 @@
 // The `filesystem-open` frame likewise carries an optional `root`: the directory the session
 // serves instead of the entry workspace, which extends this note the same way — a peer that
 // never heard of it opens the session at its own workspace, exactly as a session without the
-// field does today.
+// field does today. The `transcript` frame carries the optional `id` of the process whose
+// session record its blocks came from the same way: a peer that never heard of it feeds the
+// entry owner's transcript, exactly as a frame without the field does today, so a nested
+// delegated child's transcript simply never arrives from such a peer.
 export const REMOTE_PROTOCOL_VERSION = 54;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

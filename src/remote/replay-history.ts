@@ -55,7 +55,7 @@ function runsOf(entries: Entry[]): ShellHistoryRun[] {
 export class ReplayHistory {
   private terminals = new HistoryBuffer();
   private transcript = new HistoryBuffer();
-  private transcriptError: string | undefined;
+  private transcriptErrors = new Map<string | undefined, string>();
 
   get truncated(): boolean { return this.terminals.truncated || this.transcript.truncated; }
 
@@ -64,8 +64,10 @@ export class ReplayHistory {
       this.terminals.append({ id: frame.id, text: frame.data });
       return;
     }
-    for (const text of frame.blocks) this.transcript.append({ text });
-    this.transcriptError ??= frame.error;
+    for (const text of frame.blocks) this.transcript.append({ id: frame.id, text });
+    if (frame.error !== undefined && !this.transcriptErrors.has(frame.id)) {
+      this.transcriptErrors.set(frame.id, frame.error);
+    }
   }
 
   // What the local side wrote to a piped process. Retained in the same buffer as that process's
@@ -79,10 +81,19 @@ export class ReplayHistory {
 
   frames(restore: boolean): ServerFrame[] {
     const frames: ServerFrame[] = [...this.terminalFrames(restore)];
-    const blocks = this.transcript.entries.map((entry) => entry.text);
-    const error = this.transcriptError;
-    if (restore && (blocks.length > 0 || error !== undefined)) {
-      frames.push({ type: 'transcript', blocks, ...(error !== undefined && { error }) });
+    if (!restore) return frames;
+    const grouped = new Map<string | undefined, string[]>();
+    for (const entry of this.transcript.entries) {
+      grouped.set(entry.id, [...grouped.get(entry.id) ?? [], entry.text]);
+    }
+    const ids = new Set([...grouped.keys(), ...this.transcriptErrors.keys()]);
+    for (const id of ids) {
+      const blocks = grouped.get(id) ?? [];
+      const error = this.transcriptErrors.get(id);
+      frames.push({
+        type: 'transcript', blocks,
+        ...(id !== undefined && { id }), ...(error !== undefined && { error }),
+      });
     }
     return frames;
   }
@@ -111,7 +122,7 @@ export class ReplayHistory {
   clear(): void {
     this.terminals.clear();
     this.transcript.clear();
-    this.transcriptError = undefined;
+    this.transcriptErrors.clear();
   }
 }
 

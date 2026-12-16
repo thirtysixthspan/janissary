@@ -198,12 +198,14 @@ export function decodeExit(record: Record<string, unknown>): DecodeResult {
 
 export function decodeTranscript(record: Record<string, unknown>): DecodeResult {
   if (!Array.isArray(record.blocks) || record.blocks.some((block) => typeof block !== 'string')
-    || (record.error !== undefined && typeof record.error !== 'string')) {
+    || (record.error !== undefined && typeof record.error !== 'string')
+    || !optionalNonEmptyString(record.id)) {
     return malformed('transcript');
   }
   return {
     type: 'transcript',
     blocks: record.blocks.map((block) => Buffer.from(block, 'base64').toString('utf8')),
+    ...(optionalNonEmptyString(record.id) && { id: record.id }),
     ...(typeof record.error === 'string' && { error: record.error }),
   };
 }
