@@ -8,6 +8,6 @@ The bundle can be rebuilt from its pinned upstream release through the project's
 
 ### Startup outcomes
 
-If the bundled 3D viewer library fails to load, the centered message slot shows `This demo could not load its 3D viewer.` instead of staying on the loading line. If WebGL is unavailable in the browser, or the renderer fails to start, the slot instead shows `This demo requires WebGL, which is unavailable in this browser.`
+If the bundled 3D viewer library fails to load, the centered message slot shows `This demo could not load its 3D viewer.` instead of staying on the loading line. If WebGL is unavailable in the browser — including when the browser's WebGL probe itself throws instead of returning a context — or the renderer fails to start, the slot instead shows `This demo requires WebGL, which is unavailable in this browser.`
 
 The message slot is a polite live region, so assistive technology announces the change when a failure sentence replaces the loading line. When the first frame renders successfully, the message slot is hidden and the page records that the first frame has rendered, so a later script load failure does not replace the rendered scene with a failure sentence and no success announcement is expected.

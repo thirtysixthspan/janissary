@@ -25,11 +25,14 @@ function attribute(tag, name) {
   return match ? match[1] : undefined;
 }
 
-function runSoldierScript({ hasThree = true, trialContext = {}, rendererThrows = false } = {}) {
+function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false } = {}) {
   const status = { textContent: '', style: {} };
   const canvas = { id: 'janus-canvas' };
   const trialCanvas = {
     getContext() {
+      if (trialContextThrows) {
+        throw new Error('trial context failed');
+      }
       return trialContext;
     },
   };
@@ -184,6 +187,13 @@ describe('demo/janus soldier.js startup paths', () => {
 
   it('shows the WebGL sentence and creates no renderer when the trial context is unavailable', () => {
     const result = runSoldierScript({ trialContext: null });
+    expect(result.status.textContent).toBe(WEBGL_UNAVAILABLE);
+    expect(result.rendererCalls).toHaveLength(0);
+    expect(result.window.janusFirstFrameRendered).not.toBe(true);
+  });
+
+  it('shows the WebGL sentence and creates no renderer when the trial context creation throws', () => {
+    const result = runSoldierScript({ trialContextThrows: true });
     expect(result.status.textContent).toBe(WEBGL_UNAVAILABLE);
     expect(result.rendererCalls).toHaveLength(0);
     expect(result.window.janusFirstFrameRendered).not.toBe(true);
