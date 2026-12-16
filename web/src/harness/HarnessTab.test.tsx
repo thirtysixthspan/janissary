@@ -293,6 +293,18 @@ describe('HarnessTab', () => {
     expect(getByLabelText('Detach session on devbox')).toBeInTheDocument();
   });
 
+  it('shows no remote session button on a remote tab that has a parent, but keeps its plug', () => {
+    const { container, queryByLabelText } = render(
+      <HarnessTab
+        harness={makeHarness({ status: 'running' })} client={mockClient} label="claude" hasParent
+        remote={{ address: 'devbox', host: 'devbox' }}
+      />,
+    );
+    expect(queryByLabelText('Detach session on devbox')).toBeNull();
+    expect(queryByLabelText('Attach session on devbox')).toBeNull();
+    expect(container.querySelector('.connection-plug')).not.toBeNull();
+  });
+
   it('does not show an exited banner while running', () => {
     const { queryByText } = render(
       <HarnessTab harness={makeHarness({ status: 'running' })} client={mockClient} label="claude" />,

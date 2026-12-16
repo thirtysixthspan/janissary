@@ -16,6 +16,7 @@ type Properties = {
   harness: HarnessView; client: JanusClient; taskPickerOpen?: boolean; navOpen?: boolean; cwd?: string; cwdDisplay?: string; workspaceDir?: string; flags?: string[]; remote?: RemoteTargetView; label: string;
   connectionsButton?: StatusWindowButtonProps; scheduleButton?: StatusWindowButtonProps;
   active?: boolean;
+  hasParent?: boolean;
   onSplit?: () => void;
   nestedStrip?: React.ReactNode;
 };
@@ -27,7 +28,7 @@ type Properties = {
 // Enter/Escape must reach the picker instead of the PTY), which all bubble to the window handler.
 export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function HarnessTab({
   harness, client, taskPickerOpen, navOpen, cwd, cwdDisplay, workspaceDir, flags, remote, label, connectionsButton, scheduleButton,
-  active, onSplit, nestedStrip,
+  active, hasParent, onSplit, nestedStrip,
 }, ref) {
   const hostReference = useRef<HTMLDivElement>(null);
   const actions = useMemo(() => ptyActions(client), [client]);
@@ -86,6 +87,7 @@ export const HarnessTab = forwardRef<HarnessTabHandle, Properties>(function Harn
         remoteSession={remote === undefined
           ? undefined
           : remoteSessionControl(client, label, remote)}
+        hasParent={hasParent}
       />
       {isExited && (
         <div className="harness-exited">

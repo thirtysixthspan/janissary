@@ -39,6 +39,9 @@ type Properties = {
     state: RemoteSessionState;
     onAction(action: 'detach' | 'attach'): void;
   };
+  // Set when this tab has a parent: the plug and host chip stay, but the connection-level
+  // detach/attach control is omitted, since pressing it would park the parent's shared session.
+  hasParent?: boolean;
 };
 
 const memoryStates: Record<string, MemoryFlagState | undefined> = {
@@ -72,7 +75,7 @@ export function HarnessTabMeta({
   cwd, cwdDisplay, flags, role, model, effort, remote, connectionInFlags, onOpenFileNavigator, onLaunchShellHere, onOpenTranscript,
   onOpenDiffHere, hasRecorder, recordingOff, onOpenRecording, onOpenMemory,
   launchTitle, launchDisabled,
-  connectionsButton, scheduleButton, onSplit, remoteSession,
+  connectionsButton, scheduleButton, onSplit, remoteSession, hasParent,
 }: Properties) {
   const workspaced = flags?.some((flag) => flag === 'workspaced' || flag === 'provisioning') ?? false;
   const workspace = workspaceFromDisplay(cwdDisplay);
@@ -180,7 +183,7 @@ export function HarnessTabMeta({
           />
         )}
         {onSplit && <SplitTabButton onClick={onSplit} />}
-        {remote !== undefined && remoteSession !== undefined && (
+        {remote !== undefined && remoteSession !== undefined && !hasParent && (
           <RemoteSessionButton
             state={remoteSession.state}
             host={remote.host}
