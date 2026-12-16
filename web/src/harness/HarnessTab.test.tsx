@@ -349,6 +349,19 @@ describe('HarnessTab', () => {
     expect(getByText('$workspace')).toBeInTheDocument();
   });
 
+  it('names the workspace on the workspaced icon instead of showing it in the bar via a named cwdDisplay', () => {
+    const { container, getByRole, queryByText } = render(
+      <HarnessTab
+        harness={makeHarness()} client={mockClient} label="claude"
+        cwd="~/project/.janissary/workspace/bekir" cwdDisplay="$workspace/bekir" flags={['workspaced']}
+      />,
+    );
+    const flag = getByRole('img', { name: 'Workspace: bekir' });
+    expect(flag).toHaveAttribute('title', 'Workspace: bekir');
+    expect(queryByText('$workspace/bekir')).toBeNull();
+    expect(container.querySelector('.tab-cwd')).toBeNull();
+  });
+
   it('places a remote connection plug in the flags group after the working directory', () => {
     const { container } = render(
       <HarnessTab

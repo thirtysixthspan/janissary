@@ -36,7 +36,10 @@ Only the worktree named exactly `git-sync` is abbreviated this way; a sibling fo
 A **workspaced tab's** metadata row abbreviates further: the tab's own clone reads as
 `$workspace/<name>` (the clone's own directory name), and a working directory inside it as
 `$workspace/<name>/<rest>` — no re-derivation from the
-tab header's other elements, and no dependence on the local root. A remote tab's clone is on the
+tab header's other elements, and no dependence on the local root. The one exception is a harness
+tab's metadata row, which prints no workspace symbol: its workspaced flag instead names the clone
+in its tooltip (`Workspace: <name>`), and only the part below the workspace appears as
+working-directory text (see [[tabs]]). A remote tab's clone is on the
 other host. Its file navigator header shows the remote workspace root as `$workspace/<name>` and
 paths below it as `$workspace/<name>/<rest>`. When the clone's directory is gone (a remote channel
 no longer knows its workspace), the metadata row falls back to the ordinary abbreviation above.
