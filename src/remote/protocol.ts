@@ -305,6 +305,10 @@
 // child's launch model and effort, and the role it was launched with when the run came from a
 // role launch, as optional fields, which extend this note without moving the constant: a peer
 // that never heard of them shows the child's tab with no such chips.
+// The same two shapes also carry the child's five launch flags (`autoApprove`, `autoResume`,
+// `browser`, `mcp`, and `memory`) as optional booleans, which extend this note the same way: a
+// peer that never heard of them shows the child's tab with no launch flag icons, and a newer
+// peer projecting a child for an older one simply leaves them out.
 export const REMOTE_PROTOCOL_VERSION = 54;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it

@@ -1507,6 +1507,24 @@ describe('delegation on the far host', () => {
     f.processes.killAll();
   });
 
+  it('announces a delegated child with its five launch flags', async () => {
+    const f = fixture();
+    await spawnCaller(f.processes);
+    const admitted = await farSideExecutor()(
+      'harness', { action: 'launch', harness: 'claude', command: 'fix it' }, signal(), CALLER,
+    );
+    expect(admitted.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'child-created', id: 'run-1', runId: 'run-1', harness: 'claude', caller: 'r1',
+      autoApprove: true, autoResume: false, browser: true, mcp: true, memory: true,
+    }));
+    expect(f.processes.states()).toContainEqual(expect.objectContaining({
+      id: 'run-1', autoApprove: true, autoResume: false, browser: true, mcp: true, memory: true,
+    }));
+    f.processes.killAll();
+  });
+
   it('announces a role-launched delegated child with its role beside the entry model and effort', async () => {
     const { relay } = fakeRolesRelay(() => roleListing([{
       name: 'Planning',

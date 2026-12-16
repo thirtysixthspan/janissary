@@ -13,11 +13,12 @@ function optionalBooleansValid(...values: unknown[]): boolean {
 }
 
 function flagFields(record: Record<string, unknown>) {
-  const { harness, autoApprove, autoResume, mcp, mcpScope, memory, store } = record as Partial<Pick<RemoteProcessState, 'harness' | 'autoApprove' | 'autoResume' | 'mcp' | 'mcpScope' | 'memory' | 'store'>>;
+  const { harness, autoApprove, autoResume, browser, mcp, mcpScope, memory, store } = record as Partial<Pick<RemoteProcessState, 'harness' | 'autoApprove' | 'autoResume' | 'browser' | 'mcp' | 'mcpScope' | 'memory' | 'store'>>;
   return {
     ...(harness !== undefined && { harness }),
     ...(autoApprove !== undefined && { autoApprove }),
     ...(autoResume !== undefined && { autoResume }),
+    ...(browser !== undefined && { browser }),
     ...(mcp !== undefined && { mcp }),
     ...(mcpScope !== undefined && { mcpScope }),
     ...(memory !== undefined && { memory }),
@@ -28,13 +29,13 @@ function flagFields(record: Record<string, unknown>) {
 function decodeProcessState(value: unknown): RemoteProcessState | undefined {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return;
   const record = value as Record<string, unknown>;
-  const { id, program, mode, harness, model, effort, autoApprove, autoResume, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller, role } = record;
+  const { id, program, mode, harness, model, effort, autoApprove, autoResume, browser, mcp, mcpScope, memory, store, agentName, shell, offline, cwd, runId, title, caller, role } = record;
   const shellRecord = typeof shell === 'object' && shell !== null && !Array.isArray(shell)
     ? shell as Record<string, unknown> : undefined;
   const shellNonce = shellRecord?.nonce;
   if (!nonEmptyString(id) || !nonEmptyString(program) || !(mode === 'pty' || mode === 'pipe')
     || !optionalNonEmptyString(harness) || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
-    || !optionalBooleansValid(autoApprove, autoResume, mcp, memory, offline)
+    || !optionalBooleansValid(autoApprove, autoResume, browser, mcp, memory, offline)
     || !optionalNonEmptyString(mcpScope)
     || !optionalNonEmptyString(store)
     || !(shell === undefined || isShellMarkerNonce(shellNonce))

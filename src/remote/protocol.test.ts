@@ -458,6 +458,13 @@ describe('child projection codec', () => {
     expect(roundTrip(frame)).toEqual(frame);
   });
 
+  it('round-trips a child-created frame carrying the five launch flags', () => {
+    const frame: RemoteFrame = {
+      ...created, autoApprove: true, autoResume: false, browser: true, mcp: true, memory: true,
+    };
+    expect(roundTrip(frame)).toEqual(frame);
+  });
+
   it('carries only the projection fields, never progress, question, or answer text', () => {
     const keys = (frame: RemoteFrame) => Object.keys(JSON.parse(encodeFrame(frame)) as Record<string, unknown>).toSorted((a, b) => a.localeCompare(b));
     expect(keys(created)).toEqual(['caller', 'harness', 'id', 'runId', 'title', 'type']);
@@ -475,6 +482,8 @@ describe('child projection codec', () => {
     ['child-created with a non-string effort', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', effort: true }],
     ['child-created with an empty role', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', role: '' }],
     ['child-created with a non-string role', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', role: 7 }],
+    ['child-created with a non-boolean autoApprove flag', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', autoApprove: 'yes' }],
+    ['child-created with a non-boolean memory flag', { type: 'child-created', id: 'r1', runId: 'run-1', title: 't', harness: 'opencode', caller: 'build', memory: 1 }],
     ['child-state without a run id', { type: 'child-state', id: 'r1', state: 'started' }],
     ['child-state with an unknown edge', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'progress' }],
     ['child-state carrying a terminal status', { type: 'child-state', id: 'r1', runId: 'run-1', state: 'completed' }],
@@ -1470,6 +1479,26 @@ describe('optional frame fields', () => {
       }],
     };
     expect(decodeFrame(JSON.stringify(record))).toEqual(record);
+  });
+
+  it('keeps the browser launch flag when decoding process state', () => {
+    const record = {
+      type: 'session-state-result', processes: [{
+        id: 'spawn-1', program: 'codex', mode: 'pty', harness: 'codex',
+        autoApprove: true, autoResume: true, browser: true, mcp: true, memory: true,
+      }],
+    };
+    expect(decodeFrame(JSON.stringify(record))).toEqual(record);
+  });
+
+  it('refuses a session-state-result process whose browser flag is not a boolean', () => {
+    const record = {
+      type: 'session-state-result',
+      processes: [{ id: 'spawn-1', program: 'claude', mode: 'pty', harness: 'claude', browser: 'yes' }],
+    };
+    expect(decodeFrame(JSON.stringify(record))).toEqual({
+      error: expect.stringContaining('Malformed remote frame "session-state-result"'),
+    });
   });
 });
 

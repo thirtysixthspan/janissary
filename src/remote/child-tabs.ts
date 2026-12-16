@@ -1,15 +1,14 @@
 import { messageBus } from '../bus.js';
-import type { SpawnTabOptions } from '../harness/spawn-options.js';
 import type { Managers } from '../managers.js';
-import { distinctColor } from '../tab/colors.js';
-import { centerPane, isCenterActionTab } from '../tab/placement.js';
 import type { Tab } from '../tab/types.js';
 import { uniqueLabel } from '../tab/utils.js';
 import type { RemoteEntry } from './attach.js';
 import { placeBranchUnderCaller } from '../tab/branch-placement.js';
 import {
-  RemoteChildParentage, frameOfRetained, retainedChildOf, resolveVerifiedCaller, type RetainedChild, type VerifiedCaller,
+  RemoteChildParentage, frameOfRetained, launchFlagFields, mergeLaunchFlags, retainedChildOf, resolveVerifiedCaller,
+  type RetainedChild, type VerifiedCaller,
 } from './child-parentage.js';
+import { projectedChildOptions } from './child-tab-options.js';
 import type { ChildClosedFrame, ChildCreatedFrame, ChildStateFrame, RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteProcessState } from './protocol-frames.js';
 
@@ -54,6 +53,7 @@ export class RemoteChildTabs {
         ...(process.model !== undefined && { model: process.model }),
         ...(process.effort !== undefined && { effort: process.effort }),
         ...(process.role !== undefined && { role: process.role }),
+        ...launchFlagFields(process),
       }, process.cwd);
     }
     for (const [runId, child] of children) if (!live.has(runId)) this.close(entry, runId, child);
@@ -114,7 +114,9 @@ export class RemoteChildTabs {
       ...(record.directory !== undefined && { directory: record.directory }),
     });
     if (!this.managers.remote.attach(label, placement.label)) { children.delete(record.runId); return undefined; }
-    this.managers.harness.attachRemote(this.options(entry, frame, label, placement, record.directory, parentIncarnation));
+    this.managers.harness.attachRemote(
+      projectedChildOptions(this.managers, entry, frame, label, placement, record.directory, parentIncarnation),
+    );
     // A replayed close claimed while the PTY registered above can close the tab before the session
     // is recorded: reap the session it left behind rather than clearing busy on a tab that is gone.
     if (!children.has(record.runId)) { this.managers.pty.closeTab(label); return undefined; }
@@ -155,6 +157,7 @@ export class RemoteChildTabs {
     else tab.harness.effort = frame.effort;
     if (frame.role === undefined) delete tab.harness.role;
     else tab.harness.role = frame.role;
+    mergeLaunchFlags(tab, frame);
     messageBus.emit('state', { type: 'dirty', tab: label });
   }
 
@@ -197,28 +200,6 @@ export class RemoteChildTabs {
 
   private launchFallbackTab(entry: RemoteEntry): Tab | undefined {
     return entry.launchLabel === undefined ? undefined : this.managers.tab.byLabel(entry.launchLabel);
-  }
-
-  private options(
-    entry: RemoteEntry, frame: ChildCreatedFrame, label: string, caller: Tab,
-    directory?: string, parentIncarnation?: string,
-  ): SpawnTabOptions {
-    return {
-      name: frame.harness, label,
-      cwd: directory ?? this.managers.tab.cwdOf(caller.label) ?? this.managers.tab.launchDir,
-      workspaceDir: undefined, offline: false,
-      group: caller.group, groupColor: caller.groupColor,
-      dotColor: distinctColor(this.managers.tab.tabs.map((tab) => tab.dotColor)),
-      autoApprove: false, autoResume: false, browser: false,
-      ...(frame.model !== undefined && { model: frame.model }),
-      ...(frame.effort !== undefined && { effort: frame.effort }),
-      ...(frame.role !== undefined && { role: frame.role }),
-      remote: entry.address,
-      ...(parentIncarnation !== undefined && { parentIncarnation }),
-      ...(parentIncarnation !== undefined && isCenterActionTab(caller) && { pane: centerPane(caller) }),
-      projection: { channel: entry.channel, processId: frame.id },
-      background: { report: () => {} },
-    };
   }
 
   private children(entry: RemoteEntry): Map<string, ProjectedChild> {

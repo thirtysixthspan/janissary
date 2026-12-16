@@ -10,6 +10,12 @@ import { startRemoteDelivery } from './serve-delegation-terminal.js';
 import type { RemoteProcesses } from './serve-processes.js';
 import type { RemoteRunClones } from './serve-run-clones.js';
 
+// The launch flags a delegated child was spawned with, announced beside its identity so the
+// caller's projected tab shows the same metadata icons the far launch carried.
+export type ChildLaunchFlags = Readonly<{
+  autoApprove?: boolean; autoResume?: boolean; browser?: boolean; mcp?: boolean; memory?: boolean;
+}>;
+
 export type RemoteSessionDeps = Readonly<{
   processes: RemoteProcesses;
   openCodeApi?: OpenCodeApiRunner;
@@ -128,12 +134,20 @@ export class RemoteChildAttach {
     });
   }
 
-  announce(record: RunRecord, processId: string, harness: string, title: string, model?: string, effort?: string, role?: string): void {
+  announce(
+    record: RunRecord, processId: string, harness: string, title: string, model?: string, effort?: string, role?: string,
+    flags?: ChildLaunchFlags,
+  ): void {
     this.announced.add(processId);
     this.send({
       type: 'child-created', id: processId, runId: record.runId, title, harness, caller: record.caller.label,
       ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
       ...(role !== undefined && { role }),
+      ...(flags?.autoApprove !== undefined && { autoApprove: flags.autoApprove }),
+      ...(flags?.autoResume !== undefined && { autoResume: flags.autoResume }),
+      ...(flags?.browser !== undefined && { browser: flags.browser }),
+      ...(flags?.mcp !== undefined && { mcp: flags.mcp }),
+      ...(flags?.memory !== undefined && { memory: flags.memory }),
     });
     this.send({ type: 'child-state', id: processId, runId: record.runId, state: 'started' });
   }

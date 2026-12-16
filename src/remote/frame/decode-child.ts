@@ -20,6 +20,7 @@ export type RemoteChildTerminalStatus = (typeof CHILD_TERMINAL_STATUSES)[number]
 export type ChildCreatedFrame = Readonly<{
   type: 'child-created'; id: string; runId: string; title: string; harness: string; caller: string;
   model?: string; effort?: string; role?: string;
+  autoApprove?: boolean; autoResume?: boolean; browser?: boolean; mcp?: boolean; memory?: boolean;
 }>;
 
 export type ChildStateFrame = Readonly<{
@@ -40,16 +41,26 @@ function isTerminalStatus(value: unknown): value is RemoteChildTerminalStatus {
   return typeof value === 'string' && (CHILD_TERMINAL_STATUSES as readonly string[]).includes(value);
 }
 
+function optionalBooleansValid(...values: unknown[]): boolean {
+  return values.every((value) => value === undefined || typeof value === 'boolean');
+}
+
 export function decodeChildCreated(record: Record<string, unknown>): DecodeResult {
-  const { id, runId, title, harness, caller, model, effort, role } = record;
+  const { id, runId, title, harness, caller, model, effort, role, autoApprove, autoResume, browser, mcp, memory } = record;
   if (!nonEmptyString(id) || !nonEmptyString(runId) || !nonEmptyString(title)
     || !nonEmptyString(harness) || !nonEmptyString(caller)
     || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)
-    || !optionalNonEmptyString(role)) return malformed('child-created');
+    || !optionalNonEmptyString(role)
+    || !optionalBooleansValid(autoApprove, autoResume, browser, mcp, memory)) return malformed('child-created');
   return {
     type: 'child-created', id, runId, title, harness, caller,
     ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
     ...(role !== undefined && { role }),
+    ...(autoApprove !== undefined && { autoApprove: autoApprove as boolean }),
+    ...(autoResume !== undefined && { autoResume: autoResume as boolean }),
+    ...(browser !== undefined && { browser: browser as boolean }),
+    ...(mcp !== undefined && { mcp: mcp as boolean }),
+    ...(memory !== undefined && { memory: memory as boolean }),
   };
 }
 
