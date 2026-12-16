@@ -23,7 +23,18 @@ type RemoteOpen = {
   details: FileNavigatorDetail;
   dock: 'left' | 'right' | null;
   rootAfterReady?: (workspace: string) => string;
+  // The directory the far-side session itself serves, when it is not the entry workspace: a
+  // projected delegated child's run clone. It is also the navigator's boundary, so the tree
+  // cannot climb out of the child's clone into the caller's workspace.
+  sessionRoot?: string;
 };
+
+// A projected delegated child's own run-clone directory, when the far side has named one. The
+// child's tab stands for a process in that clone, so a navigator opened from it roots there
+// rather than at the entry workspace its caller owns.
+function projectedChildDir(port: OpenPort, label: string): string | undefined {
+  return port.managers.remote.projectedChildOf?.(label)?.directory;
+}
 
 // The metadata-row folder button preserves the existing fresh-open/most-recent-retarget rule. A
 // remote source swaps in a channel-backed port and ties the navigator to that source tab.
@@ -58,7 +69,7 @@ export function openOrRetargetLocalAt(port: OpenPort, root: string): string | un
 }
 
 export function openRemoteNavigator(port: OpenPort, options: RemoteOpen): string | undefined {
-  const { sourceLabel, remote, root, details, dock, rootAfterReady } = options;
+  const { sourceLabel, remote, root, details, dock, rootAfterReady, sessionRoot } = options;
   const ready = port.managers.remote.readyOf(sourceLabel);
   const channel = port.managers.remote.get(sourceLabel);
   if (!ready || !channel) return undefined;
@@ -70,10 +81,10 @@ export function openRemoteNavigator(port: OpenPort, options: RemoteOpen): string
     });
     return undefined;
   }
-  const state = freshFileNavigatorState(root, new RemoteFileSystemPort(channel, label, ready), details, remote, sourceLabel);
-  state.remoteRoot = port.managers.remote.workspaceOf(sourceLabel);
+  const state = freshFileNavigatorState(root, new RemoteFileSystemPort(channel, label, ready, sessionRoot), details, remote, sourceLabel);
+  state.remoteRoot = sessionRoot ?? port.managers.remote.workspaceOf(sourceLabel);
   registerOpenedTab(port, label, root, state, dock);
-  updateRemoteRoot(port, label, state, ready, rootAfterReady);
+  updateRemoteRoot(port, label, state, ready, rootAfterReady, sessionRoot === undefined ? undefined : () => sessionRoot);
   return label;
 }
 
@@ -81,9 +92,13 @@ function openRemote(
   port: OpenPort, ownerLabel: string, remote: RemoteTarget, fallbackRoot: string, existing?: string,
 ): void {
   const workspace = port.managers.remote.workspaceOf(ownerLabel);
-  const root = workspace ?? fallbackRoot;
+  const childDir = projectedChildDir(port, ownerLabel);
+  const root = childDir ?? workspace ?? fallbackRoot;
   if (!existing) {
-    openRemoteNavigator(port, { sourceLabel: ownerLabel, remote, root, details: 'name', dock: 'left' });
+    openRemoteNavigator(port, {
+      sourceLabel: ownerLabel, remote, root, details: 'name', dock: 'left',
+      ...(childDir !== undefined && { sessionRoot: childDir, rootAfterReady: () => childDir }),
+    });
     return;
   }
   const state = port.stateOf(existing);
@@ -93,9 +108,13 @@ function openRemote(
   if (!ready || !channel) return;
   releaseRemote(port, existing);
   if (!port.managers.remote.attach(existing, ownerLabel)) return;
-  const filesystem = new RemoteFileSystemPort(channel, existing, ready);
-  retarget(port, existing, root, filesystem, remote, ownerLabel, workspace);
-  updateRemoteRoot(port, existing, state, ready);
+  const filesystem = new RemoteFileSystemPort(channel, existing, ready, childDir);
+  retarget(port, existing, root, filesystem, remote, ownerLabel, childDir ?? workspace);
+  updateRemoteRoot(
+    port, existing, state, ready,
+    childDir === undefined ? undefined : () => childDir,
+    childDir === undefined ? undefined : () => childDir,
+  );
 }
 
 // The steps every freshly opened navigator tab shares, once its state and label exist.
@@ -112,11 +131,12 @@ function registerOpenedTab(
 function updateRemoteRoot(
   port: OpenPort, label: string, state: FilesTabState, ready: Promise<string>,
   rootAfterReady?: (workspace: string) => string,
+  boundaryAfterReady?: (workspace: string) => string,
 ): void {
   const filesystem = state.filesystem;
   void ready.then((workspace) => {
     if (port.stateOf(label) !== state || state.filesystem !== filesystem) return;
-    state.remoteRoot = workspace;
+    state.remoteRoot = boundaryAfterReady?.(workspace) ?? workspace;
     const root = rootAfterReady?.(workspace) ?? workspace;
     // A root that moves takes the full re-root sequence — the git half included, so the workspace's
     // own branch and statuses are read rather than the fallback root's staying on screen. A root that

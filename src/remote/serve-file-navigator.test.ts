@@ -724,6 +724,38 @@ describe('RemoteFileNavigators', () => {
       expect(readDirectory).not.toHaveBeenCalled();
     });
 
+    it('serves a session rooted in a sibling clone under the workspace base', async () => {
+      const base = mkdtempSync(path.join(tmpdir(), 'janus-remote-files-base-'));
+      outsideRoots.push(base);
+      const entry = path.join(base, 'entry-clone');
+      const child = path.join(base, 'run-clone');
+      mkdirSync(entry);
+      mkdirSync(path.join(child, 'src'), { recursive: true });
+      writeFileSync(path.join(child, 'src', 'child.txt'), 'child');
+      writeFileSync(path.join(entry, 'entry.txt'), 'entry');
+      const holder = new RemoteFileNavigators((frame) => { frames.push(frame); }, entry, undefined, {}, base);
+      holder.open('child-files', child);
+
+      expect(await replyOn(holder, 'child-files', 'read-directory', { path: 'src' }))
+        .toMatchObject({ result: [{ name: 'child.txt', dir: false }] });
+      expect(await replyOn(holder, 'child-files', 'read-directory', { path: '' }))
+        .toMatchObject({ result: expect.arrayContaining([{ name: 'src', dir: true }]) });
+      holder.dispose();
+    });
+
+    it('opens no session for a root outside the workspace base', async () => {
+      const base = mkdtempSync(path.join(tmpdir(), 'janus-remote-files-base-'));
+      outsideRoots.push(base);
+      const entry = path.join(base, 'entry-clone');
+      mkdirSync(entry);
+      const holder = new RemoteFileNavigators((frame) => { frames.push(frame); }, entry, undefined, {}, base);
+      holder.open('outside-files', root);
+
+      expect(await replyOn(holder, 'outside-files', 'read-directory', { path: '' }))
+        .toMatchObject({ error: 'The remote file navigator session is not open.' });
+      holder.dispose();
+    });
+
     it('closes a session once, and a second close of the same session answers nothing', () => {
       files.close('files1');
       files.close('files1');

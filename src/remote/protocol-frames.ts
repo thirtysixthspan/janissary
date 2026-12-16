@@ -139,7 +139,7 @@ export type ClientFrame =
   // own, which forwards the query into the parked peer matching `session` without attaching it.
   // `origin` finds that peer's root the way `attach.origin` does.
   | { type: 'capture-request'; session: string; id: string; request: string; origin?: string }
-  | { type: 'filesystem-open'; session: string }
+  | { type: 'filesystem-open'; session: string; root?: string }
   | { type: 'filesystem-close'; session: string }
   | { type: 'agent-resolve'; id: string; task: string; skills: string[]; workspace?: string }
   // Ask the far side to create or release a run clone under a supplied label. A create waits for the

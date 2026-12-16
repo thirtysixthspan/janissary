@@ -39,14 +39,15 @@ export type WorkspaceOrigin = { tab: string; root: string; workspace: { dir: str
 );
 
 // How a change set is read where the repository is. The local reader is handed the directory on every
-// read, so a re-scoped tab reads the directory it now shows; the remote one ignores it, because a peer
-// has one workspace and the far side already knows which.
+// read, so a re-scoped tab reads the directory it now shows; the remote one forwards it too, because
+// a diff tab for a delegated child's clone rides its caller's channel but reads the child's clone,
+// not the entry workspace the channel serves by default.
 function localReader(): ChangeSetReader {
   return (root, _capabilities, fullFiles, signal, source) => readChangeSet(root, fullFiles, signal, source);
 }
 
 function remoteReader(): ChangeSetReader {
-  return (_root, capabilities, fullFiles, _signal, source) => readRemoteChangeSet(capabilities, fullFiles, source);
+  return (root, capabilities, fullFiles, _signal, source) => readRemoteChangeSet(capabilities, fullFiles, source, root);
 }
 
 export class DiffSession {
@@ -99,7 +100,9 @@ export class DiffSession {
       key,
       { remote: { join: true, label: sourceLabel } },
       (resources, start) => {
-        const tab = this.tabFor(key, start.workspaceDir ?? origin.workspace.dir, origin, {
+        // The origin's directory wins over the join's: for a delegated child it is the child's
+        // run clone, while the join reports the entry workspace the channel itself serves.
+        const tab = this.tabFor(key, origin.workspace.dir, origin, {
           ...remote, ...(start.host !== undefined && { host: start.host }),
         });
         return { title: tab.title, payload: tab.opening() };

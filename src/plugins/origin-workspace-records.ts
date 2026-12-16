@@ -18,8 +18,21 @@ export function localWorkspace(
   };
 }
 
-// Undefined when the far side has not answered, so there is no directory yet.
+// Undefined when the far side has not answered, so there is no directory yet. A projected
+// delegated child's own run clone wins over the channel workspace its caller owns: the child
+// tab stands for a process in that clone, so its workspace is the clone, not the caller's.
 export function remoteWorkspace(managers: Managers, tab: Tab): OriginWorkspace | undefined {
+  const childDir = managers.remote?.projectedChildOf?.(tab.label)?.directory;
+  if (childDir !== undefined) {
+    return {
+      dir: childDir,
+      offline: tab.offline ?? false,
+      label: path.basename(childDir),
+      display: abbreviateWorkspaceDir(childDir),
+      ride: tab.label,
+      ...(tab.remote?.host !== undefined && { host: tab.remote.host }),
+    };
+  }
   const workspace = channelWorkspace(managers, tab.label, tab.remote?.host);
   return workspace && { ...workspace, offline: tab.offline ?? false };
 }

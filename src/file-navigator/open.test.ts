@@ -42,6 +42,7 @@ function makeManagers(options: {
   source?: { label: string; cwd?: string; remote?: unknown };
   existing?: string;
   attach?: boolean;
+  childDirectory?: string;
 } = {}) {
   const source = options.source ?? { label: 'shell', cwd: tree() };
   const sourceTab = { label: source.label, ...(source.remote && { remote: source.remote }) };
@@ -79,6 +80,9 @@ function makeManagers(options: {
       readyOf: () => ready,
       get: () => channel,
       workspaceOf: () => undefined as string | undefined,
+      projectedChildOf: () => (options.childDirectory === undefined
+        ? undefined
+        : { processId: 'child1', label: source.label, directory: options.childDirectory }),
       attach,
       release,
     },
@@ -211,6 +215,57 @@ describe('openOrRetarget', () => {
     expect(state?.branch).toBeUndefined();
     expect(state?.gitMetadataLoaded).toBe(false);
     expect(port.refreshGit).toHaveBeenCalledWith(label);
+  });
+
+  // A nested projected child's metadatabar opens the navigator in the child's own run clone,
+  // and the handshake settling on the caller's entry workspace must not re-root it there.
+  it('roots a projected child\'s navigator at its run clone, before and after the handshake settles', async () => {
+    const remote = { host: 'devbox', address: 'devbox' };
+    const childDir = '/remote/run-1';
+    const { port, opened } = makeManagers({
+      source: { label: 'child', cwd: childDir, remote }, childDirectory: childDir,
+    });
+    port.managers.remote.workspaceOf = () => '/remote/ws';
+
+    openOrRetarget(port, 'child');
+    const label = port.managers.tab.cur().label;
+    const state = port.stateOf(label);
+    expect(opened[0].root).toBe(childDir);
+    expect(state).toMatchObject({ root: childDir, remoteRoot: childDir, ownerLabel: 'child' });
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(port.stateOf(label)?.root).toBe(childDir);
+    expect(port.stateOf(label)?.remoteRoot).toBe(childDir);
+  });
+
+  it('retargets an existing navigator to a projected child\'s run clone', () => {
+    const remote = { host: 'devbox', address: 'devbox' };
+    const childDir = '/remote/run-1';
+    const { port } = makeManagers({
+      source: { label: 'child', cwd: childDir, remote }, existing: 'files-1', childDirectory: childDir,
+    });
+    port.managers.remote.workspaceOf = () => '/remote/ws';
+    port.attachState('files-1', {
+      root: '/old', ownerLabel: 'other', expanded: new Set(), watchers: new Map(), listings: new Map(),
+      listingLoads: new Map(), statLoads: new Map(), cacheGeneration: 0, undoStack: [], redoStack: [],
+      details: 'name', stats: new Map(), remote: { host: 'other', address: 'other' },
+      filesystem: { dispose: vi.fn() },
+    } as unknown as FilesTabState);
+
+    openOrRetarget(port, 'child');
+
+    expect(port.stateOf('files-1')).toMatchObject({ root: childDir, remoteRoot: childDir, ownerLabel: 'child' });
+  });
+
+  it('keeps the entry workspace for a remote source with no projected-child directory yet', () => {
+    const remote = { host: 'devbox', address: 'devbox' };
+    const { port, opened } = makeManagers({ source: { label: 'child', remote } });
+    port.managers.remote.workspaceOf = () => '/remote/ws';
+
+    openOrRetarget(port, 'child');
+
+    expect(opened[0].root).toBe('/remote/ws');
   });
 
   it('removes the new tab when the remote attachment is refused', () => {

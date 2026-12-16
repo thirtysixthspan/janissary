@@ -48,10 +48,11 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
     private channel: RemoteChannel,
     private session: string,
     ready: Promise<unknown> = Promise.resolve(),
+    private sessionRoot?: string,
   ) {
     channel.attachNavigator(session, this);
     this.workspace = resolveRemoteWorkspace(ready);
-    this.paths = new RemotePortPaths(this.workspace);
+    this.paths = new RemotePortPaths(sessionRoot === undefined ? this.workspace : Promise.resolve(sessionRoot));
     this.opened = this.openSession();
   }
 
@@ -236,7 +237,10 @@ export class RemoteFileSystemPort implements FileSystemPort, NavigatorListener {
   private async openSession(): Promise<void> {
     await this.workspace;
     if (this.closeReason) throw new Error(this.closeReason);
-    this.channel.send({ type: 'filesystem-open', session: this.session });
+    this.channel.send({
+      type: 'filesystem-open', session: this.session,
+      ...(this.sessionRoot !== undefined && { root: this.sessionRoot }),
+    });
     this.openSent = true;
   }
 }

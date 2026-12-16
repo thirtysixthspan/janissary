@@ -27,10 +27,20 @@ function decodeReply(record: Record<string, unknown>): DecodeResult {
   return { type: REPLY, session: record.session, request: record.request, result: record.result };
 }
 
+function decodeOpen(record: Record<string, unknown>): DecodeResult {
+  if (!nonEmptyString(record.session)) return malformed('filesystem-open');
+  const root = record.root;
+  if (root === undefined) return { type: 'filesystem-open', session: record.session };
+  return nonEmptyString(root)
+    ? { type: 'filesystem-open', session: record.session, root }
+    : malformed('filesystem-open');
+}
+
 export function decodeFilesystemFrame(type: string, record: Record<string, unknown>): DecodeResult {
-  if (type === 'filesystem-open' || type === 'filesystem-close') {
+  if (type === 'filesystem-close') {
     return nonEmptyString(record.session) ? { type, session: record.session } : malformed(type);
   }
+  if (type === 'filesystem-open') return decodeOpen(record);
   if (type === 'filesystem-request') return decodeRequest(record);
   if (type === REPLY) return decodeReply(record);
   if (type === 'filesystem-event') {

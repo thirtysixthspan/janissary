@@ -108,7 +108,7 @@ export async function provisionRemoteWorkspace(
   context.provisioned({
     dir: result.dir,
     processes,
-    files: new RemoteFileNavigators(emit, result.dir, new LocalFileSystemPort(), tokens),
+    files: new RemoteFileNavigators(emit, result.dir, new LocalFileSystemPort(), tokens, workspacePath('')),
     acp: new RemoteAcp(emit, result.dir, tokens, (selector) => runClones.lookup(selector)),
     runClones,
     delegation,

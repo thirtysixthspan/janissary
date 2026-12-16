@@ -6,22 +6,29 @@ import { forgetRemoteFilesOf } from '../file-navigator/remote/file-cache.js';
 type PluginRemoteResource = {
   channel: RemoteChannel;
   port: RemoteFileSystemPort;
+  // The far-side directory this port's session serves, when it is not the entry workspace: a
+  // delegated child's run clone, read through its caller's channel.
+  sessionRoot?: string;
 };
 
 export class PluginRemoteResources {
   private readonly resources = new Map<string, PluginRemoteResource>();
 
-  get(managers: Managers, label: string): PluginRemoteResource | undefined {
+  get(managers: Managers, label: string, sessionRoot?: string): PluginRemoteResource | undefined {
     const tab = managers.tab.byLabel(label);
     const channel = managers.remote?.get(label);
     if (!tab || tab.runtime?.closing || !channel) return undefined;
     const existing = this.resources.get(label);
-    if (existing?.channel === channel) return existing;
+    if (existing?.channel === channel && (sessionRoot === undefined || existing.sessionRoot === sessionRoot)) return existing;
     this.release(label);
     const ready = managers.remote?.readyOf(label);
     const root = managers.remote?.workspaceOf(label);
     if (!ready || !root) return undefined;
-    const created = { channel, port: new RemoteFileSystemPort(channel, label, ready) };
+    const created: PluginRemoteResource = {
+      channel,
+      port: new RemoteFileSystemPort(channel, label, ready, sessionRoot),
+      ...(sessionRoot !== undefined && { sessionRoot }),
+    };
     this.resources.set(label, created);
     return created;
   }

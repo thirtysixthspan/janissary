@@ -635,6 +635,7 @@ describe('frame codec', () => {
       { type: 'kill', id: 'r1' },
       { type: 'capture-request', session: '12345678-1234-1234-1234-123456789abc', id: 'r1', request: 'q1' },
       { type: 'filesystem-open', session: 'files1' },
+      { type: 'filesystem-open', session: 'files-child', root: '/remote/run-1' },
       { type: 'filesystem-close', session: 'files1' },
       { type: 'filesystem-request', session: 'files1', request: 'q1', operation: 'read-directory', args: { path: 'src' } },
       { type: 'filesystem-request', session: 'files1', request: 'q2', operation: 'write-file', args: { path: 'notes.txt', content: 'aMOpbGxvCndvcmxk', expectedHash: 'baseline' } },
