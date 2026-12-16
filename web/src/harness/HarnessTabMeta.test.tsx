@@ -193,6 +193,25 @@ describe('HarnessTabMeta', () => {
     expect(container.querySelectorAll('.tab-meta-chip').length).toBe(0);
   });
 
+  it('renders the role chip ahead of the model and effort chips', () => {
+    const { container, getByLabelText } = render(
+      <HarnessTabMeta cwd="~/project" role="planning" model="opus" effort="high" />,
+    );
+    const chips = [...container.querySelectorAll('.tab-meta-chip')];
+    expect(chips.map((chip) => chip.getAttribute('title'))).toEqual([
+      'Role: planning', 'Model: opus', 'Effort: high',
+    ]);
+    expect(getByLabelText('Role')).toHaveTextContent('planning');
+  });
+
+  it('renders no role chip when the role prop is omitted', () => {
+    const { container, queryByLabelText } = render(
+      <HarnessTabMeta cwd="~/project" model="opus" effort="high" />,
+    );
+    expect(queryByLabelText('Role')).toBeNull();
+    expect(container.querySelectorAll('.tab-meta-chip').length).toBe(2);
+  });
+
   it('renders the workspaced flag as a box icon with its accessible label', () => {
     const { getByRole } = render(<HarnessTabMeta cwd="~/project" flags={['workspaced']} />);
     const flag = getByRole('img', { name: 'Workspaced' });

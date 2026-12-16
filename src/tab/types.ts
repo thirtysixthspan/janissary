@@ -67,6 +67,9 @@ export type BufferLine = RenderablePayload & {
 export type HarnessView = {
   name: string; program: string; ptyId: string; status: 'running' | 'exited' | 'provisioning'; exitCode?: number;
   destination?: string; model?: string; effort?: string;
+  // The role this tab was launched with, in its stored spelling, when the launch named a role
+  // instead of a harness. The metadata row's leading chip reads it ahead of model and effort.
+  role?: string;
   // Set only on an ssh tab opened from a saved host: the name the host was stored under. The
   // connections panel shows this saved name as the ssh connection's display text (see sshEntry in
   // src/connection/catalog.ts); the real destination stays on `destination` for close and list output.

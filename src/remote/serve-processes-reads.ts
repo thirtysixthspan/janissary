@@ -10,7 +10,10 @@ import { spawnFrameState } from './process-state.js';
 export function processStates(entries: Map<string, Entry>): RemoteProcessState[] {
   return [...entries.values()].map(({ frame, store, child }) => ({
     ...spawnFrameState(frame, store),
-    ...(child !== undefined && { runId: child.runId, title: child.title, caller: child.caller }),
+    ...(child !== undefined && {
+      runId: child.runId, title: child.title, caller: child.caller,
+      ...(child.role !== undefined && { role: child.role }),
+    }),
   }));
 }
 

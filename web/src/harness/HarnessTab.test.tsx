@@ -514,6 +514,22 @@ describe('HarnessTab', () => {
     expect(chips[1]).toHaveAttribute('title', 'Effort: high');
   });
 
+  it('renders the role chip before the model and effort chips for a role-launched harness', () => {
+    const { container } = render(
+      <HarnessTab
+        harness={makeHarness({ role: 'planning', model: 'opus', effort: 'high' })}
+        client={mockClient}
+        label="claude"
+        cwd="~/project"
+        flags={[]}
+      />,
+    );
+    const chips = container.querySelectorAll('.tab-meta-chip');
+    expect([...chips].map((chip) => chip.getAttribute('title'))).toEqual([
+      'Role: planning', 'Model: opus', 'Effort: high',
+    ]);
+  });
+
   it('renders only the model chip when effort is unset', () => {
     const { container } = render(
       <HarnessTab harness={makeHarness({ model: 'opus' })} client={mockClient} label="claude" />,

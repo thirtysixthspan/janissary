@@ -376,6 +376,31 @@ describe('delegated child projection', () => {
     h.remote.dispose();
   });
 
+  it('puts the launch role on the projected tab and clears it on a repeated frame without one', () => {
+    const h = setup();
+    h.frame({ ...created, model: 'opencode/big-pickle', role: 'Planning' });
+    const child = h.tabs.find((candidate) => candidate.label === created.title);
+    expect(child?.harness).toMatchObject({ role: 'Planning', model: 'opencode/big-pickle' });
+
+    h.frame({ ...created, model: 'opencode/deepseek-v4-pro' });
+    expect(child?.harness?.role).toBeUndefined();
+    expect(child?.harness?.model).toBe('opencode/deepseek-v4-pro');
+    h.remote.dispose();
+  });
+
+  it('puts the launch role on a tab projected from the inventory', () => {
+    const h = setup();
+    h.frame({ type: 'session-state-result', processes: [
+      {
+        id: 'child1', program: 'opencode', mode: 'pty', harness: 'opencode',
+        runId: 'run-1', title: 'opencode-run-1', caller: 'r1', model: 'opencode/big-pickle', role: 'Planning',
+      },
+    ] });
+    const child = h.tabs.find((candidate) => candidate.label === 'opencode-run-1');
+    expect(child?.harness).toMatchObject({ role: 'Planning', model: 'opencode/big-pickle' });
+    h.remote.dispose();
+  });
+
   it('puts only the launch model on a tab projected from the inventory', () => {
     const h = setup();
     h.frame({ type: 'session-state-result', processes: [

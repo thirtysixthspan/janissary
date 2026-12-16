@@ -162,7 +162,10 @@ export class RemoteRunLaunch {
         workspaceDir: directory,
         label,
         ...(launch.memoryId !== undefined && { memoryId: launch.memoryId }),
-        child: { runId: record.runId, title: label, caller: record.caller.label },
+        child: {
+          runId: record.runId, title: label, caller: record.caller.label,
+          ...(record.roleWalk?.role !== undefined && { role: record.roleWalk.role }),
+        },
         resume: continuation.resume,
       });
     } catch (error) {
@@ -177,7 +180,7 @@ export class RemoteRunLaunch {
     }
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
-    this.attach.announce(record, processId, harness, label, launch.model, launch.effort);
+    this.attach.announce(record, processId, harness, label, launch.model, launch.effort, record.roleWalk?.role);
     this.startDeliveryAfterSelection(record, processId, launch, sessionId, token);
   }
 

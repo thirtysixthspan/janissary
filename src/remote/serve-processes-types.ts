@@ -29,8 +29,9 @@ export type ProcessResources = {
 };
 export type SpawnFrame = Extract<ClientFrame, { type: 'spawn' }>;
 // A delegated child's identity beside its spawn frame: the run it belongs to, the title its
-// caller-side tab is projected under, and the caller label whose group receives it.
-export type RemoteChildProcess = { runId: string; title: string; caller: string };
+// caller-side tab is projected under, the caller label whose group receives it, and the role
+// it was launched with when the run came from a role launch.
+export type RemoteChildProcess = { runId: string; title: string; caller: string; role?: string };
 export type Entry = ProcessResources & { frame: SpawnFrame; store?: string; child?: RemoteChildProcess };
 
 // The e2e browser a `-b` spawn started on this host, if any. Closing it stops the guard, kills the

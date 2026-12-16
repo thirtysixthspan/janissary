@@ -111,38 +111,38 @@ describe('buildRoleAttemptLaunch', () => {
     const launch = buildRoleAttemptLaunch(
       variant({ prompt: 'do it', group: 'Review' }),
       { harness: 'claude', model: 'opus', effort: 'high' },
-      undefined,
+      undefined, 'planning',
     );
     expect(launch).toEqual({
       name: 'claude', workspace: true, offline: false, autoApprove: true, browser: true,
-      autoResume: false, mcp: true, memory: true, model: 'opus', effort: 'high', group: 'Review',
+      autoResume: false, mcp: true, memory: true, model: 'opus', effort: 'high', role: 'planning', group: 'Review',
     });
     expect(launch).not.toHaveProperty('prompt');
   });
 
   it('defaults auto-resume on for codex and opencode, off for claude', () => {
-    expect(buildRoleAttemptLaunch(variant(), { harness: 'codex', model: 'gpt' }, undefined))
+    expect(buildRoleAttemptLaunch(variant(), { harness: 'codex', model: 'gpt' }, undefined, 'planning'))
       .toMatchObject({ autoResume: true });
-    expect(buildRoleAttemptLaunch(variant(), { harness: 'opencode', model: 'glm' }, undefined))
+    expect(buildRoleAttemptLaunch(variant(), { harness: 'opencode', model: 'glm' }, undefined, 'planning'))
       .toMatchObject({ autoResume: true });
-    expect(buildRoleAttemptLaunch(variant(), { harness: 'claude', model: 'opus' }, undefined))
+    expect(buildRoleAttemptLaunch(variant(), { harness: 'claude', model: 'opus' }, undefined, 'planning'))
       .toMatchObject({ autoResume: false });
   });
 
   it('forces the workspace under a remote address', () => {
-    expect(buildRoleAttemptLaunch(variant({ tokens: ['--no-workspace'] }), { harness: 'claude', model: 'opus' }, remote))
+    expect(buildRoleAttemptLaunch(variant({ tokens: ['--no-workspace'] }), { harness: 'claude', model: 'opus' }, remote, 'planning'))
       .toMatchObject({ workspace: true, remote });
   });
 
   it('drops an unsupported requested preference instead of erroring, as a walk preference', () => {
     vi.mocked(supportsHarnessAutoApprove).mockReturnValue(false);
     vi.mocked(supportsHarnessAutoResume).mockReturnValue(false);
-    expect(buildRoleAttemptLaunch(variant({ tokens: ['-y', '--auto-resume'] }), { harness: 'claude', model: 'opus' }, undefined))
+    expect(buildRoleAttemptLaunch(variant({ tokens: ['-y', '--auto-resume'] }), { harness: 'claude', model: 'opus' }, undefined, 'planning'))
       .toMatchObject({ autoApprove: false, autoResume: false });
   });
 
   it('carries an opencode entry effort beside its model', () => {
-    expect(buildRoleAttemptLaunch(variant(), { harness: 'opencode', model: 'glm', effort: 'high' }, undefined))
+    expect(buildRoleAttemptLaunch(variant(), { harness: 'opencode', model: 'glm', effort: 'high' }, undefined, 'planning'))
       .toMatchObject({ name: 'opencode', model: 'glm', effort: 'high' });
   });
 });

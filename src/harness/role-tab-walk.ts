@@ -118,7 +118,7 @@ export class RoleTabWalkDriver {
     walk.label = undefined;
     walk.driverClosing = false;
     disposeRoleReader(walk);
-    const built = buildRoleAttemptLaunch(walk.variant, entry, walk.remote);
+    const built = buildRoleAttemptLaunch(walk.variant, entry, walk.remote, walk.walker.role);
     if ('error' in built) {
       this.report(walk, { kind: 'startup-refusal', error: built.error });
       return;

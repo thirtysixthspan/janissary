@@ -53,6 +53,7 @@ export class RemoteChildTabs {
         caller: process.caller ?? entry.launchLabel ?? '',
         ...(process.model !== undefined && { model: process.model }),
         ...(process.effort !== undefined && { effort: process.effort }),
+        ...(process.role !== undefined && { role: process.role }),
       }, process.cwd);
     }
     for (const [runId, child] of children) if (!live.has(runId)) this.close(entry, runId, child);
@@ -152,6 +153,8 @@ export class RemoteChildTabs {
     else tab.harness.model = frame.model;
     if (frame.effort === undefined) delete tab.harness.effort;
     else tab.harness.effort = frame.effort;
+    if (frame.role === undefined) delete tab.harness.role;
+    else tab.harness.role = frame.role;
     messageBus.emit('state', { type: 'dirty', tab: label });
   }
 
@@ -209,6 +212,7 @@ export class RemoteChildTabs {
       autoApprove: false, autoResume: false, browser: false,
       ...(frame.model !== undefined && { model: frame.model }),
       ...(frame.effort !== undefined && { effort: frame.effort }),
+      ...(frame.role !== undefined && { role: frame.role }),
       remote: entry.address,
       ...(parentIncarnation !== undefined && { parentIncarnation }),
       ...(parentIncarnation !== undefined && isCenterActionTab(caller) && { pane: centerPane(caller) }),

@@ -13,7 +13,7 @@ import { ConnectionPlug } from '../shared/ConnectionPlug';
 import { RemoteSessionButton, type RemoteSessionState } from '../shared/RemoteSessionButton';
 
 type Properties = {
-  cwd?: string; cwdDisplay?: string; flags?: string[]; model?: string; effort?: string; remote?: RemoteTargetView;
+  cwd?: string; cwdDisplay?: string; flags?: string[]; role?: string; model?: string; effort?: string; remote?: RemoteTargetView;
   connectionInFlags?: boolean;
   onOpenFileNavigator?: () => void; onLaunchShellHere?: () => void; onOpenTranscript?: () => void;
   // Set only on a workspaced tab: the diff button opens the diff tab on this tab's own workspace,
@@ -56,7 +56,7 @@ function MetaChip({ label, value }: { label: string; value: string }) {
 }
 
 export function HarnessTabMeta({
-  cwd, cwdDisplay, flags, model, effort, remote, connectionInFlags, onOpenFileNavigator, onLaunchShellHere, onOpenTranscript,
+  cwd, cwdDisplay, flags, role, model, effort, remote, connectionInFlags, onOpenFileNavigator, onLaunchShellHere, onOpenTranscript,
   onOpenDiffHere, hasRecorder, recordingOff, onOpenRecording, onOpenMemory,
   launchTitle, launchDisabled,
   connectionsButton, scheduleButton, onSplit, remoteSession,
@@ -69,6 +69,7 @@ export function HarnessTabMeta({
       )}
       {remote !== undefined && <RemoteChip remote={remote} />}
       <span className="tab-cwd">{cwdDisplay ?? cwd}</span>
+      {role !== undefined && <MetaChip label="Role" value={role} />}
       {model !== undefined && <MetaChip label="Model" value={model} />}
       {effort !== undefined && <MetaChip label="Effort" value={effort} />}
       <span className="tab-flags">
