@@ -68,6 +68,23 @@ export default ts.config(
       ],
     },
   },
+  // The Janissary soldier demo is a plain classic script loaded from file:// (no modules, no
+  // bundler); it grows across subplans beyond the application line limit.
+  {
+    files: ['demo/janus/soldier.js'],
+    languageOptions: {
+      sourceType: 'script',
+      globals: {
+        ...globals.browser,
+        THREE: 'readonly',
+      },
+    },
+    rules: {
+      'max-lines': 'off',
+      'unicorn/prefer-global-this': 'off',
+      'unicorn/no-global-object-property-assignment': 'off',
+    },
+  },
   // Type-aware rules: scoped to non-test source (tsconfig excludes test files), so the
   // TypeScript project service can supply type information.
   {
@@ -207,6 +224,6 @@ export default ts.config(
     // into whatever working directory it runs in, so nested copies appear under the repo and an
     // unanchored pattern misses them. One stray profile is ~10 MB of minified vendor bundles and
     // takes a full lint run from ~2 minutes to 15+.
-    ignores: ['dist/', 'temp/', 'web/dist/', 'node_modules/', '**/.janissary/', '**/coverage/', 'scripts/docs-screenshots/fixtures/', 'documentation/.vitepress/', 'chrome-extension/', 'agent-lint/'],
+    ignores: ['dist/', 'temp/', 'web/dist/', 'node_modules/', '**/.janissary/', '**/coverage/', 'scripts/docs-screenshots/fixtures/', 'documentation/.vitepress/', 'chrome-extension/', 'agent-lint/', 'demo/janus/vendor/'],
   },
 );

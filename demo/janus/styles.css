@@ -1,0 +1,35 @@
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: radial-gradient(circle at 50% 40%, #3d3d3d 0%, #1c1c1c 55%, #000000 100%);
+  font-family: sans-serif;
+}
+
+#janus-canvas {
+  display: block;
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+}
+
+#janus-status {
+  box-sizing: border-box;
+  color: #bdbdbd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  line-height: 1.4;
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: 1rem;
+  position: fixed;
+  inset: 0;
+  text-align: center;
+}
