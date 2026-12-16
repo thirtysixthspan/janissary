@@ -91,6 +91,7 @@
     const columns = closed ? radialSegments : radialSegments + 1;
     const ringCount = (sections.length - 1) * subdivisions + 1;
     const positions = [];
+    const uvs = [];
     const ringCenters = [];
     const ringTangents = [];
     for (let ringIndex = 0; ringIndex < ringCount; ringIndex += 1) {
@@ -118,6 +119,7 @@
           center[1] + frame[1][1] * offsetA + frame[2][1] * offsetB,
           center[2] + frame[1][2] * offsetA + frame[2][2] * offsetB,
         );
+        uvs.push(column / radialSegments, along);
       }
     }
     const capInset = options.capInset ?? 0.02;
@@ -126,6 +128,7 @@
       const center = ringCenters[0];
       const tangent = ringTangents[0];
       positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
+      uvs.push(0.5, 0);
     }
     const endCapIndex = startCapIndex + (options.capStart ? 1 : 0);
     if (options.capEnd) {
@@ -133,6 +136,7 @@
       const center = ringCenters[lastRing];
       const tangent = ringTangents[lastRing];
       positions.push(center[0] - tangent[0] * capInset, center[1] - tangent[1] * capInset, center[2] - tangent[2] * capInset);
+      uvs.push(0.5, 1);
     }
     const indices = [];
     const quadColumns = closed ? columns : radialSegments;
@@ -161,6 +165,7 @@
     }
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
     geometry.setIndex(indices);
     geometry.computeVertexNormals();
     return geometry;
@@ -253,6 +258,332 @@
       new THREE.Vector3(dx / length, dy / length, dz / length),
     );
     return mesh;
+  }
+
+  const SURFACE_SIZE = 512;
+  const PALETTE = {
+    crimson: '#7a1622',
+    ivoryFelt: '#e8e1d2',
+    indigo: '#1d2b4a',
+    chestnut: '#4a2c1a',
+    brass: '#b8863b',
+    walnut: '#5a361d',
+    oliveSkin: '#c68b62',
+    linen: '#ffffff',
+    plume: '#f5efe3',
+  };
+
+  const NOISE_SIZE = 64;
+
+  function smoothStep(edge0, edge1, value) {
+    const ratio = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)));
+    return ratio * ratio * (3 - 2 * ratio);
+  }
+
+  function createNoiseTable(seed) {
+    const values = new Float32Array(NOISE_SIZE * NOISE_SIZE);
+    let state = (seed * 2_654_435_761) >>> 0;
+    for (let index = 0; index < values.length; index += 1) {
+      state = (Math.imul(state, 1_664_525) + 1_013_904_223) >>> 0;
+      values[index] = state / 4_294_967_295;
+    }
+    return values;
+  }
+
+  function periodicSample(noise, x, y, periodX, periodY, offset) {
+    const x0 = Math.floor(x);
+    const y0 = Math.floor(y);
+    const fractionX = x - x0;
+    const fractionY = y - y0;
+    const blendX = fractionX * fractionX * (3 - 2 * fractionX);
+    const blendY = fractionY * fractionY * (3 - 2 * fractionY);
+    const column0 = (x0 + offset) & (periodX - 1);
+    const column1 = (x0 + 1 + offset) & (periodX - 1);
+    const row0 = ((y0 + offset) & (periodY - 1)) << 6;
+    const row1 = ((y0 + 1 + offset) & (periodY - 1)) << 6;
+    const top = noise[row0 + column0] * (1 - blendX) + noise[row0 + column1] * blendX;
+    const bottom = noise[row1 + column0] * (1 - blendX) + noise[row1 + column1] * blendX;
+    return top * (1 - blendY) + bottom * blendY;
+  }
+
+  function noisePair(noise, u, v, periodX, periodY) {
+    const base = periodicSample(noise, u * periodX, v * periodY, periodX, periodY, 0);
+    const detail = periodicSample(noise, u * periodX * 2, v * periodY * 2, periodX * 2, periodY * 2, 19);
+    return base * 0.65 + detail * 0.35;
+  }
+
+  function woolTwillSample(noise, threads = 64) {
+    return (u, v, out) => {
+      const warp = Math.sin((u * threads + v * threads * 0.5) * Math.PI * 2);
+      const weft = Math.sin((v * threads - u * threads * 0.25) * Math.PI * 2);
+      const twill = warp * 0.65 + weft * 0.35;
+      const fuzz = noisePair(noise, u, v, 4, 4);
+      const fiber = periodicSample(noise, u * 64, v * 64, 64, 64, 11);
+      const height = 0.5 + twill * 0.24 + (fuzz - 0.5) * 0.24 + (fiber - 0.5) * 0.12;
+      const shadow = 0.64 + height * 0.42;
+      out.height = height;
+      out.red = shadow;
+      out.green = shadow * (0.94 + fuzz * 0.12);
+      out.blue = shadow * 0.97;
+      out.roughness = 0.9 + (fuzz - 0.5) * 0.16 - (height - 0.5) * 0.08;
+    };
+  }
+
+  function linenWeaveSample(noise, threads = 72) {
+    return (u, v, out) => {
+      const warp = Math.sin(u * threads * Math.PI * 2);
+      const weft = Math.sin(v * threads * Math.PI * 2);
+      const overUnder = warp * weft;
+      const slub = noisePair(noise, u, v, 4, 4);
+      const fiber = periodicSample(noise, u * 64, v * 64, 64, 64, 5);
+      const height = 0.5 + overUnder * 0.2 + (slub - 0.5) * 0.24 + (fiber - 0.5) * 0.14;
+      const shade = 0.84 + height * 0.17;
+      out.height = height;
+      out.red = shade;
+      out.green = shade * 0.985;
+      out.blue = shade * 0.955;
+      out.roughness = 0.82 + (slub - 0.5) * 0.16 + (fiber - 0.5) * 0.06;
+    };
+  }
+
+  function feltNapSample(noise, direction = 1) {
+    return (u, v, out) => {
+      const drift = (u + 0.035 * Math.sin(v * Math.PI * 2 * direction) + 1) % 1;
+      const clump = noisePair(noise, drift, v, 4, 16);
+      const nap = periodicSample(noise, u * 64, v * 64, 64, 64, 9);
+      const height = 0.5 + (clump - 0.5) * 0.5 + (nap - 0.5) * 0.24;
+      const shade = 0.87 + height * 0.15;
+      out.height = height;
+      out.red = shade;
+      out.green = shade * 0.985;
+      out.blue = shade * 0.94;
+      out.roughness = 0.9 + (nap - 0.5) * 0.1 + (clump - 0.5) * 0.08;
+    };
+  }
+
+  function leatherGrainSample(noise) {
+    return (u, v, out) => {
+      const grainField = noisePair(noise, u, v, 16, 16);
+      const crease = Math.abs(grainField - 0.5) * 2.4;
+      const pore = periodicSample(noise, u * 64, v * 64, 64, 64, 17);
+      const patches = periodicSample(noise, u * 4, v * 4, 4, 4, 31);
+      const wear = smoothStep(0.58, 0.86, patches);
+      const height = 0.25 + crease * 0.5 + (pore - 0.5) * 0.18;
+      const crevice = 0.58 + height * 0.48 + wear * 0.12;
+      out.height = height;
+      out.red = crevice;
+      out.green = crevice * 0.96 + wear * 0.04;
+      out.blue = crevice * 0.9 + wear * 0.02;
+      out.roughness = 0.76 + (1 - crease) * 0.08 + wear * 0.16 + (pore - 0.5) * 0.08;
+    };
+  }
+
+  function woodGrainSample(noise) {
+    return (u, v, out) => {
+      const warp = noisePair(noise, u, v, 4, 8);
+      const ring = 0.5 + 0.5 * Math.sin((u * 7 + warp * 0.9 + Math.sin(v * Math.PI * 4) * 0.04) * Math.PI * 2);
+      const pores = periodicSample(noise, u * 64, v * 8, 64, 8, 13);
+      const varnish = periodicSample(noise, u * 4, v * 4, 4, 4, 29);
+      const height = 0.45 + ring * 0.22 + (pores - 0.5) * 0.16 + (varnish - 0.5) * 0.12;
+      const shade = 0.66 + ring * 0.28 + (pores - 0.5) * 0.1 + (varnish - 0.5) * 0.1;
+      out.height = height;
+      out.red = shade * 1.02;
+      out.green = shade * 0.98;
+      out.blue = shade * 0.9;
+      out.roughness = 0.78 + (1 - varnish) * 0.16 + (pores - 0.5) * 0.08;
+    };
+  }
+
+  function brassPatinaSample(noise) {
+    return (u, v, out) => {
+      const patina = noisePair(noise, u, v, 4, 4);
+      const recess = smoothStep(0.36, 0.64, patina);
+      const hammer = periodicSample(noise, u * 16, v * 16, 16, 16, 21);
+      const scratch = periodicSample(noise, u * 8, v * 64, 8, 64, 7);
+      const height = 0.35 + recess * 0.4 + (hammer - 0.5) * 0.15 + (scratch - 0.5) * 0.1;
+      const tarnish = 1 - recess;
+      const tone = 0.82 + height * 0.18;
+      out.height = height;
+      out.red = tone * (1 - tarnish + tarnish * 0.55);
+      out.green = tone * (0.98 * (1 - tarnish) + tarnish * 0.6);
+      out.blue = tone * (0.9 * (1 - tarnish) + tarnish * 0.48);
+      out.roughness = 0.74 + tarnish * 0.24 + (scratch - 0.5) * 0.06;
+    };
+  }
+
+  function brushedSteelSample(noise) {
+    return (u, v, out) => {
+      const brush = periodicSample(noise, u * 64, v * 8, 64, 8, 15);
+      const fine = periodicSample(noise, u * 64, v * 16, 64, 16, 23);
+      const sheen = periodicSample(noise, u * 4, v * 4, 4, 4, 29);
+      const line = brush * 0.65 + fine * 0.35;
+      const height = 0.4 + line * 0.4 + (sheen - 0.5) * 0.15;
+      const shade = 0.8 + line * 0.22 + (sheen - 0.5) * 0.08;
+      out.height = height;
+      out.red = shade * 0.98;
+      out.green = shade;
+      out.blue = shade * 1.02;
+      out.roughness = 0.76 + (1 - line) * 0.18 + (sheen - 0.5) * 0.08;
+    };
+  }
+
+  function skinSample(noise) {
+    return (u, v, out) => {
+      const mottled = noisePair(noise, u, v, 4, 4);
+      const pores = periodicSample(noise, u * 64, v * 64, 64, 64, 19);
+      const height = 0.5 + (mottled - 0.5) * 0.18 + (pores - 0.5) * 0.22;
+      const shade = 0.9 + (mottled - 0.5) * 0.16;
+      const warm = 0.94 + (mottled - 0.5) * 0.14;
+      out.height = height;
+      out.red = shade;
+      out.green = shade * warm;
+      out.blue = shade * (0.94 + (mottled - 0.5) * 0.06);
+      out.roughness = 0.82 + (mottled - 0.5) * 0.16 + (pores - 0.5) * 0.1;
+    };
+  }
+
+  function hairStrandSample(noise) {
+    return (u, v, out) => {
+      const strands = periodicSample(noise, u * 64, v * 8, 64, 8, 3);
+      const fine = periodicSample(noise, u * 64, v * 16, 64, 16, 11);
+      const clump = periodicSample(noise, u * 4, v * 2, 4, 2, 27);
+      const height = 0.35 + strands * 0.4 + fine * 0.15 + (clump - 0.5) * 0.15;
+      const highlight = Math.min(1, Math.max(0, (strands - 0.45) * 1.8));
+      const shade = 0.72 + height * 0.3;
+      out.height = height;
+      out.red = shade + highlight * 0.18;
+      out.green = shade * 0.9 + highlight * 0.12;
+      out.blue = shade * 0.78 + highlight * 0.08;
+      out.roughness = 0.76 + (1 - strands) * 0.16 + (clump - 0.5) * 0.08;
+    };
+  }
+
+  function createTextureSet(renderer, options) {
+    const size = options.size ?? SURFACE_SIZE;
+    const anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 8);
+    const noise = createNoiseTable(options.seed);
+    const sample = options.createSample(noise);
+    const colorCanvas = document.createElement('canvas');
+    const roughnessCanvas = document.createElement('canvas');
+    const normalCanvas = document.createElement('canvas');
+    for (const canvas of [colorCanvas, roughnessCanvas, normalCanvas]) {
+      canvas.width = size;
+      canvas.height = size;
+    }
+    const colorContext = colorCanvas.getContext('2d');
+    const roughnessContext = roughnessCanvas.getContext('2d');
+    const normalContext = normalCanvas.getContext('2d');
+    const colorImage = colorContext.createImageData(size, size);
+    const roughnessImage = roughnessContext.createImageData(size, size);
+    const normalImage = normalContext.createImageData(size, size);
+    const heights = new Float32Array(size * size);
+    const pixel = { height: 0, red: 1, green: 1, blue: 1, roughness: 0.85 };
+    for (let y = 0; y < size; y += 1) {
+      const v = (y + 0.5) / size;
+      const rowStart = y * size;
+      for (let x = 0; x < size; x += 1) {
+        const u = (x + 0.5) / size;
+        sample(u, v, pixel);
+        const pixelIndex = rowStart + x;
+        const offset = pixelIndex << 2;
+        heights[pixelIndex] = pixel.height;
+        colorImage.data[offset] = pixel.red * 255;
+        colorImage.data[offset + 1] = pixel.green * 255;
+        colorImage.data[offset + 2] = pixel.blue * 255;
+        colorImage.data[offset + 3] = 255;
+        const roughnessValue = pixel.roughness * 255;
+        roughnessImage.data[offset] = roughnessValue;
+        roughnessImage.data[offset + 1] = roughnessValue;
+        roughnessImage.data[offset + 2] = roughnessValue;
+        roughnessImage.data[offset + 3] = 255;
+      }
+    }
+    const normalStrength = options.normalStrength ?? 3;
+    const previousColumn = new Uint16Array(size);
+    const nextColumn = new Uint16Array(size);
+    for (let x = 0; x < size; x += 1) {
+      let leftColumn = x - 1;
+      if (leftColumn < 0) {
+        leftColumn = size - 1;
+      }
+      let rightColumn = x + 1;
+      if (rightColumn >= size) {
+        rightColumn = 0;
+      }
+      previousColumn[x] = leftColumn;
+      nextColumn[x] = rightColumn;
+    }
+    for (let y = 0; y < size; y += 1) {
+      let previousY = y - 1;
+      if (previousY < 0) {
+        previousY = size - 1;
+      }
+      let nextY = y + 1;
+      if (nextY >= size) {
+        nextY = 0;
+      }
+      const previousRow = previousY * size;
+      const nextRow = nextY * size;
+      const currentRow = y * size;
+      for (let x = 0; x < size; x += 1) {
+        const left = heights[currentRow + previousColumn[x]];
+        const right = heights[currentRow + nextColumn[x]];
+        const up = heights[previousRow + x];
+        const down = heights[nextRow + x];
+        const normalX = (left - right) * normalStrength;
+        const normalY = (up - down) * normalStrength;
+        const scale = 1 / Math.sqrt(normalX * normalX + normalY * normalY + 1);
+        const offset = (currentRow + x) << 2;
+        normalImage.data[offset] = (normalX * scale * 0.5 + 0.5) * 255;
+        normalImage.data[offset + 1] = (normalY * scale * 0.5 + 0.5) * 255;
+        normalImage.data[offset + 2] = (scale * 0.5 + 0.5) * 255;
+        normalImage.data[offset + 3] = 255;
+      }
+    }
+    colorContext.putImageData(colorImage, 0, 0);
+    roughnessContext.putImageData(roughnessImage, 0, 0);
+    normalContext.putImageData(normalImage, 0, 0);
+    const wrapTexture = (canvas, color) => {
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = color ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+      texture.wrapS = THREE.RepeatWrapping;
+      texture.wrapT = THREE.RepeatWrapping;
+      texture.repeat.set(options.repeat[0], options.repeat[1]);
+      texture.anisotropy = anisotropy;
+      return texture;
+    };
+    return {
+      map: wrapTexture(colorCanvas, true),
+      roughnessMap: wrapTexture(roughnessCanvas, false),
+      normalMap: wrapTexture(normalCanvas, false),
+    };
+  }
+
+  function createPbrMaterial(maps, options) {
+    const materialOptions = {
+      color: options.color,
+      map: maps.map,
+      roughnessMap: maps.roughnessMap,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(options.normalScale, options.normalScale),
+      metalness: options.metalness,
+      roughness: options.roughness,
+      side: THREE.DoubleSide,
+    };
+    if (options.sheen !== undefined) {
+      materialOptions.sheen = options.sheen;
+      materialOptions.sheenRoughness = options.sheenRoughness;
+      materialOptions.sheenColor = options.sheenColor;
+    }
+    if (options.clearcoat !== undefined) {
+      materialOptions.clearcoat = options.clearcoat;
+      materialOptions.clearcoatRoughness = options.clearcoatRoughness;
+    }
+    const material = options.physical
+      ? new THREE.MeshPhysicalMaterial(materialOptions)
+      : new THREE.MeshStandardMaterial(materialOptions);
+    material.name = options.name;
+    return material;
   }
 
   function buildFigure(materials) {
@@ -794,7 +1125,7 @@
           [0.018, 1.642, 0.092],
         ],
         0.0038,
-        materials.skinShadow,
+        materials.lips,
         'lips',
         false,
         24,
@@ -1385,6 +1716,209 @@
     return figure;
   }
 
+  function createMaterials(renderer) {
+    const twillMaps = createTextureSet(renderer, {
+      seed: 113,
+      repeat: [8, 8],
+      normalStrength: 3.2,
+      createSample: (noise) => woolTwillSample(noise, 64),
+    });
+    const linenMaps = createTextureSet(renderer, {
+      seed: 211,
+      repeat: [10, 10],
+      normalStrength: 2.8,
+      createSample: (noise) => linenWeaveSample(noise, 72),
+    });
+    const feltMaps = createTextureSet(renderer, {
+      seed: 307,
+      repeat: [4, 4],
+      normalStrength: 3.6,
+      createSample: (noise) => feltNapSample(noise, 1),
+    });
+    const leatherMaps = createTextureSet(renderer, {
+      seed: 401,
+      repeat: [5, 5],
+      normalStrength: 4.2,
+      createSample: (noise) => leatherGrainSample(noise),
+    });
+    const woodMaps = createTextureSet(renderer, {
+      seed: 503,
+      repeat: [3, 5],
+      normalStrength: 3.4,
+      createSample: (noise) => woodGrainSample(noise),
+    });
+    const brassMaps = createTextureSet(renderer, {
+      seed: 601,
+      repeat: [4, 4],
+      normalStrength: 3,
+      createSample: (noise) => brassPatinaSample(noise),
+    });
+    const steelMaps = createTextureSet(renderer, {
+      seed: 701,
+      repeat: [5, 5],
+      normalStrength: 2.4,
+      createSample: (noise) => brushedSteelSample(noise),
+    });
+    const skinMaps = createTextureSet(renderer, {
+      seed: 809,
+      repeat: [4, 4],
+      normalStrength: 2.2,
+      createSample: (noise) => skinSample(noise),
+    });
+    const hairMaps = createTextureSet(renderer, {
+      seed: 1009,
+      repeat: [4, 4],
+      normalStrength: 3.2,
+      createSample: (noise) => hairStrandSample(noise),
+    });
+    const materials = {
+      wool: createPbrMaterial(twillMaps, {
+        name: 'crimson-wool',
+        color: PALETTE.crimson,
+        physical: true,
+        roughness: 0.98,
+        metalness: 0,
+        sheen: 0.55,
+        sheenRoughness: 0.85,
+        sheenColor: '#c97a7f',
+        normalScale: 0.5,
+      }),
+      linen: createPbrMaterial(linenMaps, {
+        name: 'white-linen',
+        color: PALETTE.linen,
+        physical: true,
+        roughness: 0.9,
+        metalness: 0,
+        sheen: 0.32,
+        sheenRoughness: 0.75,
+        sheenColor: '#f4efe4',
+        normalScale: 0.45,
+      }),
+      salvar: createPbrMaterial(twillMaps, {
+        name: 'indigo-salvar',
+        color: PALETTE.indigo,
+        physical: true,
+        roughness: 0.96,
+        metalness: 0,
+        sheen: 0.45,
+        sheenRoughness: 0.85,
+        sheenColor: '#7f93c4',
+        normalScale: 0.5,
+      }),
+      leather: createPbrMaterial(leatherMaps, {
+        name: 'chestnut-leather',
+        color: PALETTE.chestnut,
+        physical: true,
+        roughness: 0.66,
+        metalness: 0,
+        clearcoat: 0.16,
+        clearcoatRoughness: 0.55,
+        normalScale: 0.6,
+      }),
+      skin: createPbrMaterial(skinMaps, {
+        name: 'light-olive-skin',
+        color: PALETTE.oliveSkin,
+        physical: true,
+        roughness: 0.72,
+        metalness: 0,
+        sheen: 0.22,
+        sheenRoughness: 0.65,
+        sheenColor: '#f0c2a0',
+        normalScale: 0.35,
+      }),
+      skinShadow: createPbrMaterial(skinMaps, {
+        name: 'skin-shadow',
+        color: '#a96f4b',
+        physical: true,
+        roughness: 0.76,
+        metalness: 0,
+        sheen: 0.18,
+        sheenRoughness: 0.7,
+        sheenColor: '#d9a587',
+        normalScale: 0.35,
+      }),
+      lips: createPbrMaterial(skinMaps, {
+        name: 'lip-color',
+        color: '#9a4f45',
+        physical: true,
+        roughness: 0.58,
+        metalness: 0,
+        sheen: 0.2,
+        sheenRoughness: 0.6,
+        sheenColor: '#d1887a',
+        clearcoat: 0.1,
+        clearcoatRoughness: 0.5,
+        normalScale: 0.3,
+      }),
+      hair: createPbrMaterial(hairMaps, {
+        name: 'dark-brown-hair',
+        color: '#3b2417',
+        physical: true,
+        roughness: 0.64,
+        metalness: 0,
+        sheen: 0.12,
+        sheenRoughness: 0.7,
+        sheenColor: '#6a4a32',
+        normalScale: 0.45,
+      }),
+      sclera: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.24, metalness: 0, side: THREE.DoubleSide }),
+      iris: new THREE.MeshStandardMaterial({ color: '#5a3a20', roughness: 0.36, metalness: 0, side: THREE.DoubleSide }),
+      pupil: new THREE.MeshStandardMaterial({ color: '#140d09', roughness: 0.26, metalness: 0, side: THREE.DoubleSide }),
+      felt: createPbrMaterial(feltMaps, {
+        name: 'warm-ivory-felt',
+        color: PALETTE.ivoryFelt,
+        physical: true,
+        roughness: 0.99,
+        metalness: 0,
+        sheen: 0.6,
+        sheenRoughness: 0.9,
+        sheenColor: '#fff7e6',
+        normalScale: 0.45,
+      }),
+      plume: createPbrMaterial(feltMaps, {
+        name: 'white-plume',
+        color: PALETTE.plume,
+        physical: true,
+        roughness: 0.96,
+        metalness: 0,
+        sheen: 0.5,
+        sheenRoughness: 0.85,
+        sheenColor: '#ffffff',
+        normalScale: 0.35,
+      }),
+      brass: createPbrMaterial(brassMaps, {
+        name: 'aged-brass',
+        color: PALETTE.brass,
+        physical: false,
+        roughness: 0.42,
+        metalness: 1,
+        normalScale: 0.5,
+      }),
+      steel: createPbrMaterial(steelMaps, {
+        name: 'brushed-steel',
+        color: '#aeb6ba',
+        physical: false,
+        roughness: 0.34,
+        metalness: 1,
+        normalScale: 0.4,
+      }),
+      wood: createPbrMaterial(woodMaps, {
+        name: 'walnut-wood',
+        color: PALETTE.walnut,
+        physical: true,
+        roughness: 0.58,
+        metalness: 0,
+        clearcoat: 0.32,
+        clearcoatRoughness: 0.3,
+        normalScale: 0.5,
+      }),
+    };
+    materials.sclera.name = 'eye-sclera';
+    materials.iris.name = 'eye-iris';
+    materials.pupil.name = 'eye-pupil';
+    return materials;
+  }
+
   if (typeof THREE === 'undefined') {
     showStatus('This demo could not load its 3D viewer.');
     return;
@@ -1398,44 +1932,13 @@
   }
 
   const statusSlot = document.querySelector('#janus-status');
-  const materials = {
-    wool: new THREE.MeshStandardMaterial({ color: '#7a1622', side: THREE.DoubleSide }),
-    linen: new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
-    salvar: new THREE.MeshStandardMaterial({ color: '#1d2b4a', side: THREE.DoubleSide }),
-    leather: new THREE.MeshStandardMaterial({ color: '#4a2c1a', side: THREE.DoubleSide }),
-    skin: new THREE.MeshStandardMaterial({ color: '#c68b62', side: THREE.DoubleSide }),
-    skinShadow: new THREE.MeshStandardMaterial({ color: '#a96f4b', side: THREE.DoubleSide }),
-    hair: new THREE.MeshStandardMaterial({ color: '#2e1c12', side: THREE.DoubleSide }),
-    sclera: new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
-    iris: new THREE.MeshStandardMaterial({ color: '#5a3a20', side: THREE.DoubleSide }),
-    pupil: new THREE.MeshStandardMaterial({ color: '#140d09', side: THREE.DoubleSide }),
-    felt: new THREE.MeshStandardMaterial({ color: '#e8e1d2', side: THREE.DoubleSide }),
-    plume: new THREE.MeshStandardMaterial({ color: '#f5efe3', side: THREE.DoubleSide }),
-    brass: new THREE.MeshStandardMaterial({ color: '#b8863b', side: THREE.DoubleSide }),
-    steel: new THREE.MeshStandardMaterial({ color: '#aeb6ba', side: THREE.DoubleSide }),
-    wood: new THREE.MeshStandardMaterial({ color: '#5a361d', side: THREE.DoubleSide }),
-  };
-  materials.wool.name = 'crimson-wool';
-  materials.linen.name = 'white-linen';
-  materials.salvar.name = 'indigo-salvar';
-  materials.leather.name = 'chestnut-leather';
-  materials.skin.name = 'light-olive-skin';
-  materials.skinShadow.name = 'skin-shadow';
-  materials.hair.name = 'dark-brown-hair';
-  materials.sclera.name = 'eye-sclera';
-  materials.iris.name = 'eye-iris';
-  materials.pupil.name = 'eye-pupil';
-  materials.felt.name = 'warm-ivory-felt';
-  materials.plume.name = 'white-plume';
-  materials.brass.name = 'aged-brass';
-  materials.steel.name = 'brushed-steel';
-  materials.wood.name = 'walnut-wood';
 
   try {
     const canvas = document.querySelector('#janus-canvas');
     const renderer = new THREE.WebGLRenderer({ canvas: canvas, alpha: true, antialias: true });
     renderer.setSize(window.innerWidth, window.innerHeight, false);
     const scene = new THREE.Scene();
+    const materials = createMaterials(renderer);
     const figure = buildFigure(materials);
     figure.position.set(0, -0.78, 0);
     scene.add(figure);

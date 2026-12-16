@@ -28,14 +28,9 @@ function attribute(tag, name) {
 function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThrows = false, rendererThrows = false } = {}) {
   const status = { textContent: '', style: {} };
   const canvas = { id: 'janus-canvas' };
-  const trialCanvas = {
-    getContext() {
-      if (trialContextThrows) {
-        throw new Error('trial context failed');
-      }
-      return trialContext;
-    },
-  };
+  const createdCanvases = [];
+  const textures = [];
+  const createdMaterials = [];
   const documentFake = {
     querySelector(selector) {
       if (selector === '#janus-status') {
@@ -46,8 +41,28 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       }
       return null;
     },
-    createElement() {
-      return trialCanvas;
+    createElement(tagName) {
+      const createdCanvas = {
+        tagName,
+        width: 0,
+        height: 0,
+        getContext(contextType) {
+          if (contextType === '2d') {
+            return {
+              createImageData(widthValue, heightValue) {
+                return { data: new Uint8ClampedArray(widthValue * heightValue * 4), width: widthValue, height: heightValue };
+              },
+              putImageData() {},
+            };
+          }
+          if (trialContextThrows) {
+            throw new Error('trial context failed');
+          }
+          return trialContext;
+        },
+      };
+      createdCanvases.push(createdCanvas);
+      return createdCanvas;
     },
   };
   const windowFake = { innerWidth: 800, innerHeight: 600 };
@@ -61,6 +76,7 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       if (rendererThrows) {
         throw new Error('renderer failed');
       }
+      this.capabilities = { getMaxAnisotropy: () => 16 };
       this.setSize = (...args) => {
         setSizeCalls.push(args);
       };
@@ -134,6 +150,11 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       this.x = xValue;
       this.y = yValue;
     }
+    set(xValue, yValue) {
+      this.x = xValue;
+      this.y = yValue;
+      return this;
+    }
   }
   class FakeVector3 {
     constructor(xValue, yValue, zValue) {
@@ -195,8 +216,29 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
   }
   class FakeMeshStandardMaterial {
     name = '';
-    constructor(options) {
+    materialType = 'standard';
+    constructor(options = {}) {
       this.options = options;
+      Object.assign(this, options);
+      createdMaterials.push(this);
+    }
+  }
+  class FakeMeshPhysicalMaterial extends FakeMeshStandardMaterial {
+    constructor(options = {}) {
+      super(options);
+      this.materialType = 'physical';
+    }
+  }
+  class FakeCanvasTexture {
+    constructor(image) {
+      this.image = image;
+      this.colorSpace = '';
+      this.wrapS = 0;
+      this.wrapT = 0;
+      this.repeat = new FakeVector2(1, 1);
+      this.anisotropy = 1;
+      this.needsUpdate = false;
+      textures.push(this);
     }
   }
   class FakePerspectiveCamera {
@@ -236,12 +278,29 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       AmbientLight: FakeLight,
       DirectionalLight: FakeLight,
       MeshStandardMaterial: FakeMeshStandardMaterial,
+      MeshPhysicalMaterial: FakeMeshPhysicalMaterial,
+      CanvasTexture: FakeCanvasTexture,
+      SRGBColorSpace: 'srgb',
+      NoColorSpace: '',
+      RepeatWrapping: 1000,
       DoubleSide: 2,
     };
   }
   vm.createContext(sandbox);
   new vm.Script(SOLDIER_JS).runInContext(sandbox);
-  return { status, canvas, window: windowFake, rendererCalls, setSizeCalls, renderCalls, scene: renderCalls[0]?.[0] ?? null, bufferGeometries };
+  return {
+    status,
+    canvas,
+    window: windowFake,
+    rendererCalls,
+    setSizeCalls,
+    renderCalls,
+    scene: renderCalls[0]?.[0] ?? null,
+    bufferGeometries,
+    createdCanvases,
+    materials: createdMaterials,
+    textures,
+  };
 }
 
 function collectRuntimeNodes(root) {
@@ -401,14 +460,14 @@ describe('demo/janus lofted clothed body', () => {
     expect(SOLDIER_JS).toContain('capEnd: true');
   });
 
-  it('uses plain MeshStandardMaterial zones at the palette anchors with no tuned values', () => {
-    for (const anchor of ['#7a1622', '#1d2b4a', '#4a2c1a', '#ffffff']) {
+  it('assigns textured PBR material zones at the palette anchors', () => {
+    for (const anchor of ['#7a1622', '#e8e1d2', '#1d2b4a', '#4a2c1a', '#b8863b', '#5a361d', '#c68b62', '#ffffff']) {
       expect(SOLDIER_JS).toContain(anchor);
     }
-    expect(SOLDIER_JS).not.toContain('MeshPhysicalMaterial');
-    expect(SOLDIER_JS).not.toContain('CanvasTexture');
-    expect(SOLDIER_JS).not.toContain('roughness');
-    expect(SOLDIER_JS).not.toContain('metalness');
+    expect(SOLDIER_JS).toContain('MeshPhysicalMaterial');
+    expect(SOLDIER_JS).toContain('CanvasTexture');
+    expect(SOLDIER_JS).toContain('roughness');
+    expect(SOLDIER_JS).toContain('metalness');
   });
 
   it('carries the clothing hierarchy and wrist attachment points at runtime', () => {
@@ -872,6 +931,152 @@ describe('demo/janus headwear, sash, and weapons', () => {
   });
 
   it('loads nothing from the network with the equipment added', () => {
+    expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
+    expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
+    expect(SOLDIER_JS).not.toContain('TextureLoader');
+    expect(SOLDIER_JS).not.toContain('GLTFLoader');
+  });
+});
+
+describe('demo/janus procedural textures and tuned PBR materials', () => {
+  const textureZones = [
+    'crimson-wool',
+    'white-linen',
+    'indigo-salvar',
+    'chestnut-leather',
+    'light-olive-skin',
+    'skin-shadow',
+    'lip-color',
+    'dark-brown-hair',
+    'warm-ivory-felt',
+    'white-plume',
+    'aged-brass',
+    'brushed-steel',
+    'walnut-wood',
+  ];
+
+  it('generates seeded canvas color, roughness, and height-derived normal maps in code', () => {
+    expect(SOLDIER_JS).toContain('CanvasTexture');
+    expect(SOLDIER_JS).toContain('SRGBColorSpace');
+    expect(SOLDIER_JS).toContain('NoColorSpace');
+    expect(SOLDIER_JS).toContain('RepeatWrapping');
+    expect(SOLDIER_JS).toContain('SURFACE_SIZE = 512');
+    expect(SOLDIER_JS).toContain('createNoiseTable');
+    expect(SOLDIER_JS).not.toContain('Math.random');
+    expect(SOLDIER_JS).toMatch(/normalX = \(left - right\) \* normalStrength/);
+    for (const familyName of [
+      'woolTwillSample',
+      'linenWeaveSample',
+      'feltNapSample',
+      'leatherGrainSample',
+      'woodGrainSample',
+      'brassPatinaSample',
+      'brushedSteelSample',
+      'skinSample',
+      'hairStrandSample',
+    ]) {
+      expect(SOLDIER_JS).toContain(familyName);
+    }
+    const seeds = [...SOLDIER_JS.matchAll(/seed: \d+/g)];
+    expect(seeds.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('tunes physical material zones with sheen, clearcoat, metalness, and roughness at the palette anchors', () => {
+    expect(SOLDIER_JS).toContain('MeshPhysicalMaterial');
+    for (const propertyName of ['sheen', 'sheenRoughness', 'clearcoat', 'clearcoatRoughness', 'metalness', 'roughness', 'normalScale']) {
+      expect(SOLDIER_JS).toContain(propertyName);
+    }
+    for (const anchor of ['#7a1622', '#e8e1d2', '#1d2b4a', '#4a2c1a', '#b8863b', '#5a361d', '#c68b62']) {
+      expect(SOLDIER_JS).toContain(anchor);
+    }
+  });
+
+  it('assigns every named surface zone sRGB color, linear roughness and normal maps, repeat wrapping, and anisotropy capped at 8', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    expect(result.textures).toHaveLength(27);
+    const materialByName = new Map(result.materials.map((material) => [material.name, material]));
+    for (const zoneName of textureZones) {
+      const material = materialByName.get(zoneName);
+      expect(material, zoneName).toBeDefined();
+      expect(material.map, zoneName).toBeDefined();
+      expect(material.roughnessMap, zoneName).toBeDefined();
+      expect(material.normalMap, zoneName).toBeDefined();
+      expect(material.map.colorSpace).toBe('srgb');
+      expect(material.roughnessMap.colorSpace).toBe('');
+      expect(material.normalMap.colorSpace).toBe('');
+      expect(material.normalScale.x).toBeGreaterThan(0);
+      expect(material.normalScale.x).toBeLessThan(1);
+      for (const texture of [material.map, material.roughnessMap, material.normalMap]) {
+        expect(texture.wrapS).toBe(1000);
+        expect(texture.wrapT).toBe(1000);
+        expect(texture.anisotropy).toBe(8);
+        expect(texture.image.width).toBeGreaterThanOrEqual(512);
+        expect(texture.image.width).toBeLessThanOrEqual(1024);
+        expect(texture.image.height).toBe(texture.image.width);
+        expect(texture.repeat.x).toBeGreaterThan(0);
+        expect(texture.repeat.y).toBeGreaterThan(0);
+      }
+    }
+    for (const eyeZone of ['eye-sclera', 'eye-iris', 'eye-pupil']) {
+      expect(materialByName.get(eyeZone)).toBeDefined();
+    }
+  });
+
+  it('keeps the named material responses distinct across cloth, leather, skin, metal, and wood', () => {
+    const result = runSoldierScript();
+    const materialByName = new Map(result.materials.map((material) => [material.name, material]));
+    const wool = materialByName.get('crimson-wool');
+    const salvar = materialByName.get('indigo-salvar');
+    const linen = materialByName.get('white-linen');
+    const felt = materialByName.get('warm-ivory-felt');
+    const leather = materialByName.get('chestnut-leather');
+    const skin = materialByName.get('light-olive-skin');
+    const lips = materialByName.get('lip-color');
+    const brass = materialByName.get('aged-brass');
+    const steel = materialByName.get('brushed-steel');
+    const wood = materialByName.get('walnut-wood');
+    expect(wool.materialType).toBe('physical');
+    expect(salvar.materialType).toBe('physical');
+    expect(linen.materialType).toBe('physical');
+    expect(felt.materialType).toBe('physical');
+    expect(leather.materialType).toBe('physical');
+    expect(skin.materialType).toBe('physical');
+    expect(wood.materialType).toBe('physical');
+    expect(wool.sheen).toBeGreaterThan(0);
+    expect(salvar.sheen).toBeGreaterThan(0);
+    expect(linen.sheen).toBeGreaterThan(0);
+    expect(felt.sheen).toBeGreaterThan(0);
+    expect(skin.sheen).toBeGreaterThan(0);
+    expect(wool.roughness).toBeGreaterThanOrEqual(0.9);
+    expect(felt.roughness).toBeGreaterThanOrEqual(0.95);
+    expect(linen.roughness).toBeLessThan(wool.roughness);
+    expect(leather.clearcoat).toBeGreaterThan(0);
+    expect(leather.clearcoat).toBeLessThan(0.5);
+    expect(wood.clearcoat).toBeGreaterThan(0);
+    expect(brass.metalness).toBe(1);
+    expect(steel.metalness).toBe(1);
+    expect(steel.roughness).toBeLessThan(brass.roughness);
+    expect(wood.metalness).toBe(0);
+    expect(lips.color).not.toBe(skin.color);
+    expect(lips.color).toBe('#9a4f45');
+  });
+
+  it('gives every lofted cloth surface texture coordinates without removing its named parts', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const bufferGeometries = new Set(result.bufferGeometries);
+    const lofted = nodes.filter((node) => node.geometry && bufferGeometries.has(node.geometry));
+    expect(lofted.length).toBeGreaterThan(0);
+    for (const node of lofted) {
+      expect(node.geometry.attributes.uv, node.name).toBeDefined();
+      expect(node.geometry.attributes.uv.itemSize).toBe(2);
+      expect(node.geometry.attributes.uv.values.length).toBe((node.geometry.attributes.position.values.length / 3) * 2);
+    }
+  });
+
+  it('still loads no texture or model from the network', () => {
     expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
     expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
     expect(SOLDIER_JS).not.toContain('TextureLoader');
