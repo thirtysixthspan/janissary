@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Secure the vendored Three.js bundle by pinning its hash and committing a reproducible generation path.
-
-Existing Issue: The minified bundle under demo/janus/vendor/three-0.187.0/ is excluded from ESLint, absent from package.json and therefore from the lockfile audit, and is checked in scripts/demo-janus.test.mjs only for THREE.REVISION and THREE.RoomEnvironment, so altered content that preserves those exports would pass every automated check added in this commit. Severity: 5/10
-
-Existing Risk: 4/10 - A corrupted or tampered bundle would execute unchecked in the viewer's browser and in the test runner's vm evaluation, where the host console is passed into the sandbox, before any check notices.
-
-Proposal Risk: 2/10 - A pinned hash and committed generation entry make silent alteration detectable, leaving only the residual risk that the pinned upstream release itself is compromised, which the package gate checks before regeneration.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "pin and reproduce the vendored Three.js bundle". Before any regeneration, run the malicious-package gate for three@0.187.0 through $janissary/scripts/run.mjs and stop on a blocked or quarantined result. Add a committed generation script and entry (for example scripts/vendor-three-global.mjs with its entry module kept beside it or under demo/janus/vendor/three-0.187.0/) that obtains the three@0.187.0 module sources and RoomEnvironment outside the committed tree, bundles them with the repository esbuild as a minified classic-script IIFE exposing the global THREE, copies the upstream LICENSE beside the bundle, and prints the bundle SHA-256. Regenerate demo/janus/vendor/three-0.187.0/three.global.js through that script, then assert the final bundle's SHA-256 in scripts/demo-janus.test.mjs before any vm evaluation and replace the host console in the sandbox with a minimal stub console so the evaluated code receives no host object. Keep the existing REVISION and RoomEnvironment assertions and the vendor ESLint ignore, and verify with $janissary/scripts/run.mjs check-diff plus a manual file:// load reaching the first frame.
-
-
 * Add behavioral tests for the demo script's startup paths, which are currently checked only by substring.
 
 Existing Issue: scripts/demo-janus.test.mjs compiles demo/janus/soldier.js in vm.Script and searches its text but never executes it, so the missing-THREE, WebGL-unavailable, renderer-failure, and successful first-frame paths can regress while every assertion still passes. Severity: 5/10

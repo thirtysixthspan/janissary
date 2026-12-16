@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -8,6 +9,7 @@ const INDEX_HTML = readFileSync(path.join(DEMO_DIR, 'index.html'), 'utf8');
 const SOLDIER_JS = readFileSync(path.join(DEMO_DIR, 'soldier.js'), 'utf8');
 const LOAD_FAILED = 'This demo could not load its 3D viewer.';
 const WEBGL_UNAVAILABLE = 'This demo requires WebGL, which is unavailable in this browser.';
+const BUNDLE_SHA256 = 'fb21626de00e3407b77f40a7b6663c02b30a44aceddfe67e5fdcaa84f8d85a6b';
 
 function scriptTags(html) {
   return [...html.matchAll(/<script([^>]*)>(.*?)<\/script>/gs)].map((match) => ({
@@ -79,13 +81,23 @@ describe('demo/janus file-based page shell', () => {
   });
 
   it('evaluates the vendored bundle as THREE revision 187 with RoomEnvironment', () => {
-    const bundle = readFileSync(path.join(DEMO_DIR, 'vendor/three-0.187.0/three.global.js'), 'utf8');
-    const sandbox = { console };
+    const bundleBytes = readFileSync(path.join(DEMO_DIR, 'vendor/three-0.187.0/three.global.js'));
+    expect(createHash('sha256').update(bundleBytes).digest('hex')).toBe(BUNDLE_SHA256);
+    const stubConsole = {
+      debug() {},
+      error() {},
+      info() {},
+      log() {},
+      warn() {},
+    };
+    const sandbox = { console: stubConsole };
     sandbox.window = sandbox;
     sandbox.self = sandbox;
     sandbox.globalThis = sandbox;
     vm.createContext(sandbox);
-    new vm.Script(bundle).runInContext(sandbox);
+    new vm.Script(bundleBytes.toString('utf8')).runInContext(sandbox);
+    expect(sandbox.console).toBe(stubConsole);
+    expect(sandbox.console).not.toBe(console);
     expect(sandbox.THREE.REVISION).toBe('187');
     expect(typeof sandbox.THREE.RoomEnvironment).toBe('function');
   });
