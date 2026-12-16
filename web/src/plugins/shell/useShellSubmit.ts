@@ -86,21 +86,24 @@ export function useShellSubmit(input: {
       remember(stripped);
       return false;
     }
+    const showReply = (result: ShellDispatchResult) => {
+      // A core-response command answers later, beneath this echo of its line.
+      if (result.coreResponse) {
+        const acpReceipt = isShellAcpReceipt(result.result) ? result.result : undefined;
+        echoCommand(stripped, acpReceipt);
+      }
+      else if (isQuestionReceipt(result.result)) {
+        echoCommand(stripped, undefined, result.result.replyId);
+      }
+      else displayReply(stripped, result.output);
+    };
     try {
       const result = receipt
         ? await capabilities.intent<ShellDispatchResult>('dispatch-command', { receipt })
         : await capabilities.intent<ShellDispatchResult>('dispatch', stripped);
       remember(stripped);
       if (result.dispatched) {
-        // A core-response command answers later, beneath this echo of its line.
-        if (result.coreResponse) {
-          const acpReceipt = isShellAcpReceipt(result.result) ? result.result : undefined;
-          echoCommand(stripped, acpReceipt);
-        }
-        else if (isQuestionReceipt(result.result)) {
-          echoCommand(stripped, undefined, result.result.replyId);
-        }
-        else displayReply(stripped, result.output);
+        showReply(result);
         return false;
       }
       runInShell(stripped);
