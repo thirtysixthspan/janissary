@@ -70,8 +70,9 @@ export function sshTabs(managers: Managers, activity: (label: string) => number)
   }));
 }
 
-// A harness process is the tab that launched the channel; a `pipe` process is a joined tab's
-// shell, whose spawn frame already carries that tab's label as its agent name. Anything else — a PTY
+// A harness process is its owning tab — the launching tab for the channel's own harness, the child
+// tab for a projected child riding the channel — and its spawn frame carries that tab's label as its
+// agent name. A `pipe` process is a joined tab's shell, labelled the same way. Anything else — a PTY
 // takeover, an inline terminal card — belongs to a tab that is already listed and contributes no row
 // of its own.
 function processOf(
@@ -84,7 +85,7 @@ function processOf(
 ): RemoteSessionProcess | undefined {
   if (state.harness !== undefined) {
     return {
-      id: state.id, label: launchLabel, kind: 'harness' as RemoteProcessKind, harness: state.harness,
+      id: state.id, label: state.agentName ?? launchLabel, kind: 'harness' as RemoteProcessKind, harness: state.harness,
       ...(state.autoApprove !== undefined && { autoApprove: state.autoApprove }),
       ...(state.autoResume !== undefined && { autoResume: state.autoResume }),
       ...(state.mcp !== undefined && { mcp: state.mcp }),

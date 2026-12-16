@@ -18,7 +18,7 @@ The list brings its own header bar. In the center it holds **Refresh** and **Spl
 
 ## What's in the list
 
-A row appears for every remote harness, remote shell, `ssh` tab, and remote file navigator this project has open, plus one row per harness or shell process still running on a host you've detached from. There's no row for a connection by itself — tabs sharing one connection are grouped under the row that launched it, indented beneath it, so one glance shows what a single detach would take with it. Rows sort by most recent activity, newest first.
+A row appears for every remote harness, remote shell, `ssh` tab, and remote file navigator this project has open. For a host you've detached from, the list keeps the launching tab's row, plus a row for each joined shell still running there; the launching tab's child tabs get no row while the session is parked, and come back as indented rows under it once you attach again. There's no row for a connection by itself — tabs sharing one connection are grouped under the row that launched it, indented beneath it, so one glance shows what a single detach would take with it. Rows sort by most recent activity, newest first.
 
 An older record that names only agent processes gets no row at all. Janissary leaves that record untouched and never attaches to those processes at launch, so there is nothing in the list to bring back from it.
 

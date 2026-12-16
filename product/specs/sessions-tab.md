@@ -19,7 +19,10 @@ titled **sessions**.
 
 Every remote client this janissary holds, and every parked session it could come back to. That
 means remote harness and shell tabs, plain `ssh <destination>` tabs, remote file
-navigators, and — for a session no longer attached — one row per process still alive on its host.
+navigators, and — for a session no longer attached — the launching tab's row, with a row for each
+joined shell still alive on its host. A parked session's child tabs get no row while it is detached:
+they ride the launching tab's connection and return as indented rows under it once the session is
+reattached.
 
 There is deliberately no row standing for a connection. A connection shared by several tabs shows
 itself by grouping, not by a row of its own.
