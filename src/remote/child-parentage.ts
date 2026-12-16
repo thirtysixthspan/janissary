@@ -11,6 +11,8 @@ export type RetainedChild = {
   caller: string;
   title: string;
   harness: string;
+  model?: string;
+  effort?: string;
   directory?: string;
   label?: string;
 };
@@ -30,6 +32,8 @@ export function retainedChildOf(frame: ChildCreatedFrame, directory?: string, la
   return {
     runId: frame.runId, processId: frame.id, caller: frame.caller,
     title: frame.title, harness: frame.harness,
+    ...(frame.model !== undefined && { model: frame.model }),
+    ...(frame.effort !== undefined && { effort: frame.effort }),
     ...(directory !== undefined && { directory }),
     ...(label !== undefined && { label }),
   };
@@ -39,6 +43,8 @@ export function frameOfRetained(record: RetainedChild): ChildCreatedFrame {
   return {
     type: 'child-created', id: record.processId, runId: record.runId,
     title: record.title, harness: record.harness, caller: record.caller,
+    ...(record.model !== undefined && { model: record.model }),
+    ...(record.effort !== undefined && { effort: record.effort }),
   };
 }
 
@@ -70,6 +76,10 @@ export class RemoteChildParentage {
     existing.processId = record.processId;
     existing.title = record.title;
     existing.harness = record.harness;
+    if (record.model === undefined) delete existing.model;
+    else existing.model = record.model;
+    if (record.effort === undefined) delete existing.effort;
+    else existing.effort = record.effort;
     if (record.caller !== '') existing.caller = record.caller;
     if (record.directory !== undefined) existing.directory = record.directory;
     if (record.label !== undefined) existing.label = record.label;

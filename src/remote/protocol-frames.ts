@@ -314,6 +314,7 @@ export type RemoteProcessState = {
   program: string;
   mode: 'pty' | 'pipe';
   harness?: string;
+  model?: string; effort?: string;
   autoApprove?: boolean;
   autoResume?: boolean;
   mcp?: boolean; mcpScope?: string;

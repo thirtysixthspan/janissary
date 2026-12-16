@@ -177,7 +177,7 @@ export class RemoteRunLaunch {
     }
     transitionRun(record, { status: 'running', now: this.now() });
     continuation.start();
-    this.attach.announce(record, processId, harness, label);
+    this.attach.announce(record, processId, harness, label, launch.model, launch.effort);
     this.startDeliveryAfterSelection(record, processId, launch, sessionId, token);
   }
 

@@ -1,4 +1,4 @@
-import { malformed, nonEmptyString, type DecodeResult } from './decode-shared.js';
+import { malformed, nonEmptyString, optionalNonEmptyString, type DecodeResult } from './decode-shared.js';
 
 // The decoders for the delegated-child projection family. Three narrow frames carry a child's tab
 // from its execution host to the caller's side: the identity that creates it, one lifecycle edge at
@@ -19,6 +19,7 @@ export type RemoteChildTerminalStatus = (typeof CHILD_TERMINAL_STATUSES)[number]
 
 export type ChildCreatedFrame = Readonly<{
   type: 'child-created'; id: string; runId: string; title: string; harness: string; caller: string;
+  model?: string; effort?: string;
 }>;
 
 export type ChildStateFrame = Readonly<{
@@ -40,10 +41,14 @@ function isTerminalStatus(value: unknown): value is RemoteChildTerminalStatus {
 }
 
 export function decodeChildCreated(record: Record<string, unknown>): DecodeResult {
-  const { id, runId, title, harness, caller } = record;
+  const { id, runId, title, harness, caller, model, effort } = record;
   if (!nonEmptyString(id) || !nonEmptyString(runId) || !nonEmptyString(title)
-    || !nonEmptyString(harness) || !nonEmptyString(caller)) return malformed('child-created');
-  return { type: 'child-created', id, runId, title, harness, caller };
+    || !nonEmptyString(harness) || !nonEmptyString(caller)
+    || !optionalNonEmptyString(model) || !optionalNonEmptyString(effort)) return malformed('child-created');
+  return {
+    type: 'child-created', id, runId, title, harness, caller,
+    ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
+  };
 }
 
 export function decodeChildState(record: Record<string, unknown>): DecodeResult {

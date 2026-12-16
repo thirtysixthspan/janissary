@@ -128,10 +128,11 @@ export class RemoteChildAttach {
     });
   }
 
-  announce(record: RunRecord, processId: string, harness: string, title: string): void {
+  announce(record: RunRecord, processId: string, harness: string, title: string, model?: string, effort?: string): void {
     this.announced.add(processId);
     this.send({
       type: 'child-created', id: processId, runId: record.runId, title, harness, caller: record.caller.label,
+      ...(model !== undefined && { model }), ...(effort !== undefined && { effort }),
     });
     this.send({ type: 'child-state', id: processId, runId: record.runId, state: 'started' });
   }

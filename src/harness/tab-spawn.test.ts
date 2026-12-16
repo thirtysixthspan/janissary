@@ -764,6 +764,13 @@ describe('HarnessTabSpawn background launch', () => {
     expect(command).toContain(mcpArgs('codex'));
   });
 
+  it('carries a delegated launch\'s model and effort onto the child tab payload', () => {
+    const { managers, tabs } = backgroundManagers();
+    openBackground(managers, { model: 'claude-opus-5-5', effort: 'high' });
+
+    expect(tabs.at(-1)!.harness).toMatchObject({ model: 'claude-opus-5-5', effort: 'high' });
+  });
+
   it('creates the session before spawning a delegated OpenCode child that names a model', async () => {
     vi.useRealTimers();
     const binDir = mkdtempSync(path.join(tmpdir(), 'fake-opencode-create-'));
