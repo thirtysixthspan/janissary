@@ -90,11 +90,20 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     }
   }
   class FakeScene extends FakeGroup {}
+  class FakeQuaternion {
+    from = null;
+    to = null;
+    setFromUnitVectors(from, to) {
+      this.from = from;
+      this.to = to;
+    }
+  }
   class FakeMesh {
     name = '';
     position = new FakeTransform();
     rotation = new FakeTransform();
     scale = new FakeTransform();
+    quaternion = new FakeQuaternion();
     constructor(geometry, material) {
       this.geometry = geometry;
       this.material = material;
@@ -118,6 +127,12 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
     constructor(values, itemSize) {
       this.values = values;
       this.itemSize = itemSize;
+    }
+  }
+  class FakeVector2 {
+    constructor(xValue, yValue) {
+      this.x = xValue;
+      this.y = yValue;
     }
   }
   class FakeVector3 {
@@ -199,10 +214,14 @@ function runSoldierScript({ hasThree = true, trialContext = {}, trialContextThro
       Mesh: FakeMesh,
       BufferGeometry: FakeBufferGeometry,
       Float32BufferAttribute: FakeFloat32BufferAttribute,
+      Vector2: FakeVector2,
       Vector3: FakeVector3,
       CatmullRomCurve3: FakeCatmullRomCurve3,
       Shape: FakeShape,
       TubeGeometry: FakeGeometry,
+      LatheGeometry: FakeGeometry,
+      CapsuleGeometry: FakeGeometry,
+      CylinderGeometry: FakeGeometry,
       ExtrudeGeometry: FakeGeometry,
       SphereGeometry: FakeGeometry,
       BoxGeometry: FakeGeometry,
@@ -399,7 +418,7 @@ describe('demo/janus lofted clothed body', () => {
     for (const childName of ['linen-undershirt', 'kaftan', 'şalvar', 'boots', 'right-wrist', 'left-wrist']) {
       expect(figureChildNames).toContain(childName);
     }
-    for (const laterPart of ['head', 'hands', 'headwear', 'sash', 'yatağan', 'matchlock']) {
+    for (const laterPart of ['headwear', 'sash', 'yatağan', 'matchlock']) {
       expect(names).not.toContain(laterPart);
     }
   });
@@ -504,6 +523,95 @@ describe('demo/janus lofted clothed body', () => {
   });
 
   it('loads nothing from the network', () => {
+    expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
+    expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
+    expect(SOLDIER_JS).not.toContain('TextureLoader');
+    expect(SOLDIER_JS).not.toContain('GLTFLoader');
+  });
+});
+
+describe('demo/janus anatomical head and articulated hands', () => {
+  it('builds the head base with LatheGeometry and the mustache locks with TubeGeometry', () => {
+    expect(SOLDIER_JS).toContain('LatheGeometry');
+    expect(SOLDIER_JS).toContain('TubeGeometry');
+    expect(SOLDIER_JS).toContain('CapsuleGeometry');
+    expect(SOLDIER_JS).toContain('#c68b62');
+  });
+
+  it('carries the named head parts at runtime under the head group', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const names = runtimeNames(nodes);
+    const head = nodes.find((node) => node.name === 'head');
+    expect(head).toBeDefined();
+    const figure = nodes.find((node) => node.name === 'figure');
+    expect(figure.children.map((child) => child.name)).toContain('head');
+    const expectedHeadParts = [
+      'neck',
+      'head-base',
+      'nose-bridge',
+      'nose-tip',
+      'chin',
+      'lips',
+      'hair',
+      'hair-nape',
+      'mustache-base',
+    ];
+    for (const sideName of ['right', 'left']) {
+      expectedHeadParts.push(
+        `${sideName}-brow-ridge`,
+        `${sideName}-cheekbone`,
+        `${sideName}-jaw`,
+        `${sideName}-eyeball-sclera`,
+        `${sideName}-iris`,
+        `${sideName}-pupil`,
+        `${sideName}-eyelid`,
+        `${sideName}-eyebrow`,
+        `${sideName}-ear`,
+        `${sideName}-ear-inner`,
+        `${sideName}-hair-sideburn`,
+        `${sideName}-nose-wing`,
+        `${sideName}-nostril`,
+      );
+      for (let lockIndex = 0; lockIndex < 3; lockIndex += 1) {
+        expectedHeadParts.push(`${sideName}-mustache-lock-${lockIndex}`);
+      }
+    }
+    for (const partName of expectedHeadParts) {
+      expect(names).toContain(partName);
+    }
+    const headChildNames = head.children.map((child) => child.name);
+    for (const partName of ['neck', 'head-base', 'hair', 'mustache-base']) {
+      expect(headChildNames).toContain(partName);
+    }
+  });
+
+  it('carries both palms, thumbs, and four three-segment fingers per hand at the wrists', () => {
+    const result = runSoldierScript();
+    expect(result.scene).not.toBeNull();
+    const nodes = collectRuntimeNodes(result.scene);
+    const names = runtimeNames(nodes);
+    for (const sideName of ['right', 'left']) {
+      expect(names).toContain(`${sideName}-hand`);
+      expect(names).toContain(`${sideName}-palm`);
+      const wrist = nodes.find((node) => node.name === `${sideName}-wrist`);
+      expect(wrist).toBeDefined();
+      expect(wrist.children.map((child) => child.name)).toContain(`${sideName}-hand`);
+      for (let segmentIndex = 0; segmentIndex < 2; segmentIndex += 1) {
+        expect(names).toContain(`${sideName}-thumb-${segmentIndex}`);
+      }
+      for (const fingerName of ['index', 'middle', 'ring', 'pinky']) {
+        for (let segmentIndex = 0; segmentIndex < 3; segmentIndex += 1) {
+          expect(names).toContain(`${sideName}-${fingerName}-finger-${segmentIndex}`);
+        }
+      }
+    }
+    expect(names.filter((name) => /-finger-\d$/.test(name))).toHaveLength(24);
+    expect(names.filter((name) => /-thumb-\d$/.test(name))).toHaveLength(4);
+  });
+
+  it('still loads nothing from the network', () => {
     expect(SOLDIER_JS).not.toMatch(/\bfetch\s*\(/);
     expect(SOLDIER_JS).not.toContain('XMLHttpRequest');
     expect(SOLDIER_JS).not.toContain('TextureLoader');

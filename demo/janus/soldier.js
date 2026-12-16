@@ -240,6 +240,21 @@
     return mesh;
   }
 
+  function segmentMesh(start, end, radius, material, partName) {
+    const dx = end[0] - start[0];
+    const dy = end[1] - start[1];
+    const dz = end[2] - start[2];
+    const length = Math.hypot(dx, dy, dz) || 0.001;
+    const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, length, 6, 16), material);
+    mesh.name = partName;
+    mesh.position.set((start[0] + end[0]) / 2, (start[1] + end[1]) / 2, (start[2] + end[2]) / 2);
+    mesh.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(dx / length, dy / length, dz / length),
+    );
+    return mesh;
+  }
+
   function buildFigure(materials) {
     const figure = new THREE.Group();
     figure.name = 'figure';
@@ -590,6 +605,245 @@
     figure.add(salvarGroup);
     figure.add(bootsGroup);
 
+    const headGroup = new THREE.Group();
+    headGroup.name = 'head';
+    headGroup.add(
+      detailMesh(new THREE.CylinderGeometry(0.042, 0.054, 0.18, 28), materials.skin, 'neck', [0, 1.565, 0.005]),
+    );
+    const headProfile = [
+      [0.001, -0.115],
+      [0.04, -0.112],
+      [0.068, -0.098],
+      [0.084, -0.07],
+      [0.092, -0.03],
+      [0.095, 0.01],
+      [0.09, 0.055],
+      [0.08, 0.095],
+      [0.058, 0.125],
+      [0.03, 0.142],
+      [0.001, 0.148],
+    ].map(([radius, height]) => new THREE.Vector2(radius, height));
+    headGroup.add(
+      detailMesh(new THREE.LatheGeometry(headProfile, 56), materials.skin, 'head-base', [0, 1.71, 0.005], undefined, [1, 1, 0.92]),
+    );
+    for (const sideSign of [-1, 1]) {
+      const sideName = sideSign < 0 ? 'right' : 'left';
+      headGroup.add(
+        detailMesh(
+          new THREE.SphereGeometry(0.02, 20, 14),
+          materials.skin,
+          sideName + '-brow-ridge',
+          [sideSign * 0.038, 1.752, 0.08],
+          undefined,
+          [1.45, 0.55, 0.65],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.028, 24, 18),
+          materials.skin,
+          sideName + '-cheekbone',
+          [sideSign * 0.062, 1.708, 0.062],
+          [0, sideSign * -0.5, 0],
+          [1.15, 0.85, 0.6],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.027, 20, 14),
+          materials.skin,
+          sideName + '-jaw',
+          [sideSign * 0.062, 1.652, 0.05],
+          [0, sideSign * -0.4, 0],
+          [1.05, 0.9, 0.75],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.0165, 20, 14),
+          materials.sclera,
+          sideName + '-eyeball-sclera',
+          [sideSign * 0.038, 1.734, 0.08],
+          undefined,
+          [1.15, 0.85, 0.62],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.0088, 18, 12),
+          materials.iris,
+          sideName + '-iris',
+          [sideSign * 0.038, 1.734, 0.0895],
+          undefined,
+          [1, 1, 0.55],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.0042, 14, 10),
+          materials.pupil,
+          sideName + '-pupil',
+          [sideSign * 0.038, 1.734, 0.096],
+          undefined,
+          [1, 1, 0.5],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.019, 20, 14),
+          materials.skinShadow,
+          sideName + '-eyelid',
+          [sideSign * 0.038, 1.747, 0.082],
+          undefined,
+          [1.25, 0.5, 0.55],
+        ),
+        cordMesh(
+          [
+            [sideSign * 0.016, 1.761, 0.087],
+            [sideSign * 0.038, 1.769, 0.091],
+            [sideSign * 0.06, 1.758, 0.08],
+          ],
+          0.0042,
+          materials.hair,
+          sideName + '-eyebrow',
+          false,
+          24,
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.027, 20, 16),
+          materials.skin,
+          sideName + '-ear',
+          [sideSign * 0.094, 1.702, 0.004],
+          undefined,
+          [0.42, 1.1, 0.72],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.016, 16, 12),
+          materials.skinShadow,
+          sideName + '-ear-inner',
+          [sideSign * 0.104, 1.704, 0.006],
+          undefined,
+          [0.3, 0.75, 0.5],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.02, 16, 12),
+          materials.hair,
+          sideName + '-hair-sideburn',
+          [sideSign * 0.096, 1.738, 0.038],
+          undefined,
+          [0.5, 1.2, 0.8],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.008, 14, 10),
+          materials.skin,
+          sideName + '-nose-wing',
+          [sideSign * 0.013, 1.67, 0.098],
+          undefined,
+          [1, 0.8, 0.8],
+        ),
+        detailMesh(
+          new THREE.SphereGeometry(0.006, 12, 10),
+          materials.pupil,
+          sideName + '-nostril',
+          [sideSign * 0.0095, 1.662, 0.106],
+          undefined,
+          [1, 0.7, 0.5],
+        ),
+      );
+    }
+    headGroup.add(
+      detailMesh(
+        new THREE.SphereGeometry(0.028, 20, 14),
+        materials.skin,
+        'chin',
+        [0, 1.612, 0.052],
+        undefined,
+        [1.25, 0.75, 0.8],
+      ),
+      segmentMesh([0, 1.748, 0.086], [0, 1.686, 0.101], 0.0115, materials.skin, 'nose-bridge'),
+      detailMesh(
+        new THREE.SphereGeometry(0.015, 18, 14),
+        materials.skin,
+        'nose-tip',
+        [0, 1.677, 0.098],
+        undefined,
+        [1.15, 0.85, 0.95],
+      ),
+      detailMesh(
+        new THREE.SphereGeometry(0.105, 48, 32, 2.45, 4.4, 0, 1.95),
+        materials.hair,
+        'hair',
+        [0, 1.752, 0.002],
+        undefined,
+        [1.02, 1.07, 0.96],
+      ),
+      detailMesh(
+        new THREE.SphereGeometry(0.06, 24, 18),
+        materials.hair,
+        'hair-nape',
+        [0, 1.688, -0.058],
+        undefined,
+        [1.3, 0.92, 0.55],
+      ),
+      cordMesh(
+        [
+          [-0.034, 1.662, 0.09],
+          [-0.015, 1.656, 0.097],
+          [0, 1.655, 0.099],
+          [0.015, 1.656, 0.097],
+          [0.034, 1.662, 0.09],
+        ],
+        0.0075,
+        materials.hair,
+        'mustache-base',
+        false,
+        32,
+      ),
+      cordMesh(
+        [
+          [-0.018, 1.642, 0.092],
+          [0, 1.639, 0.096],
+          [0.018, 1.642, 0.092],
+        ],
+        0.0038,
+        materials.skinShadow,
+        'lips',
+        false,
+        24,
+      ),
+    );
+    const mustacheLocks = [
+      {
+        points: [
+          [0.004, 1.66, 0.098],
+          [0.016, 1.652, 0.101],
+          [0.024, 1.64, 0.096],
+        ],
+        radius: 0.0068,
+      },
+      {
+        points: [
+          [0.02, 1.658, 0.096],
+          [0.032, 1.648, 0.098],
+          [0.04, 1.632, 0.09],
+        ],
+        radius: 0.006,
+      },
+      {
+        points: [
+          [0.034, 1.654, 0.088],
+          [0.045, 1.644, 0.09],
+          [0.052, 1.628, 0.08],
+        ],
+        radius: 0.0052,
+      },
+    ];
+    for (const sideSign of [-1, 1]) {
+      const sideName = sideSign < 0 ? 'right' : 'left';
+      for (const [lockIndex, lock] of mustacheLocks.entries()) {
+        const points = lock.points.map(([xValue, yValue, zValue]) => [sideSign * xValue, yValue, zValue]);
+        headGroup.add(cordMesh(points, lock.radius, materials.hair, sideName + '-mustache-lock-' + lockIndex, false, 24));
+        const tip = points.at(-1);
+        headGroup.add(
+          detailMesh(
+            new THREE.SphereGeometry(lock.radius, 12, 10),
+            materials.hair,
+            sideName + '-mustache-lock-tip-' + lockIndex,
+            tip,
+          ),
+        );
+      }
+    }
+    figure.add(headGroup);
+
     const rightWrist = new THREE.Group();
     rightWrist.name = 'right-wrist';
     rightWrist.position.set(rightWristPoint[0], rightWristPoint[1], rightWristPoint[2]);
@@ -598,6 +852,97 @@
     leftWrist.name = 'left-wrist';
     leftWrist.position.set(leftWristPoint[0], leftWristPoint[1], leftWristPoint[2]);
     figure.add(leftWrist);
+
+    function addFinger(parent, sideName, fingerName, points, radius) {
+      const radii = [radius, radius * 0.88, radius * 0.72];
+      for (let segmentIndex = 0; segmentIndex < 3; segmentIndex += 1) {
+        parent.add(
+          segmentMesh(
+            points[segmentIndex],
+            points[segmentIndex + 1],
+            radii[segmentIndex],
+            materials.skin,
+            sideName + '-' + fingerName + '-finger-' + segmentIndex,
+          ),
+        );
+      }
+    }
+
+    const rightHand = new THREE.Group();
+    rightHand.name = 'right-hand';
+    rightHand.add(
+      detailMesh(
+        new THREE.SphereGeometry(0.052, 24, 18),
+        materials.skin,
+        'right-palm',
+        [0, 0.055, 0.045],
+        undefined,
+        [0.48, 1.08, 1.05],
+      ),
+    );
+    const rightFingerData = [
+      { name: 'index', baseY: 0.092, scale: 1, radius: 0.0095 },
+      { name: 'middle', baseY: 0.068, scale: 1.08, radius: 0.0105 },
+      { name: 'ring', baseY: 0.044, scale: 1, radius: 0.0095 },
+      { name: 'pinky', baseY: 0.02, scale: 0.82, radius: 0.008 },
+    ];
+    for (const finger of rightFingerData) {
+      addFinger(
+        rightHand,
+        'right',
+        finger.name,
+        [
+          [-0.006, finger.baseY, 0.09],
+          [-0.006, finger.baseY, 0.09 + 0.038 * finger.scale],
+          [0.038, finger.baseY, 0.138],
+          [0.07, finger.baseY, 0.098],
+        ],
+        finger.radius,
+      );
+    }
+    rightHand.add(
+      segmentMesh([-0.012, 0.008, 0.055], [-0.014, 0.006, 0.105], 0.011, materials.skin, 'right-thumb-0'),
+      segmentMesh([-0.014, 0.006, 0.105], [0.02, 0.004, 0.132], 0.0095, materials.skin, 'right-thumb-1'),
+    );
+    rightWrist.add(rightHand);
+
+    const leftHand = new THREE.Group();
+    leftHand.name = 'left-hand';
+    leftHand.add(
+      detailMesh(
+        new THREE.SphereGeometry(0.052, 24, 18),
+        materials.skin,
+        'left-palm',
+        [0, -0.055, 0.005],
+        undefined,
+        [0.42, 1.12, 0.88],
+      ),
+    );
+    const leftFingerData = [
+      { name: 'index', baseZ: 0.034, scale: 0.98, radius: 0.0095 },
+      { name: 'middle', baseZ: 0.011, scale: 1.06, radius: 0.0105 },
+      { name: 'ring', baseZ: -0.012, scale: 0.96, radius: 0.0095 },
+      { name: 'pinky', baseZ: -0.034, scale: 0.8, radius: 0.008 },
+    ];
+    for (const finger of leftFingerData) {
+      addFinger(
+        leftHand,
+        'left',
+        finger.name,
+        [
+          [0, -0.108, finger.baseZ],
+          [-0.004, -0.108 - 0.042 * finger.scale, finger.baseZ],
+          [-0.018, -0.108 - 0.068 * finger.scale, finger.baseZ * 0.92],
+          [-0.036, -0.108 - 0.08 * finger.scale, finger.baseZ * 0.84],
+        ],
+        finger.radius,
+      );
+    }
+    leftHand.add(
+      segmentMesh([-0.002, -0.035, 0.046], [-0.004, -0.085, 0.062], 0.011, materials.skin, 'left-thumb-0'),
+      segmentMesh([-0.004, -0.085, 0.062], [-0.006, -0.12, 0.058], 0.0095, materials.skin, 'left-thumb-1'),
+    );
+    leftWrist.add(leftHand);
     return figure;
   }
 
@@ -619,11 +964,23 @@
     linen: new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
     salvar: new THREE.MeshStandardMaterial({ color: '#1d2b4a', side: THREE.DoubleSide }),
     leather: new THREE.MeshStandardMaterial({ color: '#4a2c1a', side: THREE.DoubleSide }),
+    skin: new THREE.MeshStandardMaterial({ color: '#c68b62', side: THREE.DoubleSide }),
+    skinShadow: new THREE.MeshStandardMaterial({ color: '#a96f4b', side: THREE.DoubleSide }),
+    hair: new THREE.MeshStandardMaterial({ color: '#2e1c12', side: THREE.DoubleSide }),
+    sclera: new THREE.MeshStandardMaterial({ color: '#ffffff', side: THREE.DoubleSide }),
+    iris: new THREE.MeshStandardMaterial({ color: '#5a3a20', side: THREE.DoubleSide }),
+    pupil: new THREE.MeshStandardMaterial({ color: '#140d09', side: THREE.DoubleSide }),
   };
   materials.wool.name = 'crimson-wool';
   materials.linen.name = 'white-linen';
   materials.salvar.name = 'indigo-salvar';
   materials.leather.name = 'chestnut-leather';
+  materials.skin.name = 'light-olive-skin';
+  materials.skinShadow.name = 'skin-shadow';
+  materials.hair.name = 'dark-brown-hair';
+  materials.sclera.name = 'eye-sclera';
+  materials.iris.name = 'eye-iris';
+  materials.pupil.name = 'eye-pupil';
 
   try {
     const canvas = document.querySelector('#janus-canvas');
