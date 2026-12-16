@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Seat the matchlock barrel on the stock fore-end front edge so the barrel, muzzle, bands, and ramrod render along the fore-end instead of inside it.
-
-Existing Issue: The barrel axis at z 0.262 with radius 0.0155 ends at z 0.2775, behind the beveled fore-end front edge near z 0.280 at fore-end heights, so the barrel tube lies wholly inside the stock below the stock top and only its length above the stock renders. Severity: 4/10
-
-Existing Risk: 4/10 - The fore-end reads as a plain wooden plank with the barrel, ramrod relation, and tang mis-seated inside it, which the first side or front framing view exposes as unfinished weapon geometry.
-
-Proposal Risk: 2/10 - Shifting the barrel axis to the front edge moves several named parts together, so a part left behind would show as a step at the muzzle or a ramrod clipping the barrel in the verification view.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2645 "seat the matchlock barrel on the stock fore-end front edge". In demo/janus/soldier.js matchlock group, move the matchlock-barrel cord axis from z 0.262 to the beveled stock front edge, about z 0.28 at fore-end heights, and move the parts seated on that axis with it: matchlock-muzzle and matchlock-bore positions, the three matchlock-barrel-band ring centers, and the z of the matchlock-stock-pin pair on both faces. Move matchlock-ramrod to sit just in front of the relocated barrel surface (about z 0.297 with a slight embed into the barrel) and end it at the stock top near y 1.78 instead of running beside the barrel up to y 2.0, rework matchlock-fore-end-cap so its ring encircles the stock plus the relocated barrel at y 1.735 (center z near 0.267 with a larger radiusB than the current 0.021), and lay matchlock-barrel-tang along the stock back edge at the wrist instead of centered inside the stock where only one corner emerges through the back edge. Keep all part names unchanged for the runtime tests in scripts/demo-janus.test.mjs, extend the seating test there to assert the matchlock-barrel curve points from the fake TubeGeometry arguments sit at the new axis z, and verify front and side screenshots show the barrel half-proud along the fore-end with bands and ramrod continuous and no floating or intersecting parts.
-
-
 * Strengthen the weapon seating test to check the right-hand curl around the stock and the yatağan beside the left hand instead of only mesh x positions.
 
 Existing Issue: The seating test asserts only the stock mesh position values and that the scabbard origin x is greater than the left wrist x, without referencing the right hand, the finger curl, or either seating height in y. Severity: 4/10

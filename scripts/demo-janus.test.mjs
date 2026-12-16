@@ -758,6 +758,49 @@ describe('demo/janus headwear, sash, and weapons', () => {
     const leftWrist = nodes.find((node) => node.name === 'left-wrist');
     expect(leftWrist).toBeDefined();
     expect(scabbard.position.x).toBeGreaterThan(leftWrist.position.x);
+    const barrel = nodes.find((node) => node.name === 'matchlock-barrel');
+    expect(barrel).toBeDefined();
+    const barrelPoints = barrel.geometry.args[0].points;
+    for (const point of barrelPoints) {
+      expect(point.z).toBeCloseTo(0.28);
+    }
+    for (const seatedName of ['matchlock-muzzle', 'matchlock-bore']) {
+      const seated = nodes.find((node) => node.name === seatedName);
+      expect(seated).toBeDefined();
+      expect(seated.position.z).toBeCloseTo(0.28);
+    }
+    for (let bandIndex = 0; bandIndex < 3; bandIndex += 1) {
+      const band = nodes.find((node) => node.name === `matchlock-barrel-band-${bandIndex}`);
+      expect(band).toBeDefined();
+      const bandPoints = band.geometry.args[0].points;
+      const bandMinZ = Math.min(...bandPoints.map((point) => point.z));
+      const bandMaxZ = Math.max(...bandPoints.map((point) => point.z));
+      expect((bandMinZ + bandMaxZ) / 2).toBeCloseTo(0.28);
+    }
+    for (const pinSide of ['outer', 'inner']) {
+      for (let pinIndex = 0; pinIndex < 2; pinIndex += 1) {
+        const pin = nodes.find((node) => node.name === `matchlock-stock-pin-${pinSide}-${pinIndex}`);
+        expect(pin).toBeDefined();
+        expect(pin.position.z).toBeCloseTo(0.28);
+      }
+    }
+    const ramrod = nodes.find((node) => node.name === 'matchlock-ramrod');
+    expect(ramrod).toBeDefined();
+    const ramrodPoints = ramrod.geometry.args[0].points;
+    for (const point of ramrodPoints) {
+      expect(point.z).toBeCloseTo(0.297);
+    }
+    expect(Math.max(...ramrodPoints.map((point) => point.y))).toBeCloseTo(1.78);
+    const cap = nodes.find((node) => node.name === 'matchlock-fore-end-cap');
+    expect(cap).toBeDefined();
+    const capPoints = cap.geometry.args[0].points;
+    expect(Math.max(...capPoints.map((point) => point.z))).toBeGreaterThanOrEqual(0.294);
+    expect(Math.min(...capPoints.map((point) => point.z))).toBeLessThanOrEqual(0.247);
+    const tang = nodes.find((node) => node.name === 'matchlock-barrel-tang');
+    expect(tang).toBeDefined();
+    expect(tang.position.y).toBeCloseTo(1.51);
+    expect(tang.position.z).toBeCloseTo(0.235);
+    expect(tang.rotation.x).toBeCloseTo(0.03);
   });
 
   it('renders the matchlock trigger and trigger guard outside the stock back edge', () => {

@@ -1163,9 +1163,9 @@
       detailMesh(stockGeometry, materials.wood, 'matchlock-stock', [-0.202, 0, 0.255], [0, -Math.PI / 2, 0]),
       cordMesh(
         [
-          [-0.22, 1.52, 0.262],
-          [-0.22, 1.74, 0.262],
-          [-0.22, 1.96, 0.262],
+          [-0.22, 1.52, 0.28],
+          [-0.22, 1.74, 0.28],
+          [-0.22, 1.96, 0.28],
         ],
         0.0155,
         materials.steel,
@@ -1175,9 +1175,9 @@
       ),
       cordMesh(
         [
-          [-0.22, 1.58, 0.283],
-          [-0.22, 1.82, 0.283],
-          [-0.22, 2, 0.282],
+          [-0.22, 1.58, 0.297],
+          [-0.22, 1.68, 0.297],
+          [-0.22, 1.78, 0.297],
         ],
         0.0042,
         materials.wood,
@@ -1196,23 +1196,23 @@
       [0.017, 0.1],
     ].map(([radius, height]) => new THREE.Vector2(radius, height));
     matchlockGroup.add(
-      detailMesh(new THREE.LatheGeometry(muzzleProfile, 36), materials.steel, 'matchlock-muzzle', [-0.22, 1.94, 0.262]),
-      detailMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 24), materials.hair, 'matchlock-bore', [-0.22, 2.042, 0.262]),
-      ringMesh([-0.22, 1.735, 0.259], [0, 1, 0], 0.022, 0.021, 0.0045, materials.brass, 'matchlock-fore-end-cap'),
-      detailMesh(new THREE.BoxGeometry(0.014, 0.11, 0.018), materials.steel, 'matchlock-barrel-tang', [-0.22, 1.55, 0.25], [0.35, 0, 0]),
+      detailMesh(new THREE.LatheGeometry(muzzleProfile, 36), materials.steel, 'matchlock-muzzle', [-0.22, 1.94, 0.28]),
+      detailMesh(new THREE.CylinderGeometry(0.016, 0.016, 0.004, 24), materials.hair, 'matchlock-bore', [-0.22, 2.042, 0.28]),
+      ringMesh([-0.22, 1.735, 0.269], [0, 1, 0], 0.022, 0.027, 0.0045, materials.brass, 'matchlock-fore-end-cap'),
+      detailMesh(new THREE.BoxGeometry(0.014, 0.11, 0.018), materials.steel, 'matchlock-barrel-tang', [-0.22, 1.51, 0.235], [0.03, 0, 0]),
       detailMesh(new THREE.BoxGeometry(0.007, 0.15, 0.048), materials.steel, 'matchlock-lock-plate', [-0.244, 1.45, 0.258]),
       detailMesh(new THREE.BoxGeometry(0.007, 0.15, 0.048), materials.steel, 'matchlock-lock-plate-reverse', [-0.199, 1.45, 0.258]),
       detailMesh(new THREE.BoxGeometry(0.04, 0.06, 0.006), materials.brass, 'matchlock-butt-plate', [-0.22, 0.955, 0.208], [0.4, 0, 0]),
     );
     for (const [bandIndex, bandHeight] of [1.63, 1.8, 1.93].entries()) {
       matchlockGroup.add(
-        ringMesh([-0.22, bandHeight, 0.262], [0, 1, 0], 0.0185, 0.0185, 0.0045, materials.brass, 'matchlock-barrel-band-' + bandIndex),
+        ringMesh([-0.22, bandHeight, 0.28], [0, 1, 0], 0.0185, 0.0185, 0.0045, materials.brass, 'matchlock-barrel-band-' + bandIndex),
       );
     }
     for (const [pinIndex, pinHeight] of [1.6, 1.7].entries()) {
       matchlockGroup.add(
-        detailMesh(new THREE.SphereGeometry(0.006, 12, 10), materials.brass, 'matchlock-stock-pin-outer-' + pinIndex, [-0.245, pinHeight, 0.262]),
-        detailMesh(new THREE.SphereGeometry(0.006, 12, 10), materials.brass, 'matchlock-stock-pin-inner-' + pinIndex, [-0.197, pinHeight, 0.262]),
+        detailMesh(new THREE.SphereGeometry(0.006, 12, 10), materials.brass, 'matchlock-stock-pin-outer-' + pinIndex, [-0.245, pinHeight, 0.28]),
+        detailMesh(new THREE.SphereGeometry(0.006, 12, 10), materials.brass, 'matchlock-stock-pin-inner-' + pinIndex, [-0.197, pinHeight, 0.28]),
       );
     }
     matchlockGroup.add(
