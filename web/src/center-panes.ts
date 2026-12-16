@@ -26,18 +26,48 @@ export function rootEntriesInPane(entries: TabEntry[], pane: 'left' | 'right'): 
   return entriesInPane(entries, pane).filter((entry) => rootEntryOf(entry, entries) === entry);
 }
 
+function rememberedDescendantEntry(
+  root: TabEntry,
+  entries: TabEntry[],
+  pane: 'left' | 'right',
+): TabEntry | undefined {
+  const identity = root.tab.displayedDescendantIdentity;
+  if (identity === undefined) return undefined;
+  const displayed = entries.find((entry) => entry.tab.tabIdentity === identity
+    && !entry.tab.hidden && !entry.tab.dock
+    && centerPane(entry.tab) === pane
+    && rootEntryOf(entry, entries) === root);
+  return displayed === root ? undefined : displayed;
+}
+
+export function slotDisplayedEntry(
+  root: TabEntry,
+  entries: TabEntry[],
+  pane: 'left' | 'right',
+  current: TabEntry,
+): TabEntry {
+  if (rootEntryOf(current, entries) === root) return current;
+  return rememberedDescendantEntry(root, entries, pane) ?? root;
+}
+
+function projectSlotTab(root: TabEntry, displayed: TabEntry): TabView {
+  if (displayed === root) return root.tab;
+  return {
+    ...root.tab,
+    label: displayed.tab.label,
+    title: displayed.tab.title,
+    dotColor: displayed.tab.dotColor,
+    busy: displayed.tab.busy,
+    groupColor: displayed.tab.groupColor,
+  };
+}
+
 export function slotTabsInPane(entries: TabEntry[], pane: 'left' | 'right', current: TabEntry): TabView[] {
   const root = rootEntryOf(current, entries);
-  return rootEntriesInPane(entries, pane).map((entry) => (entry === root && entry !== current
-    ? {
-      ...entry.tab,
-      label: current.tab.label,
-      title: current.tab.title,
-      dotColor: current.tab.dotColor,
-      busy: current.tab.busy,
-      groupColor: current.tab.groupColor,
-    }
-    : entry.tab));
+  return rootEntriesInPane(entries, pane).map((entry) => {
+    const displayed = entry === root ? current : rememberedDescendantEntry(entry, entries, pane);
+    return displayed ? projectSlotTab(entry, displayed) : entry.tab;
+  });
 }
 
 export function selectedIndexForPane(

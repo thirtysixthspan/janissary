@@ -171,6 +171,66 @@ describe('setDock', () => {
   });
 });
 
+describe('displayed nested member memory', () => {
+  const family = () => {
+    const root = nestedTab('root', 'root-incarnation');
+    const child = nestedTab('child', 'child-incarnation', 'root-incarnation');
+    const grandchild = nestedTab('grandchild', 'grandchild-incarnation', 'child-incarnation');
+    const otherChild = nestedTab('other-child', 'other-child-incarnation', 'root-incarnation');
+    const shell = nestedTab('shell', 'shell-incarnation');
+    return { root, child, grandchild, otherChild, shell, tabs: [root, child, grandchild, otherChild, shell] };
+  };
+
+  it('records the displayed child identity and keeps it across a switch to another hierarchy', () => {
+    const { root, child, tabs } = family();
+    const port = makePort(tabs, 0);
+
+    setActiveTab(port, 1);
+    expect(root.runtime?.displayedDescendantIdentity).toBe(tabIdentityOf(child));
+
+    setActiveTab(port, 4);
+    expect(port.tabs[port.activeTab]?.label).toBe('shell');
+    expect(root.runtime?.displayedDescendantIdentity).toBe(tabIdentityOf(child));
+  });
+
+  it('replaces the remembered member with a grandchild and clears it when the root itself is selected', () => {
+    const { root, grandchild, otherChild, tabs } = family();
+    const port = makePort(tabs, 0);
+
+    setActiveTab(port, 2);
+    expect(root.runtime?.displayedDescendantIdentity).toBe(tabIdentityOf(grandchild));
+
+    setActiveTab(port, 3);
+    expect(root.runtime?.displayedDescendantIdentity).toBe(tabIdentityOf(otherChild));
+
+    setActiveTab(port, 0);
+    expect(root.runtime?.displayedDescendantIdentity).toBeUndefined();
+  });
+
+  it('records the remembered member for both pane selections', () => {
+    const rootLeft = nestedTab('root-left', 'root-left-incarnation', undefined, 'left');
+    const childLeft = nestedTab('child-left', 'child-left-incarnation', 'root-left-incarnation', 'left');
+    const rootRight = nestedTab('root-right', 'root-right-incarnation', undefined, 'right');
+    const childRight = nestedTab('child-right', 'child-right-incarnation', 'root-right-incarnation', 'right');
+    const port = makePort([rootLeft, childLeft, rootRight, childRight], 1, 'child-right');
+
+    repairSelections(port);
+
+    expect(rootLeft.runtime?.displayedDescendantIdentity).toBe(tabIdentityOf(childLeft));
+    expect(rootRight.runtime?.displayedDescendantIdentity).toBe(tabIdentityOf(childRight));
+  });
+
+  it('clears the remembered member when the displayed descendant closes back to its ancestor', () => {
+    const { root, tabs } = family();
+    const port = makePort(tabs, 1);
+
+    closeTab(port, 1);
+
+    expect(port.tabs[port.activeTab]?.label).toBe('root');
+    expect(root.runtime?.displayedDescendantIdentity).toBeUndefined();
+  });
+});
+
 describe('moveTabToOtherPane', () => {
   it('does nothing for an index naming no tab, or with no active tab', () => {
     const port = makePort(split());

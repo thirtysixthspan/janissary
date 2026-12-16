@@ -185,6 +185,32 @@ describe('CenterActionArea', () => {
     expect(closeTab).toHaveBeenCalledWith(4);
   });
 
+  it('restores the remembered child from an inactive hierarchy slot and closes that child from its slot', () => {
+    const tabs = nestedTabs();
+    tabs[0] = { ...tabs[0], displayedDescendantIdentity: 'id-child-left' };
+    const { container, send, closeTab } = renderArea(tabs, 2, undefined);
+    expect(container.querySelector('.center-strip-left')?.textContent).toContain('child-left');
+    expect(container.querySelector('.center-strip-left')?.textContent).not.toContain('root-left');
+
+    fireEvent.mouseDown(screen.getByText('child-left'));
+    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 1 } });
+
+    const slot = screen.getByText('child-left').closest('.tab') as HTMLElement;
+    fireEvent.click(slot.querySelector('.tab-close') as Element);
+    expect(closeTab).toHaveBeenCalledWith(1);
+  });
+
+  it('falls back to the root when an inactive slot remembers a missing descendant', () => {
+    const tabs = nestedTabs();
+    tabs[0] = { ...tabs[0], displayedDescendantIdentity: 'id-missing' };
+    const { container, send } = renderArea(tabs, 2, undefined);
+    expect(container.querySelector('.center-strip-left')?.textContent).toContain('root-left');
+    expect(container.querySelector('.center-strip-left')?.textContent).not.toContain('child-left');
+
+    fireEvent.mouseDown(screen.getByText('root-left'));
+    expect(send).toHaveBeenCalledWith({ method: 'setActiveTab', params: { index: 0 } });
+  });
+
   it('draws the displayed child dot and group colors on its relabelled root slot, and the root colors again once the root is displayed', () => {
     const tabs = nestedTabs();
     tabs[0] = { ...tabs[0], dotColor: 'rgb(200, 0, 0)', groupColor: 'rgb(150, 0, 0)' };

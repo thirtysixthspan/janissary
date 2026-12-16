@@ -155,6 +155,7 @@ export function buildTabView(tab: Tab, {
     label: tab.label,
     tabIdentity: tabIdentityOf(tab),
     ...(tab.parentIncarnation !== undefined && { parentIdentity: incarnationIdentity(tab.parentIncarnation) }),
+    ...(tab.runtime?.displayedDescendantIdentity !== undefined && { displayedDescendantIdentity: tab.runtime.displayedDescendantIdentity }),
     ...(tab.hidden && { hidden: true }),
     ...(tab.systemShell && { systemShell: true }),
     backgroundReplies: backgroundRepliesFor(tab),

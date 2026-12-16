@@ -296,6 +296,10 @@ export type TabRuntime = {
   // Host-owned id for this open tab incarnation. Unlike its label, it is never reused and survives
   // tab-array projections that shallow-copy the record when another tab closes. In-memory only.
   incarnation?: string;
+  // Stable public identity of the nested descendant last displayed in this root's hierarchy slot,
+  // kept while another tab is active so selecting the slot returns to that member. Absent while the
+  // root itself is displayed and on non-root tabs. In-memory only.
+  displayedDescendantIdentity?: string;
   closing?: boolean;
   serverPtyExitId?: string;
   editorSyncGeneration?: number;
