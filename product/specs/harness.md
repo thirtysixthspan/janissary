@@ -1301,6 +1301,8 @@ unless `logEnabled` is false; the command only opens the file. It is a point-in-
 file as it stands, not a live view, so re-running it after more activity opens a newer version of
 the same growing file.
 
+After a `harness transcript failed` notification, the file contains only the entries saved before the failure, if any. The monitor still receives new entries.
+
 What the transcript carries that a capture cannot is **subagent** activity. When a harness dispatches
 a subagent, the terminal shows only a collapsed progress line, so the subagent's own prompts, tool
 calls, and results appear nowhere on screen; in the transcript they appear as ordinary entries,

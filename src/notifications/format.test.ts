@@ -100,6 +100,7 @@ describe('notificationText', () => {
     ['transcript-unavailable', 'no harness transcript found'],
     ['ssh-recording-failed', 'ssh recording failed'],
     ['harness-recording-failed', 'harness recording failed'],
+    ['harness-transcript-failed', 'harness transcript failed'],
     ['shell-recording-failed', 'shell recording failed'],
     ['shell-transcript-failed', 'shell transcript failed'],
   ] as const)('renders the fixed body for %s', (event, text) => {

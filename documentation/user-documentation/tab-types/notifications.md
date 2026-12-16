@@ -222,6 +222,8 @@ Typing either `notifications` or `notify` also writes one line into the transcri
 
 `shell transcript failed` means a shell tab's plain-text transcript could not be written, so it has stopped for the rest of that tab's life. It is reported once per open tab, however many times the transcript fails, and nothing is reported for a failure that shows up after the tab has closed. A later tab that reuses the label is reported afresh. The shell and its recording keep running, and the tab's **Open transcript** button still opens whatever was written.
 
+`harness transcript failed` means Janissary stopped writing the harness tab's session transcript to disk. The feed reports it once per transcript. Live monitors keep receiving entries, and any text already saved remains available.
+
 These diagnostics bypass the seven configured event toggles and focus suppression, and they land in the queue and toast the same way other notifications do.
 
 `No opener for ".xyz" files.` means you opened a file type Janissary has no viewer for, whether you typed `open` or double-clicked a row in the [file navigator](/user-documentation/tab-types/file-navigator). It arrives here rather than in the tab you opened from, because a file navigator has no transcript of its own to print it in. See [Opening files and pages](/user-documentation/tab-types/opening-files).

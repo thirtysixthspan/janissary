@@ -44,6 +44,7 @@ The transcript file is `.janissary/transcripts/harness/<label>-<timestamp>.txt`,
 scheme as captures and recordings. It is created **lazily, on the first entry** — a harness that
 never produces one leaves no empty file — appended to for the life of the tab, and never truncated.
 Closing the harness tab or quitting the application stops transcript collection and closes the file.
+If opening or writing the file fails, or if more than 4 MiB would wait to reach disk, Janissary stops writing it and reports `harness transcript failed` once under the tab. Monitors continue to receive new transcript entries, and any text already saved stays available.
 Transcripts survive a restart and quitting. Once per launch a background sweep that startup does not
 wait for deletes `.txt` files directly in the directory whose last modification is more than
 `logRetentionInDays` days before launch; a value of `0` deletes every file from earlier runs but never

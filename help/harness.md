@@ -30,6 +30,8 @@ Codex trusts a workspace created for its harness session, so startup skips the d
 - `harness capture reviewer` opens a screen capture from the harness tab labeled `reviewer`.
 - `harness transcript reviewer` opens the session transcript from the harness tab labeled `reviewer`.
 
+If the notifications feed shows `harness transcript failed`, the command can still open the part already saved. Live monitors keep receiving new entries.
+
 The `--model` value must be enabled in the current catalog. Use `models` to review or refresh that catalog; a disabled or unknown model is refused with `Unknown model "<model>" for harness "<name>" — add it to known-models.json.`
 
 In the New harness dialog, the **Role** selector is the first row and defaults to `(none)`, so the dialog behaves as before until a role is chosen. It offers only roles with at least one catalog-enabled entry, and it is disabled showing only `(none)` when no role qualifies; a role whose stored name contains whitespace is not offered, because the command it builds carries the name as one token after `--role`. Choosing a role disables Harness, Model, and Effort, clearing Model and Effort, and **Create** then submits `harness --role <name>` with the remaining toggles; choosing `(none)` re-enables Harness, Model, and Effort.

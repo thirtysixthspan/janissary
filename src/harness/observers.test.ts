@@ -7,6 +7,7 @@ import { HarnessTranscriptTailer } from './transcript/tailer.js';
 import * as config from '../config.js';
 import type { Managers } from '../managers.js';
 import type { RemoteChannel } from '../remote/channel/index.js';
+import { notify } from '../notifications/index.js';
 
 // `harnessRuntime()` has no dedicated test file today (`observers.test.ts` — the wiring it does is
 // only exercised indirectly through `harness/manager.test.ts`). This covers the one branch the
@@ -132,6 +133,19 @@ describe('harnessRuntime', () => {
     });
     try {
       expect(vi.mocked(HarnessTranscriptTailer).mock.lastCall?.[3]).toBe(true);
+    } finally { runtime.dispose(); }
+  });
+
+  it('reports transcript write failures separately from source failures', () => {
+    vi.mocked(notify).mockClear();
+    vi.mocked(createTranscriptSource).mockReturnValueOnce({ poll: () => [], resolved: () => false });
+    const managers = makeManagers();
+    const runtime = harnessRuntime({
+      managers, name: 'claude', label: 'claude', id: 'pty-1', cwd: '/repo', autoApprove: false, autoResume: false, channel: undefined,
+    });
+    try {
+      vi.mocked(HarnessTranscriptTailer).mock.lastCall?.[4]?.();
+      expect(notify).toHaveBeenCalledExactlyOnceWith(managers, 'harness-transcript-failed', 'claude');
     } finally { runtime.dispose(); }
   });
 

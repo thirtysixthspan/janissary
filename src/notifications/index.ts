@@ -24,6 +24,7 @@ export type NotificationEventType =
   | 'question'
   | 'question-withdrawn'
   | 'transcript-unavailable'
+  | 'harness-transcript-failed'
   | 'ssh-recording-failed'
   | 'harness-recording-failed'
   | 'shell-recording-failed'
@@ -98,6 +99,8 @@ export const EXPLICIT_EVENTS: Record<ExplicitNotificationEvent, true> = {
   question: true,
   // A harness session record is missing, leaving only screen snapshots.
   'transcript-unavailable': true,
+  // A harness's plain-text transcript file was abandoned after a write failure.
+  'harness-transcript-failed': true,
   // An SSH session recording was abandoned after a write failure.
   'ssh-recording-failed': true,
   // A harness session recording was abandoned after a write failure.

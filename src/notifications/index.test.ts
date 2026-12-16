@@ -314,6 +314,12 @@ describe('shouldNotify — shell-transcript-failed event', () => {
   });
 });
 
+describe('shouldNotify — harness-transcript-failed event', () => {
+  it.each(['janus', 'devbox'])('reports with all ambient toggles off while %s is active', (active) => {
+    expect(shouldNotify(allOff, 'harness-transcript-failed', 'devbox', active)).toBe(true);
+  });
+});
+
 describe('shouldNotify — e2e-browser-gone event', () => {
   it('fires regardless of the per-event toggles, like the other explicit events', () => {
     expect(shouldNotify(allOff, 'e2e-browser-gone', 'claude', 'janus')).toBe(true);

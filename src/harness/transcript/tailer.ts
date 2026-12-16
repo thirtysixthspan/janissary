@@ -1,4 +1,4 @@
-import { createWriteStream, type WriteStream } from 'node:fs';
+import { BoundedAppendFile, MAX_PENDING_APPEND_BYTES } from '../../bounded-append-file.js';
 import { ensureHarnessTranscriptDirectory, harnessTranscriptPath } from '../transcript-file.js';
 import type { TranscriptPollResult, TranscriptSource } from './source.js';
 
@@ -14,24 +14,34 @@ const RESOLVE_DEADLINE_MS = 120_000;
 // started mid-session finds a populated buffer and `harness transcript` works on an unmonitored tab.
 //
 // The `.janissary/transcripts/harness/` file is opened lazily on the first entry (a harness that
-// never produces one leaves no empty file) through a single long-lived append stream, exactly as
+// never produces one leaves no empty file) through a bounded append stream, exactly as
 // `HarnessRecorder` does. With `persist` false (`logEnabled` off) that file is never opened at all,
 // but entries still accumulate in memory for monitors.
 export class HarnessTranscriptTailer {
   private timer: NodeJS.Timeout | undefined;
   private entries: string[] = [];
-  private stream: WriteStream | undefined;
-  private file: string | undefined;
+  private readonly file: BoundedAppendFile | undefined;
   private readonly startedAt = Date.now();
   private disposed = false;
   private notified = false;
 
   constructor(
-    private label: string,
+    label: string,
     private source: TranscriptSource,
     private onUnavailable: (error?: string) => void,
-    private readonly persist: boolean,
+    persist: boolean,
+    onFileFailure: () => void = () => {},
   ) {
+    if (persist) {
+      this.file = new BoundedAppendFile(
+        () => {
+          ensureHarnessTranscriptDirectory();
+          return harnessTranscriptPath(label, this.startedAt);
+        },
+        MAX_PENDING_APPEND_BYTES,
+        onFileFailure,
+      );
+    }
     this.timer = setInterval(() => { this.tick(); }, POLL_INTERVAL_MS);
     this.timer.unref();
   }
@@ -40,8 +50,7 @@ export class HarnessTranscriptTailer {
     if (this.disposed) return;
     this.disposed = true;
     this.stopPolling();
-    this.stream?.end();
-    this.stream = undefined;
+    void this.file?.dispose();
   }
 
   // The entries this tab has accumulated after `index`. Callers keep their own index, so two
@@ -53,7 +62,7 @@ export class HarnessTranscriptTailer {
   // The transcript file's path once anything has been written to it, or undefined while the tab has
   // produced no entries — which is what `harness transcript` reports on.
   transcriptFile(): string | undefined {
-    return this.file;
+    return this.file?.openedPath();
   }
 
   private tick(): void {
@@ -76,23 +85,7 @@ export class HarnessTranscriptTailer {
 
   private append(blocks: string[]): void {
     this.entries.push(...blocks);
-    if (!this.persist) return;
-    if (!this.stream) this.open();
-    this.stream?.write(blocks.map((block) => block + '\n\n').join(''));
-  }
-
-  private open(): void {
-    try {
-      ensureHarnessTranscriptDirectory();
-      this.file = harnessTranscriptPath(this.label, this.startedAt);
-      const stream = createWriteStream(this.file, { flags: 'a' });
-      // A stream's async `'error'` event would otherwise escape and crash the process; entries keep
-      // accumulating in memory, they just stop being persisted.
-      stream.on('error', () => { this.stream = undefined; });
-      this.stream = stream;
-    } catch {
-      this.file = undefined;
-    }
+    this.file?.write(blocks.map((block) => block + '\n\n').join(''));
   }
 
   // A terminal read error or resolution deadline stops gathering entries. Screen snapshots and

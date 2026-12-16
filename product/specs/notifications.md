@@ -179,6 +179,7 @@ These event types can produce a notification line:
   reports `no harness transcript found`. A fatal read reports
   `could not read OpenCode session transcript: <reason>` immediately. Either report appears once
   under the affected tab. Screen snapshots and any earlier transcript remain available.
+- **`harness-transcript-failed`** appears as `harness transcript failed` once when a harness tab's transcript file stops accepting writes. It is explicit and appears even while the harness tab is active. It defaults to a desktop banner with the `error` cue. The harness and its live monitor continue running.
 - **`ssh-recording-failed`** — an ssh tab's session recording could not be written, so the session is
   no longer being recorded (see [[harness-recording]]). The line reads `ssh recording failed` and is
   recorded once per tab, never repeated. Like the explicit events, it fires even while the ssh tab is
@@ -413,7 +414,7 @@ on reconnect.
 
 A live notification can also ask each connected browser window to show a desktop alert or
 play a short sound, according to its per-type `alerts` entry in `.janissary/notifications.json`. This includes `question`, `question-withdrawn`, `harness-idle`, `manual`, `auto-approve`, `auto-approve-no-workspace`, `auto-resume`,
-`editor-suggest`, `transcript-unavailable`, the three recording-failed events, `shell-transcript-failed`,
+`editor-suggest`, `transcript-unavailable`, the three recording-failed events, `harness-transcript-failed`, `shell-transcript-failed`,
 `e2e-browser-gone`, `file-operation`, `open-unsupported`, `layout`, `tab`, `plugin-note`, `plugin-failure`,
 `mcp-failed`, `schedule-late`, `system-schedule-fire`, `models-refresh`, the two remote-session events, the three launch events, and `remote-refused`.
 Every event type is configured independently in `.janissary/notifications.json` under `alerts`, using the event's hyphenated name. Each entry selects whether to show a desktop banner and one of the `success`, `warning`, or `error` cues, or `none`. The five ambient events (`state-change`, `schedule-fire`, `agent-start`, `rate-limited`, `command-disabled`) default to no banner and no sound. An opted-in ambient event still must pass its `notifications.events` toggle and focus suppression before it can alert.
