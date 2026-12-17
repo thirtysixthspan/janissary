@@ -1169,7 +1169,15 @@ describe('demo/janus uniform, equipment, and staff', () => {
     expect(Math.max(...cardDepths)).toBeGreaterThan(0.13);
     expect(Math.min(...cardDepths)).toBeLessThan(0.13);
     const vanes = scene.getObjectByName('plumeVanes');
-    expect(vanes.children.some((vane) => vane.position.z < 0.13)).toBe(true);
+    const vaneDepths = [];
+    for (const vane of vanes.children) {
+      const position = vane.geometry.getAttribute('position');
+      for (let index = 0; index < position.count; index += 1) {
+        vaneDepths.push(position.getZ(index));
+      }
+    }
+    expect(Math.min(...vaneDepths)).toBeLessThan(0.128 - 0.04);
+    expect(Math.max(...vaneDepths)).toBeGreaterThan(0.128 + 0.04);
   });
 
   it('runs the front-parting cords down the front of the skirt', () => {
