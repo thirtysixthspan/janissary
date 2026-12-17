@@ -96,10 +96,13 @@ function createStatus() {
   return { dataset: { state: 'loading' }, textContent: LOADING_TEXT, hidden: false };
 }
 
-function createCanvasElement() {
+function createCanvasElement(options = {}) {
   const gradient = { addColorStop() {} };
   return {
-    getContext: (type) => (type === '2d' ? { createRadialGradient: () => gradient, fillRect() {} } : {}),
+    getContext: (type) => {
+      if (type !== '2d') return {};
+      return options.failSceneConstruction ? null : { createRadialGradient: () => gradient, fillRect() {} };
+    },
   };
 }
 
@@ -155,7 +158,7 @@ function createRenderHarness(options = {}) {
 
   context.document = {
     querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
-    createElement: () => createCanvasElement(),
+    createElement: () => createCanvasElement(options),
   };
   context.devicePixelRatio = options.devicePixelRatio ?? 1;
 
@@ -396,6 +399,16 @@ describe('demo/janus page shell', () => {
       expect(harness.status.dataset.state).toBe('ready');
       expect(harness.status.hidden).toBe(true);
       expect(harness.observed).toEqual([harness.viewer]);
+    });
+
+    it('reports a scene-construction failure instead of leaving the loading line up', () => {
+      const harness = createRenderHarness({ withObserver: true, failSceneConstruction: true });
+
+      expect(harness.status.dataset.state).toBe('webgl-failed');
+      expect(harness.status.textContent).toBe(WEBGL_FAILURE_TEXT);
+      expect(harness.status.hidden).toBe(false);
+      expect(harness.sizes).toEqual([]);
+      expect(harness.observed).toEqual([]);
     });
 
     it('caps the pixel ratio at two on a high-density display', () => {

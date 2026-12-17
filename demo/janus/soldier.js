@@ -1011,13 +1011,18 @@ function loftGeometry(options) {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
-    var scene = new THREE.Scene();
-    var materials = createMaterialSet(THREE);
-    var figure = buildFigure(THREE, materials);
-    scene.add(figure.root);
-    var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
-    var frameBox = computeFrameBox(THREE, figure.root);
-    buildStudio(THREE, scene, frameBox);
+    try {
+      var scene = new THREE.Scene();
+      var materials = createMaterialSet(THREE);
+      var figure = buildFigure(THREE, materials);
+      scene.add(figure.root);
+      var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+      var frameBox = computeFrameBox(THREE, figure.root);
+      buildStudio(THREE, scene, frameBox);
+    } catch {
+      showWebGLFailure(status);
+      return;
+    }
 
     function draw() {
       renderer.render(scene, camera);
