@@ -542,7 +542,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
           var taper = 1 - row / length;
           var alpha = shade * taper * taper;
           if (alpha <= 0.02) break;
-          var value = Math.round(alpha * 255);
+          var value = Math.round((0.5 + 0.5 * alpha) * 255);
           context.fillStyle = 'rgb(' + value + ',' + value + ',' + value + ')';
           context.fillRect(Math.round(root + drift * (row / length)), maskSize - 1 - row, taper > 0.55 ? 2 : 1, 1);
         }

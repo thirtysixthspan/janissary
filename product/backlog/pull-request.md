@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Close the hair-card coverage gap where the mask's taper falls below the card material's alphaTest, and make the new test prove a surviving pixel.
-
-Existing Issue: The repaired hair mask writes the full taper as gray values down toward zero, but the card material discards every sample below its alphaTest of 0.5, so only the top fraction of each strand renders, every strand whose shade is below 0.5 disappears entirely, and the spec sentence that each fringe fades from root to tip describes more than the render can show. Severity: 4/10
-
-Existing Risk: 4/10 - The fringe silently loses most of its coverage (about 29 percent of strands and most of each strand's length), and the new test stays green because it only requires sub-threshold values to exist rather than any value the material would draw.
-
-Proposal Risk: 3/10 - Remapping the mask changes how dense the fringe looks, so the result needs a browser look, but the geometry and material settings stay untouched and the test can pin the surviving value range.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "keep the hair-card mask taper above the material's alphaTest". In `demo/janus/soldier.js`, `hairMask` inside `fringeCardFactory` should map the computed alpha into the range the card material samples - for example `var value = Math.round((0.5 + 0.5 * alpha) * 255)` - so every painted pixel survives `alphaTest` 0.5 and each strand fades across its whole length instead of only its first fraction; keep the `alpha <= 0.02` break, the two-pixel root width, `ClampToEdgeWrapping`, and the card material's `alphaTest`, `alphaToCoverage`, `transparent`, and `DoubleSide` settings unchanged. In `scripts/demo-janus.test.mjs`, rework "paints every hair-card mask pixel as an opaque gray taper" to assert every recorded string style is an opaque gray with equal channels, that the minimum recorded value is at or above 128, that the maximum is near 255, and that more than one distinct value exists, so a mask the material would discard entirely fails; the old rgba fill style must still fail the opaque-gray match. Update `product/specs/janus-demo.md` only if the resulting fade no longer matches its sentence. Existing head, hand, and card tests must keep passing, and the manual check is opening the demo in the browser and seeing the fringe fade at the mustache, beard, and eyebrow cards.

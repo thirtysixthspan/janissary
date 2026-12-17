@@ -938,6 +938,14 @@ const DETAILED_PARTS = [
   'burn',
 ];
 
+function maskGrayValue(style) {
+  const match = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(style);
+  if (!match) return null;
+  const [red, green, blue] = match.slice(1).map(Number);
+  if (red !== green || green !== blue) return null;
+  return green;
+}
+
 describe('demo/janus head, hands, and grooming', () => {
   it('sculpts the named head, hand, and grooming parts without loading assets', () => {
     for (const name of DETAILED_PARTS) expect(SOLDIER_SOURCE).toContain(name);
@@ -1014,13 +1022,11 @@ describe('demo/janus head, hands, and grooming', () => {
     const harness = createRenderHarness({ withObserver: true });
     const styles = harness.fillStyles.filter((style) => typeof style === 'string');
     expect(styles.length).toBeGreaterThan(0);
+    expect(maskGrayValue('rgba(255, 255, 255, 0.500)')).toBeNull();
     const values = styles.map((style) => {
-      const match = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(style);
-      expect(match).not.toBeNull();
-      const [red, green, blue] = match.slice(1).map(Number);
-      expect(red).toBe(green);
-      expect(green).toBe(blue);
-      return green;
+      const value = maskGrayValue(style);
+      expect(value).not.toBeNull();
+      return value;
     });
     expect(new Set(values).size).toBeGreaterThan(1);
     let lowest = 255;
@@ -1029,7 +1035,7 @@ describe('demo/janus head, hands, and grooming', () => {
       lowest = Math.min(lowest, value);
       highest = Math.max(highest, value);
     }
-    expect(highest).toBeLessThanOrEqual(255);
-    expect(lowest).toBeLessThan(128);
+    expect(lowest).toBeGreaterThanOrEqual(128);
+    expect(highest).toBeGreaterThanOrEqual(250);
   });
 });
