@@ -5,11 +5,20 @@
     status.textContent = 'This demo requires WebGL, which is unavailable in this browser.';
   }
 
+  function showLoadFailure(status) {
+    if (status.dataset.state !== 'loading') return;
+    status.dataset.state = 'load-failed';
+    status.textContent = 'This demo could not load its 3D viewer.';
+  }
+
   function startViewer() {
     var viewer = document.querySelector('#viewer');
     var status = document.querySelector('#status');
     if (!viewer || !status) return;
-    if (typeof THREE === 'undefined') return;
+    if (typeof THREE === 'undefined') {
+      showLoadFailure(status);
+      return;
+    }
 
     var probe = document.createElement('canvas');
     if (!probe.getContext('webgl2')) {

@@ -1,0 +1,16 @@
+# Janus demo
+
+The Janus demo is a standalone, passive Three.js showcase that a visitor opens directly from disk in a browser. It needs no server, no network, and no build at run time: the page loads only local classic scripts and a local stylesheet. The visitor watches; there are no controls, links, or focusable elements. The page fills the viewport with a canvas exposed as an image named `Rotating 3D rendering of a Janissary soldier`, over a dark studio backdrop with a corner vignette, and the document title is exactly `Janissary`.
+
+### Loading and status
+
+The page carries one centered status line over the backdrop, exposed as a polite live region. While the scripts and scene load it reads `Loading 3D viewer…`, using the single-character ellipsis. When the first frame renders successfully, the status line disappears.
+
+### Failure states
+
+A failure replaces the loading line with one exact sentence and stays visible:
+
+- If WebGL is unavailable, or the renderer cannot start, the status line reads `This demo requires WebGL, which is unavailable in this browser.`
+- If the Three.js library script or the page's own script fails to load, or the Three.js library is missing after the script runs, the status line reads `This demo could not load its 3D viewer.`
+
+The first message wins. Once a failure has shown, or a successful frame has hidden the status line, a later failure changes neither the state nor the text, so a damaged library never leaves the loading line up forever and never overwrites a more specific message.

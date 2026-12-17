@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Route a missing Three.js global to a visible failure instead of an endless loading line.
-
-Existing Issue: When the vendor script loads without defining the `THREE` global, `startViewer` returns silently and the status slot stays on "Loading 3D viewer…" with no failure sentence. Severity: 3/10
-
-Existing Risk: 2/10 - A damaged or intercepted vendor bundle looks like a permanent hang, so nobody knows the viewer never started.
-
-Proposal Risk: 1/10 - Only an already-dead path changes its output, and the vendor-bundle test keeps the healthy path pinned.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "show a failure message when the Three.js global is missing". In demo/janus/soldier.js, the `typeof THREE === 'undefined'` guard in `startViewer` returns without touching the status slot; route it to the existing failure display instead (reuse `showWebGLFailure` or add a sibling writer with a sentence like "This demo could not load its 3D viewer."). Extend scripts/demo-janus.test.mjs with a `node:vm` case that stubs `document.querySelector` for `#viewer` and `#status` but provides no `THREE`, then asserts the status `dataset.state` left `loading` and `textContent` changed. The existing WebGL-probe and inline-helper tests must keep passing.
-
-
 * Handle resize failures after the first frame and guard the ResizeObserver.
 
 Existing Issue: `new ResizeObserver(resize).observe(viewer)` runs unguarded after the first draw, so a browser without ResizeObserver throws uncaught, and an exception inside the observer callback is uncaught too because `showWebGLFailure` refuses to write once the state is `ready`. Severity: 3/10

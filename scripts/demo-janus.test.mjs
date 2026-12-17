@@ -209,6 +209,33 @@ describe('demo/janus page shell', () => {
       expect(status.hidden).toBe(true);
     });
 
+    it('reports a load failure when the Three.js global is missing', () => {
+      function run(status) {
+        const context = vm.createContext({
+          document: {
+            querySelector: (selector) => (selector === '#viewer' ? {} : selector === '#status' ? status : null),
+            createElement: () => {
+              throw new Error('the WebGL probe must not run without THREE');
+            },
+          },
+        });
+        expect(() => new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context)).not.toThrow();
+      }
+
+      const status = createStatus();
+      run(status);
+      expect(status.dataset.state).toBe('load-failed');
+      expect(status.textContent).toBe(LOAD_FAILURE_TEXT);
+      expect(status.hidden).toBe(false);
+
+      for (const state of ['load-failed', 'webgl-failed', 'ready']) {
+        const settled = { dataset: { state }, textContent: `${state} message`, hidden: state === 'ready' };
+        run(settled);
+        expect(settled.dataset.state).toBe(state);
+        expect(settled.textContent).toBe(`${state} message`);
+      }
+    });
+
     it('reports WebGL failure from the probe without constructing a renderer', () => {
       const status = createStatus();
       const viewer = {};
