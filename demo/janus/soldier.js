@@ -207,6 +207,86 @@ function profileAt(part, height) {
   return rows.at(-1);
 }
 
+// The sanjak banner: one 64-column by 48-row grid from hoist to fly, tied along
+// the upper staff below the finial. Its hoist stops clear of the right hand, and
+// every row is a drooping arc whose rest width comes from the baked banner rows.
+var BANNER_FLY_DROOP_DEGREES = 60;
+var BANNER_GRID = (function () {
+  var columns = 64;
+  var rows = 48;
+  var hoistTop = FIGURE_LANDMARKS.finialTip - 0.16 - 0.03;
+  var hoistBottom = STAFF_BAND_HEIGHTS[0];
+  var hoistHeight = hoistTop - hoistBottom;
+  var widestRowWidth = 0;
+  for (var row = 0; row < rows; row += 1) {
+    var height = hoistTop - (hoistHeight * row) / (rows - 1);
+    widestRowWidth = Math.max(widestRowWidth, 2 * profileAt('banner', height).halfWidth);
+  }
+  return {
+    columns: columns,
+    rows: rows,
+    hoistTop: hoistTop,
+    hoistBottom: hoistBottom,
+    hoistHeight: hoistHeight,
+    widestRowWidth: widestRowWidth,
+    boundingRadius: widestRowWidth + hoistHeight / 2 + 0.1,
+  };
+})();
+
+// The hoist height of one grid row, in metres above the sole.
+function bannerHoistHeight(row) {
+  return BANNER_GRID.hoistTop - (BANNER_GRID.hoistHeight * row) / (BANNER_GRID.rows - 1);
+}
+
+// One row's rest width along the cloth: the baked banner outline at that row's
+// hoist height, doubled because REFERENCE_PROFILES stores half-widths.
+function bannerRowWidth(row) {
+  return 2 * profileAt('banner', bannerHoistHeight(row)).halfWidth;
+}
+
+// Writes the rest drape in place and returns the same two arrays. The hoist
+// column stays pinned; every row is an arc of its rest width whose tangent eases
+// from horizontal at the hoist to 60 degrees below horizontal at the fly; the
+// cloth lies in z = 0 with +z unit normals. Pure: no THREE, no DOM.
+function bannerRestDrape(positions, normals) {
+  var columns = BANNER_GRID.columns;
+  var rows = BANNER_GRID.rows;
+  var droop = (BANNER_FLY_DROOP_DEGREES * Math.PI) / 180;
+  var samples = 8;
+  for (var row = 0; row < rows; row += 1) {
+    var hoistY = bannerHoistHeight(row);
+    var width = bannerRowWidth(row);
+    var x = 0;
+    var y = hoistY;
+    var base = row * columns * 3;
+    positions[base] = 0;
+    positions[base + 1] = hoistY;
+    positions[base + 2] = 0;
+    normals[base] = 0;
+    normals[base + 1] = 0;
+    normals[base + 2] = 1;
+    for (var column = 1; column < columns; column += 1) {
+      var from = (column - 1) / (columns - 1);
+      var to = column / (columns - 1);
+      var step = (to - from) / samples;
+      for (var sample = 0; sample < samples; sample += 1) {
+        var s = from + (sample + 0.5) * step;
+        var angle = (droop * (1 - Math.cos(Math.PI * s))) / 2;
+        x += Math.cos(angle) * width * step;
+        y -= Math.sin(angle) * width * step;
+      }
+      var index = base + column * 3;
+      positions[index] = x;
+      positions[index + 1] = y;
+      positions[index + 2] = 0;
+      normals[index] = 0;
+      normals[index + 1] = 0;
+      normals[index + 2] = 1;
+    }
+  }
+  return { positions: positions, normals: normals };
+}
+
 // The boot shaft's superellipse exponent, shared by the loft and the finish
 // details that must sit on its surface.
 var BOOT_SHAFT_EXPONENT = 2.2;
@@ -1962,11 +2042,219 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     return boots;
   }
 
+  // The banner grid: 64 columns from hoist to fly by 48 rows from top to bottom,
+  // positions and normals dynamic so the breeze can rewrite them in place, and a
+  // bounding sphere assigned once to cover the rest drape and the whole sweep.
+  function createBannerGeometry(THREE) {
+    var columns = BANNER_GRID.columns;
+    var rows = BANNER_GRID.rows;
+    var positions = new Float32Array(columns * rows * 3);
+    var normals = new Float32Array(columns * rows * 3);
+    bannerRestDrape(positions, normals);
+    var uvs = new Float32Array(columns * rows * 2);
+    var indices = [];
+    for (var row = 0; row < rows; row += 1) {
+      for (var column = 0; column < columns; column += 1) {
+        var vertex = row * columns + column;
+        uvs[vertex * 2] = column / (columns - 1);
+        uvs[vertex * 2 + 1] = row / (rows - 1);
+      }
+    }
+    for (var cellRow = 0; cellRow < rows - 1; cellRow += 1) {
+      for (var cellColumn = 0; cellColumn < columns - 1; cellColumn += 1) {
+        var near = cellRow * columns + cellColumn;
+        var far = near + columns;
+        indices.push(near, far, near + 1, near + 1, far, far + 1);
+      }
+    }
+    var geometry = new THREE.BufferGeometry();
+    var position = new THREE.Float32BufferAttribute(positions, 3);
+    position.setUsage(THREE.DynamicDrawUsage);
+    var normal = new THREE.Float32BufferAttribute(normals, 3);
+    normal.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('position', position);
+    geometry.setAttribute('normal', normal);
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.boundingSphere = new THREE.Sphere(
+      new THREE.Vector3(0, (BANNER_GRID.hoistTop + BANNER_GRID.hoistBottom) / 2, 0),
+      BANNER_GRID.boundingRadius,
+    );
+    return geometry;
+  }
+
+  // Two 1024-pixel canvases from one seed: a colour map (sRGB) carrying the fine
+  // silk weave, the gold border and emblems, and the fringe's transparent gaps,
+  // and a packed finish map (linear) whose green is roughness and blue metalness,
+  // derived from the colour design so the gold areas are exactly the embroidered
+  // ones. No image file is loaded: every mark is drawn in code.
+  function createBannerMaps(THREE, maxAnisotropy) {
+    var size = 1024;
+    var colourCanvas = document.createElement('canvas');
+    colourCanvas.width = size;
+    colourCanvas.height = size;
+    var colour = colourCanvas.getContext('2d');
+    var random = seededRandom(0xb4_11_e7);
+    var golds = ['#9d7526', '#b98d31', '#7d5a1b', '#c9a24a'];
+
+    colour.fillStyle = '#8a1219';
+    colour.fillRect(0, 0, size, size);
+
+    // Fine plain weave: alternating warp and weft stripes one pixel wide.
+    for (var thread = 0; thread < size; thread += 2) {
+      colour.fillStyle = (thread / 2) % 2 === 0 ? 'rgba(255, 214, 190, 0.05)' : 'rgba(30, 0, 4, 0.07)';
+      colour.fillRect(thread, 0, 1, size);
+      colour.fillRect(0, thread, size, 1);
+    }
+
+    // Broad double gold rule inset just inside the fringe band.
+    function goldRing(inset, thickness) {
+      colour.fillStyle = golds[Math.floor(random() * golds.length)];
+      colour.fillRect(inset, inset, size - 2 * inset, thickness);
+      colour.fillRect(inset, size - inset - thickness, size - 2 * inset, thickness);
+      colour.fillRect(inset, inset + thickness, thickness, size - 2 * inset - 2 * thickness);
+      colour.fillRect(size - inset - thickness, inset + thickness, thickness, size - 2 * inset - 2 * thickness);
+    }
+    goldRing(64, 22);
+    goldRing(108, 12);
+
+    // Crescent: an outer disc with an offset disc cut out by the even-odd rule.
+    colour.fillStyle = golds[0];
+    colour.beginPath();
+    colour.arc(size * 0.55, size * 0.24, size * 0.1, 0, Math.PI * 2);
+    colour.arc(size * 0.59, size * 0.24, size * 0.082, 0, Math.PI * 2);
+    colour.fill('evenodd');
+
+    // Five-pointed star beside the crescent.
+    colour.fillStyle = golds[1];
+    colour.beginPath();
+    for (var point = 0; point < 10; point += 1) {
+      var radius = size * (point % 2 === 0 ? 0.045 : 0.02);
+      var angle = (point * Math.PI) / 5 - Math.PI / 2;
+      if (point === 0) colour.moveTo(size * 0.74 + Math.cos(angle) * radius, size * 0.17 + Math.sin(angle) * radius);
+      else colour.lineTo(size * 0.74 + Math.cos(angle) * radius, size * 0.17 + Math.sin(angle) * radius);
+    }
+    colour.closePath();
+    colour.fill();
+
+    // Mirrored ornament centred below the emblems.
+    colour.fillStyle = golds[2];
+    colour.beginPath();
+    colour.moveTo(size / 2, size * 0.46);
+    colour.bezierCurveTo(size * 0.62, size * 0.5, size * 0.63, size * 0.62, size / 2, size * 0.7);
+    colour.bezierCurveTo(size * 0.37, size * 0.62, size * 0.38, size * 0.5, size / 2, size * 0.46);
+    colour.closePath();
+    colour.fill();
+    colour.fillStyle = golds[3];
+    colour.beginPath();
+    colour.moveTo(size / 2, size * 0.51);
+    colour.lineTo(size * 0.545, size * 0.58);
+    colour.lineTo(size / 2, size * 0.65);
+    colour.lineTo(size * 0.455, size * 0.58);
+    colour.closePath();
+    colour.fill();
+
+    // Fringe: clear the outer two column intervals on the fly and two row
+    // intervals on the bottom edge, then draw a knotted header and separate
+    // threads with seeded length variation, leaving the gaps transparent.
+    var flyBand = Math.round((2 / (BANNER_GRID.columns - 1)) * size);
+    var bottomBand = Math.round((2 / (BANNER_GRID.rows - 1)) * size);
+    var header = 8;
+    var pitch = 9;
+    var threadWidth = 4;
+    colour.globalCompositeOperation = 'destination-out';
+    colour.fillStyle = '#000';
+    colour.fillRect(size - flyBand, 0, flyBand, size);
+    colour.fillRect(0, size - bottomBand, size, bottomBand);
+    colour.globalCompositeOperation = 'source-over';
+    colour.fillStyle = golds[0];
+    colour.fillRect(size - flyBand, 0, header, size - bottomBand);
+    colour.fillRect(0, size - bottomBand, size - flyBand, header);
+    for (var threadY = 0; threadY < size - bottomBand; threadY += pitch) {
+      colour.fillStyle = golds[Math.floor(random() * golds.length)];
+      colour.fillRect(size - flyBand + header, threadY, (flyBand - header) * (0.5 + 0.5 * random()), threadWidth);
+    }
+    for (var threadX = 0; threadX < size - flyBand; threadX += pitch) {
+      colour.fillStyle = golds[Math.floor(random() * golds.length)];
+      colour.fillRect(threadX, size - bottomBand + header, threadWidth, (bottomBand - header) * (0.5 + 0.5 * random()));
+    }
+
+    var finishCanvas = document.createElement('canvas');
+    finishCanvas.width = size;
+    finishCanvas.height = size;
+    var finish = finishCanvas.getContext('2d');
+    var finishRandom = seededRandom(0xb4_11_e7);
+    var design = colour.getImageData(0, 0, size, size);
+    var packed = finish.createImageData(size, size);
+    for (var pixel = 0; pixel < design.data.length; pixel += 4) {
+      var metallic = design.data[pixel + 1] > 60 && design.data[pixel + 1] > design.data[pixel + 2] + 30;
+      var roughness = (metallic ? 0.3 : 0.65) + (finishRandom() - 0.5) * 0.04;
+      packed.data[pixel + 1] = Math.round(roughness * 255);
+      packed.data[pixel + 2] = metallic ? 255 : 0;
+      packed.data[pixel + 3] = 255;
+    }
+    finish.putImageData(packed, 0, 0);
+
+    function bannerTexture(canvas, srgb) {
+      var texture = new THREE.CanvasTexture(canvas);
+      if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.flipY = false;
+      texture.anisotropy = maxAnisotropy;
+      return texture;
+    }
+    var colourTexture = bannerTexture(colourCanvas, true);
+    var finishTexture = bannerTexture(finishCanvas, false);
+    return { colourTexture: colourTexture, finishTexture: finishTexture };
+  }
+
+  // One double-sided silk material: the colour design as map, the packed finish
+  // as roughness and metalness, a warm sheen, and alpha coverage for the fringe.
+  function createBannerMaterial(THREE, maps) {
+    var material = new THREE.MeshPhysicalMaterial({
+      map: maps.colourTexture,
+      roughnessMap: maps.finishTexture,
+      metalnessMap: maps.finishTexture,
+      roughness: 1,
+      metalness: 1,
+      side: THREE.DoubleSide,
+      sheen: 1,
+      sheenColor: 0xff_f1_d8,
+      sheenRoughness: 0.45,
+      alphaTest: 0.5,
+      alphaToCoverage: true,
+      transparent: false,
+    });
+    material.name = 'silk-banner';
+    return material;
+  }
+
+  // The banner hangs from the upper staff: its hoist column rides the shaft's
+  // outward surface below the finial, the cloth swings away from the body, and
+  // the group turns with the staff.
+  function buildBanner(THREE, staff, maxAnisotropy) {
+    var group = new THREE.Group();
+    group.name = 'banner';
+    group.position.x = -ARM_RIG.staffRadius;
+    group.rotation.y = Math.PI;
+    staff.add(group);
+    var mesh = new THREE.Mesh(
+      createBannerGeometry(THREE),
+      createBannerMaterial(THREE, createBannerMaps(THREE, maxAnisotropy)),
+    );
+    mesh.name = 'bannerCloth';
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  }
+
   // The banner staff: a bare wooden shaft through both grip heights, a turned
   // brass finial at the top, two brass tie bands above the right hand, and a
   // brass ferrule at the foot. The shaft takes ARM_RIG.staffRadius, so the
   // closed fingers keep their GRIP_CLEARANCE.
-  function buildStaff(THREE, materials, staffPivot) {
+  function buildStaff(THREE, materials, staffPivot, maxAnisotropy) {
     var staff = new THREE.Group();
     staff.name = 'staff';
     staffPivot.add(staff);
@@ -2019,6 +2307,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       [0, 0.066],
     ], 20, 'staffFerrule');
     staff.add(ferrule);
+    buildBanner(THREE, staff, maxAnisotropy);
     return staff;
   }
 
@@ -2050,7 +2339,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     staffPivot.name = 'staffPivot';
     staffPivot.position.set(STAFF_X, 0, STAFF_Z);
     root.add(staffPivot);
-    buildStaff(THREE, materials, staffPivot);
+    buildStaff(THREE, materials, staffPivot, maxAnisotropy);
 
     // Torso under the kaftan. Its width is always hand-tuned: the sleeves cover
     // both sides of the front view at almost every row.

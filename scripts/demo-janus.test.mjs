@@ -104,10 +104,35 @@ function createCanvasElement(options = {}, fillStyles = null) {
       if (options.failSceneConstruction) return null;
       return {
         createRadialGradient: () => gradient,
+        createLinearGradient: () => gradient,
+        createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+        getImageData: (x, y, width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
+        putImageData() {},
         fillRect() {},
+        beginPath() {},
+        closePath() {},
+        moveTo() {},
+        lineTo() {},
+        bezierCurveTo() {},
+        quadraticCurveTo() {},
+        arc() {},
+        ellipse() {},
+        fill() {},
+        stroke() {},
+        save() {},
+        restore() {},
+        translate() {},
+        rotate() {},
+        scale() {},
+        clip() {},
+        setLineDash() {},
         set fillStyle(value) {
           fillStyles?.push(value);
         },
+        set strokeStyle(value) {},
+        set lineWidth(value) {},
+        set globalAlpha(value) {},
+        set globalCompositeOperation(value) {},
       };
     },
   };
@@ -1052,7 +1077,9 @@ describe('demo/janus head, hands, and grooming', () => {
 
   it('paints every hair-card mask pixel as an opaque gray taper', () => {
     const harness = createRenderHarness({ withObserver: true });
-    const styles = harness.fillStyles.filter((style) => typeof style === 'string');
+    // The hair mask paints rgb() gray values; the banner maps use hex and rgba
+    // styles on their own canvases, so only rgb() styles are mask candidates.
+    const styles = harness.fillStyles.filter((style) => typeof style === 'string' && style.startsWith('rgb('));
     expect(styles.length).toBeGreaterThan(0);
     expect(maskGrayValue('rgba(255, 255, 255, 0.500)')).toBeNull();
     const values = styles.map((style) => {
@@ -1192,6 +1219,194 @@ describe('demo/janus uniform, equipment, and staff', () => {
       expect(cordBox.min.x).toBeGreaterThan(-0.15);
       expect(cordBox.max.x).toBeLessThan(0.15);
     }
+  });
+});
+
+describe('demo/janus sanjak banner', () => {
+  function bannerBuffers() {
+    const context = soldierGlobals();
+    const grid = context.BANNER_GRID;
+    const positions = new Float32Array(grid.columns * grid.rows * 3);
+    const normals = new Float32Array(grid.columns * grid.rows * 3);
+    return { context, grid, positions, normals };
+  }
+
+  it('defines the grid, the pure rest drape, and the arm rig', () => {
+    const { context, grid } = bannerBuffers();
+    expect(grid.columns).toBe(64);
+    expect(grid.rows).toBe(48);
+    expect(context.bannerRestDrape).toBeTypeOf('function');
+    expect(context.ARM_RIG).toBeTypeOf('object');
+    expect(grid.hoistHeight).toBeCloseTo(grid.hoistTop - grid.hoistBottom, 9);
+    expect(grid.widestRowWidth).toBeGreaterThan(0);
+    expect(grid.boundingRadius).toBeCloseTo(grid.widestRowWidth + grid.hoistHeight / 2 + 0.1, 9);
+  });
+
+  it('keeps the hoist clear of the right hand', () => {
+    const { context, grid } = bannerBuffers();
+    expect(grid.hoistBottom - context.ARM_RIG.gripRight[1]).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it('returns the arrays it was given and pins only the hoist column', () => {
+    const { context, grid, positions, normals } = bannerBuffers();
+    const result = context.bannerRestDrape(positions, normals);
+    expect(result.positions).toBe(positions);
+    expect(result.normals).toBe(normals);
+    const firstPass = [...positions];
+    const firstNormals = [...normals];
+    context.bannerRestDrape(positions, normals);
+    expect([...positions]).toEqual(firstPass);
+    expect([...normals]).toEqual(firstNormals);
+    for (let row = 0; row < grid.rows; row += 1) {
+      const base = row * grid.columns * 3;
+      expect(positions[base]).toBe(0);
+      expect(positions[base + 2]).toBe(0);
+      for (let column = 1; column < grid.columns; column += 1) {
+        expect(positions[base + column * 3]).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('stays planar with unit +z normals', () => {
+    const { context, positions, normals } = bannerBuffers();
+    context.bannerRestDrape(positions, normals);
+    for (let index = 0; index < positions.length; index += 3) {
+      expect(positions[index + 2]).toBe(0);
+      expect(normals[index]).toBe(0);
+      expect(normals[index + 1]).toBe(0);
+      expect(normals[index + 2]).toBe(1);
+    }
+  });
+
+  it('droops every row to 60 degrees with its baked reference width', () => {
+    const { context, grid, positions, normals } = bannerBuffers();
+    context.bannerRestDrape(positions, normals);
+    for (let row = 0; row < grid.rows; row += 1) {
+      const base = row * grid.columns * 3;
+      let length = 0;
+      for (let column = 1; column < grid.columns; column += 1) {
+        const previous = base + (column - 1) * 3;
+        const index = base + column * 3;
+        length += Math.hypot(positions[index] - positions[previous], positions[index + 1] - positions[previous + 1]);
+      }
+      const hoistHeight = grid.hoistTop - (grid.hoistHeight * row) / (grid.rows - 1);
+      const reference = 2 * context.profileAt('banner', hoistHeight).halfWidth;
+      expect(Math.abs(length - reference) / reference).toBeLessThan(0.01);
+      const end = base + (grid.columns - 1) * 3;
+      const before = end - 3;
+      const tangent =
+        (Math.atan2(positions[before + 1] - positions[end + 1], positions[end] - positions[before]) * 180) / Math.PI;
+      expect(tangent).toBeGreaterThanOrEqual(55);
+      expect(tangent).toBeLessThanOrEqual(65);
+    }
+  });
+
+  it('keeps every vertex inside the bounding radius around the hoist midpoint', () => {
+    const { context, grid, positions, normals } = bannerBuffers();
+    context.bannerRestDrape(positions, normals);
+    const midpoint = (grid.hoistTop + grid.hoistBottom) / 2;
+    let farthest = 0;
+    for (let index = 0; index < positions.length; index += 3) {
+      farthest = Math.max(farthest, Math.hypot(positions[index], positions[index + 1] - midpoint, positions[index + 2]));
+    }
+    expect(farthest).toBeLessThanOrEqual(grid.boundingRadius);
+  });
+
+  it('runs u and v monotonically from 0 to 1 with a unique value per column and row', () => {
+    const { grid } = bannerBuffers();
+    const us = [];
+    const vs = [];
+    for (let column = 0; column < grid.columns; column += 1) us.push(column / (grid.columns - 1));
+    for (let row = 0; row < grid.rows; row += 1) vs.push(row / (grid.rows - 1));
+    for (const values of [us, vs]) {
+      expect(values[0]).toBe(0);
+      expect(values.at(-1)).toBe(1);
+      expect(new Set(values).size).toBe(values.length);
+      for (let index = 1; index < values.length; index += 1) expect(values[index]).toBeGreaterThan(values[index - 1]);
+    }
+  });
+
+  it('builds the grid once with dynamic attributes and fixed bounds', () => {
+    const start = SOLDIER_SOURCE.indexOf('function createBannerGeometry');
+    const end = SOLDIER_SOURCE.indexOf('function createBannerMaps');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const source = SOLDIER_SOURCE.slice(start, end);
+    for (const token of ['DynamicDrawUsage', 'geometry.boundingSphere', 'Float32BufferAttribute', 'setIndex', 'new THREE.Sphere']) {
+      expect(source).toContain(token);
+    }
+    expect(source).not.toContain('computeBoundingSphere');
+  });
+
+  it('dresses the banner in one double-sided alpha-covered silk material', () => {
+    const start = SOLDIER_SOURCE.indexOf('function createBannerMaps');
+    const end = SOLDIER_SOURCE.indexOf('function buildBanner');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const source = SOLDIER_SOURCE.slice(start, end);
+    for (const token of [
+      'MeshPhysicalMaterial',
+      'DoubleSide',
+      'sheen',
+      'roughnessMap',
+      'metalnessMap',
+      'alphaToCoverage',
+      'alphaTest: 0.5',
+      'transparent: false',
+      'ClampToEdgeWrapping',
+      'flipY = false',
+    ]) {
+      expect(source).toContain(token);
+    }
+    expect(source.match(/SRGBColorSpace/g)).toHaveLength(1);
+    expect(source).not.toContain('new Image');
+    expect(source).not.toContain('TextureLoader');
+    expect(source).not.toContain('normalMap');
+    expect(source).not.toContain('bumpMap');
+  });
+
+  it('hangs one grid from the staff with the design mapped across it', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    const mesh = scene.getObjectByName('bannerCloth');
+    expect(mesh).toBeDefined();
+    const ancestry = [];
+    for (let current = mesh; current; current = current.parent) ancestry.push(current.name);
+    expect(ancestry).toContain('banner');
+    expect(ancestry).toContain('staff');
+    expect(ancestry).toContain('staffPivot');
+    const geometry = mesh.geometry;
+    expect(geometry.getAttribute('position').count).toBe(64 * 48);
+    expect(geometry.getAttribute('position').usage).toBe(THREE.DynamicDrawUsage);
+    expect(geometry.getAttribute('normal').usage).toBe(THREE.DynamicDrawUsage);
+    expect(geometry.getIndex().count).toBe(63 * 47 * 6);
+    const grid = soldierGlobals().BANNER_GRID;
+    expect(geometry.boundingSphere.radius).toBeCloseTo(grid.boundingRadius, 9);
+    expect(geometry.boundingSphere.center.y).toBeCloseTo((grid.hoistTop + grid.hoistBottom) / 2, 9);
+    const uv = geometry.getAttribute('uv');
+    for (let row = 0; row < 48; row += 1) {
+      for (let column = 0; column < 64; column += 1) {
+        const index = row * 64 + column;
+        expect(uv.getX(index)).toBeCloseTo(column / 63, 6);
+        expect(uv.getY(index)).toBeCloseTo(row / 47, 6);
+      }
+    }
+    const material = mesh.material;
+    expect(material.side).toBe(THREE.DoubleSide);
+    expect(material.alphaToCoverage).toBe(true);
+    expect(material.alphaTest).toBe(0.5);
+    expect(material.transparent).toBe(false);
+    expect(material.sheen).toBeGreaterThan(0);
+    expect(material.map.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(material.roughnessMap).toBe(material.metalnessMap);
+    expect(material.roughnessMap.colorSpace).toBe(THREE.NoColorSpace);
+    for (const texture of [material.map, material.roughnessMap]) {
+      expect(texture.wrapS).toBe(THREE.ClampToEdgeWrapping);
+      expect(texture.wrapT).toBe(THREE.ClampToEdgeWrapping);
+      expect(texture.flipY).toBe(false);
+    }
+    expect(mesh.castShadow).toBe(true);
+    expect(mesh.receiveShadow).toBe(true);
   });
 });
 
