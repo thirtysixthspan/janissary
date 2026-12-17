@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Return an error status when the first file read fails.
-
-Existing Issue: `streamOpenFile` calls `writeHead` before any bytes are read, so the first stream read failure bypasses the directory handler's 500 response. Severity: 5/10
-
-Existing Risk: 5/10 - A read failure on an otherwise valid file appears to the caller as a dropped connection even when no response bytes have been sent.
-
-Proposal Risk: 2/10 - Waiting for the first chunk adds bounded work before the response starts and must preserve cleanup on disconnect.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2651 "return 500 on initial directory file read failure". In `src/open/route.ts`, keep the descriptor-backed response uncommitted until the first read succeeds and let `src/directory-server/request.ts` handle an initial read error. Keep abort handling and tear down the response on errors after streaming starts. Extend `src/directory-server/request.test.ts` with controlled read failures at both points and confirm a subsequent request succeeds. Preserve the existing `/open` path behavior in `src/open/route.test.ts`.
-
-
 * Detect short reads when a file shrinks during streaming.
 
 Existing Issue: `streamOpenFile` snapshots the file size but never checks that the opened file yields the expected byte count, and full responses carry no content length. Severity: 6/10

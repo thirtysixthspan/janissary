@@ -40,8 +40,9 @@ export function createDirectoryRequestHandler(directory: DirectoryGrant) {
       return;
     }
 
+    let file: Awaited<ReturnType<typeof openDirectoryRequestFile>>;
     try {
-      const file = await openDirectoryRequestFile(grant, target.relative);
+      file = await openDirectoryRequestFile(grant, target.relative);
       if (!file) {
         res.writeHead(404).end('not found');
         return;
@@ -59,7 +60,7 @@ export function createDirectoryRequestHandler(directory: DirectoryGrant) {
         await file.handle.close();
       }
     } catch (error) {
-      answerFailure(res, error);
+      answerFailure(res, file ? undefined : error);
     }
   };
 }

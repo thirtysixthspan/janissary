@@ -12,4 +12,4 @@ When native confinement is unavailable, directory serving still works. The compa
 
 A satisfiable single byte range returns `206 Partial Content` with the requested bytes and a `Content-Range` header. An unsatisfiable range returns `416 Range Not Satisfiable` with the file size. Malformed and multiple ranges are ignored. File responses carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 
-An unexpected I/O failure before the response starts returns `500 Internal Server Error`. A failure after the response starts cuts off that response. Later requests can still be served.
+An unexpected I/O failure before the response starts returns `500 Internal Server Error` with the body `internal error`. For a full or partial file response with a body, this includes a failure on the first read. A read failure after the response starts cuts off that response. Later requests can still be served.

@@ -42,8 +42,32 @@ async function streamOpenFile(
     end: range?.end ?? file.size - 1,
     autoClose: false,
   });
-  res.writeHead(status, headers);
-  await streamToResponse(stream, res);
+  const stopReading = () => {
+    if (!stream.readableEnded) stream.destroy();
+  };
+  res.once('close', stopReading);
+  try {
+    const chunks = stream[Symbol.asyncIterator]() as AsyncIterableIterator<Buffer>;
+    const first = await chunks.next();
+    if (res.destroyed) return;
+    res.writeHead(status, headers);
+    if (first.done) {
+      res.end();
+      return;
+    }
+    await streamToResponse(async function* () {
+      yield first.value;
+      yield* chunks;
+    }, res);
+  } finally {
+    res.off('close', stopReading);
+    if (!stream.readableEnded && !stream.closed) {
+      await new Promise<void>((resolve) => {
+        stream.once('close', resolve);
+        stream.destroy();
+      });
+    }
+  }
 }
 
 // Serve one file from the controller's open-file allow-list. The caller has already checked the

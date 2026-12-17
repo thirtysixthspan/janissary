@@ -1,8 +1,8 @@
 import { once } from 'node:events';
-import { fstatSync } from 'node:fs';
+import { fstatSync, type ReadStream } from 'node:fs';
 import { lstat, mkdir, mkdtemp, realpath, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import type * as FsPromises from 'node:fs/promises';
-import { createServer, get, type IncomingHttpHeaders, type OutgoingHttpHeaders, type Server } from 'node:http';
+import { createServer, get, request as httpRequest, type IncomingHttpHeaders, type OutgoingHttpHeaders, type Server } from 'node:http';
 import { constants as osConstants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -20,6 +20,7 @@ const nativeConfinement = actual.directoryConfinement();
 
 const files = vi.hoisted(() => ({
   beforeOpen: undefined as ((target: string) => Promise<void>) | undefined,
+  afterOpen: undefined as ((handle: FsPromises.FileHandle) => void) | undefined,
   opened: [] as FsPromises.FileHandle[],
   paths: [] as string[],
 }));
@@ -33,6 +34,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       await files.beforeOpen?.(String(args[0]));
       const handle = await actual.open(...args);
       files.opened.push(handle);
+      files.afterOpen?.(handle);
       return handle;
     },
   };
@@ -92,6 +94,7 @@ afterEach(async () => {
   } finally {
     handling.length = 0;
     files.beforeOpen = undefined;
+    files.afterOpen = undefined;
     files.opened.length = 0;
     files.paths.length = 0;
     vi.mocked(directoryConfinement).mockReturnValue(null);
@@ -99,9 +102,9 @@ afterEach(async () => {
   }
 });
 
-function request(target: string, headers: OutgoingHttpHeaders = {}): Promise<Response> {
+function request(target: string, headers: OutgoingHttpHeaders = {}, method = 'GET'): Promise<Response> {
   return new Promise((resolve, reject) => {
-    const client = get({ host: '127.0.0.1', port, path: target, headers, agent: false }, (response) => {
+    const client = httpRequest({ host: '127.0.0.1', port, path: target, headers, method, agent: false }, (response) => {
       const chunks: Buffer[] = [];
       response.on('data', (chunk: Buffer) => { chunks.push(chunk); });
       response.on('error', reject);
@@ -112,7 +115,29 @@ function request(target: string, headers: OutgoingHttpHeaders = {}): Promise<Res
       }));
     });
     client.on('error', reject);
+    client.end();
   });
+}
+
+function controlStreamReads(onRead: (stream: ReadStream, read: () => void) => void): void {
+  files.afterOpen = (handle) => {
+    const createStream = handle.createReadStream.bind(handle);
+    vi.spyOn(handle, 'createReadStream').mockImplementation((options) => {
+      const stream = createStream({ ...options, highWaterMark: 4 });
+      const read = stream._read.bind(stream);
+      vi.spyOn(stream, '_read').mockImplementation((size) => onRead(stream, () => read(size)));
+      return stream;
+    });
+  };
+}
+
+async function expectRecovery(): Promise<void> {
+  await Promise.all(handling);
+  expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+  files.afterOpen = undefined;
+  const healthy = await request('/style.css');
+  expect(healthy.status).toBe(200);
+  expect(healthy.body.toString()).toBe('abcdefghij');
 }
 
 function expectNotFound(response: Response): void {
@@ -300,6 +325,70 @@ describe('directory request handler', () => {
 
   it.each([{}, { range: 'bytes=0-' }])('closes the handle after a client aborts with headers %o', async (headers) => {
     await abortLargeRequest(headers);
+    expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+  });
+
+  it.each<[OutgoingHttpHeaders, string]>([[{}, 'EIO'], [{ range: 'bytes=2-5' }, 'EACCES']])(
+    'returns 500 when the first body read fails for headers %o',
+    async (headers, code) => {
+      controlStreamReads((stream) => { stream.destroy(Object.assign(new Error('fixture read failure'), { code })); });
+      const failed = await request('/style.css', headers);
+      expect(failed.status).toBe(500);
+      expect(failed.body.toString()).toBe('internal error');
+      expect(failed.headers['content-range']).toBeUndefined();
+      await expectRecovery();
+    },
+  );
+
+  it('cuts off a response when a read fails after the client receives bytes', async () => {
+    const openedStream = Promise.withResolvers<ReadStream>();
+    let reads = 0;
+    controlStreamReads((stream, read) => {
+      if (++reads === 1) read();
+      else openedStream.resolve(stream);
+    });
+
+    const failed = await new Promise<{ status: number | undefined; body: string; complete: boolean }>((resolve, reject) => {
+      const client = get({ host: '127.0.0.1', port, path: '/style.css', agent: false }, (response) => {
+        let body = '';
+        response.setEncoding('utf8');
+        response.on('data', (chunk: string) => { body += chunk; });
+        response.once('data', async () => {
+          const stream = await openedStream.promise;
+          stream.destroy(new Error('fixture read failure after the first chunk'));
+        });
+        response.once('close', () => resolve({ status: response.statusCode, body, complete: response.complete }));
+        response.on('error', () => {});
+      });
+      client.on('error', reject);
+    });
+    expect(failed).toEqual({ status: 200, body: 'abcd', complete: false });
+    await expectRecovery();
+  });
+
+  it('closes the stream and handle if the client aborts before the first chunk', async () => {
+    const openedStream = Promise.withResolvers<ReadStream>();
+    controlStreamReads((stream) => { openedStream.resolve(stream); });
+    const client = get({ host: '127.0.0.1', port, path: '/style.css', agent: false });
+    client.on('error', () => {});
+    const stream = await openedStream.promise;
+    client.destroy();
+
+    await expectRecovery();
+    expect(stream.closed).toBe(true);
+  });
+
+  it.each([['HEAD', '/style.css'], ['GET', '/empty.css']])('answers %s %s without opening a body stream', async (method, target) => {
+    await writeFile(path.join(root, 'empty.css'), '');
+    const createStream = vi.fn(() => { throw new Error('unexpected fixture stream'); });
+    files.afterOpen = (handle) => {
+      vi.spyOn(handle, 'createReadStream').mockImplementation(createStream);
+    };
+    const response = await request(target, {}, method);
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(0);
+    expect(createStream).not.toHaveBeenCalled();
+    await Promise.all(handling);
     expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
   });
 
