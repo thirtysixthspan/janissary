@@ -10,7 +10,11 @@ The page carries one centered status line over the backdrop, exposed as a polite
 
 A failure replaces the loading line with one exact sentence and stays visible:
 
-- If WebGL is unavailable, or the renderer cannot start, the status line reads `This demo requires WebGL, which is unavailable in this browser.`
+- If WebGL is unavailable, or the renderer cannot start or resize, the status line reads `This demo requires WebGL, which is unavailable in this browser.`
 - If the Three.js library script or the page's own script fails to load, or the Three.js library is missing after the script runs, the status line reads `This demo could not load its 3D viewer.`
 
-The first message wins. Once a failure has shown, or a successful frame has hidden the status line, a later failure changes neither the state nor the text, so a damaged library never leaves the loading line up forever and never overwrites a more specific message.
+The first message wins. Once a failure has shown, a later failure changes neither the state nor the text, so a damaged library never leaves the loading line up forever and never overwrites a more specific message. A viewer failure after the first successful frame is still shown: if the hidden status line is followed by a renderer failure, for example while resizing, the line comes back with the WebGL failure sentence instead of leaving a frozen canvas unexplained.
+
+### Viewport tracking
+
+The canvas follows the viewport as the window changes size, using a resize observer when the browser provides one and a window resize listener when it does not. Resizing keeps the canvas filling the window without scrollbars, and a resize that fails never goes unreported: it shows the WebGL failure sentence.

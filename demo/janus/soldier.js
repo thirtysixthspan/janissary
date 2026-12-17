@@ -1,8 +1,10 @@
 (function () {
   function showWebGLFailure(status) {
-    if (status.dataset.state !== 'loading') return;
+    var state = status.dataset.state;
+    if (state !== 'loading' && state !== 'ready') return;
     status.dataset.state = 'webgl-failed';
     status.textContent = 'This demo requires WebGL, which is unavailable in this browser.';
+    status.hidden = false;
   }
 
   function showLoadFailure(status) {
@@ -71,7 +73,19 @@
       return;
     }
 
-    new ResizeObserver(resize).observe(viewer);
+    function handleResize() {
+      try {
+        resize();
+      } catch {
+        showWebGLFailure(status);
+      }
+    }
+
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(handleResize).observe(viewer);
+    } else {
+      window.addEventListener('resize', handleResize);
+    }
   }
 
   if (typeof document === 'undefined') return;

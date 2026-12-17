@@ -89,6 +89,71 @@ function createStatus() {
   return { dataset: { state: 'loading' }, textContent: LOADING_TEXT, hidden: false };
 }
 
+function createRenderHarness(options = {}) {
+  const status = createStatus();
+  const viewer = { clientWidth: 800, clientHeight: 600 };
+  const observed = [];
+  const listeners = [];
+  const sizes = [];
+  let observerCallback = null;
+  let sizeCalls = 0;
+
+  const renderer = {
+    setPixelRatio() {},
+    setSize(width, height) {
+      sizeCalls += 1;
+      sizes.push([width, height]);
+      if (options.throwAfterFirstSize && sizeCalls > 1) throw new Error('setSize failed');
+    },
+    render() {},
+  };
+
+  function WebGLRenderer() {
+    return renderer;
+  }
+  function Scene() {}
+  function PerspectiveCamera() {
+    return { position: { set() {} }, updateProjectionMatrix() {} };
+  }
+
+  const context = {
+    document: {
+      querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
+      createElement: () => ({ getContext: () => ({}) }),
+    },
+    THREE: { WebGLRenderer, Scene, PerspectiveCamera, SRGBColorSpace: 'srgb' },
+    devicePixelRatio: 1,
+  };
+
+  if (options.withObserver) {
+    context.ResizeObserver = class {
+      constructor(callback) {
+        observerCallback = callback;
+      }
+      observe(target) {
+        observed.push(target);
+      }
+    };
+  } else {
+    context.window = {
+      addEventListener(type, listener) {
+        listeners.push([type, listener]);
+      },
+    };
+  }
+
+  new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(vm.createContext(context));
+
+  return {
+    status,
+    viewer,
+    observed,
+    listeners,
+    sizes,
+    fireObserver: () => observerCallback(),
+  };
+}
+
 describe('demo/janus page shell', () => {
   describe('file-based loading and offline assets', () => {
     it('links one relative stylesheet', () => {
@@ -256,6 +321,42 @@ describe('demo/janus page shell', () => {
       expect(status.dataset.state).toBe('webgl-failed');
       expect(status.textContent).toBe(WEBGL_FAILURE_TEXT);
       expect(constructed).toBe(false);
+    });
+  });
+
+  describe('resize handling', () => {
+    it('observes the viewer and reports a resize failure after the first frame', () => {
+      const harness = createRenderHarness({ withObserver: true, throwAfterFirstSize: true });
+      expect(harness.observed).toEqual([harness.viewer]);
+      expect(harness.sizes).toEqual([[800, 600]]);
+      expect(harness.status.dataset.state).toBe('ready');
+      expect(harness.status.hidden).toBe(true);
+
+      expect(() => harness.fireObserver()).not.toThrow();
+
+      expect(harness.status.dataset.state).toBe('webgl-failed');
+      expect(harness.status.textContent).toBe(WEBGL_FAILURE_TEXT);
+      expect(harness.status.hidden).toBe(false);
+    });
+
+    it('falls back to a window resize listener and reports its failures', () => {
+      const harness = createRenderHarness({ withObserver: false, throwAfterFirstSize: true });
+      expect(harness.listeners.map(([type]) => type)).toEqual(['resize']);
+
+      expect(() => harness.listeners[0][1]()).not.toThrow();
+
+      expect(harness.status.dataset.state).toBe('webgl-failed');
+      expect(harness.status.textContent).toBe(WEBGL_FAILURE_TEXT);
+      expect(harness.status.hidden).toBe(false);
+    });
+
+    it('keeps a more specific failure message when a resize fails again', () => {
+      const harness = createRenderHarness({ withObserver: true, throwAfterFirstSize: true });
+      harness.fireObserver();
+      harness.fireObserver();
+      expect(harness.status.dataset.state).toBe('webgl-failed');
+      expect(harness.status.textContent).toBe(WEBGL_FAILURE_TEXT);
+      expect(harness.status.hidden).toBe(false);
     });
   });
 

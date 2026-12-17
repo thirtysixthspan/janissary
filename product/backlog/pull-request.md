@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle resize failures after the first frame and guard the ResizeObserver.
-
-Existing Issue: `new ResizeObserver(resize).observe(viewer)` runs unguarded after the first draw, so a browser without ResizeObserver throws uncaught, and an exception inside the observer callback is uncaught too because `showWebGLFailure` refuses to write once the state is `ready`. Severity: 3/10
-
-Existing Risk: 3/10 - A renderer failure after the loading line hides leaves a frozen canvas with no message, and a missing ResizeObserver silently stops the canvas from tracking the viewport.
-
-Proposal Risk: 1/10 - The change adds a fallback and widens the existing failure writer; the healthy path is unchanged.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "handle resize failures after the first frame". In demo/janus/soldier.js, register the observer only when `typeof ResizeObserver === 'function'`, falling back to `window.addEventListener('resize', resize)`, and wrap the observer callback so an exception routes to the failure display. Let the failure writer transition from `ready` as well as `loading` (never overwriting `load-failed` or `webgl-failed`) and unhide the status slot, so a post-ready error is visible. Extend scripts/demo-janus.test.mjs with a vm case using a fake renderer, camera, viewer dimensions, and ResizeObserver: assert the observer observes `#viewer`, and that a throwing `setSize` inside the callback leaves the status visible with a failure state. The existing failure-path tests must keep passing.
-
-
 * Cover the renderer success path and the loading-to-ready transition with tests.
 
 Existing Issue: The added tests cover only the WebGL-failure branch and script compilation; nothing exercises the success path that constructs the renderer, sizes it, sets the camera aspect, hides the status slot, and registers the observer. Severity: 3/10
