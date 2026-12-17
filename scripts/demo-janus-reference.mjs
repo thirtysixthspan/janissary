@@ -104,11 +104,12 @@ async function decodeImage(page, file) {
   const dataUrl = `data:image/png;base64,${fs.readFileSync(file).toString('base64')}`;
   const decoded = await page.evaluate(async (source) => {
     const image = new globalThis.Image();
-    await new Promise((resolve, reject) => {
-      image.addEventListener('load', resolve, { once: true });
-      image.addEventListener('error', () => reject(new Error('the browser could not decode it')), { once: true });
+    const loaded = await new Promise((resolve) => {
+      image.addEventListener('load', () => resolve(true), { once: true });
+      image.addEventListener('error', () => resolve(false), { once: true });
       image.src = source;
     });
+    if (!loaded) return { error: 'the browser could not decode it' };
     const canvas = globalThis.document.createElement('canvas');
     canvas.width = image.naturalWidth;
     canvas.height = image.naturalHeight;
@@ -122,6 +123,7 @@ async function decodeImage(page, file) {
     }
     return { width: pixels.width, height: pixels.height, base64: btoa(binary) };
   }, dataUrl);
+  if (decoded.error) throw new Error(decoded.error);
   return { width: decoded.width, height: decoded.height, data: Buffer.from(decoded.base64, 'base64') };
 }
 
@@ -147,6 +149,25 @@ function materialRecord(closeup, image) {
   };
 }
 
+function imageLabel(manifest, job) {
+  return job.kind === 'view'
+    ? `views.${job.name}.path ${JSON.stringify(manifest.views[job.name].path)}`
+    : `closeups ${JSON.stringify(job.closeup.path)}`;
+}
+
+export async function decodeImages(manifest, jobs, decode) {
+  const images = new Map();
+  for (const job of jobs) {
+    if (images.has(job.file)) continue;
+    try {
+      images.set(job.file, await decode(job.file));
+    } catch (error) {
+      throw new Error(`${MANIFEST_PATH}: ${imageLabel(manifest, job)}: ${error.message}`, { cause: error });
+    }
+  }
+  return images;
+}
+
 async function extractProfiles(manifest) {
   const jobs = Object.entries(manifest.views).map(([name, view]) => ({
     file: path.resolve(path.dirname(MANIFEST_PATH), view.path),
@@ -166,10 +187,7 @@ async function extractProfiles(manifest) {
   }
   try {
     const page = await session.browser.newPage();
-    const images = new Map();
-    for (const job of jobs) {
-      if (!images.has(job.file)) images.set(job.file, await decodeImage(page, job.file));
-    }
+    const images = await decodeImages(manifest, jobs, (file) => decodeImage(page, file));
     const views = {};
     const materials = {};
     for (const job of jobs) {

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { parseManifest, sortAndRound, validateManifest } from './demo-janus-reference.mjs';
+import { decodeImages, parseManifest, sortAndRound, validateManifest } from './demo-janus-reference.mjs';
 
 const VENDOR_DIR = path.resolve('demo/janus/vendor/three-0.187.0');
 const BUNDLE_FILE = path.join(VENDOR_DIR, 'three.global.js');
@@ -656,6 +656,60 @@ describe('demo/janus reference profiles', () => {
       const manifest = readManifest();
       manifest.closeups = { 'wool-green': { path: 'manifest.json' } };
       expect(validateManifest(manifest, 'demo/janus/reference/manifest.json').error).toContain('closeups.wool-green.fieldCm');
+    });
+  });
+
+  describe('decode failures', () => {
+    const manifest = readManifest();
+    const viewName = Object.keys(manifest.views)[0];
+    const browserError = new Error('the browser could not decode it');
+
+    it('names the view and its listed image when a view cannot be decoded', async () => {
+      const job = { file: manifest.views[viewName].path, kind: 'view', name: viewName };
+      const decode = async () => {
+        throw browserError;
+      };
+      await expect(decodeImages(manifest, [job], decode)).rejects.toThrow(
+        `demo/janus/reference/manifest.json: views.${viewName}.path ${JSON.stringify(manifest.views[viewName].path)}: the browser could not decode it`,
+      );
+    });
+
+    it('names the close-up and its listed image when a close-up cannot be decoded', async () => {
+      const closeup = { path: 'wool-green.png', fieldCm: 12 };
+      const job = { closeup, file: closeup.path, kind: 'closeup', name: 'wool-green' };
+      const decode = async () => {
+        throw browserError;
+      };
+      await expect(decodeImages(manifest, [job], decode)).rejects.toThrow(
+        'demo/janus/reference/manifest.json: closeups "wool-green.png": the browser could not decode it',
+      );
+    });
+
+    it('keeps the decode error as the cause', async () => {
+      const job = { file: manifest.views[viewName].path, kind: 'view', name: viewName };
+      const decode = async () => {
+        throw browserError;
+      };
+      let thrown;
+      try {
+        await decodeImages(manifest, [job], decode);
+      } catch (error) {
+        thrown = error;
+      }
+      expect(thrown).toBeInstanceOf(Error);
+      expect(thrown.cause).toBe(browserError);
+    });
+
+    it('decodes each distinct file once', async () => {
+      const decoded = [];
+      const decode = async (file) => {
+        decoded.push(file);
+        return { file };
+      };
+      const jobs = [{ file: 'south.png' }, { file: 'south.png' }, { file: 'east.png' }];
+      const images = await decodeImages(manifest, jobs, decode);
+      expect(decoded).toEqual(['south.png', 'east.png']);
+      expect([...images.keys()]).toEqual(['south.png', 'east.png']);
     });
   });
 
