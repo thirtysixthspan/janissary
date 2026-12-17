@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeImages, parseManifest, sortAndRound, validateManifest } from './demo-janus-reference.mjs';
 
 const VENDOR_DIR = path.resolve('demo/janus/vendor/three-0.187.0');
@@ -1361,7 +1361,7 @@ describe('demo/janus sanjak banner', () => {
     expect(source.match(/SRGBColorSpace/g)).toHaveLength(1);
     expect(source).not.toContain('new Image');
     expect(source).not.toContain('TextureLoader');
-    expect(source).not.toContain('normalMap');
+    expect(source).toContain('weaveTexture');
     expect(source).not.toContain('bumpMap');
   });
 
@@ -1485,5 +1485,245 @@ describe('demo/janus boot finish', () => {
     }
     expect(hits).toBeGreaterThan(0);
     expect(buried).toEqual([]);
+  });
+});
+
+describe('demo/janus material finishing', () => {
+  it('carries the period palette anchors in the zone table', () => {
+    const table = soldierGlobals().MATERIAL_ZONES;
+    const bases = new Set(Object.values(table).map((zone) => zone.base));
+    for (const anchor of ['#1d4424', '#8a1219', '#e2d8bb', '#3f2a18', '#66401f', '#9d7526', '#4a2c14', '#b47846', '#4c4a47', '#8c2a26']) {
+      expect(bases.has(anchor), anchor).toBe(true);
+    }
+  });
+
+  it('describes every zone with a power-of-two map, a tile size, an anchor, and a roughness', () => {
+    const table = soldierGlobals().MATERIAL_ZONES;
+    for (const zone of ['wool-green', 'wool-crimson', 'wool-brown', 'silk-banner', 'felt', 'leather', 'wood', 'brass', 'steel', 'skin', 'hair', 'stubble', 'plume', 'eye', 'lining']) {
+      const descriptor = table[zone];
+      expect(descriptor, zone).toBeDefined();
+      expect(descriptor.mapSize).toBeGreaterThanOrEqual(512);
+      expect(descriptor.mapSize).toBeLessThanOrEqual(1024);
+      expect(Math.log2(descriptor.mapSize) % 1, zone).toBe(0);
+      expect(descriptor.tileCm).toBeGreaterThan(0);
+      expect(descriptor.base, zone).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(descriptor.roughness).toBeGreaterThanOrEqual(0);
+      expect(descriptor.roughness).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('seeds the height field deterministically, in range, and without a seam', () => {
+    const { seededHeightField } = soldierGlobals();
+    const size = 256;
+    const first = seededHeightField(size, 1234, 'twill');
+    const again = seededHeightField(size, 1234, 'twill');
+    const other = seededHeightField(size, 4321, 'twill');
+    expect([...first]).toEqual([...again]);
+    expect([...first]).not.toEqual([...other]);
+    let min = Infinity;
+    let max = -Infinity;
+    for (const value of first) {
+      min = Math.min(min, value);
+      max = Math.max(max, value);
+    }
+    expect(min).toBeGreaterThanOrEqual(0);
+    expect(max).toBeLessThanOrEqual(1);
+    let interior = 0;
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size - 1; x += 1) {
+        interior = Math.max(interior, Math.abs(first[y * size + x + 1] - first[y * size + x]));
+      }
+    }
+    for (let y = 0; y < size; y += 1) {
+      expect(Math.abs(first[y * size] - first[y * size + size - 1])).toBeLessThanOrEqual(interior);
+    }
+  });
+
+  it('derives unit-length tangent normals from a height field', () => {
+    const { heightToNormal } = soldierGlobals();
+    const size = 32;
+    const flat = new Float32Array(size * size).fill(0.5);
+    const flatNormals = heightToNormal(flat, size);
+    expect(flatNormals[0]).toBeCloseTo(0.5, 6);
+    expect(flatNormals[1]).toBeCloseTo(0.5, 6);
+    expect(flatNormals[2]).toBeCloseTo(1, 6);
+    const ramp = new Float32Array(size * size);
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) ramp[y * size + x] = x / (size - 1);
+    }
+    const rampNormals = heightToNormal(ramp, size);
+    const centre = (16 * size + 16) * 3;
+    expect(rampNormals[centre]).toBeLessThan(0.5);
+    expect(rampNormals[centre + 1]).toBeCloseTo(0.5, 6);
+    for (let index = 0; index < size * size; index += 1) {
+      const x = rampNormals[index * 3] * 2 - 1;
+      const y = rampNormals[index * 3 + 1] * 2 - 1;
+      const z = rampNormals[index * 3 + 2] * 2 - 1;
+      expect(Math.hypot(x, y, z)).toBeCloseTo(1, 4);
+    }
+  });
+
+  it('caps fold and contact occlusion at 35%', () => {
+    const { foldOcclusion, contactOcclusion, combinedDarkening } = soldierGlobals();
+    expect(foldOcclusion(-0.1, 0.5)).toBe(0);
+    expect(foldOcclusion(0, 0.5)).toBe(0);
+    expect(foldOcclusion(0.5, 0.5)).toBeCloseTo(0.35, 9);
+    expect(foldOcclusion(0.25, 0.5)).toBeLessThan(0.35);
+    expect(contactOcclusion(0)).toBe(1);
+    expect(contactOcclusion(2)).toBe(0);
+    expect(contactOcclusion(3)).toBe(0);
+    let previous = 1;
+    for (let distance = 0; distance <= 2; distance += 0.1) {
+      const value = contactOcclusion(distance);
+      expect(value).toBeLessThanOrEqual(previous + 1e-9);
+      previous = value;
+    }
+    for (const foldDepth of [0, 0.1, 0.5, 1]) {
+      for (const contact of [0, 0.5, 1, 2, 5]) {
+        expect(combinedDarkening(foldDepth, 0.5, contact)).toBeLessThanOrEqual(0.35);
+      }
+    }
+  });
+
+  it('bakes every contact pair with the staff only as a neighbour', () => {
+    const { CONTACT_ZONES } = soldierGlobals();
+    expect(CONTACT_ZONES).toEqual([
+      ['neck', 'collar'],
+      ['sash', 'kaftan'],
+      ['sashKnots', 'sash'],
+      ['upperArms', 'torso'],
+      ['bootShafts', 'salvarLegs'],
+      ['head', 'borkBrim'],
+      ['forearms', 'wristBands'],
+      ['fingers', 'staff'],
+    ]);
+    expect(CONTACT_ZONES.some(([receiver]) => receiver === 'staff')).toBe(false);
+    expect(CONTACT_ZONES.some(([, neighbour]) => neighbour === 'staff')).toBe(true);
+    const markers = {
+      neck: 'neck.name',
+      collar: 'kaftanCollar',
+      sash: 'sashWrap-',
+      kaftan: 'kaftanSkirt',
+      sashKnots: 'sashKnot-',
+      upperArms: 'upperSleeve',
+      torso: 'torso.name',
+      bootShafts: 'bootShaft-',
+      salvarLegs: 'salvarLeg-',
+      head: "head.name = 'head'",
+      borkBrim: 'borkCrown',
+      forearms: 'kaftanCuff',
+      wristBands: 'wrist-band-',
+      fingers: 'finger-',
+      staff: 'staffShaft',
+    };
+    for (const [receiver, neighbour] of CONTACT_ZONES) {
+      for (const name of [receiver, neighbour]) {
+        expect(markers[name], name).toBeDefined();
+        expect(SOLDIER_SOURCE).toContain(markers[name]);
+      }
+    }
+  });
+
+  it('lines the four cloth surfaces and keeps the glossy eye finish', () => {
+    const { LINING_PARTS, EYE_CLEARCOAT, EYE_CLEARCOAT_ROUGHNESS } = soldierGlobals();
+    expect(LINING_PARTS.meshes).toEqual(['skirtPanels', 'backVent', 'collar', 'cuffs']);
+    expect(LINING_PARTS.frontOpening).toBe('skirtPanels');
+    expect(EYE_CLEARCOAT).toBe(1);
+    expect(EYE_CLEARCOAT_ROUGHNESS).toBeLessThanOrEqual(0.05);
+  });
+
+  it('finishes the renderer with Neutral tone mapping and a controlled environment', () => {
+    expect(SOLDIER_SOURCE).toContain('NeutralToneMapping');
+    expect(SOLDIER_SOURCE).not.toContain('ACESFilmicToneMapping');
+    for (const token of ['toneMappingExposure', 'environmentIntensity', 'environmentRotation', 'PMREMGenerator', 'RoomEnvironment']) {
+      expect(SOLDIER_SOURCE).toContain(token);
+    }
+  });
+
+  it('configures colour maps as sRGB, keeps data maps linear, and loads no image', () => {
+    for (const token of ['SRGBColorSpace', 'RepeatWrapping', 'anisotropy', 'getMaxAnisotropy', 'normalScale', 'CanvasTexture']) {
+      expect(SOLDIER_SOURCE).toContain(token);
+    }
+    for (const token of ['TextureLoader', 'GLTFLoader', 'XMLHttpRequest']) {
+      expect(SOLDIER_SOURCE).not.toContain(token);
+    }
+    expect(SOLDIER_SOURCE).not.toMatch(/\bfetch\s*\(/);
+  });
+
+  it('finishes every material family with physical shading markers', () => {
+    for (const token of ['MeshPhysicalMaterial', 'sheen', 'clearcoat', 'clearcoatRoughness', 'vertexColors', 'BackSide', 'castShadow', 'receiveShadow']) {
+      expect(SOLDIER_SOURCE).toContain(token);
+    }
+  });
+});
+
+describe('demo/janus finished figure', () => {
+  let harness;
+
+  beforeAll(() => {
+    harness = createRenderHarness({ withObserver: true });
+  }, 30_000);
+
+  it('casts and receives shadows on every figure mesh, banner included', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    expect(figure).toBeDefined();
+    const meshes = [];
+    figure.traverse((object) => {
+      if (object.isMesh) meshes.push(object);
+    });
+    expect(meshes.length).toBeGreaterThan(100);
+    const missing = meshes.filter((mesh) => !mesh.castShadow || !mesh.receiveShadow).map((mesh) => mesh.name);
+    expect(missing).toEqual([]);
+    const banner = harness.scene.getObjectByName('bannerCloth');
+    expect(banner.castShadow).toBe(true);
+    expect(banner.receiveShadow).toBe(true);
+  });
+
+  it('binds the occlusion attribute to every vertex-coloured mesh and leaves the banner out', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const missing = [];
+    figure.traverse((object) => {
+      if (!object.isMesh || !object.material || !object.material.vertexColors) return;
+      if (!object.geometry.getAttribute('color')) missing.push(object.name);
+    });
+    expect(missing).toEqual([]);
+    const banner = harness.scene.getObjectByName('bannerCloth');
+    expect(banner.geometry.getAttribute('color')).toBeUndefined();
+  });
+
+  it('lines the skirt, vent, collar, and cuffs on their back faces', () => {
+    for (const name of ['kaftanSkirtLining', 'kaftanVentLining', 'kaftanCollarLining', 'kaftanCuffLining']) {
+      const lining = harness.scene.getObjectByName(name);
+      expect(lining, name).toBeDefined();
+      expect(lining.material.side, name).toBe(harness.THREE.BackSide);
+      const shared = lining.parent.children.some((child) => child !== lining && child.geometry === lining.geometry);
+      expect(shared, name).toBe(true);
+    }
+  });
+
+  it('keeps the environment a controlled fill under Neutral tone mapping', () => {
+    expect(harness.scene.environmentIntensity).toBeGreaterThanOrEqual(0.4);
+    expect(harness.scene.environmentIntensity).toBeLessThanOrEqual(0.6);
+    expect(harness.renderer.toneMapping).toBe(harness.THREE.NeutralToneMapping);
+    expect(harness.renderer.toneMappingExposure).toBeGreaterThan(0);
+  });
+
+  it('dresses the cloth zones with procedural maps and the physical response', () => {
+    const skirt = harness.scene.getObjectByName('kaftanSkirt');
+    expect(skirt.material).toBeInstanceOf(harness.THREE.MeshPhysicalMaterial);
+    expect(skirt.material.map).toBeInstanceOf(harness.THREE.CanvasTexture);
+    expect(skirt.material.normalMap).toBeInstanceOf(harness.THREE.CanvasTexture);
+    expect(skirt.material.roughnessMap).toBeInstanceOf(harness.THREE.CanvasTexture);
+    expect(skirt.material.vertexColors).toBe(true);
+    expect(skirt.material.sheen).toBeGreaterThan(0);
+  });
+
+  it('gives each eye a glossy clear-coated material and the iris a fibred disc', () => {
+    const sclera = harness.scene.getObjectByName('eyeball-left');
+    const iris = harness.scene.getObjectByName('iris-left');
+    expect(sclera.material.clearcoat).toBe(1);
+    expect(sclera.material.clearcoatRoughness).toBeLessThanOrEqual(0.05);
+    expect(iris.material.clearcoat).toBe(1);
+    expect(iris.material.map).toBeInstanceOf(harness.THREE.CanvasTexture);
   });
 });

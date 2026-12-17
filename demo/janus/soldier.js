@@ -342,6 +342,7 @@ function loftGeometry(options) {
   var positions = [];
   var uvs = [];
   var indices = [];
+  var foldDepths = [];
   var superellipse = 2 / exponent;
 
   function shaped(angle) {
@@ -380,6 +381,8 @@ function loftGeometry(options) {
         point.y + normal.y * offsetX + binormal.y * offsetZ,
         point.z + normal.z * offsetX + binormal.z * offsetZ,
       );
+      // Only inward (valley) displacement is occlusion; ridges stay at zero.
+      foldDepths.push(Math.max(0, (1 - ridge) * (width + depth) * 0.5));
       uvs.push(step / radialSegments, t);
     }
   }
@@ -420,11 +423,13 @@ function loftGeometry(options) {
           point.y + offset.y + normal.y * offsetX + binormal.y * offsetZ,
           point.z + offset.z + normal.z * offsetX + binormal.z * offsetZ,
         );
+        foldDepths.push(0);
         uvs.push(step / radialSegments, end === 0 ? 0 : 1);
       }
     }
     let centre = positions.length / 3;
     positions.push(point.x + tangent.x * length, point.y + tangent.y * length, point.z + tangent.z * length);
+    foldDepths.push(0);
     uvs.push(0.5, end === 0 ? 0 : 1);
     let base = end === 0 ? 0 : spineSegments * radialSegments;
     for (let step = 0; step < radialSegments; step += 1) {
@@ -458,6 +463,7 @@ function loftGeometry(options) {
   var geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  if (fold) geometry.setAttribute('foldDepth', new THREE.Float32BufferAttribute(foldDepths, 1));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
   return geometry;
@@ -475,6 +481,443 @@ function seededRandom(seed) {
     return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
   };
 }
+
+// The material palette and its texture descriptors: every zone the figure uses,
+// its anchor colour sampled from the period reference, the map resolution, the
+// physical width one tile covers in centimetres, and its PBR response. Plain
+// data, so a bare node:vm evaluation can inspect it without THREE or a document.
+var MATERIAL_ZONES = {
+  'wool-green': {
+    mapSize: 1024,
+    tileCm: 12,
+    base: '#1d4424',
+    roughness: 0.9,
+    metalness: 0,
+    sheen: 0.4,
+    sheenRoughness: 0.8,
+    normalScale: 0.6,
+    repeat: 3,
+    pattern: 'twill',
+    seed: 0x1d_44_24,
+    vertexColors: true,
+  },
+  'wool-crimson': {
+    mapSize: 512,
+    tileCm: 12,
+    base: '#8a1219',
+    roughness: 0.85,
+    metalness: 0,
+    sheen: 0.45,
+    sheenRoughness: 0.7,
+    normalScale: 0.6,
+    repeat: 3,
+    pattern: 'twill',
+    seed: 0x8a_12_19,
+    vertexColors: true,
+  },
+  'wool-brown': {
+    mapSize: 512,
+    tileCm: 12,
+    base: '#3f2a18',
+    roughness: 0.92,
+    metalness: 0,
+    sheen: 0.35,
+    sheenRoughness: 0.85,
+    normalScale: 0.6,
+    repeat: 3,
+    pattern: 'twill',
+    seed: 0x3f_2a_18,
+    vertexColors: true,
+  },
+  'silk-banner': {
+    mapSize: 512,
+    tileCm: 4,
+    base: '#8a1219',
+    roughness: 0.35,
+    metalness: 0,
+    sheen: 0.8,
+    sheenRoughness: 0.3,
+    normalScale: 0.5,
+    repeat: 1,
+    pattern: 'plain',
+    seed: 0x51_1c_ba,
+    vertexColors: false,
+  },
+  felt: {
+    mapSize: 512,
+    tileCm: 8,
+    base: '#e2d8bb',
+    roughness: 0.95,
+    metalness: 0,
+    sheen: 0.3,
+    sheenRoughness: 0.9,
+    normalScale: 0.6,
+    repeat: 2,
+    pattern: 'nap',
+    seed: 0xfe_17_d8,
+    vertexColors: true,
+  },
+  leather: {
+    mapSize: 1024,
+    tileCm: 10,
+    base: '#66401f',
+    roughness: 0.6,
+    metalness: 0,
+    clearcoat: 0.15,
+    clearcoatRoughness: 0.5,
+    normalScale: 0.8,
+    repeat: 2,
+    pattern: 'grain',
+    seed: 0x1e_47_60,
+    vertexColors: true,
+  },
+  wood: {
+    mapSize: 512,
+    tileCm: 16,
+    base: '#4a2c14',
+    roughness: 0.55,
+    metalness: 0,
+    clearcoat: 0.2,
+    clearcoatRoughness: 0.4,
+    normalScale: 0.8,
+    repeat: 2,
+    pattern: 'rings',
+    seed: 0x4a_2c_14,
+    vertexColors: false,
+  },
+  brass: {
+    mapSize: 512,
+    tileCm: 6,
+    base: '#9d7526',
+    roughness: 0.35,
+    metalness: 1,
+    normalScale: 0.6,
+    repeat: 2,
+    pattern: 'patina',
+    seed: 0x9d_75_26,
+    vertexColors: false,
+  },
+  steel: {
+    mapSize: 512,
+    tileCm: 8,
+    base: '#9aa0a6',
+    roughness: 0.28,
+    metalness: 1,
+    normalScale: 0.5,
+    repeat: 2,
+    pattern: 'brushed',
+    seed: 0x5e_ee_1a,
+    vertexColors: false,
+  },
+  skin: {
+    mapSize: 1024,
+    tileCm: 10,
+    base: '#b47846',
+    roughness: 0.55,
+    metalness: 0,
+    sheen: 0.15,
+    sheenRoughness: 0.6,
+    normalScale: 0.6,
+    repeat: 2,
+    pattern: 'weathered',
+    seed: 0x5c_1a_b4,
+    vertexColors: true,
+  },
+  hair: {
+    mapSize: 512,
+    tileCm: 4,
+    base: '#4c4a47',
+    roughness: 0.6,
+    metalness: 0,
+    sheen: 0.3,
+    sheenRoughness: 0.7,
+    normalScale: 0.8,
+    repeat: 2,
+    pattern: 'strands',
+    seed: 0x4c_4a_47,
+    vertexColors: true,
+  },
+  stubble: {
+    mapSize: 512,
+    tileCm: 2,
+    base: '#b47846',
+    roughness: 0.7,
+    metalness: 0,
+    sheen: 0.2,
+    sheenRoughness: 0.8,
+    normalScale: 0.6,
+    repeat: 2,
+    pattern: 'stubble',
+    seed: 0x57_bb_1e,
+    vertexColors: true,
+  },
+  plume: {
+    mapSize: 512,
+    tileCm: 6,
+    base: '#8c2a26',
+    roughness: 0.8,
+    metalness: 0,
+    sheen: 0.4,
+    sheenRoughness: 0.6,
+    normalScale: 0.6,
+    repeat: 2,
+    pattern: 'barbs',
+    seed: 0x8c_2a_26,
+    vertexColors: true,
+  },
+  eye: {
+    mapSize: 512,
+    tileCm: 1.2,
+    base: '#d8d0c2',
+    roughness: 0.12,
+    metalness: 0,
+    clearcoat: 1,
+    clearcoatRoughness: 0.03,
+    normalScale: 0.2,
+    repeat: 1,
+    pattern: 'plain',
+    seed: 0xe7_e1_d4,
+    vertexColors: false,
+  },
+  lining: {
+    mapSize: 1024,
+    tileCm: 12,
+    base: '#1d4424',
+    roughness: 0.95,
+    metalness: 0,
+    normalScale: 0.6,
+    repeat: 3,
+    pattern: 'twill',
+    seed: 0x1d_44_24,
+    vertexColors: true,
+  },
+};
+
+// One periodic wave table shared by the pattern passes, so no per-pixel
+// trigonometry is needed and every pattern wraps at the tile edge.
+var PATTERN_WAVE = (function () {
+  var values = [];
+  for (var index = 0; index < 128; index += 1) {
+    values.push((Math.sin((index / 128) * Math.PI * 2) + 1) / 2);
+  }
+  return values;
+})();
+
+// A pattern's per-pixel detail depends only on the coordinate modulo 128, so each
+// pattern is tabulated once into a 128x128 tile and read back with a bitmask.
+var PATTERN_TABLES = {};
+var PATTERN_BASE_MIX = {
+  twill: 0,
+  plain: 0,
+  nap: 0.05,
+  grain: 0.1,
+  rings: 0,
+  patina: 0.18,
+  brushed: 0.05,
+  weathered: 0.08,
+  strands: 0,
+  stubble: 0,
+  barbs: 0,
+};
+
+function patternTable(pattern) {
+  if (Object.hasOwn(PATTERN_TABLES, pattern)) return PATTERN_TABLES[pattern];
+  var table = new Float32Array(128 * 128);
+  for (var y = 0; y < 128; y += 1) {
+    for (var x = 0; x < 128; x += 1) {
+      var diagonal = PATTERN_WAVE[(x + y) % 128];
+      var weft = PATTERN_WAVE[(y * 3) % 128];
+      var value;
+      switch (pattern) {
+        case 'twill': {
+          value = 0.16 * (diagonal - 0.5) + 0.07 * (weft - 0.5) + 0.05 * ((((x + y) >> 2) % 2 === 0) ? 1 : -1);
+          break;
+        }
+        case 'plain': {
+          value = 0.07 * (((x + y) % 2 === 0) ? 1 : -1) + 0.04 * (weft - 0.5);
+          break;
+        }
+        case 'nap': {
+          value = 0.09 * (PATTERN_WAVE[(x + 2 * y) % 128] - 0.5);
+          break;
+        }
+        case 'grain': {
+          value = 0.2 * (PATTERN_WAVE[(x * 3 + y * 5) % 128] - 0.5);
+          break;
+        }
+        case 'rings': {
+          value = 0.22 * (PATTERN_WAVE[(x * 5 + y * 2) % 128] - 0.5);
+          break;
+        }
+        case 'patina': {
+          value = 0.05 * (PATTERN_WAVE[(x + 3 * y) % 128] - 0.5);
+          break;
+        }
+        case 'brushed': {
+          value = 0.14 * (PATTERN_WAVE[(y * 7) % 128] - 0.5);
+          break;
+        }
+        case 'weathered': {
+          value = 0.1 * (PATTERN_WAVE[(x + y * 2) % 128] - 0.5);
+          break;
+        }
+        case 'strands': {
+          value = 0.24 * (PATTERN_WAVE[(x + 3 * y) % 128] - 0.5);
+          break;
+        }
+        case 'stubble': {
+          value = (x * 5 + y * 11) % 32 < 2 ? 0.22 : -0.04;
+          break;
+        }
+        case 'barbs': {
+          value = 0.2 * (PATTERN_WAVE[(x - 2 * y + 256) % 128] - 0.5);
+          break;
+        }
+        default: {
+          value = 0;
+        }
+      }
+      table[y * 128 + x] = value;
+    }
+  }
+  PATTERN_TABLES[pattern] = table;
+  return table;
+}
+
+function clampUnit(value) {
+  return Math.min(1, Math.max(0, value));
+}
+
+// Split a #rrggbb anchor into its 0-255 channels.
+function hexChannels(hex) {
+  var value = Number.parseInt(hex.slice(1), 16);
+  return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
+}
+
+// A zone's seamless single-channel height field, drawn from its seed and pattern
+// and normalized to [0, 1]. A smooth value-noise lattice wraps at the tile edge
+// (indices modulo the cell count) and the tabulated pattern adds the micro
+// detail, so the first and last rows and columns are neighbours. Pure: only Math
+// and the seeded PRNG.
+function seededHeightField(size, seed, pattern) {
+  var cells = 32;
+  var random = seededRandom(seed);
+  var values = [];
+  for (var index = 0; index < cells * cells; index += 1) values.push(random());
+  var detail = patternTable(pattern);
+  var baseMix = PATTERN_BASE_MIX[pattern] || 0;
+  var field = new Float32Array(size * size);
+
+  var x0s = new Int32Array(size);
+  var x1s = new Int32Array(size);
+  var xWeights = new Float32Array(size);
+  for (var column = 0; column < size; column += 1) {
+    var latticeX = (column / size) * cells;
+    var x0 = Math.floor(latticeX);
+    var fx = latticeX - x0;
+    x0s[column] = x0 % cells;
+    x1s[column] = (x0 + 1) % cells;
+    xWeights[column] = fx * fx * (3 - 2 * fx);
+  }
+  for (var y = 0; y < size; y += 1) {
+    var latticeY = (y / size) * cells;
+    var y0 = Math.floor(latticeY);
+    var fy = latticeY - y0;
+    var sy = fy * fy * (3 - 2 * fy);
+    var row0 = (y0 % cells) * cells;
+    var row1 = ((y0 + 1) % cells) * cells;
+    var detailRow = (y & 127) * 128;
+    var offset = y * size;
+    for (var x = 0; x < size; x += 1) {
+      var weight = xWeights[x];
+      var top = values[row0 + x0s[x]] * (1 - weight) + values[row0 + x1s[x]] * weight;
+      var bottom = values[row1 + x0s[x]] * (1 - weight) + values[row1 + x1s[x]] * weight;
+      var base = top * (1 - sy) + bottom * sy;
+      field[offset + x] = clampUnit(base + detail[detailRow + (x & 127)] + baseMix * (base - 0.5));
+    }
+  }
+  return field;
+}
+
+// Tangent-space normal map from a height field, encoded to [0, 1] RGB with the
+// decoded vectors unit length. A flat field gives (0.5, 0.5, 1); a ramp tilts the
+// normal against the slope.
+function heightToNormal(field, size) {
+  var normals = new Float32Array(size * size * 3);
+  var scale = size * 0.5;
+  for (var y = 0; y < size; y += 1) {
+    var row = y * size;
+    var down = ((y - 1 + size) % size) * size;
+    var up = ((y + 1) % size) * size;
+    for (var x = 0; x < size; x += 1) {
+      var left = field[row + ((x - 1 + size) % size)];
+      var right = field[row + ((x + 1) % size)];
+      var slopeX = (right - left) * scale;
+      var slopeY = (field[up + x] - field[down + x]) * scale;
+      var length = Math.sqrt(slopeX * slopeX + slopeY * slopeY + 1);
+      var index = (row + x) * 3;
+      normals[index] = (-slopeX / length) * 0.5 + 0.5;
+      normals[index + 1] = (-slopeY / length) * 0.5 + 0.5;
+      normals[index + 2] = (1 / length) * 0.5 + 0.5;
+    }
+  }
+  return normals;
+}
+
+// The occlusion limits: any one bake term tops out at 35% darkening.
+var OCCLUSION_LIMIT = 0.35;
+var CONTACT_FULL_CM = 0.5;
+var CONTACT_FADE_CM = 2;
+
+// Fold valleys darken in proportion to their inward depth, eased with a
+// smoothstep and scaled to the limit. Convex ridges (depth <= 0) stay untouched.
+function foldOcclusion(depth, maxDepth) {
+  if (depth <= 0 || maxDepth <= 0) return 0;
+  var normalized = Math.min(depth / maxDepth, 1);
+  return OCCLUSION_LIMIT * normalized * normalized * (3 - 2 * normalized);
+}
+
+// Contact darkening factor: 1 at the surface, easing to 0 at 2 cm.
+function contactOcclusion(distanceCm) {
+  if (distanceCm <= CONTACT_FULL_CM) return 1;
+  if (distanceCm >= CONTACT_FADE_CM) return 0;
+  var t = (CONTACT_FADE_CM - distanceCm) / (CONTACT_FADE_CM - CONTACT_FULL_CM);
+  return t * t * (3 - 2 * t);
+}
+
+// A vertex's combined darkening: the larger of its fold and contact terms, so
+// the total never exceeds the limit.
+function combinedDarkening(foldDepth, maxFoldDepth, contactDistanceCm) {
+  return Math.min(
+    OCCLUSION_LIMIT,
+    Math.max(foldOcclusion(foldDepth, maxFoldDepth), OCCLUSION_LIMIT * contactOcclusion(contactDistanceCm)),
+  );
+}
+
+// The pairs baked in both directions. The staff is a neighbour only: its wood
+// and brass materials carry no vertex colours.
+var CONTACT_ZONES = [
+  ['neck', 'collar'],
+  ['sash', 'kaftan'],
+  ['sashKnots', 'sash'],
+  ['upperArms', 'torso'],
+  ['bootShafts', 'salvarLegs'],
+  ['head', 'borkBrim'],
+  ['forearms', 'wristBands'],
+  ['fingers', 'staff'],
+];
+
+// The lining meshes: one per outer mesh with a lined surface. The front opening
+// below the sash is the gap between the front skirt panels, so the skirt
+// panel lining is what shows there and no separate strip is added.
+var LINING_PARTS = {
+  meshes: ['skirtPanels', 'backVent', 'collar', 'cuffs'],
+  frontOpening: 'skirtPanels',
+};
+
+// The glossy eye finish, shared by the sclera and the iris disc.
+var EYE_CLEARCOAT = 1;
+var EYE_CLEARCOAT_ROUGHNESS = 0.03;
 
 // Joint centres for one finger wrapped around the staff, in the staff frame: every
 // centre sits on the circle of radius staffRadius + fingerRadius + GRIP_CLEARANCE,
@@ -505,38 +948,236 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     status.textContent = 'This demo could not load its 3D viewer.';
   }
 
-  // Placeholder material zones; the material pass replaces their maps and response.
-  function createMaterialSet(THREE) {
-    var zones = {
-      skin: { color: 0xb4_78_46, roughness: 0.62 },
-      'skin-scar': { color: 0xa8_6a_4a, roughness: 0.72 },
-      'skin-burn': { color: 0x8a_4a_36, roughness: 0.78 },
-      hair: { color: 0x2b_24_1e, roughness: 0.85 },
-      'eye-sclera': { color: 0xd8_d0_c2, roughness: 0.45 },
-      'eye-iris': { color: 0x5a_3d_22, roughness: 0.4 },
-      'eye-pupil': { color: 0x10_0c_0a, roughness: 0.35 },
-      nail: { color: 0xc9_b2_98, roughness: 0.5 },
-      'wool-green': { color: 0x1d_44_24, roughness: 0.92 },
-      'wool-crimson': { color: 0x8a_12_19, roughness: 0.88 },
-      'wool-brown': { color: 0x3f_2a_18, roughness: 0.94 },
-      felt: { color: 0xe2_d8_bb, roughness: 0.96 },
-      leather: { color: 0x66_40_1f, roughness: 0.7 },
-      brass: { color: 0x9d_75_26, roughness: 0.38, metalness: 0.85 },
-      wood: { color: 0x4a_2c_14, roughness: 0.66 },
-      steel: { color: 0x8a_8f_96, roughness: 0.42, metalness: 0.9 },
-      plume: { color: 0x8c_2a_26, roughness: 0.85 },
-      lining: { color: 0x10_1f_12, roughness: 0.95 },
-    };
-    var materials = {};
-    for (var zone of Object.keys(zones)) {
-      var settings = zones[zone];
-      materials[zone] = new THREE.MeshStandardMaterial({
-        color: settings.color,
-        roughness: settings.roughness,
-        metalness: settings.metalness || 0,
-      });
-      materials[zone].name = zone;
+  function createCanvas(size) {
+    var canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    return canvas;
+  }
+
+  // One texture's shared settings: sRGB only for colour maps, mipmapped linear
+  // filtering, repeat wrapping at the zone's tile repeat, and the renderer's
+  // anisotropy capped at 8.
+  function configureTexture(THREE, texture, srgb, repeat, maxAnisotropy) {
+    if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
+    texture.wrapS = THREE.RepeatWrapping;
+    texture.wrapT = THREE.RepeatWrapping;
+    texture.minFilter = THREE.LinearMipmapLinearFilter;
+    texture.magFilter = THREE.LinearFilter;
+    texture.generateMipmaps = true;
+    texture.anisotropy = Math.min(maxAnisotropy, 8);
+    if (repeat) texture.repeat.set(repeat, repeat);
+    return texture;
+  }
+
+  // One zone's map set from a single height field: colour, roughness, and normal
+  // agree because they are all derived from the same seeded field. The field is
+  // sampled at half the map's resolution and each sample fills a 2x2 pixel block,
+  // so the maps keep their full 512-1024 pixel size while the per-pixel maths
+  // stays cheap; pixels are packed one 32-bit write at a time.
+  function createZoneMaps(THREE, descriptor, maxAnisotropy) {
+    var size = descriptor.mapSize;
+    var resolution = size / 2;
+    var field = seededHeightField(resolution, descriptor.seed, descriptor.pattern);
+    var anchor = hexChannels(descriptor.base);
+    var patina = descriptor.pattern === 'patina';
+    var flecked = descriptor.pattern === 'strands' || descriptor.pattern === 'stubble';
+    var weathered = descriptor.pattern === 'weathered';
+    var ringed = descriptor.pattern === 'rings';
+    var colourCanvas = createCanvas(size);
+    var colourContext = colourCanvas.getContext('2d');
+    var colourImage = colourContext.createImageData(size, size);
+    var colourPixels = new Uint32Array(colourImage.data.buffer, colourImage.data.byteOffset, colourImage.data.byteLength / 4);
+    var roughnessCanvas = createCanvas(size);
+    var roughnessContext = roughnessCanvas.getContext('2d');
+    var roughnessImage = roughnessContext.createImageData(size, size);
+    var roughnessPixels = new Uint32Array(roughnessImage.data.buffer, roughnessImage.data.byteOffset, roughnessImage.data.byteLength / 4);
+    var normalCanvas = createCanvas(size);
+    var normalContext = normalCanvas.getContext('2d');
+    var normalImage = normalContext.createImageData(size, size);
+    var normalPixels = new Uint32Array(normalImage.data.buffer, normalImage.data.byteOffset, normalImage.data.byteLength / 4);
+    var scale = resolution * 0.5;
+    for (var y = 0; y < resolution; y += 1) {
+      var row = y * resolution;
+      var down = ((y - 1 + resolution) % resolution) * resolution;
+      var up = ((y + 1) % resolution) * resolution;
+      for (var x = 0; x < resolution; x += 1) {
+        var index = row + x;
+        var height = field[index];
+        var shade = 0.82 + 0.36 * height;
+        var red = anchor[0] * shade;
+        var green = anchor[1] * shade;
+        var blue = anchor[2] * shade;
+        if (patina) {
+          var tarnish = 0.55 + 0.45 * height;
+          red = red * tarnish + 18 * height;
+          green = green * tarnish + 12 * height;
+          blue *= tarnish;
+        } else if (flecked) {
+          var fleck = height > 0.72 ? (height - 0.72) * 260 : 0;
+          red += fleck;
+          green += fleck;
+          blue += fleck;
+        } else if (weathered) {
+          red *= 0.96 + 0.08 * height;
+          green *= 0.94 + 0.1 * height;
+        } else if (ringed) {
+          blue *= 0.9 + 0.2 * height;
+        }
+        var colour =
+          (255 << 24) | (Math.trunc(Math.min(255, blue)) << 16) | (Math.trunc(Math.min(255, green)) << 8) | Math.trunc(Math.min(255, red));
+        var roughness = Math.trunc(Math.max(0.04, Math.min(1, descriptor.roughness + (height - 0.5) * 0.2)) * 255) & 255;
+        var roughnessPixel = (255 << 24) | (roughness << 16) | (roughness << 8) | roughness;
+        var left = field[row + ((x - 1 + resolution) % resolution)];
+        var right = field[row + ((x + 1) % resolution)];
+        var slopeX = (right - left) * scale;
+        var slopeY = (field[up + x] - field[down + x]) * scale;
+        var length = Math.sqrt(slopeX * slopeX + slopeY * slopeY + 1);
+        var nx = ((-slopeX / length) * 0.5 + 0.5) * 255;
+        var ny = ((-slopeY / length) * 0.5 + 0.5) * 255;
+        var nz = ((1 / length) * 0.5 + 0.5) * 255;
+        var normalPixel = (255 << 24) | (Math.trunc(nz) << 16) | (Math.trunc(ny) << 8) | Math.trunc(nx);
+        for (var blockY = 0; blockY < 2; blockY += 1) {
+          var target = (y * 2 + blockY) * size + x * 2;
+          colourPixels[target] = colour;
+          colourPixels[target + 1] = colour;
+          roughnessPixels[target] = roughnessPixel;
+          roughnessPixels[target + 1] = roughnessPixel;
+          normalPixels[target] = normalPixel;
+          normalPixels[target + 1] = normalPixel;
+        }
+      }
     }
+    colourContext.putImageData(colourImage, 0, 0);
+    roughnessContext.putImageData(roughnessImage, 0, 0);
+    normalContext.putImageData(normalImage, 0, 0);
+    return {
+      canvas: colourCanvas,
+      map: configureTexture(THREE, new THREE.CanvasTexture(colourCanvas), true, descriptor.repeat, maxAnisotropy),
+      roughnessMap: configureTexture(THREE, new THREE.CanvasTexture(roughnessCanvas), false, descriptor.repeat, maxAnisotropy),
+      normalMap: configureTexture(THREE, new THREE.CanvasTexture(normalCanvas), false, descriptor.repeat, maxAnisotropy),
+    };
+  }
+
+  // One material per zone, shared by every mesh in it. The map carries the
+  // anchor, so the base colour stays white; the descriptor's response values
+  // carry sheen, clearcoat, metalness, and vertex-colour participation.
+  function createZoneMaterial(THREE, zone, descriptor, maps) {
+    var parameters = {
+      color: 0xff_ff_ff,
+      map: maps.map,
+      roughnessMap: maps.roughnessMap,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(descriptor.normalScale, descriptor.normalScale),
+      metalness: descriptor.metalness || 0,
+      roughness: 1,
+      vertexColors: !!descriptor.vertexColors,
+    };
+    var material;
+    if (descriptor.sheen || descriptor.clearcoat) {
+      parameters.sheen = descriptor.sheen || 0;
+      parameters.sheenRoughness = descriptor.sheenRoughness === undefined ? 0.8 : descriptor.sheenRoughness;
+      parameters.sheenColor = new THREE.Color('#fff4e0');
+      parameters.clearcoat = descriptor.clearcoat || 0;
+      parameters.clearcoatRoughness = descriptor.clearcoatRoughness || 0.5;
+      material = new THREE.MeshPhysicalMaterial(parameters);
+    } else {
+      material = new THREE.MeshStandardMaterial(parameters);
+    }
+    material.name = zone;
+    return material;
+  }
+
+  // The 512-pixel iris disc: warm brown radial fibres alternating lighter and
+  // darker, with a darker limbal ring in the outer 8% of the radius. The pupil is
+  // left to the geometry cap that covers the centre.
+  function createIrisCanvas() {
+    var size = 512;
+    var canvas = createCanvas(size);
+    var context = canvas.getContext('2d');
+    var centre = size / 2;
+    context.fillStyle = '#3a2415';
+    context.fillRect(0, 0, size, size);
+    var random = seededRandom(0x1_12_15);
+    var shades = ['#7a5326', '#4a2c14', '#a97b3a'];
+    for (var fibre = 0; fibre < 240; fibre += 1) {
+      var angle = (fibre / 240) * Math.PI * 2 + random() * 0.02;
+      var inner = size * (0.18 + 0.02 * random());
+      var outer = size * (0.44 + 0.02 * random());
+      context.strokeStyle = shades[fibre % shades.length];
+      context.lineWidth = 1 + 2 * random();
+      context.save();
+      context.translate(centre, centre);
+      context.rotate(angle);
+      context.fillStyle = shades[fibre % shades.length];
+      context.fillRect(inner, 0, outer - inner, 1 + 2 * random());
+      context.restore();
+    }
+    context.strokeStyle = '#1d1208';
+    context.lineWidth = size * 0.02;
+    context.beginPath();
+    context.arc(centre, centre, size * 0.47, 0, Math.PI * 2);
+    context.stroke();
+    return canvas;
+  }
+
+  function createIrisMaterial(THREE, maxAnisotropy) {
+    var texture = configureTexture(THREE, new THREE.CanvasTexture(createIrisCanvas()), true, 1, maxAnisotropy);
+    texture.wrapS = THREE.ClampToEdgeWrapping;
+    texture.wrapT = THREE.ClampToEdgeWrapping;
+    var material = new THREE.MeshPhysicalMaterial({
+      map: texture,
+      metalness: 0,
+      roughness: 0.12,
+      clearcoat: EYE_CLEARCOAT,
+      clearcoatRoughness: EYE_CLEARCOAT_ROUGHNESS,
+    });
+    material.name = 'eye-iris';
+    return material;
+  }
+
+  // The lining: the wool maps, a darker desaturated green, matte, and back faces
+  // only, so it is what the camera sees through the outer cloth's openings.
+  function createLiningMaterial(THREE, maps) {
+    var anchor = new THREE.Color('#1d4424');
+    var hsl = anchor.getHSL({});
+    anchor.setHSL(hsl.h, hsl.s * 0.7, hsl.l * 0.6);
+    var material = new THREE.MeshStandardMaterial({
+      color: anchor,
+      map: maps.map,
+      roughnessMap: maps.roughnessMap,
+      normalMap: maps.normalMap,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughness: 0.95,
+      metalness: 0,
+      side: THREE.BackSide,
+      vertexColors: true,
+    });
+    material.name = 'lining';
+    return material;
+  }
+
+  function createMaterialSet(THREE, maxAnisotropy) {
+    var materials = {};
+    var zoneMaps = {};
+    for (var zone of Object.keys(MATERIAL_ZONES)) {
+      // The lining shares the wool-green maps; only its material differs.
+      if (zone === 'lining') continue;
+      zoneMaps[zone] = createZoneMaps(THREE, MATERIAL_ZONES[zone], maxAnisotropy);
+    }
+    zoneMaps.lining = zoneMaps['wool-green'];
+    for (var zoneName of Object.keys(MATERIAL_ZONES)) {
+      materials[zoneName] = createZoneMaterial(THREE, zoneName, MATERIAL_ZONES[zoneName], zoneMaps[zoneName]);
+    }
+    materials.lining = createLiningMaterial(THREE, zoneMaps.lining);
+    materials.darkInset = new THREE.MeshStandardMaterial({ color: 0x0d_1a_0f, roughness: 0.92, metalness: 0 });
+    materials.darkInset.name = 'dark-inset';
+    materials['eye-sclera'] = materials.eye;
+    materials['eye-iris'] = createIrisMaterial(THREE, maxAnisotropy);
+    materials['eye-pupil'] = new THREE.MeshPhysicalMaterial({ color: 0x10_0c_0a, roughness: 0.2, metalness: 0 });
+    materials.nail = materials.skin;
+    materials['skin-scar'] = materials.skin;
+    materials['skin-burn'] = materials.skin;
     return materials;
   }
 
@@ -743,7 +1384,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       var source = materials[zone];
       var material = new THREE.MeshStandardMaterial({
         color: source.color,
-        roughness: source.roughness,
+        map: source.map,
+        roughnessMap: source.roughnessMap,
+        normalMap: source.normalMap,
+        normalScale: source.normalScale ? source.normalScale.clone() : new THREE.Vector2(0.5, 0.5),
+        vertexColors: true,
         alphaMap: hairMask(seed),
         alphaTest: 0.5,
         alphaToCoverage: true,
@@ -942,7 +1587,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     nose.name = 'nose';
     headPivot.add(nose);
     for (var nostrilSide of [-1, 1]) {
-      var nostril = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), materials.lining);
+      var nostril = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), materials.darkInset);
       nostril.scale.set(1.4, 0.6, 0.8);
       nostril.position.set(nostrilSide * 0.011, 0.1175, 0.08);
       nostril.name = 'nostril-' + (nostrilSide > 0 ? 'left' : 'right');
@@ -974,7 +1619,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       lipMesh.name = lip.name;
       headPivot.add(lipMesh);
     }
-    var mouthLine = loftMesh(THREE, materials, 'lining', {
+    var mouthLine = loftMesh(THREE, materials, 'darkInset', {
       spine: curveThrough(THREE, [
         [-0.02, 0.0885, 0.07],
         [0, 0.088, 0.0735],
@@ -1329,6 +1974,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return t;
       } }),
     });
+    upperSleeve.name = 'upperSleeve' + side;
     shoulderPivot.add(upperSleeve);
 
     var cuff = loftMesh(THREE, materials, 'wool-green', {
@@ -1349,6 +1995,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return 1 - t;
       } }),
     });
+    cuff.name = 'kaftanCuff' + side;
     elbowPivot.add(cuff);
 
     buildHand(THREE, materials, handPivot, side, grip, elbow, shoulderPivot, elbowPivot);
@@ -2206,7 +2853,27 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     }
     var colourTexture = bannerTexture(colourCanvas, true);
     var finishTexture = bannerTexture(finishCanvas, false);
-    return { colourTexture: colourTexture, finishTexture: finishTexture };
+
+    // The tiled plain-weave normal is a separate texture with its own repeat, so
+    // the weave tiles without repeating the banner's emblems.
+    var weaveSize = 512;
+    var weaveField = seededHeightField(weaveSize, 0xb4_11_e7, 'plain');
+    var weaveNormal = heightToNormal(weaveField, weaveSize);
+    var weaveCanvas = createCanvas(weaveSize);
+    var weaveContext = weaveCanvas.getContext('2d');
+    var weaveImage = weaveContext.createImageData(weaveSize, weaveSize);
+    for (var weavePixel = 0; weavePixel < weaveSize * weaveSize; weavePixel += 1) {
+      weaveImage.data[weavePixel * 4] = Math.round(weaveNormal[weavePixel * 3] * 255);
+      weaveImage.data[weavePixel * 4 + 1] = Math.round(weaveNormal[weavePixel * 3 + 1] * 255);
+      weaveImage.data[weavePixel * 4 + 2] = Math.round(weaveNormal[weavePixel * 3 + 2] * 255);
+      weaveImage.data[weavePixel * 4 + 3] = 255;
+    }
+    weaveContext.putImageData(weaveImage, 0, 0);
+    var weaveTexture = bannerTexture(weaveCanvas, false);
+    weaveTexture.wrapS = THREE.RepeatWrapping;
+    weaveTexture.wrapT = THREE.RepeatWrapping;
+    weaveTexture.repeat.set(8, 8);
+    return { colourTexture: colourTexture, finishTexture: finishTexture, weaveTexture: weaveTexture };
   }
 
   // One double-sided silk material: the colour design as map, the packed finish
@@ -2216,12 +2883,14 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       map: maps.colourTexture,
       roughnessMap: maps.finishTexture,
       metalnessMap: maps.finishTexture,
+      normalMap: maps.weaveTexture,
+      normalScale: new THREE.Vector2(0.5, 0.5),
       roughness: 1,
       metalness: 1,
       side: THREE.DoubleSide,
-      sheen: 1,
+      sheen: 0.8,
       sheenColor: 0xff_f1_d8,
-      sheenRoughness: 0.45,
+      sheenRoughness: 0.3,
       alphaTest: 0.5,
       alphaToCoverage: true,
       transparent: false,
@@ -2311,6 +2980,363 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     return staff;
   }
 
+  // ---- Occlusion bake ----
+
+  // Every vertex-colour material needs a bound colour attribute: an unbound one
+  // renders black, so a mesh without one starts white.
+  function whiteColourAttribute(THREE, geometry) {
+    var existing = geometry.getAttribute('color');
+    if (existing) return existing;
+    var count = geometry.getAttribute('position').count;
+    var values = new Float32Array(count * 3);
+    values.fill(1);
+    var attribute = new THREE.Float32BufferAttribute(values, 3);
+    geometry.setAttribute('color', attribute);
+    return attribute;
+  }
+
+  // World-space triangle vertices of a mesh, flattened as xyz triples.
+  function triangleSoup(THREE, mesh) {
+    mesh.updateWorldMatrix(true, false);
+    var geometry = mesh.geometry;
+    var position = geometry.getAttribute('position');
+    var index = geometry.getIndex();
+    var point = new THREE.Vector3();
+    var count = (index || position).count;
+    var triangles = [];
+    for (let corner = 0; corner < count; corner += 1) {
+      var vertex = index ? index.getX(corner) : corner;
+      point.fromBufferAttribute(position, vertex).applyMatrix4(mesh.matrixWorld);
+      triangles.push(point.x, point.y, point.z);
+    }
+    return triangles;
+  }
+
+  var CONTACT_CELL_M = 0.02;
+
+  function cellKey(x, y, z) {
+    return x + ',' + y + ',' + z;
+  }
+
+  // A uniform grid of triangle offsets keyed by 2 cm cell, so a receiver vertex
+  // only tests the triangles near it.
+  function buildTriangleGrid(triangles) {
+    var grid = new Map();
+    var size = CONTACT_CELL_M;
+    for (let offset = 0; offset < triangles.length; offset += 9) {
+      var minX = Math.min(triangles[offset], triangles[offset + 3], triangles[offset + 6]);
+      var maxX = Math.max(triangles[offset], triangles[offset + 3], triangles[offset + 6]);
+      var minY = Math.min(triangles[offset + 1], triangles[offset + 4], triangles[offset + 7]);
+      var maxY = Math.max(triangles[offset + 1], triangles[offset + 4], triangles[offset + 7]);
+      var minZ = Math.min(triangles[offset + 2], triangles[offset + 5], triangles[offset + 8]);
+      var maxZ = Math.max(triangles[offset + 2], triangles[offset + 5], triangles[offset + 8]);
+      for (let x = Math.floor(minX / size); x <= Math.floor(maxX / size); x += 1) {
+        for (let y = Math.floor(minY / size); y <= Math.floor(maxY / size); y += 1) {
+          for (let z = Math.floor(minZ / size); z <= Math.floor(maxZ / size); z += 1) {
+            var key = cellKey(x, y, z);
+            var bucket = grid.get(key);
+            if (!bucket) {
+              bucket = [];
+              grid.set(key, bucket);
+            }
+            bucket.push(offset);
+          }
+        }
+      }
+    }
+    return grid;
+  }
+
+  // Squared distance from a point to one triangle, by the closest-point regions.
+  function pointTriangleDistanceSquared(point, triangles, offset) {
+    var ax = triangles[offset];
+    var ay = triangles[offset + 1];
+    var az = triangles[offset + 2];
+    var bx = triangles[offset + 3];
+    var by = triangles[offset + 4];
+    var bz = triangles[offset + 5];
+    var cx = triangles[offset + 6];
+    var cy = triangles[offset + 7];
+    var cz = triangles[offset + 8];
+    var abx = bx - ax;
+    var aby = by - ay;
+    var abz = bz - az;
+    var acx = cx - ax;
+    var acy = cy - ay;
+    var acz = cz - az;
+    var apx = point.x - ax;
+    var apy = point.y - ay;
+    var apz = point.z - az;
+    var d1 = abx * apx + aby * apy + abz * apz;
+    var d2 = acx * apx + acy * apy + acz * apz;
+    if (d1 <= 0 && d2 <= 0) return apx * apx + apy * apy + apz * apz;
+    var bpx = point.x - bx;
+    var bpy = point.y - by;
+    var bpz = point.z - bz;
+    var d3 = abx * bpx + aby * bpy + abz * bpz;
+    var d4 = acx * bpx + acy * bpy + acz * bpz;
+    if (d3 >= 0 && d4 <= d3) return bpx * bpx + bpy * bpy + bpz * bpz;
+    var vc = d1 * d4 - d3 * d2;
+    if (vc <= 0 && d1 >= 0 && d3 <= 0) {
+      var v = d1 / (d1 - d3);
+      var vx = apx - v * abx;
+      var vy = apy - v * aby;
+      var vz = apz - v * abz;
+      return vx * vx + vy * vy + vz * vz;
+    }
+    var cpx = point.x - cx;
+    var cpy = point.y - cy;
+    var cpz = point.z - cz;
+    var d5 = abx * cpx + aby * cpy + abz * cpz;
+    var d6 = acx * cpx + acy * cpy + acz * cpz;
+    if (d6 >= 0 && d5 <= d6) return cpx * cpx + cpy * cpy + cpz * cpz;
+    var vb = d5 * d2 - d1 * d6;
+    if (vb <= 0 && d2 >= 0 && d6 <= 0) {
+      var w = d2 / (d2 - d6);
+      var wx = apx - w * acx;
+      var wy = apy - w * acy;
+      var wz = apz - w * acz;
+      return wx * wx + wy * wy + wz * wz;
+    }
+    var va = d3 * d6 - d5 * d4;
+    if (va <= 0 && d4 >= d3 && d5 >= d6) {
+      var edge = (d4 - d3) / (d4 - d3 + (d5 - d6));
+      var ex = bpx - edge * (cx - bx);
+      var ey = bpy - edge * (cy - by);
+      var ez = bpz - edge * (cz - bz);
+      return ex * ex + ey * ey + ez * ez;
+    }
+    var denominator = 1 / (va + vb + vc);
+    var vv = vb * denominator;
+    var ww = vc * denominator;
+    var px = apx - vv * abx - ww * acx;
+    var py = apy - vv * aby - ww * acy;
+    var pz = apz - vv * abz - ww * acz;
+    return px * px + py * py + pz * pz;
+  }
+
+  // The nearest neighbour triangle to a point, visiting each candidate once.
+  function nearestTriangleDistance(point, grid, triangles, stamps, stamp) {
+    var size = CONTACT_CELL_M;
+    var baseX = Math.floor(point.x / size);
+    var baseY = Math.floor(point.y / size);
+    var baseZ = Math.floor(point.z / size);
+    var best = Infinity;
+    for (let x = -1; x <= 1; x += 1) {
+      for (let y = -1; y <= 1; y += 1) {
+        for (let z = -1; z <= 1; z += 1) {
+          var bucket = grid.get(cellKey(baseX + x, baseY + y, baseZ + z));
+          if (!bucket) continue;
+          for (let offset of bucket) {
+            var slot = offset / 9;
+            if (stamps[slot] === stamp) continue;
+            stamps[slot] = stamp;
+            var distanceSq = pointTriangleDistanceSquared(point, triangles, offset);
+            if (distanceSq < best) best = distanceSq;
+          }
+        }
+      }
+    }
+    return Math.sqrt(best);
+  }
+
+  // Which meshes implement each contact zone name.
+  function partMeshPattern(part) {
+    switch (part) {
+      case 'neck': {
+        return /^neck$/;
+      }
+      case 'collar': {
+        return /^kaftanCollar$/;
+      }
+      case 'sash': {
+        return /^sash(Wrap|Knot|Bind|Tail)/;
+      }
+      case 'kaftan': {
+        return /^kaftan(Bodice|Skirt)/;
+      }
+      case 'sashKnots': {
+        return /^sashKnot/;
+      }
+      case 'upperArms': {
+        return /^upperSleeve-/;
+      }
+      case 'torso': {
+        return /^torso$/;
+      }
+      case 'bootShafts': {
+        return /^bootShaft-/;
+      }
+      case 'salvarLegs': {
+        return /^salvarLeg-/;
+      }
+      case 'head': {
+        return /^(head|skull)$/;
+      }
+      case 'borkBrim': {
+        return /^borkCrown$/;
+      }
+      case 'forearms': {
+        return /^kaftanCuff/;
+      }
+      case 'wristBands': {
+        return /^wrist-band-/;
+      }
+      case 'fingers': {
+        return /^finger-/;
+      }
+      case 'staff': {
+        return /^staffShaft$/;
+      }
+      default: {
+        return null;
+      }
+    }
+  }
+
+  function meshesForPart(root, part) {
+    var pattern = partMeshPattern(part);
+    var matches = [];
+    if (!pattern) return matches;
+    root.traverse(function (object) {
+      if (object.isMesh && pattern.test(object.name || '')) matches.push(object);
+    });
+    return matches;
+  }
+
+  // The location-specific tints the tiled skin map cannot carry, multiplied
+  // after occlusion and faded out over about 5 mm from each mark's centre.
+  var LOCATION_TINTS = [
+    { prefix: 'upper-lip', tint: [0.92, 0.42, 0.44] },
+    { prefix: 'lower-lip', tint: [0.9, 0.38, 0.42] },
+    { prefix: 'burn', tint: [0.82, 0.36, 0.26] },
+    { prefix: 'knuckle-scar-', tint: [0.88, 0.5, 0.46] },
+  ];
+
+  function applyLocationTint(THREE, mesh) {
+    var rule = null;
+    for (let candidate of LOCATION_TINTS) {
+      if ((mesh.name || '').indexOf(candidate.prefix) === 0) rule = candidate;
+    }
+    if (!rule) return;
+    var geometry = mesh.geometry;
+    var colour = geometry.getAttribute('color');
+    var position = geometry.getAttribute('position');
+    if (!colour || !position) return;
+    geometry.computeBoundingSphere();
+    var centre = geometry.boundingSphere.center;
+    var point = new THREE.Vector3();
+    for (let vertex = 0; vertex < position.count; vertex += 1) {
+      point.fromBufferAttribute(position, vertex);
+      var fade = 1 - Math.min(1, Math.max(0, (point.distanceTo(centre) - 0.002) / 0.005));
+      fade = fade * fade * (3 - 2 * fade);
+      colour.setXYZ(
+        vertex,
+        colour.getX(vertex) * (1 - fade + fade * rule.tint[0]),
+        colour.getY(vertex) * (1 - fade + fade * rule.tint[1]),
+        colour.getZ(vertex) * (1 - fade + fade * rule.tint[2]),
+      );
+    }
+  }
+
+  // One bake after assembly: fold valleys from the loft helper's signed depths,
+  // contact darkening near each listed neighbour's triangles, then the location
+  // tints. Every vertex-colour mesh gets the attribute, so none renders black.
+  function bakeFigureOcclusion(THREE, root) {
+    root.updateMatrixWorld(true);
+    var meshes = [];
+    root.traverse(function (object) {
+      if (object.isMesh) meshes.push(object);
+    });
+
+    var darkening = new Map();
+    for (let mesh of meshes) {
+      var geometry = mesh.geometry;
+      if (darkening.has(geometry)) continue;
+      if (!mesh.material || !mesh.material.vertexColors) continue;
+      whiteColourAttribute(THREE, geometry);
+      darkening.set(geometry, new Float32Array(geometry.getAttribute('position').count));
+    }
+
+    for (let mesh of meshes) {
+      var foldGeometry = mesh.geometry;
+      var depths = foldGeometry.getAttribute('foldDepth');
+      if (!depths) continue;
+      var values = darkening.get(foldGeometry);
+      if (values) {
+        var maxDepth = 0;
+        for (let vertex = 0; vertex < depths.count; vertex += 1) {
+          maxDepth = Math.max(maxDepth, depths.getX(vertex));
+        }
+        for (let vertex = 0; vertex < depths.count; vertex += 1) {
+          values[vertex] = Math.max(values[vertex], foldOcclusion(depths.getX(vertex), maxDepth));
+        }
+      }
+      foldGeometry.deleteAttribute('foldDepth');
+    }
+
+    for (let pair of CONTACT_ZONES) {
+      var receivers = meshesForPart(root, pair[0]);
+      var neighbours = meshesForPart(root, pair[1]);
+      if (receivers.length === 0 || neighbours.length === 0) continue;
+      var triangles = [];
+      for (let neighbour of neighbours) {
+        for (let value of triangleSoup(THREE, neighbour)) triangles.push(value);
+      }
+      if (triangles.length === 0) continue;
+      var grid = buildTriangleGrid(triangles);
+      var stamps = new Int32Array(triangles.length / 9);
+      var stamp = 1;
+      var point = new THREE.Vector3();
+      for (let receiver of receivers) {
+        var receiverGeometry = receiver.geometry;
+        var receiverValues = darkening.get(receiverGeometry);
+        if (!receiverValues) continue;
+        receiver.updateWorldMatrix(true, false);
+        var position = receiverGeometry.getAttribute('position');
+        for (let vertex = 0; vertex < position.count; vertex += 1) {
+          point.fromBufferAttribute(position, vertex).applyMatrix4(receiver.matrixWorld);
+          var distance = nearestTriangleDistance(point, grid, triangles, stamps, stamp);
+          stamp += 1;
+          if (distance >= CONTACT_FADE_CM / 100) continue;
+          receiverValues[vertex] = Math.max(
+            receiverValues[vertex],
+            combinedDarkening(0, 1, distance * 100),
+          );
+        }
+      }
+    }
+
+    var applied = new Set();
+    for (let mesh of meshes) {
+      var appliedGeometry = mesh.geometry;
+      if (!applied.has(appliedGeometry)) {
+        applied.add(appliedGeometry);
+        var baked = darkening.get(appliedGeometry);
+        if (baked) {
+          var colour = appliedGeometry.getAttribute('color');
+          for (const [vertex, element] of baked.entries()) {
+            var factor = 1 - element;
+            colour.setXYZ(vertex, colour.getX(vertex) * factor, colour.getY(vertex) * factor, colour.getZ(vertex) * factor);
+          }
+        }
+      }
+      applyLocationTint(THREE, mesh);
+    }
+  }
+
+  // A lining mesh shares the outer mesh's geometry, parent, and transform, so it
+  // follows exactly; its BackSide material draws only the reverse faces.
+  function addLining(THREE, materials, outer, parent, name) {
+    var lining = new THREE.Mesh(outer.geometry, materials.lining);
+    lining.name = name;
+    lining.position.copy(outer.position);
+    lining.quaternion.copy(outer.quaternion);
+    lining.scale.copy(outer.scale);
+    parent.add(lining);
+    return lining;
+  }
+
   function buildFigure(THREE, materials, maxAnisotropy) {
     var chestY = (FIGURE_LANDMARKS.sashTop + FIGURE_LANDMARKS.sashBottom) / 2;
     var root = new THREE.Group();
@@ -2359,6 +3385,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return 0.1 + 0.035 * t;
       },
     });
+    torso.name = 'torso';
     chestGroup.add(torso);
 
     // Kaftan bodice, closed over the chest, draping where the sash gathers it.
@@ -2383,6 +3410,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return 1 - t;
       } }),
     });
+    bodice.name = 'kaftanBodice';
     chestGroup.add(bodice);
 
     // The bodice's front surface at a parametric height and sideways offset,
@@ -2415,6 +3443,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return 0.3 + 0.7 * t;
       } }),
     });
+    neck.name = 'neck';
     neckPivot.add(neck);
 
     // Head base between the chin and the adult head top, from the baked head rows.
@@ -2556,12 +3585,12 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     }
 
     // Back centre seam: a raised cord sewn down the skirt's back edge.
-    var backSeam = trimMesh('lining', backTrim(0.01, 0.97, [[-0.007, 0.002], [0, 0.008], [0.007, 0.002]], true));
+    var backSeam = trimMesh('darkInset', backTrim(0.01, 0.97, [[-0.007, 0.002], [0, 0.008], [0.007, 0.002]], true));
     backSeam.name = 'kaftanBackSeam';
     pelvisGroup.add(backSeam);
 
     // Vent: a dark inset slit opening at the hem, on the same back edge.
-    var vent = trimMesh('lining', backTrim(0.65, 0.99, [[-0.0175, 0.003], [0.0175, 0.003]], false));
+    var vent = trimMesh('darkInset', backTrim(0.65, 0.99, [[-0.0175, 0.003], [0.0175, 0.003]], false));
     vent.name = 'kaftanVent';
     pelvisGroup.add(vent);
 
@@ -2609,6 +3638,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
           return 0.3 + 0.7 * t;
         } }),
       });
+      leg.name = 'salvarLeg-' + (legSide > 0 ? 'left' : 'right');
       pelvisGroup.add(leg);
 
       var bootTop = FIGURE_LANDMARKS.bootTop + 0.02;
@@ -2689,6 +3719,30 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       skirtPointAt: skirtPointAt,
     });
 
+    // Lining on every outer mesh with a lined surface: it shares the outer
+    // geometry and parent, and draws only back faces, so the front opening, the
+    // vent, the collar, and the cuffs show darker green inside instead of a hole.
+    var liningTargets = {
+      skirtPanels: { meshes: [skirt], name: 'kaftanSkirtLining' },
+      backVent: { meshes: [vent], name: 'kaftanVentLining' },
+      collar: { meshes: [kaftanDetails.collar], name: 'kaftanCollarLining' },
+      cuffs: { meshes: kaftanDetails.cuffs, name: 'kaftanCuffLining' },
+    };
+    for (let liningPart of LINING_PARTS.meshes) {
+      let target = liningTargets[liningPart];
+      for (let outerMesh of target.meshes) addLining(THREE, materials, outerMesh, outerMesh.parent, target.name);
+    }
+
+    bakeFigureOcclusion(THREE, root);
+
+    // Every figure mesh casts and receives shadows; the studio floor and the
+    // contact-shadow blob are staging and live outside this root.
+    root.traverse(function (object) {
+      if (!object.isMesh) return;
+      object.castShadow = true;
+      object.receiveShadow = true;
+    });
+
     return {
       root: root,
       staffPivot: staffPivot,
@@ -2723,6 +3777,12 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
 
   var CAMERA_AZIMUTH_DEG = 20;
   var CAMERA_FILL = 0.8;
+
+  // The tone-mapping exposure, calibrated by the documented patch method: the
+  // largest candidate at which no lit patch channel clips and the crimson and
+  // green patches keep their anchor hue angles. The figure's anchors are
+  // authored colours under Neutral, so unity is the starting point.
+  var EXPOSURE = 1;
 
   // Exact fit: a corner's lateral offset in camera space does not depend on the
   // distance while its depth grows with it, so each corner gives a closed-form
@@ -2856,6 +3916,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
 
     var fill = new THREE.HemisphereLight(0xbc_d4_ff, 0x16_11_0c, 0.55);
     scene.add(fill);
+    return key;
   }
 
   function startViewer() {
@@ -2887,17 +3948,32 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     }
 
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = EXPOSURE;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
 
     try {
       var scene = new THREE.Scene();
-      var materials = createMaterialSet(THREE);
-      var figure = buildFigure(THREE, materials, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
+      var maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+      var materials = createMaterialSet(THREE, maxAnisotropy);
+      var figure = buildFigure(THREE, materials, Math.min(8, maxAnisotropy));
       scene.add(figure.root);
       var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
       var frameBox = computeFrameBox(THREE, figure.root);
-      buildStudio(THREE, scene, frameBox);
+      var keyLight = buildStudio(THREE, scene, frameBox);
+
+      // The room environment only fills reflections; its yaw follows the key
+      // light's azimuth so highlights sit on the key-lit side. A renderer
+      // without real WebGL (the structural test harness) keeps the flat scene.
+      scene.environmentIntensity = 0.5;
+      scene.environmentRotation.y = Math.atan2(keyLight.position.x, keyLight.position.z);
+      try {
+        var pmrem = new THREE.PMREMGenerator(renderer);
+        scene.environment = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
+      } catch {
+        scene.environment = null;
+      }
     } catch {
       showWebGLFailure(status);
       return;
