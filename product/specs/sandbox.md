@@ -166,6 +166,11 @@ carve-in allows → secret denies last (so a secret path stays denied even insid
   JS engines that JIT (Bun, which compiles the `claude`/`opencode` CLIs) probe these during startup
   via `sysctlbyname`; denied, the probe traps (`SIGTRAP`) rather than erroring, crashing the harness
   outright instead of falling back gracefully.
+- Sandboxed processes can use the GPU through Metal, online and offline, so GPU tools such as
+  Blender's EEVEE and Workbench renderers work inside a workspace instead of finding no device and
+  crashing. Only the GPU's own user clients and the IOSurface buffers Metal allocates can be opened;
+  every other IOKit service stays closed. Registry properties are readable, since Metal locates the
+  GPU through them, except the machine's serial number and platform UUID, which stay unreadable.
 - Network is allowed by default; `--offline` swaps in a profile variant that denies it.
 - Setuid binaries — `ps` among them — cannot run inside the sandbox: Seatbelt refuses to execute
   one from a confined process even though `process-exec` is otherwise allowed. This is deliberately

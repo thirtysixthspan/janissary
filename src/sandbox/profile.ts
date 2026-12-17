@@ -9,6 +9,7 @@
 // stays denied even inside a carve-in).
 
 import { BROWSER_PORT_BAND_DENY } from './browser/ports.js';
+import { GPU_ACCESS } from './gpu.js';
 import { installReadRule } from './install-reads.js';
 import {
   WRITE_CARVEOUT_PARAMS, READ_CARVEIN_PARAMS, SECRET_DENY_PARAMS, LISTING_DIR_PARAMS, WRITE_PREFIX_PARAMS,
@@ -181,6 +182,8 @@ ${secretDenyClauses})
 ; (Bun, which compiles the claude/opencode CLIs) probe these during startup via sysctlbyname and
 ; hit a hard trap (SIGTRAP) rather than an error if denied, instead of falling back gracefully.
 (allow sysctl-read)
+
+${GPU_ACCESS}
 
 ; signal has no rule above, so it falls to the top-level default deny — every kill(2) call fails
 ; EPERM, including a process terminating its own children (e.g. ShellManager killing the

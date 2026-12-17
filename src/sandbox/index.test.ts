@@ -8,6 +8,7 @@ import { setGitIdentity } from '../git/identity.js';
 import { janissaryRoot } from '../janissary-root.js';
 import { sandboxSpawn } from './index.js';
 import { sandboxAvailable, shouldConfineWorkspace } from './confinement.js';
+import { GPU_ACCESS } from './gpu.js';
 import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE } from './profile.js';
 import {
   HOME_READ_CARVEINS, HOME_READ_LISTING_DIRS, HOME_WRITE_CARVEOUTS, HOME_WRITE_PREFIX_CARVEOUTS, SECRET_DENY_PATHS,
@@ -43,6 +44,20 @@ function parenDepth(text: string): number {
 
 function countOccurrences(text: string, clause: string): number {
   return text.split(clause).length - 1;
+}
+
+// The whole parenthesized clause that starts at `start`, through its matching close paren.
+function clauseAt(text: string, start: number): string {
+  let depth = 0;
+  for (let index = start; index < text.length; index++) {
+    if (text[index] === '(') depth++;
+    else if (text[index] === ')' && --depth === 0) return text.slice(start, index + 1);
+  }
+  return text.slice(start);
+}
+
+function filtersOf(clause: string): string[] {
+  return [...clause.matchAll(/\((iokit-[a-z-]+) "([^"]+)"\)/g)].map((match) => `${match[1]} ${match[2]}`);
 }
 
 const subpathClause = (param: string): string => `(subpath (param "${param}"))`;
@@ -147,6 +162,43 @@ describe('sandbox-profile constants', () => {
         expect(last).toBeGreaterThan(lastReadCarve);
         expect(last).toBeGreaterThan(lastWriteCarve);
       }
+    }
+  });
+});
+
+describe('sandbox-profile GPU access', () => {
+  const profiles = [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE];
+
+  it('includes the GPU rules exactly once in both harness profiles', () => {
+    for (const profile of profiles) expect(countOccurrences(profile, GPU_ACCESS)).toBe(1);
+  });
+
+  it('opens only GPU and IOSurface user clients, never IOKit as a whole', () => {
+    for (const profile of profiles) {
+      expect(profile).not.toContain('(allow iokit-open)');
+      expect(countOccurrences(profile, '(allow iokit-open')).toBe(1);
+      expect(filtersOf(clauseAt(profile, profile.indexOf('(allow iokit-open')))).toEqual([
+        'iokit-user-client-class AGXDeviceUserClient',
+        'iokit-connection IOAccelerator',
+        'iokit-user-client-class IOAccelerationUserClient',
+        'iokit-user-client-class IOSurfaceRootUserClient',
+        'iokit-user-client-class IOSurfaceSendRight',
+      ]);
+    }
+  });
+
+  it('denies the hardware identifiers after allowing registry reads', () => {
+    for (const profile of profiles) {
+      const allow = profile.indexOf('(allow iokit-get-properties)');
+      const deny = profile.indexOf('(deny iokit-get-properties');
+      expect(allow).toBeGreaterThanOrEqual(0);
+      expect(deny).toBeGreaterThan(allow);
+      expect(countOccurrences(profile, '(allow iokit-get-properties')).toBe(1);
+      expect(filtersOf(clauseAt(profile, deny))).toEqual([
+        'iokit-property IOPlatformSerialNumber',
+        'iokit-property IOPlatformUUID',
+        'iokit-property serial-number',
+      ]);
     }
   });
 });
