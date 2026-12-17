@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Cover the renderer success path and the loading-to-ready transition with tests.
-
-Existing Issue: The added tests cover only the WebGL-failure branch and script compilation; nothing exercises the success path that constructs the renderer, sizes it, sets the camera aspect, hides the status slot, and registers the observer. Severity: 3/10
-
-Existing Risk: 3/10 - A regression in the ready transition would hide the loading line without a working renderer, and the suite would stay green.
-
-Proposal Risk: 1/10 - The case extends the vm harness already in the file and changes no production code.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "test the renderer success path and ready transition". In scripts/demo-janus.test.mjs, add a `node:vm` case that stubs `document.querySelector` for `#viewer` (with `clientWidth` and `clientHeight`) and `#status`, a fake `THREE` whose `WebGLRenderer` records its options and returns settable stubs for `setPixelRatio`, `setSize`, and `render`, fake `Scene` and `PerspectiveCamera` constructors, a fake `ResizeObserver`, and `devicePixelRatio`. Assert the renderer options (`antialias`, `alpha`, `powerPreference`), the capped pixel ratio, `setSize` called with the viewer dimensions and `false`, the camera aspect, `data-state="ready"` with `hidden === true`, and that the observer observed `#viewer`. Keep the existing failure-path tests unchanged.
-
-
 * Add a noscript fallback so the page does not claim to be loading forever without JavaScript.
 
 Existing Issue: With scripting disabled neither the inline helper nor the external scripts run, so the status slot stays on "Loading 3D viewer…" and the empty canvas shows no explanation. Severity: 2/10

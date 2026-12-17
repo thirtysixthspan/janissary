@@ -95,25 +95,33 @@ function createRenderHarness(options = {}) {
   const observed = [];
   const listeners = [];
   const sizes = [];
+  const sizeUpdateStyles = [];
+  const pixelRatios = [];
+  const camera = { position: { set() {} }, aspect: 0, updateProjectionMatrix() {} };
+  let rendererOptions = null;
   let observerCallback = null;
   let sizeCalls = 0;
 
   const renderer = {
-    setPixelRatio() {},
-    setSize(width, height) {
+    setPixelRatio(ratio) {
+      pixelRatios.push(ratio);
+    },
+    setSize(width, height, updateStyle) {
       sizeCalls += 1;
       sizes.push([width, height]);
+      sizeUpdateStyles.push(updateStyle);
       if (options.throwAfterFirstSize && sizeCalls > 1) throw new Error('setSize failed');
     },
     render() {},
   };
 
-  function WebGLRenderer() {
+  function WebGLRenderer(optionsArg) {
+    rendererOptions = optionsArg;
     return renderer;
   }
   function Scene() {}
   function PerspectiveCamera() {
-    return { position: { set() {} }, updateProjectionMatrix() {} };
+    return camera;
   }
 
   const context = {
@@ -122,7 +130,7 @@ function createRenderHarness(options = {}) {
       createElement: () => ({ getContext: () => ({}) }),
     },
     THREE: { WebGLRenderer, Scene, PerspectiveCamera, SRGBColorSpace: 'srgb' },
-    devicePixelRatio: 1,
+    devicePixelRatio: options.devicePixelRatio ?? 1,
   };
 
   if (options.withObserver) {
@@ -150,6 +158,10 @@ function createRenderHarness(options = {}) {
     observed,
     listeners,
     sizes,
+    sizeUpdateStyles,
+    pixelRatios,
+    camera,
+    rendererOptions,
     fireObserver: () => observerCallback(),
   };
 }
@@ -321,6 +333,38 @@ describe('demo/janus page shell', () => {
       expect(status.dataset.state).toBe('webgl-failed');
       expect(status.textContent).toBe(WEBGL_FAILURE_TEXT);
       expect(constructed).toBe(false);
+    });
+  });
+
+  describe('renderer startup', () => {
+    it('constructs the renderer, sizes it to the viewer, and hides the loading line', () => {
+      const harness = createRenderHarness({ withObserver: true });
+
+      expect(harness.rendererOptions).toEqual({
+        canvas: harness.viewer,
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      });
+      expect(harness.pixelRatios).toEqual([1]);
+      expect(harness.sizes).toEqual([[800, 600]]);
+      expect(harness.sizeUpdateStyles).toEqual([false]);
+      expect(harness.camera.aspect).toBe(800 / 600);
+      expect(harness.status.dataset.state).toBe('ready');
+      expect(harness.status.hidden).toBe(true);
+      expect(harness.observed).toEqual([harness.viewer]);
+    });
+
+    it('caps the pixel ratio at two on a high-density display', () => {
+      const harness = createRenderHarness({ withObserver: true, devicePixelRatio: 3 });
+
+      expect(harness.pixelRatios).toEqual([2]);
+    });
+
+    it('falls back to a pixel ratio of one without a usable devicePixelRatio', () => {
+      const harness = createRenderHarness({ withObserver: true, devicePixelRatio: 0 });
+
+      expect(harness.pixelRatios).toEqual([1]);
     });
   });
 
