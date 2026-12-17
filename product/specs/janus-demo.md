@@ -23,6 +23,16 @@ The first message wins. Once a failure has shown, a later failure changes neithe
 
 The canvas follows the viewport as the window changes size, using a resize observer when the browser provides one and a window resize listener when it does not. Resizing keeps the canvas filling the window without scrollbars, and a resize that fails never goes unreported: it shows the WebGL failure sentence.
 
+### The soldier and the studio
+
+The viewer opens on a dark museum studio: the soldier stands centred on a subtle circular turntable floor with a soft contact shadow under his boots, a warm key light casting soft shadows and a cool rim light shaping him against the charcoal-to-black backdrop.
+
+The soldier is sculpted rather than assembled from primitives. His torso, kaftan bodice and pleated skirt, sleeves, şalvar legs, and boot shafts are smooth lofted forms with fold ridges at the pleats, the knees, the elbows, and the ankles, closed on every side, and the kaftan has a back centre seam and vent with the sash continuing around his back. He stands planted with both hands on the banner staff, right hand above left: the staff stands on the floor just outside his right boot and the left forearm crosses his body to grip below the right hand.
+
+His proportions follow the reference silhouette. Baked profile rows set the width and depth of his head, kaftan skirt, şalvar, and boots; where the staff or banner covers one side of him, the uncovered side sets the half-width, mirrored about his centre line, and in fallback mode his head is sized to adult proportion. The page never reads the reference images or the manifest at run time.
+
+A slight three-quarter camera at waist-to-chest height uses a fixed 38-degree vertical field of view and fits the figure's measured bounds, so the soldier fills 80% of the constraining viewport dimension with at least 10% margin on every side in landscape and portrait alike. Resizing reframes him with no scrollbars, and the floor stays under his boots.
+
 ### Reference set
 
 The demo is authored against a checked-in reference set of the soldier's views and material close-ups, together with a manifest that records the set's mode, where each image came from, the field each close-up covers, and the front view's landmark heights from the sole to the staff finial tip. The three supplied Yusuf views belong to the set in every mode: they are referenced where they live and never copied. In the fallback mode used when no image-generation tool is available, those three views alone are the set: the south view stands in as the front view, no generated views or close-ups are listed, and a later authoring step that needs a missing image skips that check and says so instead of failing. Only the generated views and material close-ups committed to the set stay within 1024 pixels in each dimension and 1 MB; the three Yusuf views are referenced at their source resolution, 1254 by 1254 pixels and over 1 MB, so those limits do not apply to them.

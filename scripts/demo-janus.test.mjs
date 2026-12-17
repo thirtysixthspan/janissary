@@ -96,6 +96,13 @@ function createStatus() {
   return { dataset: { state: 'loading' }, textContent: LOADING_TEXT, hidden: false };
 }
 
+function createCanvasElement() {
+  const gradient = { addColorStop() {} };
+  return {
+    getContext: (type) => (type === '2d' ? { createRadialGradient: () => gradient, fillRect() {} } : {}),
+  };
+}
+
 function createRenderHarness(options = {}) {
   const status = createStatus();
   const viewer = { clientWidth: 800, clientHeight: 600 };
@@ -104,12 +111,13 @@ function createRenderHarness(options = {}) {
   const sizes = [];
   const sizeUpdateStyles = [];
   const pixelRatios = [];
-  const camera = { position: { set() {} }, aspect: 0, updateProjectionMatrix() {} };
+  let camera = null;
   let rendererOptions = null;
   let observerCallback = null;
   let sizeCalls = 0;
 
   const renderer = {
+    shadowMap: {},
     setPixelRatio(ratio) {
       pixelRatios.push(ratio);
     },
@@ -122,23 +130,30 @@ function createRenderHarness(options = {}) {
     render() {},
   };
 
+  const { context } = loadGlobalBundle();
+  const bundleTHREE = context.THREE;
+  const THREE = {};
+  for (const key of Object.getOwnPropertyNames(bundleTHREE)) {
+    THREE[key] = bundleTHREE[key];
+  }
+  const RealPerspectiveCamera = bundleTHREE.PerspectiveCamera;
   function WebGLRenderer(optionsArg) {
     rendererOptions = optionsArg;
     return renderer;
   }
-  function Scene() {}
-  function PerspectiveCamera() {
+  function PerspectiveCamera(...args) {
+    camera = new RealPerspectiveCamera(...args);
     return camera;
   }
+  THREE.WebGLRenderer = WebGLRenderer;
+  THREE.PerspectiveCamera = PerspectiveCamera;
+  context.THREE = THREE;
 
-  const context = {
-    document: {
-      querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
-      createElement: () => ({ getContext: () => ({}) }),
-    },
-    THREE: { WebGLRenderer, Scene, PerspectiveCamera, SRGBColorSpace: 'srgb' },
-    devicePixelRatio: options.devicePixelRatio ?? 1,
+  context.document = {
+    querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
+    createElement: () => createCanvasElement(),
   };
+  context.devicePixelRatio = options.devicePixelRatio ?? 1;
 
   if (options.withObserver) {
     context.ResizeObserver = class {
@@ -157,7 +172,7 @@ function createRenderHarness(options = {}) {
     };
   }
 
-  new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(vm.createContext(context));
+  new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context);
 
   return {
     status,
@@ -763,5 +778,55 @@ describe('demo/janus reference profiles', () => {
     expect(Object.keys(sorted)).toEqual(['a', 'b']);
     expect(Object.keys(sorted.a)).toEqual(['c', 'd']);
     expect(sorted).toEqual({ a: { c: [2.0001, 1], d: 0 }, b: 1.2346 });
+  });
+});
+
+describe('demo/janus figure foundation', () => {
+  const context = vm.createContext({});
+
+  it('evaluates without a document or THREE and defines the pure constants', () => {
+    expect(() => new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context)).not.toThrow();
+    expect(context.REFERENCE_PROFILES).toBeTypeOf('object');
+    expect(context.ARM_RIG).toBeTypeOf('object');
+  });
+
+  it('bakes reference profile rows for all six parts', () => {
+    const profiles = context.REFERENCE_PROFILES;
+    const parts = ['bork', 'head', 'kaftanSkirt', 'salvar', 'boots', 'banner'];
+    expect(Object.keys(profiles.parts).toSorted((a, b) => a.localeCompare(b))).toEqual(['banner', 'boots', 'bork', 'head', 'kaftanSkirt', 'salvar']);
+    for (const part of parts) {
+      const rows = profiles.parts[part];
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) {
+        expect(typeof row.h).toBe('number');
+        expect(typeof row.halfWidth).toBe('number');
+        expect(typeof row.halfDepth).toBe('number');
+      }
+    }
+  });
+
+  it('defines the arm rig with both shoulders, grips, and elbow poles', () => {
+    const rig = context.ARM_RIG;
+    for (const field of ['upperArm', 'forearm', 'shoulderLeft', 'shoulderRight', 'gripLeft', 'gripRight', 'elbowPoleLeft', 'elbowPoleRight']) {
+      expect(rig[field]).toBeDefined();
+    }
+    expect(rig.gripRight[1]).toBeGreaterThan(rig.gripLeft[1]);
+  });
+
+  it('contains the figure and studio markers', () => {
+    const markers = ['loftGeometry', 'figureRoot', 'pelvisGroup', 'chestGroup', 'neckPivot', 'headPivot', 'shoulderPivot', 'elbowPivot', 'staffPivot', 'Box3', 'PerspectiveCamera', 'ResizeObserver', 'PCFShadowMap'];
+    for (const marker of markers) expect(SOLDIER_SOURCE).toContain(marker);
+    expect(SOLDIER_SOURCE).toMatch(/setSize\(\s*width,\s*height,\s*false\s*\)/);
+  });
+
+  it('uses the current shadow map and no removed API', () => {
+    expect(SOLDIER_SOURCE).toContain('PCFShadowMap');
+    expect(SOLDIER_SOURCE).not.toContain('PCFSoftShadowMap');
+  });
+
+  it('loads no network or image resource', () => {
+    for (const token of ['fetch', 'XMLHttpRequest', 'TextureLoader', 'GLTFLoader', 'reference/', 'agent-images', '.png']) {
+      expect(SOLDIER_SOURCE).not.toContain(token);
+    }
   });
 });
