@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Janissary</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <canvas id="viewer" role="img" aria-label="Rotating 3D rendering of a Janissary soldier"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="status" class="status" role="status" data-state="loading">Loading 3D viewer…</div>
+  <script>
+    function viewerScriptFailed() {
+      var status = document.getElementById('status');
+      if (!status || status.dataset.state !== 'loading') return;
+      status.dataset.state = 'load-failed';
+      status.textContent = 'This demo could not load its 3D viewer.';
+    }
+  </script>
+  <script src="vendor/three-0.187.0/three.global.js" onerror="viewerScriptFailed()"></script>
+  <script src="soldier.js" onerror="viewerScriptFailed()"></script>
+</body>
+</html>

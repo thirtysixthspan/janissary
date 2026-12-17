@@ -36,3 +36,238 @@ describe('demo/janus vendor bundle', () => {
     expect(license).toContain('three.js authors');
   });
 });
+
+const DEMO_DIR = path.resolve('demo/janus');
+const INDEX_FILE = path.join(DEMO_DIR, 'index.html');
+const STYLES_FILE = path.join(DEMO_DIR, 'styles.css');
+const SOLDIER_FILE = path.join(DEMO_DIR, 'soldier.js');
+
+const INDEX_SOURCE = fs.readFileSync(INDEX_FILE, 'utf8');
+const STYLES_SOURCE = fs.readFileSync(STYLES_FILE, 'utf8');
+const SOLDIER_SOURCE = fs.readFileSync(SOLDIER_FILE, 'utf8');
+
+const LOADING_TEXT = 'Loading 3D viewer…';
+const WEBGL_FAILURE_TEXT = 'This demo requires WebGL, which is unavailable in this browser.';
+const LOAD_FAILURE_TEXT = 'This demo could not load its 3D viewer.';
+const ACCESSIBLE_NAME = 'Rotating 3D rendering of a Janissary soldier';
+
+function matches(source, pattern) {
+  return [...source.matchAll(pattern)];
+}
+
+function scriptTags(html) {
+  return matches(html, /<script\b[^>]*>/gi).map((match) => match[0]);
+}
+
+function externalScriptTags(html) {
+  return scriptTags(html).filter((tag) => /\bsrc="/.test(tag));
+}
+
+function inlineScriptBodies(html) {
+  return matches(html, /<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi).map((match) => match[1]);
+}
+
+function stylesheetHrefs(html) {
+  return matches(html, /<link\b[^>]*\brel="stylesheet"[^>]*>/gi).map((match) => /\bhref="([^"]+)"/.exec(match[0])[1]);
+}
+
+function statusTag(html) {
+  return /<div\b[^>]*\bid="status"[^>]*>/.exec(html)[0];
+}
+
+function statusText(html) {
+  return /<div\b[^>]*\bid="status"[^>]*>([\s\S]*?)<\/div>/.exec(html)[1];
+}
+
+function readRule(css, selector) {
+  const escaped = selector.replaceAll(/[.*+?^${}()|[\]\\]/g, String.raw`\$&`);
+  const match = new RegExp(String.raw`(?:^|[{}])\s*${escaped}\s*\{([^}]*)\}`, 'm').exec(css);
+  return match ? match[1] : '';
+}
+
+function createStatus() {
+  return { dataset: { state: 'loading' }, textContent: LOADING_TEXT, hidden: false };
+}
+
+describe('demo/janus page shell', () => {
+  describe('file-based loading and offline assets', () => {
+    it('links one relative stylesheet', () => {
+      const hrefs = stylesheetHrefs(INDEX_SOURCE);
+      expect(hrefs).toHaveLength(1);
+      expect(hrefs[0]).toBe('styles.css');
+    });
+
+    it('loads the vendor global before the app script as classic scripts', () => {
+      const tags = externalScriptTags(INDEX_SOURCE);
+      expect(tags).toHaveLength(2);
+      expect(tags[0]).toContain('src="vendor/three-0.187.0/three.global.js"');
+      expect(tags[1]).toContain('src="soldier.js"');
+      for (const tag of tags) {
+        expect(tag).toContain('onerror="viewerScriptFailed()"');
+      }
+      const inline = inlineScriptBodies(INDEX_SOURCE);
+      expect(inline).toHaveLength(1);
+      expect(inline[0]).toContain('function viewerScriptFailed');
+      expect(INDEX_SOURCE.indexOf('function viewerScriptFailed')).toBeLessThan(INDEX_SOURCE.indexOf('three.global.js'));
+      expect(INDEX_SOURCE.indexOf('three.global.js')).toBeLessThan(INDEX_SOURCE.indexOf('soldier.js'));
+    });
+
+    it('uses no module syntax, import map, image, or remote URL', () => {
+      expect(INDEX_SOURCE).not.toMatch(/type="module"/);
+      expect(INDEX_SOURCE).not.toContain('importmap');
+      expect(INDEX_SOURCE).not.toMatch(/<img\b/i);
+      expect(INDEX_SOURCE).not.toMatch(/https?:\/\//);
+    });
+
+    it('resolves every referenced asset to a file under demo/janus', () => {
+      const refs = [
+        ...stylesheetHrefs(INDEX_SOURCE),
+        ...externalScriptTags(INDEX_SOURCE).map((tag) => /\bsrc="([^"]+)"/.exec(tag)[1]),
+      ];
+      for (const ref of refs) {
+        expect(ref.startsWith('/')).toBe(false);
+        expect(fs.existsSync(path.join(DEMO_DIR, ref))).toBe(true);
+      }
+    });
+
+    it('loads no image, font, or JSON at run time', () => {
+      expect(STYLES_SOURCE).not.toContain('url(');
+      for (const token of ['fetch', 'XMLHttpRequest', 'import(', 'TextureLoader', 'GLTFLoader', '.png', 'reference/', 'agent-images']) {
+        expect(SOLDIER_SOURCE).not.toContain(token);
+      }
+    });
+  });
+
+  describe('passive showcase', () => {
+    it('has no controls or focusable elements in the markup', () => {
+      for (const tag of ['button', 'a', 'input', 'select', 'textarea']) {
+        expect(INDEX_SOURCE).not.toMatch(new RegExp(String.raw`<${tag}\b`, 'i'));
+      }
+      expect(INDEX_SOURCE).not.toMatch(/tabindex|contenteditable/i);
+      expect(INDEX_SOURCE).not.toMatch(/\son(?:pointer|mouse|click|key|wheel|touch)\w*\s*=/i);
+    });
+
+    it('registers no camera controls or input listeners in the app script', () => {
+      for (const token of ['OrbitControls', 'PointerLockControls', 'TrackballControls']) {
+        expect(SOLDIER_SOURCE).not.toContain(token);
+      }
+      expect(SOLDIER_SOURCE).not.toMatch(/addEventListener\s*\(\s*['"](?:pointer|mouse|wheel|key|touch)/);
+    });
+  });
+
+  describe('exact text and accessible name', () => {
+    it('declares UTF-8 and the exact document title', () => {
+      expect(INDEX_SOURCE).toMatch(/<meta\s+charset="utf-8"/i);
+      expect(/<title>([^<]*)<\/title>/.exec(INDEX_SOURCE)[1]).toBe('Janissary');
+    });
+
+    it('exposes the canvas as an image with the accessible name', () => {
+      const canvas = /<canvas\b[^>]*>/.exec(INDEX_SOURCE)[0];
+      expect(canvas).toContain('role="img"');
+      expect(canvas).toContain(`aria-label="${ACCESSIBLE_NAME}"`);
+      expect(canvas).not.toContain('tabindex');
+    });
+
+    it('starts the status slot on the loading line with the single-character ellipsis', () => {
+      const tag = statusTag(INDEX_SOURCE);
+      expect(tag).toContain('role="status"');
+      expect(tag).toContain('data-state="loading"');
+      expect(tag).not.toMatch(/\bhidden\b/);
+      const text = statusText(INDEX_SOURCE);
+      expect(text).toBe(LOADING_TEXT);
+      expect(text).toContain('\u{2026}');
+      expect(text).not.toContain('...');
+    });
+
+    it('shows no other on-page text', () => {
+      const withoutScripts = INDEX_SOURCE.replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+      const withoutStatus = withoutScripts.replaceAll(/<div\b[^>]*\bid="status"[^>]*>[\s\S]*?<\/div>/gi, '');
+      const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(withoutStatus)[1];
+      expect(body.replaceAll(/<[^>]*>/g, '').trim()).toBe('');
+    });
+
+    it('carries both exact failure sentences', () => {
+      expect(INDEX_SOURCE).toContain(LOAD_FAILURE_TEXT);
+      expect(SOLDIER_SOURCE).toContain(WEBGL_FAILURE_TEXT);
+    });
+  });
+
+  describe('status transitions', () => {
+    it('reports a load failure only from the loading state', () => {
+      const status = createStatus();
+      const context = vm.createContext({ document: { getElementById: () => status } });
+      new vm.Script(inlineScriptBodies(INDEX_SOURCE)[0], { filename: 'index.html inline helper' }).runInContext(context);
+      context.viewerScriptFailed();
+      expect(status.dataset.state).toBe('load-failed');
+      expect(status.textContent).toBe(LOAD_FAILURE_TEXT);
+      status.dataset.state = 'ready';
+      status.textContent = '';
+      status.hidden = true;
+      context.viewerScriptFailed();
+      expect(status.dataset.state).toBe('ready');
+      expect(status.textContent).toBe('');
+      expect(status.hidden).toBe(true);
+    });
+
+    it('reports WebGL failure from the probe without constructing a renderer', () => {
+      const status = createStatus();
+      const viewer = {};
+      const probe = { getContext: () => null };
+      let constructed = false;
+      function WebGLRenderer() {
+        constructed = true;
+        throw new Error('renderer must not be constructed without WebGL');
+      }
+      const context = vm.createContext({
+        document: {
+          querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
+          createElement: () => probe,
+        },
+        THREE: { WebGLRenderer },
+      });
+      expect(() => new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context)).not.toThrow();
+      expect(status.dataset.state).toBe('webgl-failed');
+      expect(status.textContent).toBe(WEBGL_FAILURE_TEXT);
+      expect(constructed).toBe(false);
+    });
+  });
+
+  describe('classic script validity', () => {
+    it('compiles the app script and the inline helper without module syntax', () => {
+      expect(() => new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE })).not.toThrow();
+      expect(() => new vm.Script(inlineScriptBodies(INDEX_SOURCE)[0], { filename: 'index.html inline helper' })).not.toThrow();
+    });
+  });
+
+  describe('viewport and vignette CSS', () => {
+    it('keeps the vignette between the canvas and the status slot', () => {
+      const canvasIndex = INDEX_SOURCE.indexOf('<canvas');
+      const vignetteIndex = INDEX_SOURCE.indexOf('<div class="vignette" aria-hidden="true"></div>');
+      const statusIndex = INDEX_SOURCE.indexOf('id="status"');
+      expect(canvasIndex).toBeGreaterThan(-1);
+      expect(vignetteIndex).toBeGreaterThan(canvasIndex);
+      expect(statusIndex).toBeGreaterThan(vignetteIndex);
+    });
+
+    it('fills the viewport without scrollbars over a radial studio backdrop', () => {
+      for (const selector of ['html', 'body']) {
+        const rule = readRule(STYLES_SOURCE, selector);
+        expect(rule).toMatch(/overflow:\s*hidden/);
+        expect(rule).toMatch(/margin:\s*0/);
+      }
+      expect(readRule(STYLES_SOURCE, 'body')).toMatch(/background:[^;]*radial-gradient/);
+      const canvasRule = readRule(STYLES_SOURCE, '#viewer');
+      expect(canvasRule).toMatch(/position:\s*fixed/);
+      expect(canvasRule).toMatch(/width:\s*100%/);
+      expect(canvasRule).toMatch(/height:\s*100%/);
+    });
+
+    it('draws a non-interactive vignette and hides the status slot when hidden', () => {
+      const vignetteRule = readRule(STYLES_SOURCE, '.vignette');
+      expect(vignetteRule).toMatch(/position:\s*fixed/);
+      expect(vignetteRule).toMatch(/radial-gradient/);
+      expect(vignetteRule).toMatch(/pointer-events:\s*none/);
+      expect(readRule(STYLES_SOURCE, '.status[hidden]')).toMatch(/display:\s*none/);
+    });
+  });
+});
