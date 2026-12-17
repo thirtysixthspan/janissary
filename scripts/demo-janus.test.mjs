@@ -1147,8 +1147,8 @@ describe('demo/janus uniform, equipment, and staff', () => {
     for (const name of ['sash', 'axe', 'salvarCuffs', 'boots', 'hemTrim']) expect(ancestry(name)).toContain('pelvisGroup');
     expect(ancestry('kaftanCollar')).toContain('chestGroup');
     expect(ancestry('kaftanFrogging')).toContain('chestGroup');
-    expect(ancestry('kaftanCuffLeft')).toContain('elbowPivotLeft');
-    expect(ancestry('kaftanCuffRight')).toContain('elbowPivotRight');
+    for (const name of ['forearmSleeveLeft', 'kaftanCuffLeft']) expect(ancestry(name)).toContain('elbowPivotLeft');
+    for (const name of ['forearmSleeveRight', 'kaftanCuffRight']) expect(ancestry(name)).toContain('elbowPivotRight');
     expect(ancestry('staff')).toContain('staffPivot');
   });
 
@@ -1704,15 +1704,27 @@ describe('demo/janus finished figure', () => {
     });
     expect(linings).toHaveLength(2);
     for (const lining of linings) {
-      expect(lining.name).toBe('kaftanCuffLining');
       expect(lining.material.side).toBe(harness.THREE.BackSide);
       const outer = lining.parent.children.find((child) => child !== lining && child.geometry === lining.geometry);
       expect(outer).toBeDefined();
-      expect(outer.name).toMatch(/^kaftanCuff/);
+      expect(outer.name).toMatch(/^kaftanCuff(Left|Right)$/);
+      expect(lining.name).toBe(outer.name + 'Lining');
     }
+    expect(new Set(linings.map((lining) => lining.name)).size).toBe(2);
     for (const name of ['kaftanSkirtLining', 'kaftanVentLining', 'kaftanCollarLining']) {
       expect(harness.scene.getObjectByName(name), name).toBeUndefined();
     }
+  });
+
+  it('gives every figure mesh a unique name', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const names = [];
+    figure.traverse((object) => {
+      if (object.isMesh && object.name) names.push(object.name);
+    });
+    expect(names.length).toBeGreaterThan(100);
+    const duplicates = names.filter((name, index) => names.indexOf(name) !== index);
+    expect(duplicates).toEqual([]);
   });
 
   it('shows the cuff lining from outside instead of a hole', () => {

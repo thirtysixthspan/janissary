@@ -1006,7 +1006,7 @@ function partMeshPattern(part) {
       return /^borkCrown$/;
     }
     case 'forearms': {
-      return /^kaftanCuff/;
+      return /^(forearmSleeve|kaftanCuff)/;
     }
     case 'wristBands': {
       return /^wrist-band-/;
@@ -2122,7 +2122,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     upperSleeve.name = 'upperSleeve-' + side;
     shoulderPivot.add(upperSleeve);
 
-    var cuff = loftMesh(THREE, materials, 'wool-green', {
+    var forearmSleeve = loftMesh(THREE, materials, 'wool-green', {
       spine: curveThrough(THREE, [
         [0, 0, 0],
         [0, -forearm * 0.6, 0.008],
@@ -2140,8 +2140,8 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return 1 - t;
       } }),
     });
-    cuff.name = 'kaftanCuff' + side;
-    elbowPivot.add(cuff);
+    forearmSleeve.name = 'forearmSleeve' + side;
+    elbowPivot.add(forearmSleeve);
 
     buildHand(THREE, materials, handPivot, side, grip, elbow, shoulderPivot, elbowPivot);
 
@@ -3804,7 +3804,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     // camera sees its darker inner wall there instead of a hole. Every other
     // lined surface is a closed solid whose back faces can never be seen, so
     // those linings are not built.
-    for (let cuff of kaftanDetails.cuffs) addLining(THREE, materials, cuff, cuff.parent, 'kaftanCuffLining');
+    for (let cuff of kaftanDetails.cuffs) addLining(THREE, materials, cuff, cuff.parent, cuff.name + 'Lining');
 
     bakeFigureOcclusion(THREE, root);
 

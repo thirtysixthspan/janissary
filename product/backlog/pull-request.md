@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Give the two forearm cuff meshes distinct names instead of both being 'kaftanCuff<Side>'.
-
-Existing Issue: This commit names the sleeve loft in buildArm 'kaftanCuff' + side, but the folded lathe cuff that buildKaftanDetails mounts on the same elbow pivot already carries that name, so two different meshes answer to 'kaftanCuffLeft' and two to 'kaftanCuffRight', getObjectByName returns an arbitrary first match, and the cuff linings repeat the same name as well. Severity: 2/10
-
-Existing Risk: 2/10 - A later lookup, test, or contact-zone pattern that means one cuff silently gets the other, and the ambiguity is invisible in the scene graph.
-
-Proposal Risk: 1/10 - Renaming meshes changes no geometry, and only the patterns or lookups that mention them need updating.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "make forearm mesh names unique". In demo/janus/soldier.js rename the sleeve loft in buildArm to 'forearmSleeve' + side, and give each cuff lining a side-specific name in the addLining call ('kaftanCuffLining-' + side), then update partMeshPattern('forearms') if it should keep matching both sleeves. In scripts/demo-janus.test.mjs add a harness test that walks the built figure and asserts mesh names are unique, so the collision cannot come back.
-
-
 * Share heightToNormal with the zone-map generator instead of re-implementing the normal encoding inline.
 
 Existing Issue: createZoneMaps in demo/janus/soldier.js recomputes the tangent-space normal for every sample with the same slope, length, and encode formula that heightToNormal already implements (and that the banner weave path calls), so the file carries two copies of one algorithm with only one of them tested directly. Severity: 2/10
