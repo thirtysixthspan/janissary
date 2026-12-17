@@ -207,6 +207,30 @@ function profileAt(part, height) {
   return rows.at(-1);
 }
 
+// The boot shaft's superellipse exponent, shared by the loft and the finish
+// details that must sit on its surface.
+var BOOT_SHAFT_EXPONENT = 2.2;
+
+// The shaft's lofted cross-section at a height: the clamped reference rows the
+// shaft loft uses, so studs and creases stay on the leather as it tapers.
+function bootShaftSurface(height) {
+  return {
+    halfWidth: Math.min(0.08, Math.max(0.052, profileAt('boots', height).halfWidth * 0.62)),
+    halfDepth: Math.min(0.07, Math.max(0.045, profileAt('boots', height).halfDepth * 0.72)),
+  };
+}
+
+// A point on that cross-section along a direction in the x/z plane.
+function bootShaftPoint(height, directionX, directionZ) {
+  var surface = bootShaftSurface(height);
+  var scale = Math.pow(
+    Math.pow(Math.abs(directionX) / surface.halfWidth, BOOT_SHAFT_EXPONENT) +
+      Math.pow(Math.abs(directionZ) / surface.halfDepth, BOOT_SHAFT_EXPONENT),
+    -1 / BOOT_SHAFT_EXPONENT,
+  );
+  return { x: directionX * scale, z: directionZ * scale };
+}
+
 // A smooth fold-ridge multiplier: 1 plus a small wave whose strength follows an
 // envelope over the spine, staying between 2% and 5% of the local radius.
 function foldRidges(options) {
@@ -1870,14 +1894,14 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       ];
       var solePlate = extrudeMesh(THREE, materials, 'leather', soleOutline, 0.008, 0.001, 'bootSole-' + label);
       solePlate.rotation.x = Math.PI / 2;
-      solePlate.position.set(legX, 0.012, 0.055);
+      solePlate.position.set(legX, 0.031, 0.055);
       boot.add(solePlate);
 
       var nailIndex = 0;
       for (var nailX of [-0.0495, 0.0495]) {
         for (var nailZ of [-0.08, -0.03, 0.02, 0.07, 0.1]) {
-          var nail = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0028, 0.006, 8), materials.steel);
-          nail.position.set(legX + nailX, 0.003, 0.055 + nailZ);
+          var nail = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0035, 0.025, 8), materials.steel);
+          nail.position.set(legX + nailX, 0.0105, 0.055 + nailZ);
           nail.name = 'bootHobnail-' + label + '-' + nailIndex;
           nail.castShadow = true;
           boot.add(nail);
@@ -1886,9 +1910,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       }
 
       for (var studIndex = 0; studIndex < 3; studIndex += 1) {
+        var studHeight = 0.1 + studIndex * 0.04;
+        var studSurface = bootShaftPoint(studHeight, 1, 0);
         var stud = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.005, 0.01, 10), materials.steel);
-        stud.rotation.z = Math.PI / 2;
-        stud.position.set(legX + side * 0.067, 0.1 + studIndex * 0.04, 0.008);
+        stud.rotation.z = -side * Math.PI / 2;
+        stud.position.set(legX + side * (studSurface.x + 0.001), studHeight, 0.008);
         stud.name = 'bootStud-' + label + '-' + studIndex;
         stud.castShadow = true;
         boot.add(stud);
@@ -1899,10 +1925,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         var creaseY = 0.058 + creaseIndex * 0.016;
         for (var creaseStep = 0; creaseStep <= 6; creaseStep += 1) {
           var creaseAngle = -1.1 + 2.2 * (creaseStep / 6);
+          var creaseSurface = bootShaftPoint(creaseY, Math.sin(creaseAngle), Math.cos(creaseAngle));
           creasePoints.push([
-            legX + Math.sin(creaseAngle) * 0.055,
+            legX + creaseSurface.x,
             creaseY + Math.cos(creaseAngle * 2) * 0.003,
-            0.01 + Math.cos(creaseAngle) * 0.045,
+            0.01 + creaseSurface.z,
           ]);
         }
         boot.add(tubeMesh(THREE, materials, 'leather', creasePoints, 0.003, 18, 'bootCrease-' + label + '-' + creaseIndex, false));
@@ -2303,19 +2330,20 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
           [legX, 0.05, 0.01],
         ]),
         radialSegments: 24,
-        exponent: 2.2,
+        exponent: BOOT_SHAFT_EXPONENT,
         halfWidth: function (t) {
           var height = bootTop + (0.05 - bootTop) * t;
-          return Math.min(0.08, Math.max(0.052, profileAt('boots', height).halfWidth * 0.62));
+          return bootShaftSurface(height).halfWidth;
         },
         halfDepth: function (t) {
           var height = bootTop + (0.05 - bootTop) * t;
-          return Math.min(0.07, Math.max(0.045, profileAt('boots', height).halfDepth * 0.72));
+          return bootShaftSurface(height).halfDepth;
         },
         fold: foldRidges({ ridges: 7, amplitude: 0.04, phase: 1, envelope: function (t) {
           return t;
         } }),
       });
+      shaft.name = 'bootShaft-' + (legSide > 0 ? 'left' : 'right');
       pelvisGroup.add(shaft);
 
       var foot = loftMesh(THREE, materials, 'leather', {
@@ -2336,6 +2364,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       pelvisGroup.add(foot);
 
       var sole = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.21), materials.leather);
+      sole.name = 'bootSoleFoundation-' + (legSide > 0 ? 'left' : 'right');
       sole.position.set(legX, 0.011, 0.055);
       sole.castShadow = true;
       sole.receiveShadow = true;

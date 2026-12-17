@@ -1186,3 +1186,81 @@ describe('demo/janus uniform, equipment, and staff', () => {
     }
   });
 });
+
+describe('demo/janus boot finish', () => {
+  it('seats the sole plate and hobnails on the sole', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    scene.updateMatrixWorld(true);
+    for (const label of ['left', 'right']) {
+      const boot = scene.getObjectByName('boots-' + label);
+      const foundation = scene.getObjectByName('bootSoleFoundation-' + label);
+      expect(foundation).toBeDefined();
+      const foundationBox = new THREE.Box3().setFromObject(foundation);
+      const plateBox = new THREE.Box3().setFromObject(scene.getObjectByName('bootSole-' + label));
+      expect(plateBox.min.y).toBeGreaterThanOrEqual(foundationBox.max.y - 1e-9);
+      const hobnails = boot.children.filter((child) => child.name.startsWith('bootHobnail-'));
+      expect(hobnails.length).toBeGreaterThan(0);
+      for (const hobnail of hobnails) {
+        const nailBox = new THREE.Box3().setFromObject(hobnail);
+        expect(nailBox.min.y).toBeLessThan(foundationBox.min.y);
+      }
+    }
+  });
+
+  it('seats the side studs and ankle creases on the shaft', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    scene.updateMatrixWorld(true);
+    const raycaster = new THREE.Raycaster();
+    const centre = new THREE.Vector3();
+    const radial = new THREE.Vector3();
+    const direction = new THREE.Vector3();
+    const origin = new THREE.Vector3();
+    const surfaceRadius = (shaft, legX, height, towardX, towardZ) => {
+      centre.set(legX, height, 0.01);
+      radial.set(towardX, 0, towardZ).normalize();
+      raycaster.set(origin.copy(centre).addScaledVector(radial, 1), direction.copy(radial).negate());
+      const [surface] = raycaster.intersectObject(shaft, false);
+      expect(surface).toBeDefined();
+      return 1 - surface.distance;
+    };
+    const buried = [];
+    let hits = 0;
+    for (const label of ['left', 'right']) {
+      const legX = 0.105 * (label === 'left' ? 1 : -1);
+      const boot = scene.getObjectByName('boots-' + label);
+      const shaft = scene.getObjectByName('bootShaft-' + label);
+      expect(shaft).toBeDefined();
+      const studs = boot.children.filter((child) => child.name.startsWith('bootStud-'));
+      for (const stud of studs) {
+        const studBox = new THREE.Box3().setFromObject(stud);
+        const side = Math.sign(stud.position.x - legX);
+        const leather = surfaceRadius(shaft, legX, stud.position.y, side, 0);
+        const inner = side > 0 ? studBox.min.x - legX : legX - studBox.max.x;
+        const outer = side > 0 ? studBox.max.x - legX : legX - studBox.min.x;
+        expect(inner).toBeLessThan(leather);
+        expect(outer).toBeGreaterThan(leather);
+      }
+      const creases = boot.children.filter((child) => child.name.startsWith('bootCrease-'));
+      for (const crease of creases) {
+        const position = crease.geometry.getAttribute('position');
+        expect(position.count).toBeGreaterThan(0);
+        for (let index = 0; index < position.count; index += 3) {
+          const vertex = new THREE.Vector3().fromBufferAttribute(position, index).applyMatrix4(crease.matrixWorld);
+          radial.set(vertex.x - legX, 0, vertex.z - 0.01);
+          const distance = radial.length();
+          radial.normalize();
+          centre.set(legX, vertex.y, 0.01);
+          raycaster.set(origin.copy(centre).addScaledVector(radial, 1), direction.copy(radial).negate());
+          const [surface] = raycaster.intersectObject(shaft, false);
+          if (!surface) continue;
+          hits += 1;
+          if (distance < 1 - surface.distance - 0.008) buried.push({ name: crease.name, index, distance, leather: 1 - surface.distance });
+        }
+      }
+    }
+    expect(hits).toBeGreaterThan(0);
+    expect(buried).toEqual([]);
+  });
+});
