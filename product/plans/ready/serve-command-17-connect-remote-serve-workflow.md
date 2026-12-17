@@ -14,7 +14,7 @@ Dependencies: `serve-command-7-execute-local-serve.md`, `serve-command-8-publish
 
 1. Translate remote start and refusal outcomes into the settled transcript messages (34–36, 38–39, 45).
 2. Open covered remote files inline and externally on the same connection (19, 40).
-3. Surface disconnected and uncertain stop results in command and tab views (41–42, 44, 47, 51).
+3. Surface a disconnected refusal or a failed unconfirmed stop in command and tab views. A connection drop during the stop keeps the same row and URL, and serving resumes after reconnect (41–42, 44, 47, 51).
 4. Order stop-all success lines before disconnection refusals (43, 45).
 5. Prove remote start, open, recovery, stop and cleanup together (source verification 5).
 
@@ -22,7 +22,7 @@ Source requirements: 19, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 47, 51. The
 
 ## Design decisions
 
-- Instantiate the existing `RemoteDirectoryService` at app construction and inject it into the directory manager. Keep command routing in `runServeCommand` and render already-declared typed results at the transcript or notification boundary. For stop all, collect all results, then write success lines, disconnection refusals, and other failures in that order. Keep the relative order within each group. A failure retains its row until resolved by a later stop.
+- Instantiate the existing `RemoteDirectoryService` at app construction and inject it into the directory manager. Keep command routing in `runServeCommand` and render already-declared typed results at the transcript or notification boundary. For stop all, collect all results, then write success lines, disconnection refusals, and other failures in that order. Keep the relative order within each group. A failed stop retains its row and produces one failure line. The user can retry explicitly after reconnect. A successful stop result removes the row and produces one success line. Subsequent release retries are silent.
 - Use `servedRemoteUrl(originLabel, parsed.target)` on a remote origin with a path-shaped page target. Try it before local expansion or stat. For a miss or unavailable workspace, continue through today's opener without emitting a serve-specific refusal. An existing absolute or relative URL follows ordinary web dispatch. A missing path inside a remote grant reaches the server's 404. Use checkpoint 10's page title and external dispatch for every returned loopback URL.
 
 ## Preserved behavior
@@ -49,7 +49,7 @@ Source requirements: 19, 34, 35, 36, 38, 39, 40, 41, 42, 43, 44, 45, 47, 51. The
 
 ## Tests
 
-Add transcript cases to `src/plugins/servers/command.test.ts` for remote directory and file starts, reuse, fixed-port conflict and occupancy, provisioning and outside-workspace messages, stop by path and URL while down, failed stop, and exact mixed stop-all ordering. Extend `src/plugins/servers/activate.test.ts` for notified stop and failure when a remote row remains. Extend `src/open/file-command.test.ts` for same-entry inline and external routing, grant misses on another entry, unmatched bare URL and missing remote path beneath a grant. Prove the production construction seam in `src/controller/create-managers.test.ts`. Keep the checkpoint 16 remote-manager lifecycle and partial rollback tests passing.
+Add transcript cases to `src/plugins/servers/command.test.ts` for remote directory and file starts, reuse, fixed-port conflict and occupancy, provisioning and outside-workspace messages, stop by path and URL while down, failed stop, and exact mixed stop-all ordering. Extend `src/plugins/servers/activate.test.ts` to prove a lost stop result produces the exact failure notification once, the row remains and becomes operable on reconnect, and a later explicit stop succeeds with one notification. Cover release retry without a second notification. Extend `src/open/file-command.test.ts` for same-entry inline and external routing, grant misses on another entry, unmatched bare URL and missing remote path beneath a grant. Prove the production construction seam in `src/controller/create-managers.test.ts`. Keep the checkpoint 16 remote-manager lifecycle and partial rollback tests passing.
 
 ## Out of scope
 
