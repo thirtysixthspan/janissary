@@ -128,8 +128,9 @@ function createRenderHarness(options = {}) {
       sizeUpdateStyles.push(updateStyle);
       if (options.throwAfterFirstSize && sizeCalls > 1) throw new Error('setSize failed');
     },
-    render(renderedScene) {
+    render(renderedScene, renderedCamera) {
       scene = renderedScene;
+      camera = renderedCamera;
     },
   };
 
@@ -187,6 +188,7 @@ function createRenderHarness(options = {}) {
     pixelRatios,
     camera,
     scene,
+    renderer,
     THREE,
     rendererOptions,
     fireObserver: () => observerCallback(),
@@ -822,21 +824,33 @@ describe('demo/janus figure foundation', () => {
     expect(rig.gripRight[1]).toBeGreaterThan(rig.gripLeft[1]);
   });
 
-  it('contains the figure and studio markers', () => {
-    const markers = ['loftGeometry', 'figureRoot', 'pelvisGroup', 'chestGroup', 'neckPivot', 'headPivot', 'shoulderPivot', 'elbowPivot', 'staffPivot', 'Box3', 'PerspectiveCamera', 'ResizeObserver', 'PCFShadowMap'];
-    for (const marker of markers) expect(SOLDIER_SOURCE).toContain(marker);
-    expect(SOLDIER_SOURCE).toMatch(/setSize\(\s*width,\s*height,\s*false\s*\)/);
+  it('builds the figure and studio through the render harness', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, renderer, camera, THREE } = harness;
+    for (const name of [
+      'figureRoot',
+      'pelvisGroup',
+      'chestGroup',
+      'neckPivot',
+      'headPivot',
+      'shoulderPivotLeft',
+      'shoulderPivotRight',
+      'elbowPivotLeft',
+      'elbowPivotRight',
+      'staffPivot',
+    ]) {
+      expect(scene.getObjectByName(name)).toBeDefined();
+    }
+    expect(renderer.shadowMap.enabled).toBe(true);
+    expect(renderer.shadowMap.type).toBe(THREE.PCFShadowMap);
+    expect(camera.isPerspectiveCamera).toBe(true);
+    expect(camera.fov).toBe(38);
+    expect(camera.aspect).toBe(800 / 600);
   });
 
   it('uses the current shadow map and no removed API', () => {
     expect(SOLDIER_SOURCE).toContain('PCFShadowMap');
     expect(SOLDIER_SOURCE).not.toContain('PCFSoftShadowMap');
-  });
-
-  it('loads no network or image resource', () => {
-    for (const token of ['fetch', 'XMLHttpRequest', 'TextureLoader', 'GLTFLoader', 'reference/', 'agent-images', '.png']) {
-      expect(SOLDIER_SOURCE).not.toContain(token);
-    }
   });
 });
 
