@@ -287,6 +287,205 @@ function bannerRestDrape(positions, normals) {
   return { positions: positions, normals: normals };
 }
 
+// ---- Banner breeze ----
+// One 20 s cycle shared with the turntable and the resting idle: every period
+// divides 20 s, so the cloth loops exactly. Pure arithmetic only, like
+// bannerRestDrape, so a bare node:vm evaluation drives it without THREE or DOM.
+
+// The rest drape, computed once: every frame starts from a copy of it instead of
+// re-integrating the arcs.
+var BANNER_REST = (function () {
+  var positions = new Float32Array(BANNER_GRID.columns * BANNER_GRID.rows * 3);
+  var normals = new Float32Array(BANNER_GRID.columns * BANNER_GRID.rows * 3);
+  bannerRestDrape(positions, normals);
+  return { positions: positions, normals: normals };
+})();
+
+var TURNTABLE_PERIOD = 20;
+var BANNER_TWO_PI = Math.PI * 2;
+var BANNER_DROOP_KEYS = [60, 50, 60, 65, 60];
+var BANNER_DROOP_STEP = 2.5;
+// Travelling ripples: amplitude at the fly in metres, period in seconds (each
+// divides 20 s), and whole waves across the cloth.
+var BANNER_RIPPLES = [
+  { amplitude: 0.045, period: 2.5, waves: 1 },
+  { amplitude: 0.009, period: 1.25, waves: 2 },
+  { amplitude: 0.004, period: 20 / 12, waves: 3 },
+];
+var BANNER_CLEARANCE = 0.03;
+var BANNER_FLOOR = 0.03;
+
+// Capsules around the parts the cloth must never touch, in the banner's local
+// frame: +y up the staff, +x from the hoist toward the fly, hoist on x = 0. The
+// endpoints are each part's centreline at rest, and the radius is its largest
+// cross-section plus its largest idle-cycle displacement, measured from the rig.
+var BANNER_KEEP_OUT = {
+  rightHand: { from: [-0.014, 0.975, 0], to: [-0.014, 1.04, 0], radius: 0.04 },
+  rightForearm: { from: [0.1905, 1.0338, 0.158], to: [-0.02, 1, 0.01], radius: 0.05 },
+  rightShoulder: { from: [-0.064, 1.19, 0.14], to: [0.1905, 1.0338, 0.158], radius: 0.06 },
+  headwear: { from: [-0.254, 1.45, 0.14], to: [-0.254, 1.88, 0.14], radius: 0.15 },
+};
+
+// The fly droop in degrees at a time: the five-key table over 10 s, cosine-eased
+// between keys (zero slope at each) and repeated twice per turn.
+function bannerDroop(seconds) {
+  var t = seconds % 10;
+  if (t < 0) t += 10;
+  var index = Math.min(BANNER_DROOP_KEYS.length - 2, Math.floor(t / BANNER_DROOP_STEP));
+  var phase = t / BANNER_DROOP_STEP - index;
+  var eased = 0.5 - 0.5 * Math.cos(Math.PI * phase);
+  return BANNER_DROOP_KEYS[index] + (BANNER_DROOP_KEYS[index + 1] - BANNER_DROOP_KEYS[index]) * eased;
+}
+
+// Writes the breezed cloth into positions and normals in place and returns both
+// arrays. Starts from the rest drape, turns each row rigidly about its hoist by
+// the swell offset, adds three gust-weighted travelling ripples weighted by u^2,
+// draws the fly in so every row keeps its rest length, then clamps the result
+// out of the body capsules, off the floor, and onto the outward side of the
+// staff, and rebuilds smooth normals from the final positions.
+function bannerShape(seconds, positions, normals) {
+  const columns = BANNER_GRID.columns;
+  const rows = BANNER_GRID.rows;
+  let t = seconds % TURNTABLE_PERIOD;
+  if (t < 0) t += TURNTABLE_PERIOD;
+  positions.set(BANNER_REST.positions);
+  normals.set(BANNER_REST.normals);
+
+  // Swell: a rigid turn of each row about its hoist point, so the fly tangent
+  // follows the droop table and every row keeps its rest length.
+  const swell = ((bannerDroop(t) - BANNER_FLY_DROOP_DEGREES) * Math.PI) / 180;
+  const swellCos = Math.cos(swell);
+  const swellSin = Math.sin(swell);
+  for (let row = 0; row < rows; row += 1) {
+    const hoistY = bannerHoistHeight(row);
+    const base = row * columns * 3;
+    for (let column = 1; column < columns; column += 1) {
+      const index = base + column * 3;
+      const x = positions[index];
+      const y = positions[index + 1] - hoistY;
+      positions[index] = x * swellCos + y * swellSin;
+      positions[index + 1] = hoistY + y * swellCos - x * swellSin;
+    }
+  }
+
+  // Ripples: the crests travel from hoist to fly, ride a shared gust envelope
+  // that leaves the cloth exactly at rest at the loop points, and shrink with a
+  // row's rest width so a narrow row never asks for more cloth than it has.
+  const gust = 0.5 - 0.5 * Math.cos((BANNER_TWO_PI * t) / TURNTABLE_PERIOD);
+  const widestRow = BANNER_GRID.widestRowWidth;
+  for (let row = 0; row < rows; row += 1) {
+    const base = row * columns * 3;
+    const taper = bannerRowWidth(row) / widestRow;
+    for (let column = 0; column < columns; column += 1) {
+      const u = column / (columns - 1);
+      let offset = 0;
+      for (const ripple of BANNER_RIPPLES) {
+        offset += ripple.amplitude * Math.sin(BANNER_TWO_PI * (ripple.waves * u - t / ripple.period));
+      }
+      positions[base + column * 3 + 2] += offset * u * u * gust * taper;
+    }
+  }
+
+  // Fly draw-in: one factor per row, from the one-pass length equation
+  // L(s)^2 = W^2 with L(s) = sum sqrt(s^2 dx^2 + dy^2 + dz^2), linearised about
+  // s = 1. Clamped so a row never compresses past 90%.
+  for (let row = 0; row < rows; row += 1) {
+    const base = row * columns * 3;
+    let weightedX = 0;
+    let weightedZ = 0;
+    for (let column = 1; column < columns; column += 1) {
+      const index = base + column * 3;
+      const dx = positions[index] - positions[index - 3];
+      const dy = positions[index + 1] - positions[index - 2];
+      const dz = positions[index + 2] - positions[index - 1];
+      const chord = Math.hypot(dx, dy);
+      weightedX += (dx * dx) / chord;
+      weightedZ += (dz * dz) / chord;
+    }
+    const scale = Math.sqrt(Math.min(1, Math.max(0.81, 1 - weightedZ / weightedX)));
+    for (let column = 1; column < columns; column += 1) positions[base + column * 3] *= scale;
+  }
+
+  // Clearance: push any vertex inside a capsule out to its radius plus the
+  // clearance, then hold the outward side of the staff and the floor.
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const index = (row * columns + column) * 3;
+      let px = positions[index];
+      let py = positions[index + 1];
+      let pz = positions[index + 2];
+      for (const name in BANNER_KEEP_OUT) {
+        const capsule = BANNER_KEEP_OUT[name];
+        const from = capsule.from;
+        const to = capsule.to;
+        const axisX = to[0] - from[0];
+        const axisY = to[1] - from[1];
+        const axisZ = to[2] - from[2];
+        let along = ((px - from[0]) * axisX + (py - from[1]) * axisY + (pz - from[2]) * axisZ) /
+          (axisX * axisX + axisY * axisY + axisZ * axisZ);
+        along = Math.min(1, Math.max(0, along));
+        const nearestX = from[0] + axisX * along;
+        const nearestY = from[1] + axisY * along;
+        const nearestZ = from[2] + axisZ * along;
+        const awayX = px - nearestX;
+        const awayY = py - nearestY;
+        const awayZ = pz - nearestZ;
+        const distance = Math.hypot(awayX, awayY, awayZ);
+        const limit = capsule.radius + BANNER_CLEARANCE;
+        if (distance >= limit) continue;
+        const push = (limit + 0.001) / (distance || 1);
+        px = nearestX + awayX * push;
+        py = nearestY + awayY * push;
+        pz = nearestZ + awayZ * push;
+        if (px < 0) {
+          px = nearestX + limit + 0.001;
+          py = nearestY;
+          pz = nearestZ;
+        }
+      }
+      positions[index] = Math.max(px, 0);
+      positions[index + 1] = Math.max(py, BANNER_FLOOR);
+      positions[index + 2] = pz;
+    }
+  }
+
+  // Normals: central differences along i and j (one-sided at the edges), with
+  // n = normalize(dv x du); a degenerate cross keeps the rest +z normal.
+  for (let row = 0; row < rows; row += 1) {
+    const lower = row > 0 ? row - 1 : row;
+    const upper = row < rows - 1 ? row + 1 : row;
+    for (let column = 0; column < columns; column += 1) {
+      const left = column > 0 ? column - 1 : column;
+      const right = column < columns - 1 ? column + 1 : column;
+      const start = (row * columns + left) * 3;
+      const end = (row * columns + right) * 3;
+      const below = (lower * columns + column) * 3;
+      const above = (upper * columns + column) * 3;
+      const duX = positions[end] - positions[start];
+      const duY = positions[end + 1] - positions[start + 1];
+      const duZ = positions[end + 2] - positions[start + 2];
+      const dvX = positions[above] - positions[below];
+      const dvY = positions[above + 1] - positions[below + 1];
+      const dvZ = positions[above + 2] - positions[below + 2];
+      const normalX = dvY * duZ - dvZ * duY;
+      const normalY = dvZ * duX - dvX * duZ;
+      const normalZ = dvX * duY - dvY * duX;
+      const length = Math.hypot(normalX, normalY, normalZ);
+      const normal = (row * columns + column) * 3;
+      if (length < 1e-12) {
+        normals[normal] = 0;
+        normals[normal + 1] = 0;
+        normals[normal + 2] = 1;
+      } else {
+        normals[normal] = normalX / length;
+        normals[normal + 1] = normalY / length;
+        normals[normal + 2] = normalZ / length;
+      }
+    }
+  }
+  return { positions: positions, normals: normals };
+}
+
 // The boot shaft's superellipse exponent, shared by the loft and the finish
 // details that must sit on its surface.
 var BOOT_SHAFT_EXPONENT = 2.2;
@@ -3971,10 +4170,21 @@ function idlePose(seconds, out) {
     };
   }
 
-  // Rotation-invariant framing box: the measured box widened horizontally to a
-  // square around the body axis, so no turntable angle can crop the figure.
+  // Rotation-invariant framing box: the measured box, enlarged by the banner's
+  // full-sweep bounding sphere and 5 cm for the staff tilt, then widened
+  // horizontally to a square around the body axis, so no turntable angle can
+  // crop the figure.
   function computeFrameBox(THREE, figureRoot) {
+    figureRoot.updateWorldMatrix(true, true);
     var box = new THREE.Box3().setFromObject(figureRoot);
+    var banner = figureRoot.getObjectByName('bannerCloth');
+    if (banner && banner.geometry.boundingSphere) {
+      var sphere = banner.geometry.boundingSphere;
+      var centre = sphere.center.clone().applyMatrix4(banner.matrixWorld);
+      box.expandByPoint(new THREE.Vector3(centre.x - sphere.radius, centre.y - sphere.radius, centre.z - sphere.radius));
+      box.expandByPoint(new THREE.Vector3(centre.x + sphere.radius, centre.y + sphere.radius, centre.z + sphere.radius));
+    }
+    box.expandByScalar(0.05);
     var radius = 0;
     for (var x of [box.min.x, box.max.x]) {
       for (var z of [box.min.z, box.max.z]) radius = Math.max(radius, Math.hypot(x, z));
@@ -4276,7 +4486,7 @@ function idlePose(seconds, out) {
     }
 
     // The demo's one animation loop: a clamped delta accumulates into elapsed,
-    // which drives the idle now and the turntable and banner breeze later.
+    // which drives the turntable, the idle, and the banner breeze together.
     var timer = new THREE.Timer();
     timer.connect(document);
     var elapsed = 0;
@@ -4294,10 +4504,17 @@ function idlePose(seconds, out) {
       elbowOffsetRight: 0,
     };
     var applyIdle = idleApplier(THREE, figure);
+    var banner = figure.root.getObjectByName('bannerCloth');
+    var bannerPosition = banner.geometry.getAttribute('position');
+    var bannerNormal = banner.geometry.getAttribute('normal');
     renderer.setAnimationLoop(function (timestamp) {
       timer.update(timestamp);
       elapsed += Math.min(timer.getDelta(), 0.1);
+      figure.root.rotation.y = ((BANNER_TWO_PI * elapsed) / TURNTABLE_PERIOD) % BANNER_TWO_PI;
       applyIdle(idlePose(elapsed, pose));
+      bannerShape(elapsed, bannerPosition.array, bannerNormal.array);
+      bannerPosition.needsUpdate = true;
+      bannerNormal.needsUpdate = true;
       draw();
     });
 

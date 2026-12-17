@@ -1423,6 +1423,288 @@ describe('demo/janus sanjak banner', () => {
   });
 });
 
+describe('demo/janus banner breeze', () => {
+  function breezeGlobals() {
+    const context = soldierGlobals();
+    const grid = context.BANNER_GRID;
+    const size = grid.columns * grid.rows * 3;
+    const positions = new Float32Array(size);
+    const normals = new Float32Array(size);
+    const restPositions = new Float32Array(size);
+    const restNormals = new Float32Array(size);
+    context.bannerRestDrape(restPositions, restNormals);
+    return { context, grid, positions, normals, restPositions, restNormals };
+  }
+
+  function maxDifference(first, second) {
+    let worst = 0;
+    for (let index = 0; index < first.length; index += 1) worst = Math.max(worst, Math.abs(first[index] - second[index]));
+    return worst;
+  }
+
+  function rowLength(values, row, grid) {
+    const base = row * grid.columns * 3;
+    let length = 0;
+    for (let column = 1; column < grid.columns; column += 1) {
+      const index = base + column * 3;
+      length += Math.hypot(
+        values[index] - values[index - 3],
+        values[index + 1] - values[index - 2],
+        values[index + 2] - values[index - 1],
+      );
+    }
+    return length;
+  }
+
+  it('defines the breeze functions and the keep-out capsules', () => {
+    const { context } = breezeGlobals();
+    const breeze = vm.runInContext(
+      '({ bannerShape, bannerDroop, bannerRestDrape, BANNER_KEEP_OUT, BANNER_CLEARANCE, BANNER_GRID })',
+      context,
+    );
+    expect(breeze.bannerShape).toBeTypeOf('function');
+    expect(breeze.bannerDroop).toBeTypeOf('function');
+    expect(breeze.bannerRestDrape).toBeTypeOf('function');
+    expect(breeze.BANNER_KEEP_OUT).toBeTypeOf('object');
+    expect(breeze.BANNER_CLEARANCE).toBeGreaterThan(0);
+    expect(breeze.BANNER_GRID.columns * breeze.BANNER_GRID.rows).toBeGreaterThanOrEqual(48 * 64);
+    const names = Object.keys(breeze.BANNER_KEEP_OUT).toSorted((a, b) => a.localeCompare(b));
+    expect(names).toEqual(['headwear', 'rightForearm', 'rightHand', 'rightShoulder']);
+    for (const name of names) {
+      const capsule = breeze.BANNER_KEEP_OUT[name];
+      expect(capsule.from, name).toHaveLength(3);
+      expect(capsule.to, name).toHaveLength(3);
+      expect(capsule.radius, name).toBeGreaterThan(0);
+    }
+  });
+
+  it('reproduces the rest drape exactly at elapsed zero', () => {
+    const { context, positions, normals, restPositions, restNormals } = breezeGlobals();
+    const result = context.bannerShape(0, positions, normals);
+    expect(result.positions).toBe(positions);
+    expect(result.normals).toBe(normals);
+    expect(maxDifference(positions, restPositions)).toBeLessThan(1e-9);
+    expect(maxDifference(normals, restNormals)).toBeLessThan(1e-9);
+    expect(context.bannerDroop(0)).toBe(60);
+    let farthestZ = 0;
+    for (let index = 2; index < positions.length; index += 3) farthestZ = Math.max(farthestZ, Math.abs(positions[index]));
+    expect(farthestZ).toBe(0);
+  });
+
+  it('repeats exactly every 20 seconds', { timeout: 30_000 }, () => {
+    const { context, positions, normals } = breezeGlobals();
+    let worstPosition = 0;
+    let worstNormal = 0;
+    for (let seconds = 0; seconds < 20; seconds += 0.1) {
+      context.bannerShape(seconds, positions, normals);
+      const firstPositions = Float32Array.from(positions);
+      const firstNormals = Float32Array.from(normals);
+      context.bannerShape(seconds + 20, positions, normals);
+      worstPosition = Math.max(worstPosition, maxDifference(positions, firstPositions));
+      worstNormal = Math.max(worstNormal, maxDifference(normals, firstNormals));
+    }
+    expect(worstPosition).toBeLessThan(1e-6);
+    expect(worstNormal).toBeLessThan(1e-6);
+  });
+
+  it('drives the fly droop on a 10-second eased table', () => {
+    const { context } = breezeGlobals();
+    expect(context.bannerDroop(0)).toBeCloseTo(60, 12);
+    expect(context.bannerDroop(2.5)).toBeCloseTo(50, 12);
+    expect(context.bannerDroop(5)).toBeCloseTo(60, 12);
+    expect(context.bannerDroop(7.5)).toBeCloseTo(65, 12);
+    expect(context.bannerDroop(10)).toBeCloseTo(60, 12);
+    let lowest = Infinity;
+    let highest = -Infinity;
+    let worstPeriod = 0;
+    for (let seconds = 0; seconds <= 40; seconds += 0.01) {
+      const value = context.bannerDroop(seconds);
+      lowest = Math.min(lowest, value);
+      highest = Math.max(highest, value);
+      worstPeriod = Math.max(worstPeriod, Math.abs(value - context.bannerDroop(seconds + 10)));
+    }
+    expect(lowest).toBeGreaterThanOrEqual(50 - 1e-9);
+    expect(highest).toBeLessThanOrEqual(65 + 1e-9);
+    expect(worstPeriod).toBeLessThan(1e-9);
+    for (const key of [0, 2.5, 5, 7.5]) {
+      expect(Math.abs(context.bannerDroop(key + 0.001) - context.bannerDroop(key)), String(key)).toBeLessThan(1e-5);
+    }
+  });
+
+  it('pins the hoist edge and grows the drape away from it', { timeout: 30_000 }, () => {
+    const { context, grid, positions, normals, restPositions } = breezeGlobals();
+    let hoistDrift = 0;
+    let growthViolations = 0;
+    for (let seconds = 0; seconds <= 20; seconds += 0.1) {
+      context.bannerShape(seconds, positions, normals);
+      for (let row = 0; row < grid.rows; row += 1) {
+        const base = row * grid.columns * 3;
+        hoistDrift = Math.max(
+          hoistDrift,
+          Math.abs(positions[base] - restPositions[base]),
+          Math.abs(positions[base + 1] - restPositions[base + 1]),
+          Math.abs(positions[base + 2] - restPositions[base + 2]),
+        );
+        let near = 0;
+        let far = 0;
+        for (let column = 1; column < grid.columns; column += 1) {
+          const index = base + column * 3;
+          const displacement = Math.hypot(
+            positions[index] - restPositions[index],
+            positions[index + 1] - restPositions[index + 1],
+            positions[index + 2] - restPositions[index + 2],
+          );
+          if (column < grid.columns / 8) near = Math.max(near, displacement);
+          if (column >= grid.columns / 2) far = Math.max(far, displacement);
+        }
+        if (far < near - 1e-9) growthViolations += 1;
+      }
+    }
+    expect(hoistDrift).toBe(0);
+    expect(growthViolations).toBe(0);
+  });
+
+  it('keeps ripples under 6 cm with 4 cm crests at the fly', { timeout: 30_000 }, () => {
+    const { context, grid, positions, normals } = breezeGlobals();
+    let largest = 0;
+    let atFly = 0;
+    for (let seconds = 0; seconds <= 20; seconds += 0.1) {
+      context.bannerShape(seconds, positions, normals);
+      for (let index = 2; index < positions.length; index += 3) largest = Math.max(largest, Math.abs(positions[index]));
+      const flyBase = (grid.columns - 1) * 3;
+      for (let row = 0; row < grid.rows; row += 1) {
+        atFly = Math.max(atFly, Math.abs(positions[row * grid.columns * 3 + flyBase + 2]));
+      }
+    }
+    expect(largest).toBeLessThanOrEqual(0.06);
+    expect(atFly).toBeGreaterThanOrEqual(0.04);
+  });
+
+  it('keeps every row within 3% of its rest length', { timeout: 30_000 }, () => {
+    const { context, grid, positions, normals, restPositions } = breezeGlobals();
+    const restLengths = [];
+    for (let row = 0; row < grid.rows; row += 1) restLengths.push(rowLength(restPositions, row, grid));
+    let worst = 0;
+    for (let seconds = 0; seconds <= 20; seconds += 0.1) {
+      context.bannerShape(seconds, positions, normals);
+      for (let row = 0; row < grid.rows; row += 1) {
+        worst = Math.max(worst, Math.abs(rowLength(positions, row, grid) - restLengths[row]) / restLengths[row]);
+      }
+    }
+    expect(worst).toBeLessThan(0.03);
+  });
+
+  it('keeps the cloth outward, off the floor, clear of the body, and inside its sphere', { timeout: 30_000 }, () => {
+    const { context, grid, positions, normals } = breezeGlobals();
+    const capsules = Object.entries(context.BANNER_KEEP_OUT).map(([name, capsule]) => {
+      const axis = capsule.to.map((value, index) => value - capsule.from[index]);
+      return {
+        name,
+        from: capsule.from,
+        axis,
+        lengthSquared: axis.reduce((sum, value) => sum + value * value, 0),
+        radius: capsule.radius,
+      };
+    });
+    const clearance = context.BANNER_CLEARANCE;
+    const midpoint = (grid.hoistTop + grid.hoistBottom) / 2;
+    let inward = 0;
+    let low = 0;
+    let intrusion = 0;
+    let outside = 0;
+    for (let seconds = 0; seconds <= 20; seconds += 0.1) {
+      context.bannerShape(seconds, positions, normals);
+      for (let index = 0; index < positions.length; index += 3) {
+        const x = positions[index];
+        const y = positions[index + 1];
+        const z = positions[index + 2];
+        inward = Math.max(inward, -x);
+        low = Math.max(low, 0.03 - y);
+        outside = Math.max(outside, Math.hypot(x, y - midpoint, z) - grid.boundingRadius);
+        for (const capsule of capsules) {
+          const along = Math.min(1, Math.max(0,
+            ((x - capsule.from[0]) * capsule.axis[0] + (y - capsule.from[1]) * capsule.axis[1] + (z - capsule.from[2]) * capsule.axis[2]) /
+              capsule.lengthSquared));
+          const gap = Math.hypot(
+            x - capsule.from[0] - capsule.axis[0] * along,
+            y - capsule.from[1] - capsule.axis[1] * along,
+            z - capsule.from[2] - capsule.axis[2] * along,
+          ) - capsule.radius;
+          intrusion = Math.max(intrusion, clearance - gap);
+        }
+      }
+    }
+    expect(inward).toBeLessThanOrEqual(1e-9);
+    expect(low).toBeLessThanOrEqual(1e-9);
+    expect(intrusion).toBeLessThanOrEqual(1e-6);
+    expect(outside).toBeLessThanOrEqual(1e-9);
+  });
+
+  it('writes unit normals everywhere', { timeout: 30_000 }, () => {
+    const { context, positions, normals } = breezeGlobals();
+    let worst = 0;
+    for (let seconds = 0; seconds <= 20; seconds += 0.1) {
+      context.bannerShape(seconds, positions, normals);
+      for (let index = 0; index < normals.length; index += 3) {
+        worst = Math.max(worst, Math.abs(Math.hypot(normals[index], normals[index + 1], normals[index + 2]) - 1));
+      }
+    }
+    expect(worst).toBeLessThan(1e-6);
+  });
+
+  it('moves no vertex more than 2 cm between samples', { timeout: 30_000 }, () => {
+    const { context, positions, normals } = breezeGlobals();
+    context.bannerShape(0, positions, normals);
+    const previous = Float32Array.from(positions);
+    let step = 0;
+    for (let seconds = 0.05; seconds <= 20; seconds += 0.05) {
+      context.bannerShape(seconds, positions, normals);
+      for (let index = 0; index < positions.length; index += 3) {
+        step = Math.max(step, Math.hypot(
+          positions[index] - previous[index],
+          positions[index + 1] - previous[index + 1],
+          positions[index + 2] - previous[index + 2],
+        ));
+      }
+      previous.set(positions);
+    }
+    expect(step).toBeLessThan(0.02);
+  });
+
+  it('returns the arrays it was given and rewrites both in place', () => {
+    const { context, positions, normals } = breezeGlobals();
+    positions.fill(NaN);
+    normals.fill(NaN);
+    const result = context.bannerShape(3.7, positions, normals);
+    expect(result.positions).toBe(positions);
+    expect(result.normals).toBe(normals);
+    expect([...positions].every((value) => Number.isFinite(value))).toBe(true);
+    expect([...normals].every((value) => Number.isFinite(value))).toBe(true);
+  });
+
+  it('drives the turntable and the breeze from the one clamped timer', () => {
+    expect(SOLDIER_SOURCE).toContain('THREE.Timer');
+    expect(SOLDIER_SOURCE).toContain('timer.connect(document)');
+    expect(SOLDIER_SOURCE).not.toMatch(/THREE\.Clock|new Clock/);
+    expect(SOLDIER_SOURCE).toMatch(/rotation\.y = [^;]*elapsed/);
+    expect(SOLDIER_SOURCE).toMatch(/bannerShape\(elapsed/);
+  });
+
+  it('turns the figure and rewrites the banner in the render loop', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const root = harness.scene.getObjectByName('figureRoot');
+    const attribute = harness.scene.getObjectByName('bannerCloth').geometry.getAttribute('position');
+    const version = attribute.version;
+    expect(harness.animationLoop).toBeTypeOf('function');
+    harness.animationLoop(1000);
+    const first = root.rotation.y;
+    harness.animationLoop(1500);
+    expect(first).toBeGreaterThan(0);
+    expect(root.rotation.y).toBeGreaterThan(first);
+    expect(attribute.version).toBeGreaterThan(version);
+  });
+});
+
 describe('demo/janus boot finish', () => {
   it('seats the sole plate and hobnails on the sole', () => {
     const harness = createRenderHarness({ withObserver: true });
