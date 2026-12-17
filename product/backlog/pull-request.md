@@ -13,17 +13,6 @@ Proposal Risk: 3/10 - A platform that cannot guarantee confined resolution may d
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2651 "bind directory file opens to the granted root". In `src/directory-server/request-path.ts`, make containment a property of the open operation by resolving under a stable directory handle with platform facilities that enforce confinement during traversal. Fail closed where that guarantee is unavailable. Apply the same rule to index resolution, and keep sniffing and streaming on the verified regular-file handle. In `src/directory-server/request.test.ts`, verify the refusal and handle cleanup contracts through deterministic filesystem fakes, and preserve contained symlink and nested index behavior where the platform can enforce it.
 
 
-* Require request authorization before a directory handler reads its grant.
-
-Existing Issue: `createDirectoryRequestHandler` checks loopback Host and Origin alone and has no authorization input for the listener that will expose it. Severity: 8/10
-
-Existing Risk: 8/10 - A listener using the handler directly can serve granted content to unrelated callers that pass the loopback header check.
-
-Proposal Risk: 3/10 - The authorized viewer could lose access to nested assets if its authorization is scoped too narrowly.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2651 "require authorization at the directory request boundary". Make `src/directory-server/request.ts` require an authorization check before opening a file, alongside the existing Host and Origin checks. Define the listener contract so the authorized viewer can fetch nested assets without exposing authorization material in served URLs or referrers. In `src/directory-server/request.test.ts`, verify an unauthorized request with otherwise valid headers opens no file and an authorized request still serves an index and its assets. Keep the foreign-header checks and describe the ingress contract in `product/specs/serve.md`.
-
-
 * Canonicalize directory URLs before serving their index pages.
 
 Existing Issue: `parseDirectoryRequestPath` drops the trailing-slash distinction and the handler serves the same index at a nested directory URL with or without a slash. Severity: 6/10
