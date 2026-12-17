@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Exclude a contact pair's own meshes from its neighbour set so the sash knots stop receiving maximum self-occlusion.
-
-Existing Issue: The ['sashKnots','sash'] pair's neighbour pattern /^sash(Wrap|Knot|Bind|Tail)/ also matches the knot meshes that are its receivers, so every knot vertex finds one of its own triangles at distance zero and bakeFigureOcclusion writes the full 35% contact darkening across the whole knot. Severity: 3/10
-
-Existing Risk: 2/10 - The knots read uniformly darker than the sash they sit on and the real contact gradient can never appear, so a later lighting or material fix chases a wrong signal.
-
-Proposal Risk: 1/10 - Removing the self term only drops darkening that was never intended; knot-to-wrap contact stays.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "stop the sash-knot contact bake from occluding itself". In demo/janus/soldier.js, keep each neighbour triangle's owning mesh and skip it when it belongs to a receiver mesh inside the CONTACT_ZONES loop of bakeFigureOcclusion, or narrow the 'sash' pattern used for that pair to the wrap/tail/bind meshes. In scripts/demo-janus.test.mjs add a test on the built figure that a sash-knot vertex is not uniformly at OCCLUSION_LIMIT (for example, that the knot's darkening has a value below the cap) or that no neighbour triangle comes from a receiver mesh, so the self term cannot return.
-
-
 * Make the cloth lining visible or remove it: every lined outer surface is closed, so its back faces can never be seen.
 
 Existing Issue: In demo/janus/soldier.js, addLining gives BackSide linings to the skirt (a loft closed at both ends), the collar (an extruded solid), and the cuffs (closed lathe rings), and the vent strip lies on the skirt, so from any outside camera the outer front faces occlude the lining and the promised darker interior never shows; LINING_PARTS.frontOpening is referenced only by tests. Severity: 4/10

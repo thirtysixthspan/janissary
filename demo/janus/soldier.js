@@ -971,6 +971,13 @@ function meshesForPart(root, part) {
   return matches;
 }
 
+function contactNeighbours(receiverMeshes, neighbourMeshes) {
+  var receivers = new Set(receiverMeshes);
+  return neighbourMeshes.filter(function (mesh) {
+    return !receivers.has(mesh);
+  });
+}
+
 // The lining meshes: one per outer mesh with a lined surface. The front opening
 // below the sash is the gap between the front skirt panels, so the skirt
 // panel lining is what shows there and no separate strip is added.
@@ -3277,7 +3284,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
 
     for (let pair of CONTACT_ZONES) {
       var receivers = meshesForPart(root, pair[0]);
-      var neighbours = meshesForPart(root, pair[1]);
+      var neighbours = contactNeighbours(receivers, meshesForPart(root, pair[1]));
       if (receivers.length === 0 || neighbours.length === 0) continue;
       var triangles = [];
       for (let neighbour of neighbours) {

@@ -1677,6 +1677,28 @@ describe('demo/janus finished figure', () => {
     expect(banner.geometry.getAttribute('color')).toBeUndefined();
   });
 
+  it('keeps a contact pair from shading a part with its own meshes', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const { meshesForPart, contactNeighbours, OCCLUSION_LIMIT } = harness.context;
+    const knots = meshesForPart(figure, 'sashKnots');
+    expect(knots.length).toBeGreaterThan(0);
+    const effective = contactNeighbours(knots, meshesForPart(figure, 'sash'));
+    expect(effective.filter((mesh) => knots.includes(mesh))).toEqual([]);
+    expect(effective.some((mesh) => mesh.name.startsWith('sashWrap'))).toBe(true);
+    expect(effective.some((mesh) => mesh.name.startsWith('sashTail'))).toBe(true);
+    let lightest = 0;
+    let darkest = 1;
+    for (const knot of knots) {
+      const colour = knot.geometry.getAttribute('color');
+      for (let vertex = 0; vertex < colour.count; vertex += 1) {
+        lightest = Math.max(lightest, colour.getX(vertex));
+        darkest = Math.min(darkest, colour.getX(vertex));
+      }
+    }
+    expect(lightest).toBeGreaterThan(1 - OCCLUSION_LIMIT + 1e-3);
+    expect(darkest).toBeLessThan(1);
+  });
+
   it('lines the skirt, vent, collar, and cuffs on their back faces', () => {
     for (const name of ['kaftanSkirtLining', 'kaftanVentLining', 'kaftanCollarLining', 'kaftanCuffLining']) {
       const lining = harness.scene.getObjectByName(name);
