@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
@@ -460,5 +461,167 @@ describe('demo/janus page shell', () => {
       expect(vignetteRule).toMatch(/pointer-events:\s*none/);
       expect(readRule(STYLES_SOURCE, '.status[hidden]')).toMatch(/display:\s*none/);
     });
+  });
+});
+
+const REFERENCE_DIR = path.join(DEMO_DIR, 'reference');
+const MANIFEST_FILE = path.join(REFERENCE_DIR, 'manifest.json');
+const YUSUF_DIR = path.resolve('agent-images/yusuf');
+
+const YUSUF_TURNS = { south: 0, 'south-east': 45, 'south-west': -45 };
+const YUSUF_VIEW_NAMES = Object.keys(YUSUF_TURNS);
+const GENERATED_VIEWS = ['front', 'right', 'back'];
+const CLOSEUP_MATERIALS = ['wool-green', 'wool-crimson', 'wool-brown', 'silk-banner', 'felt', 'leather', 'wood', 'brass', 'steel'];
+const FIGURE_LANDMARKS = ['finialTip', 'plumeTip', 'borkCrown', 'borkBase', 'chin', 'shoulder', 'sashTop', 'sashBottom', 'skirtHem', 'knee', 'bootTop'];
+const BANNER_LANDMARKS = ['bannerTop', 'bannerBottom'];
+
+function readManifest() {
+  return JSON.parse(fs.readFileSync(MANIFEST_FILE, 'utf8'));
+}
+
+function sorted(values) {
+  return [...values].toSorted((a, b) => a.localeCompare(b));
+}
+
+function manifestPath(relative) {
+  expect(typeof relative).toBe('string');
+  expect(path.isAbsolute(relative)).toBe(false);
+  return path.resolve(REFERENCE_DIR, relative);
+}
+
+function referencePngs() {
+  return sorted(fs.readdirSync(REFERENCE_DIR).filter((name) => name.endsWith('.png')));
+}
+
+function fileHash(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function pngHeader(file) {
+  const bytes = fs.readFileSync(file);
+  expect(bytes.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20), bytes: bytes.length };
+}
+
+describe('demo/janus reference set', () => {
+  const manifest = readManifest();
+
+  it('has exactly the five manifest members and a known mode', () => {
+    expect(Object.keys(manifest)).toEqual(['mode', 'frontView', 'views', 'closeups', 'landmarks']);
+    expect(['generated', 'yusuf-fallback']).toContain(manifest.mode);
+  });
+
+  it('names an existing front view for its mode', () => {
+    expect(Object.keys(manifest.views)).toContain(manifest.frontView);
+    expect(manifest.frontView).toBe(manifest.mode === 'generated' ? 'front' : 'south');
+  });
+
+  it('lists the three Yusuf views with their nominal turns', () => {
+    for (const name of YUSUF_VIEW_NAMES) {
+      expect(manifest.views[name]).toBeDefined();
+      expect(manifest.views[name].turn).toBe(YUSUF_TURNS[name]);
+    }
+  });
+
+  it('points the Yusuf entries at the full-size views without copying them', () => {
+    const yusufHashes = new Set();
+    for (const name of YUSUF_VIEW_NAMES) {
+      const expected = path.join(YUSUF_DIR, `${name}-generated.png`);
+      expect(fs.existsSync(expected)).toBe(true);
+      expect(manifestPath(manifest.views[name].path)).toBe(expected);
+      yusufHashes.add(fileHash(expected));
+    }
+    for (const png of referencePngs()) {
+      expect(yusufHashes.has(fileHash(path.join(REFERENCE_DIR, png)))).toBe(false);
+    }
+  });
+
+  it('records the provenance of every generated view', () => {
+    if (manifest.mode !== 'generated') {
+      for (const name of GENERATED_VIEWS) expect(manifest.views[name]).toBeUndefined();
+      return;
+    }
+    for (const name of GENERATED_VIEWS) {
+      const view = manifest.views[name];
+      expect(view).toBeDefined();
+      expect(view.turn).toBeUndefined();
+      for (const field of ['tool', 'model', 'prompt']) {
+        expect(typeof view[field]).toBe('string');
+        expect(view[field].trim()).not.toBe('');
+      }
+      expect(Array.isArray(view.inputs)).toBe(true);
+      for (const input of view.inputs) expect(Object.keys(YUSUF_TURNS)).toContain(input);
+      expect(view.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    }
+  });
+
+  it('records a field size for every close-up', () => {
+    if (manifest.mode !== 'generated') {
+      expect(manifest.closeups).toEqual({});
+      return;
+    }
+    expect(sorted(Object.keys(manifest.closeups))).toEqual(sorted(CLOSEUP_MATERIALS));
+    const closeups = Object.values(manifest.closeups);
+    for (const entry of closeups) {
+      expect(fs.existsSync(manifestPath(entry.path))).toBe(true);
+      expect(typeof entry.fieldCm).toBe('number');
+      expect(entry.fieldCm).toBeGreaterThan(0);
+    }
+  });
+
+  it('lists all thirteen landmarks within range', () => {
+    expect(sorted(Object.keys(manifest.landmarks))).toEqual(sorted([...FIGURE_LANDMARKS, ...BANNER_LANDMARKS]));
+    const landmarks = Object.values(manifest.landmarks);
+    for (const value of landmarks) {
+      expect(value).toBeGreaterThan(0);
+      expect(value).toBeLessThanOrEqual(1);
+    }
+    expect(manifest.landmarks.finialTip).toBe(1);
+  });
+
+  it('orders the figure landmarks from the finial down to the boot top', () => {
+    const values = FIGURE_LANDMARKS.map((name) => manifest.landmarks[name]);
+    for (let index = 1; index < values.length; index += 1) expect(values[index]).toBeLessThan(values[index - 1]);
+    expect(manifest.landmarks.bootTop).toBe(Math.min(...values));
+  });
+
+  it('keeps the banner landmarks below the finial and above the ground', () => {
+    const { finialTip, bannerTop, bannerBottom } = manifest.landmarks;
+    expect(bannerTop).toBeLessThan(finialTip);
+    expect(bannerBottom).toBeGreaterThan(0);
+    expect(bannerBottom).toBeLessThan(bannerTop);
+  });
+
+  it('resolves every manifest path and lists every committed image', () => {
+    const listed = new Set();
+    const entries = [...Object.values(manifest.views), ...Object.values(manifest.closeups)];
+    for (const entry of entries) {
+      const resolved = manifestPath(entry.path);
+      expect(fs.existsSync(resolved)).toBe(true);
+      if (path.dirname(resolved) === REFERENCE_DIR) listed.add(path.basename(resolved));
+    }
+    expect(sorted(listed)).toEqual(referencePngs());
+  });
+
+  it('keeps every committed image within the size limits', () => {
+    const generatedViews = manifest.mode === 'generated' ? GENERATED_VIEWS : [];
+    for (const name of generatedViews) {
+      const header = pngHeader(manifestPath(manifest.views[name].path));
+      expect(header.height).toBeLessThanOrEqual(1024);
+      expect(header.bytes).toBeLessThanOrEqual(1024 * 1024);
+    }
+    const closeups = Object.values(manifest.closeups);
+    for (const entry of closeups) {
+      const header = pngHeader(manifestPath(entry.path));
+      expect(header.width).toBeLessThanOrEqual(1024);
+      expect(header.height).toBeLessThanOrEqual(1024);
+      expect(header.bytes).toBeLessThanOrEqual(1024 * 1024);
+    }
+  });
+
+  it('holds only the Yusuf views in fallback mode', () => {
+    if (manifest.mode !== 'yusuf-fallback') return;
+    expect(referencePngs()).toEqual([]);
+    expect(sorted(Object.keys(manifest.views))).toEqual(sorted(Object.keys(YUSUF_TURNS)));
   });
 });

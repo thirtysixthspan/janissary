@@ -1,0 +1,34 @@
+{
+  "mode": "yusuf-fallback",
+  "frontView": "south",
+  "views": {
+    "south": {
+      "path": "../../../agent-images/yusuf/south-generated.png",
+      "turn": 0
+    },
+    "south-east": {
+      "path": "../../../agent-images/yusuf/south-east-generated.png",
+      "turn": 45
+    },
+    "south-west": {
+      "path": "../../../agent-images/yusuf/south-west-generated.png",
+      "turn": -45
+    }
+  },
+  "closeups": {},
+  "landmarks": {
+    "finialTip": 1,
+    "plumeTip": 0.9391,
+    "borkCrown": 0.9226,
+    "borkBase": 0.8519,
+    "chin": 0.6181,
+    "shoulder": 0.6082,
+    "sashTop": 0.3959,
+    "sashBottom": 0.3465,
+    "skirtHem": 0.1531,
+    "knee": 0.1284,
+    "bootTop": 0.0996,
+    "bannerTop": 0.9292,
+    "bannerBottom": 0.0132
+  }
+}

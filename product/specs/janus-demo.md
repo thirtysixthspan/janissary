@@ -22,3 +22,7 @@ The first message wins. Once a failure has shown, a later failure changes neithe
 ### Viewport tracking
 
 The canvas follows the viewport as the window changes size, using a resize observer when the browser provides one and a window resize listener when it does not. Resizing keeps the canvas filling the window without scrollbars, and a resize that fails never goes unreported: it shows the WebGL failure sentence.
+
+### Reference set
+
+The demo is authored against a checked-in reference set of the soldier's views and material close-ups, together with a manifest that records the set's mode, where each image came from, the field each close-up covers, and the front view's landmark heights from the sole to the staff finial tip. The three supplied Yusuf views belong to the set in every mode: they are referenced where they live and never copied. In the fallback mode used when no image-generation tool is available, those three views alone are the set: the south view stands in as the front view, no generated views or close-ups are listed, and a later authoring step that needs a missing image skips that check and says so instead of failing.
