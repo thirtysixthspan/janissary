@@ -607,6 +607,7 @@ describe('demo/janus reference set', () => {
     const generatedViews = manifest.mode === 'generated' ? GENERATED_VIEWS : [];
     for (const name of generatedViews) {
       const header = pngHeader(manifestPath(manifest.views[name].path));
+      expect(header.width).toBeLessThanOrEqual(1024);
       expect(header.height).toBeLessThanOrEqual(1024);
       expect(header.bytes).toBeLessThanOrEqual(1024 * 1024);
     }
