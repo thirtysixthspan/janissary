@@ -597,48 +597,113 @@ function loftGeometry(options) {
     // Kaftan skirt, flared and pleated, closed at both ends.
     var skirtTop = FIGURE_LANDMARKS.sashBottom;
     var skirtBottom = FIGURE_LANDMARKS.skirtHem;
+    var skirtSpine = curveThrough(THREE, [
+      [0, skirtTop, 0],
+      [0, (skirtTop + skirtBottom) / 2, 0.012],
+      [0, skirtBottom + 0.01, 0.006],
+    ]);
+    var skirtSegments = Math.max(2, Math.ceil(skirtSpine.getLength() / 0.02));
+    var skirtExponent = 2.1;
+    function skirtHeight(t) {
+      return skirtTop + (skirtBottom - skirtTop) * t;
+    }
+    function skirtFold(t, angle) {
+      return 1 + 0.035 * (0.4 + 0.6 * t) * Math.sin(12 * angle + 6 * t);
+    }
     var skirt = loftMesh(THREE, materials, 'wool-green', {
-      spine: curveThrough(THREE, [
-        [0, skirtTop, 0],
-        [0, (skirtTop + skirtBottom) / 2, 0.012],
-        [0, skirtBottom + 0.01, 0.006],
-      ]),
+      spine: skirtSpine,
+      spineSegments: skirtSegments,
       radialSegments: 48,
-      exponent: 2.1,
+      exponent: skirtExponent,
       halfWidth: function (t) {
-        return profileAt('kaftanSkirt', skirtTop + (skirtBottom - skirtTop) * t).halfWidth;
+        return profileAt('kaftanSkirt', skirtHeight(t)).halfWidth;
       },
       halfDepth: function (t) {
-        return profileAt('kaftanSkirt', skirtTop + (skirtBottom - skirtTop) * t).halfDepth;
+        return profileAt('kaftanSkirt', skirtHeight(t)).halfDepth;
       },
-      fold: foldRidges({ ridges: 12, amplitude: 0.035, phase: 6, envelope: function (t) {
-        return 0.4 + 0.6 * t;
-      } }),
+      fold: skirtFold,
     });
+    skirt.name = 'kaftanSkirt';
     pelvisGroup.add(skirt);
 
-    // Back centre seam and vent: a raised cord down the spine, with a dark inset
-    // slit opening at the hem.
-    var backSeam = loftMesh(THREE, materials, 'lining', {
-      spine: curveThrough(THREE, [
-        [0, skirtBottom + 0.02, -0.13],
-        [0, (skirtTop + skirtBottom) / 2, -0.15],
-        [0, skirtTop, -0.14],
-      ]),
-      radialSegments: 16,
-      halfWidth: function () {
-        return 0.007;
-      },
-      halfDepth: function () {
-        return 0.005;
-      },
-    });
+    // One point of the skirt's surface at parametric height t and sideways
+    // offset x, from the same spine, profile, fold, and frames as the loft.
+    var skirtFrames = skirtSpine.computeFrenetFrames(skirtSegments, false);
+    function ringSurface(index, x) {
+      var t = index / skirtSegments;
+      var point = skirtSpine.getPointAt(t);
+      var halfWidth = profileAt('kaftanSkirt', skirtHeight(t)).halfWidth;
+      var halfDepth = profileAt('kaftanSkirt', skirtHeight(t)).halfDepth;
+      var normal = skirtFrames.normals[index];
+      var binormal = skirtFrames.binormals[index];
+      var shapeX = x / (normal.x * halfWidth);
+      var cosine = Math.sign(shapeX) * Math.pow(Math.abs(shapeX), skirtExponent / 2);
+      var sine = Math.sqrt(Math.max(0, 1 - cosine * cosine));
+      var shapeZ = Math.pow(sine, 2 / skirtExponent);
+      var ridge = skirtFold(t, Math.atan2(sine, cosine));
+      return {
+        y: point.y + normal.y * halfWidth * shapeX + binormal.y * halfDepth * shapeZ * ridge,
+        z: point.z + normal.z * halfWidth * shapeX + binormal.z * halfDepth * shapeZ * ridge,
+      };
+    }
+    function skirtSurface(t, x) {
+      var scaled = Math.min(Math.max(t, 0), 1) * skirtSegments;
+      var lower = Math.min(Math.floor(scaled), skirtSegments - 1);
+      var mix = scaled - lower;
+      var below = ringSurface(lower, x);
+      var above = ringSurface(lower + 1, x);
+      return { y: below.y + (above.y - below.y) * mix, z: below.z + (above.z - below.z) * mix };
+    }
+    // A narrow strip lying on the skirt: every point starts at the surface at
+    // its own sideways offset and is dropped straight back by its listed amount.
+    function backTrim(from, to, profile, capped) {
+      var rows = [from];
+      for (var trimRing = 0; trimRing <= skirtSegments; trimRing += 1) {
+        var trimT = trimRing / skirtSegments;
+        if (trimT > from && trimT < to) rows.push(trimT);
+      }
+      rows.push(to);
+      var stride = profile.length;
+      var trimPositions = [];
+      var trimIndices = [];
+      for (var row of rows) {
+        for (var point of profile) {
+          var surface = skirtSurface(row, point[0]);
+          trimPositions.push(point[0], surface.y, surface.z - point[1]);
+        }
+      }
+      for (var span = 0; span < rows.length - 1; span += 1) {
+        for (var step = 0; step < stride - 1; step += 1) {
+          var near = span * stride + step;
+          var far = near + stride;
+          trimIndices.push(near, near + 1, far, near + 1, far + 1, far);
+        }
+      }
+      if (capped) {
+        var end = (rows.length - 1) * stride;
+        trimIndices.push(0, 2, 1, end, end + 1, end + 2);
+      }
+      return { positions: trimPositions, indices: trimIndices };
+    }
+    function trimMesh(zone, trim) {
+      var geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(trim.positions, 3));
+      geometry.setIndex(trim.indices);
+      geometry.computeVertexNormals();
+      var mesh = new THREE.Mesh(geometry, materials[zone]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    }
+
+    // Back centre seam: a raised cord sewn down the skirt's back edge.
+    var backSeam = trimMesh('lining', backTrim(0.01, 0.97, [[-0.007, 0.002], [0, 0.008], [0.007, 0.002]], true));
+    backSeam.name = 'kaftanBackSeam';
     pelvisGroup.add(backSeam);
 
-    var vent = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.13, 0.012), materials.lining);
-    vent.position.set(0, skirtBottom + 0.075, -0.135);
-    vent.castShadow = true;
-    vent.receiveShadow = true;
+    // Vent: a dark inset slit opening at the hem, on the same back edge.
+    var vent = trimMesh('lining', backTrim(0.65, 0.99, [[-0.0175, 0.003], [0.0175, 0.003]], false));
+    vent.name = 'kaftanVent';
     pelvisGroup.add(vent);
 
     // Sash wrapped all the way around the waist in layered bands.

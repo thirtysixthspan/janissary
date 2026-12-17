@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Put the kaftan's back centre seam and vent on the skirt's outer surface so the vent and the lower seam actually show.
-
-Existing Issue: The back seam loft (z -0.13 at the hem to -0.15 at mid) and the vent box at [0, 0.382, -0.135] sit inside the closed skirt loft, whose back surface reaches about z -0.24 near the hem and -0.26 at the vent's height, so the vent is fully buried and the seam runs inside the skirt at the bottom and floats several centimetres behind it at mid height. Severity: 4/10
-
-Existing Risk: 4/10 - The spec added in this commit says the kaftan has a back centre seam and vent, and the later uniform subplan explicitly leaves the vent and its edges to this foundation, so the finished demo silently lacks the back detail and a later author builds on a surface that is not where it claims to be.
-
-Proposal Risk: 1/10 - Deriving the pieces' z from the same profile the skirt uses places them on the surface; the remaining judgment is only the inset depth, and nothing else in the figure moves.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "put the kaftan back seam and vent on the skirt surface". In demo/janus/soldier.js's buildFigure, the skirt loft is centred on a spine from z 0 at skirtTop through z 0.012 at mid to z 0.006 at the hem, with halfDepth from profileAt('kaftanSkirt', height). Rebuild backSeam's control points and the vent box's position so their z at each height equals the skirt's spine z minus the sampled halfDepth plus a small outward epsilon (the vent about 0.006 proud, the seam about 0.003), keeping the seam's y span, the vent's 0.035 x 0.13 size, and the sash rings untouched; if the vent must sit on the flared hem, tilt it to match the skirt's back slope rather than widening it. Verify by extending the render harness in scripts/demo-janus.test.mjs to expose the built figure, then asserting for the vent and each seam vertex that its z is at or behind the skirt's outermost back vertex at the same height; the existing figure-foundation tests must keep passing.
-
-
 * Give each test in the new figure-foundation block its own evaluated soldier context instead of sharing one across tests.
 
 Existing Issue: The describe block creates one vm context and only its first test evaluates SOLDIER_SOURCE into it, while the profile and arm-rig tests then read context.REFERENCE_PROFILES and context.ARM_RIG, so they throw whenever they run without that first test - a -t filter, a shuffled order, or a skipped first test. Severity: 3/10

@@ -112,6 +112,7 @@ function createRenderHarness(options = {}) {
   const sizeUpdateStyles = [];
   const pixelRatios = [];
   let camera = null;
+  let scene = null;
   let rendererOptions = null;
   let observerCallback = null;
   let sizeCalls = 0;
@@ -127,7 +128,9 @@ function createRenderHarness(options = {}) {
       sizeUpdateStyles.push(updateStyle);
       if (options.throwAfterFirstSize && sizeCalls > 1) throw new Error('setSize failed');
     },
-    render() {},
+    render(renderedScene) {
+      scene = renderedScene;
+    },
   };
 
   const { context } = loadGlobalBundle();
@@ -183,6 +186,8 @@ function createRenderHarness(options = {}) {
     sizeUpdateStyles,
     pixelRatios,
     camera,
+    scene,
+    THREE,
     rendererOptions,
     fireObserver: () => observerCallback(),
   };
@@ -828,5 +833,43 @@ describe('demo/janus figure foundation', () => {
     for (const token of ['fetch', 'XMLHttpRequest', 'TextureLoader', 'GLTFLoader', 'reference/', 'agent-images', '.png']) {
       expect(SOLDIER_SOURCE).not.toContain(token);
     }
+  });
+});
+
+describe('demo/janus kaftan back detail', () => {
+  it('lays the back seam and vent outside the skirt surface', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    const skirt = scene.getObjectByName('kaftanSkirt');
+    expect(skirt).toBeDefined();
+    scene.updateMatrixWorld(true);
+
+    const ventBox = new THREE.Box3().setFromObject(scene.getObjectByName('kaftanVent'));
+    expect(ventBox.max.x - ventBox.min.x).toBeCloseTo(0.035, 3);
+    expect(ventBox.max.y - ventBox.min.y).toBeCloseTo(0.13, 2);
+
+    const raycaster = new THREE.Raycaster();
+    const direction = new THREE.Vector3(0, 0, 1);
+    const origin = new THREE.Vector3();
+    const buried = [];
+    let hits = 0;
+    for (const name of ['kaftanBackSeam', 'kaftanVent']) {
+      const piece = scene.getObjectByName(name);
+      expect(piece).toBeDefined();
+      const position = piece.geometry.getAttribute('position');
+      expect(position.count).toBeGreaterThan(0);
+      for (let index = 0; index < position.count; index += 1) {
+        const vertex = new THREE.Vector3(position.getX(index), position.getY(index), position.getZ(index));
+        raycaster.set(origin.set(vertex.x, vertex.y, vertex.z - 1), direction);
+        const [surface] = raycaster.intersectObject(skirt, false);
+        if (!surface) continue;
+        hits += 1;
+        if (vertex.z > surface.point.z + 1e-9) {
+          buried.push({ name, index, vertexZ: vertex.z, skirtZ: surface.point.z });
+        }
+      }
+    }
+    expect(hits).toBeGreaterThan(0);
+    expect(buried).toEqual([]);
   });
 });
