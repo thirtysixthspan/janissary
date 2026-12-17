@@ -18,7 +18,8 @@ print(1 if metal.MTLCreateSystemDefaultDevice() else 0)
 `;
 
 // The scenario that crashed Blender in a workspace before GPU access: an EEVEE render, which has no
-// CPU fallback, of the factory scene, written to the path after "--".
+// CPU fallback, of the factory scene, written to the path after "--". It compiles Metal shaders, so
+// it fails both when no device is found and when the compiler service can't write its cache.
 const eeveeRender = `
 import bpy, sys
 scene = bpy.context.scene
