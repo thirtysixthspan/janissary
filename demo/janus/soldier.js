@@ -905,7 +905,7 @@ function seededHeightField(size, seed, pattern) {
 // decoded vectors unit length. A flat field gives (0.5, 0.5, 1); a ramp tilts the
 // normal against the slope.
 function heightToNormal(field, size) {
-  var normals = new Float32Array(size * size * 3);
+  var normals = new Float64Array(size * size * 3);
   var scale = size * 0.5;
   for (var y = 0; y < size; y += 1) {
     var row = y * size;
@@ -1104,6 +1104,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     var size = descriptor.mapSize;
     var resolution = size / 2;
     var field = seededHeightField(resolution, descriptor.seed, descriptor.pattern);
+    var normals = heightToNormal(field, resolution);
     var anchor = hexChannels(descriptor.base);
     var patina = descriptor.pattern === 'patina';
     var flecked = descriptor.pattern === 'strands' || descriptor.pattern === 'stubble';
@@ -1121,11 +1122,8 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     var normalContext = normalCanvas.getContext('2d');
     var normalImage = normalContext.createImageData(size, size);
     var normalPixels = new Uint32Array(normalImage.data.buffer, normalImage.data.byteOffset, normalImage.data.byteLength / 4);
-    var scale = resolution * 0.5;
     for (var y = 0; y < resolution; y += 1) {
       var row = y * resolution;
-      var down = ((y - 1 + resolution) % resolution) * resolution;
-      var up = ((y + 1) % resolution) * resolution;
       for (var x = 0; x < resolution; x += 1) {
         var index = row + x;
         var height = field[index];
@@ -1153,15 +1151,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
           (255 << 24) | (Math.trunc(Math.min(255, blue)) << 16) | (Math.trunc(Math.min(255, green)) << 8) | Math.trunc(Math.min(255, red));
         var roughness = Math.trunc(Math.max(0.04, Math.min(1, descriptor.roughness + (height - 0.5) * 0.2)) * 255) & 255;
         var roughnessPixel = (255 << 24) | (roughness << 16) | (roughness << 8) | roughness;
-        var left = field[row + ((x - 1 + resolution) % resolution)];
-        var right = field[row + ((x + 1) % resolution)];
-        var slopeX = (right - left) * scale;
-        var slopeY = (field[up + x] - field[down + x]) * scale;
-        var length = Math.sqrt(slopeX * slopeX + slopeY * slopeY + 1);
-        var nx = ((-slopeX / length) * 0.5 + 0.5) * 255;
-        var ny = ((-slopeY / length) * 0.5 + 0.5) * 255;
-        var nz = ((1 / length) * 0.5 + 0.5) * 255;
-        var normalPixel = (255 << 24) | (Math.trunc(nz) << 16) | (Math.trunc(ny) << 8) | Math.trunc(nx);
+        var normalPixel =
+          (255 << 24) |
+          (Math.trunc(normals[index * 3 + 2] * 255) << 16) |
+          (Math.trunc(normals[index * 3 + 1] * 255) << 8) |
+          Math.trunc(normals[index * 3] * 255);
         for (var blockY = 0; blockY < 2; blockY += 1) {
           var target = (y * 2 + blockY) * size + x * 2;
           colourPixels[target] = colour;

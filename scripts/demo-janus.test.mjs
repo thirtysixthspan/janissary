@@ -98,7 +98,8 @@ function createStatus() {
 
 function createCanvasElement(options = {}, fillStyles = null) {
   const gradient = { addColorStop() {} };
-  return {
+  const canvas = {
+    images: [],
     getContext: (type) => {
       if (type !== '2d') return {};
       if (options.failSceneConstruction) return null;
@@ -107,7 +108,9 @@ function createCanvasElement(options = {}, fillStyles = null) {
         createLinearGradient: () => gradient,
         createImageData: (width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
         getImageData: (x, y, width, height) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) }),
-        putImageData() {},
+        putImageData: (image) => {
+          canvas.images.push(image);
+        },
         fillRect() {},
         beginPath() {},
         closePath() {},
@@ -136,6 +139,7 @@ function createCanvasElement(options = {}, fillStyles = null) {
       };
     },
   };
+  return canvas;
 }
 
 function createRenderHarness(options = {}) {
@@ -1563,6 +1567,16 @@ describe('demo/janus material finishing', () => {
     }
   });
 
+  it('builds the zone normal maps from the shared height-to-normal helper', () => {
+    const start = SOLDIER_SOURCE.indexOf('function createZoneMaps');
+    const end = SOLDIER_SOURCE.indexOf('function createZoneMaterial');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const source = SOLDIER_SOURCE.slice(start, end);
+    expect(source).toContain('heightToNormal(field, resolution)');
+    expect(source).not.toContain('slopeX');
+  });
+
   it('caps fold and contact occlusion at 35%', () => {
     const { foldOcclusion, contactOcclusion, combinedDarkening } = soldierGlobals();
     expect(foldOcclusion(-0.1, 0.5)).toBe(0);
@@ -1770,6 +1784,39 @@ describe('demo/janus finished figure', () => {
     expect(skirt.material.roughnessMap).toBeInstanceOf(harness.THREE.CanvasTexture);
     expect(skirt.material.vertexColors).toBe(true);
     expect(skirt.material.sheen).toBeGreaterThan(0);
+  });
+
+  it('packs the zone normal maps byte-identically from the shared encoding', () => {
+    const material = harness.scene.getObjectByName('kaftanSkirt').material;
+    const descriptor = harness.context.MATERIAL_ZONES[material.name];
+    const size = descriptor.mapSize;
+    const resolution = size / 2;
+    const field = harness.context.seededHeightField(resolution, descriptor.seed, descriptor.pattern);
+    const expected = new Uint32Array(size * size);
+    const scale = resolution * 0.5;
+    for (let y = 0; y < resolution; y += 1) {
+      const row = y * resolution;
+      const down = ((y - 1 + resolution) % resolution) * resolution;
+      const up = ((y + 1) % resolution) * resolution;
+      for (let x = 0; x < resolution; x += 1) {
+        const left = field[row + ((x - 1 + resolution) % resolution)];
+        const right = field[row + ((x + 1) % resolution)];
+        const slopeX = (right - left) * scale;
+        const slopeY = (field[up + x] - field[down + x]) * scale;
+        const length = Math.sqrt(slopeX * slopeX + slopeY * slopeY + 1);
+        const nx = Math.trunc(((-slopeX / length) * 0.5 + 0.5) * 255);
+        const ny = Math.trunc(((-slopeY / length) * 0.5 + 0.5) * 255);
+        const nz = Math.trunc(((1 / length) * 0.5 + 0.5) * 255);
+        const pixel = (255 << 24) | (nz << 16) | (ny << 8) | nx;
+        for (let blockY = 0; blockY < 2; blockY += 1) {
+          const target = (y * 2 + blockY) * size + x * 2;
+          expected[target] = pixel;
+          expected[target + 1] = pixel;
+        }
+      }
+    }
+    const image = material.normalMap.image.images.at(-1);
+    expect(new Uint32Array(image.data.buffer, image.data.byteOffset, image.data.byteLength / 4)).toEqual(expected);
   });
 
   it('gives each eye a glossy clear-coated material and the iris a fibred disc', () => {
