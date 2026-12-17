@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Place the kaftan hem trim's openings and the front-parting cords at the front and back vent instead of the figure's sides.
-
-Existing Issue: In demo/janus/soldier.js buildKaftanDetails the hem trim leaves its two gaps centred on section angles 0 and pi and the front-parting cords sit at plus and minus 0.3, but the skirt loft's Frenet frame puts angle 0 on the figure's right side (-x), pi/2 at the back and 3pi/2 at the front, so the trim runs across the front centre and the vent while both sides are bare. Severity: 6/10
-
-Existing Risk: 5/10 - The kaftan's front parting and its vent are covered by a brass band and the sides are untrimmed, and the new test only checks the trim's z extent, so nothing catches it before it ships.
-
-Proposal Risk: 2/10 - Moving the two gap centres to 3pi/2 and pi/2 puts the trim on the intended boundary, with only the gap widths left to tune by eye.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "place the hem trim gaps and front-parting cords at the front and back vent". In demo/janus/soldier.js buildKaftanDetails keep the loftSurface(0.975, angle) sampling but centre one band's gap on the front (3*Math.PI/2) and the other on the vent (Math.PI/2): run the first band from 3*Math.PI/2 + gapFront around the figure's left side to Math.PI/2 - gapVent, and the second from Math.PI/2 + gapVent around the right side to 3*Math.PI/2 - gapFront, and move the front-parting tubes to 3*Math.PI/2 plus and minus gapFront. In scripts/demo-janus.test.mjs extend the hem test so it fails on the current placement: walk the hemTrim vertices and assert none has |x| < 0.02 with z > 0.2 (front centre clear) and none has |x| < 0.02 with z < -0.2 (vent clear), while the trim still reaches both sides (some vertex with |x| > 0.3). The sentence in product/specs/janus-demo.md about the trim running unbroken front and back to the vent then matches the code and needs no edit.
-
-
 * Drape the sash tails over the front of the kaftan skirt instead of clamping them to a fixed depth.
 
 Existing Issue: In demo/janus/soldier.js buildSash each tail samples skirtPointAt(skirtT, plus or minus 0.16), which is the side of the skirt where the surface z is negative, and then clamps z to Math.max(0.15, ...), so the sampled surface is always discarded and the tails hang at z 0.15 while the skirt's front grows from 0.115 at the waist to about 0.24 at the hem. Severity: 5/10

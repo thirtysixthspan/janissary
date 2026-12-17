@@ -1118,6 +1118,17 @@ describe('demo/janus uniform, equipment, and staff', () => {
     const trimBox = new THREE.Box3().setFromObject(hemTrim);
     expect(trimBox.max.z).toBeGreaterThan(0.1);
     expect(trimBox.min.z).toBeLessThan(-0.1);
+    const trimVertices = [];
+    for (const band of hemTrim.children) {
+      const position = band.geometry.getAttribute('position');
+      for (let index = 0; index < position.count; index += 1) {
+        trimVertices.push(new THREE.Vector3(position.getX(index), position.getY(index), position.getZ(index)));
+      }
+    }
+    expect(trimVertices.some((vertex) => vertex.x > 0.3)).toBe(true);
+    expect(trimVertices.some((vertex) => vertex.x < -0.3)).toBe(true);
+    expect(trimVertices.some((vertex) => Math.abs(vertex.x) < 0.02 && vertex.z > 0.2)).toBe(false);
+    expect(trimVertices.some((vertex) => Math.abs(vertex.x) < 0.02 && vertex.z < -0.2)).toBe(false);
     for (const name of ['axeBlade-Front', 'axeBlade-Back', 'axeLoop', 'bootHeelCounter-left', 'bootBackSeam-right', 'bootHobnail-left-0', 'plumeQuill']) {
       expect(scene.getObjectByName(name)).toBeDefined();
     }
@@ -1127,5 +1138,19 @@ describe('demo/janus uniform, equipment, and staff', () => {
     expect(Math.min(...cardDepths)).toBeLessThan(0.13);
     const vanes = scene.getObjectByName('plumeVanes');
     expect(vanes.children.some((vane) => vane.position.z < 0.13)).toBe(true);
+  });
+
+  it('runs the front-parting cords down the front of the skirt', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    scene.updateMatrixWorld(true);
+    for (const name of ['frontParting-Left', 'frontParting-Right']) {
+      const cord = scene.getObjectByName(name);
+      expect(cord).toBeDefined();
+      const cordBox = new THREE.Box3().setFromObject(cord);
+      expect(cordBox.min.z).toBeGreaterThan(0.05);
+      expect(cordBox.min.x).toBeGreaterThan(-0.15);
+      expect(cordBox.max.x).toBeLessThan(0.15);
+    }
   });
 });

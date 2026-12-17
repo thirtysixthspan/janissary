@@ -1579,12 +1579,14 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     var hemTrim = new THREE.Group();
     hemTrim.name = 'hemTrim';
     options.pelvisGroup.add(hemTrim);
+    var hemFront = Math.PI * 1.5;
+    var hemVent = Math.PI / 2;
     var gapFront = 0.3;
     var gapVent = 0.18;
     for (var hemSide of [1, -1]) {
       var trimPoints = [];
-      var trimStart = hemSide > 0 ? gapFront : Math.PI + gapVent;
-      var trimEnd = hemSide > 0 ? Math.PI - gapVent : Math.PI * 2 - gapFront;
+      var trimStart = hemSide > 0 ? hemFront + gapFront : hemVent + gapVent;
+      var trimEnd = hemSide > 0 ? hemVent - gapVent + Math.PI * 2 : hemFront - gapFront;
       for (var trimStep = 0; trimStep <= 36; trimStep += 1) {
         var trimAngle = trimStart + (trimEnd - trimStart) * (trimStep / 36);
         var surface = options.skirtPointAt(0.975, trimAngle);
@@ -1614,7 +1616,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
 
     for (var partingSide of [1, -1]) {
       var partingPoints = [];
-      var partingAngle = partingSide * gapFront;
+      var partingAngle = hemFront + partingSide * gapFront;
       for (var partingStep = 0; partingStep <= 12; partingStep += 1) {
         var partingT = 0.02 + 0.97 * (partingStep / 12);
         var partingSurface = options.skirtPointAt(partingT, partingAngle);
