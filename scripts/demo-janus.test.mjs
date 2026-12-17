@@ -786,17 +786,21 @@ describe('demo/janus reference profiles', () => {
   });
 });
 
-describe('demo/janus figure foundation', () => {
+function soldierGlobals() {
   const context = vm.createContext({});
+  new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context);
+  return context;
+}
 
+describe('demo/janus figure foundation', () => {
   it('evaluates without a document or THREE and defines the pure constants', () => {
-    expect(() => new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context)).not.toThrow();
+    const context = soldierGlobals();
     expect(context.REFERENCE_PROFILES).toBeTypeOf('object');
     expect(context.ARM_RIG).toBeTypeOf('object');
   });
 
   it('bakes reference profile rows for all six parts', () => {
-    const profiles = context.REFERENCE_PROFILES;
+    const profiles = soldierGlobals().REFERENCE_PROFILES;
     const parts = ['bork', 'head', 'kaftanSkirt', 'salvar', 'boots', 'banner'];
     expect(Object.keys(profiles.parts).toSorted((a, b) => a.localeCompare(b))).toEqual(['banner', 'boots', 'bork', 'head', 'kaftanSkirt', 'salvar']);
     for (const part of parts) {
@@ -811,7 +815,7 @@ describe('demo/janus figure foundation', () => {
   });
 
   it('defines the arm rig with both shoulders, grips, and elbow poles', () => {
-    const rig = context.ARM_RIG;
+    const rig = soldierGlobals().ARM_RIG;
     for (const field of ['upperArm', 'forearm', 'shoulderLeft', 'shoulderRight', 'gripLeft', 'gripRight', 'elbowPoleLeft', 'elbowPoleRight']) {
       expect(rig[field]).toBeDefined();
     }

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Give each test in the new figure-foundation block its own evaluated soldier context instead of sharing one across tests.
-
-Existing Issue: The describe block creates one vm context and only its first test evaluates SOLDIER_SOURCE into it, while the profile and arm-rig tests then read context.REFERENCE_PROFILES and context.ARM_RIG, so they throw whenever they run without that first test - a -t filter, a shuffled order, or a skipped first test. Severity: 3/10
-
-Existing Risk: 3/10 - A developer who filters to one of those tests sees a failure pointing at their own change rather than at hidden setup, and the block cannot be reordered or split safely.
-
-Proposal Risk: 1/10 - Moving the evaluation into a beforeAll or a per-test helper changes no assertion and removes the hidden coupling.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "remove the order dependence between the figure-foundation tests". In scripts/demo-janus.test.mjs, replace the describe-level `const context = vm.createContext({})` with either a `beforeAll` that evaluates the soldier source once into a shared context, or a small helper such as `soldierGlobals()` that creates and evaluates a fresh context, called at the top of each test needing REFERENCE_PROFILES or ARM_RIG. Keep the evaluation-without-document assertion as its own test. Confirm each test passes alone with a `-t` filter and the whole file still passes.
-
-
 * Assert the built figure and studio through the render harness instead of pinning source-text markers.
 
 Existing Issue: The new marker test only checks that SOLDIER_SOURCE contains strings such as loftGeometry, figureRoot, Box3, ResizeObserver and PCFShadowMap, so it passes when those words appear in comments and fails on a rename while proving nothing about the scene; it also re-checks the setSize call that the renderer-startup test already pins through sizeUpdateStyles. Severity: 3/10
