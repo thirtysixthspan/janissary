@@ -1662,9 +1662,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     var knots = new THREE.Group();
     knots.name = 'sashKnots';
     sash.add(knots);
+    var lowerKnotZ = 0;
     for (var knot = 0; knot < 2; knot += 1) {
       var knotY = centreY + 0.006 - knot * 0.034;
       var knotZ = 0.15 + knot * 0.005;
+      lowerKnotZ = knotZ;
       var loopPoints = [];
       for (var loopStep = 0; loopStep < 12; loopStep += 1) {
         var loopAngle = (loopStep / 12) * Math.PI * 2;
@@ -1687,16 +1689,14 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     sash.add(tails);
     for (var tailSide of [-1, 1]) {
       var tailPoints = [];
-      for (var tailStep = 0; tailStep <= 6; tailStep += 1) {
-        var tailT = tailStep / 6;
+      for (var tailStep = 0; tailStep <= 24; tailStep += 1) {
+        var tailT = tailStep / 24;
         var tailY = centreY - 0.04 - (centreY - 0.04 - 0.27) * tailT;
-        var skirtT = Math.min(1, Math.max(0, (tailY - options.skirtTop) / (options.skirtBottom - options.skirtTop)));
-        var front = options.skirtPointAt(skirtT, tailSide * 0.16);
-        var radial = Math.hypot(front.x, front.z) || 1;
+        var tailX = tailSide * (0.028 + 0.012 * tailT);
         tailPoints.push([
-          tailSide * (0.028 + 0.012 * tailT),
+          tailX,
           tailY,
-          Math.max(0.15, front.z + (front.z / radial) * 0.014),
+          tailStep === 0 ? lowerKnotZ : options.skirtFrontAt(tailY, tailX) + 0.012,
         ]);
       }
       var tail = loftMesh(THREE, materials, 'wool-crimson', {
@@ -1704,11 +1704,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         spineSegments: 32,
         radialSegments: 10,
         exponent: 3,
-        halfWidth: function () {
-          return 0.0009;
-        },
-        halfDepth: function (t) {
+        halfWidth: function (t) {
           return 0.018 * (1 - 0.25 * t);
+        },
+        halfDepth: function () {
+          return 0.0009;
         },
       });
       tail.name = 'sashTail-' + (tailSide > 0 ? 'Left' : 'Right');
@@ -2157,7 +2157,8 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     // One point of the skirt's surface at parametric height t and sideways
     // offset x, from the same spine, profile, fold, and frames as the loft.
     var skirtFrames = skirtSpine.computeFrenetFrames(skirtSegments, false);
-    function ringSurface(index, x) {
+    function ringSurface(index, x, side) {
+      side = side === undefined ? 1 : side;
       var t = index / skirtSegments;
       var point = skirtSpine.getPointAt(t);
       var halfWidth = profileAt('kaftanSkirt', skirtHeight(t)).halfWidth;
@@ -2167,20 +2168,34 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       var shapeX = x / (normal.x * halfWidth);
       var cosine = Math.sign(shapeX) * Math.pow(Math.abs(shapeX), skirtExponent / 2);
       var sine = Math.sqrt(Math.max(0, 1 - cosine * cosine));
-      var shapeZ = Math.pow(sine, 2 / skirtExponent);
-      var ridge = skirtFold(t, Math.atan2(sine, cosine));
+      var shapeZ = side * Math.pow(sine, 2 / skirtExponent);
+      var ridge = skirtFold(t, Math.atan2(side * sine, cosine));
       return {
         y: point.y + normal.y * halfWidth * shapeX + binormal.y * halfDepth * shapeZ * ridge,
         z: point.z + normal.z * halfWidth * shapeX + binormal.z * halfDepth * shapeZ * ridge,
       };
     }
-    function skirtSurface(t, x) {
+    function skirtSurface(t, x, side) {
       var scaled = Math.min(Math.max(t, 0), 1) * skirtSegments;
       var lower = Math.min(Math.floor(scaled), skirtSegments - 1);
       var mix = scaled - lower;
-      var below = ringSurface(lower, x);
-      var above = ringSurface(lower + 1, x);
+      var below = ringSurface(lower, x, side);
+      var above = ringSurface(lower + 1, x, side);
       return { y: below.y + (above.y - below.y) * mix, z: below.z + (above.z - below.z) * mix };
+    }
+    // The front of the skirt at a height and sideways offset: walk the rings
+    // from the waist until the front surface passes the height, then interpolate.
+    function skirtFrontAt(y, x) {
+      var above = ringSurface(0, x, -1);
+      for (var frontRing = 1; frontRing <= skirtSegments; frontRing += 1) {
+        var surface = ringSurface(frontRing, x, -1);
+        if (surface.y <= y) {
+          var frontMix = (above.y - y) / Math.max(above.y - surface.y, 1e-9);
+          return above.z + (surface.z - above.z) * frontMix;
+        }
+        above = surface;
+      }
+      return above.z;
     }
     // A narrow strip lying on the skirt: every point starts at the surface at
     // its own sideways offset and is dropped straight back by its listed amount.
@@ -2250,9 +2265,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       pelvisGroup.add(ring);
     }
     buildSash(THREE, materials, pelvisGroup, {
-      skirtPointAt: skirtPointAt,
-      skirtTop: skirtTop,
-      skirtBottom: skirtBottom,
+      skirtFrontAt: skirtFrontAt,
     });
 
     // Şalvar legs and boot shafts, one loft each per side.

@@ -915,6 +915,38 @@ describe('demo/janus kaftan back detail', () => {
   });
 });
 
+describe('demo/janus sash drape', () => {
+  it('keeps every sash tail vertex in front of the skirt surface', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    const skirt = scene.getObjectByName('kaftanSkirt');
+    expect(skirt).toBeDefined();
+    scene.updateMatrixWorld(true);
+
+    const raycaster = new THREE.Raycaster();
+    const direction = new THREE.Vector3(0, 0, -1);
+    const origin = new THREE.Vector3();
+    const buried = [];
+    let hits = 0;
+    for (const name of ['sashTail-Left', 'sashTail-Right']) {
+      const tail = scene.getObjectByName(name);
+      expect(tail).toBeDefined();
+      const position = tail.geometry.getAttribute('position');
+      expect(position.count).toBeGreaterThan(0);
+      for (let index = 0; index < position.count; index += 1) {
+        const vertex = new THREE.Vector3(position.getX(index), position.getY(index), position.getZ(index));
+        raycaster.set(origin.set(vertex.x, vertex.y, vertex.z + 1), direction);
+        const [surface] = raycaster.intersectObject(skirt, false);
+        if (!surface) continue;
+        hits += 1;
+        if (vertex.z < surface.point.z - 1e-9) buried.push({ name, index, vertexZ: vertex.z, skirtZ: surface.point.z });
+      }
+    }
+    expect(hits).toBeGreaterThan(0);
+    expect(buried).toEqual([]);
+  });
+});
+
 const DETAILED_PARTS = [
   'head',
   'eye-left',

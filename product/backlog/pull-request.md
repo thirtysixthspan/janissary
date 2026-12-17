@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Drape the sash tails over the front of the kaftan skirt instead of clamping them to a fixed depth.
-
-Existing Issue: In demo/janus/soldier.js buildSash each tail samples skirtPointAt(skirtT, plus or minus 0.16), which is the side of the skirt where the surface z is negative, and then clamps z to Math.max(0.15, ...), so the sampled surface is always discarded and the tails hang at z 0.15 while the skirt's front grows from 0.115 at the waist to about 0.24 at the hem. Severity: 5/10
-
-Existing Risk: 4/10 - Below roughly 0.46 m the tails are inside the closed skirt and vanish for half their length, so the promised knee-length tails read as broken cloth from most angles.
-
-Proposal Risk: 2/10 - Following the front surface keeps them visible; whether they still read as hanging cloth is a matter for the visual check.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "drape the sash tails on the front of the kaftan skirt". In demo/janus/soldier.js buildSash sample the skirt at the front angle (3*Math.PI/2 with a small side offset per tail) and set each tail point's z from the sampled front surface plus a small outward offset (for example front.z + 0.012) instead of Math.max(0.15, ...), keeping the first point at the lower knot's depth so the tail emerges from the knot and keeping the x drift. Extend scripts/demo-janus.test.mjs with a containment check in the style of the existing back-seam test: for every vertex of sashTail-Left and sashTail-Right, raycast the kaftanSkirt from z + 1 toward -z and assert the vertex z is at or in front of the first hit, so a tail sunk inside the skirt fails.
-
-
 * Seat the boot finish details on the boot shaft and sole surfaces so the hobnails, sole plate, ankle creases, and side studs actually show.
 
 Existing Issue: In demo/janus/soldier.js buildBoots the new sole plate (y 0.003-0.013) and hobnails (y 0-0.006) sit entirely inside the existing 22 mm sole box (y 0-0.022), the crease tubes at x/z radius 0.055/0.045 lie inside the boot shaft whose half-width reaches 0.08 and half-depth 0.07 at those heights, and the studs use a fixed 0.067 offset while the shaft's half-width tapers from about 0.065 to 0.058, so the middle stud floats clear of the leather. Severity: 4/10
