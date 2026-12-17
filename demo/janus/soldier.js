@@ -469,6 +469,65 @@ function loftGeometry(options) {
   return geometry;
 }
 
+// A new indexed geometry holding only the given triangle indices: every
+// referenced vertex is copied once, each attribute verbatim, so a subset keeps
+// the source's positions, normals, UVs, and fold depths exactly.
+function subsetGeometry(THREE, geometry, indices) {
+  var remap = new Map();
+  var used = [];
+  for (var index of indices) {
+    if (!remap.has(index)) remap.set(index, remap.size);
+    used.push(remap.get(index));
+  }
+  var subset = new THREE.BufferGeometry();
+  for (var name of Object.keys(geometry.attributes)) {
+    var attribute = geometry.getAttribute(name);
+    var values = new attribute.array.constructor(remap.size * attribute.itemSize);
+    for (var [original, mapped] of remap) {
+      var from = original * attribute.itemSize;
+      values.set(attribute.array.subarray(from, from + attribute.itemSize), mapped * attribute.itemSize);
+    }
+    subset.setAttribute(name, new THREE.BufferAttribute(values, attribute.itemSize));
+  }
+  subset.setIndex(used);
+  return subset;
+}
+
+// Splits a loft's side faces into the band inBand(t, worldAngle) selects and the
+// rest, duplicating the vertices the two parts share so each keeps its own copy
+// in place: positions, normals, and UVs are copied unchanged, so the split never
+// moves the surface. The loft layout is ring-major (ring * radialSegments + step)
+// with both end caps appended after the side, so every side quad is one run of
+// six indices and the caps stay with the rest. worldAngle is the section
+// direction in figure space (0 is +x, pi/2 +z), derived as loftGeometry derives
+// it for the fold callback.
+function splitLoftBand(THREE, geometry, options, inBand) {
+  var radialSegments = options.radialSegments || 24;
+  var spineSegments = options.spineSegments || Math.max(2, Math.ceil(options.spine.getLength() / 0.02));
+  var frames = options.spine.computeFrenetFrames(spineSegments, false);
+  var index = geometry.getIndex();
+  var bandIndices = [];
+  var restIndices = [];
+  for (var quad = 0; quad < spineSegments * radialSegments; quad += 1) {
+    var ring = Math.floor(quad / radialSegments);
+    var step = quad % radialSegments;
+    var angle = ((step + 0.5) / radialSegments) * Math.PI * 2;
+    var normal = frames.normals[ring];
+    var binormal = frames.binormals[ring];
+    var worldAngle = Math.atan2(
+      normal.z * Math.cos(angle) + binormal.z * Math.sin(angle),
+      normal.x * Math.cos(angle) + binormal.x * Math.sin(angle),
+    );
+    var target = inBand((ring + 0.5) / spineSegments, worldAngle) ? bandIndices : restIndices;
+    for (var offset = quad * 6; offset < quad * 6 + 6; offset += 1) target.push(index.getX(offset));
+  }
+  for (var cap = spineSegments * radialSegments * 6; cap < index.count; cap += 1) restIndices.push(index.getX(cap));
+  return {
+    band: subsetGeometry(THREE, geometry, bandIndices),
+    rest: subsetGeometry(THREE, geometry, restIndices),
+  };
+}
+
 // Deterministic PRNG for the hair-card masks; the material pass reuses it for its
 // seeded texture generators.
 function seededRandom(seed) {
@@ -692,6 +751,9 @@ var MATERIAL_ZONES = {
     vertexColors: true,
   },
 };
+
+// Zones whose maps another zone already generates; only their material differs.
+var SHARED_ZONE_MAPS = { lining: 'wool-green' };
 
 // One periodic wave table shared by the pattern passes, so no per-pixel
 // trigonometry is needed and every pattern wraps at the tile edge.
@@ -938,7 +1000,7 @@ function partMeshPattern(part) {
       return /^salvarLeg-/;
     }
     case 'head': {
-      return /^(head|skull)$/;
+      return /^(head|skull|shavedScalp)$/;
     }
     case 'borkBrim': {
       return /^borkCrown$/;
@@ -1224,11 +1286,12 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     var materials = {};
     var zoneMaps = {};
     for (var zone of Object.keys(MATERIAL_ZONES)) {
-      // The lining shares the wool-green maps; only its material differs.
-      if (zone === 'lining') continue;
+      if (Object.hasOwn(SHARED_ZONE_MAPS, zone)) continue;
       zoneMaps[zone] = createZoneMaps(THREE, MATERIAL_ZONES[zone], maxAnisotropy);
     }
-    zoneMaps.lining = zoneMaps['wool-green'];
+    for (var sharedZone of Object.keys(SHARED_ZONE_MAPS)) {
+      zoneMaps[sharedZone] = zoneMaps[SHARED_ZONE_MAPS[sharedZone]];
+    }
     for (var zoneName of Object.keys(MATERIAL_ZONES)) {
       materials[zoneName] = createZoneMaterial(THREE, zoneName, MATERIAL_ZONES[zoneName], zoneMaps[zoneName]);
     }
@@ -1554,14 +1617,25 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       return 1 + shape;
     }
 
-    var head = loftMesh(THREE, materials, 'skin', {
-      spine: curveThrough(THREE, [
-        [0, yAt(0), 0.004],
-        [0, yAt(0.3), 0.006],
-        [0, yAt(0.55), 0.005],
-        [0, yAt(0.8), -0.002],
-        [0, yAt(1), -0.006],
-      ]),
+    // The shaved scalp is the sides and back of the skull, lowest at the nape
+    // and rising to the temples, kept clear of the face so the jaw and cheeks
+    // stay bare. Angles are figure-space: 0 is +x, pi/2 the face, -pi/2 the nape.
+    var SCALP_REACH = 2.2;
+    function shavedScalp(t, worldAngle) {
+      var fromNape = Math.atan2(Math.sin(worldAngle + Math.PI / 2), Math.cos(worldAngle + Math.PI / 2));
+      if (Math.abs(fromNape) > SCALP_REACH) return false;
+      return t >= 0.4 + 0.2 * Math.abs(Math.sin(fromNape));
+    }
+
+    var headSpine = curveThrough(THREE, [
+      [0, yAt(0), 0.004],
+      [0, yAt(0.3), 0.006],
+      [0, yAt(0.55), 0.005],
+      [0, yAt(0.8), -0.002],
+      [0, yAt(1), -0.006],
+    ]);
+    var headParts = splitLoftBand(THREE, loftGeometry({
+      spine: headSpine,
       radialSegments: 48,
       spineSegments: 48,
       exponent: 2.15,
@@ -1573,9 +1647,17 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return profile(t).halfDepth * 0.88;
       },
       fold: facePlanes,
-    });
+    }), { spine: headSpine, radialSegments: 48, spineSegments: 48 }, shavedScalp);
+    var head = new THREE.Mesh(headParts.rest, materials.skin);
     head.name = 'head';
+    head.castShadow = true;
+    head.receiveShadow = true;
     headPivot.add(head);
+    var scalp = new THREE.Mesh(headParts.band, materials.stubble);
+    scalp.name = 'shavedScalp';
+    scalp.castShadow = true;
+    scalp.receiveShadow = true;
+    headPivot.add(scalp);
 
     // Deep-set layered eyes: each full sclera sphere hangs from its own named eye
     // pivot at its centre under the head pivot, so the idle can yaw the eyes while

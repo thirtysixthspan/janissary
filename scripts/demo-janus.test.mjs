@@ -1500,8 +1500,7 @@ describe('demo/janus material finishing', () => {
 
   it('describes every zone with a power-of-two map, a tile size, an anchor, and a roughness', () => {
     const table = soldierGlobals().MATERIAL_ZONES;
-    for (const zone of ['wool-green', 'wool-crimson', 'wool-brown', 'silk-banner', 'felt', 'leather', 'wood', 'brass', 'steel', 'skin', 'hair', 'stubble', 'plume', 'eye', 'lining']) {
-      const descriptor = table[zone];
+    for (const [zone, descriptor] of Object.entries(table)) {
       expect(descriptor, zone).toBeDefined();
       expect(descriptor.mapSize).toBeGreaterThanOrEqual(512);
       expect(descriptor.mapSize).toBeLessThanOrEqual(1024);
@@ -1768,5 +1767,74 @@ describe('demo/janus finished figure', () => {
     expect(sclera.material.clearcoatRoughness).toBeLessThanOrEqual(0.05);
     expect(iris.material.clearcoat).toBe(1);
     expect(iris.material.map).toBeInstanceOf(harness.THREE.CanvasTexture);
+  });
+
+  it('assigns every material zone to a mesh or shares it deliberately', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const used = new Set();
+    figure.traverse((object) => {
+      if (object.isMesh && object.material) used.add(object.material.name);
+    });
+    const shared = new Map(Object.entries(harness.context.SHARED_ZONE_MAPS));
+    const dead = Object.keys(harness.context.MATERIAL_ZONES).filter((zone) => !used.has(shared.get(zone) || zone));
+    expect(dead).toEqual([]);
+  });
+
+  it('splits the shaved scalp into a stubble mesh over the unchanged head surface', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const head = figure.getObjectByName('head');
+    const scalp = figure.getObjectByName('shavedScalp');
+    expect(head).toBeDefined();
+    expect(scalp).toBeDefined();
+    expect(scalp.geometry).not.toBe(head.geometry);
+    expect(scalp.material.name).toBe('stubble');
+    expect(scalp.material.vertexColors).toBe(true);
+    const positions = (mesh) => {
+      const attribute = mesh.geometry.getAttribute('position');
+      const keys = new Set();
+      for (let index = 0; index < attribute.count; index += 1) {
+        keys.add([attribute.getX(index), attribute.getY(index), attribute.getZ(index)].join(','));
+      }
+      return keys;
+    };
+    const headPositions = positions(head);
+    const scalpPositions = positions(scalp);
+    expect(scalpPositions.size).toBeGreaterThan(100);
+    expect([...scalpPositions].filter((key) => headPositions.has(key)).length).toBeGreaterThan(0);
+    const headBox = new harness.THREE.Box3().setFromObject(head);
+    const scalpBox = new harness.THREE.Box3().setFromObject(scalp);
+    expect(scalpBox.min.y).toBeGreaterThanOrEqual(headBox.min.y - 1e-9);
+    expect(scalpBox.max.y).toBeLessThanOrEqual(headBox.max.y + 1e-9);
+    expect(scalpBox.max.z).toBeLessThan(headBox.max.z);
+    expect(scalpBox.min.z).toBeLessThan(headBox.min.z);
+  });
+
+  it('splits a loft without dropping or moving a triangle', () => {
+    const { THREE, context } = harness;
+    const spine = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]);
+    const options = { spine, radialSegments: 8, spineSegments: 4 };
+    const loft = context.loftGeometry({
+      ...options,
+      halfWidth: () => 0.1,
+      halfDepth: () => 0.1,
+    });
+    const parts = context.splitLoftBand(THREE, loft, options, (t, angle) => angle > 0 && angle < Math.PI);
+    const positions = (geometry) => {
+      const attribute = geometry.getAttribute('position');
+      const keys = new Set();
+      for (let index = 0; index < attribute.count; index += 1) {
+        keys.add([attribute.getX(index), attribute.getY(index), attribute.getZ(index)].join(','));
+      }
+      return keys;
+    };
+    const original = positions(loft);
+    const band = positions(parts.band);
+    const rest = positions(parts.rest);
+    expect(parts.band.getIndex().count).toBeGreaterThan(0);
+    expect(parts.rest.getIndex().count).toBeGreaterThan(0);
+    expect(parts.band.getIndex().count + parts.rest.getIndex().count).toBe(loft.getIndex().count);
+    for (const key of [...band, ...rest]) expect(original.has(key), key).toBe(true);
+    expect(new Set([...band, ...rest])).toEqual(original);
+    expect([...band].filter((key) => rest.has(key)).length).toBeGreaterThan(0);
   });
 });

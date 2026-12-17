@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Give the stubble material zone a mesh, or remove it: the zone is generated and tested but never assigned.
-
-Existing Issue: MATERIAL_ZONES.stubble is fully generated at startup by createMaterialSet (three 512-pixel canvas maps through createZoneMaps) and required by the zone-table test, yet no mesh in demo/janus/soldier.js is assigned the stubble material, so the shaved temples and nape that product/specs/janus-demo.md describes carry no stubble and the zone's work and test coverage are dead. Severity: 3/10
-
-Existing Risk: 2/10 - The unused zone costs startup work and reads as delivered work in the table and tests, hiding that the scalp has no stubble treatment.
-
-Proposal Risk: 2/10 - Splitting a scalp band duplicates vertices in place without moving them and adds one mesh, which the existing structural tests can cover.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "deliver or delete the stubble zone". In demo/janus/soldier.js, split the shaved-scalp band at the temples and nape out of the head loft along its boundary with vertices duplicated in place and no position change, name it (for example 'shavedScalp'), and assign MATERIAL_ZONES.stubble; if the band is not wanted, delete the stubble descriptor and its PATTERN_BASE_MIX and patternTable entries instead. In scripts/demo-janus.test.mjs replace the bare zone-list assertion with a check on the built figure that every MATERIAL_ZONES key is either assigned to a mesh or listed as deliberately shared (lining shares wool-green), so no zone can stay dead.
-
-
 * Give the two forearm cuff meshes distinct names instead of both being 'kaftanCuff<Side>'.
 
 Existing Issue: This commit names the sleeve loft in buildArm 'kaftanCuff' + side, but the folded lathe cuff that buildKaftanDetails mounts on the same elbow pivot already carries that name, so two different meshes answer to 'kaftanCuffLeft' and two to 'kaftanCuffRight', getObjectByName returns an arbitrary first match, and the cuff linings repeat the same name as well. Severity: 2/10
