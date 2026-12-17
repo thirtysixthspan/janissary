@@ -96,12 +96,19 @@ function createStatus() {
   return { dataset: { state: 'loading' }, textContent: LOADING_TEXT, hidden: false };
 }
 
-function createCanvasElement(options = {}) {
+function createCanvasElement(options = {}, fillStyles = null) {
   const gradient = { addColorStop() {} };
   return {
     getContext: (type) => {
       if (type !== '2d') return {};
-      return options.failSceneConstruction ? null : { createRadialGradient: () => gradient, fillRect() {} };
+      if (options.failSceneConstruction) return null;
+      return {
+        createRadialGradient: () => gradient,
+        fillRect() {},
+        set fillStyle(value) {
+          fillStyles?.push(value);
+        },
+      };
     },
   };
 }
@@ -114,6 +121,7 @@ function createRenderHarness(options = {}) {
   const sizes = [];
   const sizeUpdateStyles = [];
   const pixelRatios = [];
+  const fillStyles = [];
   let camera = null;
   let scene = null;
   let rendererOptions = null;
@@ -159,7 +167,7 @@ function createRenderHarness(options = {}) {
 
   context.document = {
     querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
-    createElement: () => createCanvasElement(options),
+    createElement: () => createCanvasElement(options, fillStyles),
   };
   context.devicePixelRatio = options.devicePixelRatio ?? 1;
 
@@ -190,6 +198,7 @@ function createRenderHarness(options = {}) {
     sizes,
     sizeUpdateStyles,
     pixelRatios,
+    fillStyles,
     camera,
     scene,
     renderer,
@@ -999,5 +1008,28 @@ describe('demo/janus head, hands, and grooming', () => {
     }
     expect(cardSource).not.toContain('TextureLoader');
     expect(SOLDIER_SOURCE).not.toContain('TextureLoader');
+  });
+
+  it('paints every hair-card mask pixel as an opaque gray taper', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const styles = harness.fillStyles.filter((style) => typeof style === 'string');
+    expect(styles.length).toBeGreaterThan(0);
+    const values = styles.map((style) => {
+      const match = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(style);
+      expect(match).not.toBeNull();
+      const [red, green, blue] = match.slice(1).map(Number);
+      expect(red).toBe(green);
+      expect(green).toBe(blue);
+      return green;
+    });
+    expect(new Set(values).size).toBeGreaterThan(1);
+    let lowest = 255;
+    let highest = 0;
+    for (const value of values) {
+      lowest = Math.min(lowest, value);
+      highest = Math.max(highest, value);
+    }
+    expect(highest).toBeLessThanOrEqual(255);
+    expect(lowest).toBeLessThan(128);
   });
 });
