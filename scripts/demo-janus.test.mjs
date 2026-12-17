@@ -1039,3 +1039,93 @@ describe('demo/janus head, hands, and grooming', () => {
     expect(highest).toBeGreaterThanOrEqual(250);
   });
 });
+
+const UNIFORM_PARTS = ['bork', 'kasiklik', 'plume', 'kaftanDetails', 'sash', 'axe', 'salvarCuffs', 'boots', 'staff'];
+
+describe('demo/janus uniform, equipment, and staff', () => {
+  it('names every uniform, equipment, and staff part', () => {
+    for (const name of UNIFORM_PARTS) expect(SOLDIER_SOURCE).toContain(name);
+    for (const detail of ['kaftanDetails.collar', 'kaftanDetails.cuffs', 'kaftanDetails.frogging', 'kaftanDetails.hemTrim']) {
+      expect(SOLDIER_SOURCE).toContain(detail);
+    }
+    for (const subpart of ['plumeQuill', 'plumeVanes', 'plumeCards', 'staffShaft', 'staffFinial', 'staffBands', 'staffFerrule']) {
+      expect(SOLDIER_SOURCE).toContain(subpart);
+    }
+  });
+
+  it('gives the plume cards the alpha-coverage contract', () => {
+    const index = SOLDIER_SOURCE.indexOf('plumeCardMaterial');
+    expect(index).toBeGreaterThan(-1);
+    const window = SOLDIER_SOURCE.slice(index - 200, index + 400);
+    expect(window).toContain('createFringedCard');
+    expect(window).toContain('alphaToCoverage');
+    expect(window).toContain('alphaTest');
+    expect(SOLDIER_SOURCE).not.toContain('TextureLoader');
+  });
+
+  it('keeps both hands on bare shaft with the tie bands above the right grip', () => {
+    const context = soldierGlobals();
+    const { ARM_RIG, STAFF_BAND_HEIGHTS, STAFF_RADIUS } = context;
+    expect(ARM_RIG.staffRadius).toBe(STAFF_RADIUS);
+    expect(STAFF_BAND_HEIGHTS.length).toBeGreaterThan(0);
+    const lowestBand = Math.min(...STAFF_BAND_HEIGHTS);
+    expect(lowestBand - ARM_RIG.gripRight[1]).toBeGreaterThanOrEqual(0.2);
+    expect(ARM_RIG.gripRight[1]).toBeGreaterThan(ARM_RIG.gripLeft[1]);
+  });
+
+  it('hangs every part from its pivot', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene } = harness;
+    const ancestry = (name) => {
+      const object = scene.getObjectByName(name);
+      expect(object).toBeDefined();
+      const chain = [];
+      for (let current = object; current; current = current.parent) chain.push(current.name);
+      return chain;
+    };
+    for (const name of ['bork', 'kasiklik', 'plume']) expect(ancestry(name)).toContain('headPivot');
+    for (const name of ['sash', 'axe', 'salvarCuffs', 'boots', 'hemTrim']) expect(ancestry(name)).toContain('pelvisGroup');
+    expect(ancestry('kaftanCollar')).toContain('chestGroup');
+    expect(ancestry('kaftanFrogging')).toContain('chestGroup');
+    expect(ancestry('kaftanCuffLeft')).toContain('elbowPivotLeft');
+    expect(ancestry('kaftanCuffRight')).toContain('elbowPivotRight');
+    expect(ancestry('staff')).toContain('staffPivot');
+  });
+
+  it('plants the staff beside the right boot with its finial as the highest point', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    scene.updateMatrixWorld(true);
+    const staffBox = new THREE.Box3().setFromObject(scene.getObjectByName('staff'));
+    const borkBox = new THREE.Box3().setFromObject(scene.getObjectByName('bork'));
+    const bandsBox = new THREE.Box3().setFromObject(scene.getObjectByName('staffBands'));
+    const { ARM_RIG, FIGURE_LANDMARKS } = soldierGlobals();
+    expect(staffBox.min.y).toBeCloseTo(0, 2);
+    expect(staffBox.min.x).toBeLessThan(-0.2);
+    expect(staffBox.max.y).toBeCloseTo(FIGURE_LANDMARKS.finialTip, 2);
+    expect(staffBox.max.y).toBeGreaterThan(borkBox.max.y);
+    expect(staffBox.min.y).toBeLessThan(ARM_RIG.gripLeft[1]);
+    expect(staffBox.max.y).toBeGreaterThan(ARM_RIG.gripRight[1]);
+    expect(bandsBox.min.y - ARM_RIG.gripRight[1]).toBeGreaterThanOrEqual(0.2);
+  });
+
+  it('trims the hem all the way around and finishes the back of every part', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE } = harness;
+    scene.updateMatrixWorld(true);
+    const hemTrim = scene.getObjectByName('hemTrim');
+    expect(hemTrim.children).toHaveLength(2);
+    const trimBox = new THREE.Box3().setFromObject(hemTrim);
+    expect(trimBox.max.z).toBeGreaterThan(0.1);
+    expect(trimBox.min.z).toBeLessThan(-0.1);
+    for (const name of ['axeBlade-Front', 'axeBlade-Back', 'axeLoop', 'bootHeelCounter-left', 'bootBackSeam-right', 'bootHobnail-left-0', 'plumeQuill']) {
+      expect(scene.getObjectByName(name)).toBeDefined();
+    }
+    const cards = scene.getObjectByName('plumeCards');
+    const cardDepths = cards.children.map((card) => card.position.z);
+    expect(Math.max(...cardDepths)).toBeGreaterThan(0.13);
+    expect(Math.min(...cardDepths)).toBeLessThan(0.13);
+    const vanes = scene.getObjectByName('plumeVanes');
+    expect(vanes.children.some((vane) => vane.position.z < 0.13)).toBe(true);
+  });
+});

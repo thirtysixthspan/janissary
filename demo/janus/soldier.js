@@ -49,6 +49,11 @@ var ARM_RIG = {
   staffRadius: STAFF_RADIUS,
 };
 
+// The brass tie bands sit on the upper shaft, the lower at least 20 cm above the
+// right-hand grip, so both hands close on bare wood and the banner's hoist has
+// room to tie between the finial and that band.
+var STAFF_BAND_HEIGHTS = [ARM_RIG.gripRight[1] + 0.215, ARM_RIG.gripRight[1] + 0.265];
+
 // Eye layers: a full sclera sphere, then an iris cap and a smaller pupil cap
 // stacked outward from its surface, so the layers shrink outward and never z-fight.
 var EYE_RADIUS = 0.012;
@@ -426,6 +431,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         roughness: settings.roughness,
         metalness: settings.metalness || 0,
       });
+      materials[zone].name = zone;
     }
     return materials;
   }
@@ -437,10 +443,84 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     return mesh;
   }
 
-  function curveThrough(THREE, points) {
+  function curveThrough(THREE, points, closed) {
     var vectors = [];
     for (var point of points) vectors.push(new THREE.Vector3(point[0], point[1], point[2]));
-    return new THREE.CatmullRomCurve3(vectors, false, 'catmullrom', 0.5);
+    return new THREE.CatmullRomCurve3(vectors, !!closed, 'catmullrom', 0.5);
+  }
+
+  // Turned solid from one (radius, height) profile; a profile whose ends meet
+  // closes the volume, so no side is open.
+  function latheMesh(THREE, materials, zone, profile, segments, name) {
+    var points = [];
+    for (var pair of profile) points.push(new THREE.Vector2(pair[0], pair[1]));
+    var mesh = new THREE.Mesh(new THREE.LatheGeometry(points, segments), materials[zone]);
+    mesh.name = name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // One closed or open tube swept along a Catmull-Rom curve through points.
+  function tubeMesh(THREE, materials, zone, points, radius, segments, name, closed) {
+    var curve = curveThrough(THREE, points, closed);
+    var mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, segments, radius, 8, !!closed), materials[zone]);
+    mesh.name = name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // Beveled solid extruded from a 2D outline, so a panel has real depth and a
+  // finished edge on both faces.
+  function extrudeMesh(THREE, materials, zone, outline, depth, bevel, name) {
+    var shape = new THREE.Shape();
+    shape.moveTo(outline[0][0], outline[0][1]);
+    for (var index = 1; index < outline.length; index += 1) shape.lineTo(outline[index][0], outline[index][1]);
+    shape.closePath();
+    var geometry = new THREE.ExtrudeGeometry(shape, {
+      depth: depth,
+      bevelEnabled: bevel > 0,
+      bevelThickness: bevel,
+      bevelSize: bevel,
+      bevelSegments: 2,
+      curveSegments: 12,
+    });
+    var mesh = new THREE.Mesh(geometry, materials[zone]);
+    mesh.name = name;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // One point of a lofted surface at parametric height t and section angle,
+  // using the same superellipse, fold, and Frenet-frame math as loftGeometry.
+  // Trim bands and cords sample it to lie exactly on the cloth they decorate.
+  function loftSurface(options) {
+    var spine = options.spine;
+    var segments = options.segments || Math.max(2, Math.ceil(spine.getLength() / 0.02));
+    var exponent = options.exponent || 2;
+    var superellipse = 2 / exponent;
+    var frames = spine.computeFrenetFrames(segments, false);
+    return function (t, angle) {
+      var clamped = Math.min(Math.max(t, 0), 1);
+      var index = Math.min(Math.floor(clamped * segments), segments);
+      var point = spine.getPointAt(clamped);
+      var normal = frames.normals[index];
+      var binormal = frames.binormals[index];
+      var cosine = Math.cos(angle);
+      var sine = Math.sin(angle);
+      var shapeX = Math.sign(cosine) * Math.pow(Math.abs(cosine), superellipse);
+      var shapeZ = Math.sign(sine) * Math.pow(Math.abs(sine), superellipse);
+      var ridge = options.fold ? options.fold(clamped, angle) : 1;
+      var width = options.halfWidth(clamped) * ridge;
+      var depth = options.halfDepth(clamped) * ridge;
+      return {
+        x: point.x + normal.x * shapeX * width + binormal.x * shapeZ * depth,
+        y: point.y + normal.y * shapeX * width + binormal.y * shapeZ * depth,
+        z: point.z + normal.z * shapeX * width + binormal.z * shapeZ * depth,
+      };
+    };
   }
 
   // Two-bone solve in figure-root space: the elbow sits on the circle where the
@@ -1172,6 +1252,747 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     return { shoulderPivot: shoulderPivot, elbowPivot: elbowPivot, handPivot: handPivot, elbow: elbow };
   }
 
+  // Yusuf's headdress: a tall white felt börk turned as one closed lathe profile
+  // with a rolled brim and fold rings, vertical panel-seam cords, and a gold braid
+  // band at the brim. The profile's taper follows the baked bork rows, stretched
+  // from the brow line to the borkCrown landmark so the brim clears the brow.
+  function buildBork(THREE, materials, headPivot) {
+    var bork = new THREE.Group();
+    bork.name = 'bork';
+    headPivot.add(bork);
+
+    var brimY = 0.18;
+    var crownY = FIGURE_LANDMARKS.borkCrown - FIGURE_LANDMARKS.chin;
+    var brimRadius = 0.138;
+    var innerRadius = 0.1;
+    var rows = REFERENCE_PROFILES.parts.bork;
+    function crownRadius(fraction) {
+      var scaled = Math.min(Math.max(fraction, 0), 1) * (rows.length - 1);
+      var lower = Math.min(Math.floor(scaled), rows.length - 2);
+      var mix = scaled - lower;
+      return rows[lower].halfWidth + (rows[lower + 1].halfWidth - rows[lower].halfWidth) * mix;
+    }
+    var wallSpan = crownY - brimY - 0.02;
+    function wallY(fraction) {
+      return brimY + 0.018 + wallSpan * fraction;
+    }
+
+    // Closed cross-section: under the brim, around its rolled edge, up the crown,
+    // over the rounded top, and back down the hollow interior to the brim.
+    var profile = [
+      [innerRadius, brimY],
+      [brimRadius * 0.75, brimY - 0.004],
+      [brimRadius, brimY + 0.001],
+      [brimRadius + 0.006, brimY + 0.011],
+      [brimRadius - 0.002, brimY + 0.021],
+    ];
+    for (var outerStep = 0; outerStep <= 10; outerStep += 1) {
+      var outerFraction = outerStep / 10;
+      profile.push([crownRadius(outerFraction) + 0.0025 * Math.sin(outerFraction * Math.PI * 6), wallY(outerFraction)]);
+    }
+    profile.push([crownRadius(1) * 0.55, crownY + 0.004], [0, crownY + 0.012]);
+    for (var innerStep = 10; innerStep >= 0; innerStep -= 1) {
+      var innerFraction = innerStep / 10;
+      profile.push([Math.max(0.088, crownRadius(innerFraction) - 0.02), wallY(innerFraction)]);
+    }
+    profile.push([innerRadius, brimY + 0.016], [innerRadius, brimY]);
+    var crown = latheMesh(THREE, materials, 'felt', profile, 48, 'borkCrown');
+    bork.add(crown);
+
+    var seams = new THREE.Group();
+    seams.name = 'borkSeams';
+    bork.add(seams);
+    for (var seamIndex = 0; seamIndex < 6; seamIndex += 1) {
+      var azimuth = (seamIndex / 6) * Math.PI * 2;
+      var seamPoints = [];
+      for (var seamStep = 0; seamStep <= 8; seamStep += 1) {
+        var seamFraction = seamStep / 8;
+        var radius = crownRadius(seamFraction) + 0.003;
+        seamPoints.push([Math.cos(azimuth) * radius, wallY(seamFraction), Math.sin(azimuth) * radius]);
+      }
+      seams.add(tubeMesh(THREE, materials, 'felt', seamPoints, 0.0015, 24, 'borkSeam-' + seamIndex, false));
+    }
+
+    var braid = latheMesh(THREE, materials, 'brass', [
+      [brimRadius - 0.012, brimY + 0.024],
+      [brimRadius - 0.002, brimY + 0.027],
+      [brimRadius + 0.001, brimY + 0.034],
+      [brimRadius - 0.003, brimY + 0.041],
+      [brimRadius - 0.013, brimY + 0.043],
+      [brimRadius - 0.014, brimY + 0.033],
+      [brimRadius - 0.012, brimY + 0.024],
+    ], 48, 'borkBraid');
+    bork.add(braid);
+    return bork;
+  }
+
+  // The brass kaşıklık holder clipped to the brim's front centre: a banded collar
+  // at its foot, an ornate extruded plate, a turned finial, and a shallow dent
+  // pressed into the front of the body while its back stays closed and polished.
+  function buildKasiklik(THREE, materials, bork) {
+    var kasiklik = new THREE.Group();
+    kasiklik.name = 'kasiklik';
+    bork.add(kasiklik);
+    var mountZ = 0.128;
+
+    var body = latheMesh(THREE, materials, 'brass', [
+      [0, 0.198],
+      [0.017, 0.2],
+      [0.019, 0.212],
+      [0.016, 0.222],
+      [0.02, 0.232],
+      [0.022, 0.248],
+      [0.018, 0.262],
+      [0.021, 0.276],
+      [0.017, 0.292],
+      [0.014, 0.308],
+      [0.015, 0.318],
+      [0, 0.32],
+    ], 20, 'kasiklikBody');
+    body.position.z = mountZ;
+    // The dent: a shallow inward press on the front face only, so the back
+    // stays a closed, polished surface.
+    var bodyPosition = body.geometry.getAttribute('position');
+    for (var vertex = 0; vertex < bodyPosition.count; vertex += 1) {
+      var x = bodyPosition.getX(vertex);
+      var y = bodyPosition.getY(vertex);
+      var z = bodyPosition.getZ(vertex);
+      var radial = Math.hypot(x, z);
+      if (radial === 0) continue;
+      var front = Math.max(0, z / radial);
+      var dent = Math.exp(-Math.pow((y - 0.26) / 0.022, 2)) * front * front;
+      bodyPosition.setX(vertex, x * (1 - 0.3 * dent));
+      bodyPosition.setZ(vertex, z * (1 - 0.3 * dent));
+    }
+    bodyPosition.needsUpdate = true;
+    body.geometry.computeVertexNormals();
+    kasiklik.add(body);
+
+    for (var collarIndex = 0; collarIndex < 2; collarIndex += 1) {
+      var collarRing = latheMesh(THREE, materials, 'brass', [
+        [0.02, 0],
+        [0.026, 0.002],
+        [0.027, 0.005],
+        [0.026, 0.008],
+        [0.02, 0.01],
+        [0.02, 0],
+      ], 24, 'kasiklikCollar-' + collarIndex);
+      collarRing.position.set(0, 0.202 + collarIndex * 0.012, mountZ);
+      kasiklik.add(collarRing);
+    }
+
+    var ornament = extrudeMesh(THREE, materials, 'brass', [
+      [0, 0.032],
+      [0.013, 0.011],
+      [0.009, -0.01],
+      [0, -0.022],
+      [-0.009, -0.01],
+      [-0.013, 0.011],
+    ], 0.004, 0.001, 'kasiklikOrnament');
+    ornament.position.set(0, 0.262, mountZ + 0.019);
+    kasiklik.add(ornament);
+
+    var finial = latheMesh(THREE, materials, 'brass', [
+      [0, 0.318],
+      [0.013, 0.32],
+      [0.015, 0.328],
+      [0.01, 0.338],
+      [0.006, 0.346],
+      [0, 0.354],
+    ], 24, 'kasiklikFinial');
+    finial.position.z = mountZ;
+    kasiklik.add(finial);
+    return kasiklik;
+  }
+
+  // Faded red plume rising from the kaşıklık: one tapered quill, overlapping
+  // tapered vanes all round (so the rear has feathers too), and thin double-sided
+  // cards whose seeded masks carry the barb fringe. The card material keeps the
+  // alpha-coverage contract: alphaToCoverage, alphaTest 0.5, no transparency.
+  function buildPlume(THREE, materials, bork, createFringedCard) {
+    var plume = new THREE.Group();
+    plume.name = 'plume';
+    bork.add(plume);
+    var mountZ = 0.128;
+    var baseY = 0.345;
+    var tipY = FIGURE_LANDMARKS.plumeTip - FIGURE_LANDMARKS.chin;
+
+    var quill = loftMesh(THREE, materials, 'plume', {
+      spine: curveThrough(THREE, [
+        [0, baseY, mountZ],
+        [0, (baseY + tipY) / 2, mountZ + 0.006],
+        [0, tipY, mountZ + 0.012],
+      ]),
+      radialSegments: 8,
+      spineSegments: 20,
+      exponent: 2,
+      halfWidth: function (t) {
+        return 0.0035 * (1 - 0.8 * t);
+      },
+      halfDepth: function (t) {
+        return 0.0035 * (1 - 0.8 * t);
+      },
+    });
+    quill.name = 'plumeQuill';
+    plume.add(quill);
+
+    var vanes = new THREE.Group();
+    vanes.name = 'plumeVanes';
+    plume.add(vanes);
+    var random = seededRandom(77);
+    for (var level = 0; level < 7; level += 1) {
+      var fraction = 0.1 + level * 0.1;
+      var levelY = baseY + (tipY - baseY) * fraction;
+      for (var vaneIndex = 0; vaneIndex < 6; vaneIndex += 1) {
+        var azimuth = (vaneIndex / 6) * Math.PI * 2 + level * 0.45;
+        var outX = Math.cos(azimuth);
+        var outZ = Math.sin(azimuth);
+        var reach = 0.05 + 0.03 * (1 - fraction) + random() * 0.01;
+        var lift = 0.05 + random() * 0.015;
+        var vane = loftMesh(THREE, materials, 'plume', {
+          spine: curveThrough(THREE, [
+            [outX * 0.004, levelY, mountZ + outZ * 0.004],
+            [outX * reach * 0.45, levelY + lift * 0.35, mountZ + outZ * reach * 0.45],
+            [outX * reach, levelY + lift, mountZ + outZ * reach],
+          ]),
+          radialSegments: 8,
+          spineSegments: 8,
+          exponent: 2,
+          halfWidth: function (t) {
+            return 0.0012 + 0.0035 * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.8));
+          },
+          halfDepth: function (t) {
+            return 0.004 + 0.012 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.85));
+          },
+          fold: foldRidges({ ridges: 5, amplitude: 0.18, envelope: function (t) {
+            return t;
+          } }),
+        });
+        vane.name = 'plumeVane-' + level + '-' + vaneIndex;
+        vanes.add(vane);
+      }
+    }
+
+    var cards = new THREE.Group();
+    cards.name = 'plumeCards';
+    plume.add(cards);
+    for (var cardIndex = 0; cardIndex < 4; cardIndex += 1) {
+      var cardFraction = 0.2 + cardIndex * 0.17;
+      var cardY = baseY + (tipY - baseY) * cardFraction;
+      var cardWidth = 0.045 - cardIndex * 0.006;
+      var cardHeight = 0.11 - cardIndex * 0.012;
+      for (var cardSide of [1, -1]) {
+        var card = createFringedCard(700 + cardIndex * 2 + (cardSide > 0 ? 0 : 1), cardWidth, cardHeight, 'plume');
+        card.material.name = 'plumeCardMaterial';
+        card.material.alphaTest = 0.5;
+        card.material.alphaToCoverage = true;
+        card.position.set(cardSide * 0.012, cardY, mountZ + cardSide * 0.016);
+        orientCard(
+          THREE,
+          card,
+          new THREE.Vector3(cardSide * 0.25, 1, 0),
+          new THREE.Vector3(cardSide * 0.35, 0.15, cardSide),
+          cardSide * 0.3,
+        );
+        cards.add(card);
+      }
+    }
+    return plume;
+  }
+
+  // The kaftan's trim over the foundation cloth: a standing collar and three
+  // frogging rows on the chest, folded cuffs on the forearms, a gold hem trim
+  // running all the way around the hem (front and back, ending at the vent),
+  // and the cords along the front parting. The registry keeps each named piece
+  // together even though the pieces hang from different pivots.
+  function buildKaftanDetails(THREE, materials, options) {
+    var kaftanDetails = {};
+
+    var outer = 0.108;
+    var inner = 0.09;
+    var gap = 0.3;
+    var start = -Math.PI / 2 + gap;
+    var end = Math.PI * 1.5 - gap;
+    var collarOutline = [];
+    for (var step = 0; step <= 20; step += 1) {
+      var angle = start + (end - start) * (step / 20);
+      collarOutline.push([Math.cos(angle) * outer, Math.sin(angle) * outer]);
+    }
+    for (var back = 20; back >= 0; back -= 1) {
+      var innerAngle = start + (end - start) * (back / 20);
+      collarOutline.push([Math.cos(innerAngle) * inner, Math.sin(innerAngle) * inner]);
+    }
+    var collar = extrudeMesh(THREE, materials, 'wool-green', collarOutline, 0.04, 0.004, 'kaftanCollar');
+    collar.rotation.x = -Math.PI / 2;
+    collar.position.set(0, FIGURE_LANDMARKS.shoulder - 0.005 - options.chestGroup.position.y, 0.006);
+    options.chestGroup.add(collar);
+    kaftanDetails.collar = collar;
+
+    var cuffProfile = [
+      [0.052, 0.024],
+      [0.062, 0.022],
+      [0.07, 0.012],
+      [0.072, 0],
+      [0.068, -0.012],
+      [0.06, -0.022],
+      [0.052, -0.02],
+      [0.05, -0.006],
+      [0.05, 0.01],
+      [0.052, 0.024],
+    ];
+    kaftanDetails.cuffs = [];
+    for (var side of ['Left', 'Right']) {
+      var pivot = side === 'Left' ? options.elbowPivotLeft : options.elbowPivotRight;
+      var cuff = latheMesh(THREE, materials, 'wool-green', cuffProfile, 24, 'kaftanCuff' + side);
+      cuff.position.y = -ARM_RIG.forearm * 0.55;
+      pivot.add(cuff);
+      kaftanDetails.cuffs.push(cuff);
+    }
+
+    var frogging = new THREE.Group();
+    frogging.name = 'kaftanFrogging';
+    options.chestGroup.add(frogging);
+    var rowIndex = 0;
+    for (var rowT of [0.28, 0.44, 0.6]) {
+      var cordPoints = [];
+      for (var cordStep = 0; cordStep <= 10; cordStep += 1) {
+        var x = -0.1 + 0.2 * (cordStep / 10);
+        var front = options.bodiceFrontAt(rowT, x);
+        cordPoints.push([x, front.y, front.z + 0.004]);
+      }
+      frogging.add(tubeMesh(THREE, materials, 'brass', cordPoints, 0.0035, 24, 'froggingCord-' + rowIndex, false));
+      for (var buttonX of [-0.085, 0, 0.085]) {
+        var buttonFront = options.bodiceFrontAt(rowT, buttonX);
+        var button = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.007, 0.012, 10), materials.brass);
+        button.rotation.x = Math.PI / 2;
+        button.position.set(buttonX, buttonFront.y, buttonFront.z + 0.008);
+        button.name = 'froggingButton-' + rowIndex + '-' + Math.round((buttonX + 0.1) * 1000);
+        button.castShadow = true;
+        frogging.add(button);
+      }
+      rowIndex += 1;
+    }
+    kaftanDetails.frogging = frogging;
+
+    // The hem trim: two flat bands lying just proud of the skirt, from the front
+    // parting around each side to the vent, so the back is trimmed as well.
+    var hemTrim = new THREE.Group();
+    hemTrim.name = 'hemTrim';
+    options.pelvisGroup.add(hemTrim);
+    var gapFront = 0.3;
+    var gapVent = 0.18;
+    for (var hemSide of [1, -1]) {
+      var trimPoints = [];
+      var trimStart = hemSide > 0 ? gapFront : Math.PI + gapVent;
+      var trimEnd = hemSide > 0 ? Math.PI - gapVent : Math.PI * 2 - gapFront;
+      for (var trimStep = 0; trimStep <= 36; trimStep += 1) {
+        var trimAngle = trimStart + (trimEnd - trimStart) * (trimStep / 36);
+        var surface = options.skirtPointAt(0.975, trimAngle);
+        var radial = Math.hypot(surface.x, surface.z) || 1;
+        trimPoints.push([
+          surface.x + (surface.x / radial) * 0.002,
+          surface.y,
+          surface.z + (surface.z / radial) * 0.002,
+        ]);
+      }
+      var trim = loftMesh(THREE, materials, 'brass', {
+        spine: curveThrough(THREE, trimPoints),
+        spineSegments: 72,
+        radialSegments: 8,
+        exponent: 4,
+        halfWidth: function () {
+          return 0.004;
+        },
+        halfDepth: function () {
+          return 0.011;
+        },
+      });
+      trim.name = hemSide > 0 ? 'hemTrimRight' : 'hemTrimLeft';
+      hemTrim.add(trim);
+    }
+    kaftanDetails.hemTrim = hemTrim;
+
+    for (var partingSide of [1, -1]) {
+      var partingPoints = [];
+      var partingAngle = partingSide * gapFront;
+      for (var partingStep = 0; partingStep <= 12; partingStep += 1) {
+        var partingT = 0.02 + 0.97 * (partingStep / 12);
+        var partingSurface = options.skirtPointAt(partingT, partingAngle);
+        var partingRadial = Math.hypot(partingSurface.x, partingSurface.z) || 1;
+        partingPoints.push([
+          partingSurface.x + (partingSurface.x / partingRadial) * 0.002,
+          partingSurface.y,
+          partingSurface.z + (partingSurface.z / partingRadial) * 0.002,
+        ]);
+      }
+      var parting = tubeMesh(THREE, materials, 'brass', partingPoints, 0.004, 36, 'frontParting-' + (partingSide > 0 ? 'Right' : 'Left'), false);
+      options.pelvisGroup.add(parting);
+    }
+    return kaftanDetails;
+  }
+
+  // Layered crimson sash over the foundation wrap: three wrapped bands, two
+  // stacked knots at the front, and two tails that drape down the kaftan's front
+  // to about the knee.
+  function buildSash(THREE, materials, pelvisGroup, options) {
+    var sash = new THREE.Group();
+    sash.name = 'sash';
+    pelvisGroup.add(sash);
+    var centreY = (FIGURE_LANDMARKS.sashTop + FIGURE_LANDMARKS.sashBottom) / 2;
+
+    var wraps = new THREE.Group();
+    wraps.name = 'sashWraps';
+    sash.add(wraps);
+    for (var band = 0; band < 3; band += 1) {
+      var bandY = centreY - 0.026 + band * 0.026;
+      var wrapPoints = [];
+      for (var step = 0; step < 16; step += 1) {
+        var angle = (step / 16) * Math.PI * 2;
+        wrapPoints.push([
+          Math.cos(angle) * (0.17 + band * 0.005),
+          bandY + Math.sin(angle * 2 + band) * 0.004,
+          Math.sin(angle) * (0.132 + band * 0.004),
+        ]);
+      }
+      wraps.add(tubeMesh(THREE, materials, 'wool-crimson', wrapPoints, 0.011, 64, 'sashWrap-' + band, true));
+    }
+
+    var knots = new THREE.Group();
+    knots.name = 'sashKnots';
+    sash.add(knots);
+    for (var knot = 0; knot < 2; knot += 1) {
+      var knotY = centreY + 0.006 - knot * 0.034;
+      var knotZ = 0.15 + knot * 0.005;
+      var loopPoints = [];
+      for (var loopStep = 0; loopStep < 12; loopStep += 1) {
+        var loopAngle = (loopStep / 12) * Math.PI * 2;
+        loopPoints.push([
+          Math.cos(loopAngle) * 0.03,
+          knotY + Math.sin(loopAngle) * 0.017,
+          knotZ + Math.sin(loopAngle * 2) * 0.004,
+        ]);
+      }
+      knots.add(tubeMesh(THREE, materials, 'wool-crimson', loopPoints, 0.009, 24, 'sashKnot-' + knot, true));
+      knots.add(tubeMesh(THREE, materials, 'wool-crimson', [
+        [-0.012, knotY, knotZ - 0.002],
+        [0, knotY, knotZ + 0.012],
+        [0.012, knotY, knotZ - 0.002],
+      ], 0.007, 12, 'sashKnotBind-' + knot, false));
+    }
+
+    var tails = new THREE.Group();
+    tails.name = 'sashTails';
+    sash.add(tails);
+    for (var tailSide of [-1, 1]) {
+      var tailPoints = [];
+      for (var tailStep = 0; tailStep <= 6; tailStep += 1) {
+        var tailT = tailStep / 6;
+        var tailY = centreY - 0.04 - (centreY - 0.04 - 0.27) * tailT;
+        var skirtT = Math.min(1, Math.max(0, (tailY - options.skirtTop) / (options.skirtBottom - options.skirtTop)));
+        var front = options.skirtPointAt(skirtT, tailSide * 0.16);
+        var radial = Math.hypot(front.x, front.z) || 1;
+        tailPoints.push([
+          tailSide * (0.028 + 0.012 * tailT),
+          tailY,
+          Math.max(0.15, front.z + (front.z / radial) * 0.014),
+        ]);
+      }
+      var tail = loftMesh(THREE, materials, 'wool-crimson', {
+        spine: curveThrough(THREE, tailPoints),
+        spineSegments: 32,
+        radialSegments: 10,
+        exponent: 3,
+        halfWidth: function () {
+          return 0.0009;
+        },
+        halfDepth: function (t) {
+          return 0.018 * (1 - 0.25 * t);
+        },
+      });
+      tail.name = 'sashTail-' + (tailSide > 0 ? 'Left' : 'Right');
+      tails.add(tail);
+    }
+    return sash;
+  }
+
+  // The battle-axe hung head-down from a leather loop at the left hip: a turned
+  // wooden haft with brass bands and an end cap, two beveled crescent blades
+  // extruded on either side, so the second blade and the loop's back are finished.
+  function buildAxe(THREE, materials, pelvisGroup) {
+    var axe = new THREE.Group();
+    axe.name = 'axe';
+    axe.position.set(0.18, 0.73, 0.05);
+    axe.rotation.z = 0.18;
+    pelvisGroup.add(axe);
+
+    var haftProfile = [
+      [0, -0.25],
+      [0.0095, -0.25],
+      [0.0105, -0.1],
+      [0.0105, 0.02],
+      [0.0095, 0.06],
+      [0, 0.06],
+    ];
+    axe.add(latheMesh(THREE, materials, 'wood', haftProfile, 16, 'axeHaft'));
+
+    for (var bandIndex = 0; bandIndex < 2; bandIndex += 1) {
+      var bandY = -0.07 + bandIndex * 0.06;
+      var band = latheMesh(THREE, materials, 'brass', [
+        [0.0098, bandY - 0.008],
+        [0.0125, bandY - 0.005],
+        [0.0128, bandY],
+        [0.0125, bandY + 0.005],
+        [0.0098, bandY + 0.008],
+        [0.0098, bandY - 0.008],
+      ], 16, 'axeBand-' + bandIndex);
+      axe.add(band);
+    }
+
+    var endCap = latheMesh(THREE, materials, 'brass', [
+      [0, 0.055],
+      [0.0115, 0.058],
+      [0.0125, 0.068],
+      [0.0085, 0.08],
+      [0.004, 0.088],
+      [0, 0.09],
+    ], 16, 'axeEndCap');
+    axe.add(endCap);
+
+    var bladeOutline = [
+      [0.012, 0.055],
+      [0.05, 0.048],
+      [0.078, 0.026],
+      [0.09, 0],
+      [0.078, -0.026],
+      [0.05, -0.048],
+      [0.012, -0.055],
+      [0.018, -0.03],
+      [0.022, 0],
+      [0.018, 0.03],
+    ];
+    var bladeDepth = 0.013;
+    for (var bladeSide of [1, -1]) {
+      var outline = [];
+      for (var outlinePoint of bladeOutline) outline.push([outlinePoint[0] * bladeSide, outlinePoint[1]]);
+      var blade = extrudeMesh(THREE, materials, 'steel', outline, bladeDepth, 0.0015, 'axeBlade-' + (bladeSide > 0 ? 'Front' : 'Back'));
+      blade.rotation.y = -Math.PI / 2;
+      blade.position.set(bladeDepth / 2, -0.19, 0);
+      axe.add(blade);
+    }
+
+    var loopPoints = [];
+    for (var loopStep = 0; loopStep < 10; loopStep += 1) {
+      var loopAngle = (loopStep / 10) * Math.PI * 2;
+      loopPoints.push([
+        0,
+        0.03 + Math.sin(loopAngle) * 0.045,
+        Math.cos(loopAngle) * 0.032,
+      ]);
+    }
+    axe.add(tubeMesh(THREE, materials, 'leather', loopPoints, 0.0045, 32, 'axeLoop', true));
+    return axe;
+  }
+
+  // A gathered cuff band closing each şalvar leg at the knee.
+  function buildSalvarCuffs(THREE, materials, pelvisGroup) {
+    var cuffs = new THREE.Group();
+    cuffs.name = 'salvarCuffs';
+    pelvisGroup.add(cuffs);
+    for (var side of [-1, 1]) {
+      var points = [];
+      for (var step = 0; step < 12; step += 1) {
+        var angle = (step / 12) * Math.PI * 2;
+        points.push([
+          0.105 * side + Math.cos(angle) * 0.072,
+          FIGURE_LANDMARKS.knee + Math.sin(angle * 2) * 0.002,
+          0.02 + Math.sin(angle) * 0.052,
+        ]);
+      }
+      cuffs.add(tubeMesh(THREE, materials, 'wool-brown', points, 0.008, 32, 'salvarCuff-' + (side > 0 ? 'Left' : 'Right'), true));
+    }
+    return cuffs;
+  }
+
+  // Boot finish over the foundation shafts, feet, and soles: toe caps, heels,
+  // a welted sole plate studded with iron hobnails, side studs, ankle crease
+  // ridges, heel counters, and back seams, on both boots.
+  function buildBoots(THREE, materials, pelvisGroup) {
+    var boots = new THREE.Group();
+    boots.name = 'boots';
+    pelvisGroup.add(boots);
+    for (var side of [-1, 1]) {
+      var label = side > 0 ? 'left' : 'right';
+      var boot = new THREE.Group();
+      boot.name = 'boots-' + label;
+      boots.add(boot);
+      var legX = 0.105 * side;
+
+      var toeCapOutline = [
+        [-0.05, 0.09],
+        [-0.035, 0.115],
+        [0, 0.13],
+        [0.035, 0.115],
+        [0.05, 0.09],
+        [0.042, 0.075],
+        [0.025, 0.1],
+        [0, 0.112],
+        [-0.025, 0.1],
+        [-0.042, 0.075],
+      ];
+      var toeCap = extrudeMesh(THREE, materials, 'leather', toeCapOutline, 0.008, 0.001, 'bootToeCap-' + label);
+      toeCap.rotation.x = Math.PI / 2;
+      toeCap.position.set(legX, 0.038, 0);
+      boot.add(toeCap);
+
+      var heelOutline = [
+        [0, 0],
+        [0.05, 0],
+        [0.05, 0.03],
+        [0.02, 0.04],
+        [0, 0.04],
+      ];
+      var heel = extrudeMesh(THREE, materials, 'leather', heelOutline, 0.09, 0.0015, 'bootHeel-' + label);
+      heel.rotation.y = -Math.PI / 2;
+      heel.position.set(legX + 0.045, 0.002, -0.055);
+      boot.add(heel);
+
+      var soleOutline = [
+        [-0.048, -0.105],
+        [0.048, -0.105],
+        [0.052, -0.09],
+        [0.052, 0.1],
+        [0.048, 0.115],
+        [-0.048, 0.115],
+        [-0.052, 0.1],
+        [-0.052, -0.09],
+      ];
+      var solePlate = extrudeMesh(THREE, materials, 'leather', soleOutline, 0.008, 0.001, 'bootSole-' + label);
+      solePlate.rotation.x = Math.PI / 2;
+      solePlate.position.set(legX, 0.012, 0.055);
+      boot.add(solePlate);
+
+      var nailIndex = 0;
+      for (var nailX of [-0.0495, 0.0495]) {
+        for (var nailZ of [-0.08, -0.03, 0.02, 0.07, 0.1]) {
+          var nail = new THREE.Mesh(new THREE.CylinderGeometry(0.0035, 0.0028, 0.006, 8), materials.steel);
+          nail.position.set(legX + nailX, 0.003, 0.055 + nailZ);
+          nail.name = 'bootHobnail-' + label + '-' + nailIndex;
+          nail.castShadow = true;
+          boot.add(nail);
+          nailIndex += 1;
+        }
+      }
+
+      for (var studIndex = 0; studIndex < 3; studIndex += 1) {
+        var stud = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.005, 0.01, 10), materials.steel);
+        stud.rotation.z = Math.PI / 2;
+        stud.position.set(legX + side * 0.067, 0.1 + studIndex * 0.04, 0.008);
+        stud.name = 'bootStud-' + label + '-' + studIndex;
+        stud.castShadow = true;
+        boot.add(stud);
+      }
+
+      for (var creaseIndex = 0; creaseIndex < 2; creaseIndex += 1) {
+        var creasePoints = [];
+        var creaseY = 0.058 + creaseIndex * 0.016;
+        for (var creaseStep = 0; creaseStep <= 6; creaseStep += 1) {
+          var creaseAngle = -1.1 + 2.2 * (creaseStep / 6);
+          creasePoints.push([
+            legX + Math.sin(creaseAngle) * 0.055,
+            creaseY + Math.cos(creaseAngle * 2) * 0.003,
+            0.01 + Math.cos(creaseAngle) * 0.045,
+          ]);
+        }
+        boot.add(tubeMesh(THREE, materials, 'leather', creasePoints, 0.003, 18, 'bootCrease-' + label + '-' + creaseIndex, false));
+      }
+
+      var counterOutline = [
+        [-0.05, -0.035],
+        [-0.03, -0.05],
+        [0, -0.055],
+        [0.03, -0.05],
+        [0.05, -0.035],
+        [0.04, -0.025],
+        [0.02, -0.04],
+        [0, -0.043],
+        [-0.02, -0.04],
+        [-0.04, -0.025],
+      ];
+      var counter = extrudeMesh(THREE, materials, 'leather', counterOutline, 0.08, 0.0015, 'bootHeelCounter-' + label);
+      counter.rotation.x = Math.PI / 2;
+      counter.position.set(legX, 0.13, 0);
+      boot.add(counter);
+
+      var backSeamPoints = [
+        [legX, 0.05, -0.042],
+        [legX, 0.13, -0.048],
+        [legX, 0.21, -0.05],
+      ];
+      boot.add(tubeMesh(THREE, materials, 'leather', backSeamPoints, 0.0025, 16, 'bootBackSeam-' + label, false));
+    }
+    return boots;
+  }
+
+  // The banner staff: a bare wooden shaft through both grip heights, a turned
+  // brass finial at the top, two brass tie bands above the right hand, and a
+  // brass ferrule at the foot. The shaft takes ARM_RIG.staffRadius, so the
+  // closed fingers keep their GRIP_CLEARANCE.
+  function buildStaff(THREE, materials, staffPivot) {
+    var staff = new THREE.Group();
+    staff.name = 'staff';
+    staffPivot.add(staff);
+    var radius = ARM_RIG.staffRadius;
+    var tip = FIGURE_LANDMARKS.finialTip;
+    var finialBase = tip - 0.16;
+
+    var shaft = latheMesh(THREE, materials, 'wood', [
+      [0, 0.05],
+      [radius, 0.05],
+      [radius, finialBase],
+      [0, finialBase],
+    ], 24, 'staffShaft');
+    staff.add(shaft);
+
+    var finial = latheMesh(THREE, materials, 'brass', [
+      [0, finialBase],
+      [radius, finialBase],
+      [radius + 0.004, finialBase + 0.012],
+      [radius + 0.002, finialBase + 0.032],
+      [0.02, finialBase + 0.05],
+      [0.024, finialBase + 0.07],
+      [0.018, finialBase + 0.09],
+      [0.012, finialBase + 0.11],
+      [0.006, finialBase + 0.135],
+      [0, tip],
+    ], 24, 'staffFinial');
+    staff.add(finial);
+
+    var bands = new THREE.Group();
+    bands.name = 'staffBands';
+    staff.add(bands);
+    for (var [bandIndex, bandY] of STAFF_BAND_HEIGHTS.entries()) {
+      bands.add(latheMesh(THREE, materials, 'brass', [
+        [radius, bandY - 0.012],
+        [radius + 0.004, bandY - 0.008],
+        [radius + 0.005, bandY],
+        [radius + 0.004, bandY + 0.008],
+        [radius, bandY + 0.012],
+        [radius, bandY - 0.012],
+      ], 20, 'staffBand-' + bandIndex));
+    }
+
+    var ferrule = latheMesh(THREE, materials, 'brass', [
+      [0, 0],
+      [radius + 0.004, 0],
+      [radius + 0.003, 0.012],
+      [radius + 0.001, 0.05],
+      [radius + 0.002, 0.062],
+      [0, 0.066],
+    ], 20, 'staffFerrule');
+    staff.add(ferrule);
+    return staff;
+  }
+
   function buildFigure(THREE, materials, maxAnisotropy) {
     var chestY = (FIGURE_LANDMARKS.sashTop + FIGURE_LANDMARKS.sashBottom) / 2;
     var root = new THREE.Group();
@@ -1200,6 +2021,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     staffPivot.name = 'staffPivot';
     staffPivot.position.set(STAFF_X, 0, STAFF_Z);
     root.add(staffPivot);
+    buildStaff(THREE, materials, staffPivot);
 
     // Torso under the kaftan. Its width is always hand-tuned: the sleeves cover
     // both sides of the front view at almost every row.
@@ -1222,15 +2044,17 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     chestGroup.add(torso);
 
     // Kaftan bodice, closed over the chest, draping where the sash gathers it.
+    var bodiceExponent = 2.2;
+    var bodiceSpine = curveThrough(THREE, [
+      [0, FIGURE_LANDMARKS.sashTop - 0.02 - chestY, 0],
+      [0, FIGURE_LANDMARKS.sashTop + 0.1 - chestY, 0.014],
+      [0, 1.06 - chestY, 0.022],
+      [0, FIGURE_LANDMARKS.shoulder + 0.01 - chestY, 0.006],
+    ]);
     var bodice = loftMesh(THREE, materials, 'wool-green', {
-      spine: curveThrough(THREE, [
-        [0, FIGURE_LANDMARKS.sashTop - 0.02 - chestY, 0],
-        [0, FIGURE_LANDMARKS.sashTop + 0.1 - chestY, 0.014],
-        [0, 1.06 - chestY, 0.022],
-        [0, FIGURE_LANDMARKS.shoulder + 0.01 - chestY, 0.006],
-      ]),
+      spine: bodiceSpine,
       radialSegments: 32,
-      exponent: 2.2,
+      exponent: bodiceExponent,
       halfWidth: function (t) {
         return 0.165 + 0.05 * t;
       },
@@ -1242,6 +2066,16 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       } }),
     });
     chestGroup.add(bodice);
+
+    // The bodice's front surface at a parametric height and sideways offset,
+    // used to seat the frogging cord and its buttons on the cloth.
+    function bodiceFrontAt(t, x) {
+      var point = bodiceSpine.getPointAt(t);
+      var halfWidth = 0.165 + 0.05 * t;
+      var halfDepth = 0.115 + 0.03 * t;
+      var inside = Math.max(0, 1 - Math.pow(Math.abs(x) / halfWidth, bodiceExponent));
+      return { y: point.y, z: point.z + halfDepth * Math.pow(inside, 1 / bodiceExponent) };
+    }
 
     // Thick neck from the shoulders into the collar opening, with the
     // sternocleidomastoid ridges rising under the jaw.
@@ -1268,6 +2102,9 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     // Head base between the chin and the adult head top, from the baked head rows.
     var createFringedCard = fringeCardFactory(THREE, materials, maxAnisotropy);
     buildHead(THREE, materials, headPivot, createFringedCard);
+    var bork = buildBork(THREE, materials, headPivot);
+    buildKasiklik(THREE, materials, bork);
+    buildPlume(THREE, materials, bork, createFringedCard);
 
     // Kaftan skirt, flared and pleated, closed at both ends.
     var skirtTop = FIGURE_LANDMARKS.sashBottom;
@@ -1300,6 +2137,20 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     });
     skirt.name = 'kaftanSkirt';
     pelvisGroup.add(skirt);
+
+    // The skirt surface as a sampler, so trim can lie exactly on the cloth.
+    var skirtPointAt = loftSurface({
+      spine: skirtSpine,
+      segments: skirtSegments,
+      exponent: skirtExponent,
+      halfWidth: function (t) {
+        return profileAt('kaftanSkirt', skirtHeight(t)).halfWidth;
+      },
+      halfDepth: function (t) {
+        return profileAt('kaftanSkirt', skirtHeight(t)).halfDepth;
+      },
+      fold: skirtFold,
+    });
 
     // One point of the skirt's surface at parametric height t and sideways
     // offset x, from the same spine, profile, fold, and frames as the loft.
@@ -1396,6 +2247,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       ring.receiveShadow = true;
       pelvisGroup.add(ring);
     }
+    buildSash(THREE, materials, pelvisGroup, {
+      skirtPointAt: skirtPointAt,
+      skirtTop: skirtTop,
+      skirtBottom: skirtBottom,
+    });
 
     // Şalvar legs and boot shafts, one loft each per side.
     for (var legSide of [-1, 1]) {
@@ -1470,6 +2326,9 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       sole.receiveShadow = true;
       pelvisGroup.add(sole);
     }
+    buildSalvarCuffs(THREE, materials, pelvisGroup);
+    buildBoots(THREE, materials, pelvisGroup);
+    buildAxe(THREE, materials, pelvisGroup);
 
     // Arms solved once onto the planted staff; the hands follow the staff.
     var arms = {};
@@ -1488,10 +2347,20 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       );
     }
 
+    var kaftanDetails = buildKaftanDetails(THREE, materials, {
+      chestGroup: chestGroup,
+      pelvisGroup: pelvisGroup,
+      elbowPivotLeft: arms.Left.elbowPivot,
+      elbowPivotRight: arms.Right.elbowPivot,
+      bodiceFrontAt: bodiceFrontAt,
+      skirtPointAt: skirtPointAt,
+    });
+
     return {
       root: root,
       staffPivot: staffPivot,
       chestGroup: chestGroup,
+      kaftanDetails: kaftanDetails,
       pelvisGroup: pelvisGroup,
       neckPivot: neckPivot,
       headPivot: headPivot,
