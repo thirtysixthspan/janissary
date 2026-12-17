@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the cloth lining visible or remove it: every lined outer surface is closed, so its back faces can never be seen.
-
-Existing Issue: In demo/janus/soldier.js, addLining gives BackSide linings to the skirt (a loft closed at both ends), the collar (an extruded solid), and the cuffs (closed lathe rings), and the vent strip lies on the skirt, so from any outside camera the outer front faces occlude the lining and the promised darker interior never shows; LINING_PARTS.frontOpening is referenced only by tests. Severity: 4/10
-
-Existing Risk: 3/10 - The lining ships with no visible effect while its structural test passes, so later work believes the openings are lined and builds on a false premise.
-
-Proposal Risk: 2/10 - Proving visibility first and then either removing the lining or opening the surfaces touches only the demo's cloth interior and is covered by a new visibility test.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "resolve the invisible cloth lining". In demo/janus/soldier.js, settle the question with a test first: in scripts/demo-janus.test.mjs, raycast from a front camera position through the front parting and the hem toward the skirt and assert whether any lining triangle is hit. If none is hit, delete the four lining meshes, the lining material, and LINING_PARTS, keeping the darkInset strips as the visible interior treatment; if the interior is meant to be seen, split the skirt panels at the front parting (and cut the vent slit) so the gap is real, then keep the lining and the raycast test as proof. Do not leave the current state, where the lining exists but cannot be seen.
-
-
 * Give the stubble material zone a mesh, or remove it: the zone is generated and tested but never assigned.
 
 Existing Issue: MATERIAL_ZONES.stubble is fully generated at startup by createMaterialSet (three 512-pixel canvas maps through createZoneMaps) and required by the zone-table test, yet no mesh in demo/janus/soldier.js is assigned the stubble material, so the shaved temples and nape that product/specs/janus-demo.md describes carry no stubble and the zone's work and test coverage are dead. Severity: 3/10

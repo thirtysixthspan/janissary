@@ -1610,10 +1610,8 @@ describe('demo/janus material finishing', () => {
     }
   });
 
-  it('lines the four cloth surfaces and keeps the glossy eye finish', () => {
-    const { LINING_PARTS, EYE_CLEARCOAT, EYE_CLEARCOAT_ROUGHNESS } = soldierGlobals();
-    expect(LINING_PARTS.meshes).toEqual(['skirtPanels', 'backVent', 'collar', 'cuffs']);
-    expect(LINING_PARTS.frontOpening).toBe('skirtPanels');
+  it('keeps the glossy eye finish', () => {
+    const { EYE_CLEARCOAT, EYE_CLEARCOAT_ROUGHNESS } = soldierGlobals();
     expect(EYE_CLEARCOAT).toBe(1);
     expect(EYE_CLEARCOAT_ROUGHNESS).toBeLessThanOrEqual(0.05);
   });
@@ -1699,15 +1697,52 @@ describe('demo/janus finished figure', () => {
     expect(darkest).toBeLessThan(1);
   });
 
-  it('lines the skirt, vent, collar, and cuffs on their back faces', () => {
-    for (const name of ['kaftanSkirtLining', 'kaftanVentLining', 'kaftanCollarLining', 'kaftanCuffLining']) {
-      const lining = harness.scene.getObjectByName(name);
-      expect(lining, name).toBeDefined();
-      expect(lining.material.side, name).toBe(harness.THREE.BackSide);
-      const shared = lining.parent.children.some((child) => child !== lining && child.geometry === lining.geometry);
-      expect(shared, name).toBe(true);
+  it('lines only the cuffs, whose inner wall the camera can see', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const linings = [];
+    figure.traverse((object) => {
+      if (object.isMesh && object.material && object.material.name === 'lining') linings.push(object);
+    });
+    expect(linings).toHaveLength(2);
+    for (const lining of linings) {
+      expect(lining.name).toBe('kaftanCuffLining');
+      expect(lining.material.side).toBe(harness.THREE.BackSide);
+      const outer = lining.parent.children.find((child) => child !== lining && child.geometry === lining.geometry);
+      expect(outer).toBeDefined();
+      expect(outer.name).toMatch(/^kaftanCuff/);
+    }
+    for (const name of ['kaftanSkirtLining', 'kaftanVentLining', 'kaftanCollarLining']) {
+      expect(harness.scene.getObjectByName(name), name).toBeUndefined();
     }
   });
+
+  it('shows the cuff lining from outside instead of a hole', () => {
+    const { scene, THREE } = harness;
+    const figure = scene.getObjectByName('figureRoot');
+    scene.updateMatrixWorld(true);
+    const linings = [];
+    figure.traverse((object) => {
+      if (object.isMesh && object.material && object.material.name === 'lining') linings.push(object);
+    });
+    expect(linings.length).toBeGreaterThan(0);
+    const camera = new THREE.Vector3(0, 0.5, 2);
+    const raycaster = new THREE.Raycaster();
+    let visible = 0;
+    for (const lining of linings) {
+      const position = lining.geometry.getAttribute('position');
+      for (let index = 0; index < position.count; index += 20) {
+        const target = new THREE.Vector3(position.getX(index), position.getY(index), position.getZ(index)).applyMatrix4(lining.matrixWorld);
+        const direction = target.clone().sub(camera);
+        const distance = direction.length();
+        direction.normalize();
+        raycaster.set(camera, direction);
+        raycaster.far = distance + 0.005;
+        const [first] = raycaster.intersectObject(figure, true);
+        if (first && first.object.material && first.object.material.name === 'lining') visible += 1;
+      }
+    }
+    expect(visible).toBeGreaterThan(0);
+  }, 30_000);
 
   it('keeps the environment a controlled fill under Neutral tone mapping', () => {
     expect(harness.scene.environmentIntensity).toBeGreaterThanOrEqual(0.4);

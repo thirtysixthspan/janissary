@@ -978,14 +978,6 @@ function contactNeighbours(receiverMeshes, neighbourMeshes) {
   });
 }
 
-// The lining meshes: one per outer mesh with a lined surface. The front opening
-// below the sash is the gap between the front skirt panels, so the skirt
-// panel lining is what shows there and no separate strip is added.
-var LINING_PARTS = {
-  meshes: ['skirtPanels', 'backVent', 'collar', 'cuffs'],
-  frontOpening: 'skirtPanels',
-};
-
 // The glossy eye finish, shared by the sclera and the iris disc.
 var EYE_CLEARCOAT = 1;
 var EYE_CLEARCOAT_ROUGHNESS = 0.03;
@@ -3726,19 +3718,11 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       skirtPointAt: skirtPointAt,
     });
 
-    // Lining on every outer mesh with a lined surface: it shares the outer
-    // geometry and parent, and draws only back faces, so the front opening, the
-    // vent, the collar, and the cuffs show darker green inside instead of a hole.
-    var liningTargets = {
-      skirtPanels: { meshes: [skirt], name: 'kaftanSkirtLining' },
-      backVent: { meshes: [vent], name: 'kaftanVentLining' },
-      collar: { meshes: [kaftanDetails.collar], name: 'kaftanCollarLining' },
-      cuffs: { meshes: kaftanDetails.cuffs, name: 'kaftanCuffLining' },
-    };
-    for (let liningPart of LINING_PARTS.meshes) {
-      let target = liningTargets[liningPart];
-      for (let outerMesh of target.meshes) addLining(THREE, materials, outerMesh, outerMesh.parent, target.name);
-    }
+    // Lining on the folded cuffs: the ring is open around the forearm, so the
+    // camera sees its darker inner wall there instead of a hole. Every other
+    // lined surface is a closed solid whose back faces can never be seen, so
+    // those linings are not built.
+    for (let cuff of kaftanDetails.cuffs) addLining(THREE, materials, cuff, cuff.parent, 'kaftanCuffLining');
 
     bakeFigureOcclusion(THREE, root);
 
