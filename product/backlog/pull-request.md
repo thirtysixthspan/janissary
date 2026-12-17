@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Bind each directory file handle to the granted directory throughout resolution.
-
-Existing Issue: `openDirectoryRequestFile` checks pathname containment and compares file identities in separate filesystem operations, while `O_NOFOLLOW` applies only to the final component. Severity: 9/10
-
-Existing Risk: 8/10 - A concurrent change to ancestor directories can invalidate the containment decision while the handler acquires or verifies its file handle, risking disclosure of files outside the grant.
-
-Proposal Risk: 3/10 - A platform that cannot guarantee confined resolution may decline a directory grant or a symlink it could previously serve.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2651 "bind directory file opens to the granted root". In `src/directory-server/request-path.ts`, make containment a property of the open operation by resolving under a stable directory handle with platform facilities that enforce confinement during traversal. Fail closed where that guarantee is unavailable. Apply the same rule to index resolution, and keep sniffing and streaming on the verified regular-file handle. In `src/directory-server/request.test.ts`, verify the refusal and handle cleanup contracts through deterministic filesystem fakes, and preserve contained symlink and nested index behavior where the platform can enforce it.
-
-
 * Canonicalize directory URLs before serving their index pages.
 
 Existing Issue: `parseDirectoryRequestPath` drops the trailing-slash distinction and the handler serves the same index at a nested directory URL with or without a slash. Severity: 6/10

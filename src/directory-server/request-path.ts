@@ -1,7 +1,10 @@
 import { constants, type BigIntStats } from 'node:fs';
 import { lstat, open, realpath } from 'node:fs/promises';
+import { constants as osConstants } from 'node:os';
 import path from 'node:path';
 import { realContainedPath } from '../path-containment.js';
+import { confinedOpenError, directoryConfinement } from './confinement.js';
+import { directoryFileDescriptor } from './descriptor.js';
 
 type FileIdentity = Pick<BigIntStats, 'dev' | 'ino'>;
 export type DirectoryGrant = Readonly<FileIdentity & { root: string }>;
@@ -49,8 +52,7 @@ async function resolveFile(root: string, relative: string) {
   if (target.stats.isFile()) return { ...target, name: path.basename(relative) };
 }
 
-export async function openDirectoryRequestFile(grant: DirectoryGrant, relative: string) {
-  if (!await rootMatches(grant)) return;
+async function openByRealPath(grant: DirectoryGrant, relative: string) {
   const target = await resolveFile(grant.root, relative);
   if (!target) return;
   const handle = await open(target.absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -66,4 +68,47 @@ export async function openDirectoryRequestFile(grant: DirectoryGrant, relative: 
   } finally {
     if (!accepted) await handle.close();
   }
+}
+
+async function openUnderGrant(
+  grant: DirectoryGrant, relative: string, confinement: NonNullable<ReturnType<typeof directoryConfinement>>,
+) {
+  const root = await open(grant.root, confinement.rootFlags);
+  let fd = -1;
+  let name = 'index.html';
+  try {
+    try {
+      const identity = await root.stat({ bigint: true });
+      if (!identity.isDirectory() || !sameIdentity(grant, identity)) return;
+      // Try the index first so a directory only needs search permission.
+      fd = await confinement.open(root.fd, path.join(relative, name));
+      if (fd === -osConstants.errno.ENOTDIR && relative) {
+        name = path.basename(relative);
+        fd = await confinement.open(root.fd, relative);
+      }
+      if (fd < 0) throw confinedOpenError(fd);
+    } finally {
+      await root.close();
+    }
+  } catch (error) {
+    if (fd >= 0) await directoryFileDescriptor(fd).close();
+    throw error;
+  }
+
+  const handle = directoryFileDescriptor(fd);
+  let accepted = false;
+  try {
+    const stats = await handle.stat();
+    if (!stats.isFile() || !await rootMatches(grant)) return;
+    accepted = true;
+    return { handle, size: Number(stats.size), name };
+  } finally {
+    if (!accepted) await handle.close();
+  }
+}
+
+export async function openDirectoryRequestFile(grant: DirectoryGrant, relative: string) {
+  if (!await rootMatches(grant)) return;
+  const confinement = directoryConfinement();
+  return confinement ? openUnderGrant(grant, relative, confinement) : openByRealPath(grant, relative);
 }

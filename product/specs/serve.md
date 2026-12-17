@@ -6,6 +6,10 @@ The directory server serves regular files from its granted directory and its sub
 
 The `Host` and any nonempty `Origin` must identify loopback addresses or the server returns `403 Forbidden`. The server ignores the query string and decodes each path segment once. An invalid request target, a broken percent escape, or a decoded NUL returns `400 Bad Request`. A decoded segment starting with a dot, an encoded path separator, or a backslash returns `404 Not Found`. Missing files, nonregular files, and symlinks that resolve outside the grant also return `404 Not Found`. If the granted directory is replaced, requests to that grant return `404 Not Found`.
 
+When the serving host has native confinement available, the operating system keeps file and index resolution beneath the granted directory. Contained relative symlinks can be served. A path refused by confinement returns `404 Not Found`, with no second attempt through the compatibility checks. Each serving host uses its own capability.
+
+When native confinement is unavailable, directory serving still works. The compatibility checks verify the resolved path, directory identity, and file identity, and refuse to follow a final symlink when opening the resolved file. Concurrent ancestor changes can race those separate checks.
+
 A satisfiable single byte range returns `206 Partial Content` with the requested bytes and a `Content-Range` header. An unsatisfiable range returns `416 Range Not Satisfiable` with the file size. Malformed and multiple ranges are ignored. File responses carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
 
 An unexpected I/O failure before the response starts returns `500 Internal Server Error`. A failure after the response starts cuts off that response. Later requests can still be served.

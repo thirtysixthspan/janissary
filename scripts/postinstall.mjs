@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { existsSync, chmodSync, readdirSync } from 'node:fs';
 import path from 'node:path';
+import { buildDirectoryConfinement } from './build-directory-confinement.mjs';
 
 const prebuildsDir = path.join('node_modules', 'node-pty', 'prebuilds');
 
@@ -12,3 +13,5 @@ if (existsSync(prebuildsDir)) {
     }
   }
 }
+
+buildDirectoryConfinement();

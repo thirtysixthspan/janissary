@@ -1,12 +1,15 @@
-import { createReadStream } from 'node:fs';
-import { readFile, stat, type FileHandle } from 'node:fs/promises';
+import { createReadStream, type ReadStream, type ReadStreamOptions } from 'node:fs';
+import { readFile, stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
 import { pipeline as streamToResponse } from 'node:stream/promises';
 import { classifyTextFileAsync } from '../mcp/file-target.js';
 
 export type ByteRange = { start: number; end: number };
-type OpenFile = { handle: FileHandle; size: number };
+type OpenFile = {
+  handle: { createReadStream(options: Pick<ReadStreamOptions, 'start' | 'end' | 'autoClose'>): ReadStream };
+  size: number;
+};
 
 // Parse a single-range `Range: bytes=…` header against a known file size. Returns undefined when
 // there is no range to honor (absent header, or a form this route does not implement — multi-range

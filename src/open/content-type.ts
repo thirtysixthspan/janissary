@@ -1,9 +1,14 @@
-import { open, type FileHandle } from 'node:fs/promises';
+import { open } from 'node:fs/promises';
 
 const PNG_TYPE = 'image/png';
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-async function startsWithPngSignature(handle: FileHandle): Promise<boolean> {
+type ReadableFile = {
+  read(buffer: Buffer, offset: number, length: number, position: number):
+    Promise<{ bytesRead: number; buffer: Buffer }>;
+};
+
+async function startsWithPngSignature(handle: ReadableFile): Promise<boolean> {
   const { bytesRead, buffer } = await handle.read(Buffer.alloc(PNG_SIGNATURE.length), 0, PNG_SIGNATURE.length, 0);
   return bytesRead === PNG_SIGNATURE.length && buffer.equals(PNG_SIGNATURE);
 }
@@ -23,7 +28,7 @@ async function pathStartsWithPngSignature(filePath: string): Promise<boolean> {
 // labelled `image/svg+xml` outright. Only images are sniffed and only toward PNG, so this can never
 // relabel a non-image or promote bytes to a scriptable type. A file that cannot be read keeps its
 // extension's type and leaves the error to the route that serves it.
-export async function servedContentType(file: string | FileHandle, extensionType: string): Promise<string> {
+export async function servedContentType(file: string | ReadableFile, extensionType: string): Promise<string> {
   if (!extensionType.startsWith('image/') || extensionType === PNG_TYPE) return extensionType;
   if (typeof file !== 'string') {
     return await startsWithPngSignature(file) ? PNG_TYPE : extensionType;

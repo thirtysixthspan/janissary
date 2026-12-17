@@ -1,15 +1,27 @@
 import { once } from 'node:events';
+import { fstatSync } from 'node:fs';
 import { lstat, mkdir, mkdtemp, realpath, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import type * as FsPromises from 'node:fs/promises';
 import { createServer, get, type IncomingHttpHeaders, type OutgoingHttpHeaders, type Server } from 'node:http';
-import { tmpdir } from 'node:os';
+import { constants as osConstants, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as Confinement from './confinement.js';
+import { directoryConfinement } from './confinement.js';
 import { createDirectoryRequestHandler } from './request.js';
+
+vi.mock('./confinement.js', async (importOriginal) => ({
+  ...await importOriginal<typeof Confinement>(),
+  directoryConfinement: vi.fn(() => null),
+}));
+
+const actual = await vi.importActual<typeof Confinement>('./confinement.js');
+const nativeConfinement = actual.directoryConfinement();
 
 const files = vi.hoisted(() => ({
   beforeOpen: undefined as ((target: string) => Promise<void>) | undefined,
   opened: [] as FsPromises.FileHandle[],
+  paths: [] as string[],
 }));
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -17,6 +29,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
   return {
     ...actual,
     open: async (...args: Parameters<typeof actual.open>) => {
+      files.paths.push(String(args[0]));
       await files.beforeOpen?.(String(args[0]));
       const handle = await actual.open(...args);
       files.opened.push(handle);
@@ -80,6 +93,8 @@ afterEach(async () => {
     handling.length = 0;
     files.beforeOpen = undefined;
     files.opened.length = 0;
+    files.paths.length = 0;
+    vi.mocked(directoryConfinement).mockReturnValue(null);
     if (fixture) await rm(fixture, { recursive: true, force: true });
   }
 });
@@ -103,6 +118,24 @@ function request(target: string, headers: OutgoingHttpHeaders = {}): Promise<Res
 function expectNotFound(response: Response): void {
   expect(response.status).toBe(404);
   expect(response.body.toString()).toBe('not found');
+}
+
+async function abortLargeRequest(headers: OutgoingHttpHeaders): Promise<void> {
+  const large = path.join(root, 'large.bin');
+  await writeFile(large, '');
+  await truncate(large, 16 * 1024 * 1024);
+
+  await new Promise<void>((resolve, reject) => {
+    const client = get({ host: '127.0.0.1', port, path: '/large.bin', headers, agent: false }, (response) => {
+      response.once('data', () => {
+        response.destroy();
+        resolve();
+      });
+      response.on('error', reject);
+    });
+    client.on('error', reject);
+  });
+  await Promise.all(handling);
 }
 
 describe('directory request handler', () => {
@@ -239,21 +272,7 @@ describe('directory request handler', () => {
   );
 
   it.each([{}, { range: 'bytes=0-' }])('closes the handle after a client aborts with headers %o', async (headers) => {
-    const large = path.join(root, 'large.bin');
-    await writeFile(large, '');
-    await truncate(large, 16 * 1024 * 1024);
-
-    await new Promise<void>((resolve, reject) => {
-      const client = get({ host: '127.0.0.1', port, path: '/large.bin', headers, agent: false }, (response) => {
-        response.once('data', () => {
-          response.destroy();
-          resolve();
-        });
-        response.on('error', reject);
-      });
-      client.on('error', reject);
-    });
-    await Promise.all(handling);
+    await abortLargeRequest(headers);
     expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
   });
 
@@ -266,5 +285,121 @@ describe('directory request handler', () => {
     const healthy = await request('/style.css');
     expect(healthy.status).toBe(200);
     expect(healthy.body.toString()).toBe('abcdefghij');
+  });
+});
+
+describe('native selection', () => {
+  it.each([
+    ['EACCES', 404],
+    ['ENOSYS', 500],
+    ['EIO', 500],
+  ] as const)('keeps %s from a native request final', async (code, status) => {
+    const open = vi.fn(async () => -osConstants.errno[code]);
+    vi.mocked(directoryConfinement).mockReturnValue({ probe: () => 1, open, rootFlags: 0 });
+
+    const response = await request('/style.css');
+    expect(response.status).toBe(status);
+    await Promise.all(handling);
+    expect(open).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 'style.css/index.html');
+    expect(files.paths).toEqual([root]);
+    expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+  });
+
+  it('keeps a denied regular-file open final after identifying the non-directory', async () => {
+    const open = vi.fn<(fd: number, relative: string) => Promise<number>>()
+      .mockResolvedValueOnce(-osConstants.errno.ENOTDIR)
+      .mockResolvedValueOnce(-osConstants.errno.EACCES);
+    vi.mocked(directoryConfinement).mockReturnValue({ probe: () => 1, open, rootFlags: 0 });
+
+    expectNotFound(await request('/style.css'));
+    await Promise.all(handling);
+    const [[rootFd]] = open.mock.calls;
+    expect(open.mock.calls).toEqual([[rootFd, 'style.css/index.html'], [rootFd, 'style.css']]);
+    expect(files.paths).toEqual([root]);
+    expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+  });
+
+  it('checks the acquired root descriptor identity before calling native open', async () => {
+    const open = vi.fn();
+    vi.mocked(directoryConfinement).mockReturnValue({ probe: () => 1, open, rootFlags: 0 });
+    files.beforeOpen = async () => {
+      await rename(root, path.join(fixture, 'previous-site'));
+      await mkdir(root);
+    };
+
+    expectNotFound(await request('/'));
+    await Promise.all(handling);
+    expect(open).not.toHaveBeenCalled();
+    expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+  });
+});
+
+describe.skipIf(!nativeConfinement)('installed native confinement', () => {
+  const descriptors: number[] = [];
+
+  beforeEach(() => {
+    descriptors.length = 0;
+    const native = nativeConfinement!;
+    vi.mocked(directoryConfinement).mockReturnValue({
+      probe: native.probe,
+      rootFlags: native.rootFlags,
+      open: async (rootFd, relative) => {
+        const fd = await native.open(rootFd, relative);
+        if (fd >= 0) descriptors.push(fd);
+        return fd;
+      },
+    });
+  });
+
+  function expectClosedDescriptors(count: number): void {
+    expect(descriptors).toHaveLength(count);
+    for (const fd of descriptors) expect(() => fstatSync(fd)).toThrow(/EBADF/);
+    expect(files.opened).toHaveLength(1);
+    expect(files.opened[0].fd).toBe(-1);
+    expect(files.paths).toEqual([root]);
+  }
+
+  it.each([
+    ['/', '<link rel="stylesheet" href="style.css">'],
+    ['/nested/', '<p>Nested page</p>'],
+    ['/directory-alias/', '<p>Nested page</p>'],
+    ['/nested/file-alias.css', 'abcdefghij'],
+  ])('serves %s through the granted descriptor', async (target, content) => {
+    await symlink('nested', path.join(root, 'directory-alias'));
+    await symlink('../style.css', path.join(root, 'nested', 'file-alias.css'));
+    const response = await request(target);
+    expect(response.status).toBe(200);
+    expect(response.body.toString()).toBe(content);
+    await Promise.all(handling);
+    expectClosedDescriptors(1);
+  });
+
+  it.each(['/file-alias.txt', '/no-index/'])('refuses %s when its symlink leaves the grant', async (target) => {
+    await symlink(path.join(outside, 'outside.txt'), path.join(root, 'file-alias.txt'));
+    await symlink(path.join(outside, 'outside.txt'), path.join(root, 'no-index', 'index.html'));
+    expectNotFound(await request(target));
+    await Promise.all(handling);
+    expectClosedDescriptors(0);
+  });
+
+  it('closes the native descriptor for a nonregular index', async () => {
+    await mkdir(path.join(root, 'no-index', 'index.html'));
+    expectNotFound(await request('/no-index/'));
+    await Promise.all(handling);
+    expectClosedDescriptors(1);
+  });
+
+  it('sniffs and streams a range from the native descriptor', async () => {
+    const response = await request('/img/chart.svg', { range: 'bytes=2-5' });
+    expect(response.status).toBe(206);
+    expect(response.headers['content-type']).toBe('image/png');
+    expect(response.body).toEqual(png.subarray(2, 6));
+    await Promise.all(handling);
+    expectClosedDescriptors(1);
+  });
+
+  it('closes the native descriptor after the client aborts', async () => {
+    await abortLargeRequest({ range: 'bytes=0-' });
+    expectClosedDescriptors(1);
   });
 });

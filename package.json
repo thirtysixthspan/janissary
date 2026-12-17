@@ -10,6 +10,7 @@
     "build:agent-lint": "npm --prefix agent-lint run build",
     "build:quiet": "node scripts/quiet-npm.mjs build",
     "build:server": "tsc",
+    "build:directory-confinement": "node scripts/build-directory-confinement.mjs",
     "build:web": "vite build -c web/vite.config.ts",
     "clean": "rm -rf dist web/dist",
     "start": "npm run build:web && tsx src/main.ts",
@@ -107,7 +108,8 @@
     "known-models.json",
     "help",
     "scripts",
-    "security"
+    "security",
+    "native/directory-open/confinement.c"
   ],
   "type": "module",
   "dependencies": {
