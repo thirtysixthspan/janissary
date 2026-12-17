@@ -187,6 +187,17 @@ describe('sandbox-profile GPU access', () => {
     }
   });
 
+  it('lets Metal hand its compiler service only the shader cache folders', () => {
+    for (const profile of profiles) {
+      expect(countOccurrences(profile, 'file-issue-extension')).toBe(1);
+      const clause = clauseAt(profile, profile.indexOf('(allow file-issue-extension'));
+      expect(clause).toContain('(extension-class "com.apple.app-sandbox.read-write")');
+      expect(clause).toContain('(require-not (vnode-type SYMLINK))');
+      expect(clause).toContain('(subpath (param "DARWIN_USER_CACHE_DIR"))');
+      expect(clause).toContain(String.raw`(regex #"/com\.apple\.(metalfe|gpuarchiver)(/|$)")`);
+    }
+  });
+
   it('denies the hardware identifiers after allowing registry reads', () => {
     for (const profile of profiles) {
       const allow = profile.indexOf('(allow iokit-get-properties)');

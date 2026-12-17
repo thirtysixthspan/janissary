@@ -4,9 +4,17 @@
 // Without them the harness profile's `(deny default)` refuses every IOKit operation. Metal then can
 // neither read the registry properties it locates the GPU by (`MetalPluginName`,
 // `MetalPluginClassName`) nor open the GPU's user client, so `MTLCreateSystemDefaultDevice()` returns
-// nil and Blender crashes during GPU startup. Metal's other needs are already met: its shader compiler
-// is an XPC service reached through the profile's broad `mach-lookup` allow, and its shader cache
+// nil and Blender crashes during GPU startup. Metal's shader compiler is an XPC service,
+// `MTLCompilerService`, reached through the profile's broad `mach-lookup` allow, and its shader cache
 // lands in the per-user cache directory the profile already makes writable.
+//
+// The compiler service runs in its own sandbox and writes its module cache into the client's
+// per-app cache folders, `<cache dir>/<bundle id>/com.apple.metalfe` and `.../com.apple.gpuarchiver`,
+// only through a read-write sandbox extension the client issues it. `(deny default)` refuses that
+// issue too, so every shader compile failed with "unable to open output file ... monolithic_metal.pcm:
+// Operation not permitted" and Blender crashed on the failed compile. Chromium's and Firefox's Metal
+// sandboxes allow exactly this: the read-write extension class, only for those two folder names
+// inside the cache directory, and never through a symlink.
 //
 // `iokit-open` names only GPU and IOSurface user clients rather than allowing IOKit wholesale, as the
 // e2e browser's profile does: a bare allow would let every confined agent open any IOKit service,
@@ -19,7 +27,7 @@
 // machine's hardware identifiers are denied back out after them, last match winning. A confined
 // process could not read them before GPU access existed, and nothing it needs depends on them.
 
-export const GPU_ACCESS = `; GPU: Metal device discovery and use. See src/sandbox/gpu.ts for why each rule is here.
+export const GPU_ACCESS = String.raw`; GPU: Metal device discovery and use. See src/sandbox/gpu.ts for why each rule is here.
 (allow iokit-get-properties)
 (deny iokit-get-properties
   (iokit-property "IOPlatformSerialNumber")
@@ -30,4 +38,10 @@ export const GPU_ACCESS = `; GPU: Metal device discovery and use. See src/sandbo
   (iokit-connection "IOAccelerator")
   (iokit-user-client-class "IOAccelerationUserClient")
   (iokit-user-client-class "IOSurfaceRootUserClient")
-  (iokit-user-client-class "IOSurfaceSendRight"))`;
+  (iokit-user-client-class "IOSurfaceSendRight"))
+(allow file-issue-extension
+  (require-all
+    (extension-class "com.apple.app-sandbox.read-write")
+    (require-not (vnode-type SYMLINK))
+    (subpath (param "DARWIN_USER_CACHE_DIR"))
+    (regex #"/com\.apple\.(metalfe|gpuarchiver)(/|$)")))`;

@@ -171,6 +171,9 @@ carve-in allows → secret denies last (so a secret path stays denied even insid
   crashing. Only the GPU's own user clients and the IOSurface buffers Metal allocates can be opened;
   every other IOKit service stays closed. Registry properties are readable, since Metal locates the
   GPU through them, except the machine's serial number and platform UUID, which stay unreadable.
+  Metal's shader compiler, which runs as a separate system service, can write its cache into the
+  process's own Metal cache folders inside the per-user cache directory, so shaders compile. A
+  sandboxed process can grant that access for those folders only, never through a symlink.
 - Network is allowed by default; `--offline` swaps in a profile variant that denies it.
 - Setuid binaries — `ps` among them — cannot run inside the sandbox: Seatbelt refuses to execute
   one from a confined process even though `process-exec` is otherwise allowed. This is deliberately
