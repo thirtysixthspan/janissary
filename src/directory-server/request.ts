@@ -34,20 +34,24 @@ export function createDirectoryRequestHandler(directory: DirectoryGrant) {
       res.writeHead(403).end('forbidden');
       return;
     }
-    const relative = parseDirectoryRequestPath(request.url);
-    if (typeof relative !== 'string') {
-      res.writeHead(relative).end(relative === 400 ? 'bad request' : 'not found');
+    const target = parseDirectoryRequestPath(request.url);
+    if (typeof target === 'number') {
+      res.writeHead(target).end(target === 400 ? 'bad request' : 'not found');
       return;
     }
 
     try {
-      const file = await openDirectoryRequestFile(grant, relative);
+      const file = await openDirectoryRequestFile(grant, target.relative);
       if (!file) {
         res.writeHead(404).end('not found');
         return;
       }
       try {
         if (res.destroyed) return;
+        if (file.isIndex && target.directoryLocation) {
+          res.writeHead(308, { ...FILE_HEADERS, Location: target.directoryLocation }).end();
+          return;
+        }
         const extensionType = extensionContentType(path.extname(file.name).toLowerCase());
         const contentType = await servedContentType(file.handle, extensionType);
         await serveOpenFile(request, res, file, { ...FILE_HEADERS, 'content-type': contentType });

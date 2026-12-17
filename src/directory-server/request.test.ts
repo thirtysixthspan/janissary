@@ -158,6 +158,7 @@ describe('directory request handler', () => {
   it.each([
     ['/', '<link rel="stylesheet" href="style.css">'],
     ['/nested/', '<p>Nested page</p>'],
+    ['/nested/index.html', '<p>Nested page</p>'],
   ])('serves the index of %s', async (target, body) => {
     const response = await request(target);
     expect(response.status).toBe(200);
@@ -165,15 +166,41 @@ describe('directory request handler', () => {
     expect(response.body.toString()).toBe(body);
   });
 
+  it('redirects to a same-origin directory URL and serves assets relative to it', async () => {
+    const directory = path.join(root, 'example site');
+    await mkdir(directory);
+    const index = '<link rel="stylesheet" href="style.css">';
+    await writeFile(path.join(directory, 'index.html'), index);
+    await writeFile(path.join(directory, 'style.css'), 'nested stylesheet');
+
+    const redirect = await request('//example%20site?view=1&source=%2F');
+    expect(redirect.status).toBe(308);
+    expect(redirect.headers.location).toBe('/example%20site/?view=1&source=%2F');
+    expect(redirect.body).toHaveLength(0);
+    await Promise.all(handling);
+    expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+
+    const destination = new URL(String(redirect.headers.location), `http://127.0.0.1:${port}`);
+    const page = await request(destination.pathname + destination.search);
+    expect(page.status).toBe(200);
+    expect(page.body.toString()).toBe(index);
+    const stylesheet = await request(new URL('style.css', destination).pathname);
+    expect(stylesheet.status).toBe(200);
+    expect(stylesheet.body.toString()).toBe('nested stylesheet');
+  });
+
   it('returns 404 without listing a directory without a regular index', async () => {
     expectNotFound(await request('/no-index/'));
+    expectNotFound(await request('/no-index?view=1'));
     await mkdir(path.join(root, 'no-index', 'index.html'));
     expectNotFound(await request('/no-index/'));
+    expectNotFound(await request('/no-index'));
   });
 
   it('refuses an index symlink that leaves the grant', async () => {
     await symlink(path.join(outside, 'outside.txt'), path.join(root, 'no-index', 'index.html'));
     expectNotFound(await request('/no-index/'));
+    expectNotFound(await request('/no-index'));
   });
 
   it.each([
@@ -289,6 +316,19 @@ describe('directory request handler', () => {
 });
 
 describe('native selection', () => {
+  it.each(['ENOENT', 'EACCES'] as const)('keeps a slashless index at 404 on native %s', async (code) => {
+    const open = vi.fn(async () => -osConstants.errno[code]);
+    vi.mocked(directoryConfinement).mockReturnValue({ probe: () => 1, open, rootFlags: 0 });
+
+    const response = await request('/nested?view=1');
+    expectNotFound(response);
+    expect(response.headers.location).toBeUndefined();
+    await Promise.all(handling);
+    expect(open).toHaveBeenCalledExactlyOnceWith(expect.any(Number), 'nested/index.html');
+    expect(files.paths).toEqual([root]);
+    expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
+  });
+
   it.each([
     ['EACCES', 404],
     ['ENOSYS', 500],
@@ -358,6 +398,16 @@ describe.skipIf(!nativeConfinement)('installed native confinement', () => {
     expect(files.opened[0].fd).toBe(-1);
     expect(files.paths).toEqual([root]);
   }
+
+  it('redirects a contained directory alias and closes the native index descriptor', async () => {
+    await symlink('nested', path.join(root, 'directory-alias'));
+    const response = await request('/directory-alias?view=1');
+    expect(response.status).toBe(308);
+    expect(response.headers.location).toBe('/directory-alias/?view=1');
+    expect(response.body).toHaveLength(0);
+    await Promise.all(handling);
+    expectClosedDescriptors(1);
+  });
 
   it.each([
     ['/', '<link rel="stylesheet" href="style.css">'],

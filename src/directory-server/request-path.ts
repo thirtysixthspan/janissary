@@ -9,7 +9,9 @@ import { directoryFileDescriptor } from './descriptor.js';
 type FileIdentity = Pick<BigIntStats, 'dev' | 'ino'>;
 export type DirectoryGrant = Readonly<FileIdentity & { root: string }>;
 
-export function parseDirectoryRequestPath(url: string | undefined): string | 400 | 404 {
+type DirectoryRequestPath = { relative: string; directoryLocation?: string };
+
+export function parseDirectoryRequestPath(url: string | undefined): DirectoryRequestPath | 400 | 404 {
   if (!url?.startsWith('/')) return 400;
   const [pathname] = url.split('?', 1);
   let segments: string[];
@@ -22,7 +24,12 @@ export function parseDirectoryRequestPath(url: string | undefined): string | 400
   if (segments.some((segment) => segment.startsWith('.') || segment.includes('/') || segment.includes('\\'))) {
     return 404;
   }
-  return segments.filter(Boolean).join(path.sep);
+  const validated = segments.filter(Boolean);
+  const relative = validated.join(path.sep);
+  if (pathname.endsWith('/')) return { relative };
+  const query = url.slice(pathname.length);
+  const encodedPath = validated.map((segment) => encodeURIComponent(segment)).join('/');
+  return { relative, directoryLocation: `/${encodedPath}/${query}` };
 }
 
 function sameIdentity(first: FileIdentity, second: FileIdentity): boolean {
@@ -46,10 +53,10 @@ async function resolveFile(root: string, relative: string) {
   if (!target) return;
   if (target.stats.isDirectory()) {
     const index = await resolveTarget(root, path.join(relative, 'index.html'));
-    if (index?.stats.isFile()) return { ...index, name: 'index.html' };
+    if (index?.stats.isFile()) return { ...index, name: 'index.html', isIndex: true };
     return;
   }
-  if (target.stats.isFile()) return { ...target, name: path.basename(relative) };
+  if (target.stats.isFile()) return { ...target, name: path.basename(relative), isIndex: false };
 }
 
 async function openByRealPath(grant: DirectoryGrant, relative: string) {
@@ -64,7 +71,7 @@ async function openByRealPath(grant: DirectoryGrant, relative: string) {
     if (!current || current.absolute !== target.absolute || !sameIdentity(opened, current.stats)) return;
     if (!await rootMatches(grant)) return;
     accepted = true;
-    return { handle, size: Number(opened.size), name: target.name };
+    return { handle, size: Number(opened.size), name: target.name, isIndex: target.isIndex };
   } finally {
     if (!accepted) await handle.close();
   }
@@ -75,15 +82,15 @@ async function openUnderGrant(
 ) {
   const root = await open(grant.root, confinement.rootFlags);
   let fd = -1;
-  let name = 'index.html';
+  let isIndex = true;
   try {
     try {
       const identity = await root.stat({ bigint: true });
       if (!identity.isDirectory() || !sameIdentity(grant, identity)) return;
       // Try the index first so a directory only needs search permission.
-      fd = await confinement.open(root.fd, path.join(relative, name));
+      fd = await confinement.open(root.fd, path.join(relative, 'index.html'));
       if (fd === -osConstants.errno.ENOTDIR && relative) {
-        name = path.basename(relative);
+        isIndex = false;
         fd = await confinement.open(root.fd, relative);
       }
       if (fd < 0) throw confinedOpenError(fd);
@@ -101,7 +108,7 @@ async function openUnderGrant(
     const stats = await handle.stat();
     if (!stats.isFile() || !await rootMatches(grant)) return;
     accepted = true;
-    return { handle, size: Number(stats.size), name };
+    return { handle, size: Number(stats.size), name: isIndex ? 'index.html' : path.basename(relative), isIndex };
   } finally {
     if (!accepted) await handle.close();
   }

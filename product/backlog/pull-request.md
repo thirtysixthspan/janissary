@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Canonicalize directory URLs before serving their index pages.
-
-Existing Issue: `parseDirectoryRequestPath` drops the trailing-slash distinction and the handler serves the same index at a nested directory URL with or without a slash. Severity: 6/10
-
-Existing Risk: 6/10 - A browser opening a nested directory without a trailing slash resolves relative links, scripts, and styles against the parent directory.
-
-Proposal Risk: 2/10 - Callers reaching a slashless directory must follow one redirect before reading the index.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2651 "canonicalize nested directory index URLs". Carry the directory-index result from `src/directory-server/request-path.ts` to `src/directory-server/request.ts` and redirect slashless directory URLs to a canonical same-origin path built from validated segments. Preserve the query and keep missing indexes at 404. Add assertions in `src/directory-server/request.test.ts` for the redirect, the asset reached relative to its destination, and the existing slash-terminated index response. Document the redirect in `product/specs/serve.md`.
-
-
 * Return an error status when the first file read fails.
 
 Existing Issue: `streamOpenFile` calls `writeHead` before any bytes are read, so the first stream read failure bypasses the directory handler's 500 response. Severity: 5/10
