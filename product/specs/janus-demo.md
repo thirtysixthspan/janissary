@@ -37,13 +37,21 @@ His uniform is the orta standard-bearer's. A tall white felt börk with panel se
 
 Over the staff hangs a heavy crimson silk sanjak banner, tied along the upper shaft just below the finial on the side away from his body and ending well above his right hand. Its face is fine plain silk with a broad double gold border and a gold crescent, star, and mirrored ornament, all drawn in code over a seeded weave rather than taken from an image, and a short gold-thread fringe with transparent gaps between its threads runs along the fly and lower edges. The gold embroidery reads as metal with a tight highlight while the crimson silk keeps a soft sheen, the fringe edges stay soft and cast a cut-out shadow, and the cloth is one double-sided surface: seen from behind, the border and emblems show mirrored, as single-layer silk does.
 
-A slight three-quarter camera at waist-to-chest height uses a fixed 38-degree vertical field of view and fits the figure's measured bounds, so the soldier fills 80% of the constraining viewport dimension with at least 10% margin on every side in landscape and portrait alike. Resizing reframes him with no scrollbars, and the floor stays under his boots.
+A slight three-quarter camera at waist-to-chest height uses a fixed 38-degree vertical field of view and frames a box sized once at startup: the figure's measured bounds, enlarged to cover the banner's full sweep and a margin for the staff's tilt, then widened to a square about the vertical axis so no turntable angle can crop him. That box fills 80% of the constraining viewport dimension, leaving at least 10% margin on every side in landscape and portrait alike. Resizing reframes him with no scrollbars, and the floor stays under his boots.
 
 ### Resting idle
 
 After the first frame the page keeps animating: one renderer animation loop, timed by the Three.js timer, adds the time between frames to an elapsed time and poses the soldier from it. A frame never advances the pose by more than a tenth of a second, so a stalled frame or a tab returned from the background resumes without a jump. The pose repeats every 20 seconds.
 
 Three motions make up the cycle. The breath, every 4 seconds, expands the chest and bodice by up to 1% in width and 1.5% in depth and lifts the neck and both shoulders by up to 3 mm, with the arms flexing to keep both hands on the staff. The look, every 20 seconds, turns the head 25° toward the figure's left, holds, returns, turns 25° toward its right, holds, and returns, easing in and out over 1.5 seconds; the neck takes 40% of the turn and the head 60%, and the eyes lead the head by 0.2 seconds, by at most 10°. The staff rock, every 10 seconds, tilts the staff at most 0.05° about its planted foot while both arms re-solve onto the tilted grip points, keeping every shoulder and elbow offset under 3°. The small rock is deliberate: the near-straight left arm's elbow angle is too sensitive to allow a larger tilt. At elapsed time zero the soldier is at rest: head centred, mid-breath, staff vertical, arms at rest.
+
+### Turntable rotation
+
+The soldier turns continuously about his vertical axis on the same clamped animation loop as the idle: one full revolution every 20 seconds, 18 degrees per second, with his front turning toward the viewer's right first. Only the figure turns; the turntable floor, backdrop, lights, and camera stay fixed. The turn repeats every 20 seconds, so each revolution looks the same.
+
+### Banner breeze
+
+Each frame rewrites the banner in place on that same loop. Its fly follows a 10-second droop table from the 60-degree rest drape, lifting the heavy cloth to about 50 degrees and letting it settle to about 65 degrees, twice per turn. Travelling ripples run from the staff out to the fly, the main crests about 2.5 seconds apart and 4 to 6 centimetres proud of the cloth at the fly, with smaller ripples riding on them; a gust envelope fades the whole motion to nothing at the loop point, returning the cloth exactly to its rest drape. Each row is drawn in toward the staff as the ripples lengthen it, keeping every row within 3% of its rest length so the cloth never visibly stretches. A final clearance pass holds the cloth at least 3 centimetres off the right hand, right forearm, right shoulder, and headwear, off the floor, and on the outward side of the staff. The cloth, the turntable, and the resting idle all repeat on the 20-second cycle.
 
 ### Reference set
 

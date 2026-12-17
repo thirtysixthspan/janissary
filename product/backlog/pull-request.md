@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Update the Janus demo spec for the turntable rotation and the banner breeze, and reconcile its camera sentence with the changed frame box.
-
-Existing Issue: product/specs/janus-demo.md still describes the page as the soldier plus a resting idle: it never mentions the 20-second turntable rotation or the banner's breeze, and its camera paragraph still promises that the view fits the figure's measured bounds so the soldier fills 80% of the constraining viewport dimension, which is no longer what computeFrameBox fits. Severity: 5/10
-
-Existing Risk: 4/10 - The spec is the project's authority for the demo's behaviour, so a future change or test written from it would not know the figure rotates or the cloth animates, and a reader would meet the enlarged framing as an unexplained defect.
-
-Proposal Risk: 1/10 - The edit only brings the spec in line with code and tests that already exist, and if the framing is tightened first the 80% sentence can stay unchanged.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "document the turntable and banner breeze in the Janus demo spec". In product/specs/janus-demo.md, extend the animation description past the current "Resting idle" section: state that the figure's root turns one full revolution every 20 seconds on the same clamped-delta Three.js timer loop that drives the idle, and that the banner is rewritten in place each frame - a 10-second droop table that swells the fly, travelling ripples under a gust envelope that returns the cloth exactly to its rest drape at the loop point, a per-row draw-in that keeps every row within 3% of its rest length, and a clearance pass that holds the cloth off the right hand, forearm and shoulder, the headwear, the floor, and the outward side of the staff. Say that the cloth, the turntable, and the idle all repeat on the 20-second cycle. Then reconcile the camera paragraph with computeFrameBox, which now also fits the banner's full-sweep bounding sphere, or leave the paragraph alone if the framing is tightened. The structural tests in scripts/demo-janus.test.mjs already pin this behaviour, so no test change is needed for a spec edit.
-
-
 * Tighten the banner-sweep expansion of the shared frame box so the soldier keeps its fill and the studio shadow camera does not inflate.
 
 Existing Issue: computeFrameBox folds the banner's full-sweep bounding sphere - radius about 0.77 m about the hoist midpoint, so roughly 0.75 to 2.29 m vertically - into the box that both frameCamera and buildStudio consume, so the fitted camera pulls back about a quarter and the key light's shadow camera, sized from the same corners, grows by roughly half. Severity: 4/10
