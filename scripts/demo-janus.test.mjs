@@ -122,6 +122,7 @@ function createRenderHarness(options = {}) {
 
   const renderer = {
     shadowMap: {},
+    capabilities: { getMaxAnisotropy: () => 16 },
     setPixelRatio(ratio) {
       pixelRatios.push(ratio);
     },
@@ -902,5 +903,101 @@ describe('demo/janus kaftan back detail', () => {
     }
     expect(hits).toBeGreaterThan(0);
     expect(buried).toEqual([]);
+  });
+});
+
+const DETAILED_PARTS = [
+  'head',
+  'eye-left',
+  'eye-right',
+  'eyeball',
+  'iris',
+  'pupil',
+  'eyelid',
+  'ear-left',
+  'ear-right',
+  'mustache',
+  'beard',
+  'eyebrow',
+  'hand-left',
+  'hand-right',
+  'thumb',
+  'finger',
+  'knuckle',
+  'wrist-band-left',
+  'wrist-band-right',
+  'burn',
+];
+
+describe('demo/janus head, hands, and grooming', () => {
+  it('sculpts the named head, hand, and grooming parts without loading assets', () => {
+    for (const name of DETAILED_PARTS) expect(SOLDIER_SOURCE).toContain(name);
+    expect(SOLDIER_SOURCE).toContain('LatheGeometry');
+    expect(SOLDIER_SOURCE).toContain('TubeGeometry');
+    for (const token of ['fetch', 'XMLHttpRequest', 'TextureLoader', 'GLTFLoader']) {
+      expect(SOLDIER_SOURCE).not.toContain(token);
+    }
+  });
+
+  it('stacks the eye layers so they shrink outward and cannot z-fight', () => {
+    const context = soldierGlobals();
+    const { EYE_RADIUS, IRIS_RADIUS, PUPIL_RADIUS, IRIS_OFFSET, PUPIL_OFFSET } = context;
+    for (const value of [EYE_RADIUS, IRIS_RADIUS, PUPIL_RADIUS, IRIS_OFFSET, PUPIL_OFFSET]) {
+      expect(typeof value).toBe('number');
+    }
+    expect(PUPIL_RADIUS).toBeLessThan(IRIS_RADIUS);
+    expect(IRIS_RADIUS).toBeLessThan(EYE_RADIUS);
+    expect(IRIS_OFFSET).toBeGreaterThan(0);
+    expect(IRIS_OFFSET).toBeLessThan(PUPIL_OFFSET);
+    expect(SOLDIER_SOURCE).toMatch(/headPivot\.add\(eyePivot\)/);
+  });
+
+  it('wraps every finger joint outside the staff and keeps the right grip higher', () => {
+    const context = soldierGlobals();
+    const { ARM_RIG, GRIP_CLEARANCE, gripJointCentres } = context;
+    expect(ARM_RIG).toBeTypeOf('object');
+    expect(GRIP_CLEARANCE).toBeGreaterThan(0);
+    expect(gripJointCentres).toBeTypeOf('function');
+    for (let staffRadius = 0.008; staffRadius <= 0.0205; staffRadius += 0.003) {
+      for (let fingerRadius = 0.005; fingerRadius <= 0.0125; fingerRadius += 0.00175) {
+        const reach = staffRadius + fingerRadius + GRIP_CLEARANCE;
+        for (const phase of [0, 0.14, 0.28, 0.42]) {
+          const centres = gripJointCentres(staffRadius, fingerRadius, phase);
+          expect(centres).toHaveLength(3);
+          const angles = [];
+          for (const centre of centres) {
+            expect(Math.hypot(centre.x, centre.z)).toBeGreaterThanOrEqual(reach - 1e-9);
+            angles.push(Math.atan2(centre.z, centre.x));
+          }
+          for (let index = 1; index < angles.length; index += 1) {
+            expect(angles[index]).toBeGreaterThan(angles[index - 1]);
+          }
+        }
+      }
+    }
+    expect(ARM_RIG.staffRadius).toBeGreaterThan(0);
+    expect(ARM_RIG.gripRight[1] - ARM_RIG.gripLeft[1]).toBeGreaterThanOrEqual(0.12);
+  });
+
+  it('gives the hair cards alpha coverage without transparency', () => {
+    const start = SOLDIER_SOURCE.indexOf('function fringeCardFactory');
+    const end = SOLDIER_SOURCE.indexOf('function orientCard');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    const cardSource = SOLDIER_SOURCE.slice(start, end);
+    for (const token of [
+      'alphaToCoverage',
+      'alphaTest: 0.5',
+      'DoubleSide',
+      'transparent: false',
+      'castShadow',
+      'CanvasTexture',
+      'NoColorSpace',
+      'ClampToEdgeWrapping',
+    ]) {
+      expect(cardSource).toContain(token);
+    }
+    expect(cardSource).not.toContain('TextureLoader');
+    expect(SOLDIER_SOURCE).not.toContain('TextureLoader');
   });
 });

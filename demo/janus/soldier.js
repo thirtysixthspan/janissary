@@ -29,6 +29,12 @@ var FIGURE_LANDMARKS = {
 var STAFF_X = -0.24;
 var STAFF_Z = 0.14;
 
+// The staff shaft radius is shared with the staff builder, and GRIP_CLEARANCE is
+// the gap the finger-wrap math keeps between any finger surface and the shaft.
+var STAFF_RADIUS = 0.014;
+var GRIP_CLEARANCE = 0.0015;
+var FINGER_RADIUS = 0.0075;
+
 // Plain numbers only: the arm lengths, shoulder and grip points, and unit elbow poles
 // in figure-root space. The resting idle re-solves these without touching THREE.
 var ARM_RIG = {
@@ -40,7 +46,16 @@ var ARM_RIG = {
   gripRight: [STAFF_X, 1.007, STAFF_Z],
   elbowPoleLeft: [0.94, -0.32, -0.11],
   elbowPoleRight: [-0.9, -0.37, -0.24],
+  staffRadius: STAFF_RADIUS,
 };
+
+// Eye layers: a full sclera sphere, then an iris cap and a smaller pupil cap
+// stacked outward from its surface, so the layers shrink outward and never z-fight.
+var EYE_RADIUS = 0.012;
+var IRIS_RADIUS = 0.0062;
+var PUPIL_RADIUS = 0.0026;
+var IRIS_OFFSET = 0.0004;
+var PUPIL_OFFSET = 0.0008;
 
 // Hand-baked cross-sections from the checked-in reference profiles (the page never
 // reads that file). Row i of 64 sits at height i / 63 of the sole-to-finial height; a
@@ -239,7 +254,16 @@ function loftGeometry(options) {
     for (let step = 0; step < radialSegments; step += 1) {
       let angle = (step / radialSegments) * Math.PI * 2;
       let shape = shaped(angle);
-      let ridge = fold ? fold(t, angle) : 1;
+      let ridge = 1;
+      if (fold) {
+        // The section's world direction lets a fold describe facial planes in
+        // figure space (0 is +x, pi/2 is +z) instead of frame-relative angles.
+        let worldAngle = Math.atan2(
+          normal.z * Math.cos(angle) + binormal.z * Math.sin(angle),
+          normal.x * Math.cos(angle) + binormal.x * Math.sin(angle),
+        );
+        ridge = fold(t, angle, worldAngle);
+      }
       let offsetX = shape.x * width * ridge;
       let offsetZ = shape.z * depth * ridge;
       positions.push(
@@ -330,6 +354,33 @@ function loftGeometry(options) {
   return geometry;
 }
 
+// Deterministic PRNG for the hair-card masks; the material pass reuses it for its
+// seeded texture generators.
+function seededRandom(seed) {
+  var state = seed >>> 0;
+  return function () {
+    state = (state + 0x6d_2b_79_f5) >>> 0;
+    var value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4_294_967_296;
+  };
+}
+
+// Joint centres for one finger wrapped around the staff, in the staff frame: every
+// centre sits on the circle of radius staffRadius + fingerRadius + GRIP_CLEARANCE,
+// so no finger surface can enter the shaft, and the joints advance around it in
+// order. phase staggers neighbouring fingers.
+function gripJointCentres(staffRadius, fingerRadius, phase) {
+  var reach = staffRadius + fingerRadius + GRIP_CLEARANCE;
+  var centres = [];
+  for (var joint = 0; joint < 3; joint += 1) {
+    var angle = 0.55 + (phase || 0) + joint * 0.62;
+    centres.push({ x: Math.cos(angle) * reach, y: 0, z: Math.sin(angle) * reach });
+  }
+  return centres;
+}
+
 (function () {
   function showWebGLFailure(status) {
     var state = status.dataset.state;
@@ -349,6 +400,13 @@ function loftGeometry(options) {
   function createMaterialSet(THREE) {
     var zones = {
       skin: { color: 0xb4_78_46, roughness: 0.62 },
+      'skin-scar': { color: 0xa8_6a_4a, roughness: 0.72 },
+      'skin-burn': { color: 0x8a_4a_36, roughness: 0.78 },
+      hair: { color: 0x2b_24_1e, roughness: 0.85 },
+      'eye-sclera': { color: 0xd8_d0_c2, roughness: 0.45 },
+      'eye-iris': { color: 0x5a_3d_22, roughness: 0.4 },
+      'eye-pupil': { color: 0x10_0c_0a, roughness: 0.35 },
+      nail: { color: 0xc9_b2_98, roughness: 0.5 },
       'wool-green': { color: 0x1d_44_24, roughness: 0.92 },
       'wool-crimson': { color: 0x8a_12_19, roughness: 0.88 },
       'wool-brown': { color: 0x3f_2a_18, roughness: 0.94 },
@@ -401,6 +459,648 @@ function loftGeometry(options) {
 
   function aimPivot(THREE, pivot, direction) {
     pivot.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), direction.clone().normalize());
+  }
+
+  // A closed spherical patch of angular radius asin(capRadius / radius) on the +z
+  // side of a sphere, with polar UVs: u runs around, v outward from the centre.
+  function capGeometry(THREE, radius, capRadius, rings, segments) {
+    var positions = [0, 0, radius];
+    var uvs = [0, 0];
+    var indices = [];
+    var capAngle = Math.asin(capRadius / radius);
+    for (var ring = 1; ring <= rings; ring += 1) {
+      var polar = capAngle * (ring / rings);
+      for (var step = 0; step < segments; step += 1) {
+        var angle = (step / segments) * Math.PI * 2;
+        positions.push(
+          Math.sin(polar) * Math.cos(angle) * radius,
+          Math.sin(polar) * Math.sin(angle) * radius,
+          Math.cos(polar) * radius,
+        );
+        uvs.push(step / segments, ring / rings);
+      }
+    }
+    for (var fanStep = 0; fanStep < segments; fanStep += 1) {
+      indices.push(0, 1 + fanStep, 1 + ((fanStep + 1) % segments));
+    }
+    for (var band = 1; band < rings; band += 1) {
+      var lower = 1 + (band - 1) * segments;
+      var upper = 1 + band * segments;
+      for (var quad = 0; quad < segments; quad += 1) {
+        var next = (quad + 1) % segments;
+        indices.push(lower + quad, upper + quad, lower + next, lower + next, upper + quad, upper + next);
+      }
+    }
+    var geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    return geometry;
+  }
+
+  // One tapered, closed hair lock swept along a curved spine, with clumped ridges.
+  function hairLock(THREE, materials, points, width, depth, zone, name) {
+    var lock = loftMesh(THREE, materials, zone, {
+      spine: curveThrough(THREE, points),
+      radialSegments: 10,
+      spineSegments: 18,
+      exponent: 2,
+      halfWidth: function (t) {
+        return width * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)));
+      },
+      halfDepth: function (t) {
+        return depth * (0.35 + 0.65 * Math.sin(Math.PI * Math.min(1, 0.1 + t * 0.9)));
+      },
+      fold: foldRidges({ ridges: 6, amplitude: 0.1, envelope: function (t) {
+        return t;
+      } }),
+    });
+    lock.name = name;
+    lock.castShadow = true;
+    lock.receiveShadow = true;
+    return lock;
+  }
+
+  // Thin double-sided hair cards carrying a seeded alpha mask. The coverage
+  // settings are functional, not placeholders: the plume and banner fringe reuse them.
+  function fringeCardFactory(THREE, materials, maxAnisotropy) {
+    var maskSize = 256;
+
+    function hairMask(seed) {
+      var canvas = document.createElement('canvas');
+      canvas.width = maskSize;
+      canvas.height = maskSize;
+      var context = canvas.getContext('2d');
+      var random = seededRandom(seed);
+      for (var hair = 0; hair < 110; hair += 1) {
+        var root = random() * maskSize;
+        var drift = (random() - 0.5) * 14;
+        var length = maskSize * (0.3 + 0.65 * random());
+        var shade = 0.3 + 0.7 * random();
+        for (var row = 0; row < length; row += 1) {
+          var taper = 1 - row / length;
+          var alpha = shade * taper * taper;
+          if (alpha <= 0.02) break;
+          context.fillStyle = 'rgba(255, 255, 255, ' + alpha.toFixed(3) + ')';
+          context.fillRect(Math.round(root + drift * (row / length)), maskSize - 1 - row, taper > 0.55 ? 2 : 1, 1);
+        }
+      }
+      var texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.NoColorSpace;
+      texture.wrapS = THREE.ClampToEdgeWrapping;
+      texture.wrapT = THREE.ClampToEdgeWrapping;
+      texture.anisotropy = maxAnisotropy;
+      return texture;
+    }
+
+    return function createFringedCard(seed, width, height, zone) {
+      var source = materials[zone];
+      var material = new THREE.MeshStandardMaterial({
+        color: source.color,
+        roughness: source.roughness,
+        alphaMap: hairMask(seed),
+        alphaTest: 0.5,
+        alphaToCoverage: true,
+        transparent: false,
+        side: THREE.DoubleSide,
+        depthWrite: true,
+      });
+      var card = new THREE.Mesh(new THREE.PlaneGeometry(width, height, 3, 4), material);
+      card.castShadow = true;
+      card.receiveShadow = true;
+      return card;
+    };
+  }
+
+  // Aim a card so its +y edge follows the lock and its +z face looks outward.
+  function orientCard(THREE, card, up, normal, tilt) {
+    var yAxis = up.clone().normalize();
+    var zAxis = normal.clone().normalize();
+    var xAxis = new THREE.Vector3().crossVectors(yAxis, zAxis).normalize();
+    zAxis.crossVectors(xAxis, yAxis).normalize();
+    card.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(xAxis, yAxis, zAxis));
+    card.rotateY(tilt);
+  }
+
+  // Crossed card pairs: each root edge starts 2 mm inside the solid lock and the
+  // card face stands 1.5 mm off the lock surface, tilted apart so no view sees
+  // them all edge-on.
+  function addCardPair(THREE, createFringedCard, parent, options) {
+    var tilts = [-0.55, 0.55];
+    for (var tilt of tilts) {
+      var card = createFringedCard(options.seed + Math.round((tilt + 0.55) * 7), options.width, options.height, 'hair');
+      card.position.copy(options.position).addScaledVector(options.normal, 0.0015);
+      card.position.addScaledVector(options.up, options.height / 2 - 0.002);
+      orientCard(THREE, card, options.up, options.normal, tilt);
+      parent.add(card);
+    }
+  }
+
+  // Yusuf's finished head inside the foundation's envelope: a lathed skull base
+  // under one sculpted loft whose blended cross-sections carry the brow, nose,
+  // cheek, jaw, and occipital planes, plus the layered eyes, ears, lids, lips, and
+  // the grooming. Every curved part is closed and smooth-shaded.
+  function buildHead(THREE, materials, headPivot, createFringedCard) {
+    var rows = REFERENCE_PROFILES.parts.head;
+    var bottom = rows[0].h;
+    var span = rows.at(-1).h - bottom;
+    function heightAt(t) {
+      return bottom + span * t;
+    }
+    function yAt(t) {
+      return heightAt(t) - FIGURE_LANDMARKS.chin;
+    }
+    function profile(t) {
+      return profileAt('head', heightAt(t));
+    }
+
+    // Lathed skull base: an egg of revolution under the sculpted shell gives the
+    // head an inner volume from every angle, so no side of it is unsupported.
+    var skullProfile = [new THREE.Vector2(0, yAt(0.02))];
+    for (var ring = 0; ring <= 12; ring += 1) {
+      var ringT = 0.02 + 0.96 * (ring / 12);
+      var extent = profile(ringT);
+      skullProfile.push(new THREE.Vector2(Math.min(extent.halfWidth, extent.halfDepth) * 0.78, yAt(ringT)));
+    }
+    skullProfile.push(new THREE.Vector2(0, yAt(0.98)));
+    var skull = new THREE.Mesh(new THREE.LatheGeometry(skullProfile, 32), materials.skin);
+    skull.name = 'skull';
+    skull.castShadow = true;
+    skull.receiveShadow = true;
+    headPivot.add(skull);
+
+    function ridge(t, centre, spread) {
+      var delta = (t - centre) / spread;
+      return Math.exp(-delta * delta);
+    }
+    function lobe(angle, centre, spread) {
+      var delta = Math.atan2(Math.sin(angle - centre), Math.cos(angle - centre));
+      return Math.exp(-(delta * delta) / (spread * spread));
+    }
+    // Blended facial planes in figure-space angles: pi/2 is the face, -pi/2 the nape.
+    function facePlanes(t, angle, worldAngle) {
+      var face = worldAngle === undefined ? angle : worldAngle;
+      var front = Math.PI / 2;
+      var shape = 0;
+      shape += 0.18 * ridge(t, 0.63, 0.08) * lobe(face, front, 0.6);
+      shape += 0.1 * ridge(t, 0.52, 0.12) * lobe(face, front, 0.2);
+      shape += 0.09 * ridge(t, 0.42, 0.05) * lobe(face, front, 0.28);
+      shape += 0.05 * ridge(t, 0.42, 0.06) * lobe(face, front - 0.42, 0.18);
+      shape += 0.05 * ridge(t, 0.42, 0.06) * lobe(face, front + 0.42, 0.18);
+      shape += 0.06 * ridge(t, 0.46, 0.1) * lobe(face, front - 0.95, 0.3);
+      shape += 0.06 * ridge(t, 0.46, 0.1) * lobe(face, front + 0.95, 0.3);
+      shape += 0.05 * ridge(t, 0.16, 0.1) * lobe(face, front - 1.25, 0.4);
+      shape += 0.05 * ridge(t, 0.16, 0.1) * lobe(face, front + 1.25, 0.4);
+      shape += 0.06 * ridge(t, 0.06, 0.05) * lobe(face, front, 0.5);
+      shape += 0.05 * ridge(t, 0.68, 0.18) * lobe(face, -front, 0.7);
+      shape -= 0.04 * ridge(t, 0.68, 0.1) * lobe(face, 0, 0.3);
+      shape -= 0.04 * ridge(t, 0.68, 0.1) * lobe(face, Math.PI, 0.3);
+      shape -= 0.16 * ridge(t, 0.585, 0.08) * lobe(face, front - 0.5, 0.24);
+      shape -= 0.16 * ridge(t, 0.585, 0.08) * lobe(face, front + 0.5, 0.24);
+      return 1 + shape;
+    }
+
+    var head = loftMesh(THREE, materials, 'skin', {
+      spine: curveThrough(THREE, [
+        [0, yAt(0), 0.004],
+        [0, yAt(0.3), 0.006],
+        [0, yAt(0.55), 0.005],
+        [0, yAt(0.8), -0.002],
+        [0, yAt(1), -0.006],
+      ]),
+      radialSegments: 48,
+      spineSegments: 48,
+      exponent: 2.15,
+      bevel: 0.25,
+      halfWidth: function (t) {
+        return profile(t).halfWidth * 0.88;
+      },
+      halfDepth: function (t) {
+        return profile(t).halfDepth * 0.88;
+      },
+      fold: facePlanes,
+    });
+    head.name = 'head';
+    headPivot.add(head);
+
+    // Deep-set layered eyes: each full sclera sphere hangs from its own named eye
+    // pivot at its centre under the head pivot, so the idle can yaw the eyes while
+    // the eyelids, which belong to the head, stay put.
+    var eyeLevel = 0.148;
+    var eyeSpread = 0.033;
+    var eyeDepth = 0.054;
+    var eyeSides = [
+      { label: 'left', name: 'eye-left', x: eyeSpread },
+      { label: 'right', name: 'eye-right', x: -eyeSpread },
+    ];
+    for (var eyeSpec of eyeSides) {
+      var eyePivot = new THREE.Group();
+      eyePivot.name = eyeSpec.name;
+      eyePivot.position.set(eyeSpec.x, eyeLevel, eyeDepth);
+      headPivot.add(eyePivot);
+      var eyeball = new THREE.Mesh(new THREE.SphereGeometry(EYE_RADIUS, 24, 18), materials['eye-sclera']);
+      eyeball.name = 'eyeball-' + eyeSpec.label;
+      eyeball.castShadow = true;
+      eyePivot.add(eyeball);
+      var iris = new THREE.Mesh(capGeometry(THREE, EYE_RADIUS + IRIS_OFFSET, IRIS_RADIUS, 5, 24), materials['eye-iris']);
+      iris.name = 'iris-' + eyeSpec.label;
+      eyePivot.add(iris);
+      var pupil = new THREE.Mesh(capGeometry(THREE, EYE_RADIUS + PUPIL_OFFSET, PUPIL_RADIUS, 4, 20), materials['eye-pupil']);
+      pupil.name = 'pupil-' + eyeSpec.label;
+      eyePivot.add(pupil);
+    }
+
+    for (var lidSide of eyeSides) {
+      for (var lidUpper of [1, 0]) {
+        var tilt = lidUpper ? 1 : -1;
+        var lid = loftMesh(THREE, materials, 'skin', {
+          spine: curveThrough(THREE, [
+            [lidSide.x - 0.017, eyeLevel + tilt * 0.002, eyeDepth + 0.002],
+            [lidSide.x - 0.008, eyeLevel + tilt * 0.008, eyeDepth + 0.008],
+            [lidSide.x + 0.006, eyeLevel + tilt * 0.009, eyeDepth + 0.009],
+            [lidSide.x + 0.017, eyeLevel + tilt * 0.001, eyeDepth + 0.001],
+          ]),
+          radialSegments: 12,
+          spineSegments: 12,
+          exponent: 2,
+          halfWidth: function (t) {
+            return (lidUpper ? 0.0042 : 0.003) * Math.sin(Math.PI * Math.min(1, t * 1.1));
+          },
+          halfDepth: function (t) {
+            return (lidUpper ? 0.0032 : 0.0024) * Math.sin(Math.PI * Math.min(1, t * 1.1));
+          },
+        });
+        lid.name = 'eyelid-' + lidSide.label + (lidUpper ? '-upper' : '-lower');
+        headPivot.add(lid);
+      }
+    }
+
+    // Nose bridge, tip, wings, and two nostril openings.
+    var nose = loftMesh(THREE, materials, 'skin', {
+      spine: curveThrough(THREE, [
+        [0, 0.175, 0.062],
+        [0, 0.152, 0.073],
+        [0, 0.132, 0.08],
+        [0, 0.118, 0.078],
+      ]),
+      radialSegments: 16,
+      spineSegments: 12,
+      exponent: 2,
+      halfWidth: function (t) {
+        return 0.007 + 0.011 * t * t;
+      },
+      halfDepth: function (t) {
+        return 0.005 + 0.008 * Math.sin(Math.PI * t * 0.7);
+      },
+    });
+    nose.name = 'nose';
+    headPivot.add(nose);
+    for (var nostrilSide of [-1, 1]) {
+      var nostril = new THREE.Mesh(new THREE.SphereGeometry(0.0045, 10, 8), materials.lining);
+      nostril.scale.set(1.4, 0.6, 0.8);
+      nostril.position.set(nostrilSide * 0.011, 0.1175, 0.08);
+      nostril.name = 'nostril-' + (nostrilSide > 0 ? 'left' : 'right');
+      headPivot.add(nostril);
+    }
+
+    // Closed mouth: upper and lower lips meeting on a dark seam.
+    var lips = [
+      { name: 'upper-lip', y: 0.096, size: 0.0055, z: 0.073 },
+      { name: 'lower-lip', y: 0.081, size: 0.0065, z: 0.072 },
+    ];
+    for (var lip of lips) {
+      var lipMesh = loftMesh(THREE, materials, 'skin', {
+        spine: curveThrough(THREE, [
+          [-0.023, lip.y - 0.002, lip.z - 0.006],
+          [0, lip.y, lip.z],
+          [0.023, lip.y - 0.002, lip.z - 0.006],
+        ]),
+        radialSegments: 12,
+        spineSegments: 10,
+        exponent: 2.2,
+        halfWidth: function (t) {
+          return lip.size * Math.sin(Math.PI * Math.min(1, t * 1.05));
+        },
+        halfDepth: function (t) {
+          return lip.size * 0.8 * Math.sin(Math.PI * Math.min(1, t * 1.05));
+        },
+      });
+      lipMesh.name = lip.name;
+      headPivot.add(lipMesh);
+    }
+    var mouthLine = loftMesh(THREE, materials, 'lining', {
+      spine: curveThrough(THREE, [
+        [-0.02, 0.0885, 0.07],
+        [0, 0.088, 0.0735],
+        [0.02, 0.0885, 0.07],
+      ]),
+      radialSegments: 8,
+      spineSegments: 8,
+      exponent: 2,
+      halfWidth: function (t) {
+        return 0.0012 * Math.sin(Math.PI * Math.min(1, t * 1.05));
+      },
+      halfDepth: function () {
+        return 0.001;
+      },
+    });
+    mouthLine.name = 'mouth-line';
+    headPivot.add(mouthLine);
+
+    // Ears in the round: an outer shell, a helix rim, and a concha on the inner face.
+    for (var earSide of [-1, 1]) {
+      var earLabel = earSide > 0 ? 'left' : 'right';
+      var earX = earSide * 0.093;
+      var ear = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 14), materials.skin);
+      ear.scale.set(0.0045, 0.03, 0.016);
+      ear.position.set(earX, 0.128, -0.004);
+      ear.name = earSide > 0 ? 'ear-left' : 'ear-right';
+      ear.castShadow = true;
+      headPivot.add(ear);
+      var helix = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0022, 8, 20), materials.skin);
+      helix.scale.set(0.55, 1.15, 1);
+      helix.rotation.y = Math.PI / 2;
+      helix.position.set(earX + earSide * 0.002, 0.13, -0.004);
+      helix.name = 'ear-helix-' + earLabel;
+      headPivot.add(helix);
+      var concha = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), materials.skin);
+      concha.scale.set(0.003, 0.016, 0.009);
+      concha.position.set(earX + earSide * 0.003, 0.125, 0.003);
+      concha.name = 'ear-inner-' + earLabel;
+      headPivot.add(concha);
+    }
+
+    // Short squared beard: a lofted shell wrapping the jaw and cheeks under the
+    // chin, edge locks that square its bottom, and sideburns running up the cheeks.
+    var beard = loftMesh(THREE, materials, 'hair', {
+      spine: curveThrough(THREE, [
+        [0.095, 0.128, -0.012],
+        [0.1, 0.09, 0.02],
+        [0.085, 0.05, 0.055],
+        [0.05, 0.018, 0.078],
+        [0, 0.008, 0.085],
+        [-0.05, 0.018, 0.078],
+        [-0.085, 0.05, 0.055],
+        [-0.1, 0.09, 0.02],
+        [-0.095, 0.128, -0.012],
+      ]),
+      radialSegments: 16,
+      spineSegments: 40,
+      exponent: 2,
+      halfWidth: function (t) {
+        return 0.016 + 0.008 * Math.sin(Math.PI * t);
+      },
+      halfDepth: function (t) {
+        return 0.012 + 0.006 * Math.sin(Math.PI * t);
+      },
+      fold: foldRidges({ ridges: 9, amplitude: 0.1, envelope: function (t) {
+        return 0.4 + 0.6 * Math.sin(Math.PI * t);
+      } }),
+    });
+    beard.name = 'beard';
+    beard.castShadow = true;
+    headPivot.add(beard);
+
+    for (var edgeIndex = 0; edgeIndex < 5; edgeIndex += 1) {
+      var edgeX = (edgeIndex - 2) * 0.028;
+      var edgeDrop = 0.02 + 0.008 * (1 - Math.abs(edgeIndex - 2) / 2);
+      var edgeLock = hairLock(THREE, materials, [
+        [edgeX, 0.03, 0.078 - Math.abs(edgeX) * 0.5],
+        [edgeX * 1.1, 0.03 - edgeDrop * 0.5, 0.075 - Math.abs(edgeX) * 0.5],
+        [edgeX * 1.15, 0.03 - edgeDrop, 0.068 - Math.abs(edgeX) * 0.45],
+      ], 0.006, 0.0045, 'hair', 'beard-lock-' + edgeIndex);
+      headPivot.add(edgeLock);
+      addCardPair(THREE, createFringedCard, headPivot, {
+        seed: 300 + edgeIndex,
+        width: 0.018,
+        height: 0.03,
+        position: new THREE.Vector3(edgeX, 0.03 - edgeDrop * 0.4, 0.076 - Math.abs(edgeX) * 0.5),
+        up: new THREE.Vector3(0, -1, 0.15),
+        normal: new THREE.Vector3(edgeX * 2, 0.2, 1),
+      });
+    }
+
+    for (var sideburnSide of [-1, 1]) {
+      for (var sideburnLock = 0; sideburnLock < 2; sideburnLock += 1) {
+        var sideburn = hairLock(THREE, materials, [
+          [sideburnSide * (0.09 - sideburnLock * 0.008), 0.128, -0.012 + sideburnLock * 0.01],
+          [sideburnSide * (0.096 - sideburnLock * 0.006), 0.152, -0.004 + sideburnLock * 0.008],
+          [sideburnSide * (0.092 - sideburnLock * 0.004), 0.172, 0.002 + sideburnLock * 0.006],
+        ], 0.0055, 0.0038, 'hair', 'sideburn-' + (sideburnSide > 0 ? 'left' : 'right') + '-' + sideburnLock);
+        headPivot.add(sideburn);
+      }
+    }
+
+    // Heavy dark eyebrows with crossed cards at their outer ends.
+    for (var browSide of [-1, 1]) {
+      var browLabel = browSide > 0 ? 'left' : 'right';
+      var brow = loftMesh(THREE, materials, 'hair', {
+        spine: curveThrough(THREE, [
+          [browSide * 0.012, 0.163, 0.072],
+          [browSide * 0.035, 0.168, 0.075],
+          [browSide * 0.058, 0.162, 0.064],
+        ]),
+        radialSegments: 12,
+        spineSegments: 10,
+        exponent: 2,
+        halfWidth: function (t) {
+          return 0.006 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.75));
+        },
+        halfDepth: function (t) {
+          return 0.004 * Math.sin(Math.PI * Math.min(1, 0.2 + t * 0.7));
+        },
+        fold: foldRidges({ ridges: 7, amplitude: 0.12, envelope: function (t) {
+          return 0.5 + 0.5 * t;
+        } }),
+      });
+      brow.name = 'eyebrow-' + browLabel;
+      headPivot.add(brow);
+      addCardPair(THREE, createFringedCard, headPivot, {
+        seed: 100 + (browSide > 0 ? 0 : 1),
+        width: 0.02,
+        height: 0.016,
+        position: new THREE.Vector3(browSide * 0.042, 0.168, 0.072),
+        up: new THREE.Vector3(browSide, 0.35, 0),
+        normal: new THREE.Vector3(0, 0.2, 1),
+      });
+    }
+
+    // Long drooping mustache: tapered locks past the jaw with crossed cards at
+    // the tips, all under one named group.
+    var mustache = new THREE.Group();
+    mustache.name = 'mustache';
+    headPivot.add(mustache);
+    var mustacheLocks = [
+      { width: 0.0075, drop: 0.04, out: 0.052, depth: 0.006 },
+      { width: 0.0068, drop: 0.055, out: 0.045, depth: 0.0055 },
+      { width: 0.006, drop: 0.07, out: 0.038, depth: 0.005 },
+      { width: 0.005, drop: 0.085, out: 0.03, depth: 0.0045 },
+    ];
+    for (var mustacheSide of [-1, 1]) {
+      for (var [lockIndex, lockSpec] of mustacheLocks.entries()) {
+        var lock = hairLock(THREE, materials, [
+          [mustacheSide * 0.004, 0.116 - lockIndex * 0.002, 0.077],
+          [mustacheSide * (0.018 + lockIndex * 0.002), 0.112 - lockIndex * 0.003, 0.082 - lockIndex * 0.002],
+          [mustacheSide * (lockSpec.out - 0.008), 0.1 - lockIndex * 0.004, 0.078 - lockIndex * 0.003],
+          [mustacheSide * lockSpec.out, 0.116 - lockIndex * 0.004 - lockSpec.drop, 0.07 - lockIndex * 0.002],
+        ], lockSpec.width, lockSpec.depth, 'hair', 'mustache-lock-' + (mustacheSide > 0 ? 'left' : 'right') + '-' + lockIndex);
+        mustache.add(lock);
+      }
+      addCardPair(THREE, createFringedCard, mustache, {
+        seed: 200 + (mustacheSide > 0 ? 0 : 1),
+        width: 0.018,
+        height: 0.036,
+        position: new THREE.Vector3(mustacheSide * 0.046, 0.038, 0.072),
+        up: new THREE.Vector3(mustacheSide * 0.15, -1, 0),
+        normal: new THREE.Vector3(0, 0.1, 1),
+      });
+    }
+  }
+
+  // One closed tube segment between two joint centres.
+  function fingerSegment(THREE, materials, from, to, radius, name) {
+    var segment = new THREE.Mesh(
+      new THREE.TubeGeometry(curveThrough(THREE, [from.toArray(), to.toArray()]), 6, radius, 10, false),
+      materials.skin,
+    );
+    segment.name = name;
+    segment.castShadow = true;
+    segment.receiveShadow = true;
+    return segment;
+  }
+
+  // One articulated hand around the staff: a lofted palm with thenar and heel
+  // bulges, an opposed thumb, four three-phalanx fingers from gripJointCentres,
+  // a knuckle sphere at every joint, nails, scarred knuckles, a brass wrist band,
+  // and the powder-flash burn on the left forearm. It is authored in the staff
+  // frame, so the same wrap math serves both hands and only the palm's placement
+  // differs for the left hand's crossing forearm.
+  function buildHand(THREE, materials, handPivot, side, grip, elbow, shoulderPivot, elbowPivot) {
+    var label = side.toLowerCase();
+    var partNames = side === 'Left'
+      ? { hand: 'hand-left', band: 'wrist-band-left' }
+      : { hand: 'hand-right', band: 'wrist-band-right' };
+    var hand = new THREE.Group();
+    hand.name = partNames.hand;
+    hand.quaternion.copy(shoulderPivot.quaternion.clone().multiply(elbowPivot.quaternion)).invert();
+    handPivot.add(hand);
+
+    var palm = loftMesh(THREE, materials, 'skin', {
+      spine: curveThrough(THREE, [
+        [0.032, -0.042, 0],
+        [0.036, 0, 0.004],
+        [0.032, 0.042, 0],
+      ]),
+      radialSegments: 20,
+      spineSegments: 16,
+      exponent: 2.4,
+      halfWidth: function (t) {
+        return 0.013 + 0.005 * Math.sin(Math.PI * t);
+      },
+      halfDepth: function (t) {
+        return 0.024 + 0.008 * Math.sin(Math.PI * t);
+      },
+      fold: function (t, angle, worldAngle) {
+        var facing = worldAngle === undefined ? angle : worldAngle;
+        return 1 + 0.12 * Math.sin(Math.PI * t) * Math.max(0, Math.cos(facing - 0.6)) * (1 - t);
+      },
+    });
+    palm.name = 'palm-' + label;
+    hand.add(palm);
+
+    for (var finger = 0; finger < 4; finger += 1) {
+      var baseY = 0.026 - finger * 0.016;
+      var joints = gripJointCentres(ARM_RIG.staffRadius, FINGER_RADIUS, finger * 0.14);
+      var previous = new THREE.Vector3(0.026, baseY, 0.008);
+      var firstCentre = null;
+      var lastCentre = null;
+      for (var [joint, jointCentre] of joints.entries()) {
+        var radius = FINGER_RADIUS * (1 - joint * 0.14);
+        var centre = new THREE.Vector3(jointCentre.x, baseY - joint * 0.005, jointCentre.z);
+        hand.add(fingerSegment(THREE, materials, previous, centre, radius, 'finger-' + label + '-' + finger + '-' + joint));
+        var knuckle = new THREE.Mesh(new THREE.SphereGeometry(radius, 12, 10), materials.skin);
+        knuckle.position.copy(centre);
+        knuckle.name = 'knuckle-' + label + '-' + finger + '-' + joint;
+        knuckle.castShadow = true;
+        hand.add(knuckle);
+        if (joint === 0) firstCentre = centre;
+        previous = centre;
+        lastCentre = centre;
+      }
+      var nail = new THREE.Mesh(new THREE.SphereGeometry(FINGER_RADIUS * 0.75, 10, 8), materials.nail);
+      nail.scale.set(0.5, 1.3, 0.4);
+      nail.position.copy(lastCentre).multiplyScalar(1.12);
+      nail.name = 'nail-' + label + '-' + finger;
+      hand.add(nail);
+      if (finger < 2) {
+        var scar = new THREE.Mesh(new THREE.SphereGeometry(0.005, 10, 8), materials['skin-scar']);
+        scar.scale.set(1.3, 0.5, 0.7);
+        scar.position.copy(firstCentre).multiplyScalar(1.04);
+        scar.name = 'knuckle-scar-' + label + '-' + finger;
+        hand.add(scar);
+      }
+    }
+
+    // The thumb crosses the near face of the shaft and rests on the index finger.
+    var thumbJoints = [
+      new THREE.Vector3(0.03, -0.028, 0.018),
+      new THREE.Vector3(0.028, -0.008, 0.026),
+      new THREE.Vector3(0.0196, 0.026, 0.021),
+    ];
+    for (var thumbJoint = 0; thumbJoint < thumbJoints.length - 1; thumbJoint += 1) {
+      hand.add(fingerSegment(THREE, materials, thumbJoints[thumbJoint], thumbJoints[thumbJoint + 1], FINGER_RADIUS * 1.05, 'thumb-' + label + '-' + thumbJoint));
+      var thumbKnuckle = new THREE.Mesh(new THREE.SphereGeometry(FINGER_RADIUS * 1.05, 12, 10), materials.skin);
+      thumbKnuckle.position.copy(thumbJoints[thumbJoint + 1]);
+      thumbKnuckle.name = 'thumb-knuckle-' + label + '-' + thumbJoint;
+      hand.add(thumbKnuckle);
+    }
+
+    var forearmDirection = grip.clone().sub(elbow).normalize();
+    var bandProfile = [
+      new THREE.Vector2(0.053, -0.009),
+      new THREE.Vector2(0.059, -0.007),
+      new THREE.Vector2(0.06, 0),
+      new THREE.Vector2(0.059, 0.007),
+      new THREE.Vector2(0.053, 0.009),
+      new THREE.Vector2(0.053, -0.009),
+    ];
+    var band = new THREE.Mesh(new THREE.LatheGeometry(bandProfile, 28), materials.brass);
+    band.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), forearmDirection);
+    band.position.copy(forearmDirection).multiplyScalar(-0.035);
+    band.name = partNames.band;
+    band.castShadow = true;
+    hand.add(band);
+
+    if (side === 'Left') {
+      var outward = new THREE.Vector3(0, 0, 1);
+      outward.addScaledVector(forearmDirection, -outward.dot(forearmDirection)).normalize();
+      var burnStart = forearmDirection.clone().multiplyScalar(-0.008).addScaledVector(outward, 0.05);
+      var burnEnd = forearmDirection.clone().multiplyScalar(-0.048).addScaledVector(outward, 0.047);
+      var burn = loftMesh(THREE, materials, 'skin-burn', {
+        spine: curveThrough(THREE, [
+          burnStart.toArray(),
+          burnStart.clone().lerp(burnEnd, 0.5).addScaledVector(outward, 0.004).toArray(),
+          burnEnd.toArray(),
+        ]),
+        radialSegments: 12,
+        spineSegments: 12,
+        exponent: 2,
+        halfWidth: function (t) {
+          return 0.008 + 0.007 * Math.sin(Math.PI * t);
+        },
+        halfDepth: function () {
+          return 0.0022;
+        },
+        fold: foldRidges({ ridges: 7, amplitude: 0.25, envelope: function (t) {
+          return Math.sin(Math.PI * t);
+        } }),
+      });
+      burn.name = 'burn';
+      hand.add(burn);
+    }
+
+    return hand;
   }
 
   function buildArm(THREE, materials, root, side, shoulder, grip, pole) {
@@ -466,15 +1166,12 @@ function loftGeometry(options) {
     });
     elbowPivot.add(cuff);
 
-    var palm = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.1, 0.055), materials.skin);
-    palm.castShadow = true;
-    palm.receiveShadow = true;
-    handPivot.add(palm);
+    buildHand(THREE, materials, handPivot, side, grip, elbow, shoulderPivot, elbowPivot);
 
     return { shoulderPivot: shoulderPivot, elbowPivot: elbowPivot, handPivot: handPivot, elbow: elbow };
   }
 
-  function buildFigure(THREE, materials) {
+  function buildFigure(THREE, materials, maxAnisotropy) {
     var chestY = (FIGURE_LANDMARKS.sashTop + FIGURE_LANDMARKS.sashBottom) / 2;
     var root = new THREE.Group();
     root.name = 'figureRoot';
@@ -497,16 +1194,6 @@ function loftGeometry(options) {
     headPivot.name = 'headPivot';
     headPivot.position.y = FIGURE_LANDMARKS.chin - FIGURE_LANDMARKS.shoulder;
     neckPivot.add(headPivot);
-
-    var eyePivotLeft = new THREE.Group();
-    eyePivotLeft.name = 'eyePivotLeft';
-    eyePivotLeft.position.set(0.036, 0.15, 0.072);
-    headPivot.add(eyePivotLeft);
-
-    var eyePivotRight = new THREE.Group();
-    eyePivotRight.name = 'eyePivotRight';
-    eyePivotRight.position.set(-0.036, 0.15, 0.072);
-    headPivot.add(eyePivotRight);
 
     var staffPivot = new THREE.Group();
     staffPivot.name = 'staffPivot';
@@ -555,7 +1242,8 @@ function loftGeometry(options) {
     });
     chestGroup.add(bodice);
 
-    // Neck from the shoulders into the collar opening.
+    // Thick neck from the shoulders into the collar opening, with the
+    // sternocleidomastoid ridges rising under the jaw.
     var neck = loftMesh(THREE, materials, 'skin', {
       spine: curveThrough(THREE, [
         [0, 0, 0],
@@ -565,34 +1253,20 @@ function loftGeometry(options) {
       radialSegments: 24,
       exponent: 2,
       halfWidth: function (t) {
-        return 0.078 - 0.018 * t;
+        return 0.085 - 0.02 * t;
       },
       halfDepth: function (t) {
-        return 0.072 - 0.018 * t;
+        return 0.08 - 0.02 * t;
       },
+      fold: foldRidges({ ridges: 2, amplitude: 0.04, phase: 1.2, envelope: function (t) {
+        return 0.3 + 0.7 * t;
+      } }),
     });
     neckPivot.add(neck);
 
     // Head base between the chin and the adult head top, from the baked head rows.
-    var headBottom = REFERENCE_PROFILES.parts.head[0].h;
-    var headTop = REFERENCE_PROFILES.parts.head.at(-1).h;
-    var head = loftMesh(THREE, materials, 'skin', {
-      spine: curveThrough(THREE, [
-        [0, headBottom - FIGURE_LANDMARKS.chin, 0],
-        [0, (headBottom + headTop) / 2 - FIGURE_LANDMARKS.chin, 0.008],
-        [0, headTop - FIGURE_LANDMARKS.chin, 0],
-      ]),
-      radialSegments: 32,
-      exponent: 2.1,
-      bevel: 0.3,
-      halfWidth: function (t) {
-        return profileAt('head', headBottom + (headTop - headBottom) * t).halfWidth;
-      },
-      halfDepth: function (t) {
-        return profileAt('head', headBottom + (headTop - headBottom) * t).halfDepth;
-      },
-    });
-    headPivot.add(head);
+    var createFringedCard = fringeCardFactory(THREE, materials, maxAnisotropy);
+    buildHead(THREE, materials, headPivot, createFringedCard);
 
     // Kaftan skirt, flared and pleated, closed at both ends.
     var skirtTop = FIGURE_LANDMARKS.sashBottom;
@@ -824,6 +1498,8 @@ function loftGeometry(options) {
       shoulderPivotRight: arms.Right.shoulderPivot,
       elbowPivotLeft: arms.Left.elbowPivot,
       elbowPivotRight: arms.Right.elbowPivot,
+      handPivotLeft: arms.Left.handPivot,
+      handPivotRight: arms.Right.handPivot,
     };
   }
 
@@ -1014,7 +1690,7 @@ function loftGeometry(options) {
     try {
       var scene = new THREE.Scene();
       var materials = createMaterialSet(THREE);
-      var figure = buildFigure(THREE, materials);
+      var figure = buildFigure(THREE, materials, Math.min(8, renderer.capabilities.getMaxAnisotropy()));
       scene.add(figure.root);
       var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
       var frameBox = computeFrameBox(THREE, figure.root);
