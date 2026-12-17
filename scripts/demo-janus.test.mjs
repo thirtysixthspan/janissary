@@ -49,6 +49,7 @@ const SOLDIER_SOURCE = fs.readFileSync(SOLDIER_FILE, 'utf8');
 const LOADING_TEXT = 'Loading 3D viewer…';
 const WEBGL_FAILURE_TEXT = 'This demo requires WebGL, which is unavailable in this browser.';
 const LOAD_FAILURE_TEXT = 'This demo could not load its 3D viewer.';
+const NOSCRIPT_TEXT = 'This demo requires JavaScript, which is disabled in this browser.';
 const ACCESSIBLE_NAME = 'Rotating 3D rendering of a Janissary soldier';
 
 function matches(source, pattern) {
@@ -69,6 +70,10 @@ function inlineScriptBodies(html) {
 
 function stylesheetHrefs(html) {
   return matches(html, /<link\b[^>]*\brel="stylesheet"[^>]*>/gi).map((match) => /\bhref="([^"]+)"/.exec(match[0])[1]);
+}
+
+function noscriptBlocks(html) {
+  return matches(html, /<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi).map((match) => match[1]);
 }
 
 function statusTag(html) {
@@ -259,13 +264,27 @@ describe('demo/janus page shell', () => {
     it('shows no other on-page text', () => {
       const withoutScripts = INDEX_SOURCE.replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
       const withoutStatus = withoutScripts.replaceAll(/<div\b[^>]*\bid="status"[^>]*>[\s\S]*?<\/div>/gi, '');
-      const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(withoutStatus)[1];
+      const withoutNoscript = withoutStatus.replaceAll(/<noscript\b[^>]*>[\s\S]*?<\/noscript>/gi, '');
+      const body = /<body[^>]*>([\s\S]*)<\/body>/i.exec(withoutNoscript)[1];
       expect(body.replaceAll(/<[^>]*>/g, '').trim()).toBe('');
     });
 
     it('carries both exact failure sentences', () => {
       expect(INDEX_SOURCE).toContain(LOAD_FAILURE_TEXT);
       expect(SOLDIER_SOURCE).toContain(WEBGL_FAILURE_TEXT);
+    });
+  });
+
+  describe('no-JavaScript fallback', () => {
+    it('has exactly one noscript block with the JavaScript requirement', () => {
+      const blocks = noscriptBlocks(INDEX_SOURCE);
+      expect(blocks).toHaveLength(1);
+      expect(blocks[0]).toContain(NOSCRIPT_TEXT);
+    });
+
+    it('hides the loading line from inside the noscript block', () => {
+      const style = /<style\b[^>]*>([\s\S]*?)<\/style>/i.exec(noscriptBlocks(INDEX_SOURCE)[0])[1];
+      expect(readRule(style, '#status')).toMatch(/display:\s*none/);
     });
   });
 

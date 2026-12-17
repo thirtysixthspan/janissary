@@ -10,6 +10,10 @@
   <canvas id="viewer" role="img" aria-label="Rotating 3D rendering of a Janissary soldier"></canvas>
   <div class="vignette" aria-hidden="true"></div>
   <div id="status" class="status" role="status" data-state="loading">Loading 3D viewer…</div>
+  <noscript>
+    <style>#status { display: none; }</style>
+    <div class="status">This demo requires JavaScript, which is disabled in this browser.</div>
+  </noscript>
   <script>
     function viewerScriptFailed() {
       var status = document.getElementById('status');

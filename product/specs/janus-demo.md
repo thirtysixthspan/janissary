@@ -6,6 +6,10 @@ The Janus demo is a standalone, passive Three.js showcase that a visitor opens d
 
 The page carries one centered status line over the backdrop, exposed as a polite live region. While the scripts and scene load it reads `Loading 3D viewer…`, using the single-character ellipsis. When the first frame renders successfully, the status line disappears.
 
+### No JavaScript
+
+The viewer needs JavaScript to run. When scripting is disabled, the page shows one centered sentence in place of the loading line: `This demo requires JavaScript, which is disabled in this browser.` The loading line is not left up, and the studio backdrop stays visible. When scripting is enabled, the fallback never appears.
+
 ### Failure states
 
 A failure replaces the loading line with one exact sentence and stays visible:
