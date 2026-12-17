@@ -2,8 +2,6 @@
 
 ## ready
 
-* Add a `serve <directory path>` command that starts a http server to serve a directory of files from either a local or remote workspace. `serve stop <path>` stops the server. `serve stop all` stops all servers. The server for a workspace must be terminated when the workspace is decommisioned. The command should return a URL where `open page <path/file.html>` can access relative references such as `style.css` or `img/chart.png` resolving to files in that directory or below it, and nothing outside it is reachable. 
-
 * Replace the documentation landing page hero image with a hero video of a real OpenCode build.
   Record a 45–60 second 1920×1080 video at 30 fps with short captions and no audio by default (quiet licensed music is allowed), then use it in place of `/screenshots/demo.png` on the documentation landing page. The video follows one end-to-end Janissary workflow in a dedicated demo repository: open the default profile, find and read a ready plan for a Three.js rendering of a Janissary soldier, launch the opencode harness with DeepSeek V4.1 Flash 1214 Fast at high effort from the `janus` tab, run `build-a-complex-feature.md` through the task picker, watch the build, and open the finished spinning rendering in a browser tab.
 
