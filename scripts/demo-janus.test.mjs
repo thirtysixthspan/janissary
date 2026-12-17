@@ -1868,6 +1868,27 @@ describe('demo/janus finished figure', () => {
     expect(scalpBox.min.z).toBeLessThan(headBox.min.z);
   });
 
+  it('normalizes fold occlusion against the unsplit head across the scalp boundary', () => {
+    const figure = harness.scene.getObjectByName('figureRoot');
+    const byPosition = (mesh) => {
+      const position = mesh.geometry.getAttribute('position');
+      const colour = mesh.geometry.getAttribute('color');
+      const map = new Map();
+      for (let index = 0; index < position.count; index += 1) {
+        const key = [position.getX(index), position.getY(index), position.getZ(index)].join(',');
+        map.set(key, [colour.getX(index), colour.getY(index), colour.getZ(index)]);
+      }
+      return map;
+    };
+    const headColours = byPosition(figure.getObjectByName('head'));
+    const scalpColours = byPosition(figure.getObjectByName('shavedScalp'));
+    const shared = [...scalpColours.keys()].filter((key) => headColours.has(key));
+    expect(shared.length).toBeGreaterThan(0);
+    for (const key of shared) {
+      expect(scalpColours.get(key), key).toEqual(headColours.get(key));
+    }
+  });
+
   it('splits a loft without dropping or moving a triangle', () => {
     const { THREE, context } = harness;
     const spine = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 1, 0)]);
@@ -1895,5 +1916,19 @@ describe('demo/janus finished figure', () => {
     for (const key of [...band, ...rest]) expect(original.has(key), key).toBe(true);
     expect(new Set([...band, ...rest])).toEqual(original);
     expect([...band].filter((key) => rest.has(key)).length).toBeGreaterThan(0);
+    expect(parts.band.userData.foldMaxDepth).toBeUndefined();
+    expect(parts.rest.userData.foldMaxDepth).toBeUndefined();
+    const folded = context.loftGeometry({
+      ...options,
+      halfWidth: () => 0.1,
+      halfDepth: () => 0.1,
+      fold: (t, angle) => 1 - 0.2 * Math.sin(angle) ** 2,
+    });
+    const depths = folded.getAttribute('foldDepth');
+    let maxDepth = 0;
+    for (let index = 0; index < depths.count; index += 1) maxDepth = Math.max(maxDepth, depths.getX(index));
+    const foldedParts = context.splitLoftBand(THREE, folded, options, (t, angle) => angle > 0 && angle < Math.PI);
+    expect(foldedParts.band.userData.foldMaxDepth).toBe(maxDepth);
+    expect(foldedParts.rest.userData.foldMaxDepth).toBe(maxDepth);
   });
 });

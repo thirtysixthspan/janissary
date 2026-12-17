@@ -522,10 +522,18 @@ function splitLoftBand(THREE, geometry, options, inBand) {
     for (var offset = quad * 6; offset < quad * 6 + 6; offset += 1) target.push(index.getX(offset));
   }
   for (var cap = spineSegments * radialSegments * 6; cap < index.count; cap += 1) restIndices.push(index.getX(cap));
-  return {
-    band: subsetGeometry(THREE, geometry, bandIndices),
-    rest: subsetGeometry(THREE, geometry, restIndices),
-  };
+  var band = subsetGeometry(THREE, geometry, bandIndices);
+  var rest = subsetGeometry(THREE, geometry, restIndices);
+  var depths = geometry.getAttribute('foldDepth');
+  if (depths) {
+    var foldMaxDepth = 0;
+    for (var vertex = 0; vertex < depths.count; vertex += 1) {
+      foldMaxDepth = Math.max(foldMaxDepth, depths.getX(vertex));
+    }
+    band.userData.foldMaxDepth = foldMaxDepth;
+    rest.userData.foldMaxDepth = foldMaxDepth;
+  }
+  return { band: band, rest: rest };
 }
 
 // Deterministic PRNG for the hair-card masks; the material pass reuses it for its
@@ -3339,9 +3347,12 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       if (!depths) continue;
       var values = darkening.get(foldGeometry);
       if (values) {
-        var maxDepth = 0;
-        for (let vertex = 0; vertex < depths.count; vertex += 1) {
-          maxDepth = Math.max(maxDepth, depths.getX(vertex));
+        var maxDepth = foldGeometry.userData.foldMaxDepth;
+        if (maxDepth === undefined) {
+          maxDepth = 0;
+          for (let vertex = 0; vertex < depths.count; vertex += 1) {
+            maxDepth = Math.max(maxDepth, depths.getX(vertex));
+          }
         }
         for (let vertex = 0; vertex < depths.count; vertex += 1) {
           values[vertex] = Math.max(values[vertex], foldOcclusion(depths.getX(vertex), maxDepth));
