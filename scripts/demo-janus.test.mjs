@@ -155,11 +155,15 @@ function createRenderHarness(options = {}) {
   let scene = null;
   let rendererOptions = null;
   let observerCallback = null;
+  let animationLoop = null;
   let sizeCalls = 0;
 
   const renderer = {
     shadowMap: {},
     capabilities: { getMaxAnisotropy: () => 16 },
+    setAnimationLoop(callback) {
+      animationLoop = callback;
+    },
     setPixelRatio(ratio) {
       pixelRatios.push(ratio);
     },
@@ -199,6 +203,7 @@ function createRenderHarness(options = {}) {
     createElement: () => createCanvasElement(options, fillStyles),
   };
   context.devicePixelRatio = options.devicePixelRatio ?? 1;
+  context.performance = { now: () => 0 };
 
   if (options.withObserver) {
     context.ResizeObserver = class {
@@ -235,6 +240,9 @@ function createRenderHarness(options = {}) {
     context,
     rendererOptions,
     fireObserver: () => observerCallback(),
+    get animationLoop() {
+      return animationLoop;
+    },
   };
 }
 
@@ -1930,5 +1938,251 @@ describe('demo/janus finished figure', () => {
     const foldedParts = context.splitLoftBand(THREE, folded, options, (t, angle) => angle > 0 && angle < Math.PI);
     expect(foldedParts.band.userData.foldMaxDepth).toBe(maxDepth);
     expect(foldedParts.rest.userData.foldMaxDepth).toBe(maxDepth);
+  });
+});
+
+const IDLE_DEGREE = Math.PI / 180;
+const IDLE_FIELDS = [
+  'chestDepth',
+  'chestWidth',
+  'elbowOffsetLeft',
+  'elbowOffsetRight',
+  'eyeYaw',
+  'headYaw',
+  'lift',
+  'neckYaw',
+  'shoulderOffsetLeft',
+  'shoulderOffsetRight',
+  'staffTilt',
+];
+const IDLE_ARM_FIELDS = ['shoulderOffsetLeft', 'shoulderOffsetRight', 'elbowOffsetLeft', 'elbowOffsetRight'];
+
+function idleGlobals() {
+  const context = soldierGlobals();
+  return {
+    context,
+    idlePose: vm.runInContext('idlePose', context),
+    rig: vm.runInContext('ARM_RIG', context),
+  };
+}
+
+function idleSamples(idlePose, start, end, step) {
+  const samples = [];
+  for (let seconds = start; seconds <= end; seconds += step) {
+    samples.push({ seconds, pose: idlePose(seconds, {}) });
+  }
+  return samples;
+}
+
+function idleShoulder(rig, side, pose) {
+  const point = rig['shoulder' + side];
+  return [point[0], point[1] + pose.lift, point[2]];
+}
+
+function idleGrip(rig, side, pose) {
+  const point = rig['grip' + side];
+  return [point[0], point[1] * Math.cos(pose.staffTilt), point[2] + point[1] * Math.sin(pose.staffTilt)];
+}
+
+function idleUnit(vector) {
+  const length = Math.hypot(...vector);
+  return vector.map((value) => value / length);
+}
+
+function idleDot(first, second) {
+  return first.reduce((sum, value, index) => sum + value * second[index], 0);
+}
+
+function idleCross(first, second) {
+  return [
+    first[1] * second[2] - first[2] * second[1],
+    first[2] * second[0] - first[0] * second[2],
+    first[0] * second[1] - first[1] * second[0],
+  ];
+}
+
+// Rebuilds one arm's elbow from the rig and the returned pose offsets, the same
+// way the loop does, so the offsets can be checked against the geometry.
+function idleElbowFromPose(rig, side, pose) {
+  const upperArm = rig.upperArm;
+  const forearm = rig.forearm;
+  const shoulder = idleShoulder(rig, side, pose);
+  const grip = idleGrip(rig, side, pose);
+  const axis = grip.map((value, index) => value - shoulder[index]);
+  const distance = Math.hypot(...axis);
+  const reach = Math.min(Math.max(distance, Math.abs(upperArm - forearm) + 0.001), upperArm + forearm - 0.001);
+  const angle = rig['elbowAngle' + side] + pose['elbowOffset' + side];
+  const reconstructed = Math.sqrt(upperArm * upperArm + forearm * forearm - 2 * upperArm * forearm * Math.cos(angle));
+  const along = (upperArm * upperArm - forearm * forearm + reconstructed * reconstructed) / (2 * reconstructed);
+  const height = Math.sqrt(Math.max(0, upperArm * upperArm - along * along));
+  const unitAxis = axis.map((value) => value / distance);
+  const pole = rig['elbowPole' + side];
+  const perpendicular = idleUnit(pole.map((value, index) => value - unitAxis[index] * idleDot(pole, unitAxis)));
+  const elbow = shoulder.map((value, index) => value + unitAxis[index] * along + perpendicular[index] * height);
+  return { shoulder, grip, elbow, angle, reach, reconstructed };
+}
+
+describe('demo/janus resting idle', () => {
+  it('evaluates in a bare vm and defines idlePose and ARM_RIG', () => {
+    const context = soldierGlobals();
+    expect(vm.runInContext('typeof idlePose', context)).toBe('function');
+    expect(vm.runInContext('typeof ARM_RIG', context)).toBe('object');
+  });
+
+  it('carries the rest fields with no duplicated pole or hand point', () => {
+    const { rig } = idleGlobals();
+    for (const field of [
+      'upperArm',
+      'forearm',
+      'shoulderLeft',
+      'shoulderRight',
+      'gripLeft',
+      'gripRight',
+      'elbowPoleLeft',
+      'elbowPoleRight',
+      'staffRadius',
+      'elbowLeft',
+      'elbowRight',
+      'elbowAngleLeft',
+      'elbowAngleRight',
+    ]) {
+      expect(rig[field], field).toBeDefined();
+    }
+    for (const side of ['Left', 'Right']) {
+      expect(Math.hypot(...rig['elbowPole' + side])).toBeCloseTo(1, 2);
+      expect(rig['elbow' + side]).toHaveLength(3);
+      expect(typeof rig['elbowAngle' + side]).toBe('number');
+    }
+    const keys = Object.keys(rig);
+    expect(keys.filter((key) => /pole/i.test(key)).toSorted((a, b) => a.localeCompare(b))).toEqual(['elbowPoleLeft', 'elbowPoleRight']);
+    expect(keys.filter((key) => /grip|hand/i.test(key)).toSorted((a, b) => a.localeCompare(b))).toEqual(['gripLeft', 'gripRight']);
+  });
+
+  it('repeats exactly every 20 seconds', () => {
+    const { idlePose } = idleGlobals();
+    for (const { seconds, pose } of idleSamples(idlePose, 0, 19.95, 0.05)) {
+      const later = idlePose(seconds + 20, {});
+      for (const field of IDLE_FIELDS) {
+        expect(Math.abs(pose[field] - later[field]), field + ' at ' + seconds).toBeLessThan(1e-9);
+      }
+    }
+  });
+
+  it('starts at the rest pose', () => {
+    const { idlePose } = idleGlobals();
+    const pose = idlePose(0, {});
+    expect(pose.neckYaw).toBe(0);
+    expect(pose.headYaw).toBe(0);
+    expect(pose.eyeYaw).toBe(0);
+    expect(pose.staffTilt).toBe(0);
+    for (const field of IDLE_ARM_FIELDS) expect(pose[field], field).toBe(0);
+    expect(pose.chestWidth).toBeCloseTo(1.005, 12);
+    expect(pose.chestDepth).toBeCloseTo(1.0075, 12);
+    expect(pose.lift).toBeCloseTo(0.0015, 12);
+  });
+
+  it('keeps every value inside its bound and splits the look 40/60', () => {
+    const { idlePose } = idleGlobals();
+    for (const { pose } of idleSamples(idlePose, 0, 40, 0.05)) {
+      expect(pose.chestDepth).toBeLessThanOrEqual(1.015 + 1e-12);
+      expect(pose.chestWidth).toBeLessThanOrEqual(1.01 + 1e-12);
+      expect(pose.lift).toBeLessThanOrEqual(0.003 + 1e-12);
+      expect(Math.abs(pose.neckYaw + pose.headYaw)).toBeLessThanOrEqual(25 * IDLE_DEGREE + 1e-12);
+      expect(Math.abs(pose.eyeYaw)).toBeLessThanOrEqual(10 * IDLE_DEGREE + 1e-12);
+      expect(Math.abs(pose.staffTilt)).toBeLessThanOrEqual(1 * IDLE_DEGREE + 1e-12);
+      for (const field of IDLE_ARM_FIELDS) {
+        expect(Math.abs(pose[field]), field).toBeLessThanOrEqual(3 * IDLE_DEGREE + 1e-12);
+      }
+      const look = pose.neckYaw + pose.headYaw;
+      if (Math.abs(look) > 1e-9) {
+        expect(pose.neckYaw / look).toBeCloseTo(0.4, 12);
+        expect(pose.headYaw / look).toBeCloseTo(0.6, 12);
+      }
+    }
+  });
+
+  it('solves both arms onto the tilted staff', () => {
+    const { idlePose, rig } = idleGlobals();
+    for (const { seconds, pose } of idleSamples(idlePose, 0, 40, 0.05)) {
+      for (const side of ['Left', 'Right']) {
+        const label = side + ' at ' + seconds;
+        const solved = idleElbowFromPose(rig, side, pose);
+        expect(solved.reconstructed, label).toBeCloseTo(solved.reach, 9);
+        const upper = solved.elbow.map((value, index) => value - solved.shoulder[index]);
+        const forearm = solved.elbow.map((value, index) => value - solved.grip[index]);
+        expect(Math.hypot(...upper), label).toBeCloseTo(rig.upperArm, 9);
+        expect(Math.hypot(...forearm), label).toBeCloseTo(rig.forearm, 9);
+        const interior = Math.acos(Math.min(1, Math.max(-1, idleDot(upper, forearm) / (rig.upperArm * rig.forearm))));
+        expect(interior, label).toBeCloseTo(solved.angle, 9);
+        const restShoulder = [rig['shoulder' + side][0], rig['shoulder' + side][1] + 0.0015, rig['shoulder' + side][2]];
+        const restUpper = rig['elbow' + side].map((value, index) => value - restShoulder[index]);
+        const swing = Math.atan2(Math.hypot(...idleCross(restUpper, upper)), idleDot(restUpper, upper));
+        expect(swing, label).toBeCloseTo(pose['shoulderOffset' + side], 9);
+        const hand = solved.shoulder.map(
+          (value, index) => value + rig.upperArm * idleUnit(upper)[index] - rig.forearm * idleUnit(forearm)[index],
+        );
+        expect(Math.hypot(...hand.map((value, index) => value - solved.grip[index])), label).toBeLessThan(0.002);
+      }
+    }
+  });
+
+  it('turns the head once each way for two seconds and breathes five times', () => {
+    const { idlePose } = idleGlobals();
+    const samples = idleSamples(idlePose, 0, 19.95, 0.05);
+    const limit = 25 * IDLE_DEGREE;
+    const look = samples.map(({ pose }) => pose.neckYaw + pose.headYaw);
+    const highest = Math.max(...look);
+    const lowest = Math.min(...look);
+    expect(highest).toBeCloseTo(limit, 9);
+    expect(lowest).toBeCloseTo(-limit, 9);
+    expect(look.indexOf(highest)).toBeLessThan(look.indexOf(lowest));
+    for (const extreme of [limit, -limit]) {
+      const held = look.filter((value) => Math.abs(value - extreme) < 1e-6).length;
+      expect(held).toBeGreaterThanOrEqual(40);
+      expect(held).toBeLessThanOrEqual(41);
+    }
+    const breathPeaks = samples.filter(({ pose }) => pose.chestDepth >= 1.015 - 1e-9).map(({ seconds }) => seconds);
+    expect(breathPeaks).toHaveLength(5);
+    for (const [index, seconds] of breathPeaks.entries()) expect(seconds).toBeCloseTo(1 + index * 4, 1);
+  });
+
+  it('keeps adjacent samples within each curve peak rate', () => {
+    const { idlePose } = idleGlobals();
+    const samples = idleSamples(idlePose, 0, 40, 0.05);
+    for (let index = 1; index < samples.length; index += 1) {
+      const before = samples[index - 1].pose;
+      const after = samples[index].pose;
+      expect(Math.abs(after.chestDepth - before.chestDepth)).toBeLessThanOrEqual(0.0015);
+      expect(Math.abs(after.chestWidth - before.chestWidth)).toBeLessThanOrEqual(0.001);
+      expect(Math.abs(after.lift - before.lift)).toBeLessThanOrEqual(0.0003);
+      expect(Math.abs(after.neckYaw + after.headYaw - before.neckYaw - before.headYaw)).toBeLessThanOrEqual(1.35 * IDLE_DEGREE);
+      expect(Math.abs(after.eyeYaw - before.eyeYaw)).toBeLessThanOrEqual(1.4 * IDLE_DEGREE);
+      expect(Math.abs(after.staffTilt - before.staffTilt)).toBeLessThanOrEqual(0.02 * IDLE_DEGREE);
+      for (const field of IDLE_ARM_FIELDS) {
+        expect(Math.abs(after[field] - before[field]), field).toBeLessThanOrEqual(0.2 * IDLE_DEGREE);
+      }
+    }
+  });
+
+  it('reuses out and writes only the documented numeric fields', () => {
+    const { idlePose } = idleGlobals();
+    const out = {};
+    expect(idlePose(3.7, out)).toBe(out);
+    expect(Object.keys(out).toSorted((a, b) => a.localeCompare(b))).toEqual([...IDLE_FIELDS].toSorted((a, b) => a.localeCompare(b)));
+    for (const field of IDLE_FIELDS) expect(typeof out[field]).toBe('number');
+  });
+
+  it('applies a frame through the render harness loop', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    expect(harness.animationLoop).toBeTypeOf('function');
+    expect(() => harness.animationLoop(1000)).not.toThrow();
+  });
+
+  it('runs on one clamped THREE.Timer loop', () => {
+    expect(SOLDIER_SOURCE).toContain('THREE.Timer');
+    expect(SOLDIER_SOURCE).toContain('timer.connect(document)');
+    expect(SOLDIER_SOURCE).toContain('setAnimationLoop');
+    expect(SOLDIER_SOURCE).not.toContain('THREE.Clock');
+    expect(SOLDIER_SOURCE).toMatch(/Math\.min\(timer\.getDelta\(\), 0\.1\)/);
   });
 });

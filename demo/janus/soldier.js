@@ -1066,6 +1066,135 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
   return centres;
 }
 
+// ---- Resting idle ----
+// One 20 s cycle in step with the turntable: the breath every 4 s, the look every
+// 20 s, and the staff rock every 10 s. Pure arithmetic only, so a bare node:vm
+// evaluation drives it without THREE or a document, and it allocates nothing.
+
+var IDLE_TWO_PI = Math.PI * 2;
+var IDLE_BREATH_PERIOD = 4;
+var IDLE_LOOK_PERIOD = 20;
+var IDLE_STAFF_PERIOD = 10;
+var IDLE_LOOK_LIMIT = (25 * Math.PI) / 180;
+var IDLE_EYE_LIMIT = (10 * Math.PI) / 180;
+var IDLE_EYE_LEAD = 0.2;
+// The left arm rests almost straight, so its elbow angle changes about 40 rad per
+// metre of shoulder-to-grip distance; this tilt keeps every arm offset under 3°.
+var IDLE_STAFF_ROCK = (0.05 * Math.PI) / 180;
+var IDLE_REACH_MARGIN = 0.001;
+var IDLE_CHEST_WIDTH = 0.01;
+var IDLE_CHEST_DEPTH = 0.015;
+var IDLE_LIFT = 0.003;
+var IDLE_REST_LIFT = IDLE_LIFT * 0.5;
+var IDLE_ELBOW = [0, 0, 0];
+
+function idleModulo(value, period) {
+  return value - Math.floor(value / period) * period;
+}
+
+function idleClamp(value, minimum, maximum) {
+  return Math.min(Math.max(value, minimum), maximum);
+}
+
+function idleRamp(value, start, duration, from, to) {
+  var phase = idleClamp((value - start) / duration, 0, 1);
+  return from + (to - from) * (0.5 - 0.5 * Math.cos(Math.PI * phase));
+}
+
+// The look curve: centre, left hold, centre, right hold, centre over 20 s.
+function idleLook(seconds) {
+  var t = idleModulo(seconds, IDLE_LOOK_PERIOD);
+  if (t < 2) return 0;
+  if (t < 3.5) return idleRamp(t, 2, 1.5, 0, IDLE_LOOK_LIMIT);
+  if (t < 5.5) return IDLE_LOOK_LIMIT;
+  if (t < 7) return idleRamp(t, 5.5, 1.5, IDLE_LOOK_LIMIT, 0);
+  if (t < 10) return 0;
+  if (t < 11.5) return idleRamp(t, 10, 1.5, 0, -IDLE_LOOK_LIMIT);
+  if (t < 13.5) return -IDLE_LOOK_LIMIT;
+  if (t < 15) return idleRamp(t, 13.5, 1.5, -IDLE_LOOK_LIMIT, 0);
+  return 0;
+}
+
+// Solves one arm for the lifted shoulder and the tilted staff, writing the elbow
+// point into out and returning the interior elbow angle.
+function idleSolveArm(rig, shoulder, grip, pole, lift, tilt, out) {
+  var upperArm = rig.upperArm;
+  var forearm = rig.forearm;
+  var shoulderY = shoulder[1] + lift;
+  var gripY = grip[1] * Math.cos(tilt);
+  var gripZ = grip[2] + grip[1] * Math.sin(tilt);
+  var reachX = grip[0] - shoulder[0];
+  var reachY = gripY - shoulderY;
+  var reachZ = gripZ - shoulder[2];
+  var distance = Math.hypot(reachX, reachY, reachZ);
+  var reach = idleClamp(distance, Math.abs(upperArm - forearm) + IDLE_REACH_MARGIN, upperArm + forearm - IDLE_REACH_MARGIN);
+  var along = (upperArm * upperArm - forearm * forearm + reach * reach) / (2 * reach);
+  var height = Math.sqrt(Math.max(0, upperArm * upperArm - along * along));
+  var axisX = reachX / distance;
+  var axisY = reachY / distance;
+  var axisZ = reachZ / distance;
+  var poleAlong = pole[0] * axisX + pole[1] * axisY + pole[2] * axisZ;
+  var perpendicularX = pole[0] - axisX * poleAlong;
+  var perpendicularY = pole[1] - axisY * poleAlong;
+  var perpendicularZ = pole[2] - axisZ * poleAlong;
+  var perpendicularLength = Math.hypot(perpendicularX, perpendicularY, perpendicularZ);
+  out[0] = shoulder[0] + axisX * along + (perpendicularX / perpendicularLength) * height;
+  out[1] = shoulderY + axisY * along + (perpendicularY / perpendicularLength) * height;
+  out[2] = shoulder[2] + axisZ * along + (perpendicularZ / perpendicularLength) * height;
+  return Math.acos(idleClamp((upperArm * upperArm + forearm * forearm - reach * reach) / (2 * upperArm * forearm), -1, 1));
+}
+
+// Writes one arm's angular offsets from its rest solve.
+function idleArmOffsets(rig, side, lift, tilt, out) {
+  var left = side === 'Left';
+  var shoulder = left ? rig.shoulderLeft : rig.shoulderRight;
+  var grip = left ? rig.gripLeft : rig.gripRight;
+  var pole = left ? rig.elbowPoleLeft : rig.elbowPoleRight;
+  var restElbow = left ? rig.elbowLeft : rig.elbowRight;
+  var restAngle = left ? rig.elbowAngleLeft : rig.elbowAngleRight;
+  var angle = idleSolveArm(rig, shoulder, grip, pole, lift, tilt, IDLE_ELBOW);
+  var upperX = IDLE_ELBOW[0] - shoulder[0];
+  var upperY = IDLE_ELBOW[1] - (shoulder[1] + lift);
+  var upperZ = IDLE_ELBOW[2] - shoulder[2];
+  var restX = restElbow[0] - shoulder[0];
+  var restY = restElbow[1] - (shoulder[1] + IDLE_REST_LIFT);
+  var restZ = restElbow[2] - shoulder[2];
+  var crossX = restY * upperZ - restZ * upperY;
+  var crossY = restZ * upperX - restX * upperZ;
+  var crossZ = restX * upperY - restY * upperX;
+  var swing = Math.atan2(Math.hypot(crossX, crossY, crossZ), restX * upperX + restY * upperY + restZ * upperZ);
+  if (left) {
+    out.shoulderOffsetLeft = swing;
+    out.elbowOffsetLeft = angle - restAngle;
+  } else {
+    out.shoulderOffsetRight = swing;
+    out.elbowOffsetRight = angle - restAngle;
+  }
+}
+
+// The rest solve is the t = 0 pose: mid-breath, shoulder lifted, staff vertical.
+ARM_RIG.elbowLeft = [0, 0, 0];
+ARM_RIG.elbowRight = [0, 0, 0];
+ARM_RIG.elbowAngleLeft = idleSolveArm(ARM_RIG, ARM_RIG.shoulderLeft, ARM_RIG.gripLeft, ARM_RIG.elbowPoleLeft, IDLE_REST_LIFT, 0, ARM_RIG.elbowLeft);
+ARM_RIG.elbowAngleRight = idleSolveArm(ARM_RIG, ARM_RIG.shoulderRight, ARM_RIG.gripRight, ARM_RIG.elbowPoleRight, IDLE_REST_LIFT, 0, ARM_RIG.elbowRight);
+
+// Writes every idle field into out and returns it. Each field is a number, so
+// out's shape never changes after startup.
+function idlePose(seconds, out) {
+  var breath = 0.5 + 0.5 * Math.sin((IDLE_TWO_PI * idleModulo(seconds, IDLE_BREATH_PERIOD)) / IDLE_BREATH_PERIOD);
+  out.chestWidth = 1 + IDLE_CHEST_WIDTH * breath;
+  out.chestDepth = 1 + IDLE_CHEST_DEPTH * breath;
+  out.lift = IDLE_LIFT * breath;
+  var look = idleLook(seconds);
+  out.neckYaw = look * 0.4;
+  out.headYaw = look * 0.6;
+  out.eyeYaw = idleClamp(idleLook(seconds + IDLE_EYE_LEAD) - look, -IDLE_EYE_LIMIT, IDLE_EYE_LIMIT);
+  out.staffTilt = IDLE_STAFF_ROCK * Math.sin((IDLE_TWO_PI * idleModulo(seconds, IDLE_STAFF_PERIOD)) / IDLE_STAFF_PERIOD);
+  idleArmOffsets(ARM_RIG, 'Left', out.lift, out.staffTilt, out);
+  idleArmOffsets(ARM_RIG, 'Right', out.lift, out.staffTilt, out);
+  return out;
+}
+
 (function () {
   function showWebGLFailure(status) {
     var state = status.dataset.state;
@@ -3997,6 +4126,72 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
     return key;
   }
 
+  // Applies one idle pose to the figure's pivots. Every vector and quaternion is
+  // reused, so a frame allocates nothing.
+  function idleApplier(THREE, figure) {
+    var up = new THREE.Vector3(0, -1, 0);
+    var shoulder = new THREE.Vector3();
+    var grip = new THREE.Vector3();
+    var axis = new THREE.Vector3();
+    var perpendicular = new THREE.Vector3();
+    var elbow = new THREE.Vector3();
+    var direction = new THREE.Vector3();
+    var inverse = new THREE.Quaternion();
+    var eyes = [figure.root.getObjectByName('eye-left'), figure.root.getObjectByName('eye-right')];
+    var arms = [
+      {
+        pivot: figure.shoulderPivotLeft,
+        elbowPivot: figure.elbowPivotLeft,
+        shoulder: ARM_RIG.shoulderLeft,
+        grip: ARM_RIG.gripLeft,
+        pole: ARM_RIG.elbowPoleLeft,
+        restAngle: ARM_RIG.elbowAngleLeft,
+        offset: 'elbowOffsetLeft',
+      },
+      {
+        pivot: figure.shoulderPivotRight,
+        elbowPivot: figure.elbowPivotRight,
+        shoulder: ARM_RIG.shoulderRight,
+        grip: ARM_RIG.gripRight,
+        pole: ARM_RIG.elbowPoleRight,
+        restAngle: ARM_RIG.elbowAngleRight,
+        offset: 'elbowOffsetRight',
+      },
+    ];
+    function applyArm(arm, pose) {
+      shoulder.fromArray(arm.shoulder);
+      shoulder.y += pose.lift;
+      grip.set(arm.grip[0], arm.grip[1] * Math.cos(pose.staffTilt), arm.grip[2] + arm.grip[1] * Math.sin(pose.staffTilt));
+      axis.subVectors(grip, shoulder);
+      axis.divideScalar(axis.length());
+      var angle = arm.restAngle + pose[arm.offset];
+      var reach = Math.sqrt(ARM_RIG.upperArm * ARM_RIG.upperArm + ARM_RIG.forearm * ARM_RIG.forearm - 2 * ARM_RIG.upperArm * ARM_RIG.forearm * Math.cos(angle));
+      var along = (ARM_RIG.upperArm * ARM_RIG.upperArm - ARM_RIG.forearm * ARM_RIG.forearm + reach * reach) / (2 * reach);
+      var height = Math.sqrt(Math.max(0, ARM_RIG.upperArm * ARM_RIG.upperArm - along * along));
+      var poleAlong = arm.pole[0] * axis.x + arm.pole[1] * axis.y + arm.pole[2] * axis.z;
+      perpendicular.set(arm.pole[0] - axis.x * poleAlong, arm.pole[1] - axis.y * poleAlong, arm.pole[2] - axis.z * poleAlong).normalize();
+      elbow.copy(shoulder).addScaledVector(axis, along).addScaledVector(perpendicular, height);
+      direction.subVectors(elbow, shoulder).normalize();
+      arm.pivot.position.y = arm.shoulder[1] + pose.lift;
+      arm.pivot.quaternion.setFromUnitVectors(up, direction);
+      direction.subVectors(grip, elbow);
+      inverse.copy(arm.pivot.quaternion).invert();
+      direction.applyQuaternion(inverse).normalize();
+      arm.elbowPivot.quaternion.setFromUnitVectors(up, direction);
+    }
+    return function (pose) {
+      figure.chestGroup.scale.set(pose.chestWidth, 1, pose.chestDepth);
+      figure.neckPivot.position.y = FIGURE_LANDMARKS.shoulder + pose.lift;
+      figure.neckPivot.rotation.y = pose.neckYaw;
+      figure.headPivot.rotation.y = pose.headYaw;
+      eyes[0].rotation.y = pose.eyeYaw;
+      eyes[1].rotation.y = pose.eyeYaw;
+      figure.staffPivot.rotation.x = pose.staffTilt;
+      applyArm(arms[0], pose);
+      applyArm(arms[1], pose);
+    };
+  }
+
   function startViewer() {
     var viewer = document.querySelector('#viewer');
     var status = document.querySelector('#status');
@@ -4083,6 +4278,32 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       showWebGLFailure(status);
       return;
     }
+
+    // The demo's one animation loop: a clamped delta accumulates into elapsed,
+    // which drives the idle now and the turntable and banner breeze later.
+    var timer = new THREE.Timer();
+    timer.connect(document);
+    var elapsed = 0;
+    var pose = {
+      chestWidth: 1,
+      chestDepth: 1,
+      lift: 0,
+      neckYaw: 0,
+      headYaw: 0,
+      eyeYaw: 0,
+      staffTilt: 0,
+      shoulderOffsetLeft: 0,
+      shoulderOffsetRight: 0,
+      elbowOffsetLeft: 0,
+      elbowOffsetRight: 0,
+    };
+    var applyIdle = idleApplier(THREE, figure);
+    renderer.setAnimationLoop(function (timestamp) {
+      timer.update(timestamp);
+      elapsed += Math.min(timer.getDelta(), 0.1);
+      applyIdle(idlePose(elapsed, pose));
+      draw();
+    });
 
     function handleResize() {
       try {
