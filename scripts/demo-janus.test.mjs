@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { describe, expect, it } from 'vitest';
+import { parseManifest, sortAndRound, validateManifest } from './demo-janus-reference.mjs';
 
 const VENDOR_DIR = path.resolve('demo/janus/vendor/three-0.187.0');
 const BUNDLE_FILE = path.join(VENDOR_DIR, 'three.global.js');
@@ -624,5 +625,89 @@ describe('demo/janus reference set', () => {
     if (manifest.mode !== 'yusuf-fallback') return;
     expect(referencePngs()).toEqual([]);
     expect(sorted(Object.keys(manifest.views))).toEqual(sorted(Object.keys(YUSUF_TURNS)));
+  });
+});
+
+const PROFILES_FILE = path.join(REFERENCE_DIR, 'profiles.json');
+
+describe('demo/janus reference profiles', () => {
+  describe('manifest validation', () => {
+    it('reports invalid JSON with the manifest path', () => {
+      const { error } = parseManifest('{ "mode": ', 'demo/janus/reference/manifest.json');
+      expect(error).toContain('demo/janus/reference/manifest.json');
+      expect(error).toContain('invalid JSON');
+    });
+
+    it('reports a listed image that does not exist', () => {
+      const manifest = readManifest();
+      manifest.views.right = { path: 'missing.png' };
+      expect(validateManifest(manifest, 'demo/janus/reference/manifest.json').error).toBe(
+        'demo/janus/reference/manifest.json: views.right.path "missing.png" does not exist',
+      );
+    });
+
+    it('names a missing mode', () => {
+      const manifest = readManifest();
+      delete manifest.mode;
+      expect(validateManifest(manifest, 'demo/janus/reference/manifest.json').error).toContain('mode');
+    });
+
+    it('names a missing close-up field size', () => {
+      const manifest = readManifest();
+      manifest.closeups = { 'wool-green': { path: 'manifest.json' } };
+      expect(validateManifest(manifest, 'demo/janus/reference/manifest.json').error).toContain('closeups.wool-green.fieldCm');
+    });
+  });
+
+  describe('profiles.json', () => {
+    const profiles = JSON.parse(fs.readFileSync(PROFILES_FILE, 'utf8'));
+    const manifest = readManifest();
+
+    it('matches the manifest mode and the sorted schema', () => {
+      expect(profiles.mode).toBe(manifest.mode);
+      expect(Object.keys(profiles)).toEqual(['materials', 'mode', 'views']);
+    });
+
+    it('lists every manifest view with 64 numeric extent pairs', () => {
+      for (const name of Object.keys(manifest.views)) {
+        const record = profiles.views[name];
+        expect(record).toBeDefined();
+        expect(record.samples).toHaveLength(64);
+        for (const sample of record.samples) {
+          expect(typeof sample.left).toBe('number');
+          expect(typeof sample.right).toBe('number');
+        }
+      }
+      for (const name of YUSUF_VIEW_NAMES) expect(profiles.views[name]).toBeDefined();
+    });
+
+    it('carries the landmarks on exactly the front view', () => {
+      for (const [name, record] of Object.entries(profiles.views)) {
+        if (name === manifest.frontView) expect(record.landmarks).toEqual(manifest.landmarks);
+        else expect(record.landmarks).toBeUndefined();
+      }
+    });
+
+    it('gives every listed close-up Lab statistics and a period', () => {
+      expect(sorted(Object.keys(profiles.materials))).toEqual(sorted(Object.keys(manifest.closeups)));
+      for (const record of Object.values(profiles.materials)) {
+        expect(record.meanLab).toHaveLength(3);
+        expect(record.stdDevLab).toHaveLength(3);
+        for (const value of [...record.meanLab, ...record.stdDevLab]) expect(typeof value).toBe('number');
+        expect(record.periodMm === null || typeof record.periodMm === 'number').toBe(true);
+      }
+    });
+
+    it('writes every number with at most four decimal places', () => {
+      const text = fs.readFileSync(PROFILES_FILE, 'utf8');
+      for (const match of text.matchAll(/-?\d+\.(\d+)/g)) expect(match[1].length).toBeLessThanOrEqual(4);
+    });
+  });
+
+  it('sortAndRound sorts nested keys and rounds every number', () => {
+    const sorted = sortAndRound({ b: 1.23456, a: { d: 0.00004, c: [2.00005, 1] } });
+    expect(Object.keys(sorted)).toEqual(['a', 'b']);
+    expect(Object.keys(sorted.a)).toEqual(['c', 'd']);
+    expect(sorted).toEqual({ a: { c: [2.0001, 1], d: 0 }, b: 1.2346 });
   });
 });
