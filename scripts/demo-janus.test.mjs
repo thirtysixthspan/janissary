@@ -228,6 +228,7 @@ function createRenderHarness(options = {}) {
     scene,
     renderer,
     THREE,
+    context,
     rendererOptions,
     fireObserver: () => observerCallback(),
   };
@@ -1586,7 +1587,8 @@ describe('demo/janus material finishing', () => {
   });
 
   it('bakes every contact pair with the staff only as a neighbour', () => {
-    const { CONTACT_ZONES } = soldierGlobals();
+    const harness = createRenderHarness({ withObserver: true });
+    const { CONTACT_ZONES, meshesForPart } = harness.context;
     expect(CONTACT_ZONES).toEqual([
       ['neck', 'collar'],
       ['sash', 'kaftan'],
@@ -1599,27 +1601,11 @@ describe('demo/janus material finishing', () => {
     ]);
     expect(CONTACT_ZONES.some(([receiver]) => receiver === 'staff')).toBe(false);
     expect(CONTACT_ZONES.some(([, neighbour]) => neighbour === 'staff')).toBe(true);
-    const markers = {
-      neck: 'neck.name',
-      collar: 'kaftanCollar',
-      sash: 'sashWrap-',
-      kaftan: 'kaftanSkirt',
-      sashKnots: 'sashKnot-',
-      upperArms: 'upperSleeve',
-      torso: 'torso.name',
-      bootShafts: 'bootShaft-',
-      salvarLegs: 'salvarLeg-',
-      head: "head.name = 'head'",
-      borkBrim: 'borkCrown',
-      forearms: 'kaftanCuff',
-      wristBands: 'wrist-band-',
-      fingers: 'finger-',
-      staff: 'staffShaft',
-    };
+    const figure = harness.scene.getObjectByName('figureRoot');
+    expect(figure).toBeDefined();
     for (const [receiver, neighbour] of CONTACT_ZONES) {
-      for (const name of [receiver, neighbour]) {
-        expect(markers[name], name).toBeDefined();
-        expect(SOLDIER_SOURCE).toContain(markers[name]);
+      for (const part of [receiver, neighbour]) {
+        expect(meshesForPart(figure, part).length, part).toBeGreaterThan(0);
       }
     }
   });

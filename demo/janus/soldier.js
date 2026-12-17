@@ -907,6 +907,70 @@ var CONTACT_ZONES = [
   ['fingers', 'staff'],
 ];
 
+// Which meshes implement each contact zone name.
+function partMeshPattern(part) {
+  switch (part) {
+    case 'neck': {
+      return /^neck$/;
+    }
+    case 'collar': {
+      return /^kaftanCollar$/;
+    }
+    case 'sash': {
+      return /^sash(Wrap|Knot|Bind|Tail)/;
+    }
+    case 'kaftan': {
+      return /^kaftan(Bodice|Skirt)/;
+    }
+    case 'sashKnots': {
+      return /^sashKnot/;
+    }
+    case 'upperArms': {
+      return /^upperSleeve-/;
+    }
+    case 'torso': {
+      return /^torso$/;
+    }
+    case 'bootShafts': {
+      return /^bootShaft-/;
+    }
+    case 'salvarLegs': {
+      return /^salvarLeg-/;
+    }
+    case 'head': {
+      return /^(head|skull)$/;
+    }
+    case 'borkBrim': {
+      return /^borkCrown$/;
+    }
+    case 'forearms': {
+      return /^kaftanCuff/;
+    }
+    case 'wristBands': {
+      return /^wrist-band-/;
+    }
+    case 'fingers': {
+      return /^finger-/;
+    }
+    case 'staff': {
+      return /^staffShaft$/;
+    }
+    default: {
+      return null;
+    }
+  }
+}
+
+function meshesForPart(root, part) {
+  var pattern = partMeshPattern(part);
+  var matches = [];
+  if (!pattern) return matches;
+  root.traverse(function (object) {
+    if (object.isMesh && pattern.test(object.name || '')) matches.push(object);
+  });
+  return matches;
+}
+
 // The lining meshes: one per outer mesh with a lined surface. The front opening
 // below the sash is the gap between the front skirt panels, so the skirt
 // panel lining is what shows there and no separate strip is added.
@@ -1974,7 +2038,7 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
         return t;
       } }),
     });
-    upperSleeve.name = 'upperSleeve' + side;
+    upperSleeve.name = 'upperSleeve-' + side;
     shoulderPivot.add(upperSleeve);
 
     var cuff = loftMesh(THREE, materials, 'wool-green', {
@@ -3138,70 +3202,6 @@ function gripJointCentres(staffRadius, fingerRadius, phase) {
       }
     }
     return Math.sqrt(best);
-  }
-
-  // Which meshes implement each contact zone name.
-  function partMeshPattern(part) {
-    switch (part) {
-      case 'neck': {
-        return /^neck$/;
-      }
-      case 'collar': {
-        return /^kaftanCollar$/;
-      }
-      case 'sash': {
-        return /^sash(Wrap|Knot|Bind|Tail)/;
-      }
-      case 'kaftan': {
-        return /^kaftan(Bodice|Skirt)/;
-      }
-      case 'sashKnots': {
-        return /^sashKnot/;
-      }
-      case 'upperArms': {
-        return /^upperSleeve-/;
-      }
-      case 'torso': {
-        return /^torso$/;
-      }
-      case 'bootShafts': {
-        return /^bootShaft-/;
-      }
-      case 'salvarLegs': {
-        return /^salvarLeg-/;
-      }
-      case 'head': {
-        return /^(head|skull)$/;
-      }
-      case 'borkBrim': {
-        return /^borkCrown$/;
-      }
-      case 'forearms': {
-        return /^kaftanCuff/;
-      }
-      case 'wristBands': {
-        return /^wrist-band-/;
-      }
-      case 'fingers': {
-        return /^finger-/;
-      }
-      case 'staff': {
-        return /^staffShaft$/;
-      }
-      default: {
-        return null;
-      }
-    }
-  }
-
-  function meshesForPart(root, part) {
-    var pattern = partMeshPattern(part);
-    var matches = [];
-    if (!pattern) return matches;
-    root.traverse(function (object) {
-      if (object.isMesh && pattern.test(object.name || '')) matches.push(object);
-    });
-    return matches;
   }
 
   // The location-specific tints the tiled skin map cannot carry, multiplied

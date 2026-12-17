@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Fix the upper-arm contact pair that never bakes because its mesh pattern cannot match the sleeve's name.
-
-Existing Issue: In demo/janus/soldier.js, partMeshPattern('upperArms') returns /^upperSleeve-/ while the sleeve loft is named 'upperSleeve' + side ('upperSleeveLeft'/'upperSleeveRight'), so meshesForPart finds no receivers and bakeFigureOcclusion silently skips the ['upperArms','torso'] contact pair. Severity: 3/10
-
-Existing Risk: 2/10 - The sleeve-to-torso contact shadow never appears, and because the skip is silent the same mistake can be repeated for later contact pairs without any test noticing.
-
-Proposal Risk: 1/10 - Renaming the mesh or relaxing the pattern changes only which meshes the bake visits; the added contact shading is subtle and the strengthened test pins it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "make the upper-arm contact pair actually bake". In demo/janus/soldier.js, give the upper-sleeve loft a name the pattern matches ('upperSleeve-' + side) or relax partMeshPattern('upperArms') to /^upperSleeve/, then make the table self-checking. In scripts/demo-janus.test.mjs the test 'bakes every contact pair with the staff only as a neighbour' only asserts that SOLDIER_SOURCE contains a marker string such as 'upperSleeve', which is why the dead pair passes; extend it to build the figure through createRenderHarness and assert that every CONTACT_ZONES receiver and neighbour name resolves to at least one mesh (export a pure matcher or traverse the scene), so an unmatched pair fails loudly. Keep the existing render-harness tests passing.
-
-
 * Exclude a contact pair's own meshes from its neighbour set so the sash knots stop receiving maximum self-occlusion.
 
 Existing Issue: The ['sashKnots','sash'] pair's neighbour pattern /^sash(Wrap|Knot|Bind|Tail)/ also matches the knot meshes that are its receivers, so every knot vertex finds one of its own triangles at distance zero and bakeFigureOcclusion writes the full 35% contact darkening across the whole knot. Severity: 3/10
