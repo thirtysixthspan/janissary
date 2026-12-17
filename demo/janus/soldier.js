@@ -1116,8 +1116,9 @@ function idleLook(seconds) {
 }
 
 // Solves one arm for the lifted shoulder and the tilted staff, writing the elbow
-// point into out and returning the interior elbow angle.
-function idleSolveArm(rig, shoulder, grip, pole, lift, tilt, out) {
+// point into out and the solved reach into out.reach, and returning the interior
+// elbow angle. A given angle replaces the reach the shoulder-grip distance implies.
+function idleSolveArm(rig, shoulder, grip, pole, lift, tilt, out, angle) {
   var upperArm = rig.upperArm;
   var forearm = rig.forearm;
   var shoulderY = shoulder[1] + lift;
@@ -1127,7 +1128,9 @@ function idleSolveArm(rig, shoulder, grip, pole, lift, tilt, out) {
   var reachY = gripY - shoulderY;
   var reachZ = gripZ - shoulder[2];
   var distance = Math.hypot(reachX, reachY, reachZ);
-  var reach = idleClamp(distance, Math.abs(upperArm - forearm) + IDLE_REACH_MARGIN, upperArm + forearm - IDLE_REACH_MARGIN);
+  var reach = angle === undefined
+    ? idleClamp(distance, Math.abs(upperArm - forearm) + IDLE_REACH_MARGIN, upperArm + forearm - IDLE_REACH_MARGIN)
+    : Math.sqrt(upperArm * upperArm + forearm * forearm - 2 * upperArm * forearm * Math.cos(angle));
   var along = (upperArm * upperArm - forearm * forearm + reach * reach) / (2 * reach);
   var height = Math.sqrt(Math.max(0, upperArm * upperArm - along * along));
   var axisX = reachX / distance;
@@ -1141,6 +1144,7 @@ function idleSolveArm(rig, shoulder, grip, pole, lift, tilt, out) {
   out[0] = shoulder[0] + axisX * along + (perpendicularX / perpendicularLength) * height;
   out[1] = shoulderY + axisY * along + (perpendicularY / perpendicularLength) * height;
   out[2] = shoulder[2] + axisZ * along + (perpendicularZ / perpendicularLength) * height;
+  out.reach = reach;
   return Math.acos(idleClamp((upperArm * upperArm + forearm * forearm - reach * reach) / (2 * upperArm * forearm), -1, 1));
 }
 
@@ -4132,8 +4136,7 @@ function idlePose(seconds, out) {
     var up = new THREE.Vector3(0, -1, 0);
     var shoulder = new THREE.Vector3();
     var grip = new THREE.Vector3();
-    var axis = new THREE.Vector3();
-    var perpendicular = new THREE.Vector3();
+    var elbowSolve = [0, 0, 0];
     var elbow = new THREE.Vector3();
     var direction = new THREE.Vector3();
     var inverse = new THREE.Quaternion();
@@ -4159,20 +4162,13 @@ function idlePose(seconds, out) {
       },
     ];
     function applyArm(arm, pose) {
+      idleSolveArm(ARM_RIG, arm.shoulder, arm.grip, arm.pole, pose.lift, pose.staffTilt, elbowSolve, arm.restAngle + pose[arm.offset]);
       shoulder.fromArray(arm.shoulder);
       shoulder.y += pose.lift;
       grip.set(arm.grip[0], arm.grip[1] * Math.cos(pose.staffTilt), arm.grip[2] + arm.grip[1] * Math.sin(pose.staffTilt));
-      axis.subVectors(grip, shoulder);
-      axis.divideScalar(axis.length());
-      var angle = arm.restAngle + pose[arm.offset];
-      var reach = Math.sqrt(ARM_RIG.upperArm * ARM_RIG.upperArm + ARM_RIG.forearm * ARM_RIG.forearm - 2 * ARM_RIG.upperArm * ARM_RIG.forearm * Math.cos(angle));
-      var along = (ARM_RIG.upperArm * ARM_RIG.upperArm - ARM_RIG.forearm * ARM_RIG.forearm + reach * reach) / (2 * reach);
-      var height = Math.sqrt(Math.max(0, ARM_RIG.upperArm * ARM_RIG.upperArm - along * along));
-      var poleAlong = arm.pole[0] * axis.x + arm.pole[1] * axis.y + arm.pole[2] * axis.z;
-      perpendicular.set(arm.pole[0] - axis.x * poleAlong, arm.pole[1] - axis.y * poleAlong, arm.pole[2] - axis.z * poleAlong).normalize();
-      elbow.copy(shoulder).addScaledVector(axis, along).addScaledVector(perpendicular, height);
+      elbow.fromArray(elbowSolve);
       direction.subVectors(elbow, shoulder).normalize();
-      arm.pivot.position.y = arm.shoulder[1] + pose.lift;
+      arm.pivot.position.y = shoulder.y;
       arm.pivot.quaternion.setFromUnitVectors(up, direction);
       direction.subVectors(grip, elbow);
       inverse.copy(arm.pivot.quaternion).invert();

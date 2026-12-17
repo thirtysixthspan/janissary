@@ -2001,24 +2001,20 @@ function idleCross(first, second) {
   ];
 }
 
-// Rebuilds one arm's elbow from the rig and the returned pose offsets, the same
-// way the loop does, so the offsets can be checked against the geometry.
-function idleElbowFromPose(rig, side, pose) {
-  const upperArm = rig.upperArm;
-  const forearm = rig.forearm;
+// Rebuilds one arm's elbow from the rig and the returned pose offsets through
+// the shared solve, the same way the loop does, so the offsets can be checked
+// against the geometry. The reach the shoulder-grip distance allows and the
+// reach the pose angle implies are recorded from the same helper.
+function idleElbowFromPose(rig, side, pose, context) {
   const shoulder = idleShoulder(rig, side, pose);
   const grip = idleGrip(rig, side, pose);
-  const axis = grip.map((value, index) => value - shoulder[index]);
-  const distance = Math.hypot(...axis);
-  const reach = Math.min(Math.max(distance, Math.abs(upperArm - forearm) + 0.001), upperArm + forearm - 0.001);
-  const angle = rig['elbowAngle' + side] + pose['elbowOffset' + side];
-  const reconstructed = Math.sqrt(upperArm * upperArm + forearm * forearm - 2 * upperArm * forearm * Math.cos(angle));
-  const along = (upperArm * upperArm - forearm * forearm + reconstructed * reconstructed) / (2 * reconstructed);
-  const height = Math.sqrt(Math.max(0, upperArm * upperArm - along * along));
-  const unitAxis = axis.map((value) => value / distance);
   const pole = rig['elbowPole' + side];
-  const perpendicular = idleUnit(pole.map((value, index) => value - unitAxis[index] * idleDot(pole, unitAxis)));
-  const elbow = shoulder.map((value, index) => value + unitAxis[index] * along + perpendicular[index] * height);
+  const angle = rig['elbowAngle' + side] + pose['elbowOffset' + side];
+  const elbow = [0, 0, 0];
+  context.idleSolveArm(rig, rig['shoulder' + side], rig['grip' + side], pole, pose.lift, pose.staffTilt, elbow);
+  const reach = elbow.reach;
+  context.idleSolveArm(rig, rig['shoulder' + side], rig['grip' + side], pole, pose.lift, pose.staffTilt, elbow, angle);
+  const reconstructed = elbow.reach;
   return { shoulder, grip, elbow, angle, reach, reconstructed };
 }
 
@@ -2069,7 +2065,7 @@ describe('demo/janus resting idle', () => {
   });
 
   it('starts at the rest pose', () => {
-    const { idlePose } = idleGlobals();
+    const { idlePose, context } = idleGlobals();
     const pose = idlePose(0, {});
     expect(pose.neckYaw).toBe(0);
     expect(pose.headYaw).toBe(0);
@@ -2078,7 +2074,7 @@ describe('demo/janus resting idle', () => {
     for (const field of IDLE_ARM_FIELDS) expect(pose[field], field).toBe(0);
     expect(pose.chestWidth).toBeCloseTo(1.005, 12);
     expect(pose.chestDepth).toBeCloseTo(1.0075, 12);
-    expect(pose.lift).toBeCloseTo(0.0015, 12);
+    expect(pose.lift).toBeCloseTo(context.IDLE_REST_LIFT, 12);
   });
 
   it('keeps every value inside its bound and splits the look 40/60', () => {
@@ -2102,11 +2098,11 @@ describe('demo/janus resting idle', () => {
   });
 
   it('solves both arms onto the tilted staff', () => {
-    const { idlePose, rig } = idleGlobals();
+    const { idlePose, rig, context } = idleGlobals();
     for (const { seconds, pose } of idleSamples(idlePose, 0, 40, 0.05)) {
       for (const side of ['Left', 'Right']) {
         const label = side + ' at ' + seconds;
-        const solved = idleElbowFromPose(rig, side, pose);
+        const solved = idleElbowFromPose(rig, side, pose, context);
         expect(solved.reconstructed, label).toBeCloseTo(solved.reach, 9);
         const upper = solved.elbow.map((value, index) => value - solved.shoulder[index]);
         const forearm = solved.elbow.map((value, index) => value - solved.grip[index]);
@@ -2114,7 +2110,7 @@ describe('demo/janus resting idle', () => {
         expect(Math.hypot(...forearm), label).toBeCloseTo(rig.forearm, 9);
         const interior = Math.acos(Math.min(1, Math.max(-1, idleDot(upper, forearm) / (rig.upperArm * rig.forearm))));
         expect(interior, label).toBeCloseTo(solved.angle, 9);
-        const restShoulder = [rig['shoulder' + side][0], rig['shoulder' + side][1] + 0.0015, rig['shoulder' + side][2]];
+        const restShoulder = [rig['shoulder' + side][0], rig['shoulder' + side][1] + context.IDLE_REST_LIFT, rig['shoulder' + side][2]];
         const restUpper = rig['elbow' + side].map((value, index) => value - restShoulder[index]);
         const swing = Math.atan2(Math.hypot(...idleCross(restUpper, upper)), idleDot(restUpper, upper));
         expect(swing, label).toBeCloseTo(pose['shoulderOffset' + side], 9);
@@ -2124,6 +2120,16 @@ describe('demo/janus resting idle', () => {
         expect(Math.hypot(...hand.map((value, index) => value - solved.grip[index])), label).toBeLessThan(0.002);
       }
     }
+  });
+
+  it('clamps the shared solve to the reachable band', () => {
+    const { context, rig } = idleGlobals();
+    const elbow = [0, 0, 0];
+    context.idleSolveArm(rig, rig.shoulderLeft, [0, 5, 0], rig.elbowPoleLeft, 0, 0, elbow);
+    expect(elbow.reach).toBeCloseTo(rig.upperArm + rig.forearm - context.IDLE_REACH_MARGIN, 12);
+    const near = [rig.shoulderLeft[0] + 0.001, rig.shoulderLeft[1], rig.shoulderLeft[2]];
+    context.idleSolveArm(rig, rig.shoulderLeft, near, rig.elbowPoleLeft, 0, 0, elbow);
+    expect(elbow.reach).toBeCloseTo(Math.abs(rig.upperArm - rig.forearm) + context.IDLE_REACH_MARGIN, 12);
   });
 
   it('turns the head once each way for two seconds and breathes five times', () => {
