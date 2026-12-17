@@ -1,10 +1,12 @@
 import { createReadStream } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { readFile, stat, type FileHandle } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pipeline } from 'node:stream';
+import { pipeline as streamToResponse } from 'node:stream/promises';
 import { classifyTextFileAsync } from '../mcp/file-target.js';
 
 export type ByteRange = { start: number; end: number };
+type OpenFile = { handle: FileHandle; size: number };
 
 // Parse a single-range `Range: bytes=…` header against a known file size. Returns undefined when
 // there is no range to honor (absent header, or a form this route does not implement — multi-range
@@ -23,6 +25,24 @@ export function parseByteRange(header: string | undefined, size: number): ByteRa
   return { start, end };
 }
 
+async function streamOpenFile(
+  request: IncomingMessage, res: ServerResponse, file: OpenFile, headers: Record<string, string>, range?: ByteRange,
+): Promise<void> {
+  if (res.destroyed) return;
+  const status = range ? 206 : 200;
+  if (request.method === 'HEAD' || file.size === 0) {
+    res.writeHead(status, headers).end();
+    return;
+  }
+  const stream = file.handle.createReadStream({
+    start: range?.start ?? 0,
+    end: range?.end ?? file.size - 1,
+    autoClose: false,
+  });
+  res.writeHead(status, headers);
+  await streamToResponse(stream, res);
+}
+
 // Serve one file from the controller's open-file allow-list. The caller has already checked the
 // session token, the request origin, and that the id maps to a registered path — this function only
 // decides how much of the file to send, so range serving never widens what is reachable.
@@ -33,20 +53,20 @@ export function parseByteRange(header: string | undefined, size: number): ByteRa
 // plain-text editor tab is the one exception: its target is rechecked against the editor's text policy
 // after the stat guard, so an editor never loads bytes the editor itself would have refused.
 export async function serveOpenFile(
-  request: IncomingMessage, res: ServerResponse, filePath: string, headers: Record<string, string>,
+  request: IncomingMessage, res: ServerResponse, file: string | OpenFile, headers: Record<string, string>,
   editorReference = false,
 ): Promise<void> {
   let size: number;
   try {
-    const stats = await stat(filePath);
+    const stats = typeof file === 'string' ? await stat(file) : file;
     size = stats.size;
   } catch {
     res.writeHead(404, { ...headers, 'accept-ranges': 'bytes' }).end();
     return;
   }
 
-  if (editorReference) {
-    const policy = await classifyTextFileAsync(filePath);
+  if (editorReference && typeof file === 'string') {
+    const policy = await classifyTextFileAsync(file);
     if (!policy.ok) {
       res.writeHead(403, { ...headers, 'accept-ranges': 'bytes' }).end(policy.reason);
       return;
@@ -60,27 +80,33 @@ export async function serveOpenFile(
     return;
   }
 
+  const responseHeaders = { ...headers, 'accept-ranges': 'bytes' };
+  if (range) Object.assign(responseHeaders, {
+    'content-range': `bytes ${range.start}-${range.end}/${size}`,
+    'content-length': String(range.end - range.start + 1),
+  });
+
+  if (typeof file !== 'string') {
+    await streamOpenFile(request, res, file, responseHeaders, range);
+    return;
+  }
+
   if (range) {
-    res.writeHead(206, {
-      ...headers,
-      'accept-ranges': 'bytes',
-      'content-range': `bytes ${range.start}-${range.end}/${size}`,
-      'content-length': String(range.end - range.start + 1),
-    });
+    res.writeHead(206, responseHeaders);
     // `pipeline` destroys the file stream when the client abandons a seek, and contains a read error
     // (a file removed after the `stat`) to this one response by destroying it.
-    pipeline(createReadStream(filePath, { start: range.start, end: range.end }), res, () => {
+    pipeline(createReadStream(file, { start: range.start, end: range.end }), res, () => {
       // Both streams are already torn down by the time this runs; there is nothing else to release.
     });
     return;
   }
 
   let bytes: Buffer;
-  try { bytes = await readFile(filePath); }
+  try { bytes = await readFile(file); }
   catch {
     res.writeHead(500, { ...headers, 'accept-ranges': 'bytes' }).end();
     return;
   }
-  res.writeHead(200, { ...headers, 'accept-ranges': 'bytes' });
+  res.writeHead(200, responseHeaders);
   res.end(bytes);
 }

@@ -1,3 +1,5 @@
+import { realpathSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import path from 'node:path';
 
 // Whether a path sits inside a root: the one rule the file navigator, the remote filesystem, the
@@ -39,4 +41,28 @@ export function containedPath(root: string, relPath: string): string | undefined
 export function containedPathOrRoot(root: string, relPath: string): string | undefined {
   if (!relPath || relPath === '.') return path.resolve(root);
   return containedPath(root, relPath);
+}
+
+export function physicallyContainedPath(root: string, relPath: string): boolean {
+  const absolute = containedPath(root, relPath);
+  if (!absolute) return false;
+  const realRoot = realpathSync(root);
+  let candidate = absolute;
+
+  while (true) {
+    try {
+      return containedAbsolute(realRoot, realpathSync(candidate));
+    } catch {
+      const parent = path.dirname(candidate);
+      if (parent === candidate) return false;
+      candidate = parent;
+    }
+  }
+}
+
+export async function realContainedPath(canonicalRoot: string, relPath: string): Promise<string | undefined> {
+  const absolute = containedPathOrRoot(canonicalRoot, relPath);
+  if (!absolute) return;
+  const resolved = await realpath(absolute);
+  return containedAbsolute(canonicalRoot, resolved) ? resolved : undefined;
 }

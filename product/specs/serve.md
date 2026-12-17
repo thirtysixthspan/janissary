@@ -1,0 +1,11 @@
+# Serve
+
+### Directory HTTP requests
+
+The directory server serves regular files from its granted directory and its subdirectories. It uses the filename extension to select the content type for stylesheets, images, fonts, scripts, and other files. When a filename identifies an image and its bytes have a PNG signature, the response uses `image/png`. A directory URL serves that directory's regular `index.html` if it has one. A directory without a usable index returns `404 Not Found`. Directory listings are unavailable.
+
+The `Host` and any nonempty `Origin` must identify loopback addresses or the server returns `403 Forbidden`. The server ignores the query string and decodes each path segment once. An invalid request target, a broken percent escape, or a decoded NUL returns `400 Bad Request`. A decoded segment starting with a dot, an encoded path separator, or a backslash returns `404 Not Found`. Missing files, nonregular files, and symlinks that resolve outside the grant also return `404 Not Found`. If the granted directory is replaced, requests to that grant return `404 Not Found`.
+
+A satisfiable single byte range returns `206 Partial Content` with the requested bytes and a `Content-Range` header. An unsatisfiable range returns `416 Range Not Satisfiable` with the file size. Malformed and multiple ranges are ignored. File responses carry `Cache-Control: no-store`, `X-Content-Type-Options: nosniff`, and `Referrer-Policy: no-referrer`.
+
+An unexpected I/O failure before the response starts returns `500 Internal Server Error`. A failure after the response starts cuts off that response. Later requests can still be served.
