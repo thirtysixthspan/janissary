@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make sampleExtents scale its extents by the mask's own height instead of the fixed profile height.
-
-Existing Issue: sampleExtents validates that a mask has any positive integer height but divides its left and right extents by the PROFILE_HEIGHT constant, so a mask that is not exactly 1024 rows tall yields silently wrong ratios. Severity: 3/10
-
-Existing Risk: 3/10 - A future caller reusing the exported helper on a differently sized mask gets plausible-looking silhouette data with no error and no failing test to catch it.
-
-Proposal Risk: 1/10 - The change is one divisor plus one focused test; the only way it bites is if some caller relies on the constant, and no caller passes a non-1024-row mask today.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2647 "make sampleExtents scale by the mask height". In scripts/demo-janus-reference-metrics.mjs, sampleExtents returns extents divided by PROFILE_HEIGHT even though it accepts any mask height and documents extents "relative to figure height"; divide by mask.height instead. Leave normalizeMask and PROFILE_HEIGHT unchanged so the pipeline still normalizes to 1024 rows and demo/janus/reference/profiles.json stays byte-identical. Add a case to scripts/demo-janus-reference-metrics.test.mjs with a non-1024-row mask (for example a 10x32 mask with 16 samples and figure columns 2 to 5) asserting the extents are fractions of 32, and keep the existing trapezoid and band-repeat cases passing unchanged.
-
-
 * Name the failing image when the browser cannot decode one.
 
 Existing Issue: decodeImage rejects with the bare message "the browser could not decode it", so an undecodable listed image fails with an error line that names no file, unlike the other extraction errors, which prefix the manifest path and the view or close-up path. Severity: 2/10

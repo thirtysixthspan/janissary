@@ -139,6 +139,15 @@ describe('rowExtents and sampleExtents', () => {
     }
   });
 
+  it('scales extents by the mask height for a non-profile-height mask', () => {
+    const mask = maskOf(10, 32, (x) => x >= 2 && x < 5);
+    const samples = sampleExtents(mask, 16);
+    expect(samples).toHaveLength(16);
+    for (const sample of samples) {
+      expect(sample).toEqual({ left: 2 / 32, right: 5 / 32 });
+    }
+  });
+
   it('repeats the nearest non-empty band for an empty band', () => {
     const mask = maskOf(64, PROFILE_HEIGHT, (x, y) => {
       if (y < 16) return x >= 10 && x < 20;

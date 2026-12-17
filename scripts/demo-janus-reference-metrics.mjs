@@ -184,7 +184,7 @@ export function sampleExtents(mask, samples = PROFILE_SAMPLES) {
     if (!nearest) return { error: 'sampleExtents: the mask has no figure pixels to sample' };
     extents.push(nearest);
   }
-  return extents.map(({ left, right }) => ({ left: left / PROFILE_HEIGHT, right: right / PROFILE_HEIGHT }));
+  return extents.map(({ left, right }) => ({ left: left / mask.height, right: right / mask.height }));
 }
 
 export function maskIoU(a, b, fromRow = 0) {
