@@ -1,5 +1,5 @@
 import { once } from 'node:events';
-import { fstatSync, type ReadStream } from 'node:fs';
+import { fstatSync, truncateSync, type ReadStream } from 'node:fs';
 import { lstat, mkdir, mkdtemp, realpath, rename, rm, symlink, truncate, writeFile } from 'node:fs/promises';
 import type * as FsPromises from 'node:fs/promises';
 import { createServer, get, request as httpRequest, type IncomingHttpHeaders, type OutgoingHttpHeaders, type Server } from 'node:http';
@@ -175,6 +175,7 @@ describe('directory request handler', () => {
     const response = await request(target);
     expect(response.status).toBe(200);
     expect(response.headers['content-type']).toBe(contentType);
+    expect(response.headers['content-length']).toBe(String(body.length));
     expect(response.body).toEqual(body);
     await Promise.all(handling);
     expect(files.opened.map((handle) => handle.fd)).toEqual([-1]);
@@ -364,6 +365,60 @@ describe('directory request handler', () => {
     });
     expect(failed).toEqual({ status: 200, body: 'abcd', complete: false });
     await expectRecovery();
+  });
+
+  it.each([{}, { range: 'bytes=2-7' }])('returns 500 on first-read EOF for headers %o', async (headers) => {
+    const file = path.join(root, 'short.css');
+    await writeFile(file, 'abcdefghij');
+    controlStreamReads((_stream, read) => {
+      truncateSync(file, 0);
+      read();
+    });
+
+    const failed = await request('/short.css', headers);
+    expect(failed.status).toBe(500);
+    expect(failed.body.toString()).toBe('internal error');
+    expect(failed.headers['content-range']).toBeUndefined();
+    await expectRecovery();
+  });
+
+  it.each([
+    { headers: {}, status: 200, length: '10', body: 'abcd', size: 4 },
+    { headers: { range: 'bytes=2-7' }, status: 206, length: '6', body: 'cdef', size: 6 },
+  ])('cuts off a $status response when EOF follows the first chunk', async ({ headers, status, length, body, size }) => {
+    const file = path.join(root, 'short.css');
+    await writeFile(file, 'abcdefghij');
+    const finished = vi.fn();
+    server.once('request', (_request, response) => { response.once('finish', finished); });
+    const nextRead = Promise.withResolvers<() => void>();
+    let reads = 0;
+    controlStreamReads((_stream, read) => {
+      if (++reads === 1) read();
+      else nextRead.resolve(read);
+    });
+
+    const failed = await new Promise<Response & { complete: boolean }>((resolve, reject) => {
+      const client = get({ host: '127.0.0.1', port, path: '/short.css', headers, agent: false }, (response) => {
+        const chunks: Buffer[] = [];
+        response.on('data', (chunk: Buffer) => { chunks.push(chunk); });
+        response.once('data', async () => {
+          const read = await nextRead.promise;
+          truncateSync(file, size);
+          read();
+        });
+        response.once('close', () => resolve({
+          status: response.statusCode, headers: response.headers, body: Buffer.concat(chunks), complete: response.complete,
+        }));
+        response.on('error', () => {});
+      });
+      client.on('error', reject);
+    });
+    expect(failed.status).toBe(status);
+    expect(failed.headers['content-length']).toBe(length);
+    expect(failed.body.toString()).toBe(body);
+    expect(failed.complete).toBe(false);
+    await expectRecovery();
+    expect(finished).not.toHaveBeenCalled();
   });
 
   it('closes the stream and handle if the client aborts before the first chunk', async () => {

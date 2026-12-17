@@ -33,13 +33,21 @@ async function streamOpenFile(
 ): Promise<void> {
   if (res.destroyed) return;
   const status = range ? 206 : 200;
-  if (request.method === 'HEAD' || file.size === 0) {
+  if (request.method === 'HEAD') {
     res.writeHead(status, headers).end();
     return;
   }
+  const start = range?.start ?? 0;
+  const end = range?.end ?? file.size - 1;
+  const expectedBytes = end - start + 1;
+  const responseHeaders = { ...headers, 'content-length': String(expectedBytes) };
+  if (expectedBytes === 0) {
+    res.writeHead(status, responseHeaders).end();
+    return;
+  }
   const stream = file.handle.createReadStream({
-    start: range?.start ?? 0,
-    end: range?.end ?? file.size - 1,
+    start,
+    end,
     autoClose: false,
   });
   const stopReading = () => {
@@ -50,14 +58,16 @@ async function streamOpenFile(
     const chunks = stream[Symbol.asyncIterator]() as AsyncIterableIterator<Buffer>;
     const first = await chunks.next();
     if (res.destroyed) return;
-    res.writeHead(status, headers);
-    if (first.done) {
-      res.end();
-      return;
-    }
+    if (first.done) throw new Error('Unexpected end of directory file');
+    res.writeHead(status, responseHeaders);
     await streamToResponse(async function* () {
+      let remaining = expectedBytes - first.value.length;
       yield first.value;
-      yield* chunks;
+      for await (const chunk of chunks) {
+        remaining -= chunk.length;
+        yield chunk;
+      }
+      if (remaining !== 0) throw new Error('Unexpected end of directory file');
     }, res);
   } finally {
     res.off('close', stopReading);

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Detect short reads when a file shrinks during streaming.
-
-Existing Issue: `streamOpenFile` snapshots the file size but never checks that the opened file yields the expected byte count, and full responses carry no content length. Severity: 6/10
-
-Existing Risk: 6/10 - If a build or editor truncates a file during delivery, a full request can finish with an apparently successful partial body and a range request can end short of its declared length.
-
-Proposal Risk: 2/10 - An in-progress rewrite can cause a request to fail visibly and require a retry after the writer finishes.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2651 "detect short reads from directory file handles". In the descriptor-backed branch of `src/open/route.ts`, derive the expected byte count from the file size or selected range, supply the matching content length, and treat early EOF as a failed response. Keep `HEAD` and empty bodies stream-free. Extend `src/directory-server/request.test.ts` with deterministic short-read fixtures for full and partial responses and keep the exact-byte and abort coverage passing.
-
-
 * Send browser-compatible MIME types for WebAssembly modules and WOFF fonts.
 
 Existing Issue: The directory handler uses the app's opener and bundle MIME table, which omits `.wasm` and `.woff` and serves both as `application/octet-stream`. Severity: 5/10
