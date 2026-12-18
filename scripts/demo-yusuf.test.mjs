@@ -12,6 +12,14 @@ const MODEL_PATH = path.resolve('demo/yusuf/yusuf.glb');
 const SOURCE_DIR = path.resolve('demo/yusuf/source');
 const GLTF_COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const GLTF_COMPONENT_BYTES = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
+const GLTF_COMPONENT_BYTE_LENGTHS = new Map([
+  [5120, 1],
+  [5121, 1],
+  [5122, 2],
+  [5123, 2],
+  [5125, 4],
+  [5126, 4],
+]);
 const LEG_BOUNDS = { hip: 0.92, knee: 0.5, ankle: 0.18 };
 const SLEEVE_CHAINS = {
   L: [[0.285, 0, 1.44], [0.235, -0.17, 1.13], [0.11, -0.25, 1.065]],
@@ -68,6 +76,9 @@ function validateGlb(buffer) {
   const buffers = json.buffers ?? [];
   for (const stored of buffers) {
     if (stored.uri !== undefined) throw new Error('buffer uses an external uri');
+    if (!Number.isSafeInteger(stored.byteLength) || stored.byteLength < 0) {
+      throw new Error('buffer has invalid byteLength');
+    }
     if (stored.byteLength > payloadLength) throw new Error('buffer extends past the BIN chunk');
   }
   const bufferViews = json.bufferViews ?? [];
@@ -76,16 +87,27 @@ function validateGlb(buffer) {
     if (!Number.isSafeInteger(start) || start < 0 || !Number.isSafeInteger(view.byteLength) || view.byteLength < 0) {
       throw new Error('bufferView has invalid bounds');
     }
+    if (!Number.isSafeInteger(view.buffer) || buffers[view.buffer] === undefined) {
+      throw new Error('bufferView references a missing buffer');
+    }
+    if (start + view.byteLength > buffers[view.buffer].byteLength) {
+      throw new Error('bufferView extends past its buffer');
+    }
     if (start + view.byteLength > payloadLength) throw new Error('bufferView extends past the BIN chunk');
   }
   const accessors = json.accessors ?? [];
   for (const accessor of accessors) {
+    if (!Number.isSafeInteger(accessor.count) || accessor.count < 0) {
+      throw new Error('accessor has invalid count');
+    }
     if (accessor.bufferView === undefined) continue;
     const view = bufferViews[accessor.bufferView];
     if (view === undefined) throw new Error('accessor references a missing bufferView');
     const offsetBytes = accessor.byteOffset ?? 0;
     const components = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 }[accessor.type] ?? 0;
-    const elementBytes = components * (accessor.componentType === 5126 ? 4 : accessor.componentType === 5123 ? 2 : 1);
+    const componentBytes = GLTF_COMPONENT_BYTE_LENGTHS.get(accessor.componentType);
+    if (componentBytes === undefined) throw new Error('accessor has unknown componentType');
+    const elementBytes = components * componentBytes;
     const stride = view.byteStride ?? elementBytes;
     const last = accessor.count === 0 ? 0 : (accessor.count - 1) * stride + elementBytes;
     if (offsetBytes + last > view.byteLength) throw new Error('accessor extends past its bufferView');
@@ -102,6 +124,43 @@ function validateGlb(buffer) {
 function binChunkOffset(buffer) {
   const jsonLength = buffer.readUInt32LE(12);
   return 20 + jsonLength;
+}
+
+function encodeGlb(json, binary) {
+  const jsonText = Buffer.from(JSON.stringify(json), 'utf8');
+  const jsonChunk = Buffer.alloc(Math.ceil(jsonText.length / 4) * 4, 0x20);
+  jsonText.copy(jsonChunk);
+  const binChunk = Buffer.alloc(Math.ceil(binary.length / 4) * 4);
+  binary.copy(binChunk);
+  const header = Buffer.alloc(12);
+  header.writeUInt32LE(GLB_MAGIC, 0);
+  header.writeUInt32LE(2, 4);
+  header.writeUInt32LE(12 + 8 + jsonChunk.length + 8 + binChunk.length, 8);
+  const jsonHeader = Buffer.alloc(8);
+  jsonHeader.writeUInt32LE(jsonChunk.length, 0);
+  jsonHeader.writeUInt32LE(CHUNK_JSON, 4);
+  const binHeader = Buffer.alloc(8);
+  binHeader.writeUInt32LE(binChunk.length, 0);
+  binHeader.writeUInt32LE(CHUNK_BIN, 4);
+  return Buffer.concat([header, jsonHeader, jsonChunk, binHeader, binChunk]);
+}
+
+function buildMinimalGlb(accessors, { buffers = [{ byteLength: 4 }], viewLength = 4, bufferIndex = 0, payloadLength = 4 } = {}) {
+  const json = {
+    asset: { version: '2.0' },
+    buffers,
+    bufferViews: [{ buffer: bufferIndex, byteOffset: 0, byteLength: viewLength }],
+    accessors,
+  };
+  return encodeGlb(json, Buffer.alloc(payloadLength));
+}
+
+function writeScratchGlb(name, buffer) {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const scratchPath = path.join(fixture, name);
+  writeFileSync(scratchPath, buffer);
+  return scratchPath;
 }
 
 function decodeGlb(buffer) {
@@ -315,5 +374,59 @@ describe('Yusuf demo model deliverable', () => {
       expect(farFromElbow).toBeLessThanOrEqual(0.16);
       expect(misplaced).toBe(0);
     }
+  });
+});
+
+describe('Yusuf demo GLB validator', () => {
+  it('accepts a minimal GLB with SHORT and UNSIGNED_INT accessors within their buffer view', () => {
+    const scratchPath = writeScratchGlb('valid-short-uint.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5122, count: 2, type: 'SCALAR' },
+      { bufferView: 0, componentType: 5125, count: 1, type: 'SCALAR' },
+    ], { buffers: [{ byteLength: 8 }], viewLength: 8, payloadLength: 8 }));
+    expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
+  });
+
+  it('rejects a minimal GLB whose UNSIGNED_INT accessor extends past its buffer view', () => {
+    const scratchPath = writeScratchGlb('out-of-bounds-uint.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5125, count: 2, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/accessor extends past its bufferView/);
+  });
+
+  it('rejects a minimal GLB whose SHORT accessor extends past its buffer view', () => {
+    const scratchPath = writeScratchGlb('out-of-bounds-short.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5122, count: 3, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/accessor extends past its bufferView/);
+  });
+
+  it('rejects a minimal GLB with an unknown accessor component type', () => {
+    const scratchPath = writeScratchGlb('unknown-component.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 9999, count: 1, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/unknown componentType/);
+  });
+
+  it('rejects a minimal GLB with an invalid accessor count', () => {
+    for (const [name, count] of [['negative-count.glb', -1], ['fractional-count.glb', 1.5]]) {
+      const scratchPath = writeScratchGlb(name, buildMinimalGlb([
+        { bufferView: 0, componentType: 5126, count, type: 'SCALAR' },
+      ]));
+      expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/invalid count/);
+    }
+  });
+
+  it('rejects a minimal GLB whose buffer view references a missing buffer', () => {
+    const scratchPath = writeScratchGlb('missing-buffer.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' },
+    ], { bufferIndex: 1 }));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/missing buffer/);
+  });
+
+  it('rejects a minimal GLB whose buffer view extends past its buffer length', () => {
+    const scratchPath = writeScratchGlb('view-past-buffer.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' },
+    ], { buffers: [{ byteLength: 2 }], payloadLength: 4 }));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/past its buffer/);
   });
 });
