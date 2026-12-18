@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Announce loading and failure status changes to assistive technology.
-
-Existing Issue: The status slot is a plain div whose text is replaced for loading, WebGL-unavailable, context-loss, load-failure, and running transitions with no live-region role or aria-live attribute, so screen readers are not told when the status changes or when the viewer fails. Severity: 3/10
-
-Existing Risk: 3/10 - A screen-reader user can miss the WebGL-unavailable or load-failure sentence entirely and wait on a page that will never become usable.
-
-Proposal Risk: 1/10 - Adding live-region semantics fixes the announcement without changing the visual state machine, though duplicate announcements could depend on browser behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "announce demo status changes to assistive technology". In demo/yusuf/index.html add role="status" and aria-live="polite" (with aria-atomic="true" if desired) to the #status slot, keeping its data attributes, initial loading text, hidden transitions, and inline boot watchdog unchanged. Extend the page text and accessibility test in scripts/demo-yusuf.test.mjs to select the status element and assert both attributes while preserving the exact loading and failure text counts. Verify by running npm --silent run test:server -- scripts/demo-yusuf.test.mjs and checking the served page's loading, failure, and running states in the accessibility tree; existing visual status behavior must not change.
-
-
 * Show the load-failure sentence instead of an endless loading line when JavaScript is disabled.
 
 Existing Issue: The initial loading line is static markup that only the inline script and module replace, and the page has no noscript fallback, so with scripting disabled or blocked a visitor remains on "Loading 3D viewer…" forever instead of seeing the existing load-failure sentence. Severity: 3/10

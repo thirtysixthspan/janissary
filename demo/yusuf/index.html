@@ -17,7 +17,7 @@
   <body>
     <canvas id="scene" role="img" aria-label="Rotating 3D rendering of a Janissary soldier" aria-describedby="controls-description"></canvas>
     <p id="controls-description" class="visually-hidden">Drag or use the arrow keys to turn and tilt the view.</p>
-    <div id="status" class="status" data-webgl-failure="This demo requires WebGL, which is unavailable in this browser." data-load-failure="This demo could not load its 3D viewer.">Loading 3D viewer…</div>
+    <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-webgl-failure="This demo requires WebGL, which is unavailable in this browser." data-load-failure="This demo could not load its 3D viewer.">Loading 3D viewer…</div>
     <script>
       (() => {
         const slot = document.getElementById('status');

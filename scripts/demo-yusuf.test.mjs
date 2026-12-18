@@ -1382,4 +1382,13 @@ describe('Yusuf demo page text and accessibility', () => {
     }
     expect(html).not.toMatch(/\btabindex\s*=/i);
   });
+
+  it('exposes the status slot as a polite, atomic live region', () => {
+    const html = readFileSync(path.join(DEMO_DIR, 'index.html'), 'utf8');
+    const statusTag = /<[a-z][^>]*\bid\s*=\s*["']status["'][^>]*>/i.exec(html)?.[0];
+    expect(statusTag).toBeDefined();
+    expect(htmlAttribute(statusTag, 'role')).toBe('status');
+    expect(htmlAttribute(statusTag, 'aria-live')).toBe('polite');
+    expect(htmlAttribute(statusTag, 'aria-atomic')).toBe('true');
+  });
 });
