@@ -36,6 +36,7 @@ export type TabPluginCapabilityName =
   | 'openMemoryTarget'
   | 'dispatchLineWithOutput'
   | 'completeLine'
+  | 'completeLineAsync'
   | 'terminalRunning'
   | 'queueLine'
   | 'nextQueuedLine'
@@ -91,6 +92,7 @@ const CAPABILITIES: Record<TabPluginCapabilityName, true> = {
   openMemoryTarget: true,
   dispatchLineWithOutput: true,
   completeLine: true,
+  completeLineAsync: true,
   terminalRunning: true,
   queueLine: true,
   nextQueuedLine: true,

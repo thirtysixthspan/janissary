@@ -1,7 +1,7 @@
 import type { Managers } from '../managers.js';
 import type { PluginFailureOrigin } from './failure.js';
 import type { HandlerDeadline } from './guard.js';
-import { complete } from '../controller/completion.js';
+import { complete, completeInTab } from '../controller/completion.js';
 import { recordGlobalHistory } from '../global-history.js';
 import { messageBus } from '../bus.js';
 import type { TabPluginDeclaration, TabPluginServerCapabilities } from './api.js';
@@ -25,7 +25,7 @@ export function lineCapabilities(input: {
   deadline?: HandlerDeadline;
 }): Pick<
   TabPluginServerCapabilities,
-  'originTab' | 'dispatchLineWithOutput' | 'completeLine' | 'terminalRunning' | 'queueLine' | 'nextQueuedLine' | 'recordCwd'
+  'originTab' | 'dispatchLineWithOutput' | 'completeLine' | 'completeLineAsync' | 'terminalRunning' | 'queueLine' | 'nextQueuedLine' | 'recordCwd'
   | 'recordGlobalHistory'
 > {
   const { managers, declaration, origin, answeringLabel, isEnabled, deadline } = input;
@@ -83,6 +83,11 @@ export function lineCapabilities(input: {
       return deadline ? deadline.exempt(run) : run();
     },
     completeLine: (line, cursor) => (isEnabled() ? complete(managers, line, cursor, answeringLabel ?? origin.label) : { matches: [], newInput: line, newCursor: cursor }),
+    completeLineAsync: async (line, cursor) => {
+      if (!isEnabled()) return { matches: [], newInput: line, newCursor: cursor };
+      const run = () => completeInTab(managers, line, cursor, answeringLabel ?? origin.label);
+      return deadline ? deadline.exempt(run) : run();
+    },
     // Scoped to this plugin's own tabs rather than to whatever id it was handed. Pty ids come from a
     // plain counter, so an unscoped answer lets a plugin enumerate them and learn which other
     // processes in the window are alive — and the contract has always said "a terminal this plugin

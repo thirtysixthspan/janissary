@@ -1,6 +1,5 @@
-import path from 'node:path';
-import { completeFilePath } from './fs.js';
-import { isDir, longestCommonPrefix, replaceToken, splitToken } from './helpers.js';
+import { completeFilePath, readLocalDirectory, type DirectoryReader } from './fs.js';
+import { longestCommonPrefix, replaceToken, splitToken } from './helpers.js';
 import type { CompletionCursor, CompletionResult } from './types.js';
 
 export type Candidate = { completion: string; suffix: string; display: string };
@@ -13,12 +12,17 @@ export function quotedName(value: string): string {
   return /[\s'"]/u.test(value) ? `"${value.replaceAll('"', String.raw`\"`)}"` : value;
 }
 
-export function pathCandidates(cursor: CompletionCursor, cwd: string): Candidate[] {
-  const result = completeFilePath(cursor, cwd);
+export function pathCandidates(
+  cursor: CompletionCursor,
+  cwd: string,
+  readDirectory: DirectoryReader = readLocalDirectory,
+): Candidate[] {
   const { dir, prefix } = splitToken(cursor.token, cwd);
+  const listing = readDirectory(dir);
+  const result = completeFilePath(cursor, cwd, { readDirectory: () => listing });
   return result.matches.map((name) => {
     const completion = quotedName(prefix + name);
-    const directory = isDir(path.join(dir, name));
+    const directory = listing?.isDirectory(name) ?? false;
     return {
       completion,
       suffix: directory ? '/' : ' ',

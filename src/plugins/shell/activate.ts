@@ -89,7 +89,7 @@ export function activate(): TabPluginActivation {
       }));
     },
     // The three routes the client sends. `dispatch` and `complete` exist because the primitives behind
-    // them are server capabilities — `dispatchLineWithOutput` and `completeLine` — and a plugin's only
+    // them are server capabilities — `dispatchLineWithOutput` and `completeLineAsync` — and a plugin's only
     // channel to the server is an intent, so each capability needs exactly one wire route of its own.
     // One route rather than a resolve-then-decide pair for `dispatch`, so the application's command
     // table is consulted once, in the one place that owns it.
@@ -188,7 +188,7 @@ export function activate(): TabPluginActivation {
       complete: {
         payload: isShellCompleteRequest,
         run: (_tabPayload, request, capabilities) =>
-          capabilities.completeLine(request.line, request.cursor),
+          capabilities.completeLineAsync(request.line, request.cursor),
       },
       // A line the bar submitted while zsh was busy, and the next one to run once it is not. The
       // client decides when to drain, because only it hears zsh return to its prompt.

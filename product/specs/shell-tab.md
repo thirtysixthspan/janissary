@@ -151,7 +151,8 @@ link in the block never navigates the application window, so a link the applicat
 does nothing.
 
 **Tab completion is the application's.** `Tab` in the command line asks the application's own
-completion. The shell tab keeps no list of its own. One match completes the line. Several matches
+completion. The shell tab keeps no list of its own. In a remote shell, file and directory names
+come from the remote workspace, never from this machine (see [[tab-completion]]). One match completes the line. Several matches
 fill in the command line as far as they agree, up to their longest common prefix, and open a
 **completions** picker docked on the command bar, one candidate per row with the first selected.
 The keyboard stays in the command line while the picker is open. `↑` and `↓` move the selection,

@@ -56,7 +56,7 @@ function fakeCapabilities(overrides: {
     dispatchLineWithOutput: vi.fn(async () => ({
       dispatched: overrides.dispatched ?? false, output: overrides.dispatched ? 'command output' : '',
     })),
-    completeLine: vi.fn(() => overrides.completions ?? { matches: [], newInput: '', newCursor: 0 }),
+    completeLineAsync: vi.fn(async () => overrides.completions ?? { matches: [], newInput: '', newCursor: 0 }),
     terminalRunning: vi.fn(() => overrides.running ?? true),
     recordCwd: vi.fn(),
     openOrFocusTab: (key: string, factory: (given: typeof resources) => TabPluginPayload) => {
@@ -622,12 +622,12 @@ describe('shell plugin activation', () => {
     });
   });
 
-  it('returns the host\'s own completion for a line', () => {
+  it('returns the host\'s own asynchronous completion for a line', async () => {
     const completions = { matches: ['ls', 'lsof'], newInput: 'ls', newCursor: 2 };
     const { capabilities } = fakeCapabilities({ completions });
 
-    expect(ask(capabilities, 'complete', { line: 'l', cursor: 1 })).toEqual(completions);
-    expect(capabilities.completeLine).toHaveBeenCalledWith('l', 1);
+    await expect(ask(capabilities, 'complete', { line: 'l', cursor: 1 })).resolves.toEqual(completions);
+    expect(capabilities.completeLineAsync).toHaveBeenCalledWith('l', 1);
   });
 
   it('rejects a completion request that does not carry a line and a cursor', () => {

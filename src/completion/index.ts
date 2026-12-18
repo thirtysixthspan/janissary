@@ -8,7 +8,7 @@ import {
   completeSendTarget, completeScheduleTarget, completeConnectionClose, completeTabCommand,
 } from './target-handlers.js';
 import { completeBrowserCommand } from './browser.js';
-import { completeFilePath } from './fs.js';
+import { completeFilePath, readLocalDirectory, type DirectoryReader } from './fs.js';
 import { readCompletionCursor } from './cursor.js';
 import { completeApplicationCommandName } from './command-names.js';
 import { ALL_ENABLED_POLICY, type CompletionPolicy } from './command-policy.js';
@@ -52,7 +52,8 @@ const HELP_DIRECTORY = path.join(path.dirname(fileURLToPath(import.meta.url)), '
  * - At a saved-host argument (`ssh`, `hosts remove`, or the token after `on` in `shell`, `harness`
  *   and `agent`), offers names from `hostNames` before falling back to filesystem paths. The provider
  *   is consulted only in one of those slots, so unrelated completions do no catalog I/O.
- * - Otherwise completes a filesystem path relative to `cwd`.
+ * - Otherwise completes a filesystem path relative to `cwd`, listed through `readDirectory` (this
+ *   machine's disk unless the caller supplies another reader, as a remote tab does).
  *
  * A single match is filled in fully; multiple matches fill in their longest common prefix
  * and are returned via `matches` so the caller can display the options.
@@ -70,11 +71,12 @@ export function completeCommandLine(
   policy: CompletionPolicy = ALL_ENABLED_POLICY,
   fileReadRoot?: string,
   hostNames?: () => string[],
+  readDirectory: DirectoryReader = readLocalDirectory,
 ): CompletionResult {
   const cursor = readCompletionCursor(input, cursorOffset);
   const prefix = cursor.preceding.join(' ');
   if (!prefix.startsWith('!') && !policy.allows(prefix)) return unchanged(cursor);
-  const result = completeApplicationCommandName(cursor, policy, cwd) ??
+  const result = completeApplicationCommandName(cursor, policy, cwd, readDirectory) ??
     completeFilesCommand(cursor, files, cwd) ??
     completeSendTarget(cursor, labels) ??
     completeTabCommand(cursor, labels) ??
@@ -96,5 +98,5 @@ export function completeCommandLine(
     (modelsFor ? completeHarnessModel(cursor, modelsFor) : null);
   return result
     ?? (hostNames !== undefined && isSavedHostSlot(cursor) ? completeSavedHost(cursor, hostNames()) : null)
-    ?? completeFilePath(cursor, cwd);
+    ?? completeFilePath(cursor, cwd, { readDirectory });
 }

@@ -111,3 +111,4 @@ Matching ignores case. A single match inserts the name as it was saved. With sev
     - Supports tilde (`~`) expansion to the user's home directory. The completed token keeps the tilde, and a bare `~` completes the same as `~/`, offering the home directory's own entries (`~` + Tab can become `~/projects/`).
     - Hides hidden files (dotfiles) unless the partial name typed explicitly starts with a dot (`.`).
     - Appends a `/` if the match is a directory, and a space if it is a file.
+    - In a remote shell, paths are listed in the remote workspace, relative to the shell's current directory on the remote host. This covers the default fallback and the paths offered beside command names at the first word. Entries on this machine are never offered there. A directory the remote side cannot list offers no candidates. That includes a directory outside the remote workspace, a missing one, or any directory while the remote connection is unavailable.

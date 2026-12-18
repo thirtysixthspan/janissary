@@ -341,6 +341,9 @@ export type TabPluginServerCapabilities =QueueCapabilityTypes & TabPluginRemoteW
   dispatchLineWithOutput(line: string): Promise<{ dispatched: boolean; output: string; coreResponse?: boolean; result?: unknown }>;
   // The completion the application's command bar shows for a line, for a plugin whose tab has one.
   completeLine(line: string, cursor: number): CompletionResult;
+  // The same completion, answered once a remote tab's paths have been listed in its remote workspace
+  // rather than on this machine. A local tab's answer is exactly `completeLine`'s.
+  completeLineAsync(line: string, cursor: number): Promise<CompletionResult>;
   // Whether a terminal this plugin spawned is still running. A client that reconnects learns nothing
   // about what happened while it was away: the exit event was broadcast to nobody, and a plugin tab
   // is in-memory only, so the tab is still there holding the payload of a shell that finished minutes
