@@ -34,6 +34,8 @@ var STAFF_Z = 0.14;
 var STAFF_RADIUS = 0.014;
 var GRIP_CLEARANCE = 0.0015;
 var FINGER_RADIUS = 0.0075;
+// The şalvar legs and boots stand this far either side of the centre line.
+var LEG_STANCE_X = 0.22;
 
 // Plain numbers only: the arm lengths, shoulder and grip points, and unit elbow poles
 // in figure-root space. The resting idle re-solves these without touching THREE.
@@ -103,13 +105,13 @@ var REFERENCE_PROFILES = {
       { h: 0.3819, halfWidth: 0.3779, halfDepth: 0.2721, widthFrom: 'front', depthFrom: 'hand' },
       { h: 0.4138, halfWidth: 0.3779, halfDepth: 0.2721, widthFrom: 'front', depthFrom: 'hand' },
       { h: 0.4456, halfWidth: 0.3661, halfDepth: 0.2636, widthFrom: 'front', depthFrom: 'hand' },
-      { h: 0.4774, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
-      { h: 0.5093, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
-      { h: 0.5411, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
-      { h: 0.5729, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
-      { h: 0.6047, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
-      { h: 0.6366, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
-      { h: 0.6684, halfWidth: 0.16, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.4774, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.5093, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.5411, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.5729, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.6047, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.6366, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
+      { h: 0.6684, halfWidth: 0.42, halfDepth: 0.1152, widthFrom: 'hand', depthFrom: 'hand' },
     ],
     salvar: [
       { h: 0.2228, halfWidth: 0.1165, halfDepth: 0.0722, widthFrom: 'front', depthFrom: 'hand' },
@@ -1533,7 +1535,7 @@ function parseAuthoringView(params) {
         var green = anchor[1] * shade;
         var blue = anchor[2] * shade;
         if (patina) {
-          var tarnish = 0.55 + 0.45 * height;
+          var tarnish = 0.85 + 0.2 * height;
           red = red * tarnish + 18 * height;
           green = green * tarnish + 12 * height;
           blue *= tarnish;
@@ -2961,9 +2963,9 @@ function parseAuthoringView(params) {
       for (var step = 0; step < 16; step += 1) {
         var angle = (step / 16) * Math.PI * 2;
         wrapPoints.push([
-          Math.cos(angle) * (0.17 + band * 0.005),
+          Math.cos(angle) * (0.26 + band * 0.005),
           bandY + Math.sin(angle * 2 + band) * 0.004,
-          Math.sin(angle) * (0.132 + band * 0.004),
+          Math.sin(angle) * (0.19 + band * 0.004),
         ]);
       }
       wraps.add(tubeMesh(THREE, materials, 'wool-crimson', wrapPoints, 0.011, 64, 'sashWrap-' + band, true));
@@ -3006,7 +3008,7 @@ function parseAuthoringView(params) {
         tailPoints.push([
           tailX,
           tailY,
-          tailStep === 0 ? lowerKnotZ : options.skirtFrontAt(tailY, tailX) + 0.012,
+          tailStep === 0 ? lowerKnotZ : options.skirtFrontAt(tailY, tailX) + 0.02,
         ]);
       }
       var tail = loftMesh(THREE, materials, 'wool-crimson', {
@@ -3115,7 +3117,7 @@ function parseAuthoringView(params) {
       for (var step = 0; step < 12; step += 1) {
         var angle = (step / 12) * Math.PI * 2;
         points.push([
-          0.105 * side + Math.cos(angle) * 0.072,
+          LEG_STANCE_X * side + Math.cos(angle) * 0.072,
           FIGURE_LANDMARKS.knee + Math.sin(angle * 2) * 0.002,
           0.02 + Math.sin(angle) * 0.052,
         ]);
@@ -3137,7 +3139,7 @@ function parseAuthoringView(params) {
       var boot = new THREE.Group();
       boot.name = 'boots-' + label;
       boots.add(boot);
-      var legX = 0.105 * side;
+      var legX = LEG_STANCE_X * side;
 
       var toeCapOutline = [
         [-0.05, 0.09],
@@ -3877,7 +3879,7 @@ function parseAuthoringView(params) {
       radialSegments: 32,
       exponent: 2.4,
       halfWidth: function (t) {
-        return 0.145 + 0.055 * t;
+        return 0.19 + 0.06 * t;
       },
       halfDepth: function (t) {
         return 0.1 + 0.035 * t;
@@ -3899,7 +3901,7 @@ function parseAuthoringView(params) {
       radialSegments: 32,
       exponent: bodiceExponent,
       halfWidth: function (t) {
-        return 0.165 + 0.05 * t;
+        return 0.3 + 0.05 * t;
       },
       halfDepth: function (t) {
         return 0.115 + 0.03 * t;
@@ -4113,7 +4115,7 @@ function parseAuthoringView(params) {
 
     // Şalvar legs and boot shafts, one loft each per side.
     for (var legSide of [-1, 1]) {
-      var legX = 0.105 * legSide;
+      var legX = LEG_STANCE_X * legSide;
       var legTop = FIGURE_LANDMARKS.sashBottom - 0.06;
       var legBottom = FIGURE_LANDMARKS.bootTop - 0.01;
       var leg = loftMesh(THREE, materials, 'wool-brown', {
@@ -4126,11 +4128,11 @@ function parseAuthoringView(params) {
         exponent: 2.1,
         halfWidth: function (t) {
           var height = legTop + (legBottom - legTop) * t;
-          return Math.min(0.085, Math.max(0.052, profileAt('salvar', height).halfWidth * 0.42));
+          return Math.min(0.12, Math.max(0.06, profileAt('salvar', height).halfWidth * 0.6));
         },
         halfDepth: function (t) {
           var height = legTop + (legBottom - legTop) * t;
-          return Math.min(0.075, Math.max(0.045, profileAt('salvar', height).halfDepth * 0.5));
+          return Math.min(0.1, Math.max(0.06, profileAt('salvar', height).halfDepth * 0.7));
         },
         fold: foldRidges({ ridges: 8, amplitude: 0.05, phase: 3, envelope: function (t) {
           return 0.3 + 0.7 * t;
@@ -4172,7 +4174,7 @@ function parseAuthoringView(params) {
         radialSegments: 24,
         exponent: 2.6,
         halfWidth: function (t) {
-          return 0.05 - 0.012 * t;
+          return 0.075 - 0.012 * t;
         },
         halfDepth: function (t) {
           return 0.042 - 0.016 * t;
@@ -4180,7 +4182,7 @@ function parseAuthoringView(params) {
       });
       pelvisGroup.add(foot);
 
-      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.21), materials.leather);
+      var sole = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.21), materials.leather);
       sole.name = 'bootSoleFoundation-' + (legSide > 0 ? 'left' : 'right');
       sole.position.set(legX, 0.011, 0.055);
       sole.castShadow = true;

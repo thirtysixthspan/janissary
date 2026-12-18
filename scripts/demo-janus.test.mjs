@@ -4,6 +4,27 @@ import path from 'node:path';
 import vm from 'node:vm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { decodeImages, parseManifest, sortAndRound, validateManifest } from './demo-janus-reference.mjs';
+import {
+  ANCHOR_LIMIT,
+  ANCHORS,
+  CLOSEUP_MATERIALS as EXPECTED_CLOSEUPS,
+  CONTACT_SHEET_PATH,
+  LUMINANCE_LIMIT,
+  PERIOD_LIMIT,
+  REPORT_PATH,
+  TURNAROUND_THRESHOLDS,
+  WEBGL_MESSAGE,
+  YAW_LIMIT,
+  YAW_STEP,
+  YUSUF_THRESHOLDS,
+  anchorLab,
+  bestYaw,
+  chinRow,
+  formatTable,
+  materialCells,
+  scoreMaterial,
+  yawSweep,
+} from './demo-janus-compare.mjs';
 
 const VENDOR_DIR = path.resolve('demo/janus/vendor/three-0.187.0');
 const BUNDLE_FILE = path.join(VENDOR_DIR, 'three.global.js');
@@ -1911,7 +1932,7 @@ describe('demo/janus boot finish', () => {
     const buried = [];
     let hits = 0;
     for (const label of ['left', 'right']) {
-      const legX = 0.105 * (label === 'left' ? 1 : -1);
+      const legX = harness.context.LEG_STANCE_X * (label === 'left' ? 1 : -1);
       const boot = scene.getObjectByName('boots-' + label);
       const shaft = scene.getObjectByName('bootShaft-' + label);
       expect(shaft).toBeDefined();
@@ -2734,5 +2755,89 @@ describe('demo/janus authoring view mode', () => {
     expect(readRule(STYLES_SOURCE, '.swatch-mode')).toMatch(/overflow-y:\s*auto/);
     expect(readRule(STYLES_SOURCE, '#swatches')).toMatch(/flex-wrap:\s*wrap/);
     expect(readRule(STYLES_SOURCE, '.swatch')).toMatch(/width:\s*128px/);
+  });
+});
+
+const COMPARE_FILE = path.resolve('scripts/demo-janus-compare.mjs');
+const COMPARE_SOURCE = fs.readFileSync(COMPARE_FILE, 'utf8');
+
+function swatch(overrides = {}) {
+  return {
+    meanLab: anchorLab('wool-green'),
+    stdDevLab: [10, 4, 6],
+    periodPx: null,
+    tileCm: 12,
+    width: 1024,
+    ...overrides,
+  };
+}
+
+describe('demo/janus reference comparison', () => {
+  it('drives the authoring views through the shared browser and metrics modules', () => {
+    expect(fs.existsSync(COMPARE_FILE)).toBe(true);
+    expect(COMPARE_SOURCE).toContain("from './docs-screenshots/browser.mjs'");
+    expect(COMPARE_SOURCE).toContain("from './demo-janus-reference-metrics.mjs'");
+    expect(COMPARE_SOURCE).toContain("from './demo-janus-reference.mjs'");
+    expect(CONTACT_SHEET_PATH).toBe('temp/demo-janus-compare/contact-sheet.png');
+    expect(REPORT_PATH).toBe('temp/demo-janus-compare/report.json');
+  });
+
+  it('carries the reference thresholds and material limits', () => {
+    expect(TURNAROUND_THRESHOLDS).toEqual({ front: 0.85, right: 0.8, back: 0.85 });
+    expect(YUSUF_THRESHOLDS).toEqual({ south: 0.78, 'south-east': 0.72, 'south-west': 0.72 });
+    expect(ANCHOR_LIMIT).toBe(6);
+    expect(LUMINANCE_LIMIT).toBe(0.35);
+    expect(PERIOD_LIMIT).toBe(0.3);
+  });
+
+  it('sweeps each three-quarter view in 5 degree steps toward its side, bounded at 45', () => {
+    expect(YAW_STEP).toBe(5);
+    expect(YAW_LIMIT).toBe(45);
+    expect(yawSweep('south-east')).toEqual([0, 5, 10, 15, 20, 25, 30, 35, 40, 45]);
+    expect(yawSweep('south-west')).toEqual([0, -5, -10, -15, -20, -25, -30, -35, -40, -45]);
+  });
+
+  it('scores each three-quarter view at its best yaw and breaks ties toward zero', () => {
+    expect(bestYaw([{ yaw: 0, iou: 0.5 }, { yaw: 15, iou: 0.7 }, { yaw: 20, iou: 0.6 }])).toEqual({ yaw: 15, iou: 0.7 });
+    expect(bestYaw([{ yaw: 20, iou: 0.5 }, { yaw: 0, iou: 0.5 }])).toEqual({ yaw: 0, iou: 0.5 });
+    expect(bestYaw([{ yaw: -15, iou: 0.5 }, { yaw: -5, iou: 0.5 }])).toEqual({ yaw: -5, iou: 0.5 });
+  });
+
+  it('cuts the Yusuf comparison at the chin landmark', () => {
+    expect(chinRow(0.6181, 1024)).toBe(391);
+    expect(chinRow(1, 1024)).toBe(0);
+    expect(chinRow(0.5, 256)).toBe(128);
+  });
+
+  it('passes a material only when its anchor, luminance, and period are within their limits', () => {
+    const closeup = { stdDevLab: [10, 0, 0], periodMm: 1 };
+    expect(scoreMaterial('wool-green', swatch(), null).pass).toBe(true);
+    expect(scoreMaterial('wool-green', swatch({ meanLab: [30, -40, 40] }), null).pass).toBe(false);
+    expect(scoreMaterial('wool-green', swatch(), closeup).pass).toBe(false);
+    const periodPx = (1 * 1024) / (12 * 10);
+    expect(scoreMaterial('wool-green', swatch({ periodPx }), closeup).pass).toBe(true);
+    expect(scoreMaterial('wool-green', swatch({ periodPx: periodPx * 1.4 }), closeup).pass).toBe(false);
+    expect(scoreMaterial('wool-green', swatch({ stdDevLab: [14, 0, 0], periodPx }), closeup).pass).toBe(false);
+    expect(scoreMaterial('wool-green', swatch({ stdDevLab: [13.4, 0, 0], periodPx }), closeup).pass).toBe(true);
+  });
+
+  it('formats one fixed-width row per check', () => {
+    const table = formatTable([{ check: 'south', measured: 'IoU 0.800', limit: '>= 0.78', detail: '-', result: 'ok' }]);
+    const [header, row] = table.split('\n');
+    expect(header).toMatch(/^check\s+measured\s+limit\s+detail\s+result$/);
+    expect(row).toMatch(/^south\s+IoU 0\.800\s+>= 0\.78\s+-\s+ok$/);
+    expect(materialCells({ deltaE: 3.9, deltaELimit: 6, luminanceRatio: 1.12, periodMm: 1.1, referencePeriodMm: 1 })).toEqual({
+      measured: 'dE 3.9 lum +12% period 1.1mm',
+      limit: 'dE<=6 lum±35% period±30%',
+      detail: 'period ref 1.0mm',
+    });
+  });
+
+  it('branches on yusuf-fallback and keeps the exact WebGL message', () => {
+    expect(COMPARE_SOURCE).toContain('yusuf-fallback');
+    expect(WEBGL_MESSAGE).toBe('WebGL is unavailable in the automation browser.');
+    expect(ANCHORS['silk-banner']).toBe(ANCHORS['wool-crimson']);
+    expect(Object.keys(ANCHORS)).not.toContain('steel');
+    expect(EXPECTED_CLOSEUPS).toContain('steel');
   });
 });
