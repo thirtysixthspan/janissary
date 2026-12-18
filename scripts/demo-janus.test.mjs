@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -51,6 +52,10 @@ function filesUnder(dir) {
   });
 }
 
+function sha256(file) {
+  return createHash('sha256').update(readFileSync(file)).digest('hex');
+}
+
 function totalSize(files) {
   return files.reduce((sum, file) => sum + statSync(file).size, 0);
 }
@@ -97,6 +102,9 @@ describe('demo/janus static delivery', () => {
 });
 
 describe('vendored Three.js', () => {
+  const MANIFEST = 'vendored.json';
+  const manifest = JSON.parse(readFileSync(path.join(VENDOR, MANIFEST), 'utf8'));
+
   it('ships the module build with the upstream licence', () => {
     for (const file of ['build/three.module.js', 'build/three.core.js', 'LICENSE']) {
       expect(existsSync(path.join(VENDOR, file)), file).toBe(true);
@@ -107,6 +115,26 @@ describe('vendored Three.js', () => {
   it('is release 187', async () => {
     const three = await import(pathToFileURL(path.join(VENDOR, 'build/three.module.js')).href);
     expect(three.REVISION).toBe('187');
+  });
+
+  it('matches its integrity manifest file for file', () => {
+    const byPath = (left, right) => left.localeCompare(right);
+    const onDisk = filesUnder(VENDOR)
+      .map((file) => path.relative(VENDOR, file).split(path.sep).join('/'))
+      .filter((relative) => relative !== MANIFEST)
+      .toSorted(byPath);
+    expect(onDisk).toEqual(Object.keys(manifest.files).toSorted(byPath));
+    for (const relative of onDisk) {
+      expect(sha256(path.join(VENDOR, relative)), relative).toBe(manifest.files[relative]);
+    }
+  });
+
+  it('records the vendored release in its manifest', async () => {
+    const three = await import(pathToFileURL(path.join(VENDOR, 'build/three.module.js')).href);
+    expect(manifest.name).toBe('three');
+    expect(manifest.version).toMatch(new RegExp(String.raw`^0\.${three.REVISION}\.\d+$`));
+    expect(manifest.tarball).toBe(`https://registry.npmjs.org/${manifest.name}/-/${manifest.name}-${manifest.version}.tgz`);
+    expect(manifest.integrity).toMatch(/^sha512-[A-Za-z\d+/]{86}==$/);
   });
 });
 

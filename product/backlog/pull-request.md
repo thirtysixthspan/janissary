@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the supply-chain gap left by vendoring Three.js: record the vendored release's integrity and test the vendored files against it, since they sit outside the lockfile and its audit.
-
-Existing Issue: The pull request vendors nearly 89,000 lines of Three.js 0.187.0 and its Draco WebAssembly decoder into the demo, ignores them in ESLint, and keeps them out of package-lock.json, while its only test of them checks that the files exist and that REVISION reads "187", so nothing records what the files should contain (this review found every vendored file byte-identical to the registry tarball, but nothing keeps them that way). Severity: 4/10
-
-Existing Risk: 5/10 - A later edit, swap, or corruption of a vendored file, accidental or deliberate, passes lint because the folder is ignored, passes the test because REVISION still reads 187, is too large to read in review, and is invisible to `check-malicious-package --audit` because the release isn't in the lockfile, so third-party code the demo runs in a browser or a Janissary page tab can change silently.
-
-Proposal Risk: 2/10 - Any change to a vendored file then fails the test until the manifest changes with it, which puts the change in plain sight in review, though a manifest regenerated carelessly when Three.js is re-vendored, or a bad upstream release, would still pass.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2652 "pin the vendored Three.js files to a committed integrity manifest and test them against it". Add a manifest beside the vendored files, such as demo/janus/vendor/three/vendored.json, recording the package name (three), the version (0.187.0), the registry tarball URL (https://registry.npmjs.org/three/-/three-0.187.0.tgz) with its integrity as `npm view three@0.187.0 dist.integrity` prints it, and a sha256 for every vendored file keyed by its path under vendor/three/. Take the hashes from the registry tarball rather than from the working tree: download it into temp/, confirm its sha512 matches the registry integrity, extract the same paths, and confirm each is byte-identical to the vendored copy before writing its hash. In scripts/demo-janus.test.mjs, extend the "vendored Three.js" describe block with a test that hashes every file under demo/janus/vendor/three/ except the manifest itself with node:crypto, fails when a file is missing from the manifest or a manifest entry is missing on disk, and compares each sha256; also assert that the manifest's version agrees with the REVISION test. Extend the comment above the demo/janus/vendor/ ignore in eslint.config.mjs to name the manifest and to say that re-vendoring means running `$janissary/scripts/run.mjs check-malicious-package three@<version>` first and regenerating the manifest from the tarball. The existing "vendored Three.js" and "the model" tests, including the 15 MB page budget, must keep passing unchanged; the manifest adds only a few kilobytes to that budget.
-
-
 * Make the build's overlap check cover the sampled idle frames and the banner's breeze clearance, which the pull request description says the build-time check covered.
 
 Existing Issue: The description says a build-time BVH check found no intersecting parts at rest or at seven sampled idle frames, and that the banner stays at least 3.7 cm from the figure and 0.77 m above the floor over a full cycle, but the committed build runs its overlap check once, at frame 0, and nothing in it measures the banner's clearance (the sweep helper written for that is never called). Severity: 4/10

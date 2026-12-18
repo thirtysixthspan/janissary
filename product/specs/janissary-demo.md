@@ -39,3 +39,7 @@ The arrow keys work as soon as the page has focus, with no click first. No other
 ### Accessibility
 
 The canvas is named `Rotating 3D rendering of a Janissary soldier` for assistive technology, and its description explains that dragging or the arrow keys turn him and tilt the view.
+
+### The bundled 3D library
+
+The page runs Three.js 0.187.0 exactly as published on npm, copied beside the page with its licence rather than installed as a project dependency. A committed record names that release, its published checksum, and a fingerprint of every copied file. The project's tests fail whenever a copied file no longer matches its fingerprint, is missing, or isn't in the record, so any change to the library has to change the record with it.

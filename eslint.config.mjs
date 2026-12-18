@@ -221,7 +221,11 @@ export default ts.config(
     // into whatever working directory it runs in, so nested copies appear under the repo and an
     // unanchored pattern misses them. One stray profile is ~10 MB of minified vendor bundles and
     // takes a full lint run from ~2 minutes to 15+.
-    // demo/janus/vendor/ is Three.js vendored unchanged from npm.
+    // demo/janus/vendor/ is Three.js vendored unchanged from npm. vendor/three/vendored.json records
+    // the release, its registry integrity, and a sha256 for every vendored file, and
+    // scripts/demo-janus.test.mjs fails when the files and that manifest disagree. To re-vendor, gate
+    // the new release with `$janissary/scripts/run.mjs check-malicious-package three@<version>` first,
+    // then regenerate the manifest from the registry tarball, never from the working tree.
     ignores: ['dist/', 'temp/', 'web/dist/', 'node_modules/', '**/.janissary/', '**/coverage/', 'scripts/docs-screenshots/fixtures/', 'documentation/.vitepress/', 'chrome-extension/', 'agent-lint/', 'demo/janus/vendor/'],
   },
 );
