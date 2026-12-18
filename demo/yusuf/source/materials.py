@@ -11,30 +11,30 @@ UV_TILE_SCALE = 2.0
 ORM_RESOLUTION = 256
 
 SPECS = {
-    'skin_olive': {'kind': 'skin', 'res': 1024, 'rough': 0.64, 'bump': (0.36, 0.055)},
-    'skin_shadow': {'kind': 'skin', 'res': 256, 'rough': 0.70, 'bump': (0.32, 0.050)},
-    'skin_scarred': {'kind': 'skin_scar', 'res': 512, 'rough': 0.66, 'bump': (0.55, 0.080)},
-    'burn_scar': {'kind': 'burn', 'res': 512, 'rough': 0.60, 'bump': (0.65, 0.090)},
-    'hair_grey': {'kind': 'hair_grey', 'res': 512, 'rough': 0.76, 'bump': (0.32, 0.045)},
-    'hair_dark': {'kind': 'hair_dark', 'res': 256, 'rough': 0.78, 'bump': (0.30, 0.040)},
-    'eye_white': {'kind': 'eye_white', 'res': 256, 'rough': 0.28, 'bump': (0.06, 0.030)},
-    'eye_iris': {'kind': 'eye_iris', 'res': 256, 'rough': 0.08, 'bump': (0.08, 0.035)},
-    'pupil': {'kind': 'pupil', 'res': 256, 'rough': 0.05, 'bump': (0.06, 0.030)},
-    'felt_white': {'kind': 'felt', 'res': 512, 'rough': 0.90, 'bump': (0.55, 0.080), 'sheen': (0.32, 0.72)},
-    'kaftan_green': {'kind': 'wool', 'res': 1024, 'rough': 0.86, 'bump': (0.50, 0.065), 'sheen': (0.30, 0.68)},
-    'kaftan_lining': {'kind': 'lining', 'res': 256, 'rough': 0.89, 'bump': (0.50, 0.065), 'sheen': (0.14, 0.78)},
-    'sash_crimson': {'kind': 'silk', 'res': 512, 'rough': 0.58, 'bump': (0.42, 0.060), 'sheen': (0.46, 0.44)},
-    'banner_crimson': {'kind': 'banner_silk', 'res': 1024, 'rough': 0.52, 'bump': (0.45, 0.065), 'sheen': (0.58, 0.36)},
-    'gold_thread': {'kind': 'gold_thread', 'res': 1024, 'rough': 0.36, 'bump': (0.80, 0.120)},
-    'gold_dark': {'kind': 'gold_dark', 'res': 256, 'rough': 0.50, 'bump': (0.55, 0.080)},
-    'brass': {'kind': 'brass', 'res': 512, 'rough': 0.38, 'bump': (0.55, 0.075)},
-    'leather_brown': {'kind': 'leather', 'res': 512, 'rough': 0.58, 'bump': (0.62, 0.090)},
-    'leather_dark': {'kind': 'leather_dark', 'res': 256, 'rough': 0.66, 'bump': (0.55, 0.080)},
-    'wood': {'kind': 'wood', 'res': 512, 'rough': 0.68, 'bump': (0.60, 0.090)},
-    'steel': {'kind': 'steel', 'res': 512, 'rough': 0.32, 'bump': (0.40, 0.060)},
-    'iron_dark': {'kind': 'iron', 'res': 256, 'rough': 0.56, 'bump': (0.50, 0.080)},
-    'trouser_brown': {'kind': 'trouser', 'res': 512, 'rough': 0.88, 'bump': (0.52, 0.070), 'sheen': (0.16, 0.78)},
-    'plume_red': {'kind': 'plume', 'res': 256, 'rough': 0.76, 'bump': (0.50, 0.080), 'sheen': (0.18, 0.60)},
+    'skin_olive': {'kind': 'skin', 'res': 1024, 'bump': (0.36, 0.055)},
+    'skin_shadow': {'kind': 'skin', 'res': 256, 'bump': (0.32, 0.050)},
+    'skin_scarred': {'kind': 'skin_scar', 'res': 512, 'bump': (0.55, 0.080)},
+    'burn_scar': {'kind': 'burn', 'res': 512, 'bump': (0.65, 0.090)},
+    'hair_grey': {'kind': 'hair_grey', 'res': 512, 'bump': (0.32, 0.045)},
+    'hair_dark': {'kind': 'hair_dark', 'res': 256, 'bump': (0.30, 0.040)},
+    'eye_white': {'kind': 'eye_white', 'res': 256, 'bump': (0.06, 0.030)},
+    'eye_iris': {'kind': 'eye_iris', 'res': 256, 'bump': (0.08, 0.035)},
+    'pupil': {'kind': 'pupil', 'res': 256, 'bump': (0.06, 0.030)},
+    'felt_white': {'kind': 'felt', 'res': 512, 'bump': (0.55, 0.080), 'sheen': (0.32, 0.72)},
+    'kaftan_green': {'kind': 'wool', 'res': 1024, 'bump': (0.50, 0.065), 'sheen': (0.30, 0.68)},
+    'kaftan_lining': {'kind': 'lining', 'res': 256, 'bump': (0.50, 0.065), 'sheen': (0.14, 0.78)},
+    'sash_crimson': {'kind': 'silk', 'res': 512, 'bump': (0.42, 0.060), 'sheen': (0.46, 0.44)},
+    'banner_crimson': {'kind': 'banner_silk', 'res': 1024, 'bump': (0.45, 0.065), 'sheen': (0.58, 0.36)},
+    'gold_thread': {'kind': 'gold_thread', 'res': 1024, 'bump': (0.80, 0.120)},
+    'gold_dark': {'kind': 'gold_dark', 'res': 256, 'bump': (0.55, 0.080)},
+    'brass': {'kind': 'brass', 'res': 512, 'bump': (0.55, 0.075)},
+    'leather_brown': {'kind': 'leather', 'res': 512, 'bump': (0.62, 0.090)},
+    'leather_dark': {'kind': 'leather_dark', 'res': 256, 'bump': (0.55, 0.080)},
+    'wood': {'kind': 'wood', 'res': 512, 'bump': (0.60, 0.090)},
+    'steel': {'kind': 'steel', 'res': 512, 'bump': (0.40, 0.060)},
+    'iron_dark': {'kind': 'iron', 'res': 256, 'bump': (0.50, 0.080)},
+    'trouser_brown': {'kind': 'trouser', 'res': 512, 'bump': (0.52, 0.070), 'sheen': (0.16, 0.78)},
+    'plume_red': {'kind': 'plume', 'res': 256, 'bump': (0.50, 0.080), 'sheen': (0.18, 0.60)},
 }
 
 SHEEN_TINTS = {
@@ -194,7 +194,7 @@ def _surface_graph(mat, spec, palette):
     n_fine = _tiled_noise(nt, u, v, 54.0, detail=2.0, roughness=0.62, seed=0.73)
     n_micro = _tiled_noise(nt, u, v, 120.0, detail=1.0, roughness=0.55, seed=0.91)
     kind = spec['kind']
-    rough = spec['rough']
+    rough = base_rough
     metal = base_metal
     height = n_fine
     ao_cavity = 0.12
