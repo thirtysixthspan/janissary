@@ -21,7 +21,7 @@ from figure import (
 INNER_TOP_Z = 2.14
 INNER_BOTTOM_Z = 1.42
 OUTER_TOP_Z = 2.10
-OUTER_BOTTOM_Z = 0.62
+OUTER_BOTTOM_Z = 0.57
 BANNER_WIDTH = 0.4
 
 
@@ -51,8 +51,8 @@ def _in_star(a, b, cx, cy, outer, inner, points=5):
 def _is_gold(u, t):
     if t < 0.036 or t > 0.964 or u > 0.925 or u < 0.028:
         return True
-    a = (u - 0.26) / 0.56
-    b = (t - 0.1) / 0.42
+    a = (u - 0.24) / 0.58
+    b = (t - 0.09) / 0.46
     if not (0.0 <= a <= 1.0 and 0.0 <= b <= 1.0):
         return False
     if _in_circle(a, b, 0.29, 0.3, 0.23) and not _in_circle(a, b, 0.375, 0.255, 0.175):

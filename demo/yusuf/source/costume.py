@@ -28,15 +28,15 @@ def build_kaftan():
     objects = []
 
     torso_profile = [
-        (1.02, 0.225, 0.165),
-        (1.08, 0.24, 0.175),
-        (1.16, 0.26, 0.185),
-        (1.26, 0.285, 0.2),
-        (1.36, 0.3, 0.205),
-        (1.44, 0.29, 0.19),
-        (1.5, 0.24, 0.16),
-        (1.55, 0.145, 0.118),
-        (1.58, 0.098, 0.092),
+        (1.02, 0.245, 0.178),
+        (1.08, 0.262, 0.19),
+        (1.16, 0.285, 0.202),
+        (1.26, 0.315, 0.218),
+        (1.36, 0.335, 0.225),
+        (1.44, 0.325, 0.212),
+        (1.5, 0.27, 0.178),
+        (1.55, 0.165, 0.132),
+        (1.58, 0.11, 0.1),
     ]
     torso_fold = lambda theta, z: 1.0 + 0.014 * math.sin(5.0 * theta + 0.8) * max(0.0, (1.4 - z) * 1.5)
     torso = create_object(
@@ -48,10 +48,10 @@ def build_kaftan():
     objects.append(torso)
 
     collar_profile = [
-        (1.52, 0.135, 0.122),
-        (1.55, 0.155, 0.14),
-        (1.585, 0.135, 0.122),
-        (1.60, 0.11, 0.102),
+        (1.52, 0.15, 0.135),
+        (1.55, 0.172, 0.152),
+        (1.585, 0.15, 0.132),
+        (1.60, 0.122, 0.11),
     ]
     collar = create_object(
         'Costume_Kaftan_Collar',
@@ -63,7 +63,7 @@ def build_kaftan():
 
     collar_trim = create_object(
         'Costume_Collar_Trim',
-        *torus((0.0, 0.006, 1.598), (0.0, 0.0, 1.0), 0.112, 0.011, 28, 8),
+        *torus((0.0, 0.006, 1.598), (0.0, 0.0, 1.0), 0.124, 0.011, 28, 8),
         'gold_thread',
     )
     bind(collar_trim, 'chest')
@@ -77,11 +77,11 @@ def build_kaftan():
         for index in range(segments):
             theta = 2.0 * math.pi * index / segments
             delta = math.atan2(math.sin(theta + math.pi / 2.0), math.cos(theta + math.pi / 2.0))
-            split = max(0.0, 1.0 - abs(delta) / 0.32)
-            hem_z = 0.61 + 0.27 * (split ** 1.2)
+            split = max(0.0, 1.0 - abs(delta) / 0.44)
+            hem_z = 0.57 + 0.29 * (split ** 1.2)
             z = 1.035 + (hem_z - 1.035) * t
-            rx = 0.232 + (0.312 - 0.232) * t
-            ry = 0.172 + (0.232 - 0.172) * t
+            rx = 0.245 + (0.375 - 0.245) * t
+            ry = 0.182 + (0.255 - 0.182) * t
             fold = 1.0 + 0.038 * math.sin(7.0 * theta + 1.1) * t + 0.018 * math.sin(3.0 * theta + 0.4) * t
             hem_wave = 0.012 * math.sin(5.0 * theta + 0.7) * (t * t)
             x = rx * fold * math.cos(theta)
@@ -107,14 +107,31 @@ def build_kaftan():
     bind(skirt, 'pelvis')
     objects.append(skirt)
 
+    binding_parts = []
+    for side in (-1.0, 1.0):
+        theta = -math.pi / 2.0 + side * 0.44
+        points = []
+        for t in (0.0, 0.34, 0.67, 1.0):
+            z = 1.035 + (0.57 - 1.035) * t
+            rx = 0.245 + (0.375 - 0.245) * t
+            ry = 0.182 + (0.255 - 0.182) * t
+            fold = 1.0 + 0.038 * math.sin(7.0 * theta + 1.1) * t + 0.018 * math.sin(3.0 * theta + 0.4) * t
+            hem_wave = 0.012 * math.sin(5.0 * theta + 0.7) * (t * t)
+            points.append((rx * fold * math.cos(theta), ry * fold * math.sin(theta), z + hem_wave))
+        binding_parts.append(tuple(tube(points, [0.012, 0.013, 0.013, 0.012], segments=8, steps=4)))
+    bv, bf, _ = merged(binding_parts)
+    binding = create_object('Costume_Kaftan_Binding', bv, bf, 'kaftan_lining')
+    bind(binding, 'pelvis')
+    objects.append(binding)
+
     sleeve_specs = [
-        ('R', JOINTS['shoulder.R'], JOINTS['elbow.R'], (-0.262, -0.268, 1.286), (-0.285, 0.0, 1.405), [0.108, 0.096, 0.072]),
-        ('L', JOINTS['shoulder.L'], JOINTS['elbow.L'], (0.11, -0.25, 1.065), (0.285, 0.0, 1.405), [0.108, 0.098, 0.074]),
+        ('R', JOINTS['shoulder.R'], JOINTS['elbow.R'], (-0.262, -0.268, 1.286), (-0.285, 0.0, 1.405), [0.125, 0.112, 0.082]),
+        ('L', JOINTS['shoulder.L'], JOINTS['elbow.L'], (0.11, -0.25, 1.065), (0.285, 0.0, 1.405), [0.125, 0.112, 0.084]),
     ]
     for side, shoulder, elbow, cuff, shoulder_center, radii in sleeve_specs:
         sleeve_points = [shoulder, elbow, cuff]
         sleeve_parts = [tuple(tube(sleeve_points, radii, segments=16, steps=5))]
-        sleeve_parts.append(ellipsoid(shoulder_center, (0.116, 0.116, 0.112)))
+        sleeve_parts.append(ellipsoid(shoulder_center, (0.132, 0.132, 0.126)))
         sv, sf, _ = merged(sleeve_parts)
         sleeve = create_object(f'Costume_Sleeve_{side}', sv, sf, 'kaftan_green')
         bind(sleeve, chain_blend(sleeve_points, [f'upper_arm.{side}', f'forearm.{side}'], 0.28))
@@ -190,11 +207,11 @@ def _strip_grid(top_center, bottom_center, width_top, width_bottom, cols, rows, 
 def build_sash():
     objects = []
     profile = [
-        (0.985, 0.244, 0.178),
-        (1.008, 0.262, 0.194),
-        (1.045, 0.258, 0.19),
-        (1.082, 0.266, 0.197),
-        (1.108, 0.247, 0.182),
+        (0.96, 0.262, 0.194),
+        (0.99, 0.282, 0.208),
+        (1.035, 0.278, 0.203),
+        (1.08, 0.286, 0.21),
+        (1.112, 0.266, 0.196),
     ]
     wrap = create_object(
         'Costume_Sash_Wrap',
@@ -205,8 +222,8 @@ def build_sash():
     objects.append(wrap)
 
     knots = [
-        ellipsoid((-0.035, -0.196, 1.032), (0.058, 0.038, 0.05), rot=(0.0, 0.25, 0.2)),
-        ellipsoid((0.042, -0.202, 1.018), (0.052, 0.036, 0.046), rot=(0.0, -0.2, -0.2)),
+        ellipsoid((-0.005, -0.208, 1.032), (0.06, 0.04, 0.052), rot=(0.0, 0.25, 0.2)),
+        ellipsoid((0.065, -0.214, 1.018), (0.055, 0.038, 0.048), rot=(0.0, -0.2, -0.2)),
     ]
     kv, kf, _ = merged(knots)
     knot_obj = create_object('Costume_Sash_Knots', kv, kf, 'sash_crimson')
@@ -214,8 +231,8 @@ def build_sash():
     objects.append(knot_obj)
 
     for index, (top, bottom, wt, wb, cols, rows) in enumerate((
-        ((-0.06, -0.2, 1.005), (-0.085, -0.235, 0.655), 0.082, 0.05, 4, 12),
-        ((0.018, -0.205, 0.998), (0.012, -0.24, 0.695), 0.08, 0.046, 4, 12),
+        ((-0.005, -0.21, 1.005), (-0.015, -0.265, 0.64), 0.09, 0.06, 4, 12),
+        ((0.065, -0.21, 0.998), (0.055, -0.255, 0.70), 0.075, 0.048, 4, 12),
     )):
         verts, faces = _strip_grid(top, bottom, wt, wb, cols, rows, 0.022)
         tail = create_object(f'Costume_Sash_Tail_{index + 1}', verts, faces, 'sash_crimson', recalc=False)
@@ -232,15 +249,15 @@ def build_trousers():
         knee = JOINTS[f'knee.{side}']
         ankle = JOINTS[f'ankle.{side}']
         points = [
-            (hip[0], hip[1], 0.945),
-            (sign * 0.145, 0.0, 0.78),
-            (knee[0], knee[1], 0.54),
-            (sign * 0.15, 0.0, 0.37),
-            (sign * 0.15, 0.0, 0.3),
+            (sign * 0.158, 0.0, 0.945),
+            (sign * 0.168, 0.0, 0.78),
+            (sign * 0.17, knee[1], 0.54),
+            (sign * 0.162, 0.0, 0.37),
+            (sign * 0.155, 0.0, 0.3),
             (sign * 0.15, 0.0, 0.255),
             (sign * 0.15, 0.0, 0.225),
         ]
-        radii = [0.152, 0.158, 0.142, 0.116, 0.108, 0.092, 0.076]
+        radii = [0.178, 0.185, 0.148, 0.136, 0.122, 0.096, 0.076]
         leg = create_object(
             f'Costume_Trouser_{side}',
             *tube(points, radii, segments=18, steps=4),
@@ -251,7 +268,7 @@ def build_trousers():
 
     pelvis = create_object(
         'Costume_Trouser_Pelvis',
-        *ellipsoid((0.0, 0.0, 0.898), (0.272, 0.168, 0.115)),
+        *ellipsoid((0.0, 0.0, 0.898), (0.30, 0.185, 0.122)),
         'trouser_brown',
     )
     bind(pelvis, 'pelvis')
@@ -280,31 +297,31 @@ def build_boots():
         parts = []
 
         shaft_profile = [
-            (0.1, 0.084, 0.082),
-            (0.16, 0.09, 0.088),
-            (0.21, 0.088, 0.086),
-            (0.238, 0.098, 0.094),
-            (0.25, 0.092, 0.088),
+            (0.1, 0.092, 0.09),
+            (0.16, 0.098, 0.096),
+            (0.21, 0.096, 0.094),
+            (0.238, 0.106, 0.102),
+            (0.25, 0.1, 0.096),
         ]
         shaft_v, shaft_f = ellipse_loft((0.0, 0.02), shaft_profile, segments=20)
         parts.append((_place_foot(shaft_v, foot_x, splay * 0.35), shaft_f, 0))
 
-        vamp = ellipsoid((0.0, -0.062, 0.082), (0.092, 0.162, 0.076))
+        vamp = ellipsoid((0.0, -0.062, 0.082), (0.102, 0.17, 0.08))
         parts.append((_place_foot(vamp[0], foot_x, splay), vamp[1], 0))
 
-        toe = ellipsoid((0.0, -0.2, 0.072), (0.07, 0.078, 0.056))
+        toe = ellipsoid((0.0, -0.2, 0.072), (0.078, 0.084, 0.058))
         parts.append((_place_foot(toe[0], foot_x, splay), toe[1], 0))
 
-        tip = ellipsoid((0.0, -0.262, 0.086), (0.036, 0.046, 0.03))
+        tip = ellipsoid((0.0, -0.262, 0.086), (0.04, 0.048, 0.032))
         parts.append((_place_foot(tip[0], foot_x, splay), tip[1], 0))
 
-        sole_v, sole_f = ellipse_loft((0.0, -0.078), [(0.0, 0.086, 0.176), (0.028, 0.096, 0.19), (0.042, 0.09, 0.178)], segments=24, squareness=2.8)
+        sole_v, sole_f = ellipse_loft((0.0, -0.078), [(0.0, 0.096, 0.184), (0.028, 0.106, 0.198), (0.042, 0.1, 0.186)], segments=24, squareness=2.8)
         parts.append((_place_foot(sole_v, foot_x, splay), sole_f, 1))
 
-        heel_v, heel_f = ellipse_loft((0.0, 0.064), [(0.0, 0.066, 0.052), (0.05, 0.074, 0.058)], segments=18, squareness=2.6)
+        heel_v, heel_f = ellipse_loft((0.0, 0.064), [(0.0, 0.074, 0.058), (0.05, 0.082, 0.064)], segments=18, squareness=2.6)
         parts.append((_place_foot(heel_v, foot_x, splay), heel_f, 1))
 
-        cuff = torus((foot_x, 0.018, 0.244), (0.0, 0.0, 1.0), 0.092, 0.013, 20, 8)
+        cuff = torus((foot_x, 0.018, 0.244), (0.0, 0.0, 1.0), 0.102, 0.013, 20, 8)
         parts.append((cuff[0], cuff[1], 1))
 
         stud_positions = [
@@ -367,10 +384,10 @@ def build_bork():
         for col in range(cols + 1):
             frac = col / cols
             theta = math.pi * (0.12 + 0.88 * frac)
-            bottom = 1.665 + 0.09 * abs(frac - 0.5) * 2.0
+            bottom = 1.635 + 0.1 * abs(frac - 0.5) * 2.0
             z = 1.87 + (bottom - 1.87) * t
-            radius_x = 0.188 + 0.028 * t
-            radius_y = 0.18 + 0.026 * t
+            radius_x = 0.188 + 0.045 * t
+            radius_y = 0.18 + 0.042 * t
             wave = 1.0 + 0.02 * math.sin(5.0 * frac * math.pi) * t
             x = math.cos(theta) * radius_x * wave
             y = math.sin(theta) * radius_y * wave + 0.012

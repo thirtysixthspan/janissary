@@ -678,14 +678,22 @@ def build_hands():
     objects.append(forearm)
 
     burn_parts = []
-    for cx, cy, cz, rx, ry, rz in (
-        (0.065, -0.266, 1.112, 0.026, 0.024, 0.01),
-        (0.04, -0.278, 1.108, 0.03, 0.026, 0.011),
-        (0.01, -0.29, 1.098, 0.032, 0.026, 0.011),
-        (-0.02, -0.3, 1.087, 0.026, 0.022, 0.01),
-        (-0.048, -0.308, 1.073, 0.02, 0.018, 0.009),
+    burn_normal = Vector((0.0, -0.78, 0.63)).normalized()
+    burn_turn = (math.atan2(0.78, 0.63), 0.0, 0.0)
+    for cx, rx, across, depth in (
+        (0.075, 0.03, 0.026, 0.016),
+        (0.048, 0.032, 0.03, 0.017),
+        (0.018, 0.034, 0.032, 0.018),
+        (-0.012, 0.034, 0.031, 0.018),
+        (-0.042, 0.03, 0.028, 0.017),
+        (-0.068, 0.026, 0.024, 0.016),
     ):
-        burn_parts.append(ellipsoid((cx, cy, cz), (rx, ry, rz)))
+        s = (sleeve_end_l[0] - cx) / (sleeve_end_l[0] - wrist_l[0])
+        cy = sleeve_end_l[1] + (wrist_l[1] - sleeve_end_l[1]) * s
+        cz = sleeve_end_l[2] + (wrist_l[2] - sleeve_end_l[2]) * s
+        radius = 0.06 + (0.049 - 0.06) * s
+        center = Vector((cx, cy, cz)) + burn_normal * (radius * 0.93)
+        burn_parts.append(ellipsoid((center.x, center.y, center.z), (rx, across, depth), rot=burn_turn))
     bv, bf, _ = merged(burn_parts)
     burn = create_object('Body_Burn_L', bv, bf, 'burn_scar')
     bind(burn, 'forearm.L')
