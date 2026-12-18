@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the new provenance note's claim that no AI-generated assets exist in the repository despite the committed generated reference views it names.
-
-Existing Issue: The added `demo/yusuf/reference/provenance.md` states that no AI-generated assets exist in the repository and that no generated reference image was accepted even though the three reference views it names (`agent-images/yusuf/south-generated.png`, `south-east-generated.png`, and `south-west-generated.png`) are committed generated images from the prompt workflow in `agent-images/agent-generation-query.md`, and it also calls `demo/yusuf/source/inputs/` unchanged although that directory does not exist in the tree. Severity: 4/10
-
-Existing Risk: 4/10 - A reader or auditor trusting the provenance record concludes the repository ships no AI-generated assets and has no generated reference images to attribute, leaving the actual provenance and usage terms of the three committed generated views undocumented in the note.
-
-Proposal Risk: 1/10 - Rewording the note to distinguish the pre-existing generated reference views from the failed generation attempts in this work corrects the record without touching the model or build, though the note's stated provider failure reasons remain externally unverifiable.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "correct the provenance note's claim that no AI-generated assets exist in the repository". In demo/yusuf/reference/provenance.md, rewrite the "AI-generated assets" section so it states that this work generated no new assets because the configured image-generation models failed, while the three pre-existing committed reference views in agent-images/yusuf (south-generated.png, south-east-generated.png, and south-west-generated.png) remain the whole reference set and already exist in the repository, and that all textures in demo/yusuf/yusuf.glb come from the Blender procedural material bakes in demo/yusuf/source/materials.py with no generated texture inputs. Remove the false claim that no AI-generated assets exist in the repository and the claim that no generated reference image was accepted, and replace the `demo/yusuf/source/inputs/` "unchanged" sentence with an accurate statement that no inputs directory or generated texture was added. Leave the model, source scripts, and all other files untouched; no automated test covers this note, so verify the new text against the committed agent-images/yusuf files and scripts/demo-yusuf.test.mjs stays green.
-
-
 * Share the kaftan skirt-edge calculation between the skirt mesh and the new binding curves instead of duplicating it.
 
 Existing Issue: The new `Costume_Kaftan_Binding` loops in `demo/yusuf/source/costume.py` copy the skirt mesh's waist-to-hem interpolation, radial interpolation, fold, and hem-wave expressions and constants inline instead of sharing one calculation, so the same edge geometry is defined in two places. Severity: 2/10

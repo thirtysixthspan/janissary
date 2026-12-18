@@ -2,7 +2,7 @@
 
 ## AI-generated assets
 
-No AI-generated assets exist in this repository or ship in `demo/yusuf/yusuf.glb`. The three committed Yusuf views — `agent-images/yusuf/south-generated.png`, `agent-images/yusuf/south-east-generated.png`, and `agent-images/yusuf/south-west-generated.png` — are the whole reference set, and all textures on the model come from Blender materials. No generated reference image was accepted, and no generated texture ships in the model. `demo/yusuf/source/inputs/` is unchanged.
+This work generated no new assets because the configured image-generation models failed. The three pre-existing committed generated reference views in `agent-images/yusuf` — `south-generated.png`, `south-east-generated.png`, and `south-west-generated.png` — remain the whole reference set and already exist in the repository. All textures in `demo/yusuf/yusuf.glb` come from the Blender procedural material bakes in `demo/yusuf/source/materials.py` with no generated texture inputs. No `demo/yusuf/source/inputs/` directory or generated texture was added.
 
 ## Generation tool availability
 
