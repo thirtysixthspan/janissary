@@ -1531,6 +1531,31 @@ describe('demo/janus banner breeze', () => {
     }
   });
 
+  it('wraps negative seconds into the breeze cycle', () => {
+    const { context, positions, normals } = breezeGlobals();
+    expect(context.bannerDroop(-2.5)).toBe(context.bannerDroop(7.5));
+    expect(context.bannerDroop(-10)).toBe(60);
+    context.bannerShape(-1, positions, normals);
+    const wrappedPositions = Float32Array.from(positions);
+    const wrappedNormals = Float32Array.from(normals);
+    context.bannerShape(19, positions, normals);
+    expect(maxDifference(positions, wrappedPositions)).toBeLessThan(1e-9);
+    expect(maxDifference(normals, wrappedNormals)).toBeLessThan(1e-9);
+  });
+
+  it('shares the idle loop constants and easing helpers', () => {
+    const start = SOLDIER_SOURCE.indexOf('function bannerDroop');
+    const end = SOLDIER_SOURCE.indexOf('// The boot shaft');
+    const source = SOLDIER_SOURCE.slice(start, end);
+    for (const name of ['idleModulo', 'idleRamp', 'IDLE_STAFF_PERIOD', 'IDLE_LOOK_PERIOD', 'IDLE_TWO_PI']) {
+      expect(source).toContain(name);
+    }
+    for (const name of ['TURNTABLE_PERIOD', 'BANNER_TWO_PI', 'BANNER_DROOP_STEP']) {
+      expect(SOLDIER_SOURCE).not.toContain(name);
+    }
+    expect(SOLDIER_SOURCE).toMatch(/rotation\.y = [^;]*IDLE_TWO_PI[^;]*IDLE_LOOK_PERIOD/);
+  });
+
   it('pins the hoist edge and grows the drape away from it', { timeout: 30_000 }, () => {
     const { context, grid, positions, normals, restPositions } = breezeGlobals();
     let hoistDrift = 0;

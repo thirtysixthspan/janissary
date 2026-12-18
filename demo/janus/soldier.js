@@ -301,10 +301,7 @@ var BANNER_REST = (function () {
   return { positions: positions, normals: normals };
 })();
 
-var TURNTABLE_PERIOD = 20;
-var BANNER_TWO_PI = Math.PI * 2;
 var BANNER_DROOP_KEYS = [60, 50, 60, 65, 60];
-var BANNER_DROOP_STEP = 2.5;
 // Travelling ripples: amplitude at the fly in metres, period in seconds (each
 // divides 20 s), and whole waves across the cloth.
 var BANNER_RIPPLES = [
@@ -329,12 +326,10 @@ var BANNER_KEEP_OUT = {
 // The fly droop in degrees at a time: the five-key table over 10 s, cosine-eased
 // between keys (zero slope at each) and repeated twice per turn.
 function bannerDroop(seconds) {
-  var t = seconds % 10;
-  if (t < 0) t += 10;
-  var index = Math.min(BANNER_DROOP_KEYS.length - 2, Math.floor(t / BANNER_DROOP_STEP));
-  var phase = t / BANNER_DROOP_STEP - index;
-  var eased = 0.5 - 0.5 * Math.cos(Math.PI * phase);
-  return BANNER_DROOP_KEYS[index] + (BANNER_DROOP_KEYS[index + 1] - BANNER_DROOP_KEYS[index]) * eased;
+  var step = IDLE_STAFF_PERIOD / (BANNER_DROOP_KEYS.length - 1);
+  var t = idleModulo(seconds, IDLE_STAFF_PERIOD);
+  var index = Math.min(BANNER_DROOP_KEYS.length - 2, Math.floor(t / step));
+  return idleRamp(t, index * step, step, BANNER_DROOP_KEYS[index], BANNER_DROOP_KEYS[index + 1]);
 }
 
 // Writes the breezed cloth into positions and normals in place and returns both
@@ -346,8 +341,7 @@ function bannerDroop(seconds) {
 function bannerShape(seconds, positions, normals) {
   const columns = BANNER_GRID.columns;
   const rows = BANNER_GRID.rows;
-  let t = seconds % TURNTABLE_PERIOD;
-  if (t < 0) t += TURNTABLE_PERIOD;
+  let t = idleModulo(seconds, IDLE_LOOK_PERIOD);
   positions.set(BANNER_REST.positions);
   normals.set(BANNER_REST.normals);
 
@@ -371,7 +365,7 @@ function bannerShape(seconds, positions, normals) {
   // Ripples: the crests travel from hoist to fly, ride a shared gust envelope
   // that leaves the cloth exactly at rest at the loop points, and shrink with a
   // row's rest width so a narrow row never asks for more cloth than it has.
-  const gust = 0.5 - 0.5 * Math.cos((BANNER_TWO_PI * t) / TURNTABLE_PERIOD);
+  const gust = 0.5 - 0.5 * Math.cos((IDLE_TWO_PI * t) / IDLE_LOOK_PERIOD);
   const widestRow = BANNER_GRID.widestRowWidth;
   for (let row = 0; row < rows; row += 1) {
     const base = row * columns * 3;
@@ -380,7 +374,7 @@ function bannerShape(seconds, positions, normals) {
       const u = column / (columns - 1);
       let offset = 0;
       for (const ripple of BANNER_RIPPLES) {
-        offset += ripple.amplitude * Math.sin(BANNER_TWO_PI * (ripple.waves * u - t / ripple.period));
+        offset += ripple.amplitude * Math.sin(IDLE_TWO_PI * (ripple.waves * u - t / ripple.period));
       }
       positions[base + column * 3 + 2] += offset * u * u * gust * taper;
     }
@@ -4518,7 +4512,7 @@ function computeFrameBoxes(THREE, figureRoot) {
     renderer.setAnimationLoop(function (timestamp) {
       timer.update(timestamp);
       elapsed += Math.min(timer.getDelta(), 0.1);
-      figure.root.rotation.y = ((BANNER_TWO_PI * elapsed) / TURNTABLE_PERIOD) % BANNER_TWO_PI;
+      figure.root.rotation.y = ((IDLE_TWO_PI * elapsed) / IDLE_LOOK_PERIOD) % IDLE_TWO_PI;
       applyIdle(idlePose(elapsed, pose));
       bannerShape(elapsed, bannerPosition.array, bannerNormal.array);
       bannerPosition.needsUpdate = true;
