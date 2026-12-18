@@ -34,8 +34,12 @@ whichever applies:
 
 A tab follows only the session belonging to its own running harness process, starting from the moment
 the tab opened: earlier sessions in the same directory are never read, and no history predating the
-tab is imported. The harness's own directories are only ever read, never written to, and a harness
-launched into a sandboxed workspace (`-w`) still records its session normally.
+tab is imported. The one session that starts before its tab is a delegated OpenCode child's when the
+launch names a model: Janissary creates that session just before starting the harness and attaches the
+harness to it, and the child's transcript follows exactly that session, never a newer one in the same
+directory. This holds for local and remote children alike. The harness's own directories are only
+ever read, never written to, and a harness launched into a sandboxed workspace (`-w`) still records
+its session normally.
 
 Entries are labeled with the subagent that produced them, so a subagent's work stays
 distinguishable from the parent's once the two are interleaved.

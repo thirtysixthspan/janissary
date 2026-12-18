@@ -191,7 +191,7 @@ export class RemoteServer {
         this.provisioned = workspace;
         workspace.processes.linkChanged(this.disconnectedAt);
       },
-      followTranscript: (id, harness, dir) => { this.transcripts.follow(id, harness, dir); },
+      followTranscript: (id, harness, dir, sessionId) => { this.transcripts.follow(id, harness, dir, sessionId); },
       forgetTranscript: (id) => { this.transcripts.forget(id); },
     }, frame.label, frame.tokens ?? {}, frame.identity ?? {}, cloned, frame.depth, frame.catalog);
   }

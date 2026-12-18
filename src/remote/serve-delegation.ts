@@ -36,7 +36,7 @@ export type RemoteDelegationOptions = Readonly<{
   rolesRelay?: ToolExecutor;
   now?: () => string;
   newRunId?: () => string;
-  followTranscript?: (id: string, harness: string, dir: string) => void;
+  followTranscript?: (id: string, harness: string, dir: string, sessionId?: string) => void;
   forgetTranscript?: (id: string) => void;
 }>;
 

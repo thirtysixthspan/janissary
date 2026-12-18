@@ -71,6 +71,13 @@ describe('OpenCode transcript data location', () => {
     }
   });
 
+  it('follows a pre-created session in the workspace data home by its id', () => {
+    writeSession(dataHome);
+    const source = createTranscriptSource('opencode', cwd, spawnedAt + 1000, cwd, 's1');
+    expect(source?.poll()).toEqual(['user: private session']);
+    expect(source?.resolved()).toBe(true);
+  });
+
   it('respects the ambient data home for a launch outside a workspace', () => {
     const ambient = path.join(root, 'ambient');
     vi.stubEnv('XDG_DATA_HOME', ambient);

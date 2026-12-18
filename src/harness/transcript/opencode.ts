@@ -18,8 +18,9 @@ export class OpencodeTranscriptSource implements TranscriptSource {
     spawnedAt: number,
     home: string = homedir(),
     dataHome: string = path.join(home, '.local', 'share'),
+    sessionId?: string,
   ) {
-    this.poller = new OpencodePoller(path.join(dataHome, 'opencode', 'opencode.db'), cwd, spawnedAt, selectLayout);
+    this.poller = new OpencodePoller(path.join(dataHome, 'opencode', 'opencode.db'), cwd, spawnedAt, selectLayout, sessionId);
   }
 
   resolved(): boolean {

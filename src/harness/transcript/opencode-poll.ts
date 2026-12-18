@@ -37,6 +37,7 @@ export class OpencodePoller {
     private readonly cwd: string,
     private readonly spawnedAt: number,
     private readonly selectLayout: (database: DatabaseSync) => OpencodeLayout | undefined,
+    private readonly sessionId?: string,
   ) {}
 
   resolved(): boolean {
@@ -76,17 +77,25 @@ export class OpencodePoller {
   }
 
   // Resolve the newest top-level session in the tab directory since launch. Child sessions may
-  // share its directory and start later, so they enter the transcript only through discovery.
+  // share its directory and start later, so they enter the transcript only through discovery. A
+  // session created for the launch before the TUI spawned predates that floor, so a known id is
+  // looked up directly and never traded for another session.
   private resolve(database: DatabaseSync, table: OpencodeLayout['sessionTable']): void {
-    const rows = query(
+    const rows = this.sessionId === undefined
+      ? this.discover(database, table)
+      : query(database, `SELECT id FROM ${table} WHERE id = ?`, [this.sessionId]);
+    const id = asString(rows[0]?.id);
+    if (id) this.sessions.push(id);
+  }
+
+  private discover(database: DatabaseSync, table: OpencodeLayout['sessionTable']): Record<string, unknown>[] {
+    return query(
       database,
       `SELECT id FROM ${table}
        WHERE directory = ? AND time_created >= ? AND (parent_id IS NULL OR parent_id = '')
        ORDER BY time_created DESC, id DESC LIMIT 1`,
       [this.cwd, this.spawnedAt],
     );
-    const id = asString(rows[0]?.id);
-    if (id) this.sessions.push(id);
   }
 
   private readMessages(database: DatabaseSync, layout: OpencodeLayout): string[] {

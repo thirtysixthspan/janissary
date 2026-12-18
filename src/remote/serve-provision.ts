@@ -41,7 +41,7 @@ export type ProvisionContext = {
   idle: () => boolean;
   stopping: () => boolean;
   provisioned: (workspace: ProvisionedWorkspace) => void;
-  followTranscript?: (id: string, harness: string, dir: string) => void;
+  followTranscript?: (id: string, harness: string, dir: string, sessionId?: string) => void;
   forgetTranscript?: (id: string) => void;
 };
 

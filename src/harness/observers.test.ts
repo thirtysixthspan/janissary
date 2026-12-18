@@ -96,7 +96,18 @@ describe('harnessRuntime', () => {
       autoApprove: false, autoResume: false, channel: undefined,
     });
     try {
-      expect(createTranscriptSource).toHaveBeenCalledWith('opencode', '/repo/workspace/subdir', expect.any(Number), '/repo/workspace');
+      expect(createTranscriptSource).toHaveBeenCalledWith('opencode', '/repo/workspace/subdir', expect.any(Number), '/repo/workspace', undefined);
+    } finally { runtime.dispose(); }
+  });
+
+  it('passes a pre-created OpenCode session id to the local transcript reader', () => {
+    const managers = makeManagers();
+    const runtime = harnessRuntime({
+      managers, name: 'opencode', label: 'opencode', id: 'pty-1', cwd: '/repo',
+      autoApprove: false, autoResume: false, channel: undefined, sessionId: 'ses-1',
+    });
+    try {
+      expect(createTranscriptSource).toHaveBeenLastCalledWith('opencode', '/repo', expect.any(Number), undefined, 'ses-1');
     } finally { runtime.dispose(); }
   });
 
