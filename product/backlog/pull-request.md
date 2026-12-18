@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Fix the rigged model's skin weights so limb influence transitions at the knee, ankle, and elbow rather than mid-bone.
-
-Existing Issue: `chain_blend` in `demo/yusuf/source/figure.py` spreads the arc position across `len(bones) - 1` uniform slices and blends around the middle of each slice, so the committed `demo/yusuf/yusuf.glb` weights vertices between knee and hip almost entirely to `shin.*`, blends shin to `foot.*` at mid-shin instead of the ankle, and shifts the left sleeve's upper-arm-to-forearm blend well above `elbow.L` (the trouser binding in `demo/yusuf/source/costume.py` passes the three joints hip, knee, and ankle for the three bones thigh, shin, and foot). Severity: 5/10
-
-Existing Risk: 4/10 - Any animation or viewer that rotates a knee or ankle bends the thigh around the shin pivot and the shin around the foot pivot, producing visibly distorted legs and hiding the real skeletal joints.
-
-Proposal Risk: 1/10 - Once the blend boundaries sit on the true joint fractions with a weight assertion pinning them, limb deformation follows its own bones, though the weights exist only after the Blender pipeline reruns and untested poses could still expose tuning gaps.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "fix joint skin weights in the Yusuf rig". Rewrite `chain_blend` in `demo/yusuf/source/figure.py` to map each joint's cumulative arc length to its true fraction of the path and center each smoothstep blend band on the joint boundary where one bone ends and the next begins, instead of mapping through uniform `s * (len(bones) - 1)` slices and blending around `frac` 0.5, and leave `z_blend` unchanged. Update every caller to pass one more point than bones: make the trouser binding in `demo/yusuf/source/costume.py` use the full hip-knee-ankle-foot chain (using or replacing the currently unused `_leg_weights` helper in `demo/yusuf/source/figure.py`), append `JOINTS[f'hand.{side}']` to `_arm_weights` for its three bones, and keep the sleeve bindings on the corrected helper so their transition stays near the elbow. Regenerate `demo/yusuf/yusuf.glb` through the existing `demo/yusuf/source/build.py` Blender export so the shipped mesh carries the corrected `JOINTS_0` and `WEIGHTS_0` while keeping the glTF 2.0 header, skin, materials, and texture-free shape intact. Extend `scripts/demo-yusuf.test.mjs` to decode the trouser and sleeve primitives and assert vertices between hip and knee are dominated by `thigh.*` rather than `shin.*`, vertices between knee and ankle by `shin.*`, vertices below the ankle by `foot.*`, and the sleeve blend band stays around the elbow; the existing model-size, source-size, top-level-GLB, embedded-resource, and malformed-BIN assertions must keep passing unchanged.
-
-
 * Correct the demo GLB test's accessor byte-size arithmetic so every glTF component type is measured accurately.
 
 Existing Issue: `validateGlb` in `scripts/demo-yusuf.test.mjs` hard-codes only componentType 5126 as 4 bytes and 5123 as 2 bytes and defaults every other componentType, including glTF SHORT 5122 and UNSIGNED_INT 5125, to 1 byte, so its accessor-versus-bufferView bounds check undercounts element sizes, misses unknown component types, and never checks a bufferView's referenced buffer or that the view fits the buffer's declared byteLength. Severity: 2/10

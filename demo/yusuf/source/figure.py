@@ -434,6 +434,7 @@ def chain_blend(points, bones, blend=0.22):
     cumulative = [0.0]
     for length in lengths:
         cumulative.append(cumulative[-1] + length)
+    boundaries = [cumulative[i] / total for i in range(1, len(pts) - 1)]
 
     def weights(point):
         p = Vector(point)
@@ -450,27 +451,24 @@ def chain_blend(points, bones, blend=0.22):
                 best_dist = dist
                 best_s = cumulative[i] + t * lengths[i]
         s = best_s / total
-        segment_count = len(bones) - 1
-        position = min(max(s * segment_count, 0.0), float(segment_count))
-        index = min(int(position), segment_count - 1)
-        frac = position - index
         width = min(max(blend, 0.02), 0.9)
-        low = 0.5 - width / 2.0
-        high = 0.5 + width / 2.0
-        if frac <= low:
-            return {bones[index]: 1.0}
-        if frac >= high:
-            return {bones[index + 1]: 1.0}
-        t = (frac - low) / width
-        t = t * t * (3.0 - 2.0 * t)
-        return {bones[index]: 1.0 - t, bones[index + 1]: t}
+        for index, boundary in enumerate(boundaries):
+            low = boundary - width / 2.0
+            high = boundary + width / 2.0
+            if s <= low:
+                return {bones[index]: 1.0}
+            if s < high:
+                t = (s - low) / width
+                t = t * t * (3.0 - 2.0 * t)
+                return {bones[index]: 1.0 - t, bones[index + 1]: t}
+        return {bones[-1]: 1.0}
 
     return weights
 
 
 def _arm_weights(side):
     joints = JOINTS
-    points = [joints[f'shoulder.{side}'], joints[f'elbow.{side}'], joints[f'wrist.{side}']]
+    points = [joints[f'shoulder.{side}'], joints[f'elbow.{side}'], joints[f'wrist.{side}'], joints[f'hand.{side}']]
     return chain_blend(points, [f'upper_arm.{side}', f'forearm.{side}', f'hand.{side}'], 0.24)
 
 

@@ -8,6 +8,7 @@ import figure
 from figure import (
     JOINTS,
     _apply_xform,
+    _leg_weights,
     add_solidify,
     bind,
     chain_blend,
@@ -245,7 +246,7 @@ def build_trousers():
             *tube(points, radii, segments=18, steps=4),
             'trouser_brown',
         )
-        bind(leg, chain_blend([hip, knee, ankle], [f'thigh.{side}', f'shin.{side}', f'foot.{side}'], 0.2))
+        bind(leg, _leg_weights(side))
         objects.append(leg)
 
     pelvis = create_object(
