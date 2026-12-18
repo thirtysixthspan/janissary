@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Require embedded images in the GLB validator to declare a media type that matches their data.
-
-Existing Issue: validateGlb in scripts/demo-yusuf.test.mjs runs its media-type comparison only when image.mimeType is defined (image.mimeType !== undefined && image.mimeType !== detectedMime), so an embedded image with a valid bufferView but no mimeType passes even though glTF 2.0 requires that field for embedded images and product/specs/yusuf-demo-model-validation.md says the declared media type must match the embedded data. Severity: 2/10
-
-Existing Risk: 2/10 - A malformed GLB that omits the required mimeType on an embedded image slips past the deliverable validator, leaving the documented media-type requirement only partly enforced.
-
-Proposal Risk: 1/10 - Requiring the declared type to equal the detected type closes the bypass, while the committed model already declares image/webp for all 72 images so its tests stay green and one new fixture pins the missing-type rejection.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "reject embedded images without a declared media type". In scripts/demo-yusuf.test.mjs, change the embedded-image check in validateGlb so a missing image.mimeType is rejected as well as a mismatched one, for example by rejecting undefined separately or comparing image.mimeType directly with detectedMime and naming the missing declaration in the error. Add a Yusuf demo GLB validator test built with encodeGlb and writeScratchGlb whose images entry has a bufferView pointing at a minimal valid embedded image payload but no mimeType, and assert that validateGlb throws for the missing or mismatched media type; keep the committed model and the existing external-URI, missing-bufferView, malformed-data, and bounds assertions passing unchanged.
-
-
 * Add colocated fixtures for the new PNG, JPEG, and WebP embedded-image container validators.
 
 Existing Issue: scripts/demo-yusuf.test.mjs adds validateWebp, validatePng, and validateJpeg with many format branches, but the shipped demo/yusuf/yusuf.glb contains only WebP images with VP8 and VP8X chunks, so no test executes validatePng, validateJpeg, or the WebP VP8L branch, and the new negative cases only corrupt a four-byte prefix or use a four-byte placeholder instead of exercising RIFF length, chunk bounds, VP8 start-code damage, PNG IHDR and IEND rules, JPEG frame and EOI rules, media-type mismatch, or an image view on a non-binary buffer. Severity: 4/10

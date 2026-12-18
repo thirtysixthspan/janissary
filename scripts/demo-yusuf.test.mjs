@@ -261,7 +261,8 @@ function validateGlb(buffer) {
     }
     const data = buffer.subarray(binary.start + start, binary.start + end);
     const detectedMime = validateImageData(data, index);
-    if (image.mimeType !== undefined && image.mimeType !== detectedMime) {
+    if (image.mimeType === undefined) throw new Error(`image ${index} has no mimeType`);
+    if (image.mimeType !== detectedMime) {
       throw new Error(`image ${index} mimeType does not match its embedded data`);
     }
   }
@@ -290,6 +291,25 @@ function encodeGlb(json, binary) {
   binHeader.writeUInt32LE(binChunk.length, 0);
   binHeader.writeUInt32LE(CHUNK_BIN, 4);
   return Buffer.concat([header, jsonHeader, jsonChunk, binHeader, binChunk]);
+}
+
+function minimalWebp() {
+  const data = Buffer.alloc(30);
+  data.write('RIFF', 0, 'ascii');
+  data.writeUInt32LE(22, 4);
+  data.write('WEBP', 8, 'ascii');
+  data.write('VP8X', 12, 'ascii');
+  data.writeUInt32LE(10, 16);
+  return data;
+}
+
+function buildImageGlb(image, payload) {
+  return encodeGlb({
+    asset: { version: '2.0' },
+    buffers: [{ byteLength: payload.length }],
+    bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: payload.length }],
+    images: [image],
+  }, payload);
 }
 
 function buildMinimalGlb(accessors, { buffers = [{ byteLength: 4 }], viewLength = 4, bufferIndex = 0, payloadLength = 4 } = {}) {
@@ -647,5 +667,23 @@ describe('Yusuf demo GLB validator', () => {
     };
     const scratchPath = writeScratchGlb('image-past-payload.glb', encodeGlb(json, Buffer.alloc(4)));
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/past the BIN chunk/);
+  });
+
+  it('rejects a minimal GLB whose embedded image omits its mimeType', () => {
+    const payload = minimalWebp();
+    const scratchPath = writeScratchGlb('image-without-mime-type.glb', buildImageGlb({ bufferView: 0 }, payload));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image 0 has no mimeType/);
+  });
+
+  it('rejects a minimal GLB whose embedded image mimeType disagrees with its data', () => {
+    const payload = minimalWebp();
+    const scratchPath = writeScratchGlb('image-mismatched-mime-type.glb', buildImageGlb({ bufferView: 0, mimeType: 'image/png' }, payload));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image 0 mimeType does not match its embedded data/);
+  });
+
+  it('accepts a minimal GLB whose embedded image declares its matching mimeType', () => {
+    const payload = minimalWebp();
+    const scratchPath = writeScratchGlb('image-matching-mime-type.glb', buildImageGlb({ bufferView: 0, mimeType: 'image/webp' }, payload));
+    expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
   });
 });
