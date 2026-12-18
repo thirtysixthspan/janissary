@@ -100,13 +100,13 @@ function validateGlb(buffer) {
     if (!Number.isSafeInteger(accessor.count) || accessor.count < 0) {
       throw new Error('accessor has invalid count');
     }
+    const componentBytes = GLTF_COMPONENT_BYTE_LENGTHS.get(accessor.componentType);
+    if (componentBytes === undefined) throw new Error('accessor has unknown componentType');
     if (accessor.bufferView === undefined) continue;
     const view = bufferViews[accessor.bufferView];
     if (view === undefined) throw new Error('accessor references a missing bufferView');
     const offsetBytes = accessor.byteOffset ?? 0;
     const components = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 }[accessor.type] ?? 0;
-    const componentBytes = GLTF_COMPONENT_BYTE_LENGTHS.get(accessor.componentType);
-    if (componentBytes === undefined) throw new Error('accessor has unknown componentType');
     const elementBytes = components * componentBytes;
     const stride = view.byteStride ?? elementBytes;
     const last = accessor.count === 0 ? 0 : (accessor.count - 1) * stride + elementBytes;
@@ -405,6 +405,20 @@ describe('Yusuf demo GLB validator', () => {
       { bufferView: 0, componentType: 9999, count: 1, type: 'SCALAR' },
     ]));
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/unknown componentType/);
+  });
+
+  it('rejects a minimal GLB whose bufferless accessor has an unknown component type', () => {
+    const scratchPath = writeScratchGlb('unknown-bufferless-component.glb', buildMinimalGlb([
+      { componentType: 9999, count: 1, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/unknown componentType/);
+  });
+
+  it('accepts a minimal GLB whose bufferless accessor has a valid component type', () => {
+    const scratchPath = writeScratchGlb('valid-bufferless-component.glb', buildMinimalGlb([
+      { componentType: 5126, count: 1, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
   });
 
   it('rejects a minimal GLB with an invalid accessor count', () => {
