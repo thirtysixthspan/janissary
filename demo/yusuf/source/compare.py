@@ -229,7 +229,7 @@ def main():
         if not reference.is_file():
             raise SystemExit(f'error: missing reference view {relative}')
     output_dir.mkdir(parents=True, exist_ok=True)
-    rig = build.build_scene()
+    rig = build.build_scene(plain=True)
     scene, camera = setup_render(output_dir)
 
     for name in ('front', 'right-profile', 'rear'):

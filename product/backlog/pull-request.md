@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep the plain-material comparison study from running the newly added full material bake.
-
-Existing Issue: The comparison study in demo/yusuf/source/compare.py calls build.build_scene() with no argument, which now defaults to plain=False and runs materials.finish_scene over all 24 materials before the Workbench silhouette renders, so a study documented as plain-material comparison renders pays the full Cycles texture bake and inherits the bake's Standard view transform. Severity: 4/10
-
-Existing Risk: 5/10 - Every comparison study run now performs expensive multi-material baking and can fail or change its rendered colors through the baking path that the study was never meant to exercise.
-
-Proposal Risk: 1/10 - Passing plain=True restores the original plain-material study path and leaves the model build on its full-material default, though the script still has no automated test guarding the call.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "keep the comparison study's scene build plain". In demo/yusuf/source/compare.py, call build.build_scene(plain=True) in main so the study skips materials.finish_scene along with the Cycles bakes and color-management changes it applies, while demo/yusuf/source/build.py keeps build_scene(plain=False) as the default full-material path and its --plain flag unchanged. Leave the comparison study's CLI options, default temp/yusuf-study destination, output-path refusal, Workbench shading setup, and pose renders untouched. No automated test covers compare.py, so verify the change with a scratch study destination under temp/ in Blender and confirm the log has no Material bakes line and still writes the front, right-profile, rear, and pose stills; the committed demo/yusuf/yusuf.glb and scripts/demo-yusuf.test.mjs stay unchanged.
-
-
 * Require embedded images in the GLB validator to declare a media type that matches their data.
 
 Existing Issue: validateGlb in scripts/demo-yusuf.test.mjs runs its media-type comparison only when image.mimeType is defined (image.mimeType !== undefined && image.mimeType !== detectedMime), so an embedded image with a valid bufferView but no mimeType passes even though glTF 2.0 requires that field for embedded images and product/specs/yusuf-demo-model-validation.md says the declared media type must match the embedded data. Severity: 2/10
