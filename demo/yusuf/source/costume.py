@@ -24,6 +24,20 @@ from figure import (
 )
 
 
+def _kaftan_skirt_point(theta, t):
+    delta = math.atan2(math.sin(theta + math.pi / 2.0), math.cos(theta + math.pi / 2.0))
+    split = max(0.0, 1.0 - abs(delta) / 0.44)
+    hem_z = 0.57 + 0.29 * (split ** 1.2)
+    z = 1.035 + (hem_z - 1.035) * t
+    rx = 0.245 + (0.375 - 0.245) * t
+    ry = 0.182 + (0.255 - 0.182) * t
+    fold = 1.0 + 0.038 * math.sin(7.0 * theta + 1.1) * t + 0.018 * math.sin(3.0 * theta + 0.4) * t
+    hem_wave = 0.012 * math.sin(5.0 * theta + 0.7) * (t * t)
+    x = rx * fold * math.cos(theta)
+    y = ry * fold * math.sin(theta)
+    return x, y, z + hem_wave
+
+
 def build_kaftan():
     objects = []
 
@@ -76,17 +90,7 @@ def build_kaftan():
         t = row / rows
         for index in range(segments):
             theta = 2.0 * math.pi * index / segments
-            delta = math.atan2(math.sin(theta + math.pi / 2.0), math.cos(theta + math.pi / 2.0))
-            split = max(0.0, 1.0 - abs(delta) / 0.44)
-            hem_z = 0.57 + 0.29 * (split ** 1.2)
-            z = 1.035 + (hem_z - 1.035) * t
-            rx = 0.245 + (0.375 - 0.245) * t
-            ry = 0.182 + (0.255 - 0.182) * t
-            fold = 1.0 + 0.038 * math.sin(7.0 * theta + 1.1) * t + 0.018 * math.sin(3.0 * theta + 0.4) * t
-            hem_wave = 0.012 * math.sin(5.0 * theta + 0.7) * (t * t)
-            x = rx * fold * math.cos(theta)
-            y = ry * fold * math.sin(theta)
-            verts.append((x, y, z + hem_wave))
+            verts.append(_kaftan_skirt_point(theta, t))
     faces = []
     for row in range(rows):
         for index in range(segments):
@@ -112,12 +116,7 @@ def build_kaftan():
         theta = -math.pi / 2.0 + side * 0.44
         points = []
         for t in (0.0, 0.34, 0.67, 1.0):
-            z = 1.035 + (0.57 - 1.035) * t
-            rx = 0.245 + (0.375 - 0.245) * t
-            ry = 0.182 + (0.255 - 0.182) * t
-            fold = 1.0 + 0.038 * math.sin(7.0 * theta + 1.1) * t + 0.018 * math.sin(3.0 * theta + 0.4) * t
-            hem_wave = 0.012 * math.sin(5.0 * theta + 0.7) * (t * t)
-            points.append((rx * fold * math.cos(theta), ry * fold * math.sin(theta), z + hem_wave))
+            points.append(_kaftan_skirt_point(theta, t))
         binding_parts.append(tuple(tube(points, [0.012, 0.013, 0.013, 0.012], segments=8, steps=4)))
     bv, bf, _ = merged(binding_parts)
     binding = create_object('Costume_Kaftan_Binding', bv, bf, 'kaftan_lining')
