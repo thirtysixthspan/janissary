@@ -8,8 +8,6 @@ Deliver a static webpage in `demo/yusuf/`, served over loopback HTTP, that uses 
 
 This plan fixes what the finished page shows and how it's delivered, and lists the assets and tools the implementer has to work with. It sets a general framework for the build and stops there. The implementer decides how the figure is modelled, textured, and rigged in Blender, how the page is structured, the lighting values, any authoring tooling, and the sequence of work. It refines the figure iteratively against the asset images until the render matches them, and explains its significant choices in the pull request.
 
-The acceptance checks incorporate findings from the build and its review. The feature branch tracks outstanding implementation and verification work. [PR #2653](https://github.com/thirtysixthspan/janissary/pull/2653) · [Review backlog](https://github.com/thirtysixthspan/janissary/blob/feature/yusuf-turntable/product/backlog/pull-request.md)
-
 ## Requirements
 
 ### Delivery format
