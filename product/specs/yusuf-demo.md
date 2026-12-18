@@ -2,7 +2,7 @@
 
 ### Studio
 
-Yusuf, a late-17th-century Janissary standard-bearer, stands on a circular platform in a dark studio. His costume, pose, and crimson standard follow the three Yusuf reference views. The standard stays planted in his hands, while his chest rises and falls, his gaze moves side to side, and small ripples travel through the banner's folds. The figure completes one turn every 20 seconds, and the idle motion and ruffles repeat with the turn. The view keeps the full figure and standard inside the viewport as it resizes and tilts.
+Yusuf, a late-17th-century Janissary standard-bearer, stands on a circular platform in a dark studio. His costume, pose, and crimson standard follow the three Yusuf reference views. The standard stays planted in his hands, while his chest rises and falls, his gaze moves side to side, and small ripples travel through the banner's folds. The figure completes one turn every 20 seconds, and the idle motion and ruffles repeat with the turn. The full figure and standard stay visible with margin as the viewport resizes, including in very narrow portrait frames at both tilt limits.
 
 ### Controls
 

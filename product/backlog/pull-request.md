@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Keep the full figure visible in very narrow page frames as the plan requires.
-
-Existing Issue: The fit calculation places the published model about 130 units from the camera at 32 × 900, beyond the fixed 120-unit far plane, so the bare viewer can show an empty studio. Severity: 6/10
-
-Existing Risk: 5/10 - A narrow or collapsing page panel makes Yusuf disappear even though the viewer has finished loading.
-
-Proposal Risk: 2/10 - A wider projection range can reduce depth precision, which would show up as flicker around the planted staff and floor.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2653 "keep Yusuf within the camera clipping range in very narrow frames". In `demo/yusuf/studio.js`, derive the camera clipping range from the fitted distance and the depth of the figure and floor. Keep the normal and close-up projections appropriately tight. The structural checks in `scripts/demo-yusuf.test.mjs` cover the asset budget and loading contract. Follow the plan's manual resize check at 32 × 900 and 360 × 760 in both tilt extremes, then return to landscape and inspect the floor and staff for depth artifacts.
-
-
 * Show the WebGL failure state if the drawing context is lost.
 
 Existing Issue: `demo/yusuf/viewer.js` marks the canvas ready after calling `renderer.render`, even though the vendored renderer returns early when its WebGL context is lost. Severity: 5/10

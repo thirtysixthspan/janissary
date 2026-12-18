@@ -4,6 +4,9 @@ import {
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+const floorRadius = 1.43;
+const floorThickness = 0.036;
+
 function addLight(scene, color, intensity, position) {
   const light = new DirectionalLight(color, intensity);
   light.position.set(...position);
@@ -35,10 +38,10 @@ export function buildStudio(scene, renderer) {
   key.shadow.intensity = 0.48;
 
   const floor = new Mesh(
-    new CylinderGeometry(1.42, 1.43, 0.036, 128),
+    new CylinderGeometry(1.42, floorRadius, floorThickness, 128),
     new MeshStandardMaterial({ color: 0x19_18_18, roughness: 0.91, metalness: 0.025 }),
   );
-  floor.position.y = -0.018;
+  floor.position.y = -floorThickness / 2;
   floor.receiveShadow = true;
   scene.add(floor);
 }
@@ -75,11 +78,16 @@ export function addContactShadows(turntable) {
 }
 
 export class StudioCamera {
-  camera = new PerspectiveCamera(32, 1, 0.03, 120);
+  camera = new PerspectiveCamera(32);
   aspect = 1;
 
   constructor({ rings, top }) {
     this.rings = rings;
+    this.clipRings = [
+      ...rings,
+      { height: 0, radius: floorRadius },
+      { height: -floorThickness, radius: floorRadius },
+    ];
     this.top = top;
   }
 
@@ -110,6 +118,19 @@ export class StudioCamera {
     this.camera.aspect = this.aspect;
     this.camera.position.set(target.x, eyeHeight, eyeDepth);
     this.camera.lookAt(target);
+
+    const axis = new Vector3(0, eyeHeight - target.y, eyeDepth - target.z).normalize();
+    let nearest = Infinity;
+    let farthest = -Infinity;
+    for (const { height, radius } of this.clipRings) {
+      const centerDepth = (eyeHeight - height) * axis.y + eyeDepth * axis.z;
+      const depthRadius = radius * Math.abs(axis.z);
+      nearest = Math.min(nearest, centerDepth - depthRadius);
+      farthest = Math.max(farthest, centerDepth + depthRadius);
+    }
+    const depthMargin = 0.1;
+    this.camera.near = Math.max(0.03, nearest - depthMargin);
+    this.camera.far = farthest + depthMargin;
     this.camera.updateProjectionMatrix();
   }
 }
