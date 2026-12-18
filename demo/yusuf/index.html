@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Janissary</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./studio.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/build/three.module.js",
+        "three/addons/": "./vendor/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas role="img" aria-label="Rotating 3D rendering of a Janissary soldier" aria-description="Drag or use the arrow keys to turn and tilt the view."></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div id="status" role="status">Loading 3D viewer…</div>
+  <script>
+    const statusSlot = document.getElementById('status');
+    const showLoadFailure = () => {
+      statusSlot.textContent = 'This demo could not load its 3D viewer.';
+      statusSlot.hidden = false;
+    };
+    if (location.protocol === 'file:') {
+      showLoadFailure();
+    } else {
+      import('./viewer.js').then(({ start }) => start(statusSlot)).catch(showLoadFailure);
+    }
+  </script>
+</body>
+</html>
