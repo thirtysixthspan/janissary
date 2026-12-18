@@ -330,6 +330,86 @@ function writeScratchGlb(name, buffer) {
   return scratchPath;
 }
 
+function expectEmbeddedImageError(name, payload, mimeType, pattern) {
+  const scratchPath = writeScratchGlb(name, buildImageGlb({ bufferView: 0, mimeType }, payload));
+  expect(() => validateGlb(readFileSync(scratchPath))).toThrow(pattern);
+}
+
+function expectEmbeddedImageAccepted(name, payload, mimeType) {
+  const scratchPath = writeScratchGlb(name, buildImageGlb({ bufferView: 0, mimeType }, payload));
+  expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
+}
+
+function pngChunk(type, data) {
+  const chunk = Buffer.alloc(12 + data.length);
+  chunk.writeUInt32BE(data.length, 0);
+  chunk.write(type, 4, 'ascii');
+  data.copy(chunk, 8);
+  return chunk;
+}
+
+function pngHeader({ width = 1, height = 1 } = {}) {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8;
+  header[9] = 2;
+  return header;
+}
+
+function minimalPng({ width = 1, height = 1 } = {}) {
+  return Buffer.concat([PNG_SIGNATURE, pngChunk('IHDR', pngHeader({ width, height })), pngChunk('IEND', Buffer.alloc(0))]);
+}
+
+function minimalJpeg({ width = 1, height = 1 } = {}) {
+  const data = Buffer.alloc(17);
+  data.set([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x07, 0x08], 0);
+  data.writeUInt16BE(height, 7);
+  data.writeUInt16BE(width, 9);
+  data.set([0xff, 0xda, 0x00, 0x02, 0xff, 0xd9], 11);
+  return data;
+}
+
+function webpChunk(fourCC, payload) {
+  const chunk = Buffer.alloc(8 + payload.length + (payload.length % 2));
+  chunk.write(fourCC, 0, 'ascii');
+  chunk.writeUInt32LE(payload.length, 4);
+  payload.copy(chunk, 8);
+  return chunk;
+}
+
+function webpFile(...chunks) {
+  const body = Buffer.concat([Buffer.from('WEBP', 'ascii'), ...chunks]);
+  const data = Buffer.alloc(8 + body.length);
+  data.write('RIFF', 0, 'ascii');
+  data.writeUInt32LE(body.length, 4);
+  body.copy(data, 8);
+  return data;
+}
+
+function vp8Payload({ width = 1, height = 1, keyframe = true, startCode = [0x9d, 0x01, 0x2a] } = {}) {
+  const payload = Buffer.alloc(10);
+  payload[0] = keyframe ? 0 : 1;
+  payload.set(startCode, 3);
+  payload.writeUInt16LE(width, 6);
+  payload.writeUInt16LE(height, 8);
+  return payload;
+}
+
+function vp8lPayload({ width = 1, height = 1, signature = 0x2f } = {}) {
+  const payload = Buffer.alloc(5);
+  payload[0] = signature;
+  payload.writeUInt32LE((width - 1) | ((height - 1) << 14), 1);
+  return payload;
+}
+
+function vp8xPayload({ width = 1, height = 1 } = {}) {
+  const payload = Buffer.alloc(10);
+  payload.writeUIntLE(width - 1, 4, 3);
+  payload.writeUIntLE(height - 1, 7, 3);
+  return payload;
+}
+
 function decodeGlb(buffer) {
   const json = validateGlb(buffer);
   const chunkOffset = binChunkOffset(buffer);
@@ -685,5 +765,189 @@ describe('Yusuf demo GLB validator', () => {
     const payload = minimalWebp();
     const scratchPath = writeScratchGlb('image-matching-mime-type.glb', buildImageGlb({ bufferView: 0, mimeType: 'image/webp' }, payload));
     expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
+  });
+
+  it('accepts a minimal GLB whose embedded PNG image is valid', () => {
+    expectEmbeddedImageAccepted('valid-embedded-png.glb', minimalPng(), 'image/png');
+  });
+
+  it('rejects a minimal GLB whose embedded PNG signature is damaged', () => {
+    const payload = minimalPng();
+    payload[0] = 0x88;
+    expectEmbeddedImageError('damaged-png-signature.glb', payload, 'image/png', /image 0 has unrecognized embedded data/);
+  });
+
+  it('rejects a minimal GLB whose embedded PNG does not start with IHDR', () => {
+    const notHeader = minimalPng();
+    notHeader.write('IDAT', 12, 'ascii');
+    expectEmbeddedImageError('png-without-ihdr-first.glb', notHeader, 'image/png', /image 0 PNG does not start with IHDR/);
+    const shortHeader = minimalPng();
+    shortHeader.writeUInt32BE(12, 8);
+    expectEmbeddedImageError('png-short-ihdr.glb', shortHeader, 'image/png', /image 0 PNG does not start with IHDR/);
+  });
+
+  it('rejects a minimal GLB whose embedded PNG has zero dimensions', () => {
+    for (const [name, size] of [['png-zero-width.glb', { width: 0 }], ['png-zero-height.glb', { height: 0 }]]) {
+      expectEmbeddedImageError(name, minimalPng(size), 'image/png', /image 0 PNG has invalid dimensions/);
+    }
+  });
+
+  it('rejects a minimal GLB whose embedded PNG chunk header extends past its data', () => {
+    const payload = Buffer.concat([PNG_SIGNATURE, Buffer.from([0, 0, 0])]);
+    expectEmbeddedImageError('png-short-chunk-header.glb', payload, 'image/png', /image 0 PNG chunk header extends past its data/);
+  });
+
+  it('rejects a minimal GLB whose embedded PNG chunk extends past its data', () => {
+    const payload = minimalPng();
+    payload.writeUInt32BE(100, 8);
+    expectEmbeddedImageError('png-chunk-past-data.glb', payload, 'image/png', /image 0 PNG chunk extends past its data/);
+  });
+
+  it('rejects a minimal GLB whose embedded PNG is missing IEND', () => {
+    const payload = Buffer.concat([PNG_SIGNATURE, pngChunk('IHDR', pngHeader())]);
+    expectEmbeddedImageError('png-without-iend.glb', payload, 'image/png', /image 0 PNG is incomplete/);
+  });
+
+  it('rejects a minimal GLB whose embedded PNG has trailing data after IEND', () => {
+    const payload = Buffer.concat([minimalPng(), Buffer.from([0])]);
+    expectEmbeddedImageError('png-trailing-after-iend.glb', payload, 'image/png', /image 0 PNG has trailing data after IEND/);
+  });
+
+  it('accepts a minimal GLB whose embedded JPEG image is valid', () => {
+    expectEmbeddedImageAccepted('valid-embedded-jpeg.glb', minimalJpeg(), 'image/jpeg');
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG marker is damaged', () => {
+    expectEmbeddedImageError('damaged-jpeg-marker.glb', Buffer.from([0xff, 0xd8, 0x00, 0x00]), 'image/jpeg', /image 0 JPEG marker is damaged/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG ends inside a marker', () => {
+    expectEmbeddedImageError('jpeg-marker-eof.glb', Buffer.from([0xff, 0xd8, 0xff, 0xff]), 'image/jpeg', /image 0 JPEG ends inside a marker/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG segment is truncated', () => {
+    expectEmbeddedImageError('jpeg-segment-truncated.glb', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00]), 'image/jpeg', /image 0 JPEG segment is truncated/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG segment extends past its data', () => {
+    expectEmbeddedImageError('jpeg-segment-past-data.glb', Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x00, 0x00]), 'image/jpeg', /image 0 JPEG segment extends past its data/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG frame header is too short', () => {
+    expectEmbeddedImageError('jpeg-short-frame.glb', Buffer.from([0xff, 0xd8, 0xff, 0xc0, 0x00, 0x02]), 'image/jpeg', /image 0 JPEG frame header is too short/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG has zero frame dimensions', () => {
+    for (const [name, size] of [['jpeg-zero-width.glb', { width: 0 }], ['jpeg-zero-height.glb', { height: 0 }]]) {
+      expectEmbeddedImageError(name, minimalJpeg(size), 'image/jpeg', /image 0 JPEG has invalid dimensions/);
+    }
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG scan has no frame header', () => {
+    expectEmbeddedImageError('jpeg-scan-before-frame.glb', Buffer.from([0xff, 0xd8, 0xff, 0xda, 0x00, 0x02, 0xff, 0xd9]), 'image/jpeg', /image 0 JPEG scan has no frame header/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG is incomplete', () => {
+    const payload = minimalJpeg().subarray(0, 11);
+    expectEmbeddedImageError('jpeg-incomplete.glb', payload, 'image/jpeg', /image 0 JPEG is incomplete/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG end marker is damaged', () => {
+    const payload = minimalJpeg();
+    payload[15] = 0x00;
+    payload[16] = 0x00;
+    expectEmbeddedImageError('jpeg-damaged-eoi.glb', payload, 'image/jpeg', /image 0 JPEG end marker is damaged/);
+  });
+
+  it('rejects a minimal GLB whose embedded JPEG EOI marker is invalid', () => {
+    expectEmbeddedImageError('jpeg-eoi-without-frame.glb', Buffer.from([0xff, 0xd8, 0xff, 0xd9]), 'image/jpeg', /image 0 JPEG end marker is invalid/);
+    const trailing = Buffer.concat([minimalJpeg().subarray(0, 11), Buffer.from([0xff, 0xd9, 0x00])]);
+    expectEmbeddedImageError('jpeg-eoi-with-trailing-data.glb', trailing, 'image/jpeg', /image 0 JPEG end marker is invalid/);
+  });
+
+  it('accepts minimal GLBs whose embedded WebP VP8, VP8L, and VP8X images are valid', () => {
+    const fixtures = [
+      ['valid-embedded-vp8.glb', webpFile(webpChunk('VP8 ', vp8Payload({ width: 3, height: 5 })))],
+      ['valid-embedded-vp8l.glb', webpFile(webpChunk('VP8L', vp8lPayload({ width: 3, height: 5 })))],
+      ['valid-embedded-vp8x.glb', webpFile(webpChunk('VP8X', vp8xPayload({ width: 3, height: 5 })))],
+    ];
+    for (const [name, payload] of fixtures) expectEmbeddedImageAccepted(name, payload, 'image/webp');
+  });
+
+  it('rejects a minimal GLB whose embedded WebP RIFF length does not match its data', () => {
+    const payload = minimalWebp();
+    payload.writeUInt32LE(21, 4);
+    expectEmbeddedImageError('webp-riff-length-mismatch.glb', payload, 'image/webp', /image 0 WebP RIFF length does not match its data/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP chunk header extends past its data', () => {
+    const payload = Buffer.alloc(13);
+    payload.write('RIFF', 0, 'ascii');
+    payload.writeUInt32LE(5, 4);
+    payload.write('WEBP', 8, 'ascii');
+    expectEmbeddedImageError('webp-short-chunk-header.glb', payload, 'image/webp', /image 0 WebP chunk header extends past its data/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP chunk extends past its data', () => {
+    const payload = minimalWebp();
+    payload.writeUInt32LE(12, 16);
+    expectEmbeddedImageError('webp-chunk-past-data.glb', payload, 'image/webp', /image 0 WebP chunk extends past its data/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP VP8X header is too short', () => {
+    const payload = webpFile(webpChunk('VP8X', Buffer.alloc(9)));
+    expectEmbeddedImageError('webp-short-vp8x.glb', payload, 'image/webp', /image 0 WebP VP8X header is too short/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP VP8 frame is too short', () => {
+    const payload = webpFile(webpChunk('VP8 ', Buffer.alloc(9)));
+    expectEmbeddedImageError('webp-short-vp8.glb', payload, 'image/webp', /image 0 WebP VP8 frame is too short/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP VP8 frame is not a key frame', () => {
+    const payload = webpFile(webpChunk('VP8 ', vp8Payload({ keyframe: false })));
+    expectEmbeddedImageError('webp-non-key-frame.glb', payload, 'image/webp', /image 0 WebP VP8 frame is not a key frame/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP VP8 start code is damaged', () => {
+    const payload = webpFile(webpChunk('VP8 ', vp8Payload({ startCode: [0x9d, 0x00, 0x2a] })));
+    expectEmbeddedImageError('webp-damaged-start-code.glb', payload, 'image/webp', /image 0 WebP VP8 start code is damaged/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP VP8 has zero dimensions', () => {
+    for (const [name, size] of [['webp-zero-width.glb', { width: 0 }], ['webp-zero-height.glb', { height: 0 }]]) {
+      const payload = webpFile(webpChunk('VP8 ', vp8Payload(size)));
+      expectEmbeddedImageError(name, payload, 'image/webp', /image 0 WebP VP8 has invalid dimensions/);
+    }
+  });
+
+  it('rejects a minimal GLB whose embedded WebP VP8L header is damaged', () => {
+    const shortPayload = webpFile(webpChunk('VP8L', Buffer.from([0x2f, 0, 0, 0])));
+    expectEmbeddedImageError('webp-short-vp8l.glb', shortPayload, 'image/webp', /image 0 WebP VP8L signature is damaged/);
+    const badSignature = webpFile(webpChunk('VP8L', vp8lPayload({ signature: 0x2e })));
+    expectEmbeddedImageError('webp-bad-vp8l-signature.glb', badSignature, 'image/webp', /image 0 WebP VP8L signature is damaged/);
+  });
+
+  it('rejects a minimal GLB whose embedded WebP has no image payload', () => {
+    expectEmbeddedImageError('webp-empty.glb', webpFile(), 'image/webp', /image 0 WebP has no image payload/);
+    const unknownChunk = webpFile(webpChunk('JUNK', Buffer.alloc(0)));
+    expectEmbeddedImageError('webp-unknown-chunk.glb', unknownChunk, 'image/webp', /image 0 WebP has no image payload/);
+  });
+
+  it('rejects a minimal GLB whose embedded PNG or JPEG mimeType disagrees with its data', () => {
+    expectEmbeddedImageError('png-mime-mismatch.glb', minimalPng(), 'image/jpeg', /image 0 mimeType does not match its embedded data/);
+    expectEmbeddedImageError('jpeg-mime-mismatch.glb', minimalJpeg(), 'image/png', /image 0 mimeType does not match its embedded data/);
+  });
+
+  it('rejects a minimal GLB whose embedded image view uses a non-binary buffer', () => {
+    const payload = minimalWebp();
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: payload.length }, { byteLength: payload.length }],
+      bufferViews: [{ buffer: 1, byteOffset: 0, byteLength: payload.length }],
+      images: [{ bufferView: 0, mimeType: 'image/webp' }],
+    };
+    const scratchPath = writeScratchGlb('image-non-binary-buffer.glb', encodeGlb(json, payload));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image data is not in the binary buffer/);
   });
 });

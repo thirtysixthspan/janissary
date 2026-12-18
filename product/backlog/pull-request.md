@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Add colocated fixtures for the new PNG, JPEG, and WebP embedded-image container validators.
-
-Existing Issue: scripts/demo-yusuf.test.mjs adds validateWebp, validatePng, and validateJpeg with many format branches, but the shipped demo/yusuf/yusuf.glb contains only WebP images with VP8 and VP8X chunks, so no test executes validatePng, validateJpeg, or the WebP VP8L branch, and the new negative cases only corrupt a four-byte prefix or use a four-byte placeholder instead of exercising RIFF length, chunk bounds, VP8 start-code damage, PNG IHDR and IEND rules, JPEG frame and EOI rules, media-type mismatch, or an image view on a non-binary buffer. Severity: 4/10
-
-Existing Risk: 4/10 - A defect in the untested PNG or JPEG parser or in a WebP branch can pass the suite and leave the new spec claims unenforced, so a later model carrying another image format or a malformed container can ship behind a false green check.
-
-Proposal Risk: 2/10 - Synthetic valid and damaged fixtures pin each claimed parser branch and rejection path, though the validator still does not decode full codec payloads and future image formats will need their own fixtures.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "add fixtures for the embedded-image container validators". In scripts/demo-yusuf.test.mjs, use encodeGlb and writeScratchGlb to add Yusuf demo GLB validator cases with minimal valid and deliberately damaged embedded payloads covering PNG signature, IHDR dimensions, IEND and trailing data; JPEG marker, frame dimensions, segment bounds and EOI; WebP RIFF length, chunk bounds, VP8 keyframe start code, VP8L and VP8X dimensions; a mimeType that disagrees with the data; and an image bufferView whose buffer is not the binary buffer. Assert the specific error text each case must raise so an earlier generic check cannot satisfy the test, and keep the committed-model assertions and the existing accessor and bufferView tests unchanged.
-
-
 * Deduplicate material roughness between the palette and the bake specifications.
 
 Existing Issue: demo/yusuf/source/materials.py repeats all 24 material roughness values in SPECS even though demo/yusuf/source/figure.py already defines them in PALETTE, and _surface_graph unpacks base_rough from the palette tuple but ignores it in favor of spec['rough'], so the untextured and baked material paths rely on two tables that match only by manual duplication. Severity: 3/10
