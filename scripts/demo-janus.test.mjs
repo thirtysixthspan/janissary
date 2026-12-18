@@ -23,6 +23,7 @@ import {
   formatTable,
   materialCells,
   scoreMaterial,
+  startStaticServer,
   yawSweep,
 } from './demo-janus-compare.mjs';
 
@@ -2839,5 +2840,23 @@ describe('demo/janus reference comparison', () => {
     expect(ANCHORS['silk-banner']).toBe(ANCHORS['wool-crimson']);
     expect(Object.keys(ANCHORS)).not.toContain('steel');
     expect(EXPECTED_CLOSEUPS).toContain('steel');
+  });
+
+  it('serves only files under the root and survives a malformed request path', async () => {
+    const { server, origin } = await startStaticServer(DEMO_DIR);
+    try {
+      const served = await fetch(`${origin}/index.html`);
+      expect(served.status).toBe(200);
+      expect(await served.text()).toContain('<title>Janissary</title>');
+      // Containment is lexical: fs.readFile follows a symlink inside the served tree wherever it points.
+      const escaped = await fetch(`${origin}/..%2fscripts/demo-janus-compare.mjs`);
+      expect(escaped.status).toBe(403);
+      const malformed = await fetch(`${origin}/index.html%00`);
+      expect(malformed.status).toBe(400);
+      const alive = await fetch(`${origin}/index.html`);
+      expect(alive.status).toBe(200);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 });

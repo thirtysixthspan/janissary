@@ -286,6 +286,11 @@ export async function startStaticServer(root) {
       response.end();
       return;
     }
+    if (pathname.includes('\0')) {
+      response.writeHead(400);
+      response.end();
+      return;
+    }
     const file = path.resolve(directory, `.${pathname}`);
     if (file !== directory && !file.startsWith(`${directory}${path.sep}`)) {
       response.writeHead(403);
