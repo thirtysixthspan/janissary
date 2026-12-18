@@ -47,3 +47,35 @@ body {
 .status[hidden] {
   display: none;
 }
+
+.view-mode .vignette {
+  display: none;
+}
+
+.swatch-mode {
+  overflow-y: auto;
+}
+
+.swatch-mode #viewer {
+  display: none;
+}
+
+#swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 16px;
+}
+
+.swatch-row {
+  display: flex;
+  gap: 4px;
+}
+
+.swatch {
+  display: block;
+  width: 128px;
+  height: 128px;
+}

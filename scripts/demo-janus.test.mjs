@@ -147,6 +147,7 @@ function createRenderHarness(options = {}) {
   const viewer = { clientWidth: 800, clientHeight: 600 };
   const observed = [];
   const listeners = [];
+  const classes = new Set();
   const sizes = [];
   const sizeUpdateStyles = [];
   const pixelRatios = [];
@@ -201,9 +202,23 @@ function createRenderHarness(options = {}) {
   context.document = {
     querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
     createElement: () => createCanvasElement(options, fillStyles),
+    body: {
+      classList: {
+        add: (...names) => {
+          for (const name of names) classes.add(name);
+        },
+      },
+    },
   };
+  context.URLSearchParams = URLSearchParams;
   context.devicePixelRatio = options.devicePixelRatio ?? 1;
   context.performance = { now: () => 0 };
+  context.location = { search: options.search ?? '' };
+  context.window = {
+    addEventListener(type, listener) {
+      listeners.push([type, listener]);
+    },
+  };
 
   if (options.withObserver) {
     context.ResizeObserver = class {
@@ -214,12 +229,6 @@ function createRenderHarness(options = {}) {
         observed.push(target);
       }
     };
-  } else {
-    context.window = {
-      addEventListener(type, listener) {
-        listeners.push([type, listener]);
-      },
-    };
   }
 
   new vm.Script(SOLDIER_SOURCE, { filename: SOLDIER_FILE }).runInContext(context);
@@ -229,6 +238,7 @@ function createRenderHarness(options = {}) {
     viewer,
     observed,
     listeners,
+    classes,
     sizes,
     sizeUpdateStyles,
     pixelRatios,
@@ -383,6 +393,8 @@ describe('demo/janus page shell', () => {
     it('reports a load failure when the Three.js global is missing', () => {
       function run(status) {
         const context = vm.createContext({
+          URLSearchParams,
+          location: { search: '' },
           document: {
             querySelector: (selector) => (selector === '#viewer' ? {} : selector === '#status' ? status : null),
             createElement: () => {
@@ -417,6 +429,8 @@ describe('demo/janus page shell', () => {
         throw new Error('renderer must not be constructed without WebGL');
       }
       const context = vm.createContext({
+        URLSearchParams,
+        location: { search: '' },
         document: {
           querySelector: (selector) => (selector === '#viewer' ? viewer : selector === '#status' ? status : null),
           createElement: () => probe,
@@ -2623,5 +2637,102 @@ describe('demo/janus resting idle', () => {
     expect(SOLDIER_SOURCE).toContain('setAnimationLoop');
     expect(SOLDIER_SOURCE).not.toContain('THREE.Clock');
     expect(SOLDIER_SOURCE).toMatch(/Math\.min\(timer\.getDelta\(\), 0\.1\)/);
+  });
+});
+
+describe('demo/janus authoring view mode', () => {
+  it('evaluates in a bare vm and defines the parser, the yaw table, and the texture table', () => {
+    const context = soldierGlobals();
+    expect(vm.runInContext('typeof parseAuthoringView', context)).toBe('function');
+    expect(vm.runInContext('typeof VIEW_YAW', context)).toBe('object');
+    expect(vm.runInContext('typeof MATERIAL_TEXTURES', context)).toBe('object');
+  });
+
+  it('maps each named view to its exact turn', () => {
+    const { parseAuthoringView, VIEW_YAW } = soldierGlobals();
+    expect(VIEW_YAW).toEqual({ front: 0, right: 90, back: 180, 'south-east': 45, 'south-west': -45 });
+    for (const [name, yaw] of Object.entries(VIEW_YAW)) {
+      expect(parseAuthoringView(new URLSearchParams(`view=${name}`))).toEqual({ mode: 'still', yaw });
+    }
+  });
+
+  it('lets an integer yaw override the named view', () => {
+    const { parseAuthoringView } = soldierGlobals();
+    expect(parseAuthoringView(new URLSearchParams('view=front&yaw=30'))).toEqual({ mode: 'still', yaw: 30 });
+    expect(parseAuthoringView(new URLSearchParams('view=south-west&yaw=-45'))).toEqual({ mode: 'still', yaw: -45 });
+    expect(parseAuthoringView(new URLSearchParams('view=right&yaw=0'))).toEqual({ mode: 'still', yaw: 0 });
+  });
+
+  it('clamps an out-of-range yaw and ignores a non-integer one', () => {
+    const { parseAuthoringView } = soldierGlobals();
+    expect(parseAuthoringView(new URLSearchParams('view=front&yaw=181'))).toEqual({ mode: 'still', yaw: 180 });
+    expect(parseAuthoringView(new URLSearchParams('view=front&yaw=-181'))).toEqual({ mode: 'still', yaw: -180 });
+    for (const override of ['12.5', 'abc', '', ' 30']) {
+      expect(parseAuthoringView(new URLSearchParams(`view=right&yaw=${encodeURIComponent(override)}`))).toEqual({ mode: 'still', yaw: 90 });
+    }
+  });
+
+  it('keeps the first occurrence of a repeated parameter', () => {
+    const { parseAuthoringView } = soldierGlobals();
+    expect(parseAuthoringView(new URLSearchParams('view=right&view=front'))).toEqual({ mode: 'still', yaw: 90 });
+    expect(parseAuthoringView(new URLSearchParams('view=front&yaw=10&yaw=20'))).toEqual({ mode: 'still', yaw: 10 });
+  });
+
+  it('selects swatches without reading yaw', () => {
+    const { parseAuthoringView } = soldierGlobals();
+    expect(parseAuthoringView(new URLSearchParams('view=swatches'))).toEqual({ mode: 'swatches' });
+    expect(parseAuthoringView(new URLSearchParams('view=swatches&yaw=30'))).toEqual({ mode: 'swatches' });
+  });
+
+  it('keeps the turntable for every other view value and for yaw alone', () => {
+    const { parseAuthoringView } = soldierGlobals();
+    for (const query of ['view=other', 'view=south', 'view=FRONT', 'view=', 'yaw=30', '']) {
+      expect(parseAuthoringView(new URLSearchParams(query)), query).toEqual({ mode: 'turntable' });
+    }
+    expect(parseAuthoringView(new URLSearchParams())).toEqual({ mode: 'turntable' });
+  });
+
+  it('renders one orthographic still frame at rest with the floor, shadow, and vignette gone', () => {
+    const harness = createRenderHarness({ withObserver: true, search: '?view=front&yaw=30' });
+    expect(harness.animationLoop).toBeNull();
+    expect(harness.camera.isOrthographicCamera).toBe(true);
+    expect(harness.status.dataset.state).toBe('ready');
+    expect(harness.status.hidden).toBe(true);
+    expect(harness.sizes).toEqual([[800, 600]]);
+    expect(harness.classes.has('view-mode')).toBe(true);
+    expect(harness.scene.getObjectByName('turntableFloor').visible).toBe(false);
+    expect(harness.scene.getObjectByName('contactShadow').visible).toBe(false);
+    expect(harness.scene.getObjectByName('figureRoot').rotation.y).toBeCloseTo(Math.PI / 6, 12);
+    expect(harness.scene.getObjectByName('chestGroup').scale.x).toBeCloseTo(1.005, 12);
+    expect(harness.scene.getObjectByName('bannerCloth').geometry.getAttribute('position').version).toBeGreaterThan(0);
+  });
+
+  it('reframes the still on resize without starting the loop', () => {
+    const harness = createRenderHarness({ withObserver: true, search: '?view=front' });
+    const rendered = harness.sizes.length;
+    harness.fireObserver();
+    expect(harness.sizes.length).toBe(rendered + 1);
+    expect(harness.animationLoop).toBeNull();
+  });
+
+  it('keeps the still path ahead of the animation loop and reads one shared texture table', () => {
+    expect(SOLDIER_SOURCE).toMatch(/if \(still\) return;[\s\S]*setAnimationLoop/);
+    for (const token of ['OrthographicCamera', 'idlePose(0', 'bannerShape(0', 'MATERIAL_TEXTURES', 'createMaterialTextures()']) {
+      expect(SOLDIER_SOURCE).toContain(token);
+    }
+  });
+
+  it('writes the swatch canvas contract and the authoring CSS', () => {
+    for (const attribute of ['dataset.material', 'dataset.map', 'dataset.tileCm']) {
+      expect(SOLDIER_SOURCE).toContain(attribute);
+    }
+    for (const token of ["container.id = 'swatches'", "row.className = 'swatch-row'", "canvas.className = 'swatch'", 'drawImage(']) {
+      expect(SOLDIER_SOURCE).toContain(token);
+    }
+    expect(readRule(STYLES_SOURCE, '.view-mode .vignette')).toMatch(/display:\s*none/);
+    expect(readRule(STYLES_SOURCE, '.swatch-mode #viewer')).toMatch(/display:\s*none/);
+    expect(readRule(STYLES_SOURCE, '.swatch-mode')).toMatch(/overflow-y:\s*auto/);
+    expect(readRule(STYLES_SOURCE, '#swatches')).toMatch(/flex-wrap:\s*wrap/);
+    expect(readRule(STYLES_SOURCE, '.swatch')).toMatch(/width:\s*128px/);
   });
 });

@@ -956,6 +956,11 @@ var MATERIAL_ZONES = {
 // Zones whose maps another zone already generates; only their material differs.
 var SHARED_ZONE_MAPS = { lining: 'wool-green' };
 
+// The generated canvases behind every material zone, keyed like MATERIAL_ZONES
+// and filled once at startup. The 3D material setup and the authoring swatch
+// grid both read it, so a map cannot drift between them.
+var MATERIAL_TEXTURES = {};
+
 // One periodic wave table shared by the pattern passes, so no per-pixel
 // trigonometry is needed and every pattern wraps at the tile edge.
 var PATTERN_WAVE = (function () {
@@ -1424,6 +1429,35 @@ function computeFrameBoxes(THREE, figureRoot) {
   return { frame: frameBox, figure: figureBox };
 }
 
+// The authoring still views: each named view turns the figure from the front by
+// these degrees, in the turntable's own sign, so positive turns the figure's
+// front toward the viewer's right and `?view=right` and `?view=front&yaw=90` are
+// the same frame.
+var VIEW_YAW = {
+  front: 0,
+  right: 90,
+  back: 180,
+  'south-east': 45,
+  'south-west': -45,
+};
+var AUTHORING_YAW_LIMIT = 180;
+
+// Reads ?view= and &yaw= once. A missing, empty, or unknown view keeps the
+// turntable; a named still view takes an integer yaw override, clamped to the
+// limit, and ignores anything that is not an integer literal. Outside a still
+// view yaw is never read.
+function parseAuthoringView(params) {
+  var view = params.get('view');
+  if (view === 'swatches') return { mode: 'swatches' };
+  if (!view || !Object.hasOwn(VIEW_YAW, view)) return { mode: 'turntable' };
+  var yaw = VIEW_YAW[view];
+  var override = params.get('yaw');
+  if (override !== null && /^-?\d+$/.test(override)) {
+    yaw = Math.max(-AUTHORING_YAW_LIMIT, Math.min(AUTHORING_YAW_LIMIT, Number(override)));
+  }
+  return { mode: 'still', yaw: yaw };
+}
+
 (function () {
   function showWebGLFailure(status) {
     var state = status.dataset.state;
@@ -1465,8 +1499,9 @@ function computeFrameBoxes(THREE, figureRoot) {
   // agree because they are all derived from the same seeded field. The field is
   // sampled at half the map's resolution and each sample fills a 2x2 pixel block,
   // so the maps keep their full 512-1024 pixel size while the per-pixel maths
-  // stays cheap; pixels are packed one 32-bit write at a time.
-  function createZoneMaps(THREE, descriptor, maxAnisotropy) {
+  // stays cheap; pixels are packed one 32-bit write at a time. Plain canvases:
+  // the Three.js textures are wrapped around them by createZoneTextures.
+  function createZoneMaps(descriptor) {
     var size = descriptor.mapSize;
     var resolution = size / 2;
     var field = seededHeightField(resolution, descriptor.seed, descriptor.pattern);
@@ -1536,11 +1571,29 @@ function computeFrameBoxes(THREE, figureRoot) {
     colourContext.putImageData(colourImage, 0, 0);
     roughnessContext.putImageData(roughnessImage, 0, 0);
     normalContext.putImageData(normalImage, 0, 0);
+    return { color: colourCanvas, roughness: roughnessCanvas, normal: normalCanvas, tileCm: descriptor.tileCm };
+  }
+
+  // Fills MATERIAL_TEXTURES once: every zone's canvases plus its real-world tile
+  // size, with a shared zone pointing at the maps its source zone generated.
+  function createMaterialTextures() {
+    for (var zone of Object.keys(MATERIAL_ZONES)) {
+      if (Object.hasOwn(SHARED_ZONE_MAPS, zone)) continue;
+      MATERIAL_TEXTURES[zone] = createZoneMaps(MATERIAL_ZONES[zone]);
+    }
+    for (var sharedZone of Object.keys(SHARED_ZONE_MAPS)) {
+      MATERIAL_TEXTURES[sharedZone] = MATERIAL_TEXTURES[SHARED_ZONE_MAPS[sharedZone]];
+    }
+  }
+
+  // One zone's Three.js textures from the shared canvases: sRGB only for the
+  // colour map, repeat wrapping at the zone's tile repeat, and the renderer's
+  // anisotropy capped at 8.
+  function createZoneTextures(THREE, canvases, descriptor, maxAnisotropy) {
     return {
-      canvas: colourCanvas,
-      map: configureTexture(THREE, new THREE.CanvasTexture(colourCanvas), true, descriptor.repeat, maxAnisotropy),
-      roughnessMap: configureTexture(THREE, new THREE.CanvasTexture(roughnessCanvas), false, descriptor.repeat, maxAnisotropy),
-      normalMap: configureTexture(THREE, new THREE.CanvasTexture(normalCanvas), false, descriptor.repeat, maxAnisotropy),
+      map: configureTexture(THREE, new THREE.CanvasTexture(canvases.color), true, descriptor.repeat, maxAnisotropy),
+      roughnessMap: configureTexture(THREE, new THREE.CanvasTexture(canvases.roughness), false, descriptor.repeat, maxAnisotropy),
+      normalMap: configureTexture(THREE, new THREE.CanvasTexture(canvases.normal), false, descriptor.repeat, maxAnisotropy),
     };
   }
 
@@ -1643,11 +1696,12 @@ function computeFrameBoxes(THREE, figureRoot) {
   }
 
   function createMaterialSet(THREE, maxAnisotropy) {
+    createMaterialTextures();
     var materials = {};
     var zoneMaps = {};
     for (var zone of Object.keys(MATERIAL_ZONES)) {
       if (Object.hasOwn(SHARED_ZONE_MAPS, zone)) continue;
-      zoneMaps[zone] = createZoneMaps(THREE, MATERIAL_ZONES[zone], maxAnisotropy);
+      zoneMaps[zone] = createZoneTextures(THREE, MATERIAL_TEXTURES[zone], MATERIAL_ZONES[zone], maxAnisotropy);
     }
     for (var sharedZone of Object.keys(SHARED_ZONE_MAPS)) {
       zoneMaps[sharedZone] = zoneMaps[SHARED_ZONE_MAPS[sharedZone]];
@@ -4289,6 +4343,7 @@ function computeFrameBoxes(THREE, figureRoot) {
       new THREE.LatheGeometry(profile, 96),
       new THREE.MeshStandardMaterial({ color: 0x15_17_1b, roughness: 0.62, metalness: 0.18 }),
     );
+    floor.name = 'turntableFloor';
     floor.receiveShadow = true;
     scene.add(floor);
 
@@ -4303,6 +4358,7 @@ function computeFrameBoxes(THREE, figureRoot) {
     );
     shadowBlob.rotation.x = -Math.PI / 2;
     shadowBlob.position.set(0, 0.003, 0.04);
+    shadowBlob.name = 'contactShadow';
     scene.add(shadowBlob);
 
     var centreY = (figureBox.min.y + figureBox.max.y) / 2;
@@ -4400,14 +4456,59 @@ function computeFrameBoxes(THREE, figureRoot) {
     };
   }
 
+  // The authoring swatch grid: one row per material zone, each a colour,
+  // roughness, and normal canvas at the map's generated resolution, carrying the
+  // zone, the map kind, and the real-world tile size for the compare script.
+  // No visible text, and hidden from assistive technology.
+  function buildSwatches() {
+    var container = document.createElement('div');
+    container.id = 'swatches';
+    container.setAttribute('aria-hidden', 'true');
+    for (var zone of Object.keys(MATERIAL_TEXTURES)) {
+      var entry = MATERIAL_TEXTURES[zone];
+      var row = document.createElement('div');
+      row.className = 'swatch-row';
+      row.dataset.material = zone;
+      for (var mapName of ['color', 'roughness', 'normal']) {
+        var source = entry[mapName];
+        var canvas = document.createElement('canvas');
+        canvas.className = 'swatch';
+        canvas.width = source.width;
+        canvas.height = source.height;
+        canvas.getContext('2d').drawImage(source, 0, 0);
+        canvas.dataset.material = zone;
+        canvas.dataset.map = mapName;
+        canvas.dataset.tileCm = String(entry.tileCm);
+        row.append(canvas);
+      }
+      container.append(row);
+    }
+    return container;
+  }
+
   function startViewer() {
     var viewer = document.querySelector('#viewer');
     var status = document.querySelector('#status');
     if (!viewer || !status) return;
+    var search = location === undefined ? '' : location.search;
+    var authoring = parseAuthoringView(new URLSearchParams(search));
+    if (authoring.mode === 'swatches') {
+      try {
+        createMaterialTextures();
+        document.body.append(buildSwatches());
+        document.body.classList.add('view-mode', 'swatch-mode');
+        status.dataset.state = 'ready';
+        status.hidden = true;
+      } catch (error) {
+        console.error(error);
+      }
+      return;
+    }
     if (typeof THREE === 'undefined') {
       showLoadFailure(status);
       return;
     }
+    var still = authoring.mode === 'still';
 
     var probe = document.createElement('canvas');
     if (!probe.getContext('webgl2')) {
@@ -4440,7 +4541,9 @@ function computeFrameBoxes(THREE, figureRoot) {
       var materials = createMaterialSet(THREE, maxAnisotropy);
       var figure = buildFigure(THREE, materials, Math.min(8, maxAnisotropy));
       scene.add(figure.root);
-      var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
+      var camera = still
+        ? new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 50)
+        : new THREE.PerspectiveCamera(38, 1, 0.1, 50);
       var frameBoxes = computeFrameBoxes(THREE, figure.root);
       var keyLight = buildStudio(THREE, scene, frameBoxes.figure);
 
@@ -4460,38 +4563,6 @@ function computeFrameBoxes(THREE, figureRoot) {
       return;
     }
 
-    function draw() {
-      renderer.render(scene, camera);
-      if (status.dataset.state === 'loading') {
-        status.dataset.state = 'ready';
-        status.hidden = true;
-      }
-    }
-
-    function resize() {
-      var width = viewer.clientWidth;
-      var height = viewer.clientHeight;
-      if (!width || !height) return;
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
-      renderer.setSize(width, height, false);
-      camera.aspect = width / height;
-      camera.updateProjectionMatrix();
-      frameCamera(THREE, camera, frameBoxes.frame);
-      draw();
-    }
-
-    try {
-      resize();
-    } catch {
-      showWebGLFailure(status);
-      return;
-    }
-
-    // The demo's one animation loop: a clamped delta accumulates into elapsed,
-    // which drives the turntable, the idle, and the banner breeze together.
-    var timer = new THREE.Timer();
-    timer.connect(document);
-    var elapsed = 0;
     var pose = {
       chestWidth: 1,
       chestDepth: 1,
@@ -4509,16 +4580,79 @@ function computeFrameBoxes(THREE, figureRoot) {
     var banner = figure.root.getObjectByName('bannerCloth');
     var bannerPosition = banner.geometry.getAttribute('position');
     var bannerNormal = banner.geometry.getAttribute('normal');
-    renderer.setAnimationLoop(function (timestamp) {
-      timer.update(timestamp);
-      elapsed += Math.min(timer.getDelta(), 0.1);
-      figure.root.rotation.y = ((IDLE_TWO_PI * elapsed) / IDLE_LOOK_PERIOD) % IDLE_TWO_PI;
-      applyIdle(idlePose(elapsed, pose));
-      bannerShape(elapsed, bannerPosition.array, bannerNormal.array);
+
+    function draw() {
+      renderer.render(scene, camera);
+      if (status.dataset.state === 'loading') {
+        status.dataset.state = 'ready';
+        status.hidden = true;
+      }
+    }
+
+    // The deterministic still moment: the view's turn, the rest pose at elapsed
+    // time 0, and the banner's rest shape, written once before the single frame.
+    function restFrame() {
+      figure.root.rotation.y = (authoring.yaw * Math.PI) / 180;
+      applyIdle(idlePose(0, pose));
+      bannerShape(0, bannerPosition.array, bannerNormal.array);
       bannerPosition.needsUpdate = true;
       bannerNormal.needsUpdate = true;
+    }
+
+    var stillBox = new THREE.Box3();
+    var stillCentre = new THREE.Vector3();
+
+    // Level with the figure's mid-height, looking straight down +Z at the rest
+    // figure's box, with the frustum half-height set so the box fills 82% of the
+    // smaller viewport dimension: 9% margin on every side.
+    function frameStill() {
+      figure.root.updateMatrixWorld(true);
+      stillBox.setFromObject(figure.root);
+      stillBox.getCenter(stillCentre);
+      var aspect = viewer.clientWidth / viewer.clientHeight;
+      var halfWidth = Math.max(stillBox.max.x - stillCentre.x, stillCentre.x - stillBox.min.x);
+      var halfHeight = Math.max(stillBox.max.y - stillCentre.y, stillCentre.y - stillBox.min.y);
+      var half = Math.max(halfHeight, halfWidth / aspect) / 0.82;
+      camera.left = -half * aspect;
+      camera.right = half * aspect;
+      camera.top = half;
+      camera.bottom = -half;
+      camera.position.set(stillCentre.x, stillCentre.y, stillBox.max.z + 1);
+      camera.up.set(0, 1, 0);
+      camera.lookAt(stillCentre.x, stillCentre.y, stillCentre.z);
+      camera.near = 0.01;
+      camera.far = stillBox.max.z - stillBox.min.z + 2.5;
+      camera.updateProjectionMatrix();
+    }
+
+    function resize() {
+      var width = viewer.clientWidth;
+      var height = viewer.clientHeight;
+      if (!width || !height) return;
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+      renderer.setSize(width, height, false);
+      if (still) {
+        frameStill();
+      } else {
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        frameCamera(THREE, camera, frameBoxes.frame);
+      }
       draw();
-    });
+    }
+
+    try {
+      if (still) {
+        restFrame();
+        scene.getObjectByName('turntableFloor').visible = false;
+        scene.getObjectByName('contactShadow').visible = false;
+        document.body.classList.add('view-mode');
+      }
+      resize();
+    } catch {
+      showWebGLFailure(status);
+      return;
+    }
 
     function handleResize() {
       try {
@@ -4533,6 +4667,25 @@ function computeFrameBoxes(THREE, figureRoot) {
     } else {
       window.addEventListener('resize', handleResize);
     }
+
+    // A still renders its one frame above and on each resize; the loop never starts.
+    if (still) return;
+
+    // The demo's one animation loop: a clamped delta accumulates into elapsed,
+    // which drives the turntable, the idle, and the banner breeze together.
+    var timer = new THREE.Timer();
+    timer.connect(document);
+    var elapsed = 0;
+    renderer.setAnimationLoop(function (timestamp) {
+      timer.update(timestamp);
+      elapsed += Math.min(timer.getDelta(), 0.1);
+      figure.root.rotation.y = ((IDLE_TWO_PI * elapsed) / IDLE_LOOK_PERIOD) % IDLE_TWO_PI;
+      applyIdle(idlePose(elapsed, pose));
+      bannerShape(elapsed, bannerPosition.array, bannerNormal.array);
+      bannerPosition.needsUpdate = true;
+      bannerNormal.needsUpdate = true;
+      draw();
+    });
   }
 
   if (typeof document === 'undefined') return;
