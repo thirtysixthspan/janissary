@@ -1,5 +1,9 @@
 # Yusuf demo model validation
 
+### Required extension configuration
+
+Every required glTF extension must appear in the vendored loader's supported extension list, and a required extension that is unlisted or not configured is rejected. A required extension that needs an auxiliary loader or decoder must have the viewer import the matching vendored loader module through the local delivery graph, construct its loader where one is required, configure it with the local vendored decoder or transcoder path, and pass it to the model loader; commented-out or string-only text does not count as configuration. A missing or mismatched loader import, constructor call, setter call, or decoder or transcoder path is rejected. Every declared Draco decoder or KTX2/Basis transcoder file must exist inside the vendored Three.js delivery directory, and a missing file is rejected. The Meshopt decoder module must be imported and delivered through the same local graph. The committed model's required WebP texture extension needs no auxiliary decoder and remains accepted.
+
 ### Accessor component sizes
 
 The Yusuf demo model deliverable check measures accessor element sizes with the complete glTF 2.0 component type table: signed and unsigned bytes are one byte, signed and unsigned shorts are two bytes, and unsigned integers and floats are four bytes. An accessor whose component type is not one of those six types is rejected rather than treated as a one-byte element. This component type restriction applies to every accessor, including an accessor with no buffer view. An accessor's count must be a non-negative whole number that can be represented exactly, so its byte range cannot collapse into an invalid range, and the accessor's byte range must fit inside its buffer view.

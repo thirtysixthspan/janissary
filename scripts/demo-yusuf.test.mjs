@@ -29,11 +29,35 @@ const THREE_PIN = {
     'examples/jsm/utils/SkeletonUtils.js': 'b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f',
   },
 };
+const MESHOPT_DECODER_LOADER = {
+  setter: 'setMeshoptDecoder',
+  module: 'examples/jsm/libs/meshopt_decoder.module.js',
+};
 const MODEL_EXTENSION_LOADERS = new Map([
-  ['KHR_draco_mesh_compression', { setter: 'setDRACOLoader', module: 'DRACOLoader', decoderDir: 'examples/jsm/libs/draco', files: ['draco_wasm_wrapper.js', 'draco_decoder.wasm', 'draco_decoder.js'] }],
-  ['KHR_texture_basisu', { setter: 'setKTX2Loader' }],
-  ['KHR_meshopt_compression', { setter: 'setMeshoptDecoder' }],
-  ['EXT_meshopt_compression', { setter: 'setMeshoptDecoder' }],
+  [
+    'KHR_draco_mesh_compression',
+    {
+      setter: 'setDRACOLoader',
+      loaderClass: 'DRACOLoader',
+      module: 'examples/jsm/loaders/DRACOLoader.js',
+      pathSetter: 'setDecoderPath',
+      decoderDir: 'examples/jsm/libs/draco',
+      files: ['draco_decoder.js', 'draco_decoder.wasm', 'draco_wasm_wrapper.js'],
+    },
+  ],
+  [
+    'KHR_texture_basisu',
+    {
+      setter: 'setKTX2Loader',
+      loaderClass: 'KTX2Loader',
+      module: 'examples/jsm/loaders/KTX2Loader.js',
+      pathSetter: 'setTranscoderPath',
+      decoderDir: 'examples/jsm/libs/basis',
+      files: ['basis_transcoder.js', 'basis_transcoder.wasm'],
+    },
+  ],
+  ['KHR_meshopt_compression', MESHOPT_DECODER_LOADER],
+  ['EXT_meshopt_compression', MESHOPT_DECODER_LOADER],
 ]);
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const GLTF_COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
@@ -429,6 +453,72 @@ function rewriteImportMap(html, transform) {
   });
 }
 
+const MESHOPT_VIEWER_FIXTURE = {
+  module: 'examples/jsm/libs/meshopt_decoder.module.js',
+  files: [],
+  importLine: "import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';",
+  constructorLine: null,
+  pathLine: null,
+  setterLine: 'loader.setMeshoptDecoder(MeshoptDecoder);',
+};
+const EXTENSION_VIEWER_FIXTURES = new Map([
+  [
+    'KHR_draco_mesh_compression',
+    {
+      module: 'examples/jsm/loaders/DRACOLoader.js',
+      files: [
+        'examples/jsm/libs/draco/draco_decoder.js',
+        'examples/jsm/libs/draco/draco_decoder.wasm',
+        'examples/jsm/libs/draco/draco_wasm_wrapper.js',
+      ],
+      importLine: "import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';",
+      constructorLine: 'const dracoLoader = new DRACOLoader();',
+      pathLine: "dracoLoader.setDecoderPath('./vendor/three/examples/jsm/libs/draco/');",
+      setterLine: 'loader.setDRACOLoader(dracoLoader);',
+    },
+  ],
+  [
+    'KHR_texture_basisu',
+    {
+      module: 'examples/jsm/loaders/KTX2Loader.js',
+      files: [
+        'examples/jsm/libs/basis/basis_transcoder.js',
+        'examples/jsm/libs/basis/basis_transcoder.wasm',
+      ],
+      importLine: "import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';",
+      constructorLine: 'const ktx2Loader = new KTX2Loader();',
+      pathLine: "ktx2Loader.setTranscoderPath('./vendor/three/examples/jsm/libs/basis/');",
+      setterLine: 'loader.setKTX2Loader(ktx2Loader);',
+    },
+  ],
+  ['KHR_meshopt_compression', MESHOPT_VIEWER_FIXTURE],
+  ['EXT_meshopt_compression', MESHOPT_VIEWER_FIXTURE],
+]);
+
+function writeExtensionAssets(scratch, extension) {
+  const config = EXTENSION_VIEWER_FIXTURES.get(extension);
+  for (const relative of [config.module, ...config.files]) {
+    const file = path.join(scratch, 'demo/yusuf/vendor/three', relative);
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, relative.endsWith('.wasm') ? '' : 'export {};\n');
+  }
+  return config;
+}
+
+function createExtensionScratch(extension) {
+  const scratch = copyStaticDemoToScratch();
+  const config = writeExtensionAssets(scratch, extension);
+  const setupLines = [config.constructorLine, config.pathLine, config.setterLine].filter((line) => line !== null);
+  rewriteScratchFile(scratch, 'viewer.js', (source) => {
+    const withImport = `${config.importLine}\n${source}`;
+    return withImport.replace(
+      '    const loader = new GLTFLoader(manager);\n',
+      () => `    const loader = new GLTFLoader(manager);\n${setupLines.map((line) => `    ${line}`).join('\n')}\n`,
+    );
+  });
+  return { scratch, config };
+}
+
 function validateVendor(rootDir = REPO_ROOT) {
   const directory = path.join(rootDir, 'demo', 'yusuf', 'vendor', 'three');
   const actualFiles = listRelativeFiles(directory);
@@ -631,7 +721,7 @@ function tokenizeScriptSource(source) {
   return tokens;
 }
 
-function validateDelivery(rootDir = REPO_ROOT) {
+function validateDelivery(rootDir = REPO_ROOT, moduleGraph) {
   const demoDir = path.join(rootDir, 'demo', 'yusuf');
   const indexFile = path.join(demoDir, 'index.html');
   const html = readFileSync(indexFile, 'utf8');
@@ -641,6 +731,16 @@ function validateDelivery(rootDir = REPO_ROOT) {
   const cssQueue = [];
   const importMap = new Map();
   const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.bmp', '.svg']);
+
+  function recordModuleImport(fromFile, specifier, target) {
+    if (moduleGraph === undefined) return;
+    let entries = moduleGraph.get(fromFile);
+    if (entries === undefined) {
+      entries = [];
+      moduleGraph.set(fromFile, entries);
+    }
+    entries.push({ specifier, target });
+  }
 
   function assertLocalTarget(specifier, label) {
     if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(specifier)) {
@@ -716,12 +816,17 @@ function validateDelivery(rootDir = REPO_ROOT) {
 
   function resolveModuleSpecifier(fromFile, specifier) {
     assertLocalTarget(specifier, `import ${specifier}`);
-    const addModule = (target, label) => enqueueModule(addFile(target, label));
+    const connectModule = (target, label) => {
+      const file = addFile(target, label);
+      enqueueModule(file);
+      recordModuleImport(fromFile, specifier, file);
+      return file;
+    };
     if (specifier.startsWith('./') || specifier.startsWith('../') || specifier.startsWith('/')) {
-      return addModule(resolveTarget(fromFile, specifier, `import ${specifier}`), `import ${specifier}`);
+      return connectModule(resolveTarget(fromFile, specifier, `import ${specifier}`), `import ${specifier}`);
     }
     if (importMap.has(specifier)) {
-      return addModule(resolveTarget(indexFile, importMap.get(specifier), `import ${specifier}`), `import ${specifier}`);
+      return connectModule(resolveTarget(indexFile, importMap.get(specifier), `import ${specifier}`), `import ${specifier}`);
     }
     let prefix = '';
     for (const key of importMap.keys()) {
@@ -731,7 +836,7 @@ function validateDelivery(rootDir = REPO_ROOT) {
       throw new Error(`unresolved module specifier ${specifier} in ${path.relative(rootDir, fromFile)}`);
     }
     const mapped = `${importMap.get(prefix)}${specifier.slice(prefix.length)}`;
-    return addModule(resolveTarget(indexFile, mapped, `import ${specifier}`), `import ${specifier}`);
+    return connectModule(resolveTarget(indexFile, mapped, `import ${specifier}`), `import ${specifier}`);
   }
 
   function connectScriptSource(fromFile, source, isModule) {
@@ -958,38 +1063,125 @@ function validateDelivery(rootDir = REPO_ROOT) {
   return resources;
 }
 
+function hasMethodCall(tokens, methodName) {
+  for (let index = 0; index < tokens.length - 2; index += 1) {
+    if (
+      tokens[index].type === 'punct'
+      && tokens[index].value === '.'
+      && tokens[index + 1].type === 'identifier'
+      && tokens[index + 1].value === methodName
+      && tokens[index + 2].type === 'punct'
+      && tokens[index + 2].value === '('
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasMethodCallWithStringArgument(tokens, methodName, argument) {
+  for (let index = 0; index < tokens.length - 4; index += 1) {
+    if (
+      tokens[index].type === 'punct'
+      && tokens[index].value === '.'
+      && tokens[index + 1].type === 'identifier'
+      && tokens[index + 1].value === methodName
+      && tokens[index + 2].type === 'punct'
+      && tokens[index + 2].value === '('
+      && tokens[index + 3].type === 'string'
+      && tokens[index + 3].value === argument
+      && tokens[index + 4].type === 'punct'
+      && tokens[index + 4].value === ')'
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function hasConstructorCall(tokens, className) {
+  for (let index = 0; index < tokens.length - 2; index += 1) {
+    if (
+      tokens[index].type === 'identifier'
+      && tokens[index].value === 'new'
+      && tokens[index + 1].type === 'identifier'
+      && tokens[index + 1].value === className
+      && tokens[index + 2].type === 'punct'
+      && tokens[index + 2].value === '('
+    ) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveVendorAsset(vendorDir, relative) {
+  const target = path.resolve(vendorDir, relative);
+  const withinVendor = path.relative(vendorDir, target);
+  if (withinVendor === '' || withinVendor.startsWith('..') || path.isAbsolute(withinVendor)) return null;
+  return target;
+}
+
 function validateModelExtensions(json, rootDir = REPO_ROOT) {
   const required = json.extensionsRequired ?? [];
   if (!Array.isArray(required)) throw new Error('extensionsRequired must be an array');
   if (required.length === 0) return;
   const demoDir = path.join(rootDir, 'demo', 'yusuf');
   const vendorDir = path.join(demoDir, 'vendor', 'three');
+  const viewerFile = path.join(demoDir, 'viewer.js');
   const loaderSource = readFileSync(path.join(vendorDir, 'examples/jsm/loaders/GLTFLoader.js'), 'utf8');
   const extensionBlock = /const EXTENSIONS = \{([\s\S]*?)\};/.exec(loaderSource);
   if (extensionBlock === null) throw new Error('cannot read GLTFLoader extension support list');
   const supported = new Set(
     [...extensionBlock[1].matchAll(/:\s*['"]((?:KHR|EXT)_[A-Za-z0-9_]+)['"]/g)].map((match) => match[1]),
   );
-  const viewerSource = readFileSync(path.join(demoDir, 'viewer.js'), 'utf8');
+  let delivery;
+  const resolveDelivery = () => {
+    if (delivery === undefined) {
+      const moduleGraph = new Map();
+      const resources = validateDelivery(rootDir, moduleGraph);
+      delivery = { moduleGraph, resources };
+    }
+    return delivery;
+  };
+  let viewerTokens;
+  const resolveViewerTokens = () => {
+    if (viewerTokens === undefined) viewerTokens = tokenizeScriptSource(readFileSync(viewerFile, 'utf8'));
+    return viewerTokens;
+  };
+  const unconfigured = (extension, detail) => new Error(`model requires an unconfigured required extension ${extension}: ${detail}`);
   for (const extension of required) {
     if (!supported.has(extension)) {
       throw new Error(`model requires an unconfigured required extension ${extension}`);
     }
     const loader = MODEL_EXTENSION_LOADERS.get(extension);
     if (loader === undefined) continue;
-    if (!new RegExp(String.raw`\.${loader.setter}\s*\(`).test(viewerSource)) {
-      throw new Error(`model requires an unconfigured required extension ${extension}`);
+    const { moduleGraph, resources } = resolveDelivery();
+    const moduleFile = resolveVendorAsset(vendorDir, loader.module);
+    if (moduleFile === null || !existsSync(moduleFile) || !statSync(moduleFile).isFile()) {
+      throw unconfigured(extension, `vendored loader module ${loader.module} is missing`);
     }
-    if (loader.module !== undefined && !new RegExp(String.raw`new\s+${loader.module}\s*\(`).test(viewerSource)) {
-      throw new Error(`model requires an unconfigured required extension ${extension}`);
+    const imported = (moduleGraph.get(viewerFile) ?? []).some(({ target }) => target === moduleFile);
+    if (!imported || !resources.has(moduleFile)) {
+      throw unconfigured(extension, `viewer.js does not import vendored loader module ${loader.module}`);
+    }
+    const tokens = resolveViewerTokens();
+    if (loader.loaderClass !== undefined && !hasConstructorCall(tokens, loader.loaderClass)) {
+      throw unconfigured(extension, `viewer.js does not construct ${loader.loaderClass}`);
+    }
+    if (!hasMethodCall(tokens, loader.setter)) {
+      throw unconfigured(extension, `viewer.js does not call ${loader.setter}`);
     }
     if (loader.decoderDir !== undefined) {
-      if (!/loader\.setDecoderPath\s*\(\s*['"]\.\/vendor\/three\/examples\/jsm\/libs\/draco\/['"]\s*\)/.test(viewerSource)) {
-        throw new Error(`model requires an unconfigured required extension ${extension}`);
+      const expectedPath = `./vendor/three/${loader.decoderDir}/`;
+      if (!hasMethodCallWithStringArgument(tokens, loader.pathSetter, expectedPath)) {
+        throw unconfigured(extension, `viewer.js does not set ${loader.pathSetter} to ${expectedPath}`);
       }
       for (const file of loader.files) {
-        const decoderFile = path.join(vendorDir, loader.decoderDir, file);
-        if (!existsSync(decoderFile)) throw new Error(`model requires local decoder asset ${file}`);
+        const decoderFile = resolveVendorAsset(vendorDir, path.posix.join(loader.decoderDir, file));
+        if (decoderFile === null || !existsSync(decoderFile) || !statSync(decoderFile).isFile()) {
+          throw new Error(`model requires local decoder asset ${file}`);
+        }
       }
     }
   }
@@ -1821,6 +2013,108 @@ describe('Yusuf demo static delivery', () => {
     const json = validateGlb(readFileSync(scratchPath));
     expect(() => validateModelExtensions(json)).toThrow(/unconfigured required extension/);
     expect(() => validateModelExtensions({ extensionsRequired: ['KHR_unlisted_extension'] })).toThrow(/unconfigured required extension/);
+  });
+
+  it('accepts configured external-decoder extension loaders in scratch copies', () => {
+    for (const extension of EXTENSION_VIEWER_FIXTURES.keys()) {
+      const { scratch } = createExtensionScratch(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).not.toThrow();
+    }
+  });
+
+  it('rejects external-decoder extensions whose loader module is not imported in scratch copies', () => {
+    for (const extension of EXTENSION_VIEWER_FIXTURES.keys()) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`${config.importLine}\n`, () => `// ${config.importLine}\n`));
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not import vendored loader module ${config.module}`,
+      );
+    }
+  });
+
+  it('rejects external-decoder extensions whose loader setter appears only in comments in scratch copies', () => {
+    for (const extension of EXTENSION_VIEWER_FIXTURES.keys()) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.setterLine}`, () => `    // ${config.setterLine}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not call ${loader.setter}`,
+      );
+    }
+  });
+
+  it('rejects external-decoder loaders whose constructor appears only in comments in scratch copies', () => {
+    for (const extension of ['KHR_draco_mesh_compression', 'KHR_texture_basisu']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.constructorLine}`, () => `    // ${config.constructorLine}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not construct ${loader.loaderClass}`,
+      );
+    }
+  });
+
+  it('rejects external-decoder loaders whose decoder path is missing in scratch copies', () => {
+    for (const extension of ['KHR_draco_mesh_compression', 'KHR_texture_basisu']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.pathLine}`, () => `    // ${config.pathLine}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not set ${loader.pathSetter} to ./vendor/three/${loader.decoderDir}/`,
+      );
+    }
+  });
+
+  it('rejects decoder paths outside the vendored decoder directory in scratch copies', () => {
+    const replacements = new Map([
+      ['KHR_draco_mesh_compression', "    dracoLoader.setDecoderPath('./vendor/three/examples/jsm/libs/other/');"],
+      ['KHR_texture_basisu', "    ktx2Loader.setTranscoderPath('./vendor/three/examples/jsm/libs/other/');"],
+    ]);
+    for (const [extension, replacement] of replacements) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.pathLine}`, () => replacement));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not set ${loader.pathSetter} to ./vendor/three/${loader.decoderDir}/`,
+      );
+    }
+  });
+
+  it('rejects missing declared decoder and transcoder assets in scratch copies', () => {
+    for (const extension of ['KHR_draco_mesh_compression', 'KHR_texture_basisu']) {
+      const config = EXTENSION_VIEWER_FIXTURES.get(extension);
+      for (const relative of config.files) {
+        const { scratch } = createExtensionScratch(extension);
+        rmSync(path.join(scratch, 'demo/yusuf/vendor/three', relative));
+        expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+          `model requires local decoder asset ${path.posix.basename(relative)}`,
+        );
+      }
+    }
+  });
+
+  it('rejects a missing vendored Meshopt decoder module file in scratch copies', () => {
+    for (const extension of ['KHR_meshopt_compression', 'EXT_meshopt_compression']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rmSync(path.join(scratch, 'demo/yusuf/vendor/three', config.module));
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `is missing: demo/yusuf/vendor/three/${config.module}`,
+      );
+    }
+  });
+
+  it('rejects extension configuration that appears only in comments or strings in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    const config = writeExtensionAssets(scratch, 'KHR_draco_mesh_compression');
+    rewriteScratchFile(scratch, 'viewer.js', (source) => [
+      config.importLine,
+      `// ${config.constructorLine}`,
+      `const decoy = ${JSON.stringify(`new DRACOLoader(); ${config.pathLine} ${config.setterLine}`)};`,
+      source,
+    ].join('\n'));
+    expect(() => validateModelExtensions({ extensionsRequired: ['KHR_draco_mesh_compression'] }, scratch)).toThrow(
+      'model requires an unconfigured required extension KHR_draco_mesh_compression: viewer.js does not construct DRACOLoader',
+    );
   });
 });
 
