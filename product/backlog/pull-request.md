@@ -1,3 +1,46 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Close the security gap in the static-delivery tokenizer that lets imports inside template-literal expressions escape validation.
+
+Existing Issue: The tokenizer's template-literal skipping consumes each `${...}` expression without emitting tokens, so a viewer module whose interpolation executes `import('./missing.js')`, `import('https://example.com/x.js')`, or an unsupported options form passes validateDelivery as though it contained no import while the static-delivery contract says every referenced resource and unsupported dynamic import form is checked. Severity: 6/10
+
+Existing Risk: 6/10 - A later module or branch can hide an external or missing module load in ordinary template interpolation and every delivery test still passes, leaving the same-origin guarantee unenforced.
+
+Proposal Risk: 2/10 - Tokenizing template expressions and adding focused fixtures closes the blind spot, though the hand-written lexer still needs care around nested templates and comments.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "scan imports inside template-literal expressions in the static-delivery validator". In scripts/demo-yusuf.test.mjs, change tokenizeScriptSource's skipTemplate helper so that when it encounters ${ in a template it tokenizes the expression source (handling nested braces, nested templates, strings, comments, and regex literals) and emits those tokens instead of skipping the whole expression, while still skipping raw template text so literal text such as "import('./x.js')" inside backticks is not treated as code. connectScriptSource then validates imports and rejects unsupported dynamic import forms inside expressions through its existing paths. Add scratch-copy fixtures in the Yusuf demo static delivery describe block: a template interpolation calling import('https://example.com/x.js') must throw the external runtime target error, one calling import('./missing.js') must throw the missing-file error, one calling import('./scene.js', { with: {} }) or import(name) inside ${} must throw unsupported dynamic import form, and a template containing that text only in its raw string portion must still pass. Keep the existing delivery and page tests passing and verify with npm run test:server -- scripts/demo-yusuf.test.mjs.
+
+
+* Close the security gap in the script tokenizer's regex-versus-division handling that can swallow same-line imports or turn valid regex literals into bogus import calls.
+
+Existing Issue: tokenizeScriptSource decides whether `/` starts a regex only from the previous token's type, so a postfix `++` or `--` or a keyword-named property such as `obj.return` before a slash is treated as a regex start that consumes the rest of the line (hiding imports that follow on that line), while a slash after `)` or `}` is always treated as division so a valid regex literal such as `if (ok) /import('missing')/.test(text);` is tokenized as an import call and fails validation. Severity: 5/10
+
+Existing Risk: 5/10 - Hand-written tokenizer rules silently drop source after common JavaScript operators or reject valid module code with unrelated unresolved-specifier errors, weakening the delivery guard and needlessly blocking valid edits.
+
+Proposal Risk: 2/10 - Correcting the slash context and adding regression fixtures closes both directions without changing accepted configuration, though hand-written JavaScript lexing remains a maintenance surface.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "classify division and regex literals correctly in the script tokenizer". In scripts/demo-yusuf.test.mjs, revise tokenizeScriptSource's slash branch so regexAllowed is false whenever the previous token can end an operand, including postfix ++/-- and identifier property names after '.', and so a regex literal is recognized at the start of an expression statement after a control-statement ')' or block '}' (or replace the heuristic with unambiguous lexer state); keep the existing prefix-keyword allowance for return, typeof, and similar keywords. Add scratch-copy fixtures in the Yusuf demo static delivery block: a module with `let n = 0; n++ / 2; import('https://example.com/x.js');` on one line must throw the external runtime target error, and a module containing the valid regex literal `if (ok) /import('missing')/.test(text);` must validate without throwing an unresolved module specifier error. Keep the existing tokenizer-driven extension and delivery fixtures passing and verify with npm run test:server -- scripts/demo-yusuf.test.mjs.
+
+
+* Close the extension-validation functionality gap by requiring the constructed loader, its decoder or transcoder path, and its setter call to refer to the same configured loader instance.
+
+Existing Issue: validateModelExtensions only checks that isolated token patterns for `new DRACOLoader(`, `.setDRACOLoader(`, `.setDecoderPath('./vendor/three/examples/jsm/libs/draco/')`, `new KTX2Loader(`, `.setKTX2Loader(`, `.setTranscoderPath('./vendor/three/examples/jsm/libs/basis/')`, and `.setMeshoptDecoder(` appear somewhere in viewer.js, so a path setter called on an unrelated object, a setter called with no argument or the wrong loader, or a constructed loader never passed to the GLTFLoader satisfies validation despite the model-validation spec saying the viewer passes the loader to the model loader and mismatched calls are rejected. Severity: 4/10
+
+Existing Risk: 4/10 - A model requiring Draco, KTX2/Basis, or Meshopt can pass its fixture tests while the shipped viewer never attaches or configures the loader, failing only when such a model reaches the browser.
+
+Proposal Risk: 2/10 - Tying the constructed identifier through the path setter to the GLTFLoader setter and adding mismatched fixtures closes the gap for valid viewer shapes, though token matching still assumes straightforward local bindings.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "tie required-extension loader configuration to the constructed loader instance". In scripts/demo-yusuf.test.mjs, replace the independent hasConstructorCall, hasMethodCall, and hasMethodCallWithStringArgument checks in validateModelExtensions with shared token helpers that identify the identifier bound to `new DRACOLoader(...)` or `new KTX2Loader(...)`, require the matching `.setDecoderPath('./vendor/three/examples/jsm/libs/draco/')` or `.setTranscoderPath('./vendor/three/examples/jsm/libs/basis/')` call on that same identifier, require `.setDRACOLoader(<identifier>)` or `.setKTX2Loader(<identifier>)` on the model loader, and for Meshopt require the imported decoder binding to be passed to `.setMeshoptDecoder(...)` (at minimum reject a missing argument). Keep the module import-edge and decoder-file existence checks and the existing unconfigured-extension error prefixes. Add scratch-copy fixtures in the Yusuf demo static delivery block where a decoder path is set on an unrelated object, where the setter is called with no argument or the wrong identifier, and where the constructor result is unused; each must throw the extension's specific unconfigured-extension error while the configured fixtures keep passing. Verify with npm run test:server -- scripts/demo-yusuf.test.mjs.
+
+
+* Close the static-delivery functionality gap that splits srcset data-URI candidates on their embedded commas and rejects valid inline candidates as missing files.
+
+Existing Issue: validateDelivery parses every srcset attribute with srcset.split(',') before applying the intended `data:` skip, so a valid inline candidate such as `srcset="data:image/png;base64,iVBORw0KGgo= 1x"` is split into `data:image/png;base64` (skipped) and `iVBORw0KGgo= 1x`, whose second piece is resolved as a missing local demo file instead of being skipped as a data URL. Severity: 2/10
+
+Existing Risk: 2/10 - A valid data-URI or comma-containing local srcset fails delivery validation with a misleading missing-file error and blocks otherwise valid page markup.
+
+Proposal Risk: 1/10 - Implementing proper srcset candidate splitting and a fixture fixes the validator without changing shipped files, though further srcset syntax edge cases should stay covered as the parser grows.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "parse srcset candidates without splitting data-URI commas". In scripts/demo-yusuf.test.mjs, replace the srcset.split(',') loop in validateDelivery with candidate parsing that follows the HTML srcset tokenization (split after descriptors or whitespace rather than inside a URL, and recognize a leading data: candidate before any comma), keeping the existing empty and data: skips and the `srcset <url>` error label. Add a scratch-copy fixture in the Yusuf demo static delivery block with an `<img srcset="data:image/png;base64,iVBORw0KGgo= 1x">` element that validates without error, keep the existing remote srcset and direct image-file rejection fixtures passing (including a local image candidate reaching the direct-image error), and verify with npm run test:server -- scripts/demo-yusuf.test.mjs.
