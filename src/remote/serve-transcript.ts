@@ -16,9 +16,9 @@ export class RemoteTranscriptFollow {
 
   constructor(private emit: (frame: ServerFrame) => void) {}
 
-  follow(id: string, harness: string, dir: string | undefined): void {
+  follow(id: string, harness: string, dir: string | undefined, sessionId?: string): void {
     if (this.follows.has(id) || dir === undefined) return;
-    const source = createTranscriptSource(harness, dir, Date.now(), dir);
+    const source = createTranscriptSource(harness, dir, Date.now(), dir, sessionId);
     if (!source) return;
     const timer = setInterval(() => {
       const result = source.poll();

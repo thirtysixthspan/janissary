@@ -577,4 +577,64 @@ describe('OpencodeTranscriptSource with opencode v2 schema', () => {
     const source = new OpencodeTranscriptSource(cwd, spawnedAt, home);
     expect(source.poll()).toEqual(['user: real prompt']);
   });
+
+  // A delegated child launched with a model has its session created through the API before its
+  // TUI spawns and adopts it with `-s`, so the session predates the spawn instant.
+  describe('with a known session id', () => {
+    function adoptedSource(sessionId: string): OpencodeTranscriptSource {
+      return new OpencodeTranscriptSource(cwd, spawnedAt, home, undefined, sessionId);
+    }
+
+    it('follows a session created before the spawn instant', () => {
+      const database = openWritable();
+      createV2Schema(database);
+      addV2Session(database, 'ses_adopted', cwd, spawnedAt - 50, null);
+      addV2Message(database, 'msg_1', 'ses_adopted', 'user', 0, spawnedAt + 10, { text: 'delegated prompt' });
+      addV2Message(database, 'msg_2', 'ses_adopted', 'assistant', 1, spawnedAt + 20, {
+        content: [{ type: 'text', text: 'pong' }],
+      });
+      database.close();
+
+      const source = adoptedSource('ses_adopted');
+      expect(source.poll()).toEqual(['user: delegated prompt', 'assistant: pong']);
+      expect(source.resolved()).toBe(true);
+    });
+
+    it('does not adopt a newer top-level session in the same directory', () => {
+      const database = openWritable();
+      createV2Schema(database);
+      addV2Session(database, 'ses_adopted', cwd, spawnedAt - 50, null);
+      addV2Session(database, 'ses_sibling', cwd, spawnedAt + 5, null);
+      addV2Message(database, 'msg_1', 'ses_adopted', 'user', 0, spawnedAt + 10, { text: 'mine' });
+      addV2Message(database, 'msg_2', 'ses_sibling', 'user', 0, spawnedAt + 20, { text: 'sibling' });
+      database.close();
+
+      expect(adoptedSource('ses_adopted').poll()).toEqual(['user: mine']);
+    });
+
+    it('stays unresolved while the known session has no row', () => {
+      const database = openWritable();
+      createV2Schema(database);
+      addV2Session(database, 'ses_other', cwd, spawnedAt + 5, null);
+      addV2Message(database, 'msg_1', 'ses_other', 'user', 0, spawnedAt + 10, { text: 'not mine' });
+      database.close();
+
+      const source = adoptedSource('ses_adopted');
+      expect(source.poll()).toEqual([]);
+      expect(source.resolved()).toBe(false);
+    });
+
+    it('labels a child of the adopted session as a subagent', () => {
+      const database = openWritable();
+      createV2Schema(database);
+      addV2Session(database, 'ses_adopted', cwd, spawnedAt - 50, null);
+      addV2Session(database, 'ses_child', cwd, spawnedAt + 5, 'ses_adopted');
+      addV2Message(database, 'msg_1', 'ses_child', 'assistant', 0, spawnedAt + 10, {
+        content: [{ type: 'text', text: 'subagent working' }],
+      });
+      database.close();
+
+      expect(adoptedSource('ses_adopted').poll()).toEqual(['[subagent ses_child] assistant: subagent working']);
+    });
+  });
 });

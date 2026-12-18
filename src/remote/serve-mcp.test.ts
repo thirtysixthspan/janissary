@@ -1295,7 +1295,7 @@ describe('delegation on the far host', () => {
   function fixture(
     catalog?: ModelCatalog, openCodeApi?: OpenCodeApiRunner, runId?: string, rolesRelay?: ToolExecutor,
     transcripts?: {
-      followTranscript?: (id: string, harness: string, dir: string) => void;
+      followTranscript?: (id: string, harness: string, dir: string, sessionId?: string) => void;
       forgetTranscript?: (id: string) => void;
     },
   ): {
@@ -2135,7 +2135,7 @@ describe('delegation on the far host', () => {
     const f = fixture(undefined, undefined, undefined, undefined, { followTranscript, forgetTranscript });
     await launched(f);
 
-    expect(followTranscript).toHaveBeenCalledWith('run-1', 'claude', path.join(f.root, 'run-1'));
+    expect(followTranscript).toHaveBeenCalledWith('run-1', 'claude', path.join(f.root, 'run-1'), undefined);
 
     const child = vi.mocked(spawnPty).mock.calls[1]?.[3] as { onExit: (id: string, code: number) => void };
     child.onExit('run-1', 0);
@@ -3163,6 +3163,24 @@ describe('delegation on the far host', () => {
     measured.resolve(measuredModel('deepseek-v4-pro'));
     await vi.advanceTimersByTimeAsync(1000);
     expect(childWrite.mock.calls.some(([text]) => typeof text === 'string' && text.includes('fix it'))).toBe(true);
+    f.processes.killAll();
+  });
+
+  it('follows the OpenCode child transcript through the session created before it spawned', async () => {
+    const followTranscript = vi.fn();
+    const f = fixture(undefined, async (args) => {
+      switch (args[0]) {
+        case 'session.create': { return { ok: true, data: { data: { id: 'ses-1' } } }; }
+        case 'session.switchModel': { return { ok: true }; }
+        case 'session.get': { return measuredModel('deepseek-v4-pro'); }
+        default: { return { ok: true }; }
+      }
+    }, undefined, undefined, { followTranscript });
+    separatePtys();
+
+    await launchOpenCode(f);
+
+    expect(followTranscript).toHaveBeenCalledWith('run-1', 'opencode', path.join(f.root, 'run-1'), 'ses-1');
     f.processes.killAll();
   });
 

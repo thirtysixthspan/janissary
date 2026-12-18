@@ -37,6 +37,8 @@ export type HarnessObserverOptions = {
   autoApprove: boolean;
   autoResume: boolean;
   channel: RemoteChannel | undefined;
+  // The OpenCode session created for a delegated launch before its TUI spawned.
+  sessionId?: string;
   // The tab's e2e browser, for a `-b` launch. Not an observer, but a per-PTY resource the runtime
   // owns and disposes on the same path — see the comment on `HarnessRuntime`.
   browser?: E2EBrowserHandle;
@@ -65,7 +67,9 @@ export function harnessRuntime(options: HarnessObserverOptions): HarnessRuntime 
     }, rememberRecording(managers, label))
     : undefined;
   const workspaceDir = managers.tab.tabs.find((tab) => tab.label === label)?.workspaceDir;
-  const source = channel ? managers.remote.transcriptSource(label, id) : createTranscriptSource(name, cwd, Date.now(), workspaceDir);
+  const source = channel
+    ? managers.remote.transcriptSource(label, id)
+    : createTranscriptSource(name, cwd, Date.now(), workspaceDir, options.sessionId);
   const tailer = source
     ? new HarnessTranscriptTailer(
       label,

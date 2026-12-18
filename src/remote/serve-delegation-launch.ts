@@ -30,7 +30,7 @@ export type RemoteRunLaunchOptions = Readonly<{
   // installed CLI; tests inject a fake.
   openCodeApi?: OpenCodeApiRunner;
   now?: () => string;
-  followTranscript?: (id: string, harness: string, dir: string) => void;
+  followTranscript?: (id: string, harness: string, dir: string, sessionId?: string) => void;
   // The far catalog copy each role entry is admitted against. The delegation reads its current
   // catalog through it, so a catalog update between attempts is honoured.
   isKnownModel?: (harness: string, model: string) => boolean;
@@ -173,7 +173,7 @@ export class RemoteRunLaunch {
       await this.attach.releaseLease(processId);
       throw error;
     }
-    this.options.followTranscript?.(processId, harness, directory);
+    this.options.followTranscript?.(processId, harness, directory, sessionId);
     if (token !== undefined) token.spawned = true;
     if (record.terminalStatus !== undefined) {
       this.options.processes.kill(processId);

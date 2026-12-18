@@ -193,7 +193,10 @@ export class HarnessTabSpawn {
        this.managers.terminalRuntime.install(
          id,
          label,
-         harnessRuntime({ managers: this.managers, name, label, id, cwd, autoApprove, autoResume, channel, browser: spawnEnv.handle }),
+         harnessRuntime({
+           managers: this.managers, name, label, id, cwd, autoApprove, autoResume, channel, browser: spawnEnv.handle,
+           ...(options.openCodeSessionId !== undefined && { sessionId: options.openCodeSessionId }),
+         }),
        );
       this.markRunning(label, id);
       spawnedId = id;
