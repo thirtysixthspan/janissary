@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the static-delivery validator cover every resource path and import-map scope it claims to reject.
-
-Existing Issue: The new delivery validator reads only the import map's imports object, ignores scopes and other import-map keys, recognizes static imports only at line starts and dynamic imports only as one quoted string immediately closed by a parenthesis, ignores srcset and inline style resources, and queues every JavaScript resource as a module regardless of script type, so the same-origin demo-directory guarantee can be bypassed while its parser branches for missing mappings, unresolved specifiers, CSS imports and URLs, image resources, and map order have no fixtures. Severity: 4/10
-
-Existing Risk: 4/10 - A later page change can load a remote URL through a scoped import map or another unscanned form, or break module loading by dropping type="module", and the delivery test still passes.
-
-Proposal Risk: 2/10 - Validating every import-map key and resource form with negative fixtures closes the identified paths, though a hand-rolled parser remains weaker than using a real HTML/JS parser and needs maintenance as syntax grows.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "harden the static-delivery validator against unscanned resources and import-map scopes". In scripts/demo-yusuf.test.mjs, make validateDelivery reject or recursively validate import-map scopes and any unknown top-level import-map keys, detect static imports not only at line starts and dynamic imports with options or non-literal specifiers (rejecting unsupported dynamic import forms), honor the script type so only module scripts are queued as modules, and scan srcset and inline style URL references or reject them. Add scratch-copy fixtures covering a remote scoped import-map target, an import after another statement on the same line, a dynamic import with options, a classic script resource, remote CSS @import and url targets, an unresolved bare specifier, a missing import map, an invalid import-map order, and a referenced image file, asserting the specific thrown errors alongside the existing happy-path and missing-file tests. Keep the current demo/yusuf resource graph passing and verify with npm --silent run test:server -- scripts/demo-yusuf.test.mjs.
-
-
 * Verify required glTF extensions against imported vendored loader modules and decoder assets instead of source-text patterns.
 
 Existing Issue: The new required-extension check reads the loader support list and then proves Draco, KTX2/Basis, and Meshopt configuration by regular-expression matches in viewer source for setter, constructor, and decoder-path text, without requiring the loader module to be imported or vendored, without checking KTX2 transcoder or Meshopt decoder files at all, and without testing any fully configured success path or the module and decoder branches. Severity: 3/10

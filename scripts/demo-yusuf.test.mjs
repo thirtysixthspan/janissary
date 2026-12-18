@@ -412,6 +412,23 @@ function htmlAttribute(attributes, name) {
   return match[1] ?? match[2] ?? match[3];
 }
 
+function rewriteScratchFile(scratch, relative, transform) {
+  const file = path.join(scratch, 'demo/yusuf', relative);
+  const original = readFileSync(file, 'utf8');
+  const updated = transform(original);
+  expect(updated).not.toBe(original);
+  writeFileSync(file, updated);
+  return file;
+}
+
+function rewriteImportMap(html, transform) {
+  return html.replace(/(<script\b[^>]*\btype\s*=\s*["']importmap["'][^>]*>)([\s\S]*?)(<\/script>)/i, (_, open, content, close) => {
+    const map = JSON.parse(content);
+    transform(map);
+    return `${open}\n${JSON.stringify(map, null, 2)}\n${close}`;
+  });
+}
+
 function validateVendor(rootDir = REPO_ROOT) {
   const directory = path.join(rootDir, 'demo', 'yusuf', 'vendor', 'three');
   const actualFiles = listRelativeFiles(directory);
@@ -428,12 +445,199 @@ function validateVendor(rootDir = REPO_ROOT) {
   return directory;
 }
 
+const REGEX_PREFIX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'extends']);
+
+function tokenizeScriptSource(source) {
+  const tokens = [];
+  const length = source.length;
+  let index = 0;
+
+  function skipLineComment() {
+    while (index < length && source[index] !== '\n') index += 1;
+  }
+
+  function skipBlockComment() {
+    index += 2;
+    while (index < length && !(source[index] === '*' && source[index + 1] === '/')) index += 1;
+    index += 2;
+  }
+
+  function skipQuoted(quote) {
+    index += 1;
+    while (index < length) {
+      if (source[index] === '\\') {
+        index += 2;
+        continue;
+      }
+      if (source[index] === quote) {
+        index += 1;
+        return;
+      }
+      index += 1;
+    }
+  }
+
+  function readQuoted(quote) {
+    const start = index + 1;
+    index += 1;
+    while (index < length) {
+      if (source[index] === '\\') {
+        index += 2;
+        continue;
+      }
+      if (source[index] === quote) {
+        const value = source.slice(start, index);
+        index += 1;
+        return value;
+      }
+      index += 1;
+    }
+    return source.slice(start, index);
+  }
+
+  function skipTemplate() {
+    index += 1;
+    while (index < length) {
+      const ch = source[index];
+      if (ch === '\\') {
+        index += 2;
+        continue;
+      }
+      if (ch === '`') {
+        index += 1;
+        return;
+      }
+      if (ch === '$' && source[index + 1] === '{') {
+        index += 2;
+        let depth = 1;
+        while (index < length && depth > 0) {
+          const nested = source[index];
+          if (nested === '/' && source[index + 1] === '/') {
+            skipLineComment();
+            continue;
+          }
+          if (nested === '/' && source[index + 1] === '*') {
+            skipBlockComment();
+            continue;
+          }
+          if (nested === '"' || nested === "'") {
+            skipQuoted(nested);
+            continue;
+          }
+          if (nested === '`') {
+            skipTemplate();
+            continue;
+          }
+          if (nested === '{') {
+            depth += 1;
+            index += 1;
+            continue;
+          }
+          if (nested === '}') {
+            depth -= 1;
+            index += 1;
+            continue;
+          }
+          index += 1;
+        }
+        continue;
+      }
+      index += 1;
+    }
+  }
+
+  function skipRegex() {
+    index += 1;
+    let inClass = false;
+    while (index < length) {
+      const ch = source[index];
+      if (ch === '\\') {
+        index += 2;
+        continue;
+      }
+      if (ch === '[') {
+        inClass = true;
+        index += 1;
+        continue;
+      }
+      if (ch === ']') {
+        inClass = false;
+        index += 1;
+        continue;
+      }
+      if (ch === '/' && !inClass) {
+        index += 1;
+        break;
+      }
+      if (ch === '\n') break;
+      index += 1;
+    }
+    while (index < length && /[a-z]/i.test(source[index])) index += 1;
+  }
+
+  while (index < length) {
+    const ch = source[index];
+    if (/\s/.test(ch)) {
+      index += 1;
+      continue;
+    }
+    if (ch === '/' && source[index + 1] === '/') {
+      index += 2;
+      skipLineComment();
+      continue;
+    }
+    if (ch === '/' && source[index + 1] === '*') {
+      skipBlockComment();
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      tokens.push({ type: 'string', value: readQuoted(ch) });
+      continue;
+    }
+    if (ch === '`') {
+      skipTemplate();
+      tokens.push({ type: 'template' });
+      continue;
+    }
+    if (ch === '/') {
+      const previous = tokens.at(-1);
+      const regexAllowed = previous === undefined
+        || (previous.type === 'punct' && ![')', ']', '}'].includes(previous.value))
+        || (previous.type === 'identifier' && REGEX_PREFIX_KEYWORDS.has(previous.value));
+      if (regexAllowed) {
+        skipRegex();
+        tokens.push({ type: 'regex' });
+      } else {
+        tokens.push({ type: 'punct', value: '/' });
+        index += 1;
+      }
+      continue;
+    }
+    if (/[A-Za-z_$]/.test(ch)) {
+      const start = index;
+      while (index < length && /[\w$]/.test(source[index])) index += 1;
+      tokens.push({ type: 'identifier', value: source.slice(start, index) });
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      const start = index;
+      while (index < length && /[\w.]/.test(source[index])) index += 1;
+      tokens.push({ type: 'number', value: source.slice(start, index) });
+      continue;
+    }
+    tokens.push({ type: 'punct', value: ch });
+    index += 1;
+  }
+  return tokens;
+}
+
 function validateDelivery(rootDir = REPO_ROOT) {
   const demoDir = path.join(rootDir, 'demo', 'yusuf');
   const indexFile = path.join(demoDir, 'index.html');
   const html = readFileSync(indexFile, 'utf8');
   const resources = new Set([indexFile]);
   const moduleQueue = [];
+  const classicQueue = [];
   const cssQueue = [];
   const importMap = new Map();
   const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.bmp', '.svg']);
@@ -458,8 +662,29 @@ function validateDelivery(rootDir = REPO_ROOT) {
     return target;
   }
 
+  function assertLocalScope(scope, label) {
+    assertLocalTarget(scope, label);
+    const clean = scope.split(/[?#]/, 1)[0];
+    if (clean === '') throw new Error(`empty resource target in ${label}`);
+    const target = clean.startsWith('/')
+      ? path.resolve(demoDir, `.${clean}`)
+      : path.resolve(path.dirname(indexFile), clean);
+    const relative = path.relative(demoDir, target);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error(`${label} resolves outside demo/yusuf/: ${scope}`);
+    }
+  }
+
   function enqueueModule(target) {
+    const extension = path.extname(target).toLowerCase();
+    if (extension !== '.js' && extension !== '.mjs') return;
     if (!moduleQueue.includes(target)) moduleQueue.push(target);
+  }
+
+  function enqueueClassic(target) {
+    const extension = path.extname(target).toLowerCase();
+    if (extension !== '.js' && extension !== '.mjs') return;
+    if (!classicQueue.includes(target)) classicQueue.push(target);
   }
 
   function enqueueCss(target) {
@@ -471,32 +696,32 @@ function validateDelivery(rootDir = REPO_ROOT) {
       throw new Error(`${label} is missing: ${path.relative(rootDir, target)}`);
     }
     resources.add(target);
-    const extension = path.extname(target).toLowerCase();
-    if (extension === '.js' || extension === '.mjs') enqueueModule(target);
-    else if (extension === '.css') enqueueCss(target);
+    if (path.extname(target).toLowerCase() === '.css') enqueueCss(target);
     return target;
   }
 
-  function addMappedEntry(key, value) {
-    assertLocalTarget(value, `import map entry ${key}`);
-    const target = resolveTarget(indexFile, value, `import map entry ${key}`);
+  function addMappedEntry(key, value, map, label) {
+    if (typeof value !== 'string') throw new Error(`${label} must be a string`);
+    assertLocalTarget(value, label);
+    const target = resolveTarget(indexFile, value, label);
     if (value.endsWith('/')) {
       if (!existsSync(target) || !statSync(target).isDirectory()) {
-        throw new Error(`import map entry ${key} directory is missing: ${path.relative(rootDir, target)}`);
+        throw new Error(`${label} directory is missing: ${path.relative(rootDir, target)}`);
       }
     } else {
-      addFile(target, `import map entry ${key}`);
+      enqueueModule(addFile(target, label));
     }
-    importMap.set(key, value);
+    map.set(key, value);
   }
 
   function resolveModuleSpecifier(fromFile, specifier) {
     assertLocalTarget(specifier, `import ${specifier}`);
+    const addModule = (target, label) => enqueueModule(addFile(target, label));
     if (specifier.startsWith('./') || specifier.startsWith('../') || specifier.startsWith('/')) {
-      return addFile(resolveTarget(fromFile, specifier, `import ${specifier}`), `import ${specifier}`);
+      return addModule(resolveTarget(fromFile, specifier, `import ${specifier}`), `import ${specifier}`);
     }
     if (importMap.has(specifier)) {
-      return addFile(resolveTarget(indexFile, importMap.get(specifier), `import ${specifier}`), `import ${specifier}`);
+      return addModule(resolveTarget(indexFile, importMap.get(specifier), `import ${specifier}`), `import ${specifier}`);
     }
     let prefix = '';
     for (const key of importMap.keys()) {
@@ -506,30 +731,94 @@ function validateDelivery(rootDir = REPO_ROOT) {
       throw new Error(`unresolved module specifier ${specifier} in ${path.relative(rootDir, fromFile)}`);
     }
     const mapped = `${importMap.get(prefix)}${specifier.slice(prefix.length)}`;
-    return addFile(resolveTarget(indexFile, mapped, `import ${specifier}`), `import ${specifier}`);
+    return addModule(resolveTarget(indexFile, mapped, `import ${specifier}`), `import ${specifier}`);
   }
 
-  function connectModuleSource(fromFile, source) {
-    const patterns = [
-      /^\s*import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm,
-      /^\s*export\s+(?:\*|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/gm,
-      /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
-    ];
-    for (const pattern of patterns) {
-      for (const match of source.matchAll(pattern)) resolveModuleSpecifier(fromFile, match[1]);
+  function connectScriptSource(fromFile, source, isModule) {
+    const relative = path.relative(rootDir, fromFile);
+    const tokens = tokenizeScriptSource(source);
+    const resolve = (specifier) => resolveModuleSpecifier(fromFile, specifier);
+    for (let index = 0; index < tokens.length; index += 1) {
+      const token = tokens[index];
+      if (token.type !== 'identifier') continue;
+      const previous = tokens[index - 1];
+      if (previous?.type === 'punct' && previous.value === '.') continue;
+      if (token.value === 'import') {
+        const next = tokens[index + 1];
+        if (next === undefined) continue;
+        if (next.type === 'punct' && next.value === '.') continue;
+        if (next.type === 'punct' && next.value === '(') {
+          const argument = tokens[index + 2];
+          const closing = tokens[index + 3];
+          if (argument?.type !== 'string' || closing?.type !== 'punct' || closing.value !== ')') {
+            throw new Error(`unsupported dynamic import form in ${relative}`);
+          }
+          resolve(argument.value);
+          index += 3;
+          continue;
+        }
+        if (next.type === 'punct' && [':', '=', ',', '}', ')'].includes(next.value)) continue;
+        if (!isModule) throw new Error(`static import is not supported in classic script ${relative}`);
+        if (next.type === 'string') {
+          resolve(next.value);
+          index += 1;
+          continue;
+        }
+        let cursor = index + 1;
+        while (cursor < tokens.length) {
+          const candidate = tokens[cursor];
+          if (candidate.type === 'identifier' && candidate.value === 'from' && tokens[cursor + 1]?.type === 'string') {
+            resolve(tokens[cursor + 1].value);
+            index = cursor + 1;
+            break;
+          }
+          if (candidate.type === 'punct') {
+            if (!['{', '}', ',', '*'].includes(candidate.value)) break;
+            cursor += 1;
+            continue;
+          }
+          if (candidate.type === 'identifier' || candidate.type === 'string') {
+            cursor += 1;
+            continue;
+          }
+          break;
+        }
+        continue;
+      }
+      if (token.value !== 'export') continue;
+      const next = tokens[index + 1];
+      if (!isModule) {
+        if (next?.type === 'punct' && [':', ',', '}', ')'].includes(next.value)) continue;
+        throw new Error(`export is not supported in classic script ${relative}`);
+      }
+      if (next?.type === 'punct' && next.value === '*') {
+        let cursor = index + 2;
+        if (tokens[cursor]?.type === 'identifier' && tokens[cursor].value === 'as') cursor += 2;
+        if (tokens[cursor]?.type === 'identifier' && tokens[cursor].value === 'from' && tokens[cursor + 1]?.type === 'string') {
+          resolve(tokens[cursor + 1].value);
+          index = cursor + 1;
+        }
+      } else if (next?.type === 'punct' && next.value === '{') {
+        let cursor = index + 2;
+        while (cursor < tokens.length && !(tokens[cursor].type === 'punct' && tokens[cursor].value === '}')) cursor += 1;
+        cursor += 1;
+        if (tokens[cursor]?.type === 'identifier' && tokens[cursor].value === 'from' && tokens[cursor + 1]?.type === 'string') {
+          resolve(tokens[cursor + 1].value);
+          index = cursor + 1;
+        }
+      }
     }
   }
 
-  function connectCss(file) {
-    const source = readFileSync(file, 'utf8');
+  function connectCssSource(source, fromFile) {
     for (const match of source.matchAll(/@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^)\s;]+))/gi)) {
       const specifier = match[1] ?? match[2] ?? match[3];
-      addFile(resolveTarget(file, specifier, `CSS import ${specifier}`), `CSS import ${specifier}`);
+      addFile(resolveTarget(fromFile, specifier, `CSS import ${specifier}`), `CSS import ${specifier}`);
     }
     for (const match of source.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi)) {
       const specifier = match[1] ?? match[2] ?? match[3];
       if (specifier === '' || specifier.startsWith('data:')) continue;
-      addFile(resolveTarget(file, specifier, `CSS url ${specifier}`), `CSS url ${specifier}`);
+      addFile(resolveTarget(fromFile, specifier, `CSS url ${specifier}`), `CSS url ${specifier}`);
     }
   }
 
@@ -537,13 +826,35 @@ function validateDelivery(rootDir = REPO_ROOT) {
   for (const [, attributes, content] of scriptTags) {
     if ((htmlAttribute(attributes, 'type') ?? '').toLowerCase() !== 'importmap') continue;
     const parsed = JSON.parse(content);
-    const imports = parsed?.imports;
+    if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      throw new Error('import map must be an object');
+    }
+    for (const key of Object.keys(parsed)) {
+      if (key !== 'imports' && key !== 'scopes') throw new Error(`unsupported import map key ${key}`);
+    }
+    const imports = parsed.imports;
     if (imports === null || typeof imports !== 'object' || Array.isArray(imports)) {
       throw new Error('import map has no imports object');
     }
     for (const [key, value] of Object.entries(imports)) {
-      if (typeof value !== 'string') throw new Error(`import map entry ${key} must be a string`);
-      addMappedEntry(key, value);
+      addMappedEntry(key, value, importMap, `import map entry ${key}`);
+    }
+    if (parsed.scopes !== undefined) {
+      const scopes = parsed.scopes;
+      if (scopes === null || typeof scopes !== 'object' || Array.isArray(scopes)) {
+        throw new Error('import map scopes must be an object');
+      }
+      for (const [scope, mappings] of Object.entries(scopes)) {
+        const scopeLabel = `import map scope ${scope}`;
+        assertLocalScope(scope, scopeLabel);
+        if (mappings === null || typeof mappings !== 'object' || Array.isArray(mappings)) {
+          throw new Error(`${scopeLabel} mappings must be an object`);
+        }
+        const scopeMap = new Map();
+        for (const [key, value] of Object.entries(mappings)) {
+          addMappedEntry(key, value, scopeMap, `${scopeLabel} entry ${key}`);
+        }
+      }
     }
   }
   if (importMap.get('three') !== './vendor/three/build/three.module.js') {
@@ -563,28 +874,64 @@ function validateDelivery(rootDir = REPO_ROOT) {
     if (type === 'importmap') continue;
     const src = htmlAttribute(attributes, 'src');
     if (src !== null) {
-      const target = addFile(resolveTarget(indexFile, src, `script src ${src}`), `script src ${src}`);
+      const label = `script src ${src}`;
+      const target = addFile(resolveTarget(indexFile, src, label), label);
       if (type === 'module') enqueueModule(target);
+      else enqueueClassic(target);
     } else if (type === 'module') {
-      connectModuleSource(indexFile, content);
+      connectScriptSource(indexFile, content, true);
+    } else if (content.trim() !== '') {
+      connectScriptSource(indexFile, content, false);
     }
   }
   for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
     const href = htmlAttribute(match[1], 'href');
-    if (href !== null) addFile(resolveTarget(indexFile, href, `link href ${href}`), `link href ${href}`);
+    if (href !== null) {
+      const label = `link href ${href}`;
+      addFile(resolveTarget(indexFile, href, label), label);
+    }
   }
   for (const match of html.matchAll(/<(?:img|source|video|audio|iframe|embed)\b([^>]*)>/gi)) {
     const src = htmlAttribute(match[1], 'src');
-    if (src !== null) addFile(resolveTarget(indexFile, src, `media src ${src}`), `media src ${src}`);
+    if (src !== null) {
+      const label = `media src ${src}`;
+      addFile(resolveTarget(indexFile, src, label), label);
+    }
+  }
+  const markupTags = html
+    .replaceAll(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '<script></script>')
+    .replaceAll(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '<style></style>');
+  for (const match of markupTags.matchAll(/<[a-z][a-z0-9-]*\b([^>]*)>/gi)) {
+    const attributes = match[1];
+    const style = htmlAttribute(attributes, 'style');
+    if (style !== null) connectCssSource(style, indexFile);
+    const srcset = htmlAttribute(attributes, 'srcset');
+    if (srcset !== null) {
+      for (const candidate of srcset.split(',')) {
+        const trimmed = candidate.trim();
+        if (trimmed === '') continue;
+        const url = trimmed.split(/\s+/, 1)[0];
+        if (url === '' || url.startsWith('data:')) continue;
+        const label = `srcset ${url}`;
+        addFile(resolveTarget(indexFile, url, label), label);
+      }
+    }
+  }
+  for (const match of html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)) {
+    connectCssSource(match[1], indexFile);
   }
 
   while (cssQueue.length > 0) {
     const cssFile = cssQueue.shift();
-    if (cssFile !== undefined) connectCss(cssFile);
+    if (cssFile !== undefined) connectCssSource(readFileSync(cssFile, 'utf8'), cssFile);
   }
   while (moduleQueue.length > 0) {
     const moduleFile = moduleQueue.shift();
-    if (moduleFile !== undefined) connectModuleSource(moduleFile, readFileSync(moduleFile, 'utf8'));
+    if (moduleFile !== undefined) connectScriptSource(moduleFile, readFileSync(moduleFile, 'utf8'), true);
+  }
+  while (classicQueue.length > 0) {
+    const classicFile = classicQueue.shift();
+    if (classicFile !== undefined) connectScriptSource(classicFile, readFileSync(classicFile, 'utf8'), false);
   }
 
   const viewerFile = path.join(demoDir, 'viewer.js');
@@ -1315,6 +1662,155 @@ describe('Yusuf demo static delivery', () => {
     expect(broken).not.toBe(original);
     writeFileSync(viewer, broken);
     expect(() => validateDelivery(scratch)).toThrow(/external runtime target/);
+  });
+
+  it('rejects remote scoped import-map targets and scope keys in scratch copies', () => {
+    const remoteTarget = copyStaticDemoToScratch();
+    rewriteScratchFile(remoteTarget, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      map.scopes = { './': { three: 'https://example.com/scoped.js' } };
+    }));
+    expect(() => validateDelivery(remoteTarget)).toThrow(/external runtime target https:\/\/example\.com\/scoped\.js in import map scope \.\/ entry three/);
+
+    const remoteScope = copyStaticDemoToScratch();
+    rewriteScratchFile(remoteScope, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      map.scopes = { 'https://example.com/': { three: './vendor/three/build/three.module.js' } };
+    }));
+    expect(() => validateDelivery(remoteScope)).toThrow(/external runtime target https:\/\/example\.com\/ in import map scope https:\/\/example\.com\//);
+  });
+
+  it('validates import-map scopes locally and rejects missing or non-string scope mappings in scratch copies', () => {
+    const localScope = copyStaticDemoToScratch();
+    rewriteScratchFile(localScope, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      map.scopes = { './': { three: './vendor/three/build/three.module.js' } };
+    }));
+    expect(() => validateDelivery(localScope)).not.toThrow();
+
+    const missingScopeTarget = copyStaticDemoToScratch();
+    rewriteScratchFile(missingScopeTarget, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      map.scopes = { './': { three: './vendor/three/build/missing.js' } };
+    }));
+    expect(() => validateDelivery(missingScopeTarget)).toThrow(/import map scope \.\/ entry three is missing: demo\/yusuf\/vendor\/three\/build\/missing\.js/);
+
+    const nonStringScopeTarget = copyStaticDemoToScratch();
+    rewriteScratchFile(nonStringScopeTarget, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      map.scopes = { './': { three: 42 } };
+    }));
+    expect(() => validateDelivery(nonStringScopeTarget)).toThrow(/import map scope \.\/ entry three must be a string/);
+  });
+
+  it('rejects unknown top-level import-map keys in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      map.unknownKey = {};
+    }));
+    expect(() => validateDelivery(scratch)).toThrow(/unsupported import map key unknownKey/);
+  });
+
+  it('rejects a static import after another statement on the same line in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'main.js', (source) => `globalThis.ready = true; import './missing-helper.js';\n${source}`);
+    expect(() => validateDelivery(scratch)).toThrow(/import \.\/missing-helper\.js is missing: demo\/yusuf\/missing-helper\.js/);
+  });
+
+  it('rejects dynamic imports with options or non-literal specifiers in scratch copies', () => {
+    const withOptions = copyStaticDemoToScratch();
+    rewriteScratchFile(withOptions, 'main.js', (source) => `${source}\nfunction loadWithOptions() {\n  return import('./scene.js', { with: { type: 'javascript' } });\n}\n`);
+    expect(() => validateDelivery(withOptions)).toThrow(/unsupported dynamic import form in demo\/yusuf\/main\.js/);
+
+    const nonLiteral = copyStaticDemoToScratch();
+    rewriteScratchFile(nonLiteral, 'main.js', (source) => `${source}\nconst dynamicTarget = './scene.js';\nfunction loadTarget() {\n  return import(dynamicTarget);\n}\n`);
+    expect(() => validateDelivery(nonLiteral)).toThrow(/unsupported dynamic import form in demo\/yusuf\/main\.js/);
+  });
+
+  it('rejects module syntax in a classic script resource in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    writeFileSync(path.join(scratch, 'demo/yusuf/classic.js'), "import './scene.js';\n");
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(scratch)).toThrow(/static import is not supported in classic script demo\/yusuf\/classic\.js/);
+  });
+
+  it('keeps a local classic script resource out of the module graph in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    const classic = path.join(scratch, 'demo/yusuf/classic.js');
+    writeFileSync(classic, 'window.classicLoaded = true;\n');
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(validateDelivery(scratch).has(classic)).toBe(true);
+  });
+
+  it('fails delivery when the page module script loses its module type', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('<script type="module" src="./main.js"></script>', '<script src="./main.js"></script>'));
+    expect(() => validateDelivery(scratch)).toThrow(/import map must precede the module script/);
+  });
+
+  it('rejects remote CSS @import targets in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'styles.css', (css) => `@import "https://example.com/theme.css";\n${css}`);
+    expect(() => validateDelivery(scratch)).toThrow(/external runtime target https:\/\/example\.com\/theme\.css in CSS import/);
+  });
+
+  it('rejects remote CSS url targets in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'styles.css', (css) => `${css}\nbody { background-image: url("https://example.com/background.png"); }\n`);
+    expect(() => validateDelivery(scratch)).toThrow(/external runtime target https:\/\/example\.com\/background\.png in CSS url/);
+  });
+
+  it('rejects remote srcset and inline style URL targets in scratch copies', () => {
+    const srcset = copyStaticDemoToScratch();
+    rewriteScratchFile(srcset, 'index.html', (html) => html.replace('</body>', '    <img srcset="https://example.com/candidate.png 1x" alt="">\n  </body>'));
+    expect(() => validateDelivery(srcset)).toThrow(/external runtime target https:\/\/example\.com\/candidate\.png in srcset/);
+
+    const inlineStyle = copyStaticDemoToScratch();
+    rewriteScratchFile(inlineStyle, 'index.html', (html) => html.replace('</body>', '    <div style="background-image: url(https://example.com/inline.png)"></div>\n  </body>'));
+    expect(() => validateDelivery(inlineStyle)).toThrow(/external runtime target https:\/\/example\.com\/inline\.png in CSS url/);
+
+    const styleBlock = copyStaticDemoToScratch();
+    rewriteScratchFile(styleBlock, 'index.html', (html) => html.replace('</head>', '    <style>body { background-image: url(https://example.com/block.png); }</style>\n  </head>'));
+    expect(() => validateDelivery(styleBlock)).toThrow(/external runtime target https:\/\/example\.com\/block\.png in CSS url/);
+  });
+
+  it('rejects an unresolved bare module specifier in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'main.js', (source) => `${source}\nimport 'unmapped-package';\n`);
+    expect(() => validateDelivery(scratch)).toThrow(/unresolved module specifier unmapped-package in demo\/yusuf\/main\.js/);
+  });
+
+  it('rejects missing and incomplete import maps in scratch copies', () => {
+    const removed = copyStaticDemoToScratch();
+    rewriteScratchFile(removed, 'index.html', (html) => html.replace(/<script\b[^>]*\btype\s*=\s*"importmap"[^>]*>[\s\S]*?<\/script>\s*/i, ''));
+    expect(() => validateDelivery(removed)).toThrow(/import map must map three to the vendored Three\.js module/);
+
+    const noImports = copyStaticDemoToScratch();
+    rewriteScratchFile(noImports, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      delete map.imports;
+    }));
+    expect(() => validateDelivery(noImports)).toThrow(/import map has no imports object/);
+
+    const missingAddons = copyStaticDemoToScratch();
+    rewriteScratchFile(missingAddons, 'index.html', (html) => rewriteImportMap(html, (map) => {
+      delete map.imports['three/addons/'];
+    }));
+    expect(() => validateDelivery(missingAddons)).toThrow(/import map must map three\/addons\/ to the vendored Three\.js addons/);
+  });
+
+  it('rejects an invalid import-map order in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'index.html', (html) => html
+      .replace('<script type="module" src="./main.js"></script>', '')
+      .replace('<script type="importmap">', '<script type="module" src="./main.js"></script>\n    <script type="importmap">'));
+    expect(() => validateDelivery(scratch)).toThrow(/import map must precede the module script/);
+  });
+
+  it('rejects a referenced image file in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    writeFileSync(path.join(scratch, 'demo/yusuf/referenced.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <img src="./referenced.png" alt="">\n  </body>'));
+    expect(() => validateDelivery(scratch)).toThrow(/page loads image file directly: demo\/yusuf\/referenced\.png/);
+
+    const srcsetImage = copyStaticDemoToScratch();
+    writeFileSync(path.join(srcsetImage, 'demo/yusuf/candidate.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    rewriteScratchFile(srcsetImage, 'index.html', (html) => html.replace('</body>', '    <img srcset="./candidate.png 1x" alt="">\n  </body>'));
+    expect(() => validateDelivery(srcsetImage)).toThrow(/page loads image file directly: demo\/yusuf\/candidate\.png/);
   });
 
   it('rejects a model whose required extension is not configured', () => {
