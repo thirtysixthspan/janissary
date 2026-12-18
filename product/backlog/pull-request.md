@@ -1,3 +1,24 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
+
+* Correct the new provenance note's claim that no AI-generated assets exist in the repository despite the committed generated reference views it names.
+
+Existing Issue: The added `demo/yusuf/reference/provenance.md` states that no AI-generated assets exist in the repository and that no generated reference image was accepted even though the three reference views it names (`agent-images/yusuf/south-generated.png`, `south-east-generated.png`, and `south-west-generated.png`) are committed generated images from the prompt workflow in `agent-images/agent-generation-query.md`, and it also calls `demo/yusuf/source/inputs/` unchanged although that directory does not exist in the tree. Severity: 4/10
+
+Existing Risk: 4/10 - A reader or auditor trusting the provenance record concludes the repository ships no AI-generated assets and has no generated reference images to attribute, leaving the actual provenance and usage terms of the three committed generated views undocumented in the note.
+
+Proposal Risk: 1/10 - Rewording the note to distinguish the pre-existing generated reference views from the failed generation attempts in this work corrects the record without touching the model or build, though the note's stated provider failure reasons remain externally unverifiable.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "correct the provenance note's claim that no AI-generated assets exist in the repository". In demo/yusuf/reference/provenance.md, rewrite the "AI-generated assets" section so it states that this work generated no new assets because the configured image-generation models failed, while the three pre-existing committed reference views in agent-images/yusuf (south-generated.png, south-east-generated.png, and south-west-generated.png) remain the whole reference set and already exist in the repository, and that all textures in demo/yusuf/yusuf.glb come from the Blender procedural material bakes in demo/yusuf/source/materials.py with no generated texture inputs. Remove the false claim that no AI-generated assets exist in the repository and the claim that no generated reference image was accepted, and replace the `demo/yusuf/source/inputs/` "unchanged" sentence with an accurate statement that no inputs directory or generated texture was added. Leave the model, source scripts, and all other files untouched; no automated test covers this note, so verify the new text against the committed agent-images/yusuf files and scripts/demo-yusuf.test.mjs stays green.
+
+
+* Share the kaftan skirt-edge calculation between the skirt mesh and the new binding curves instead of duplicating it.
+
+Existing Issue: The new `Costume_Kaftan_Binding` loops in `demo/yusuf/source/costume.py` copy the skirt mesh's waist-to-hem interpolation, radial interpolation, fold, and hem-wave expressions and constants inline instead of sharing one calculation, so the same edge geometry is defined in two places. Severity: 2/10
+
+Existing Risk: 3/10 - A future skirt profile or hem adjustment can update only the skirt loop and leave the binding tubes detached from or cutting through the kaftan front edges, a cosmetic defect the existing GLB test does not detect.
+
+Proposal Risk: 1/10 - Extracting one pure point helper used by both loops removes the drift while producing identical coordinates, though it must preserve the current evaluation order and constants so the rebuilt model does not shift.
+
+Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "share the kaftan skirt-edge calculation with the binding curves". In demo/yusuf/source/costume.py, extract the per-(theta, t) computation currently duplicated between the `Costume_Kaftan_Skirt` vertex loop and the `Costume_Kaftan_Binding` control-point loop in build_kaftan into one module-level or nested helper that computes delta, split, hem_z, z, rx, ry, fold, hem_wave, and returns the (x, y, z) point. Have the skirt loop call it with each grid theta and t, and have the binding loop call it with `theta = -math.pi / 2.0 + side * 0.44` and the existing t stations (0.0, 0.34, 0.67, 1.0) so the binding uses the same lowered hem point 0.57. Keep identical constants, vertex order, faces, materials, solidify thickness, binding tube radii, segments, steps, and pelvis binding so the rebuilt demo/yusuf/yusuf.glb does not move; no test covers binding placement, so verify by rebuilding with demo/yusuf/source/build.py in headless Blender and comparing the binding points against the skirt split edge and running the existing demo-yusuf server test unchanged.
