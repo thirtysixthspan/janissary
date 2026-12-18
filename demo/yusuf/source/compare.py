@@ -59,17 +59,12 @@ def parse_args(argv):
 
 
 def resolve_output(raw):
-    path = Path(raw)
-    if not path.is_absolute():
-        path = ROOT / path
-    resolved = path.resolve()
-    root = ROOT.resolve()
-    if root not in resolved.parents:
-        raise SystemExit(f'error: study destination must stay inside the workspace: {raw}')
-    forbidden = (root / 'demo' / 'yusuf').resolve()
-    if resolved == forbidden or forbidden in resolved.parents:
-        raise SystemExit(f'error: study destination must be outside demo/yusuf/: {raw}')
-    return resolved
+    return build.resolve_workspace_path(
+        raw,
+        destination='study destination',
+        refuse_demo_yusuf=True,
+        refusal='study destination must be outside demo/yusuf/',
+    )
 
 
 def setup_render(output_dir):

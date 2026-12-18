@@ -46,19 +46,28 @@ def parse_args(argv):
     return plain, output
 
 
-def resolve_output(plain, output):
-    raw = output if output is not None else (PLAIN_DEFAULT_OUTPUT if plain else DEFAULT_OUTPUT)
+def resolve_workspace_path(raw, *, destination, refuse_demo_yusuf, refusal):
     path = Path(raw)
     if not path.is_absolute():
         path = ROOT / path
     resolved = path.resolve()
     root = ROOT.resolve()
     if root not in resolved.parents:
-        raise SystemExit(f'error: output path must stay inside the workspace: {raw}')
+        raise SystemExit(f'error: {destination} must stay inside the workspace: {raw}')
     forbidden = (root / 'demo' / 'yusuf').resolve()
-    if plain and (resolved == forbidden or forbidden in resolved.parents):
-        raise SystemExit(f'error: --plain refuses a destination inside demo/yusuf/: {raw}')
+    if refuse_demo_yusuf and (resolved == forbidden or forbidden in resolved.parents):
+        raise SystemExit(f'error: {refusal}: {raw}')
     return resolved
+
+
+def resolve_output(plain, output):
+    raw = output if output is not None else (PLAIN_DEFAULT_OUTPUT if plain else DEFAULT_OUTPUT)
+    return resolve_workspace_path(
+        raw,
+        destination='output path',
+        refuse_demo_yusuf=plain,
+        refusal='--plain refuses a destination inside demo/yusuf/',
+    )
 
 
 def clear_scene():
