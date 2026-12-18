@@ -1370,7 +1370,17 @@ describe('Yusuf demo page text and accessibility', () => {
     expect(html.split(loading).length - 1).toBe(1);
     expect(html).not.toContain('Loading 3D viewer...');
     expect(html.split(webgl).length - 1).toBe(1);
-    expect(html.split(load).length - 1).toBe(1);
+    expect(html.split(load).length - 1).toBe(2);
+    const statusMatch = /<div\b[^>]*\bid\s*=\s*["']status["'][^>]*>([^<]*)<\/div>/i.exec(html);
+    expect(statusMatch).not.toBeNull();
+    expect(htmlAttribute(statusMatch[0], 'data-webgl-failure')).toBe(webgl);
+    expect(htmlAttribute(statusMatch[0], 'data-load-failure')).toBe(load);
+    expect(statusMatch[1]).toBe(loading);
+    const noscriptContent = [...html.matchAll(/<noscript\b[^>]*>([\s\S]*?)<\/noscript>/gi)].map((match) => match[1]);
+    expect(noscriptContent).toHaveLength(2);
+    expect(noscriptContent[0]).toMatch(/#status\s*\{[^}]*display\s*:\s*none/i);
+    const fallbackMatch = /<p\b[^>]*\bclass\s*=\s*["']status["'][^>]*>([\s\S]*?)<\/p>/i.exec(noscriptContent[1]);
+    expect(fallbackMatch?.[1]).toBe(load);
     const statusSource = readFileSync(path.join(DEMO_DIR, 'status.js'), 'utf8');
     expect(statusSource).toContain('slot.dataset.webglFailure');
     expect(statusSource).toContain('slot.dataset.loadFailure');

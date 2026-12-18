@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Show the load-failure sentence instead of an endless loading line when JavaScript is disabled.
-
-Existing Issue: The initial loading line is static markup that only the inline script and module replace, and the page has no noscript fallback, so with scripting disabled or blocked a visitor remains on "Loading 3D viewer…" forever instead of seeing the existing load-failure sentence. Severity: 3/10
-
-Existing Risk: 2/10 - A visitor or embedded view with scripting blocked cannot tell that the viewer failed to start and may wait indefinitely.
-
-Proposal Risk: 1/10 - The fallback adds static content only and leaves the scripted states unchanged, though a browser with CSS disabled would show both the fallback and the loading line.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "show the load-failure message when JavaScript is disabled". In demo/yusuf/index.html add a noscript fallback: a head noscript style hiding #status while scripts are off and a body noscript carrying a paragraph styled like the status slot with the exact load-failure sentence "This demo could not load its 3D viewer." Adjust the exact-text test in scripts/demo-yusuf.test.mjs so it verifies the noscript element exists and carries that sentence while still asserting the scripted loading, WebGL-unavailable, and load-failure strings appear where expected (count the new sentence accordingly). Verify with npm --silent run test:server -- scripts/demo-yusuf.test.mjs and by opening the served page with JavaScript disabled to confirm only the failure sentence is shown, then with scripting enabled to confirm loading and failure behavior is unchanged.
-
-
 * Make the static-delivery validator cover every resource path and import-map scope it claims to reject.
 
 Existing Issue: The new delivery validator reads only the import map's imports object, ignores scopes and other import-map keys, recognizes static imports only at line starts and dynamic imports only as one quoted string immediately closed by a parenthesis, ignores srcset and inline style resources, and queues every JavaScript resource as a module regardless of script type, so the same-origin demo-directory guarantee can be bypassed while its parser branches for missing mappings, unresolved specifiers, CSS imports and URLs, image resources, and map order have no fixtures. Severity: 4/10
