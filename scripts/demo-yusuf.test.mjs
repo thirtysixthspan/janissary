@@ -10,6 +10,7 @@ const CHUNK_JSON = 0x4e_4f_53_4a;
 const CHUNK_BIN = 0x00_4e_49_42;
 const MODEL_PATH = path.resolve('demo/yusuf/yusuf.glb');
 const SOURCE_DIR = path.resolve('demo/yusuf/source');
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const GLTF_COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const GLTF_COMPONENT_BYTES = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
 const GLTF_COMPONENT_BYTE_LENGTHS = new Map([
@@ -42,6 +43,139 @@ function directoryBytes(directory) {
     if (entry.isFile()) total += statSync(full).size;
   }
   return total;
+}
+
+function validateWebp(data, index) {
+  const riffSize = data.readUInt32LE(4);
+  if (riffSize + 8 !== data.length) throw new Error(`image ${index} WebP RIFF length does not match its data`);
+  let offset = 12;
+  let chunks = 0;
+  let hasDimensions = false;
+  while (offset < data.length) {
+    if (offset + 8 > data.length) throw new Error(`image ${index} WebP chunk header extends past its data`);
+    const fourCC = data.toString('ascii', offset, offset + 4);
+    const size = data.readUInt32LE(offset + 4);
+    const start = offset + 8;
+    const end = start + size;
+    const next = end + (size % 2);
+    if (next > data.length) throw new Error(`image ${index} WebP chunk extends past its data`);
+    switch (fourCC) {
+      case 'VP8X': {
+        if (size < 10) throw new Error(`image ${index} WebP VP8X header is too short`);
+        const width = data.readUIntLE(start + 4, 3) + 1;
+        const height = data.readUIntLE(start + 7, 3) + 1;
+        if (width <= 0 || height <= 0) throw new Error(`image ${index} WebP VP8X has invalid dimensions`);
+        hasDimensions = true;
+        break;
+      }
+      case 'VP8 ': {
+        if (size < 10) throw new Error(`image ${index} WebP VP8 frame is too short`);
+        if ((data[start] & 1) !== 0) throw new Error(`image ${index} WebP VP8 frame is not a key frame`);
+        if (data[start + 3] !== 0x9d || data[start + 4] !== 0x01 || data[start + 5] !== 0x2a) {
+          throw new Error(`image ${index} WebP VP8 start code is damaged`);
+        }
+        const width = data.readUInt16LE(start + 6) & 16_383;
+        const height = data.readUInt16LE(start + 8) & 16_383;
+        if (width <= 0 || height <= 0) throw new Error(`image ${index} WebP VP8 has invalid dimensions`);
+        hasDimensions = true;
+        break;
+      }
+      case 'VP8L': {
+        if (size < 5 || data[start] !== 0x2f) throw new Error(`image ${index} WebP VP8L signature is damaged`);
+        const bits = data.readUInt32LE(start + 1);
+        const width = (bits & 16_383) + 1;
+        const height = ((bits >> 14) & 16_383) + 1;
+        if (width <= 0 || height <= 0) throw new Error(`image ${index} WebP VP8L has invalid dimensions`);
+        hasDimensions = true;
+        break;
+      }
+      default: {
+        break;
+      }
+    }
+    chunks += 1;
+    offset = next;
+  }
+  if (chunks === 0 || !hasDimensions) throw new Error(`image ${index} WebP has no image payload`);
+}
+
+function validatePng(data, index) {
+  if (!data.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) {
+    throw new Error(`image ${index} PNG signature does not match its mimeType`);
+  }
+  let offset = PNG_SIGNATURE.length;
+  let hasHeader = false;
+  let hasEnd = false;
+  while (offset < data.length) {
+    if (offset + 8 > data.length) throw new Error(`image ${index} PNG chunk header extends past its data`);
+    const length = data.readUInt32BE(offset);
+    const type = data.toString('ascii', offset + 4, offset + 8);
+    const start = offset + 8;
+    const end = start + length;
+    if (end + 4 > data.length) throw new Error(`image ${index} PNG chunk extends past its data`);
+    if (!hasHeader) {
+      if (type !== 'IHDR' || length < 13) throw new Error(`image ${index} PNG does not start with IHDR`);
+      const width = data.readUInt32BE(start);
+      const height = data.readUInt32BE(start + 4);
+      if (width <= 0 || height <= 0) throw new Error(`image ${index} PNG has invalid dimensions`);
+      hasHeader = true;
+    }
+    offset = end + 4;
+    if (type === 'IEND') {
+      if (offset !== data.length) throw new Error(`image ${index} PNG has trailing data after IEND`);
+      hasEnd = true;
+      break;
+    }
+  }
+  if (!hasHeader || !hasEnd) throw new Error(`image ${index} PNG is incomplete`);
+}
+
+function validateJpeg(data, index) {
+  let offset = 2;
+  let hasFrame = false;
+  while (offset < data.length) {
+    if (data[offset] !== 0xff) throw new Error(`image ${index} JPEG marker is damaged`);
+    while (offset < data.length && data[offset] === 0xff) offset += 1;
+    if (offset >= data.length) throw new Error(`image ${index} JPEG ends inside a marker`);
+    const marker = data[offset];
+    offset += 1;
+    if (marker === 0xd9) {
+      if (offset !== data.length || !hasFrame) throw new Error(`image ${index} JPEG end marker is invalid`);
+      return;
+    }
+    if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+    if (offset + 2 > data.length) throw new Error(`image ${index} JPEG segment is truncated`);
+    const length = data.readUInt16BE(offset);
+    if (length < 2 || offset + length > data.length) throw new Error(`image ${index} JPEG segment extends past its data`);
+    if ((marker >= 0xc0 && marker <= 0xc3) || (marker >= 0xc5 && marker <= 0xc7) || (marker >= 0xc9 && marker <= 0xcb) || (marker >= 0xcd && marker <= 0xcf)) {
+      if (length < 7) throw new Error(`image ${index} JPEG frame header is too short`);
+      const height = data.readUInt16BE(offset + 3);
+      const width = data.readUInt16BE(offset + 5);
+      if (width <= 0 || height <= 0) throw new Error(`image ${index} JPEG has invalid dimensions`);
+      hasFrame = true;
+    }
+    offset += length;
+    if (marker === 0xda) {
+      if (!hasFrame) throw new Error(`image ${index} JPEG scan has no frame header`);
+      if (data.at(-2) !== 0xff || data.at(-1) !== 0xd9) {
+        throw new Error(`image ${index} JPEG end marker is damaged`);
+      }
+      return;
+    }
+  }
+  throw new Error(`image ${index} JPEG is incomplete`);
+}
+
+function validateImageData(data, index) {
+  if (data.length === 0) throw new Error(`image ${index} has empty data`);
+  const isPng = data.length >= PNG_SIGNATURE.length && data.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE);
+  const isJpeg = data.length >= 4 && data[0] === 0xff && data[1] === 0xd8;
+  const isWebp = data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP';
+  if (isPng) validatePng(data, index);
+  else if (isJpeg) validateJpeg(data, index);
+  else if (isWebp) validateWebp(data, index);
+  else throw new Error(`image ${index} has unrecognized embedded data`);
+  return isPng ? 'image/png' : isJpeg ? 'image/jpeg' : 'image/webp';
 }
 
 function validateGlb(buffer) {
@@ -113,10 +247,23 @@ function validateGlb(buffer) {
     if (offsetBytes + last > view.byteLength) throw new Error('accessor extends past its bufferView');
   }
   const images = json.images ?? [];
-  for (const image of images) {
+  for (const [index, image] of images.entries()) {
     if (image.uri !== undefined) throw new Error('image uses an external uri');
     if (!Number.isSafeInteger(image.bufferView)) throw new Error('image has no bufferView');
-    if (bufferViews[image.bufferView] === undefined) throw new Error('image references a missing bufferView');
+    const view = bufferViews[image.bufferView];
+    if (view === undefined) throw new Error('image references a missing bufferView');
+    if (view.buffer !== 0) throw new Error('image data is not in the binary buffer');
+    if (binary === undefined) throw new Error('image data has no BIN chunk');
+    const start = view.byteOffset ?? 0;
+    const end = start + view.byteLength;
+    if (end > payloadLength || end > buffers[view.buffer].byteLength) {
+      throw new Error('image data extends past the binary payload');
+    }
+    const data = buffer.subarray(binary.start + start, binary.start + end);
+    const detectedMime = validateImageData(data, index);
+    if (image.mimeType !== undefined && image.mimeType !== detectedMime) {
+      throw new Error(`image ${index} mimeType does not match its embedded data`);
+    }
   }
   return json;
 }
@@ -300,6 +447,7 @@ describe('Yusuf demo model deliverable', () => {
     expect(json.skins?.length).toBeGreaterThanOrEqual(1);
     expect(json.materials?.length).toBeGreaterThanOrEqual(1);
     const images = json.images ?? [];
+    expect(images.length).toBeGreaterThan(0);
     for (const image of images) {
       expect(image.uri).toBeUndefined();
       expect(json.bufferViews[image.bufferView]).toBeDefined();
@@ -316,6 +464,19 @@ describe('Yusuf demo model deliverable', () => {
     copy.writeUInt32LE(copy.readUInt32LE(8), binOffset);
     writeFileSync(scratchPath, copy);
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/runs past the declared file length/);
+    expect(() => validateGlb(original)).not.toThrow();
+  });
+
+  it('rejects a scratch copy with damaged embedded image data', () => {
+    const original = readFileSync(MODEL_PATH);
+    const json = validateGlb(original);
+    expect(json.images.length).toBeGreaterThan(0);
+    const view = json.bufferViews[json.images[0].bufferView];
+    const copy = Buffer.from(original);
+    const dataStart = binChunkOffset(copy) + 8 + (view.byteOffset ?? 0);
+    for (let offset = 0; offset < 4; offset += 1) copy[dataStart + offset] = 0;
+    const scratchPath = writeScratchGlb('damaged-image.glb', copy);
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image 0/);
     expect(() => validateGlb(original)).not.toThrow();
   });
 
@@ -442,5 +603,49 @@ describe('Yusuf demo GLB validator', () => {
       { bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' },
     ], { buffers: [{ byteLength: 2 }], payloadLength: 4 }));
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/past its buffer/);
+  });
+
+  it('rejects a minimal GLB with an external image uri', () => {
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: 4 }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 4 }],
+      images: [{ uri: 'texture.png' }],
+    };
+    const scratchPath = writeScratchGlb('external-image.glb', encodeGlb(json, Buffer.alloc(4)));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/external uri/);
+  });
+
+  it('rejects a minimal GLB whose image has no buffer view', () => {
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: 4 }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 4 }],
+      images: [{ mimeType: 'image/webp' }],
+    };
+    const scratchPath = writeScratchGlb('image-without-view.glb', encodeGlb(json, Buffer.alloc(4)));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/no bufferView/);
+  });
+
+  it('rejects a minimal GLB whose image data is malformed', () => {
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: 4 }],
+      bufferViews: [{ buffer: 0, byteOffset: 0, byteLength: 4 }],
+      images: [{ bufferView: 0, mimeType: 'image/webp' }],
+    };
+    const scratchPath = writeScratchGlb('malformed-image.glb', encodeGlb(json, Buffer.alloc(4)));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image 0/);
+  });
+
+  it('rejects a minimal GLB whose embedded image data extends past the binary payload', () => {
+    const json = {
+      asset: { version: '2.0' },
+      buffers: [{ byteLength: 8 }],
+      bufferViews: [{ buffer: 0, byteOffset: 4, byteLength: 4 }],
+      images: [{ bufferView: 0, mimeType: 'image/webp' }],
+    };
+    const scratchPath = writeScratchGlb('image-past-payload.glb', encodeGlb(json, Buffer.alloc(4)));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/past the BIN chunk/);
   });
 });

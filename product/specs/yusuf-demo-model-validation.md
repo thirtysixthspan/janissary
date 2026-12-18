@@ -7,3 +7,7 @@ The Yusuf demo model deliverable check measures accessor element sizes with the 
 ### Buffer view bounds
 
 Each buffer view references a declared buffer, and the view's byte range fits both that buffer's declared length and the embedded binary payload. A view that references a missing buffer or extends past either limit is rejected. A buffer whose declared length is not a non-negative whole number that can be represented exactly is rejected.
+
+### Embedded image data
+
+Every embedded image references a buffer view in the binary buffer, carries no external URI, and has its complete byte range inside the binary payload. Its declared media type must match its embedded data, and the container must be structurally intact: WebP files must state their exact RIFF length, contain bounded chunks, and carry a valid VP8, VP8L, or VP8X image header with positive dimensions; PNG files must carry a valid signature, a first IHDR chunk with positive dimensions, bounded chunks, and IEND; JPEG files must carry valid markers, a frame with positive dimensions, bounded segments, and EOI. A model whose embedded image data is malformed or damaged is rejected.

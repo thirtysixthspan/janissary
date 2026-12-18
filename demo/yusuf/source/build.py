@@ -18,6 +18,7 @@ import banner
 import costume
 import export
 import figure
+import materials
 import rig
 
 DEFAULT_OUTPUT = 'demo/yusuf/yusuf.glb'
@@ -78,14 +79,17 @@ def clear_scene():
             collection.remove(item)
 
 
-def build_scene():
+def build_scene(plain=False):
     clear_scene()
     figure.init_materials()
     objects = []
     objects.extend(figure.build_figure())
     objects.extend(costume.build_costume())
     objects.extend(banner.build_banner_and_equipment())
-    return rig.build_rig(objects)
+    rig_obj = rig.build_rig(objects)
+    if not plain:
+        materials.finish_scene(objects)
+    return rig_obj
 
 
 def main():
@@ -96,7 +100,7 @@ def main():
     if isinstance(build_hash, bytes):
         build_hash = build_hash.decode('ascii', 'replace')
     print(f'Blender build hash: {build_hash}')
-    build_scene()
+    build_scene(plain)
     export.export_glb(target)
     digest = hashlib.sha256(target.read_bytes()).hexdigest()
     try:

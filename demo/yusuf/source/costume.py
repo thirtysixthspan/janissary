@@ -154,7 +154,7 @@ def build_kaftan():
             steps=4,
         )))
     fv, ff, _ = merged(frogging_parts)
-    frogging = create_object('Costume_Frogging', fv, ff, 'gold_thread')
+    frogging = create_object('Costume_Frogging', fv, ff, 'brass')
     bind(frogging, z_blend([(1.16, 'spine'), (1.3, 'chest')]))
     objects.append(frogging)
     return objects
@@ -330,7 +330,7 @@ def build_boots():
             f'Costume_Boot_{side}',
             verts,
             faces,
-            ['leather_brown', 'leather_dark', 'steel'],
+            ['leather_brown', 'leather_dark', 'iron_dark'],
             face_mats=face_mats,
         )
         bind(boot, f'foot.{side}')
@@ -397,7 +397,7 @@ def build_bork():
     band = create_object(
         'Costume_Bork_Band',
         *ellipse_loft((0.0, 0.0), band_profile, segments=32, squareness=2.15),
-        'gold_thread',
+        'brass',
     )
     bind(band, 'head')
     objects.append(band)
@@ -411,7 +411,7 @@ def build_bork():
     for sign in (1.0, -1.0):
         holder_parts.append(ellipsoid((sign * 0.036, -0.19, 2.0), (0.014, 0.024, 0.095)))
     hv, hf, _ = merged(holder_parts)
-    holder = create_object('Costume_Kasiklik_Holder', hv, hf, 'gold_thread')
+    holder = create_object('Costume_Kasiklik_Holder', hv, hf, 'brass')
     bind(holder, 'head')
     objects.append(holder)
 
@@ -441,7 +441,7 @@ def build_bork():
     socket = create_object(
         'Costume_Plume_Socket',
         *torus((0.0, 0.0, 2.144), (0.0, 0.0, 1.0), 0.046, 0.012, 20, 8),
-        'gold_thread',
+        'brass',
     )
     bind(socket, 'head')
     objects.append(socket)

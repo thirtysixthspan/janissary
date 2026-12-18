@@ -160,7 +160,7 @@ def build_staff():
         (tie_bottom[0], tie_bottom[1], 1),
     ]
     verts, faces, face_mats = merged(parts)
-    staff = create_object('Banner_Staff', verts, faces, ['wood', 'gold_thread'], face_mats=face_mats)
+    staff = create_object('Banner_Staff', verts, faces, ['wood', 'brass'], face_mats=face_mats)
     bind(staff, 'staff')
     return staff
 
@@ -184,7 +184,7 @@ def build_axe():
         band = torus(center, direction, 0.03, 0.009, 16, 8)
         parts.append((band[0], band[1], 1))
     sv, sf, sm = merged(parts)
-    shaft = create_object('Axe_Shaft', sv, sf, ['wood', 'gold_thread'], face_mats=sm)
+    shaft = create_object('Axe_Shaft', sv, sf, ['wood', 'brass'], face_mats=sm)
     bind(shaft, 'pelvis')
     objects.append(shaft)
 
@@ -204,7 +204,7 @@ def build_axe():
     objects.append(head)
 
     collar = torus((shaft_at_head.x, -0.14, 0.68), direction, 0.036, 0.012, 16, 8)
-    collar_obj = create_object('Axe_Collar', *collar, 'gold_thread')
+    collar_obj = create_object('Axe_Collar', *collar, 'brass')
     bind(collar_obj, 'pelvis')
     objects.append(collar_obj)
 

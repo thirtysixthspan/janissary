@@ -34,27 +34,30 @@ JOINTS = {
 
 # name: (sRGB 0-255 base colour, metallic, roughness)
 PALETTE = {
-    'skin_olive': ((146, 96, 54), 0.0, 0.64),
-    'skin_shadow': ((106, 68, 40), 0.0, 0.68),
-    'burn_scar': ((170, 62, 44), 0.0, 0.62),
-    'hair_grey': ((86, 82, 78), 0.0, 0.72),
-    'hair_dark': ((46, 42, 38), 0.0, 0.74),
-    'eye_white': ((228, 220, 202), 0.0, 0.35),
-    'eye_iris': ((76, 46, 22), 0.0, 0.30),
-    'pupil': ((16, 12, 10), 0.0, 0.25),
-    'felt_white': ((224, 216, 194), 0.0, 0.88),
-    'kaftan_green': ((26, 92, 46), 0.0, 0.84),
-    'kaftan_lining': ((18, 58, 32), 0.0, 0.86),
-    'sash_crimson': ((168, 26, 34), 0.0, 0.70),
-    'banner_crimson': ((158, 22, 30), 0.0, 0.64),
-    'gold_thread': ((202, 158, 54), 0.35, 0.42),
-    'gold_dark': ((132, 94, 30), 0.30, 0.50),
-    'leather_brown': ((106, 66, 32), 0.0, 0.62),
-    'leather_dark': ((66, 42, 24), 0.0, 0.66),
-    'wood': ((122, 80, 38), 0.0, 0.70),
-    'steel': ((156, 160, 164), 0.55, 0.38),
-    'trouser_brown': ((74, 52, 32), 0.0, 0.86),
-    'plume_red': ((142, 30, 32), 0.0, 0.80),
+    'skin_olive': ((154, 104, 62), 0.0, 0.64),
+    'skin_shadow': ((108, 70, 42), 0.0, 0.70),
+    'skin_scarred': ((148, 96, 64), 0.0, 0.66),
+    'burn_scar': ((168, 64, 46), 0.0, 0.60),
+    'hair_grey': ((72, 70, 66), 0.0, 0.76),
+    'hair_dark': ((38, 34, 30), 0.0, 0.78),
+    'eye_white': ((230, 222, 204), 0.0, 0.28),
+    'eye_iris': ((82, 50, 24), 0.0, 0.08),
+    'pupil': ((12, 10, 8), 0.0, 0.05),
+    'felt_white': ((230, 222, 200), 0.0, 0.90),
+    'kaftan_green': ((22, 94, 48), 0.0, 0.86),
+    'kaftan_lining': ((16, 56, 30), 0.0, 0.89),
+    'sash_crimson': ((162, 24, 32), 0.0, 0.58),
+    'banner_crimson': ((152, 20, 28), 0.0, 0.52),
+    'gold_thread': ((204, 160, 58), 0.72, 0.36),
+    'gold_dark': ((128, 92, 30), 0.50, 0.50),
+    'brass': ((188, 142, 54), 0.78, 0.38),
+    'leather_brown': ((108, 68, 36), 0.0, 0.58),
+    'leather_dark': ((62, 40, 24), 0.0, 0.66),
+    'wood': ((124, 82, 40), 0.0, 0.68),
+    'steel': ((166, 170, 176), 0.80, 0.32),
+    'iron_dark': ((80, 82, 86), 0.68, 0.56),
+    'trouser_brown': ((80, 58, 36), 0.0, 0.88),
+    'plume_red': ((142, 28, 30), 0.0, 0.76),
 }
 
 _materials = {}
@@ -640,7 +643,7 @@ def build_hands():
         grip_z = RIGHT_GRIP_Z if side == 'R' else LEFT_GRIP_Z
         parts = _hand_parts(side, grip_z)
         verts, faces, _ = merged(parts)
-        hand = create_object(f'Body_Hand_{side}', verts, faces, 'skin_olive')
+        hand = create_object(f'Body_Hand_{side}', verts, faces, 'skin_scarred')
         bind(hand, f'hand.{side}')
         objects.append(hand)
 
@@ -693,7 +696,7 @@ def build_hands():
     bracelet = create_object(
         'Body_Bracelet_L',
         *torus(bracelet_center, direction, 0.052, 0.009, 20, 8),
-        'gold_thread',
+        'brass',
     )
     bind(bracelet, 'forearm.L')
     objects.append(bracelet)

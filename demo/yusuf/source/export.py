@@ -21,8 +21,11 @@ def export_glb(output_path):
         'export_materials': 'EXPORT',
         'export_normals': True,
         'export_tangents': False,
-        'export_texcoords': False,
+        'export_texcoords': True,
         'export_attributes': False,
+        'export_image_format': 'WEBP',
+        'export_image_quality': 85,
+        'export_draco_mesh_compression_enable': False,
         'use_selection': False,
     }
     rna = bpy.ops.export_scene.gltf.get_rna_type()
