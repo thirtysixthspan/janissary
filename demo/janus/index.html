@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Janissary</title>
+    <link rel="stylesheet" href="style.css">
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="stage" role="img" aria-label="Rotating 3D rendering of a Janissary soldier" aria-describedby="stage-help"></canvas>
+    <p id="stage-help" class="visually-hidden">Drag left or right, or press the left and right arrow keys, to turn him. Drag up or down, or press the up and down arrow keys, to tilt the view.</p>
+    <div class="vignette" aria-hidden="true"></div>
+    <p id="status" class="status" role="status">Loading 3D viewer…</p>
+    <script src="js/boot.js"></script>
+  </body>
+</html>

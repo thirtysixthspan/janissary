@@ -1,0 +1,84 @@
+:root {
+  color-scheme: dark;
+  --backdrop-centre: #2b2a2d;
+  --backdrop-mid: #141316;
+  --backdrop-edge: #050506;
+  --status-text: #9b978f;
+  --status-error: #d9d3c7;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: radial-gradient(ellipse 70% 85% at 50% 46%, var(--backdrop-centre) 0%, var(--backdrop-mid) 55%, var(--backdrop-edge) 100%);
+  background-color: var(--backdrop-edge);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: grab;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#stage.is-dragging {
+  cursor: grabbing;
+}
+
+#stage.is-waiting {
+  cursor: default;
+}
+
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 90% at 50% 48%, rgb(0 0 0 / 0%) 62%, rgb(0 0 0 / 28%) 84%, rgb(0 0 0 / 55%) 100%);
+}
+
+.status {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  max-width: min(32rem, calc(100vw - 3rem));
+  margin: 0;
+  color: var(--status-text);
+  font-size: 1rem;
+  font-weight: 300;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-align: center;
+  pointer-events: none;
+}
+
+.status.is-error {
+  color: var(--status-error);
+}
+
+.status[hidden] {
+  display: none;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

@@ -198,6 +198,20 @@ export default ts.config(
       },
     },
   },
+  // The Three.js demo page's hand-written modules run in the browser. Its bootstrap is a
+  // classic script so it can report a load failure where module scripts can't run.
+  {
+    files: ['demo/janus/js/**/*.js'],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+  },
+  {
+    files: ['demo/janus/js/boot.js'],
+    languageOptions: { sourceType: 'script' },
+  },
   {
     // docs-screenshots fixtures are capture *content* (files the app opens on screen), not code.
     // chrome-extension/ is a plain browser-executed extension bundle (Chrome's runtime, not
@@ -207,6 +221,7 @@ export default ts.config(
     // into whatever working directory it runs in, so nested copies appear under the repo and an
     // unanchored pattern misses them. One stray profile is ~10 MB of minified vendor bundles and
     // takes a full lint run from ~2 minutes to 15+.
-    ignores: ['dist/', 'temp/', 'web/dist/', 'node_modules/', '**/.janissary/', '**/coverage/', 'scripts/docs-screenshots/fixtures/', 'documentation/.vitepress/', 'chrome-extension/', 'agent-lint/'],
+    // demo/janus/vendor/ is Three.js vendored unchanged from npm.
+    ignores: ['dist/', 'temp/', 'web/dist/', 'node_modules/', '**/.janissary/', '**/coverage/', 'scripts/docs-screenshots/fixtures/', 'documentation/.vitepress/', 'chrome-extension/', 'agent-lint/', 'demo/janus/vendor/'],
   },
 );
