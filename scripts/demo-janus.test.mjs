@@ -1705,6 +1705,132 @@ describe('demo/janus banner breeze', () => {
   });
 });
 
+describe('demo/janus framing and studio', () => {
+  function measuredBox(scene, THREE) {
+    scene.updateMatrixWorld(true);
+    return new THREE.Box3().setFromObject(scene.getObjectByName('figureRoot'));
+  }
+
+  function cornerRadius(box, centreY) {
+    let radius = 0;
+    for (const x of [box.min.x, box.max.x]) {
+      for (const y of [box.min.y, box.max.y]) {
+        for (const z of [box.min.z, box.max.z]) radius = Math.max(radius, Math.hypot(x, y - centreY, z));
+      }
+    }
+    return radius;
+  }
+
+  function projectedExtent(camera, box, THREE) {
+    camera.updateMatrixWorld();
+    const point = new THREE.Vector3();
+    let horizontal = 0;
+    let vertical = 0;
+    for (const x of [box.min.x, box.max.x]) {
+      for (const y of [box.min.y, box.max.y]) {
+        for (const z of [box.min.z, box.max.z]) {
+          point.set(x, y, z).project(camera);
+          horizontal = Math.max(horizontal, Math.abs(point.x));
+          vertical = Math.max(vertical, Math.abs(point.y));
+        }
+      }
+    }
+    return { horizontal, vertical };
+  }
+
+  it('contains the breezed cloth in the frame box at every turntable angle', { timeout: 60_000 }, () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE, context } = harness;
+    const root = scene.getObjectByName('figureRoot');
+    const banner = scene.getObjectByName('bannerCloth');
+    const grid = context.BANNER_GRID;
+    const positions = new Float32Array(grid.columns * grid.rows * 3);
+    const normals = new Float32Array(grid.columns * grid.rows * 3);
+    const { frame, figure } = context.computeFrameBoxes(THREE, root);
+    expect(frame.min.y).toBe(figure.min.y);
+    expect(frame.max.y).toBe(figure.max.y);
+    const point = new THREE.Vector3();
+    let outside = 0;
+    for (const turn of [0, Math.PI / 4, Math.PI / 2, (3 * Math.PI) / 4, Math.PI, (3 * Math.PI) / 2]) {
+      root.rotation.y = turn;
+      root.updateWorldMatrix(true, true);
+      for (let seconds = 0; seconds < 20; seconds += 0.25) {
+        context.bannerShape(seconds, positions, normals);
+        for (let index = 0; index < positions.length; index += 3) {
+          point.set(positions[index], positions[index + 1], positions[index + 2]).applyMatrix4(banner.matrixWorld);
+          outside = Math.max(outside, frame.distanceToPoint(point));
+        }
+      }
+    }
+    expect(outside).toBe(0);
+  });
+
+  it('sizes the key light shadow from the figure, not the banner sweep', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE, context } = harness;
+    const root = scene.getObjectByName('figureRoot');
+    const figureBox = measuredBox(scene, THREE).expandByScalar(context.FRAME_MARGIN);
+    const centreY = (figureBox.min.y + figureBox.max.y) / 2;
+    const figureRadius = cornerRadius(figureBox, centreY);
+    const key = scene.children.find((child) => child.isDirectionalLight && child.castShadow);
+    expect(key).toBeDefined();
+    expect(key.target.position.y).toBeCloseTo(centreY, 9);
+    for (const extent of ['left', 'right', 'top', 'bottom']) {
+      expect(Math.abs(key.shadow.camera[extent]), extent).toBeCloseTo(figureRadius * 1.1, 9);
+    }
+    const { frame } = context.computeFrameBoxes(THREE, root);
+    const frameRadius = cornerRadius(frame, (frame.min.y + frame.max.y) / 2);
+    expect(figureRadius).toBeLessThan(frameRadius);
+    expect(key.shadow.camera.right).toBeLessThan(frameRadius * 1.1);
+  });
+
+  it('covers the breezed cloth with the key shadow camera', () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE, context } = harness;
+    const root = scene.getObjectByName('figureRoot');
+    const banner = scene.getObjectByName('bannerCloth');
+    const figureBox = measuredBox(scene, THREE).expandByScalar(context.FRAME_MARGIN);
+    const centreY = (figureBox.min.y + figureBox.max.y) / 2;
+    const key = scene.children.find((child) => child.isDirectionalLight && child.castShadow);
+    const grid = context.BANNER_GRID;
+    const positions = new Float32Array(grid.columns * grid.rows * 3);
+    const normals = new Float32Array(grid.columns * grid.rows * 3);
+    let farthest = 0;
+    for (const turn of [0, Math.PI / 2]) {
+      root.rotation.y = turn;
+      root.updateWorldMatrix(true, true);
+      for (let seconds = 0; seconds < 20; seconds += 1) {
+        context.bannerShape(seconds, positions, normals);
+        for (let index = 0; index < positions.length; index += 3) {
+          const point = new THREE.Vector3(positions[index], positions[index + 1], positions[index + 2]).applyMatrix4(banner.matrixWorld);
+          farthest = Math.max(farthest, Math.hypot(point.x, point.y - centreY, point.z));
+        }
+      }
+    }
+    expect(farthest).toBeLessThanOrEqual(key.shadow.camera.right);
+  });
+
+  it("keeps the soldier's fill in landscape and the frame inside the viewport in portrait", () => {
+    const harness = createRenderHarness({ withObserver: true });
+    const { scene, THREE, camera, context, viewer } = harness;
+    const root = scene.getObjectByName('figureRoot');
+    const figureBox = measuredBox(scene, THREE);
+    const landscape = projectedExtent(camera, figureBox, THREE);
+    expect(landscape.vertical).toBeGreaterThanOrEqual(0.6);
+    expect(landscape.vertical).toBeLessThanOrEqual(0.8);
+    expect(landscape.horizontal).toBeLessThanOrEqual(0.8);
+    viewer.clientWidth = 400;
+    viewer.clientHeight = 800;
+    harness.fireObserver();
+    expect(camera.aspect).toBe(0.5);
+    const portraitFrame = projectedExtent(camera, context.computeFrameBoxes(THREE, root).frame, THREE);
+    expect(portraitFrame.horizontal).toBeCloseTo(0.8, 9);
+    const portrait = projectedExtent(camera, figureBox, THREE);
+    expect(portrait.horizontal).toBeLessThanOrEqual(0.8);
+    expect(portrait.vertical).toBeLessThanOrEqual(0.8);
+  });
+});
+
 describe('demo/janus boot finish', () => {
   it('seats the sole plate and hobnails on the sole', () => {
     const harness = createRenderHarness({ withObserver: true });

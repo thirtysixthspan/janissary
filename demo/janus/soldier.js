@@ -1398,6 +1398,38 @@ function idlePose(seconds, out) {
   return out;
 }
 
+// The staff-tilt margin: the idle rocks the staff by at most 0.05 degrees, and
+// the frame keeps 5 cm of headroom around every measured axis.
+var FRAME_MARGIN = 0.05;
+
+// The breeze's reach past the rest cloth: travelling ripples top out at 6 cm
+// and the clearance pass holds 3 cm off the keep-out capsules, both pinned by
+// scripts/demo-janus.test.mjs.
+var BANNER_SWEEP_MARGIN = 0.06 + BANNER_CLEARANCE;
+
+// One measured pass over the assembled figure, before any turntable turn.
+// figureBox is the figure's own bounds plus the frame margin, and sizes the
+// studio lights. frameBox squares it horizontally around the body axis, adding
+// the banner's sweep margin, so no turntable angle can crop the breezed cloth.
+// The cloth's vertical span stays inside the figure's own bounds - its hoist
+// column is pinned at the top and the clearance pass clamps it off the floor -
+// so the sweep adds nothing vertically.
+function computeFrameBoxes(THREE, figureRoot) {
+  figureRoot.updateWorldMatrix(true, true);
+  var figureBox = new THREE.Box3().setFromObject(figureRoot).expandByScalar(FRAME_MARGIN);
+  var frameBox = figureBox.clone();
+  var radius = 0;
+  for (var x of [figureBox.min.x, figureBox.max.x]) {
+    for (var z of [figureBox.min.z, figureBox.max.z]) radius = Math.max(radius, Math.hypot(x, z));
+  }
+  radius += BANNER_SWEEP_MARGIN;
+  frameBox.min.x = -radius;
+  frameBox.max.x = radius;
+  frameBox.min.z = -radius;
+  frameBox.max.z = radius;
+  return { frame: frameBox, figure: figureBox };
+}
+
 (function () {
   function showWebGLFailure(status) {
     var state = status.dataset.state;
@@ -4170,32 +4202,6 @@ function idlePose(seconds, out) {
     };
   }
 
-  // Rotation-invariant framing box: the measured box, enlarged by the banner's
-  // full-sweep bounding sphere and 5 cm for the staff tilt, then widened
-  // horizontally to a square around the body axis, so no turntable angle can
-  // crop the figure.
-  function computeFrameBox(THREE, figureRoot) {
-    figureRoot.updateWorldMatrix(true, true);
-    var box = new THREE.Box3().setFromObject(figureRoot);
-    var banner = figureRoot.getObjectByName('bannerCloth');
-    if (banner && banner.geometry.boundingSphere) {
-      var sphere = banner.geometry.boundingSphere;
-      var centre = sphere.center.clone().applyMatrix4(banner.matrixWorld);
-      box.expandByPoint(new THREE.Vector3(centre.x - sphere.radius, centre.y - sphere.radius, centre.z - sphere.radius));
-      box.expandByPoint(new THREE.Vector3(centre.x + sphere.radius, centre.y + sphere.radius, centre.z + sphere.radius));
-    }
-    box.expandByScalar(0.05);
-    var radius = 0;
-    for (var x of [box.min.x, box.max.x]) {
-      for (var z of [box.min.z, box.max.z]) radius = Math.max(radius, Math.hypot(x, z));
-    }
-    box.min.x = -radius;
-    box.max.x = radius;
-    box.min.z = -radius;
-    box.max.z = radius;
-    return box;
-  }
-
   var CAMERA_AZIMUTH_DEG = 20;
   var CAMERA_FILL = 0.8;
 
@@ -4257,8 +4263,10 @@ function idlePose(seconds, out) {
   }
 
   // The dark museum studio: a lathed turntable disc, a radial contact shadow,
-  // a warm shadow-casting key, a cool rim, and a low cool fill.
-  function buildStudio(THREE, scene, frameBox) {
+  // a warm shadow-casting key, a cool rim, and a low cool fill. The key light's
+  // target and shadow extents are calibrated to the figure's own box, not the
+  // camera's widened frame box, so the banner's sweep costs no shadow texels.
+  function buildStudio(THREE, scene, figureBox) {
     // One turned profile: flat top at the soles' height, two shallow grooves, a
     // rounded rim lip, and a closed underside.
     var profile = [
@@ -4303,7 +4311,7 @@ function idlePose(seconds, out) {
     shadowBlob.position.set(0, 0.003, 0.04);
     scene.add(shadowBlob);
 
-    var centreY = (frameBox.min.y + frameBox.max.y) / 2;
+    var centreY = (figureBox.min.y + figureBox.max.y) / 2;
     var key = new THREE.DirectionalLight(0xff_d8_b0, 3.1);
     key.position.set(2.4, 2.8, 2.2);
     key.castShadow = true;
@@ -4312,9 +4320,9 @@ function idlePose(seconds, out) {
     key.shadow.bias = -0.0002;
     key.shadow.normalBias = 0.02;
     var radius = 0;
-    for (var x of [frameBox.min.x, frameBox.max.x]) {
-      for (var y of [frameBox.min.y, frameBox.max.y]) {
-        for (var z of [frameBox.min.z, frameBox.max.z]) radius = Math.max(radius, Math.hypot(x, y - centreY, z));
+    for (var x of [figureBox.min.x, figureBox.max.x]) {
+      for (var y of [figureBox.min.y, figureBox.max.y]) {
+        for (var z of [figureBox.min.z, figureBox.max.z]) radius = Math.max(radius, Math.hypot(x, y - centreY, z));
       }
     }
     var lightDistance = key.position.length();
@@ -4439,8 +4447,8 @@ function idlePose(seconds, out) {
       var figure = buildFigure(THREE, materials, Math.min(8, maxAnisotropy));
       scene.add(figure.root);
       var camera = new THREE.PerspectiveCamera(38, 1, 0.1, 50);
-      var frameBox = computeFrameBox(THREE, figure.root);
-      var keyLight = buildStudio(THREE, scene, frameBox);
+      var frameBoxes = computeFrameBoxes(THREE, figure.root);
+      var keyLight = buildStudio(THREE, scene, frameBoxes.figure);
 
       // The room environment only fills reflections; its yaw follows the key
       // light's azimuth so highlights sit on the key-lit side. A renderer
@@ -4474,7 +4482,7 @@ function idlePose(seconds, out) {
       renderer.setSize(width, height, false);
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
-      frameCamera(THREE, camera, frameBox);
+      frameCamera(THREE, camera, frameBoxes.frame);
       draw();
     }
 
