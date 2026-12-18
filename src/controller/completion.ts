@@ -9,8 +9,24 @@ import { byLabelOrAlias } from '../tab/lookup.js';
 import type { FilesCompletions } from '../completion/files.js';
 import { localReadRoot } from '../file-read/tab-read.js';
 import { readHostsFile } from '../plugins/hosts/hosts-file.js';
+import type { DirectoryReader } from '../completion/fs.js';
+import { readCompletionCursor } from '../completion/cursor.js';
+import { splitToken } from '../completion/helpers.js';
+import { readRemoteDirectory } from '../completion/remote-directory.js';
 
-export function complete(managers: Managers, text: string, cursor: number, label?: string): CompletionResult {
+export async function completeInTab(
+  managers: Managers, text: string, cursor: number, label: string,
+): Promise<CompletionResult> {
+  const tab = managers.tab.byLabel(label);
+  if (!tab?.remote) return complete(managers, text, cursor, label);
+  const { dir } = splitToken(readCompletionCursor(text, cursor).token, managers.tab.workingDirOf(tab.label));
+  const listing = await readRemoteDirectory(managers, tab.label, dir);
+  return complete(managers, text, cursor, tab.label, (asked) => (asked === dir ? listing : undefined));
+}
+
+export function complete(
+  managers: Managers, text: string, cursor: number, label?: string, readDirectory?: DirectoryReader,
+): CompletionResult {
   const tab = (label ? managers.tab.byLabel(label) : undefined) ?? managers.tab.cur();
   const cwd = managers.tab.workingDirOf(tab.label);
   const labels = managers.tab.allLabelOrAliasNames();
@@ -43,5 +59,6 @@ export function complete(managers: Managers, text: string, cursor: number, label
     completionPolicy(managers.nativeCommandSettings?.current()),
     localReadRoot(managers, tab.label),
     () => readHostsFile(managers.tab.launchDir, homedir()).hosts.map((host) => host.name),
+    readDirectory,
   );
 }

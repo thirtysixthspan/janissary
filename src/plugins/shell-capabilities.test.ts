@@ -294,6 +294,7 @@ describe('completeLine', () => {
       expect.objectContaining({ allows: expect.any(Function), names: expect.any(Array) }),
       '/repo',
       expect.any(Function),
+      undefined,
     );
     expect(managers.connection.completionConnections).toHaveBeenCalledWith('shell');
     expect(capabilities.originTab()).toEqual({ label: 'shell', cwd: '/repo/clone/subdir', root: '/repo' });
@@ -308,6 +309,48 @@ describe('completeLine', () => {
     // The line and cursor come back untouched, so a disabled plugin's bar still has something coherent
     // to show rather than a completion for text it never sent.
     expect(capabilities.completeLine('l', 1)).toEqual({ matches: [], newInput: 'l', newCursor: 1 });
+  });
+});
+
+describe('completeLineAsync', () => {
+  function completingManagers() {
+    const made = makeManagers();
+    made.tabs.push({ label: 'shell', dotColor: '#aaa', log: [] });
+    made.byLabel.mockImplementation((label) => made.tabs.find((tab) => tab.label === label));
+    made.managers.tab.allLabelOrAliasNames = () => made.tabs.map((tab) => tab.label);
+    vi.mocked(made.managers.tab.cwdOf).mockImplementation((label) => label === 'shell' ? '/repo/clone/subdir' : '/repo');
+    made.managers.connection = { completionConnections: vi.fn(() => []) } as unknown as Managers['connection'];
+    made.managers.monitor = { namesFor: vi.fn(() => []) } as unknown as Managers['monitor'];
+    return made;
+  }
+
+  it('completes against the answering shell, outside the handler\'s deadline', async () => {
+    const { managers } = completingManagers();
+    const exempt = vi.fn(async <Value>(work: () => Promise<Value>) => work());
+    const capabilities = createPluginContext(
+      managers, declaration(['completeLineAsync']), activationFor(),
+      { label: 'janus', command: 'shell' }, () => true, { answeringLabel: 'shell', deadline: { exempt } },
+    );
+
+    await expect(capabilities.completeLineAsync('l', 1)).resolves.toEqual({ matches: [], newInput: 'l', newCursor: 1 });
+    expect(exempt).toHaveBeenCalledTimes(1);
+    expect(completeCommandLine).toHaveBeenLastCalledWith(
+      'l', 1, '/repo/clone/subdir', ['janus', 'shell'], [], expect.any(Object), expect.any(Object), expect.any(Object),
+      expect.any(Function), expect.any(Object), '/repo', expect.any(Function), undefined,
+    );
+    expect(managers.connection.completionConnections).toHaveBeenCalledWith('shell');
+  });
+
+  it('answers the line unchanged without calling through once the plugin has been disabled', async () => {
+    const { managers } = makeManagers();
+    vi.mocked(completeCommandLine).mockClear();
+    const capabilities = createPluginContext(
+      managers, declaration(['completeLineAsync']), activationFor(), { label: 'janus', command: 'shell' },
+      () => false,
+    );
+
+    await expect(capabilities.completeLineAsync('ls d', 4)).resolves.toEqual({ matches: [], newInput: 'ls d', newCursor: 4 });
+    expect(completeCommandLine).not.toHaveBeenCalled();
   });
 });
 
@@ -507,6 +550,7 @@ describe('each of them is declaration-gated', () => {
     expect(() => capabilities.originTab()).toThrow('used capability "originTab" without declaring it');
     expect(() => capabilities.dispatchLineWithOutput('help')).toThrow('used capability "dispatchLineWithOutput" without declaring it');
     expect(() => capabilities.completeLine('l', 1)).toThrow('used capability "completeLine" without declaring it');
+    expect(() => capabilities.completeLineAsync('l', 1)).toThrow('used capability "completeLineAsync" without declaring it');
     expect(() => capabilities.terminalRunning('pty1')).toThrow('used capability "terminalRunning" without declaring it');
     expect(() => { capabilities.queueLine('ls'); }).toThrow('used capability "queueLine" without declaring it');
     expect(() => capabilities.nextQueuedLine()).toThrow('used capability "nextQueuedLine" without declaring it');
