@@ -1,15 +1,40 @@
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 
 const MEGABYTE = 1_048_576;
 const MODEL_MAX_BYTES = 12 * MEGABYTE;
+const PAGE_LOADABLE_MAX_BYTES = 15 * MEGABYTE;
 const SOURCE_MAX_BYTES = 10 * MEGABYTE;
 const GLB_MAGIC = 0x46_54_6c_67;
 const CHUNK_JSON = 0x4e_4f_53_4a;
 const CHUNK_BIN = 0x00_4e_49_42;
-const MODEL_PATH = path.resolve('demo/yusuf/yusuf.glb');
-const SOURCE_DIR = path.resolve('demo/yusuf/source');
+const REPO_ROOT = path.resolve('.');
+const DEMO_DIR = path.join(REPO_ROOT, 'demo', 'yusuf');
+const MODEL_PATH = path.join(DEMO_DIR, 'yusuf.glb');
+const SOURCE_DIR = path.join(DEMO_DIR, 'source');
+const THREE_PIN = {
+  version: '0.187.0',
+  revision: '187',
+  integrity: 'sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==',
+  shasum: 'face29ee2de9bcc31a1b573a76f224e35e0b2894',
+  files: {
+    LICENSE: '8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc',
+    'build/three.module.js': '104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341',
+    'build/three.core.js': '613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578',
+    'examples/jsm/loaders/GLTFLoader.js': '532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1',
+    'examples/jsm/utils/BufferGeometryUtils.js': '7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7',
+    'examples/jsm/utils/SkeletonUtils.js': 'b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f',
+  },
+};
+const MODEL_EXTENSION_LOADERS = new Map([
+  ['KHR_draco_mesh_compression', { setter: 'setDRACOLoader', module: 'DRACOLoader', decoderDir: 'examples/jsm/libs/draco', files: ['draco_wasm_wrapper.js', 'draco_decoder.wasm', 'draco_decoder.js'] }],
+  ['KHR_texture_basisu', { setter: 'setKTX2Loader' }],
+  ['KHR_meshopt_compression', { setter: 'setMeshoptDecoder' }],
+  ['EXT_meshopt_compression', { setter: 'setMeshoptDecoder' }],
+]);
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const GLTF_COMPONENTS = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
 const GLTF_COMPONENT_BYTES = { 5121: 1, 5123: 2, 5125: 4, 5126: 4 };
@@ -330,6 +355,299 @@ function writeScratchGlb(name, buffer) {
   return scratchPath;
 }
 
+function listRelativeFiles(directory) {
+  const files = [];
+  function visit(current, prefix) {
+    const entries = readdirSync(current, { withFileTypes: true });
+    for (const entry of entries) {
+      const relative = prefix === '' ? entry.name : `${prefix}/${entry.name}`;
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) visit(full, relative);
+      if (entry.isFile()) files.push(relative);
+    }
+  }
+  visit(directory, '');
+  return files.toSorted((a, b) => a.localeCompare(b));
+}
+
+function sha256Hex(data) {
+  return createHash('sha256').update(data).digest('hex');
+}
+
+function pageLoadableBytes(rootDir = REPO_ROOT) {
+  const demoDir = path.join(rootDir, 'demo', 'yusuf');
+  let total = 0;
+  const entries = readdirSync(demoDir, { withFileTypes: true });
+  for (const entry of entries) {
+    if (entry.name === 'reference' || entry.name === 'source') continue;
+    const full = path.join(demoDir, entry.name);
+    if (entry.isDirectory()) total += directoryBytes(full);
+    if (entry.isFile()) total += statSync(full).size;
+  }
+  return total;
+}
+
+function copyStaticDemoToScratch() {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const rootDir = mkdtempSync(path.join(fixture, 'copy-'));
+  const source = path.join(REPO_ROOT, 'demo/yusuf');
+  const destination = path.join(rootDir, 'demo/yusuf');
+  cpSync(source, destination, {
+    recursive: true,
+    filter(entry) {
+      const relative = path.relative(source, entry);
+      if (relative === 'source' || relative.startsWith(`source${path.sep}`)) return false;
+      if (relative === 'reference' || relative.startsWith(`reference${path.sep}`)) return false;
+      return relative !== 'yusuf.glb';
+    },
+  });
+  writeFileSync(path.join(destination, 'yusuf.glb'), Buffer.alloc(12));
+  return rootDir;
+}
+
+function htmlAttribute(attributes, name) {
+  const match = new RegExp(String.raw`\b${name}\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))`, 'i').exec(attributes);
+  if (match === null) return null;
+  return match[1] ?? match[2] ?? match[3];
+}
+
+function validateVendor(rootDir = REPO_ROOT) {
+  const directory = path.join(rootDir, 'demo', 'yusuf', 'vendor', 'three');
+  const actualFiles = listRelativeFiles(directory);
+  const expectedFiles = Object.keys(THREE_PIN.files).toSorted((a, b) => a.localeCompare(b));
+  if (JSON.stringify(actualFiles) !== JSON.stringify(expectedFiles)) {
+    throw new Error(`vendored Three.js file set mismatch: expected ${expectedFiles.join(', ')}; found ${actualFiles.join(', ')}`);
+  }
+  for (const [relative, digest] of Object.entries(THREE_PIN.files)) {
+    const data = readFileSync(path.join(directory, relative));
+    if (sha256Hex(data) !== digest) throw new Error(`vendored Three.js digest mismatch for ${relative}`);
+  }
+  const license = readFileSync(path.join(directory, 'LICENSE'), 'utf8');
+  if (!license.startsWith('The MIT License')) throw new Error('vendored Three.js LICENSE is not the upstream MIT license');
+  return directory;
+}
+
+function validateDelivery(rootDir = REPO_ROOT) {
+  const demoDir = path.join(rootDir, 'demo', 'yusuf');
+  const indexFile = path.join(demoDir, 'index.html');
+  const html = readFileSync(indexFile, 'utf8');
+  const resources = new Set([indexFile]);
+  const moduleQueue = [];
+  const cssQueue = [];
+  const importMap = new Map();
+  const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.avif', '.bmp', '.svg']);
+
+  function assertLocalTarget(specifier, label) {
+    if (/^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(specifier)) {
+      throw new Error(`external runtime target ${specifier} in ${label}`);
+    }
+  }
+
+  function resolveTarget(fromFile, specifier, label) {
+    assertLocalTarget(specifier, label);
+    const clean = specifier.split(/[?#]/, 1)[0];
+    if (clean === '') throw new Error(`empty resource target in ${label}`);
+    const target = clean.startsWith('/')
+      ? path.resolve(demoDir, `.${clean}`)
+      : path.resolve(path.dirname(fromFile), clean);
+    const relative = path.relative(demoDir, target);
+    if (relative === '' || relative.startsWith('..') || path.isAbsolute(relative)) {
+      throw new Error(`${label} resolves outside demo/yusuf/: ${specifier}`);
+    }
+    return target;
+  }
+
+  function enqueueModule(target) {
+    if (!moduleQueue.includes(target)) moduleQueue.push(target);
+  }
+
+  function enqueueCss(target) {
+    if (!cssQueue.includes(target)) cssQueue.push(target);
+  }
+
+  function addFile(target, label) {
+    if (!existsSync(target) || !statSync(target).isFile()) {
+      throw new Error(`${label} is missing: ${path.relative(rootDir, target)}`);
+    }
+    resources.add(target);
+    const extension = path.extname(target).toLowerCase();
+    if (extension === '.js' || extension === '.mjs') enqueueModule(target);
+    else if (extension === '.css') enqueueCss(target);
+    return target;
+  }
+
+  function addMappedEntry(key, value) {
+    assertLocalTarget(value, `import map entry ${key}`);
+    const target = resolveTarget(indexFile, value, `import map entry ${key}`);
+    if (value.endsWith('/')) {
+      if (!existsSync(target) || !statSync(target).isDirectory()) {
+        throw new Error(`import map entry ${key} directory is missing: ${path.relative(rootDir, target)}`);
+      }
+    } else {
+      addFile(target, `import map entry ${key}`);
+    }
+    importMap.set(key, value);
+  }
+
+  function resolveModuleSpecifier(fromFile, specifier) {
+    assertLocalTarget(specifier, `import ${specifier}`);
+    if (specifier.startsWith('./') || specifier.startsWith('../') || specifier.startsWith('/')) {
+      return addFile(resolveTarget(fromFile, specifier, `import ${specifier}`), `import ${specifier}`);
+    }
+    if (importMap.has(specifier)) {
+      return addFile(resolveTarget(indexFile, importMap.get(specifier), `import ${specifier}`), `import ${specifier}`);
+    }
+    let prefix = '';
+    for (const key of importMap.keys()) {
+      if (key.endsWith('/') && specifier.startsWith(key) && key.length > prefix.length) prefix = key;
+    }
+    if (prefix === '') {
+      throw new Error(`unresolved module specifier ${specifier} in ${path.relative(rootDir, fromFile)}`);
+    }
+    const mapped = `${importMap.get(prefix)}${specifier.slice(prefix.length)}`;
+    return addFile(resolveTarget(indexFile, mapped, `import ${specifier}`), `import ${specifier}`);
+  }
+
+  function connectModuleSource(fromFile, source) {
+    const patterns = [
+      /^\s*import\s+(?:[^'"]*?\s+from\s+)?['"]([^'"]+)['"]/gm,
+      /^\s*export\s+(?:\*|\{[^}]*\})\s+from\s+['"]([^'"]+)['"]/gm,
+      /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g,
+    ];
+    for (const pattern of patterns) {
+      for (const match of source.matchAll(pattern)) resolveModuleSpecifier(fromFile, match[1]);
+    }
+  }
+
+  function connectCss(file) {
+    const source = readFileSync(file, 'utf8');
+    for (const match of source.matchAll(/@import\s+(?:url\(\s*)?(?:"([^"]+)"|'([^']+)'|([^)\s;]+))/gi)) {
+      const specifier = match[1] ?? match[2] ?? match[3];
+      addFile(resolveTarget(file, specifier, `CSS import ${specifier}`), `CSS import ${specifier}`);
+    }
+    for (const match of source.matchAll(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)\s]*))\s*\)/gi)) {
+      const specifier = match[1] ?? match[2] ?? match[3];
+      if (specifier === '' || specifier.startsWith('data:')) continue;
+      addFile(resolveTarget(file, specifier, `CSS url ${specifier}`), `CSS url ${specifier}`);
+    }
+  }
+
+  const scriptTags = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  for (const [, attributes, content] of scriptTags) {
+    if ((htmlAttribute(attributes, 'type') ?? '').toLowerCase() !== 'importmap') continue;
+    const parsed = JSON.parse(content);
+    const imports = parsed?.imports;
+    if (imports === null || typeof imports !== 'object' || Array.isArray(imports)) {
+      throw new Error('import map has no imports object');
+    }
+    for (const [key, value] of Object.entries(imports)) {
+      if (typeof value !== 'string') throw new Error(`import map entry ${key} must be a string`);
+      addMappedEntry(key, value);
+    }
+  }
+  if (importMap.get('three') !== './vendor/three/build/three.module.js') {
+    throw new Error('import map must map three to the vendored Three.js module');
+  }
+  if (importMap.get('three/addons/') !== './vendor/three/examples/jsm/') {
+    throw new Error('import map must map three/addons/ to the vendored Three.js addons');
+  }
+  const importMapIndex = html.search(/<script\b[^>]*\btype\s*=\s*["']importmap["']/i);
+  const moduleScriptIndex = html.search(/<script\b[^>]*\btype\s*=\s*["']module["']/i);
+  if (importMapIndex === -1 || moduleScriptIndex === -1 || importMapIndex > moduleScriptIndex) {
+    throw new Error('import map must precede the module script');
+  }
+
+  for (const [, attributes, content] of scriptTags) {
+    const type = (htmlAttribute(attributes, 'type') ?? '').toLowerCase();
+    if (type === 'importmap') continue;
+    const src = htmlAttribute(attributes, 'src');
+    if (src !== null) {
+      const target = addFile(resolveTarget(indexFile, src, `script src ${src}`), `script src ${src}`);
+      if (type === 'module') enqueueModule(target);
+    } else if (type === 'module') {
+      connectModuleSource(indexFile, content);
+    }
+  }
+  for (const match of html.matchAll(/<link\b([^>]*)>/gi)) {
+    const href = htmlAttribute(match[1], 'href');
+    if (href !== null) addFile(resolveTarget(indexFile, href, `link href ${href}`), `link href ${href}`);
+  }
+  for (const match of html.matchAll(/<(?:img|source|video|audio|iframe|embed)\b([^>]*)>/gi)) {
+    const src = htmlAttribute(match[1], 'src');
+    if (src !== null) addFile(resolveTarget(indexFile, src, `media src ${src}`), `media src ${src}`);
+  }
+
+  while (cssQueue.length > 0) {
+    const cssFile = cssQueue.shift();
+    if (cssFile !== undefined) connectCss(cssFile);
+  }
+  while (moduleQueue.length > 0) {
+    const moduleFile = moduleQueue.shift();
+    if (moduleFile !== undefined) connectModuleSource(moduleFile, readFileSync(moduleFile, 'utf8'));
+  }
+
+  const viewerFile = path.join(demoDir, 'viewer.js');
+  const viewerSource = readFileSync(viewerFile, 'utf8');
+  const declarations = [...viewerSource.matchAll(/\b(?:const|let)\s+MODEL_URL\s*=\s*(['"])([^'"]+)\1\s*;/g)];
+  if (declarations.length !== 1) throw new Error('viewer.js must declare MODEL_URL exactly once');
+  if (!/(?:\.load|\.loadAsync)\s*\(\s*MODEL_URL\b/.test(viewerSource)) {
+    throw new Error('viewer.js must pass MODEL_URL to the model loader');
+  }
+  if (!/new\s+GLTFLoader\s*\(/.test(viewerSource)) throw new Error('viewer.js must construct GLTFLoader');
+  const modelSpecifier = declarations[0][2];
+  const modelTarget = resolveTarget(viewerFile, modelSpecifier, `model URL ${modelSpecifier}`);
+  addFile(modelTarget, `model URL ${modelSpecifier}`);
+  if (modelTarget !== path.join(demoDir, 'yusuf.glb')) {
+    throw new Error(`model URL must resolve to demo/yusuf/yusuf.glb, got ${path.relative(rootDir, modelTarget)}`);
+  }
+  if (!resources.has(viewerFile)) throw new Error('viewer.js is not loaded by the page');
+
+  for (const resource of resources) {
+    if (imageExtensions.has(path.extname(resource).toLowerCase())) {
+      throw new Error(`page loads image file directly: ${path.relative(rootDir, resource)}`);
+    }
+  }
+  return resources;
+}
+
+function validateModelExtensions(json, rootDir = REPO_ROOT) {
+  const required = json.extensionsRequired ?? [];
+  if (!Array.isArray(required)) throw new Error('extensionsRequired must be an array');
+  if (required.length === 0) return;
+  const demoDir = path.join(rootDir, 'demo', 'yusuf');
+  const vendorDir = path.join(demoDir, 'vendor', 'three');
+  const loaderSource = readFileSync(path.join(vendorDir, 'examples/jsm/loaders/GLTFLoader.js'), 'utf8');
+  const extensionBlock = /const EXTENSIONS = \{([\s\S]*?)\};/.exec(loaderSource);
+  if (extensionBlock === null) throw new Error('cannot read GLTFLoader extension support list');
+  const supported = new Set(
+    [...extensionBlock[1].matchAll(/:\s*['"]((?:KHR|EXT)_[A-Za-z0-9_]+)['"]/g)].map((match) => match[1]),
+  );
+  const viewerSource = readFileSync(path.join(demoDir, 'viewer.js'), 'utf8');
+  for (const extension of required) {
+    if (!supported.has(extension)) {
+      throw new Error(`model requires an unconfigured required extension ${extension}`);
+    }
+    const loader = MODEL_EXTENSION_LOADERS.get(extension);
+    if (loader === undefined) continue;
+    if (!new RegExp(String.raw`\.${loader.setter}\s*\(`).test(viewerSource)) {
+      throw new Error(`model requires an unconfigured required extension ${extension}`);
+    }
+    if (loader.module !== undefined && !new RegExp(String.raw`new\s+${loader.module}\s*\(`).test(viewerSource)) {
+      throw new Error(`model requires an unconfigured required extension ${extension}`);
+    }
+    if (loader.decoderDir !== undefined) {
+      if (!/loader\.setDecoderPath\s*\(\s*['"]\.\/vendor\/three\/examples\/jsm\/libs\/draco\/['"]\s*\)/.test(viewerSource)) {
+        throw new Error(`model requires an unconfigured required extension ${extension}`);
+      }
+      for (const file of loader.files) {
+        const decoderFile = path.join(vendorDir, loader.decoderDir, file);
+        if (!existsSync(decoderFile)) throw new Error(`model requires local decoder asset ${file}`);
+      }
+    }
+  }
+}
+
 function expectEmbeddedImageError(name, payload, mimeType, pattern) {
   const scratchPath = writeScratchGlb(name, buildImageGlb({ bufferView: 0, mimeType }, payload));
   expect(() => validateGlb(readFileSync(scratchPath))).toThrow(pattern);
@@ -531,14 +849,20 @@ function closestArcFraction(point, points) {
 }
 
 describe('Yusuf demo model deliverable', () => {
-  it('ships one GLB within the model budget and a source tree within its budget', () => {
+  it('ships one GLB and keeps the model, page-loadable files, and source tree within budget', () => {
     const topLevelGlbs = readdirSync(path.dirname(MODEL_PATH), { withFileTypes: true })
       .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.glb'))
       .map((entry) => entry.name);
     expect(topLevelGlbs).toEqual(['yusuf.glb']);
     const modelSize = statSync(MODEL_PATH).size;
     expect(modelSize).toBeLessThanOrEqual(MODEL_MAX_BYTES);
+    expect(pageLoadableBytes()).toBeLessThanOrEqual(PAGE_LOADABLE_MAX_BYTES);
     expect(directoryBytes(SOURCE_DIR)).toBeLessThanOrEqual(SOURCE_MAX_BYTES);
+  });
+
+  it('configures the loader for every required extension in the committed model', () => {
+    const json = validateGlb(readFileSync(MODEL_PATH));
+    expect(() => validateModelExtensions(json)).not.toThrow();
   });
 
   it('ships a valid glTF 2.0 binary with embedded resources', () => {
@@ -949,5 +1273,113 @@ describe('Yusuf demo GLB validator', () => {
     };
     const scratchPath = writeScratchGlb('image-non-binary-buffer.glb', encodeGlb(json, payload));
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image data is not in the binary buffer/);
+  });
+});
+
+describe('Yusuf demo static delivery', () => {
+  it('loads only same-origin resources inside demo/yusuf and follows vendor helpers', () => {
+    const resources = validateDelivery();
+    expect(resources.has(path.join(DEMO_DIR, 'index.html'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'styles.css'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'main.js'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'viewer.js'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'vendor/three/build/three.module.js'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'vendor/three/build/three.core.js'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'vendor/three/examples/jsm/loaders/GLTFLoader.js'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'vendor/three/examples/jsm/utils/BufferGeometryUtils.js'))).toBe(true);
+    expect(resources.has(path.join(DEMO_DIR, 'vendor/three/examples/jsm/utils/SkeletonUtils.js'))).toBe(true);
+    expect(resources.has(MODEL_PATH)).toBe(true);
+  });
+
+  it('fails delivery when an imported vendor helper is removed in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    rmSync(path.join(scratch, 'demo/yusuf/vendor/three/examples/jsm/utils/SkeletonUtils.js'));
+    expect(() => validateDelivery(scratch)).toThrow(/missing/);
+  });
+
+  it('fails delivery when the viewer model URL is broken in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    const viewer = path.join(scratch, 'demo/yusuf/viewer.js');
+    const original = readFileSync(viewer, 'utf8');
+    const broken = original.replace("'./yusuf.glb'", "'./missing-model.glb'");
+    expect(broken).not.toBe(original);
+    writeFileSync(viewer, broken);
+    expect(() => validateDelivery(scratch)).toThrow(/missing/);
+  });
+
+  it('fails delivery for an external runtime target in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    const viewer = path.join(scratch, 'demo/yusuf/viewer.js');
+    const original = readFileSync(viewer, 'utf8');
+    const broken = original.replace("'./yusuf.glb'", "'https://example.com/yusuf.glb'");
+    expect(broken).not.toBe(original);
+    writeFileSync(viewer, broken);
+    expect(() => validateDelivery(scratch)).toThrow(/external runtime target/);
+  });
+
+  it('rejects a model whose required extension is not configured', () => {
+    const scratchPath = writeScratchGlb('unconfigured-extension.glb', encodeGlb({
+      asset: { version: '2.0' },
+      extensionsRequired: ['KHR_draco_mesh_compression'],
+    }, Buffer.alloc(0)));
+    const json = validateGlb(readFileSync(scratchPath));
+    expect(() => validateModelExtensions(json)).toThrow(/unconfigured required extension/);
+    expect(() => validateModelExtensions({ extensionsRequired: ['KHR_unlisted_extension'] })).toThrow(/unconfigured required extension/);
+  });
+});
+
+describe('Yusuf demo vendored Three.js', () => {
+  it('pins three@0.187.0 with verified archive integrity and exact vendored digests', async () => {
+    expect(THREE_PIN.version).toBe('0.187.0');
+    expect(THREE_PIN.integrity).toBe('sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==');
+    expect(THREE_PIN.shasum).toBe('face29ee2de9bcc31a1b573a76f224e35e0b2894');
+    const directory = validateVendor();
+    const three = await import(pathToFileURL(path.join(directory, 'build/three.module.js')).href);
+    expect(three.REVISION).toBe('187');
+  });
+
+  it('rejects a scratch copy with an altered vendor file', () => {
+    const scratch = copyStaticDemoToScratch();
+    const target = path.join(scratch, 'demo/yusuf/vendor/three/build/three.core.js');
+    writeFileSync(target, Buffer.concat([readFileSync(target), Buffer.from(' ')]));
+    expect(() => validateVendor(scratch)).toThrow(/digest mismatch/);
+  });
+
+  it('rejects scratch copies with missing or extra vendor files', () => {
+    const missing = copyStaticDemoToScratch();
+    rmSync(path.join(missing, 'demo/yusuf/vendor/three/LICENSE'));
+    expect(() => validateVendor(missing)).toThrow(/file set mismatch/);
+    const extra = copyStaticDemoToScratch();
+    writeFileSync(path.join(extra, 'demo/yusuf/vendor/three/extra.js'), '');
+    expect(() => validateVendor(extra)).toThrow(/file set mismatch/);
+  });
+});
+
+describe('Yusuf demo page text and accessibility', () => {
+  it('ships the exact title, accessible name, loading line, and failure sentences', () => {
+    const html = readFileSync(path.join(DEMO_DIR, 'index.html'), 'utf8');
+    expect(/<title>([^<]*)<\/title>/.exec(html)?.[1]).toBe('Janissary');
+    expect(html).toContain('role="img"');
+    expect(html).toContain('aria-label="Rotating 3D rendering of a Janissary soldier"');
+    expect(html).toContain('aria-describedby="controls-description"');
+    expect(html).toContain('id="controls-description"');
+    expect(html).toContain('Drag or use the arrow keys to turn and tilt the view.');
+    const loading = 'Loading 3D viewer…';
+    const webgl = 'This demo requires WebGL, which is unavailable in this browser.';
+    const load = 'This demo could not load its 3D viewer.';
+    expect(html.split(loading).length - 1).toBe(1);
+    expect(html).not.toContain('Loading 3D viewer...');
+    expect(html.split(webgl).length - 1).toBe(1);
+    expect(html.split(load).length - 1).toBe(1);
+    const statusSource = readFileSync(path.join(DEMO_DIR, 'status.js'), 'utf8');
+    expect(statusSource).toContain('slot.dataset.webglFailure');
+    expect(statusSource).toContain('slot.dataset.loadFailure');
+    expect(statusSource).toContain('isInputEnabled');
+    expect(statusSource).toContain('onInputEnabledChange');
+    for (const literal of [loading, webgl, load]) expect(statusSource).not.toContain(literal);
+    for (const tag of ['button', 'a', 'input', 'select', 'textarea', 'form']) {
+      expect(html).not.toMatch(new RegExp(String.raw`<${tag}\b`, 'i'));
+    }
+    expect(html).not.toMatch(/\btabindex\s*=/i);
   });
 });
