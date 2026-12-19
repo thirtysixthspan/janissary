@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
+import { parseCapture, requestedYaw } from '../demo/yusuf/capture.js';
 
 const MEGABYTE = 1_048_576;
 const MODEL_MAX_BYTES = 12 * MEGABYTE;
@@ -4005,7 +4006,7 @@ function createSceneTestHarness(modules) {
   return { handle, listeners, status, renderer, scene };
 }
 
-function createSceneModelFixture() {
+function createSceneModelFixture({ withHead = false } = {}) {
   const geometry = {
     boundingBox: {
       min: { x: -0.6, y: 0, z: -0.3 },
@@ -4024,21 +4025,62 @@ function createSceneModelFixture() {
     };
     return closeup;
   });
+  const headQuaternion = {
+    x: 0,
+    y: 0,
+    z: 0,
+    w: 1,
+    copyCalls: 0,
+    copy(source) {
+      headQuaternion.copyCalls += 1;
+      headQuaternion.x = source.x;
+      headQuaternion.y = source.y;
+      headQuaternion.z = source.z;
+      headQuaternion.w = source.w;
+      return headQuaternion;
+    },
+  };
+  const head = withHead
+    ? {
+        name: 'head',
+        isMesh: false,
+        parent: null,
+        quaternion: headQuaternion,
+        updateWorldMatrix() {},
+        getWorldQuaternion(quaternion) {
+          quaternion.x = 0;
+          quaternion.y = 0;
+          quaternion.z = 0;
+          quaternion.w = 1;
+          return quaternion;
+        },
+      }
+    : null;
+  const scene = {
+    traverse(callback) {
+      callback(node);
+      callback(mesh);
+      for (const closeup of closeups) closeup.traverse(callback);
+      if (head !== null) callback(head);
+    },
+    getObjectByName(name) {
+      if (head !== null && name === head.name) return head;
+      return closeups.find((closeup) => closeup.name === name) ?? null;
+    },
+  };
+  if (head !== null) {
+    scene.getWorldQuaternion = (quaternion) => {
+      quaternion.x = 0;
+      quaternion.y = 0;
+      quaternion.z = 0;
+      quaternion.w = 1;
+      return quaternion;
+    };
+  }
   return {
     mesh,
-    gltf: {
-      scene: {
-        traverse(callback) {
-          callback(node);
-          callback(mesh);
-          for (const closeup of closeups) closeup.traverse(callback);
-        },
-        getObjectByName(name) {
-          return closeups.find((closeup) => closeup.name === name) ?? null;
-        },
-      },
-      animations: [],
-    },
+    head,
+    gltf: { scene, animations: [] },
   };
 }
 
@@ -4230,6 +4272,144 @@ describe('Yusuf demo studio environment lifecycle', () => {
   });
 });
 
+function sceneCameraSnapshot(camera) {
+  return {
+    lookAt: [...camera.lookAtCalls.at(-1)],
+    near: camera.near,
+    far: camera.far,
+    position: [camera.position.x, camera.position.y, camera.position.z],
+  };
+}
+
+function displayedYaw(motion) {
+  return ((motion.getAngle() + 25) % 360 + 360) % 360;
+}
+
+describe('Yusuf demo capture state application', () => {
+  it('maps area, explicit angle, wrapped angle, and default requests to the displayed yaw', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      const cases = [
+        ['?area=front', 0],
+        ['?area=profile', 90],
+        ['?area=rear', 180],
+        ['?area=closeup-face', 0],
+        ['?area=closeup-hand', 0],
+        ['?area=closeup-banner', 0],
+        ['?angle=40.5', 40.5],
+        ['?angle=-90', -90],
+        ['?angle=405', 405],
+        ['?time=0', 25],
+      ];
+      for (const [search, expectedYaw] of cases) {
+        const request = parseCapture(search);
+        expect(request).not.toBeNull();
+        const harness = createSceneTestHarness(modules);
+        const model = createSceneModelFixture();
+        harness.handle.setModel(model.gltf, request);
+        const motion = harness.handle.getMotion();
+        const expected = ((expectedYaw % 360) + 360) % 360;
+        expect(displayedYaw(motion)).toBeCloseTo(expected, 10);
+        harness.handle.dispose();
+      }
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('applies the selected area framing for every accepted area', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      for (const area of ['front', 'profile', 'rear', 'closeup-face', 'closeup-hand', 'closeup-banner']) {
+        const request = parseCapture(`?area=${area}`);
+        expect(request).not.toBeNull();
+        const harness = createSceneTestHarness(modules);
+        const model = createSceneModelFixture();
+        harness.handle.setModel(model.gltf, request);
+        const rig = harness.handle.getCameraRig();
+        const captured = sceneCameraSnapshot(rig.camera);
+        rig.setArea('full');
+        const full = sceneCameraSnapshot(rig.camera);
+        rig.setArea(area);
+        const selected = sceneCameraSnapshot(rig.camera);
+        expect(captured).toEqual(selected);
+        if (area.startsWith('closeup-')) expect(captured).not.toEqual(full);
+        else expect(captured).toEqual(full);
+        harness.handle.dispose();
+      }
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('applies phase, pause, capture suppression, close-up framing, and head override', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      const request = parseCapture('?area=closeup-hand&time=4.5&head=30');
+      expect(request).not.toBeNull();
+      const harness = createSceneTestHarness(modules);
+      const model = createSceneModelFixture({ withHead: true });
+      const motion = harness.handle.setModel(model.gltf, request);
+      expect(motion.getAngle()).toBe(335);
+      expect(motion.isPaused()).toBe(true);
+      expect(motion.getAnimationPhase()).toBe(4.5);
+      const rig = harness.handle.getCameraRig();
+      const captured = sceneCameraSnapshot(rig.camera);
+      rig.setArea('full');
+      expect(captured).not.toEqual(sceneCameraSnapshot(rig.camera));
+      rig.setArea('closeup-hand');
+      expect(captured).toEqual(sceneCameraSnapshot(rig.camera));
+      expect(model.head.quaternion.copyCalls).toBe(0);
+      motion.resume();
+      const frame = harness.renderer.animationLoops.at(-1);
+      frame(0);
+      expect(model.head.quaternion.copyCalls).toBe(1);
+      frame(1000);
+      expect(motion.getElapsed()).toBe(1);
+      expect(motion.getAngle()).toBe(335);
+      expect(motion.getAnimationPhase()).toBe(4.5);
+      expect(motion.isPaused()).toBe(false);
+      harness.handle.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('leaves default motion, framing, and head state untouched for an invalid request', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      const request = parseCapture('?area=side&head=30');
+      expect(request).toBeNull();
+      const harness = createSceneTestHarness(modules);
+      const model = createSceneModelFixture({ withHead: true });
+      const motion = harness.handle.setModel(model.gltf, request);
+      expect(motion.getAngle()).toBe(0);
+      expect(motion.isPaused()).toBe(false);
+      expect(motion.getAnimationPhase()).toBe(0);
+      const rig = harness.handle.getCameraRig();
+      const captured = sceneCameraSnapshot(rig.camera);
+      rig.setArea('full');
+      expect(captured).toEqual(sceneCameraSnapshot(rig.camera));
+      const frame = harness.renderer.animationLoops.at(-1);
+      frame(0);
+      expect(model.head.quaternion.copyCalls).toBe(0);
+      frame(1000);
+      expect(motion.getElapsed()).toBe(1);
+      expect(motion.getAngle()).toBe(18);
+      expect(motion.getAnimationPhase()).toBe(1);
+      expect(motion.isPaused()).toBe(false);
+      expect(model.head.quaternion.copyCalls).toBe(0);
+      harness.handle.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+});
+
 function createCameraRigScratch() {
   mkdirSync('temp', { recursive: true });
   if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
@@ -4281,6 +4461,216 @@ function createCameraRigFixture(camera, model, headBone) {
   });
   return rig;
 }
+
+describe('Yusuf demo capture URLs', () => {
+  it('accepts every documented area with frozen defaults', () => {
+    const areas = ['front', 'profile', 'rear', 'closeup-face', 'closeup-hand', 'closeup-banner'];
+    for (const area of areas) {
+      const request = parseCapture(`?area=${area}`);
+      expect(request).toEqual({ area, angle: null, head: null, time: 0 });
+      expect(Object.isFrozen(request)).toBe(true);
+      expect(() => {
+        request.area = 'front';
+      }).toThrow(TypeError);
+    }
+  });
+
+  it('accepts leading plus, negative, fractional, and wrapped angles', () => {
+    const cases = [
+      ['?angle=+90', 90],
+      ['?angle=-15.5', -15.5],
+      ['?angle=12.25', 12.25],
+      ['?angle=725', 725],
+      ['?angle=-405.5', -405.5],
+    ];
+    for (const [search, angle] of cases) {
+      const request = parseCapture(search);
+      expect(request).toEqual({ area: null, angle, head: null, time: 0 });
+      expect(Object.isFrozen(request)).toBe(true);
+      expect(requestedYaw(request, 25)).toBe(angle);
+    }
+  });
+
+  it('accepts head at -60, 0, and 60 and time at 0 and just below 20', () => {
+    const headCases = [
+      ['?head=-60', -60],
+      ['?head=0', 0],
+      ['?head=60', 60],
+      ['?head=+60', 60],
+    ];
+    for (const [search, head] of headCases) {
+      expect(parseCapture(search)).toEqual({ area: null, angle: null, head, time: 0 });
+    }
+    const timeCases = [
+      ['?time=0', 0],
+      ['?time=19.999', 19.999],
+      ['?time=+19.5', 19.5],
+    ];
+    for (const [search, time] of timeCases) {
+      expect(parseCapture(search)).toEqual({ area: null, angle: null, head: null, time });
+    }
+  });
+
+  it('supplies documented defaults and freezes omitted-parameter requests', () => {
+    const requests = [
+      [parseCapture('?head=15'), { area: null, angle: null, head: 15, time: 0 }],
+      [parseCapture('?time=5'), { area: null, angle: null, head: null, time: 5 }],
+      [parseCapture('?angle=30'), { area: null, angle: 30, head: null, time: 0 }],
+    ];
+    for (const [request, expected] of requests) {
+      expect(request).toEqual(expected);
+      expect(Object.isFrozen(request)).toBe(true);
+    }
+    const defaultRequest = parseCapture('?head=0');
+    expect(defaultRequest).toEqual({ area: null, angle: null, head: 0, time: 0 });
+    expect(requestedYaw(defaultRequest, 25)).toBe(25);
+    expect(requestedYaw(defaultRequest, 12)).toBe(12);
+  });
+
+  it('maps every area to its requested yaw and preserves explicit and default yaws', () => {
+    const areaYaws = [
+      ['front', 0],
+      ['profile', 90],
+      ['rear', 180],
+      ['closeup-face', 0],
+      ['closeup-hand', 0],
+      ['closeup-banner', 0],
+    ];
+    for (const [area, yaw] of areaYaws) {
+      expect(requestedYaw(parseCapture(`?area=${area}`), 25)).toBe(yaw);
+    }
+    const angleRequest = parseCapture('?angle=-25.5');
+    expect(requestedYaw(angleRequest, 25)).toBe(-25.5);
+    const defaultRequest = parseCapture('?time=3');
+    expect(requestedYaw(defaultRequest, 25)).toBe(25);
+  });
+
+  it('rejects bare or empty queries and empty parameter values', () => {
+    const searches = ['', '?', '&&', '?&', '?area=', '?angle=', '?head=', '?time=', '?head', '?area=front&head='];
+    for (const search of searches) {
+      expect(parseCapture(search)).toBeNull();
+    }
+  });
+
+  it('rejects malformed numeral grammar, whitespace padding, trailing text, and non-finite values', () => {
+    const huge = '9'.repeat(400);
+    const searches = [
+      '?angle= 45',
+      '?angle=45 ',
+      '?angle=%2045',
+      '?angle=45%20',
+      '?head=%0930',
+      '?time=10%0A',
+      '?angle=1e2',
+      '?angle=1E2',
+      '?angle=1e+2',
+      '?head=3e1',
+      '?time=1e-1',
+      '?angle=.5',
+      '?angle=5.',
+      '?angle=+.5',
+      '?angle=-.5',
+      '?head=-.5',
+      '?time=5.',
+      '?angle=12deg',
+      '?head=30deg',
+      '?time=5s',
+      '?area=frontx',
+      '?angle=12.5.5',
+      '?angle=+',
+      '?head=-',
+      `?angle=${huge}`,
+      `?head=-${huge}`,
+      `?time=${huge}`,
+    ];
+    for (const search of searches) {
+      expect(parseCapture(search)).toBeNull();
+    }
+  });
+
+  it('rejects malformed percent encoding in keys and values', () => {
+    const searches = [
+      '?area=%E0%A4%A',
+      '?area=%ZZ',
+      '?angle=%',
+      '?head=30%',
+      '?%E0%A4%A=front',
+      '?a%ZZrea=front',
+    ];
+    for (const search of searches) {
+      expect(parseCapture(search)).toBeNull();
+    }
+  });
+
+  it('rejects unknown, wrong-case, and repeated keys including encoded repeats', () => {
+    const searches = [
+      '?zoom=5',
+      '?area=front&foo=1',
+      '?time=5&mode=capture',
+      '?Area=front',
+      '?AREA=front',
+      '?Head=30',
+      '?TIME=5',
+      '?Angle=10',
+      '?head=10&head=20',
+      '?head=10&head=10',
+      '?angle=10&angle=20',
+      '?area=front&area=profile',
+      '?head=10&%68ead=20',
+      '?%68ead=10&head=20',
+      '?area=front&%61rea=profile',
+    ];
+    for (const search of searches) {
+      expect(parseCapture(search)).toBeNull();
+    }
+  });
+
+  it('rejects invalid areas and combining area with angle', () => {
+    const searches = [
+      '?area=side',
+      '?area=full',
+      '?area=Front',
+      '?area=CLOSEUP-FACE',
+      '?area=closeup',
+      '?area=closeup-body',
+      '?area=front%20',
+      '?area=front&angle=10',
+      '?angle=10&area=front',
+      '?area=profile&angle=0',
+      '?area=closeup-face&angle=-10.5',
+      '?area=rear&angle=+0',
+    ];
+    for (const search of searches) {
+      expect(parseCapture(search)).toBeNull();
+    }
+  });
+
+  it('rejects out-of-range head and time values and mixed requests atomically', () => {
+    const searches = [
+      '?head=-60.1',
+      '?head=60.1',
+      '?head=-61',
+      '?head=61',
+      '?head=1000',
+      '?head=-1000',
+      '?time=-0.1',
+      '?time=-1',
+      '?time=20',
+      '?time=20.1',
+      '?time=100',
+      '?area=front&head=61',
+      '?head=10&time=25',
+      '?angle=10&foo=1',
+      '?area=front&area=profile',
+      '?head=30&head=40',
+      '?area=front&angle=10&head=20',
+      '?head=30&time=',
+    ];
+    for (const search of searches) {
+      expect(parseCapture(search)).toBeNull();
+    }
+  });
+});
 
 describe('Yusuf demo capture head override', () => {
   it('applies a capture head angle when the head bone has no parent', async () => {

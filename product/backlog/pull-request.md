@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Cover the untested capture URL parser and capture-state application with behavioral tests.
-
-Existing Issue: The capture URL parser and yaw helper implement the entire hidden URL grammar, range checks, duplicate and unknown-key rejection, area and angle exclusion, defaults, and yaw selection, and the capture application path in the scene module maps a valid request into motion, camera, and head state, but the test suite exercises the parser only through two valid head-only parseCapture calls in the head-override tests and never tests rejection, defaults, area, angle, time, yaw selection, or capture state application. Severity: 5/10
-
-Existing Risk: 5/10 - A regression in the capture grammar or state application can silently accept an invalid request, reject a documented valid view, or apply a partial freeze, and only manual URL checks stand in the way.
-
-Proposal Risk: 2/10 - Table-driven unit and scene-stub tests pin the documented contract; the parser itself already matches the spec by inspection and should need no production change.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "add capture URL parser and capture application tests". Add a Yusuf demo capture URLs describe block in scripts/demo-yusuf.test.mjs that imports parseCapture and requestedYaw from demo/yusuf/capture.js and covers valid examples for every accepted area (front, profile, rear, closeup-face, closeup-hand, closeup-banner), angle with leading plus, negative, fractional, and wrapped values, head at -60, 0, and 60, time at 0 and just below 20, and omitted parameters producing the specified defaults and frozen object; requestedYaw returning the area yaw map (0, 90, 180, and 0 for close-ups), the explicit angle, and the default 25-degree yaw; and atomic rejection (null) for bare or empty query, empty values, whitespace padding, exponent notation, leading or trailing decimal points, trailing text, non-finite numbers, malformed percent encoding, unknown or wrong-case keys, repeated keys including encoded repeats, invalid areas, area with angle, and out-of-range head or time. Add a scene-level test using the existing page-module scratch and scene-stub harness, extending createSceneModelFixture with a head node when testing head override, to pass a parsed capture to scene.setModel and assert the displayed yaw mapping, animation phase override, pause and capture suppression, selected area, and head override are applied and an invalid request applies none of them. Keep all existing tests and production files unchanged unless a test exposes a real defect.
-
-
 * Add deterministic tests for the motion controller's takeover wait, resume ramp, capture hold, and gate hold.
 
 Existing Issue: The motion controller implements paused and resumed auto-turn state, hidden-time exclusion, context-clock suspension, capture phase and angle freezing, the three-second takeover wait, the 1.5-second smoothstep resume ramp, and gate-held pause and resume, but the test suite only checks first-frame and context-restore elapsed and angle through scene stubs and uses a fake motion object for all visitor-control tests, leaving the timing and state transitions untested. Severity: 5/10
