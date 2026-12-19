@@ -5,6 +5,7 @@ import math
 from mathutils import Vector
 
 import figure
+import rig
 from figure import (
     STAFF_X,
     STAFF_Y,
@@ -88,6 +89,48 @@ def _banner_point(u, t):
     return x, y, z
 
 
+def _smoothstep(edge0, edge1, value):
+    if value <= edge0:
+        return 0.0
+    if value >= edge1:
+        return 1.0
+    t = (value - edge0) / (edge1 - edge0)
+    return t * t * (3.0 - 2.0 * t)
+
+
+def _banner_weights(u):
+    ripple = u ** 1.35
+    if ripple <= 0.0:
+        return {'staff': 1.0}
+    third = _smoothstep(0.52, 0.86, u)
+    second = _smoothstep(0.18, 0.52, u) * (1.0 - third)
+    first = max(0.0, 1.0 - second - third)
+    weights = {'staff': 1.0 - ripple}
+    for bone, share in zip(rig.BANNER_BONES, (first, second, third)):
+        weight = ripple * share
+        if weight > 0.0:
+            weights[bone] = weight
+    return weights
+
+
+def bind_banner(banner, nu):
+    stride = nu + 1
+    groups = {}
+    for vertex in banner.data.vertices:
+        u = (vertex.index % stride) / nu
+        weights = _banner_weights(u)
+        total = sum(weights.values())
+        for bone, weight in weights.items():
+            weight /= total
+            if weight <= 0.0:
+                continue
+            group = groups.get(bone)
+            if group is None:
+                group = banner.vertex_groups.new(name=bone)
+                groups[bone] = group
+            group.add([vertex.index], weight, 'REPLACE')
+
+
 def build_banner():
     nu = 48
     nt = 120
@@ -118,7 +161,7 @@ def build_banner():
         face_mats=face_mats,
         recalc=False,
     )
-    bind(banner, 'staff')
+    bind_banner(banner, nu)
     return banner
 
 

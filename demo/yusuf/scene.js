@@ -1,4 +1,5 @@
-import { DirectionalLight, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { createMotion } from './motion.js';
 
 export function createScene({ canvas, status }) {
   if (!supportsWebgl2()) {
@@ -30,9 +31,11 @@ export function createScene({ canvas, status }) {
   let modelLoaded = false;
   let contextLost = false;
   let awaitingRunning = true;
+  let motion = null;
 
-  function frame() {
+  function frame(time) {
     if (!modelLoaded || contextLost) return;
+    if (motion !== null) motion.update(time);
     renderer.render(scene, camera);
     if (awaitingRunning) {
       awaitingRunning = false;
@@ -48,6 +51,7 @@ export function createScene({ canvas, status }) {
     contextEvent.preventDefault();
     contextLost = true;
     awaitingRunning = true;
+    if (motion !== null) motion.suspendClock();
     renderer.setAnimationLoop(null);
     status.showContextLost();
   });
@@ -58,13 +62,23 @@ export function createScene({ canvas, status }) {
   });
 
   return {
-    setModel(model) {
-      scene.add(model);
+    setModel(gltf) {
+      const turntable = new Group();
+      turntable.add(gltf.scene);
+      scene.add(turntable);
+      motion = createMotion({ model: gltf.scene, clips: gltf.animations ?? [], turntable });
       modelLoaded = true;
       startLoop();
+      return motion;
+    },
+    getMotion() {
+      return motion;
     },
     dispose() {
       renderer.setAnimationLoop(null);
+      if (motion !== null) motion.dispose();
+      motion = null;
+      modelLoaded = false;
       renderer.dispose();
     },
   };

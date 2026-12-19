@@ -14,6 +14,7 @@ ROOT = SOURCE_DIR.parents[2]
 if str(SOURCE_DIR) not in sys.path:
     sys.path.insert(0, str(SOURCE_DIR))
 
+import animate
 import banner
 import costume
 import export
@@ -89,6 +90,7 @@ def build_scene(plain=False):
     rig_obj = rig.build_rig(objects)
     if not plain:
         materials.finish_scene(objects)
+        animate.build_animation(rig_obj)
     return rig_obj
 
 

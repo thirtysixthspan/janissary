@@ -17,7 +17,7 @@ try {
   const scene = createScene({ canvas, status });
   if (scene !== null) {
     const gltf = await loadModel();
-    scene.setModel(gltf.scene);
+    scene.setModel(gltf);
   }
 } catch {
   showLoadFailure();
