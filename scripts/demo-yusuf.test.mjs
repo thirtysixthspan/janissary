@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { afterEach, describe, expect, it } from 'vitest';
 import { parseCapture, requestedYaw } from '../demo/yusuf/capture.js';
+import { createStatusController } from '../demo/yusuf/status.js';
 
 const MEGABYTE = 1_048_576;
 const MODEL_MAX_BYTES = 12 * MEGABYTE;
@@ -6393,5 +6395,631 @@ describe('Yusuf demo visitor controls', () => {
     } finally {
       environment.restore();
     }
+  });
+});
+
+const STATUS_LOADING_SENTENCE = 'Loading 3D viewer…';
+const STATUS_WEBGL_SENTENCE = 'This demo requires WebGL, which is unavailable in this browser.';
+const STATUS_LOAD_FAILURE_SENTENCE = 'This demo could not load its 3D viewer.';
+
+function createStatusSlot() {
+  const slot = {
+    hidden: true,
+    textContent: STATUS_LOADING_SENTENCE,
+    dataset: {
+      webglFailure: STATUS_WEBGL_SENTENCE,
+      loadFailure: STATUS_LOAD_FAILURE_SENTENCE,
+    },
+  };
+  slot.getAttribute = (name) => {
+    if (name === 'data-webgl-failure') return slot.dataset.webglFailure;
+    if (name === 'data-load-failure') return slot.dataset.loadFailure;
+    return null;
+  };
+  return slot;
+}
+
+describe('Yusuf demo status controller', () => {
+  it('restores the loading slot visibility and text with a disabled input state', () => {
+    const slot = createStatusSlot();
+    const controller = createStatusController(slot);
+    expect(controller.getState()).toBe('loading');
+    expect(controller.isInputEnabled()).toBe(false);
+    expect(slot.hidden).toBe(false);
+    expect(slot.textContent).toBe(STATUS_LOADING_SENTENCE);
+  });
+
+  it('writes each failure sentence, shows the slot, and disables input once', () => {
+    const cases = [
+      ['showWebglUnavailable', 'webgl-unavailable', STATUS_WEBGL_SENTENCE],
+      ['showLoadFailure', 'load-failed', STATUS_LOAD_FAILURE_SENTENCE],
+      ['showContextLost', 'context-lost', STATUS_WEBGL_SENTENCE],
+    ];
+    for (const [method, state, sentence] of cases) {
+      const slot = createStatusSlot();
+      const controller = createStatusController(slot);
+      const changes = [];
+      controller.onInputEnabledChange((enabled) => {
+        changes.push(enabled);
+      });
+      controller[method]();
+      expect(controller.getState()).toBe(state);
+      expect(controller.isInputEnabled()).toBe(false);
+      expect(slot.hidden).toBe(false);
+      expect(slot.textContent).toBe(sentence);
+      expect(changes).toEqual([]);
+      controller.showRunning();
+      expect(changes).toEqual([true]);
+      controller[method]();
+      expect(controller.getState()).toBe(state);
+      expect(controller.isInputEnabled()).toBe(false);
+      expect(slot.hidden).toBe(false);
+      expect(slot.textContent).toBe(sentence);
+      expect(changes).toEqual([true, false]);
+      controller[method]();
+      expect(controller.getState()).toBe(state);
+      expect(controller.isInputEnabled()).toBe(false);
+      expect(slot.hidden).toBe(false);
+      expect(slot.textContent).toBe(sentence);
+      expect(changes).toEqual([true, false]);
+    }
+  });
+
+  it('hides and clears the slot and enables input once when running', () => {
+    const slot = createStatusSlot();
+    const controller = createStatusController(slot);
+    const changes = [];
+    controller.onInputEnabledChange((enabled) => {
+      changes.push(enabled);
+    });
+    controller.showRunning();
+    expect(controller.getState()).toBe('running');
+    expect(controller.isInputEnabled()).toBe(true);
+    expect(slot.hidden).toBe(true);
+    expect(slot.textContent).toBe('');
+    expect(changes).toEqual([true]);
+    controller.showRunning();
+    expect(controller.getState()).toBe('running');
+    expect(controller.isInputEnabled()).toBe(true);
+    expect(slot.hidden).toBe(true);
+    expect(slot.textContent).toBe('');
+    expect(changes).toEqual([true]);
+  });
+
+  it('stops notifying an unsubscribed listener without stopping other listeners', () => {
+    const controller = createStatusController(createStatusSlot());
+    const first = [];
+    const second = [];
+    const unsubscribe = controller.onInputEnabledChange((enabled) => {
+      first.push(enabled);
+    });
+    controller.onInputEnabledChange((enabled) => {
+      second.push(enabled);
+    });
+    controller.showRunning();
+    expect(first).toEqual([true]);
+    expect(second).toEqual([true]);
+    unsubscribe();
+    unsubscribe();
+    controller.showWebglUnavailable();
+    expect(first).toEqual([true]);
+    expect(second).toEqual([true, false]);
+  });
+});
+
+const VIEWER_STUB_THREE = `
+export const state = { managers: [] };
+export class LoadingManager {
+  constructor() {
+    this.onError = null;
+    state.managers.push(this);
+  }
+}
+`;
+
+const VIEWER_STUB_GLTF_LOADER = `
+export const state = { loaders: [], calls: [] };
+export class GLTFLoader {
+  constructor(manager) {
+    this.manager = manager;
+    state.loaders.push(this);
+  }
+  load(url, onLoad, onProgress, onError) {
+    state.calls.push({ loader: this, url, onLoad, onProgress, onError });
+  }
+}
+`;
+
+function createViewerScratch() {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const directory = mkdtempSync(path.join(fixture, 'viewer-'));
+  const threePath = path.join(directory, 'stub-three.js');
+  const loaderPath = path.join(directory, 'stub-gltf-loader.js');
+  const viewerPath = path.join(directory, 'viewer.js');
+  writeFileSync(threePath, VIEWER_STUB_THREE);
+  writeFileSync(loaderPath, VIEWER_STUB_GLTF_LOADER);
+  const source = readFileSync(path.join(DEMO_DIR, 'viewer.js'), 'utf8')
+    .replaceAll("from 'three'", "from './stub-three.js'")
+    .replaceAll("from 'three/addons/loaders/GLTFLoader.js'", "from './stub-gltf-loader.js'");
+  writeFileSync(viewerPath, source);
+  return { threePath, loaderPath, viewerPath };
+}
+
+async function loadViewerModules() {
+  const scratch = createViewerScratch();
+  const three = await import(pathToFileURL(scratch.threePath).href);
+  const loader = await import(pathToFileURL(scratch.loaderPath).href);
+  const viewer = await import(pathToFileURL(scratch.viewerPath).href);
+  return { three, loader, viewer };
+}
+
+describe('Yusuf demo model loader', () => {
+  it('resolves with the loaded gltf through the declared model URL and loading manager', async () => {
+    const { three, loader, viewer } = await loadViewerModules();
+    const pending = viewer.loadModel();
+    expect(three.state.managers).toHaveLength(1);
+    expect(loader.state.loaders).toHaveLength(1);
+    expect(loader.state.calls).toHaveLength(1);
+    const manager = three.state.managers[0];
+    const instance = loader.state.loaders[0];
+    const call = loader.state.calls[0];
+    expect(instance.manager).toBe(manager);
+    expect(call.loader).toBe(instance);
+    expect(call.url).toBe('./yusuf.glb');
+    expect(call.onProgress).toBeUndefined();
+    expect(typeof call.onLoad).toBe('function');
+    expect(typeof call.onError).toBe('function');
+    expect(typeof manager.onError).toBe('function');
+    const gltf = { scene: { name: 'yusuf' }, animations: [] };
+    call.onLoad(gltf);
+    await expect(pending).resolves.toBe(gltf);
+  });
+
+  it('rejects with loader errors and wraps non-error reasons', async () => {
+    const { loader, viewer } = await loadViewerModules();
+    const firstPending = viewer.loadModel();
+    const firstError = new Error('network failure');
+    loader.state.calls[0].onError(firstError);
+    await expect(firstPending).rejects.toBe(firstError);
+
+    const secondPending = viewer.loadModel();
+    loader.state.calls[1].onError('offline');
+    await expect(secondPending).rejects.toThrow(/^Failed to load offline$/);
+  });
+
+  it('rejects when the loading manager reports an embedded texture or missing item', async () => {
+    const { loader, viewer } = await loadViewerModules();
+    for (const url of ['embedded texture', './missing.glb']) {
+      const pending = viewer.loadModel();
+      const call = loader.state.calls.at(-1);
+      call.loader.manager.onError(url);
+      await expect(pending).rejects.toThrow(`Failed to load ${url}`);
+    }
+  });
+
+  it('settles once and ignores callbacks that arrive after settlement', async () => {
+    const { loader, viewer } = await loadViewerModules();
+    const failed = viewer.loadModel();
+    const failedCall = loader.state.calls.at(-1);
+    const firstError = new Error('first failure');
+    failedCall.onError(firstError);
+    failedCall.onError(new Error('second failure'));
+    failedCall.loader.manager.onError('./late-missing.glb');
+    failedCall.onLoad({ scene: { name: 'late success' } });
+    await expect(failed).rejects.toBe(firstError);
+
+    const loaded = viewer.loadModel();
+    const loadedCall = loader.state.calls.at(-1);
+    const gltf = { scene: { name: 'first success' }, animations: [] };
+    loadedCall.onLoad(gltf);
+    loadedCall.onLoad({ scene: { name: 'second success' } });
+    loadedCall.onError(new Error('late failure'));
+    loadedCall.loader.manager.onError('./late-missing.glb');
+    await expect(loaded).resolves.toBe(gltf);
+  });
+});
+
+const STARTUP_STATUS_WRAPPER = `
+import { createStatusController as createRealStatusController } from './real-status.js';
+import { log } from './log.js';
+
+export const controllers = [];
+
+export function createStatusController(slot) {
+  const controller = createRealStatusController(slot);
+  controllers.push(controller);
+  log.push({ type: 'status', controller });
+  return controller;
+}
+`;
+
+const STARTUP_SCENE_STUBS = {
+  ok: `
+import { log } from './log.js';
+
+export function createScene(options) {
+  log.push({ type: 'createScene', options });
+  return {
+    setModel(gltf, capture) {
+      log.push({ type: 'setModel', gltf, capture });
+      return { motion: true };
+    },
+    getCameraRig() {
+      return { cameraRig: true };
+    },
+    setControls(controls) {
+      log.push({ type: 'setControls', controls });
+    },
+  };
+}
+`,
+  throw: `
+import { log } from './log.js';
+
+export function createScene(options) {
+  log.push({ type: 'createScene', options });
+  throw new Error('scene startup failed');
+}
+`,
+  'setModel-throws': `
+import { log } from './log.js';
+
+export function createScene(options) {
+  log.push({ type: 'createScene', options });
+  return {
+    setModel(gltf, capture) {
+      log.push({ type: 'setModel', gltf, capture });
+      throw new Error('model application failed');
+    },
+    getCameraRig() {
+      return { cameraRig: true };
+    },
+    setControls() {
+      log.push({ type: 'setControls' });
+    },
+  };
+}
+`,
+};
+
+const STARTUP_VIEWER_STUBS = {
+  ok: `
+import { log } from './log.js';
+
+export function loadModel() {
+  log.push({ type: 'loadModel' });
+  return Promise.resolve({ scene: { name: 'stub-gltf' }, animations: [] });
+}
+`,
+  reject: `
+import { log } from './log.js';
+
+export function loadModel() {
+  log.push({ type: 'loadModel' });
+  return Promise.reject(new Error('model startup failed'));
+}
+`,
+  throw: `
+import { log } from './log.js';
+
+export function loadModel() {
+  log.push({ type: 'loadModel' });
+  throw new Error('model startup failed');
+}
+`,
+};
+
+const STARTUP_CONTROLS_STUB = `
+import { log } from './log.js';
+
+export function createControls(options) {
+  log.push({ type: 'createControls', options });
+  return { controls: true };
+}
+`;
+
+function createStartupScratch({ sceneMode = 'ok', modelMode = 'ok' } = {}) {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const directory = mkdtempSync(path.join(fixture, 'startup-'));
+  writeFileSync(path.join(directory, 'main.js'), readFileSync(path.join(DEMO_DIR, 'main.js'), 'utf8'));
+  writeFileSync(path.join(directory, 'capture.js'), readFileSync(path.join(DEMO_DIR, 'capture.js'), 'utf8'));
+  writeFileSync(path.join(directory, 'real-status.js'), readFileSync(path.join(DEMO_DIR, 'status.js'), 'utf8'));
+  writeFileSync(path.join(directory, 'log.js'), 'export const log = [];\n');
+  writeFileSync(path.join(directory, 'status.js'), STARTUP_STATUS_WRAPPER);
+  writeFileSync(path.join(directory, 'scene.js'), STARTUP_SCENE_STUBS[sceneMode]);
+  writeFileSync(path.join(directory, 'viewer.js'), STARTUP_VIEWER_STUBS[modelMode]);
+  writeFileSync(path.join(directory, 'controls.js'), STARTUP_CONTROLS_STUB);
+  return {
+    mainPath: path.join(directory, 'main.js'),
+    logPath: path.join(directory, 'log.js'),
+    statusPath: path.join(directory, 'status.js'),
+  };
+}
+
+function createStartupWindow() {
+  const listeners = new Map();
+
+  function listenerCapture(options) {
+    return options === true || options?.capture === true;
+  }
+
+  function addEventListener(type, listener, options) {
+    let entries = listeners.get(type);
+    if (entries === undefined) {
+      entries = [];
+      listeners.set(type, entries);
+    }
+    entries.push({ listener, capture: listenerCapture(options) });
+  }
+
+  function removeEventListener(type, listener, options) {
+    const entries = listeners.get(type);
+    if (entries === undefined) return;
+    const capture = listenerCapture(options);
+    const remaining = entries.filter((entry) => entry.listener !== listener || entry.capture !== capture);
+    if (remaining.length === 0) listeners.delete(type);
+    else listeners.set(type, remaining);
+  }
+
+  function dispatch(type, event) {
+    const entries = listeners.get(type) ?? [];
+    for (const entry of entries) entry.listener(event);
+  }
+
+  return {
+    addEventListener,
+    removeEventListener,
+    dispatch,
+    listenerTypes() {
+      return [...listeners.keys()].toSorted((a, b) => a.localeCompare(b));
+    },
+    listenerCount(type) {
+      return listeners.get(type)?.length ?? 0;
+    },
+    listenerCaptures(type) {
+      return (listeners.get(type) ?? []).map((entry) => entry.capture);
+    },
+  };
+}
+
+function installStartupGlobals({ slot, canvas, search, windowStub, log }) {
+  const saved = new Map();
+
+  function setGlobal(name, value) {
+    saved.set(name, { had: Object.hasOwn(globalThis, name), value: globalThis[name] });
+    Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+  }
+
+  class Event {
+    constructor(type) {
+      this.type = type;
+    }
+  }
+
+  setGlobal('document', {
+    querySelector(selector) {
+      if (selector === '#status') return slot;
+      if (selector === '#scene') return canvas;
+      return null;
+    },
+  });
+  setGlobal('window', windowStub);
+  setGlobal('location', {
+    get search() {
+      log.push({ type: 'location.search' });
+      return search;
+    },
+  });
+  setGlobal('Event', Event);
+  setGlobal('dispatchEvent', (event) => {
+    log.push({ type: 'dispatchEvent', event });
+    windowStub.dispatch(event.type, event);
+  });
+
+  return {
+    restore() {
+      for (const [name, entry] of saved) {
+        if (entry.had) {
+          Object.defineProperty(globalThis, name, { value: entry.value, configurable: true, writable: true });
+        } else {
+          Reflect.deleteProperty(globalThis, name);
+        }
+      }
+    },
+  };
+}
+
+async function runStartupScenario({ search, sceneMode = 'ok', modelMode = 'ok' }) {
+  const scratch = createStartupScratch({ sceneMode, modelMode });
+  const logModule = await import(pathToFileURL(scratch.logPath).href);
+  const statusModule = await import(pathToFileURL(scratch.statusPath).href);
+  const slot = createStatusSlot();
+  const canvas = { name: 'canvas' };
+  const windowStub = createStartupWindow();
+  const globals = installStartupGlobals({ slot, canvas, search, windowStub, log: logModule.log });
+  try {
+    await import(pathToFileURL(scratch.mainPath).href);
+  } finally {
+    globals.restore();
+  }
+  return {
+    slot,
+    canvas,
+    log: logModule.log,
+    controllers: statusModule.controllers,
+    windowStub,
+  };
+}
+
+function classicWatchdogSource() {
+  const html = readFileSync(path.join(DEMO_DIR, 'index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+  const classic = scripts.filter(([, attributes]) => (
+    htmlAttribute(attributes, 'src') === null && (htmlAttribute(attributes, 'type') ?? '').trim() === ''
+  ));
+  expect(classic).toHaveLength(1);
+  return classic[0][2];
+}
+
+function runClassicWatchdog({ protocol, slot }) {
+  const windowStub = createStartupWindow();
+  runInNewContext(classicWatchdogSource(), {
+    document: {
+      getElementById(id) {
+        return id === 'status' ? slot : null;
+      },
+    },
+    window: windowStub,
+    location: { protocol },
+  });
+  return windowStub;
+}
+
+describe('Yusuf demo startup failure handling', () => {
+  it('dispatches the boot event before capture, scene, model, and control wiring on success', async () => {
+    const result = await runStartupScenario({ search: '?head=15' });
+    expect(result.controllers).toHaveLength(1);
+    const status = result.controllers[0];
+    expect(status.getState()).toBe('loading');
+    expect(status.isInputEnabled()).toBe(false);
+    const entries = result.log;
+    const types = entries.map((entry) => entry.type);
+    expect(types).toEqual([
+      'status',
+      'dispatchEvent',
+      'location.search',
+      'createScene',
+      'loadModel',
+      'setModel',
+      'createControls',
+      'setControls',
+    ]);
+    const dispatchEntry = entries.find((entry) => entry.type === 'dispatchEvent');
+    expect(dispatchEntry.event.type).toBe('janissary-demo-booted');
+    const createSceneEntry = entries.find((entry) => entry.type === 'createScene');
+    expect(createSceneEntry.options.canvas).toBe(result.canvas);
+    expect(createSceneEntry.options.status).toBe(status);
+    const setModelEntry = entries.find((entry) => entry.type === 'setModel');
+    expect(setModelEntry.gltf).toEqual({ scene: { name: 'stub-gltf' }, animations: [] });
+    expect(setModelEntry.capture).toEqual({ area: null, angle: null, head: 15, time: 0 });
+    const createControlsEntry = entries.find((entry) => entry.type === 'createControls');
+    expect(createControlsEntry.options.canvas).toBe(result.canvas);
+    expect(createControlsEntry.options.status).toBe(status);
+    expect(createControlsEntry.options.motion).toEqual({ motion: true });
+    expect(createControlsEntry.options.cameraRig).toEqual({ cameraRig: true });
+    const setControlsEntry = entries.find((entry) => entry.type === 'setControls');
+    expect(setControlsEntry.controls).toEqual({ controls: true });
+    expect(result.slot.hidden).toBe(false);
+    expect(result.slot.textContent).toBe(STATUS_LOADING_SENTENCE);
+  });
+
+  it('reaches the load-failure state with input disabled when capture parsing throws', async () => {
+    const result = await runStartupScenario({ search: undefined });
+    expect(result.controllers).toHaveLength(2);
+    const status = result.controllers.at(-1);
+    expect(status.getState()).toBe('load-failed');
+    expect(status.isInputEnabled()).toBe(false);
+    expect(result.slot.hidden).toBe(false);
+    expect(result.slot.textContent).toBe(STATUS_LOAD_FAILURE_SENTENCE);
+    expect(result.controllers[0].getState()).toBe('loading');
+    expect(result.controllers[0].isInputEnabled()).toBe(false);
+    const types = result.log.map((entry) => entry.type);
+    expect(types).toEqual(['status', 'dispatchEvent', 'location.search', 'status']);
+  });
+
+  it('reaches the load-failure state with input disabled when scene creation throws', async () => {
+    const result = await runStartupScenario({ search: '?area=front', sceneMode: 'throw' });
+    expect(result.controllers).toHaveLength(2);
+    const status = result.controllers.at(-1);
+    expect(status.getState()).toBe('load-failed');
+    expect(status.isInputEnabled()).toBe(false);
+    expect(result.slot.hidden).toBe(false);
+    expect(result.slot.textContent).toBe(STATUS_LOAD_FAILURE_SENTENCE);
+    expect(result.controllers[0].getState()).toBe('loading');
+    expect(result.controllers[0].isInputEnabled()).toBe(false);
+    const types = result.log.map((entry) => entry.type);
+    expect(types).toEqual(['status', 'dispatchEvent', 'location.search', 'createScene', 'status']);
+    const createSceneEntry = result.log.find((entry) => entry.type === 'createScene');
+    expect(createSceneEntry.options.status).toBe(result.controllers[0]);
+  });
+
+  it('reaches the load-failure state with input disabled when model loading throws or rejects', async () => {
+    for (const modelMode of ['reject', 'throw']) {
+      const result = await runStartupScenario({ search: '?head=10', modelMode });
+      expect(result.controllers).toHaveLength(2);
+      const status = result.controllers.at(-1);
+      expect(status.getState()).toBe('load-failed');
+      expect(status.isInputEnabled()).toBe(false);
+      expect(result.slot.hidden).toBe(false);
+      expect(result.slot.textContent).toBe(STATUS_LOAD_FAILURE_SENTENCE);
+      expect(result.controllers[0].getState()).toBe('loading');
+      expect(result.controllers[0].isInputEnabled()).toBe(false);
+      const types = result.log.map((entry) => entry.type);
+      expect(types).toEqual(['status', 'dispatchEvent', 'location.search', 'createScene', 'loadModel', 'status']);
+    }
+  });
+
+  it('reaches the load-failure state with input disabled when scene.setModel throws', async () => {
+    const result = await runStartupScenario({ search: '?head=10', sceneMode: 'setModel-throws' });
+    expect(result.controllers).toHaveLength(2);
+    const status = result.controllers.at(-1);
+    expect(status.getState()).toBe('load-failed');
+    expect(status.isInputEnabled()).toBe(false);
+    expect(result.slot.hidden).toBe(false);
+    expect(result.slot.textContent).toBe(STATUS_LOAD_FAILURE_SENTENCE);
+    expect(result.controllers[0].getState()).toBe('loading');
+    expect(result.controllers[0].isInputEnabled()).toBe(false);
+    const types = result.log.map((entry) => entry.type);
+    expect(types).toEqual([
+      'status',
+      'dispatchEvent',
+      'location.search',
+      'createScene',
+      'loadModel',
+      'setModel',
+      'status',
+    ]);
+  });
+
+  it('shows the load-failure sentence for a file URL without arming watchdog listeners', () => {
+    const slot = createStatusSlot();
+    const windowStub = runClassicWatchdog({ protocol: 'file:', slot });
+    expect(slot.hidden).toBe(false);
+    expect(slot.textContent).toBe(STATUS_LOAD_FAILURE_SENTENCE);
+    expect(windowStub.listenerTypes()).toEqual([]);
+  });
+
+  it('shows the load-failure sentence and disarms the watchdog for pre-boot errors', () => {
+    for (const type of ['error', 'unhandledrejection']) {
+      const slot = createStatusSlot();
+      const windowStub = runClassicWatchdog({ protocol: 'http:', slot });
+      expect(windowStub.listenerTypes()).toEqual(['error', 'janissary-demo-booted', 'unhandledrejection']);
+      expect(windowStub.listenerCaptures('error')).toEqual([true]);
+      expect(slot.hidden).toBe(true);
+      expect(slot.textContent).toBe(STATUS_LOADING_SENTENCE);
+      windowStub.dispatch(type, { type });
+      expect(slot.hidden).toBe(false);
+      expect(slot.textContent).toBe(STATUS_LOAD_FAILURE_SENTENCE);
+      expect(windowStub.listenerTypes()).toEqual([]);
+      slot.textContent = 'after disarm';
+      windowStub.dispatch(type, { type });
+      expect(slot.textContent).toBe('after disarm');
+    }
+  });
+
+  it('disarms the watchdog on the boot event so later errors and rejections are ignored', () => {
+    const slot = createStatusSlot();
+    const windowStub = runClassicWatchdog({ protocol: 'http:', slot });
+    expect(windowStub.listenerTypes()).toEqual(['error', 'janissary-demo-booted', 'unhandledrejection']);
+    windowStub.dispatch('janissary-demo-booted', { type: 'janissary-demo-booted' });
+    expect(windowStub.listenerTypes()).toEqual([]);
+    expect(slot.hidden).toBe(true);
+    expect(slot.textContent).toBe(STATUS_LOADING_SENTENCE);
+    windowStub.dispatch('error', { type: 'error' });
+    windowStub.dispatch('unhandledrejection', { type: 'unhandledrejection' });
+    expect(slot.hidden).toBe(true);
+    expect(slot.textContent).toBe(STATUS_LOADING_SENTENCE);
   });
 });
