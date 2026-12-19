@@ -1305,56 +1305,122 @@ function validateDelivery(rootDir = REPO_ROOT, moduleGraph) {
   return resources;
 }
 
-function hasMethodCall(tokens, methodName) {
-  for (let index = 0; index < tokens.length - 2; index += 1) {
-    if (
-      tokens[index].type === 'punct'
-      && tokens[index].value === '.'
-      && tokens[index + 1].type === 'identifier'
-      && tokens[index + 1].value === methodName
-      && tokens[index + 2].type === 'punct'
-      && tokens[index + 2].value === '('
-    ) {
-      return true;
-    }
-  }
-  return false;
+function isPunctuation(token, value) {
+  return token?.type === 'punct' && token.value === value;
 }
 
-function hasMethodCallWithStringArgument(tokens, methodName, argument) {
-  for (let index = 0; index < tokens.length - 4; index += 1) {
-    if (
-      tokens[index].type === 'punct'
-      && tokens[index].value === '.'
-      && tokens[index + 1].type === 'identifier'
-      && tokens[index + 1].value === methodName
-      && tokens[index + 2].type === 'punct'
-      && tokens[index + 2].value === '('
-      && tokens[index + 3].type === 'string'
-      && tokens[index + 3].value === argument
-      && tokens[index + 4].type === 'punct'
-      && tokens[index + 4].value === ')'
-    ) {
-      return true;
-    }
-  }
-  return false;
+function isPlainIdentifier(tokens, index) {
+  if (tokens[index]?.type !== 'identifier') return false;
+  return !isPunctuation(tokens[index - 1], '.');
 }
 
-function hasConstructorCall(tokens, className) {
+function constructorCallBindings(tokens, className) {
+  let called = false;
+  const bindings = new Set();
   for (let index = 0; index < tokens.length - 2; index += 1) {
     if (
-      tokens[index].type === 'identifier'
-      && tokens[index].value === 'new'
-      && tokens[index + 1].type === 'identifier'
-      && tokens[index + 1].value === className
-      && tokens[index + 2].type === 'punct'
-      && tokens[index + 2].value === '('
+      !isPlainIdentifier(tokens, index)
+      || tokens[index].value !== 'new'
+      || tokens[index + 1].type !== 'identifier'
+      || tokens[index + 1].value !== className
+      || !isPunctuation(tokens[index + 2], '(')
     ) {
-      return true;
+      continue;
+    }
+    called = true;
+    if (isPunctuation(tokens[index - 1], '=') && isPlainIdentifier(tokens, index - 2)) {
+      bindings.add(tokens[index - 2].value);
     }
   }
-  return false;
+  return { called, bindings };
+}
+
+function methodCalls(tokens, methodName) {
+  const calls = [];
+  for (let index = 1; index < tokens.length - 2; index += 1) {
+    if (
+      !isPunctuation(tokens[index], '.')
+      || tokens[index + 1].type !== 'identifier'
+      || tokens[index + 1].value !== methodName
+      || !isPunctuation(tokens[index + 2], '(')
+    ) {
+      continue;
+    }
+    const receiver = isPlainIdentifier(tokens, index - 1) ? tokens[index - 1].value : null;
+    calls.push({ receiver, argument: tokens[index + 3], closing: tokens[index + 4] });
+  }
+  return calls;
+}
+
+function hasMethodCallWithStringArgument(tokens, receiver, methodName, argument) {
+  return methodCalls(tokens, methodName).some((call) => (
+    call.receiver === receiver
+    && call.argument?.type === 'string'
+    && call.argument.value === argument
+    && isPunctuation(call.closing, ')')
+  ));
+}
+
+function hasMethodCallWithIdentifierArgument(tokens, receivers, methodName, identifiers) {
+  return methodCalls(tokens, methodName).some((call) => (
+    call.receiver !== null
+    && receivers.has(call.receiver)
+    && call.argument?.type === 'identifier'
+    && identifiers.has(call.argument.value)
+    && isPunctuation(call.closing, ')')
+  ));
+}
+
+function importedBindingFromClause(clauseTokens, importedName) {
+  if (clauseTokens.length === 0) return null;
+  if (clauseTokens[0].type === 'identifier') {
+    return clauseTokens[0].value === importedName ? clauseTokens[0].value : null;
+  }
+  if (!isPunctuation(clauseTokens[0], '{')) return null;
+  let cursor = 1;
+  while (cursor < clauseTokens.length && !isPunctuation(clauseTokens[cursor], '}')) {
+    if (clauseTokens[cursor].type !== 'identifier') {
+      cursor += 1;
+      continue;
+    }
+    const imported = clauseTokens[cursor].value;
+    let local = imported;
+    cursor += 1;
+    if (clauseTokens[cursor]?.type === 'identifier' && clauseTokens[cursor].value === 'as') {
+      local = clauseTokens[cursor + 1]?.type === 'identifier' ? clauseTokens[cursor + 1].value : null;
+      cursor += 2;
+    }
+    if (imported === importedName && local !== null) return local;
+    while (
+      cursor < clauseTokens.length
+      && !isPunctuation(clauseTokens[cursor], ',')
+      && !isPunctuation(clauseTokens[cursor], '}')
+    ) {
+      cursor += 1;
+    }
+    if (isPunctuation(clauseTokens[cursor], ',')) cursor += 1;
+  }
+  return null;
+}
+
+function importedLocalBinding(tokens, specifier, importedName) {
+  for (let index = 0; index < tokens.length; index += 1) {
+    if (!isPlainIdentifier(tokens, index) || tokens[index].value !== 'import') continue;
+    const next = tokens[index + 1];
+    if (next === undefined || (next.type === 'punct' && ['(', '.'].includes(next.value))) continue;
+    for (let cursor = index + 1; cursor < tokens.length - 1; cursor += 1) {
+      if (isPunctuation(tokens[cursor], ';')) break;
+      if (tokens[cursor].type !== 'identifier' || tokens[cursor].value !== 'from') continue;
+      const source = tokens[cursor + 1];
+      if (source.type !== 'string') continue;
+      if (source.value === specifier) {
+        return importedBindingFromClause(tokens.slice(index + 1, cursor), importedName);
+      }
+      index = cursor + 1;
+      break;
+    }
+  }
+  return null;
 }
 
 function resolveVendorAsset(vendorDir, relative) {
@@ -1403,27 +1469,54 @@ function validateModelExtensions(json, rootDir = REPO_ROOT) {
     if (moduleFile === null || !existsSync(moduleFile) || !statSync(moduleFile).isFile()) {
       throw unconfigured(extension, `vendored loader module ${loader.module} is missing`);
     }
-    const imported = (moduleGraph.get(viewerFile) ?? []).some(({ target }) => target === moduleFile);
-    if (!imported || !resources.has(moduleFile)) {
+    const importEdges = (moduleGraph.get(viewerFile) ?? []).filter(({ target }) => target === moduleFile);
+    if (importEdges.length === 0 || !resources.has(moduleFile)) {
       throw unconfigured(extension, `viewer.js does not import vendored loader module ${loader.module}`);
     }
     const tokens = resolveViewerTokens();
-    if (loader.loaderClass !== undefined && !hasConstructorCall(tokens, loader.loaderClass)) {
+    const modelLoaderBindings = constructorCallBindings(tokens, 'GLTFLoader').bindings;
+    if (loader.loaderClass === undefined) {
+      const decoderBinding = importEdges
+        .map(({ specifier }) => importedLocalBinding(tokens, specifier, 'MeshoptDecoder'))
+        .find((binding) => binding !== null);
+      if (decoderBinding === undefined) {
+        throw unconfigured(extension, `viewer.js does not import MeshoptDecoder from vendored loader module ${loader.module}`);
+      }
+      if (methodCalls(tokens, loader.setter).length === 0) {
+        throw unconfigured(extension, `viewer.js does not call ${loader.setter}`);
+      }
+      const decoderBindings = new Set([decoderBinding]);
+      if (!hasMethodCallWithIdentifierArgument(tokens, modelLoaderBindings, loader.setter, decoderBindings)) {
+        throw unconfigured(extension, `viewer.js does not pass imported decoder ${decoderBinding} to ${loader.setter} on the model loader`);
+      }
+      continue;
+    }
+    const construction = constructorCallBindings(tokens, loader.loaderClass);
+    if (!construction.called) {
       throw unconfigured(extension, `viewer.js does not construct ${loader.loaderClass}`);
     }
-    if (!hasMethodCall(tokens, loader.setter)) {
+    if (construction.bindings.size === 0) {
+      throw unconfigured(extension, `viewer.js does not bind constructed ${loader.loaderClass}`);
+    }
+    const expectedPath = `./vendor/three/${loader.decoderDir}/`;
+    const configuredBindings = new Set(
+      [...construction.bindings].filter((identifier) => (
+        hasMethodCallWithStringArgument(tokens, identifier, loader.pathSetter, expectedPath)
+      )),
+    );
+    if (configuredBindings.size === 0) {
+      throw unconfigured(extension, `viewer.js does not set ${loader.pathSetter} to ${expectedPath}`);
+    }
+    if (methodCalls(tokens, loader.setter).length === 0) {
       throw unconfigured(extension, `viewer.js does not call ${loader.setter}`);
     }
-    if (loader.decoderDir !== undefined) {
-      const expectedPath = `./vendor/three/${loader.decoderDir}/`;
-      if (!hasMethodCallWithStringArgument(tokens, loader.pathSetter, expectedPath)) {
-        throw unconfigured(extension, `viewer.js does not set ${loader.pathSetter} to ${expectedPath}`);
-      }
-      for (const file of loader.files) {
-        const decoderFile = resolveVendorAsset(vendorDir, path.posix.join(loader.decoderDir, file));
-        if (decoderFile === null || !existsSync(decoderFile) || !statSync(decoderFile).isFile()) {
-          throw new Error(`model requires local decoder asset ${file}`);
-        }
+    if (!hasMethodCallWithIdentifierArgument(tokens, modelLoaderBindings, loader.setter, configuredBindings)) {
+      throw unconfigured(extension, `viewer.js does not call ${loader.setter} on the model loader with constructed ${loader.loaderClass}`);
+    }
+    for (const file of loader.files) {
+      const decoderFile = resolveVendorAsset(vendorDir, path.posix.join(loader.decoderDir, file));
+      if (decoderFile === null || !existsSync(decoderFile) || !statSync(decoderFile).isFile()) {
+        throw new Error(`model requires local decoder asset ${file}`);
       }
     }
   }
@@ -2467,6 +2560,81 @@ describe('Yusuf demo static delivery', () => {
     expect(() => validateModelExtensions({ extensionsRequired: ['KHR_draco_mesh_compression'] }, scratch)).toThrow(
       'model requires an unconfigured required extension KHR_draco_mesh_compression: viewer.js does not construct DRACOLoader',
     );
+  });
+
+  it('rejects extension loaders whose decoder or transcoder path is set on an unrelated object in scratch copies', () => {
+    for (const extension of ['KHR_draco_mesh_compression', 'KHR_texture_basisu']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      const pathLine = `unrelatedLoader${config.pathLine.slice(config.pathLine.indexOf('.'))}`;
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.pathLine}`, () => `    ${pathLine}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not set ${loader.pathSetter} to ./vendor/three/${loader.decoderDir}/`,
+      );
+    }
+  });
+
+  it('rejects extension loaders whose model-loader setter is called with no argument in scratch copies', () => {
+    const replacements = new Map([
+      ['KHR_draco_mesh_compression', 'loader.setDRACOLoader();'],
+      ['KHR_texture_basisu', 'loader.setKTX2Loader();'],
+      ['KHR_meshopt_compression', 'loader.setMeshoptDecoder();'],
+      ['EXT_meshopt_compression', 'loader.setMeshoptDecoder();'],
+    ]);
+    for (const [extension, replacement] of replacements) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.setterLine}`, () => `    ${replacement}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      const detail = loader.loaderClass === undefined
+        ? `viewer.js does not pass imported decoder MeshoptDecoder to ${loader.setter} on the model loader`
+        : `viewer.js does not call ${loader.setter} on the model loader with constructed ${loader.loaderClass}`;
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: ${detail}`,
+      );
+    }
+  });
+
+  it('rejects extension loaders whose model-loader setter is given the wrong identifier in scratch copies', () => {
+    const replacements = new Map([
+      ['KHR_draco_mesh_compression', 'loader.setDRACOLoader(otherLoader);'],
+      ['KHR_texture_basisu', 'loader.setKTX2Loader(otherLoader);'],
+      ['KHR_meshopt_compression', 'loader.setMeshoptDecoder(OtherDecoder);'],
+      ['EXT_meshopt_compression', 'loader.setMeshoptDecoder(OtherDecoder);'],
+    ]);
+    for (const [extension, replacement] of replacements) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.setterLine}`, () => `    ${replacement}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      const detail = loader.loaderClass === undefined
+        ? `viewer.js does not pass imported decoder MeshoptDecoder to ${loader.setter} on the model loader`
+        : `viewer.js does not call ${loader.setter} on the model loader with constructed ${loader.loaderClass}`;
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: ${detail}`,
+      );
+    }
+  });
+
+  it('rejects extension loaders whose model-loader setter is called on an unrelated object in scratch copies', () => {
+    for (const extension of ['KHR_draco_mesh_compression', 'KHR_texture_basisu']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      const setterLine = `unrelatedLoader${config.setterLine.slice(config.setterLine.indexOf('.'))}`;
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.setterLine}`, () => `    ${setterLine}`));
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not call ${loader.setter} on the model loader with constructed ${loader.loaderClass}`,
+      );
+    }
+  });
+
+  it('rejects extension loaders whose constructed result is never bound in scratch copies', () => {
+    for (const extension of ['KHR_draco_mesh_compression', 'KHR_texture_basisu']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      const loader = MODEL_EXTENSION_LOADERS.get(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(`    ${config.constructorLine}`, () => `    new ${loader.loaderClass}();`));
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not bind constructed ${loader.loaderClass}`,
+      );
+    }
   });
 });
 
