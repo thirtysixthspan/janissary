@@ -34,7 +34,7 @@ From a remote shell only the written location is checked. A directory that does 
 
 ### Where the server runs
 
-A server started from a local shell runs on this machine and its URL is `http://localhost:<port>`. A server started from a remote shell runs on the remote host and its URL is `http://<host>:<port>`, naming the host the remote shell's metadata row shows.
+A server started from a local shell runs on this machine and its URL is `http://localhost:<port>`. A server started from a remote shell runs on the remote host and its URL is `http://<host>:<port>`, naming the remote host the shell connected to. For a shell opened on a saved host, that is the host's stored address, not the saved name the row shows.
 
 A server started from a workspaced shell is confined by the same sandbox as that shell, offline setting included. A server started from a shell with no workspace runs unconfined, as that shell does.
 
