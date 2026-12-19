@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Add deterministic tests for the motion controller's takeover wait, resume ramp, capture hold, and gate hold.
-
-Existing Issue: The motion controller implements paused and resumed auto-turn state, hidden-time exclusion, context-clock suspension, capture phase and angle freezing, the three-second takeover wait, the 1.5-second smoothstep resume ramp, and gate-held pause and resume, but the test suite only checks first-frame and context-restore elapsed and angle through scene stubs and uses a fake motion object for all visitor-control tests, leaving the timing and state transitions untested. Severity: 5/10
-
-Existing Risk: 5/10 - A regression in resume delay, ramp rate, phase freezing, or gate handling would ship silently and break the automatic-turn takeover contract.
-
-Proposal Risk: 2/10 - Deterministic tests with controllable timestamps pin the timing; current production code appears correct by inspection.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "add motion takeover and timing tests". Add deterministic tests for demo/yusuf/motion.js to scripts/demo-yusuf.test.mjs, either through the existing scratch-module loader with a controllable Timer and animation-mixer stub or by copying the module against the stub Three.js. Drive update(timestamp) with explicit timestamp steps and assert that the first frame sets elapsed 0 at rest and 18 degrees per second turn thereafter at full speed; beginTakeover stops automatic advance immediately and endTakeover waits exactly 3.0 foreground seconds before starting the smoothstep ramp that reaches 18 degrees per second after 1.5 seconds from the current angle without resetting elapsed or animation phase; a fresh beginTakeover during the wait cancels the pending resume; hidden or suspended clock time does not advance elapsed, delay, or ramp and the first restored frame skips the gap; setGateHeld(true) and setGateHeld(false) hold and resume through the same wait and ramp; pause, resume, setAngle, setAnimationPhase, and setCaptureSuppression affect only the advertised turn and phase state; and dispose stops the timer and mixer actions. Keep the existing scene lifecycle and controls tests unchanged, and change production code only if a test reveals a defect.
-
-
 * Add visitor-control tests for all four arrow keys, held-key movement, modifiers, repeats, and cancellation paths.
 
 Existing Issue: The visitor-controls tests exercise pointer drags thoroughly but cover keyboard input only with a single ArrowRight press and release; no test checks ArrowLeft, ArrowUp, and ArrowDown signs, held-key movement at 90 and 45 degrees per second with minimum steps, modified arrow rejection, ignored keys, repeat keydown filtering, blur, visibility, or gate cancellation of a held key, or fresh keydown resumption. Severity: 4/10

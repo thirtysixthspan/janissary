@@ -4410,6 +4410,681 @@ describe('Yusuf demo capture state application', () => {
   });
 });
 
+const MOTION_STUB_THREE = `
+export const LoopRepeat = 'repeat';
+
+export const state = {
+  timers: [],
+  mixers: [],
+};
+
+export class Timer {
+  constructor() {
+    this.connected = null;
+    this.disposed = 0;
+    this.lastTimestamp = null;
+    this.delta = 0;
+    this.updates = [];
+    state.timers.push(this);
+  }
+  connect(target) {
+    this.connected = target;
+  }
+  update(timestamp) {
+    this.updates.push(timestamp);
+    this.delta = 0;
+    if (this.connected !== null && this.connected.hidden === true) {
+      this.lastTimestamp = timestamp;
+      return;
+    }
+    if (this.lastTimestamp !== null) this.delta = (timestamp - this.lastTimestamp) / 1000;
+    this.lastTimestamp = timestamp;
+  }
+  getDelta() {
+    return this.delta;
+  }
+  dispose() {
+    this.disposed += 1;
+  }
+}
+
+export class AnimationMixer {
+  constructor(model) {
+    this.model = model;
+    this.actions = [];
+    this.times = [];
+    this.stopped = 0;
+    state.mixers.push(this);
+  }
+  clipAction(clip) {
+    const action = {
+      clip,
+      loop: null,
+      repetitions: null,
+      played: 0,
+      setLoop(loop, repetitions) {
+        this.loop = loop;
+        this.repetitions = repetitions;
+      },
+      play() {
+        this.played += 1;
+      },
+    };
+    this.actions.push(action);
+    return action;
+  }
+  setTime(time) {
+    this.times.push(time);
+  }
+  stopAllAction() {
+    this.stopped += 1;
+  }
+}
+`;
+
+function createMotionScratch() {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const directory = mkdtempSync(path.join(fixture, 'motion-'));
+  const stubPath = path.join(directory, 'stub-three.js');
+  const motionPath = path.join(directory, 'motion.js');
+  writeFileSync(stubPath, MOTION_STUB_THREE);
+  const source = readFileSync(path.join(DEMO_DIR, 'motion.js'), 'utf8')
+    .replaceAll("from 'three'", "from './stub-three.js'");
+  writeFileSync(motionPath, source);
+  return { stubPath, motionPath };
+}
+
+async function loadMotionModules() {
+  const scratch = createMotionScratch();
+  const three = await import(pathToFileURL(scratch.stubPath).href);
+  const motion = await import(pathToFileURL(scratch.motionPath).href);
+  return { three, motion };
+}
+
+function installMotionDocument() {
+  const hadDocument = Object.hasOwn(globalThis, 'document');
+  const previousDocument = globalThis.document;
+  const document = { hidden: false };
+  Object.defineProperty(globalThis, 'document', { value: document, configurable: true, writable: true });
+  return {
+    document,
+    restore() {
+      if (hadDocument) {
+        Object.defineProperty(globalThis, 'document', { value: previousDocument, configurable: true, writable: true });
+      } else {
+        Reflect.deleteProperty(globalThis, 'document');
+      }
+    },
+  };
+}
+
+function createMotionHarness(three, motion, { withHead = false, clips = [{ name: 'Yusuf_Idle' }] } = {}) {
+  const head = withHead ? { name: 'head' } : null;
+  const model = {
+    getObjectByName(name) {
+      return head !== null && name === head.name ? head : null;
+    },
+  };
+  const turntable = { rotation: { y: 0 } };
+  const handle = motion.createMotion({ model, clips, turntable });
+  return {
+    handle,
+    turntable,
+    head,
+    timer: three.state.timers.at(-1),
+    mixer: three.state.mixers.at(-1),
+  };
+}
+
+function expectMotionAngle(handle, turntable, degrees) {
+  expect(handle.getAngle()).toBeCloseTo(degrees, 10);
+  expect((turntable.rotation.y * 180) / Math.PI).toBeCloseTo(degrees, 10);
+}
+
+describe('Yusuf demo motion timing', () => {
+  it('sets elapsed zero at rest on the first frame and then turns eighteen degrees per second', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const clips = [{ name: 'Yusuf_Idle' }];
+      const { handle, timer, mixer, turntable } = createMotionHarness(three, motion, { clips });
+      expect(timer.connected).toBe(dom.document);
+      expect(handle.getHeadBone()).toBeNull();
+      expect(handle.getElapsed()).toBe(0);
+      expect(handle.getAngle()).toBe(0);
+      expect(handle.getAnimationPhase()).toBe(0);
+      expect(handle.isPaused()).toBe(false);
+      expect(mixer.times).toEqual([]);
+      expect(mixer.actions).toHaveLength(1);
+      expect(mixer.actions[0].clip).toBe(clips[0]);
+      expect(mixer.actions[0].loop).toBe(three.LoopRepeat);
+      expect(mixer.actions[0].repetitions).toBe(Infinity);
+      expect(mixer.actions[0].played).toBe(1);
+
+      handle.update(0);
+      expect(timer.updates).toEqual([0]);
+      expect(handle.getElapsed()).toBe(0);
+      expect(handle.getAngle()).toBe(0);
+      expect(turntable.rotation.y).toBe(0);
+      expect(handle.getAnimationPhase()).toBe(0);
+      expect(mixer.times).toEqual([0]);
+
+      handle.update(1000);
+      expect(handle.getElapsed()).toBe(1);
+      expectMotionAngle(handle, turntable, 18);
+      expect(handle.getAnimationPhase()).toBe(1);
+      expect(mixer.times).toEqual([0, 1]);
+
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expectMotionAngle(handle, turntable, 54);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expect(mixer.times).toEqual([0, 1, 3]);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('stops the turn on takeover and resumes after exactly three seconds through a one-and-a-half-second smoothstep ramp', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, mixer, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      expect(handle.getElapsed()).toBe(1);
+      expect(handle.getAnimationPhase()).toBe(1);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.beginTakeover();
+      handle.update(2000);
+      expect(handle.getElapsed()).toBe(2);
+      expect(handle.getAnimationPhase()).toBe(2);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.endTakeover();
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(4500);
+      expect(handle.getElapsed()).toBe(4.5);
+      expect(handle.getAnimationPhase()).toBe(4.5);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(5000);
+      expect(handle.getElapsed()).toBe(5);
+      expect(handle.getAnimationPhase()).toBe(5);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(5500);
+      expect(handle.getElapsed()).toBe(5.5);
+      expect(handle.getAnimationPhase()).toBe(5.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+      const firstRamp = handle.getAngle() - 18;
+
+      handle.update(6000);
+      expect(handle.getElapsed()).toBe(6);
+      expect(handle.getAnimationPhase()).toBe(6);
+      expectMotionAngle(handle, turntable, 18 + 16 / 3);
+      const secondRamp = handle.getAngle() - (18 + 5 / 6);
+
+      handle.update(6500);
+      expect(handle.getElapsed()).toBe(6.5);
+      expect(handle.getAnimationPhase()).toBe(6.5);
+      expectMotionAngle(handle, turntable, 18 + 13.5);
+      const thirdRamp = handle.getAngle() - (18 + 16 / 3);
+      expect(firstRamp).toBeCloseTo(5 / 6, 10);
+      expect(secondRamp).toBeCloseTo(4.5, 10);
+      expect(thirdRamp).toBeCloseTo(49 / 6, 10);
+      expect(secondRamp).toBeGreaterThan(firstRamp);
+      expect(thirdRamp).toBeGreaterThan(secondRamp);
+
+      handle.update(7000);
+      expect(handle.getElapsed()).toBe(7);
+      expect(handle.getAnimationPhase()).toBe(7);
+      expectMotionAngle(handle, turntable, 31.5 + 9);
+
+      handle.update(8000);
+      expect(handle.getElapsed()).toBe(8);
+      expect(handle.getAnimationPhase()).toBe(8);
+      expectMotionAngle(handle, turntable, 58.5);
+      expect(mixer.times.at(-1)).toBe(8);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('cancels a pending resume when a fresh takeover begins during the wait', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      handle.beginTakeover();
+      handle.update(2000);
+      expectMotionAngle(handle, turntable, 18);
+      handle.endTakeover();
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.beginTakeover();
+      handle.update(4000);
+      handle.update(5000);
+      handle.update(6000);
+      expect(handle.getElapsed()).toBe(6);
+      expect(handle.getAnimationPhase()).toBe(6);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.endTakeover();
+      handle.update(7000);
+      handle.update(8000);
+      handle.update(9000);
+      expect(handle.getElapsed()).toBe(9);
+      expect(handle.getAnimationPhase()).toBe(9);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(9500);
+      expect(handle.getElapsed()).toBe(9.5);
+      expect(handle.getAnimationPhase()).toBe(9.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('keeps elapsed, wait, and ramp state across hidden time and skips the gap', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, mixer, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      handle.beginTakeover();
+      handle.update(2000);
+      handle.endTakeover();
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      dom.document.hidden = true;
+      handle.update(9000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+      expect(mixer.times.at(-1)).toBe(3);
+
+      dom.document.hidden = false;
+      handle.update(10_000);
+      expect(handle.getElapsed()).toBe(4);
+      expect(handle.getAnimationPhase()).toBe(4);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(11_000);
+      expect(handle.getElapsed()).toBe(5);
+      expect(handle.getAnimationPhase()).toBe(5);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(11_500);
+      expect(handle.getElapsed()).toBe(5.5);
+      expect(handle.getAnimationPhase()).toBe(5.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+
+      dom.document.hidden = true;
+      handle.update(16_500);
+      expect(handle.getElapsed()).toBe(5.5);
+      expect(handle.getAnimationPhase()).toBe(5.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+
+      dom.document.hidden = false;
+      handle.update(17_000);
+      expect(handle.getElapsed()).toBe(6);
+      expect(handle.getAnimationPhase()).toBe(6);
+      expectMotionAngle(handle, turntable, 18 + 16 / 3);
+
+      handle.update(17_500);
+      expect(handle.getElapsed()).toBe(6.5);
+      expect(handle.getAnimationPhase()).toBe(6.5);
+      expectMotionAngle(handle, turntable, 18 + 13.5);
+
+      handle.update(18_000);
+      expect(handle.getElapsed()).toBe(7);
+      expect(handle.getAnimationPhase()).toBe(7);
+      expectMotionAngle(handle, turntable, 31.5 + 9);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('skips the timestamp gap after suspendClock without advancing elapsed, wait, or ramp', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, mixer, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      handle.beginTakeover();
+      handle.update(2000);
+      handle.endTakeover();
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.suspendClock();
+      handle.update(9000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+      expect(mixer.times.at(-1)).toBe(3);
+
+      handle.update(10_000);
+      expect(handle.getElapsed()).toBe(4);
+      expect(handle.getAnimationPhase()).toBe(4);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(11_000);
+      expect(handle.getElapsed()).toBe(5);
+      expect(handle.getAnimationPhase()).toBe(5);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(11_500);
+      expect(handle.getElapsed()).toBe(5.5);
+      expect(handle.getAnimationPhase()).toBe(5.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+
+      handle.suspendClock();
+      handle.update(17_500);
+      expect(handle.getElapsed()).toBe(5.5);
+      expect(handle.getAnimationPhase()).toBe(5.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+      expect(mixer.times.at(-1)).toBe(5.5);
+
+      handle.update(18_000);
+      expect(handle.getElapsed()).toBe(6);
+      expect(handle.getAnimationPhase()).toBe(6);
+      expectMotionAngle(handle, turntable, 18 + 16 / 3);
+
+      handle.update(18_500);
+      expect(handle.getElapsed()).toBe(6.5);
+      expect(handle.getAnimationPhase()).toBe(6.5);
+      expectMotionAngle(handle, turntable, 18 + 13.5);
+
+      handle.update(19_000);
+      expect(handle.getElapsed()).toBe(7);
+      expect(handle.getAnimationPhase()).toBe(7);
+      expectMotionAngle(handle, turntable, 31.5 + 9);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('holds automatic turning for a disabled gate and resumes after three seconds through the smoothstep ramp', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      handle.setGateHeld(true);
+      handle.setGateHeld(true);
+      handle.update(2000);
+      expect(handle.getElapsed()).toBe(2);
+      expect(handle.getAnimationPhase()).toBe(2);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.setGateHeld(false);
+      handle.update(4000);
+      handle.update(5000);
+      handle.update(6000);
+      expect(handle.getElapsed()).toBe(6);
+      expect(handle.getAnimationPhase()).toBe(6);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(6500);
+      expect(handle.getElapsed()).toBe(6.5);
+      expect(handle.getAnimationPhase()).toBe(6.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+
+      handle.update(7000);
+      expect(handle.getElapsed()).toBe(7);
+      expect(handle.getAnimationPhase()).toBe(7);
+      expectMotionAngle(handle, turntable, 18 + 16 / 3);
+
+      handle.update(7500);
+      expect(handle.getElapsed()).toBe(7.5);
+      expect(handle.getAnimationPhase()).toBe(7.5);
+      expectMotionAngle(handle, turntable, 18 + 13.5);
+
+      handle.update(8000);
+      expect(handle.getElapsed()).toBe(8);
+      expect(handle.getAnimationPhase()).toBe(8);
+      expectMotionAngle(handle, turntable, 31.5 + 9);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('waits for a released gate before resuming after a takeover ended while held', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      handle.beginTakeover();
+      handle.update(2000);
+      handle.setGateHeld(true);
+      handle.endTakeover();
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(4000);
+      expect(handle.getElapsed()).toBe(4);
+      expect(handle.getAnimationPhase()).toBe(4);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.setGateHeld(false);
+      handle.update(5000);
+      handle.update(6000);
+      handle.update(7000);
+      expect(handle.getElapsed()).toBe(7);
+      expect(handle.getAnimationPhase()).toBe(7);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.update(7500);
+      expect(handle.getElapsed()).toBe(7.5);
+      expect(handle.getAnimationPhase()).toBe(7.5);
+      expectMotionAngle(handle, turntable, 18 + 5 / 6);
+
+      handle.update(8000);
+      expect(handle.getElapsed()).toBe(8);
+      expect(handle.getAnimationPhase()).toBe(8);
+      expectMotionAngle(handle, turntable, 18 + 16 / 3);
+
+      handle.update(8500);
+      expect(handle.getElapsed()).toBe(8.5);
+      expect(handle.getAnimationPhase()).toBe(8.5);
+      expectMotionAngle(handle, turntable, 18 + 13.5);
+
+      handle.update(9000);
+      expect(handle.getElapsed()).toBe(9);
+      expect(handle.getAnimationPhase()).toBe(9);
+      expectMotionAngle(handle, turntable, 31.5 + 9);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('pauses automatic turning without resetting elapsed or phase and resumes immediately', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, mixer, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      expect(handle.getElapsed()).toBe(1);
+      expect(handle.isPaused()).toBe(false);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.pause();
+      expect(handle.isPaused()).toBe(true);
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expect(mixer.times.at(-1)).toBe(3);
+      expectMotionAngle(handle, turntable, 18);
+
+      handle.resume();
+      expect(handle.isPaused()).toBe(false);
+      handle.update(4000);
+      expect(handle.getElapsed()).toBe(4);
+      expect(handle.getAnimationPhase()).toBe(4);
+      expect(mixer.times.at(-1)).toBe(4);
+      expectMotionAngle(handle, turntable, 36);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('normalizes finite angle and animation phase setpoints and ignores non-finite values without disturbing other state', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, mixer, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+
+      expect(handle.setAngle(405)).toBe(45);
+      expectMotionAngle(handle, turntable, 45);
+      expect(handle.getElapsed()).toBe(1);
+      expect(handle.getAnimationPhase()).toBe(1);
+
+      expect(handle.setAngle(-90)).toBe(270);
+      expectMotionAngle(handle, turntable, 270);
+      const setAngleTimes = mixer.times.length;
+      for (const value of [NaN, Infinity, -Infinity]) {
+        expect(handle.setAngle(value)).toBe(270);
+      }
+      expectMotionAngle(handle, turntable, 270);
+      expect(mixer.times).toHaveLength(setAngleTimes);
+      expect(handle.getElapsed()).toBe(1);
+      expect(handle.getAnimationPhase()).toBe(1);
+
+      handle.update(2000);
+      expect(handle.getElapsed()).toBe(2);
+      expect(handle.getAnimationPhase()).toBe(2);
+      expectMotionAngle(handle, turntable, 288);
+
+      expect(handle.setAnimationPhase(41.5)).toBe(1.5);
+      expect(handle.getAnimationPhase()).toBe(1.5);
+      expect(mixer.times.at(-1)).toBe(1.5);
+      expect(handle.getElapsed()).toBe(2);
+      expectMotionAngle(handle, turntable, 288);
+
+      expect(handle.setAnimationPhase(-1)).toBe(19);
+      expect(handle.getAnimationPhase()).toBe(19);
+      expect(mixer.times.at(-1)).toBe(19);
+
+      expect(handle.setAnimationPhase(0)).toBe(0);
+      expect(handle.getAnimationPhase()).toBe(0);
+      expect(mixer.times.at(-1)).toBe(0);
+      const setPhaseTimes = mixer.times.length;
+      for (const value of [NaN, Infinity, -Infinity]) {
+        expect(handle.setAnimationPhase(value)).toBe(0);
+      }
+      expect(mixer.times).toHaveLength(setPhaseTimes);
+
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(0);
+      expect(mixer.times.at(-1)).toBe(0);
+      expectMotionAngle(handle, turntable, 306);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('suppresses automatic turning during capture while elapsed advances and visitor turning still works', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const { handle, mixer, turntable } = createMotionHarness(three, motion);
+      handle.update(0);
+      handle.update(1000);
+      handle.setCaptureSuppression(true);
+      expect(handle.isPaused()).toBe(false);
+
+      handle.update(2000);
+      expect(handle.getElapsed()).toBe(2);
+      expect(handle.getAnimationPhase()).toBe(2);
+      expect(mixer.times.at(-1)).toBe(2);
+      expectMotionAngle(handle, turntable, 18);
+
+      expect(handle.turnBy(12)).toBe(30);
+      expectMotionAngle(handle, turntable, 30);
+      expect(handle.getElapsed()).toBe(2);
+      expect(handle.getAnimationPhase()).toBe(2);
+
+      handle.update(3000);
+      expect(handle.getElapsed()).toBe(3);
+      expect(handle.getAnimationPhase()).toBe(3);
+      expectMotionAngle(handle, turntable, 30);
+
+      handle.setCaptureSuppression(false);
+      handle.update(4000);
+      expect(handle.getElapsed()).toBe(4);
+      expect(handle.getAnimationPhase()).toBe(4);
+      expectMotionAngle(handle, turntable, 48);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('initializes looping clip actions and disposes the timer and all mixer actions', async () => {
+    const dom = installMotionDocument();
+    try {
+      const { three, motion } = await loadMotionModules();
+      const clips = [{ name: 'Yusuf_Idle' }, { name: 'Banner_Ripple' }];
+      const { handle, timer, mixer, turntable, head } = createMotionHarness(three, motion, { withHead: true, clips });
+      expect(timer.connected).toBe(dom.document);
+      expect(handle.getHeadBone()).toBe(head);
+      expect(mixer.actions).toHaveLength(2);
+      for (const [index, action] of mixer.actions.entries()) {
+        expect(action.clip).toBe(clips[index]);
+        expect(action.loop).toBe(three.LoopRepeat);
+        expect(action.repetitions).toBe(Infinity);
+        expect(action.played).toBe(1);
+      }
+      handle.update(0);
+      handle.update(1000);
+      expect(handle.getElapsed()).toBe(1);
+      expectMotionAngle(handle, turntable, 18);
+      expect(timer.disposed).toBe(0);
+      expect(mixer.stopped).toBe(0);
+
+      handle.dispose();
+      expect(timer.disposed).toBe(1);
+      expect(mixer.stopped).toBe(1);
+    } finally {
+      dom.restore();
+    }
+  });
+});
+
 function createCameraRigScratch() {
   mkdirSync('temp', { recursive: true });
   if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
