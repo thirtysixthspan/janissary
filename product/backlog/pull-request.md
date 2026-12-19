@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's architecture sentence that says the client reads the port from any row matching `port (\d+)`, which the startup-line repair replaced with a match anchored to python's `Serving` line.
-
-Existing Issue: The description's Architecture paragraph says the client body "reads finished xterm rows for `port (\d+)`", while `reportedPort` now reads only a line that starts with `Serving`, the change made so that a request line a network client writes can never set the tab's URL, so the one sentence that describes the port boundary describes the looser match the branch removed. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer judging whether a network client can choose the URL the row shows and its buttons open reads the description's loose pattern, and a later maintainer aligning the code with the description could restore the unanchored match and reopen the request-line spoof.
-
-Proposal Risk: 1/10 - The description and the code agree, so the only remaining drift is a future change to the match that does not update the description, which the anchored test would still pin.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "correct the description's port-matching sentence to the anchored startup-line match". Edit only the pull request body, after the branch is pushed, with `gh pr edit --body-file` from a file under `./temp/`. In the What section's Architecture paragraph, replace "reads finished xterm rows for `port (\d+)`" with a clause saying it reads python's startup line only, a finished line starting with `Serving` that names `port <n>` (`reportedPort` in `src/plugins/serve/shared.ts`, called by `scanReportedPort` in `web/src/plugins/serve/scan-port.ts`), so a logged request line never sets the URL, anchored to the tests `reportedPort and serveUrl › reads no port from a line a network client writes` in `src/plugins/serve/shared.test.ts` and `scanReportedPort › reads nothing while the line continues onto the row the cursor sits on` in `web/src/plugins/serve/scan-port.test.ts`. Leave every other paragraph as written, and change no code, test, spec or help file: `product/specs/serve-web.md` § Metadata row already says only the startup line is read. Verify by reading the body back with `gh pr view 2659 --json body` and confirming `port (\d+)` no longer appears as the description of the client's match.
-
-
 * Correct the serve web spec's statement that a remote server's URL names the host the remote shell's metadata row shows, which differs from the URL the code builds for a shell opened on a saved host's name.
 
 Existing Issue: `product/specs/serve-web.md` § Where the server runs says a remote server's URL is `http://<host>:<port>`, "naming the host the remote shell's metadata row shows", but a shell opened on a saved host shows the saved name (`hostName`) on its row while the serve command builds the URL from the remote target's real `host`, so for a saved host the row reads `devbox` and the URL reads the stored address, the opposite of what the spec states. Severity: 2/10
