@@ -64,6 +64,11 @@ export function createCameraRig({ model, canvas, headBone = null, onViewport = n
     if (onViewport !== null) onViewport(width, height);
   }
 
+  function refreshTarget() {
+    target = targetFor(frame, model);
+    applyPosition();
+  }
+
   function setArea(area) {
     frame = Object.hasOwn(framing.closeups, area) ? framing.closeups[area] : framing.full;
     reframe();
@@ -134,6 +139,7 @@ export function createCameraRig({ model, canvas, headBone = null, onViewport = n
     camera,
     setArea,
     reframe,
+    refreshTarget,
     setTilt,
     getTilt,
     getTiltBounds,

@@ -2,7 +2,7 @@
 
 ### Turntable rotation
 
-Only Yusuf, with his staff and banner, rotates about a vertical axis through his model origin. One full turn takes twenty seconds at eighteen degrees per second, with the front turning toward the viewer's right first. The floor, contact shadow, backdrop, and lights stay fixed, and the camera stays fixed until the visitor tilts it or the viewport resizes. The automatic turn continues while the page runs unless the visitor takes over or a capture view suppresses it.
+Only Yusuf, with his staff and banner, rotates about a vertical axis through his model origin. One full turn takes twenty seconds at eighteen degrees per second, with the front turning toward the viewer's right first. The floor, contact shadow, backdrop, and lights stay fixed. In the default full-figure view, the camera stays fixed until the visitor tilts it or the viewport resizes; a close-up capture instead follows its named region as the figure turns. The automatic turn continues while the page runs unless the visitor takes over or a capture view suppresses it.
 
 ### Resting idle
 

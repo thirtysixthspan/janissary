@@ -2,7 +2,7 @@
 
 ### Starting camera and default framing
 
-The camera opens at about waist-to-chest height, roughly sixty percent of Yusuf's standing height, and at a slight three-quarter viewing angle of about twenty-five degrees off true front with his front turned toward the viewer's right. In the default 1280 by 740 landscape view, the full figure, including the boots, staff top, and whole banner, fills roughly eighty percent of the viewport height, with the floor and contact shadow visible below the boots and margin around the figure. During a turn the camera and framing stay fixed while the figure rotates on its turntable.
+The camera opens at about waist-to-chest height, roughly sixty percent of Yusuf's standing height, and at a slight three-quarter viewing angle of about twenty-five degrees off true front with his front turned toward the viewer's right. In the default 1280 by 740 landscape view, the full figure, including the boots, staff top, and whole banner, fills roughly eighty percent of the viewport height, with the floor and contact shadow visible below the boots and margin around the figure. During a turn the default full-figure camera and framing stay fixed while the figure rotates on its turntable.
 
 ### Resize reframing
 
@@ -14,4 +14,4 @@ Vertical input tilts the camera around Yusuf. The tilt is limited between about 
 
 ### Close-up framing
 
-The shipped model exposes named regions for the whole head, face, börk, and plume, for both hands on the staff grip together with the exposed left forearm, and for the whole banner cloth and trim from its tie to its free edge. Each close-up is framed around its region's rest-pose bounds with margin for the head override sweep and cloth or staff motion, centered on the region, and refits on resize like the full-figure view. The face close-up widens its bound around the figure's vertical axis so every allowed head angle stays in frame, and the banner close-up keeps the whole banner visible through its ruffles.
+The shipped model exposes named regions for the whole head, face, börk, and plume, for both hands on the staff grip together with the exposed left forearm, and for the whole banner cloth and trim from its tie to its free edge. Each close-up is framed around a rotation-invariant bound centered on its region with margin for the head override sweep and cloth or staff motion, refits on resize like the full-figure view, and keeps the region centered and inside both viewport axes with margin through a full turn at landscape, portrait, and narrow panel sizes such as 360 by 760. As the figure turns, the hand and banner close-ups move the camera target with the rotated region center while the full-figure view and the face close-up stay centered on the figure's vertical axis. The face close-up widens its bound around that axis so every allowed head angle stays in frame, and the banner close-up keeps the whole banner visible through its ruffles.

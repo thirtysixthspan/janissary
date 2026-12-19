@@ -4161,6 +4161,161 @@ describe('Yusuf demo capture head override', () => {
   });
 });
 
+function createOffsetCloseupModelFixture(three) {
+  const model = new three.Group();
+  model.name = 'Yusuf';
+  const body = new three.Mesh(new three.BoxGeometry(1, 2, 1), new three.MeshBasicMaterial());
+  body.position.set(0, 1, 0);
+  model.add(body);
+  const regions = [
+    ['Yusuf_CloseupFace', [0, 1.8, 0], [0.3, 0.3, 0.3]],
+    ['Yusuf_CloseupHand', [0.55, 1.15, 0.18], [0.18, 0.2, 0.36]],
+    ['Yusuf_CloseupBanner', [-0.42, 1.48, 0.12], [0.22, 0.4, 0.44]],
+  ];
+  for (const [name, [x, y, z], [width, height, depth]] of regions) {
+    const node = new three.Group();
+    node.name = name;
+    const mesh = new three.Mesh(new three.BoxGeometry(width, height, depth), new three.MeshBasicMaterial());
+    mesh.position.set(x, y, z);
+    node.add(mesh);
+    model.add(node);
+  }
+  return model;
+}
+
+function closeupRegionWorldPoints(three, model, nodeName) {
+  const node = model.getObjectByName(nodeName);
+  const points = [];
+  node.traverse((object) => {
+    if (!object.isMesh) return;
+    const position = object.geometry.getAttribute('position');
+    for (let index = 0; index < position.count; index += 1) {
+      points.push(new three.Vector3().fromBufferAttribute(position, index).applyMatrix4(object.matrixWorld));
+    }
+  });
+  return points;
+}
+
+function regionWorldCenter(three, points) {
+  return new three.Box3().setFromPoints(points).getCenter(new three.Vector3());
+}
+
+function expectCameraTarget(camera, target) {
+  const projected = target.clone().project(camera);
+  expect(Math.abs(projected.x)).toBeLessThan(1e-5);
+  expect(Math.abs(projected.y)).toBeLessThan(1e-5);
+}
+
+function expectPointInsideFrame(point, camera, limit = 0.96) {
+  const projected = point.clone().project(camera);
+  expect(Math.abs(projected.x)).toBeLessThanOrEqual(limit + 1e-6);
+  expect(Math.abs(projected.y)).toBeLessThanOrEqual(limit + 1e-6);
+  expect(Math.abs(projected.z)).toBeLessThan(1);
+}
+
+describe('Yusuf demo close-up camera framing', () => {
+  it('tracks offset hand and banner close-up regions through a turn at both aspects', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const { three, camera } = await loadCameraRigModules();
+      const areas = [
+        ['closeup-hand', 'Yusuf_CloseupHand'],
+        ['closeup-banner', 'Yusuf_CloseupBanner'],
+      ];
+      for (const [area, nodeName] of areas) {
+        for (const [width, height] of [[1280, 740], [360, 760]]) {
+          const model = createOffsetCloseupModelFixture(three);
+          const rig = camera.createCameraRig({ model, canvas: { clientWidth: width, clientHeight: height } });
+          rig.setArea(area);
+          model.updateMatrixWorld(true);
+          const restCenter = regionWorldCenter(three, closeupRegionWorldPoints(three, model, nodeName));
+          for (const degrees of [0, 37, 90, 180, 270]) {
+            model.rotation.y = (degrees * Math.PI) / 180;
+            model.updateMatrixWorld(true);
+            rig.refreshTarget();
+            rig.camera.updateMatrixWorld(true);
+            const rotatedCenter = restCenter.clone().applyMatrix4(model.matrixWorld);
+            expectCameraTarget(rig.camera, rotatedCenter);
+            for (const point of closeupRegionWorldPoints(three, model, nodeName)) {
+              expectPointInsideFrame(point, rig.camera);
+            }
+          }
+          rig.dispose();
+        }
+      }
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('keeps a rotated close-up tracked and framed when reframed for a narrow panel', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const { three, camera } = await loadCameraRigModules();
+      const model = createOffsetCloseupModelFixture(three);
+      const canvas = { clientWidth: 1280, clientHeight: 740 };
+      const rig = camera.createCameraRig({ model, canvas });
+      rig.setArea('closeup-hand');
+      model.updateMatrixWorld(true);
+      const restCenter = regionWorldCenter(three, closeupRegionWorldPoints(three, model, 'Yusuf_CloseupHand'));
+      model.rotation.y = (123 * Math.PI) / 180;
+      model.updateMatrixWorld(true);
+      canvas.clientWidth = 360;
+      canvas.clientHeight = 760;
+      rig.reframe();
+      rig.camera.updateMatrixWorld(true);
+      const rotatedCenter = restCenter.clone().applyMatrix4(model.matrixWorld);
+      expectCameraTarget(rig.camera, rotatedCenter);
+      for (const point of closeupRegionWorldPoints(three, model, 'Yusuf_CloseupHand')) {
+        expectPointInsideFrame(point, rig.camera);
+      }
+      rig.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('keeps full-figure and face framing centered on the vertical axis through a turn', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const { three, camera } = await loadCameraRigModules();
+      const model = createOffsetCloseupModelFixture(three);
+      const canvas = { clientWidth: 1280, clientHeight: 740 };
+      const rig = camera.createCameraRig({ model, canvas });
+      model.updateMatrixWorld(true);
+      const faceCenterY = regionWorldCenter(three, closeupRegionWorldPoints(three, model, 'Yusuf_CloseupFace')).y;
+      const fullPosition = rig.camera.position.clone();
+      const fullDirection = rig.camera.getWorldDirection(new three.Vector3());
+      model.rotation.y = (70 * Math.PI) / 180;
+      model.updateMatrixWorld(true);
+      rig.refreshTarget();
+      expect(rig.camera.position.distanceTo(fullPosition)).toBeLessThan(1e-9);
+      expect(rig.camera.getWorldDirection(new three.Vector3()).angleTo(fullDirection)).toBeLessThan(1e-9);
+      for (const [width, height] of [[1280, 740], [360, 760]]) {
+        canvas.clientWidth = width;
+        canvas.clientHeight = height;
+        rig.setArea('closeup-face');
+        rig.camera.updateMatrixWorld(true);
+        const facePosition = rig.camera.position.clone();
+        const faceDirection = rig.camera.getWorldDirection(new three.Vector3());
+        model.rotation.y += (95 * Math.PI) / 180;
+        model.updateMatrixWorld(true);
+        rig.refreshTarget();
+        rig.camera.updateMatrixWorld(true);
+        expect(rig.camera.position.distanceTo(facePosition)).toBeLessThan(1e-9);
+        expect(rig.camera.getWorldDirection(new three.Vector3()).angleTo(faceDirection)).toBeLessThan(1e-9);
+        expectCameraTarget(rig.camera, new three.Vector3(0, faceCenterY, 0));
+        for (const point of closeupRegionWorldPoints(three, model, 'Yusuf_CloseupFace')) {
+          expectPointInsideFrame(point, rig.camera);
+        }
+      }
+      rig.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+});
+
 function createControlsTestEnvironment() {
   const windowListeners = new Map();
   const documentListeners = new Map();

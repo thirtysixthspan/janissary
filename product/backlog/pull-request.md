@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the functionality gap where a close-up capture stops tracking its named region after a visitor drag or arrow key turns the figure.
-
-Existing Issue: The close-up camera computes its look-at target only when the area is selected or the viewport resizes, so turning the model during a close-up leaves the camera aimed at the old world-space point while the named hand or banner region drifts off-center and can leave the frame on narrow viewports. Severity: 5/10
-
-Existing Risk: 5/10 - A visitor or reviewer using a close-up capture URL to inspect the banner or hands loses the selected region as soon as they turn the figure, and narrow page panels clip it entirely, making capture mode's close-up framing unreliable.
-
-Proposal Risk: 2/10 - Making the camera target follow the rotating model and making the close-up bound rotation-safe is confined to camera framing and can be verified in Node and the existing inspection URLs without touching input or the full-figure view.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "keep close-up capture framing on the rotated named region". In `demo/yusuf/camera.js`, refresh the active frame's target from `targetFor(frame, model)` from `demo/yusuf/framing.js` whenever the model turns and before each render (call it from `scene.frame` in `demo/yusuf/scene.js` and from `reframe`), so box frames whose center is offset from the vertical axis track the rotated hand or banner while the full sphere and face frame remain centered on the axis. Make the close-up bound rotation-safe for narrow viewports, for example by fitting a sphere around the region's center with its maximum rest-pose radial extent instead of the axis-aligned box depth plus half extent, so the named region stays inside the frame with margin through a full turn at 1280x740 and 360x760. Extend the camera-rig tests in `scripts/demo-yusuf.test.mjs` with an offset close-up region on a real vendored Three.js group, select a capture area, rotate the model, and assert the camera target tracks the rotated region center and every region vertex stays inside both frame axes at both aspects; keep the full-figure framing, tilt, resize, and head-override behavior unchanged. Recheck `product/specs/yusuf-demo-camera-framing.md` and `product/specs/yusuf-demo-capture-urls.md` against the result.
-
-
 * Align the plan's camera-framing promise with the knee-height clamp so resizing no longer claims an unconditional preserved tilt.
 
 Existing Issue: Reframing computes the minimum tilt from the new fit distance, so a tilt chosen at the lower limit in a 1280x740 landscape viewport (about -8.1 degrees) becomes about -4.0 degrees at 360x760 and about -0.3 degrees at 32x900, contradicting the plan, spec, and description statements that the selected tilt stays where the visitor leaves it across resizes. Severity: 4/10

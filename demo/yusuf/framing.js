@@ -102,12 +102,8 @@ function createBoxFrame(box) {
 
 export function fitDistance(frame, aspect) {
   const tanV = Math.tan(degreesToRadians(CAMERA_FOV) / 2);
-  if (frame.kind === 'sphere') {
-    const tanLimit = FIT_FRACTION * tanV * Math.min(1, aspect);
-    return (frame.radius * Math.sqrt(1 + tanLimit * tanLimit)) / tanLimit;
-  }
-  const tanX = tanV * aspect;
-  return frame.half.z + Math.max(frame.half.x / (FIT_FRACTION * tanX), frame.half.y / (FIT_FRACTION * tanV));
+  const tanLimit = FIT_FRACTION * tanV * Math.min(1, aspect);
+  return (frame.radius * Math.sqrt(1 + tanLimit * tanLimit)) / tanLimit;
 }
 
 export function minTiltFor(targetY, distance) {

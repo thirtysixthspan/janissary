@@ -14,7 +14,7 @@ Numeric values must be complete base-ten decimals: an optional leading plus or m
 
 Omitted parameters have fixed defaults. With neither `area` nor `angle`, the capture uses the camera rig's default twenty-five-degree slight three-quarter viewing yaw and full-figure framing. Omitted `head` leaves the animation's evaluated head pose, and omitted `time` uses zero, the rest pose.
 
-A valid request freezes the displayed viewing yaw at the requested area yaw or angle, or the default three-quarter yaw, evaluates the animation at the requested time, and holds that phase while the page stays open. It suppresses the automatic turn for the life of the page while visitor dragging and arrow keys still turn and tilt the captured view. The `front`, `profile`, and `rear` areas use displayed yaws of zero, positive ninety, and one hundred eighty degrees. The three close-up areas use zero degrees and frame their named regions.
+A valid request freezes the displayed viewing yaw at the requested area yaw or angle, or the default three-quarter yaw, evaluates the animation at the requested time, and holds that phase while the page stays open. It suppresses the automatic turn for the life of the page while visitor dragging and arrow keys still turn and tilt the captured view. The `front`, `profile`, and `rear` areas use displayed yaws of zero, positive ninety, and one hundred eighty degrees. The three close-up areas use zero degrees and frame their named regions; turning the figure during a close-up keeps the camera tracking the rotated region center and keeps the named region inside the viewport with margin, while the face close-up stays centered on the figure's vertical axis.
 
 ### Head override
 

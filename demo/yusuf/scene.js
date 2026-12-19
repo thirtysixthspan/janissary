@@ -36,7 +36,10 @@ export function createScene({ canvas, status }) {
     if (!modelLoaded || contextLost) return;
     if (motion !== null) motion.update(time);
     if (controls !== null) controls.update();
-    if (cameraRig !== null) cameraRig.applyHeadOverride();
+    if (cameraRig !== null) {
+      cameraRig.applyHeadOverride();
+      cameraRig.refreshTarget();
+    }
     renderer.render(scene, cameraRig.camera);
     if (awaitingRunning) {
       awaitingRunning = false;
