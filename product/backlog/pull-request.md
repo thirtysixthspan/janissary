@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Point the pull request description's screenshot links at the refreshed current captures instead of the pre-vignette-fix images.
-
-Existing Issue: The Screenshots section embeds all five production captures from commit 525dded4b, which predate the vignette fix and show the old dimmed figure extremities rather than the refreshed 1280 by 800 images committed at the current branch head. Severity: 3/10
-
-Existing Risk: 3/10 - Reviewers see outdated screenshots that contradict the corner-only vignette promise and cannot visually confirm the shipped page look from the description.
-
-Proposal Risk: 1/10 - The description displays the current captures; the images must be re-pinned only if they are recaptured again later.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "update the description's screenshot links to the refreshed captures". Update the five image links in the pull request body's Screenshots section (product/screenshots/2655/default-view.png, product/screenshots/2655/front-view.png, product/screenshots/2655/profile-view.png, product/screenshots/2655/rear-view.png, and product/screenshots/2655/visitor-drag.png) from the stale commit-pinned blob URLs at 525dded4b to the current branch head's blobs or a branch-relative URL that resolves to the pull request head, keeping every caption, anchor, and unrelated paragraph unchanged. Confirm each target exists at the pushed head and opens the refreshed 1280 by 800 capture, and leave the screenshot files and code untouched.
-
-
 * Cover the untested capture URL parser and capture-state application with behavioral tests.
 
 Existing Issue: The capture URL parser and yaw helper implement the entire hidden URL grammar, range checks, duplicate and unknown-key rejection, area and angle exclusion, defaults, and yaw selection, and the capture application path in the scene module maps a valid request into motion, camera, and head state, but the test suite exercises the parser only through two valid head-only parseCapture calls in the head-override tests and never tests rejection, defaults, area, angle, time, yaw selection, or capture state application. Severity: 5/10
