@@ -296,7 +296,7 @@ It claims `Ctrl+R` for its own history — the lines its command bar has sent �
 
 ### Bundled serve plugin
 
-The serve plugin contributes `serve web [<path>] [--port <number>]` and claims no files. Its tab owns one terminal, a python3 HTTP server started from the tab's payload factory and recorded like a shell's, so closing the tab stops the server through the ordinary per-tab release. It declares its tabs not agent-named: an unnamed launch takes `serve`, `serve-2`, … from its prefix alone and never draws from the agent-name pool. It declares no `reattach`, so a remote server tab is closed before a Detach parks its session and is not restored on Attach. The command, its refusals, the metadata row and the stop notice belong to [[serve-web]].
+The serve plugin contributes `serve web [<path>] [--port <number>]` and claims no files. Its tab owns one terminal, a python3 HTTP server started from the tab's payload factory and recorded like a shell's, so closing the tab stops the server through the ordinary per-tab release. It declares its tabs not agent-named: an unnamed launch takes `serve`, `serve-2`, … from its prefix alone and never draws from the agent-name pool. Attach does not bring a server tab back, so Detach closes a remote server tab first, while the transport is still up, before it parks the session (see [[remote-server]]). The command, its refusals, the metadata row and the stop notice belong to [[serve-web]].
 
 ### Bundled connections plugin
 
