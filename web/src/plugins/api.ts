@@ -262,7 +262,9 @@ export type TabPluginClientCapabilities = {
   claimedChords?: readonly string[];
   // Close this tab. Unlike `splitAction` this is a callback rather than a host-rendered control,
   // because a plugin may need to close on something other than a click of its own button — an
-  // embedded cross-origin page swallows the host's Cmd+W and has to answer for it itself.
+  // embedded cross-origin page swallows the host's Cmd+W and has to answer for it itself. The host
+  // honours `terminalExited` only when this tab's own payload carries that terminal's id as a
+  // top-level string `ptyId` and the terminal no longer runs for the tab; otherwise the tab stays open.
   close(reason?: { terminalExited: string }): void;
   // Register this tab's unsaved work with the host, or pass `null` to drop the registration, even
   // while the tab remains open. Optional so a plugin that has nothing to save behaves exactly as it

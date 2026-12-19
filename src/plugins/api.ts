@@ -134,7 +134,9 @@ export type TabPluginReattachRecord = {
 
 // A terminal this plugin's tab owns, spawned while its payload factory runs. The window is the same
 // one `registerFile` is scoped to, which is what guarantees the caller has a tab to attach it to: a
-// tab's label is allocated only after its factory returns.
+// tab's label is allocated only after its factory returns. A payload that wants the client's
+// terminal-exit close, `close({ terminalExited })`, must keep the returned `ptyId` at its top level
+// under that name: the host finds the tab's terminal there, not nested or under any other field.
 export type TabPluginTerminal = {
   ptyId: string;
   cols: number;

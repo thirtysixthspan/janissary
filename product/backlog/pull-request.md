@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Document in the published plugin API that the host's terminal-exit close finds a plugin tab's terminal through a top-level `ptyId` field in its payload.
-
-Existing Issue: The terminal-exit close in `closeTab` (`src/controller/tab-adapter.ts`) now closes any plugin tab whose payload has a top-level string `ptyId` equal to the exited terminal, read by `pluginTabPtyId` in `src/tab/plugin-terminals.ts`. Neither the published client `close(reason?: { terminalExited: string })` comment in `web/src/plugins/api.ts` nor the server `TabPluginTerminal` and `spawnTerminal` comments in `src/plugins/api.ts` state that requirement, and `pluginTabPtyId` has no case in its colocated `src/tab/plugin-terminals.test.ts`. Severity: 3/10
-
-Existing Risk: 3/10 - The next plugin that spawns a terminal and stores its id under another name, or nested inside its payload, calls `close({ terminalExited })` when the process exits, and its tab silently stays open with a dead terminal, as the web server tab did before this branch's terminal-exit repair.
-
-Proposal Risk: 1/10 - The contract is stated where a plugin author reads it and pinned beside the reader. A plugin that ignores it still fails silently, but the failure is now a documented misuse rather than an undiscoverable rule.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "state the payload ptyId contract the terminal-exit close relies on". Add a sentence to the comment above `close(reason?: { terminalExited: string }): void;` in `web/src/plugins/api.ts` saying the host honours `terminalExited` only when the tab's own payload carries that terminal's id as a top-level string `ptyId` and the terminal no longer runs for the tab. Add a matching sentence to the comment above `TabPluginTerminal` in `src/plugins/api.ts`, saying a payload that wants the client's terminal-exit close must keep the returned `ptyId` at its top level under that name. That file sits at 200 code lines, so add comments only, which `max-lines` skips. Add a `describe('pluginTabPtyId')` block to `src/tab/plugin-terminals.test.ts`, using a stub `{ isPayload }`. It should return the id for a plugin-view tab whose accepted payload has a string `ptyId`, and nothing for a non-plugin view, a payload the guard refuses, a payload with no `ptyId`, and a non-string `ptyId`. No behavior changes. The `tab adapter focus` cases in `src/controller/tab-adapter.test.ts` and `src/plugins/serve/close-on-exit.test.ts` must keep passing unchanged.
-
-
 * State in the serve help page and spec that a line typed in a shell tab's command bar that starts with `serve` now reaches the application, and that a program named `serve` is run with `!serve`.
 
 Existing Issue: The serve plugin's `serve` command claim answers any shell command-bar line whose first word is `serve` with `Usage: serve web [<path>] [--port <number>]` unless it is a valid `serve web` line, so `serve -s build` for the widely installed npm `serve` program no longer reaches zsh. Neither `help/serve.md` nor `product/specs/serve-web.md` says so or names the `!` escape. Severity: 3/10
