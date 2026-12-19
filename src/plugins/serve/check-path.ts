@@ -28,8 +28,8 @@ function excludedFromRoot(root: string, directory: string, join: (...parts: stri
 function realAllowed(area: ServeArea, candidate: string): boolean {
   try {
     if (!statSync(candidate).isDirectory()) return false;
-    const dir = realpathSync(area.dir);
-    const real = realpathSync(candidate);
+    const dir = realpathSync.native(area.dir);
+    const real = realpathSync.native(candidate);
     return isInsideRoot(dir, real) && !(area.root && excludedFromRoot(dir, real, path.join));
   } catch {
     return false;
@@ -38,9 +38,10 @@ function realAllowed(area: ServeArea, candidate: string): boolean {
 
 // The absolute directory a typed path names, or nothing when it may not be served. Resolved against
 // the origin's cwd and held inside the area by where it is written; locally also held to an existing
-// directory whose real path, symbolic links followed, is still inside. A remote origin's paths belong
-// to the far side's filesystem, so only the written check runs for one. A project-root area also
-// refuses the root itself and its state directory, by both checks.
+// directory whose real path, symbolic links followed and in its on-disk letter case, is still inside.
+// A remote origin's paths belong to the far side's filesystem, so only the written check runs for
+// one. A project-root area also refuses the root itself and its state directory, by both checks, so a
+// differently cased name on a case-insensitive filesystem is refused by the real-path comparison.
 export function resolveServedDirectory(origin: Origin, area: ServeArea, typed: string): string | undefined {
   const paths = origin.remote ? path.posix : path;
   const resolved = paths.resolve(origin.cwd, typed);

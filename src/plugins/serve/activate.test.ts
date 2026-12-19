@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,17 @@ type Start = { label: string; cwd: string; workspaceDir?: string; host?: string 
 
 let root: string;
 let clone: string;
+
+function probeCaseInsensitive(): boolean {
+  const probe = realpathSync(mkdtempSync(path.join(tmpdir(), 'serve-case-')));
+  try {
+    return existsSync(path.join(path.dirname(probe), path.basename(probe).toUpperCase()));
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+}
+
+const caseInsensitiveTemp = probeCaseInsensitive();
 
 function shellOrigin(overrides: Partial<NonNullable<TabPluginOriginTab>> = {}): NonNullable<TabPluginOriginTab> {
   return {
@@ -131,6 +142,17 @@ describe('serve web refusals', () => {
     expect(error).toBe(`Cannot serve ${typed}: not a directory inside ${root}.`);
     expect(launches).toEqual([]);
   });
+
+  it.runIf(caseInsensitiveTemp)
+    .each([
+      ['web .JANISSARY', '.JANISSARY'],
+      ['web .Janissary/workspace/alpha', '.Janissary/workspace/alpha'],
+    ])('refuses %s, the state directory typed in another case, for an origin with no workspace clone', async (line, typed) => {
+      expect(existsSync(path.join(root, typed))).toBe(true);
+      const { error, launches } = await run(line, shellOrigin({ cwd: root, workspace: undefined }));
+      expect(error).toBe(`Cannot serve ${typed}: not a directory inside ${root}.`);
+      expect(launches).toEqual([]);
+    });
 
   it('refuses a remote path that escapes the workspace by where it is written', async () => {
     const origin = shellOrigin({
