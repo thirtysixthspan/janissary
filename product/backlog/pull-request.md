@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the canonical plan's fixed-camera promises so fixed framing during a turn belongs to the default full-figure view and close-up captures record their rotated-region target tracking.
-
-Existing Issue: `product/plans/complete/three-js-janissary-soldier-demo.md` still states in requirements 15 and 26, the camera-rig design bullet, and the UI design that the framing and camera stay fixed during a turn and that the camera moves only when the visitor tilts it except for resize framing, while the delivered `refreshTarget` path moves the camera target with the rotated region center for close-up captures as the figure turns. Severity: 4/10
-
-Existing Risk: 3/10 - An implementer or reviewer treating the canonical completed plan as shipped behavior will expect a fixed camera in close-up captures and can revert or misjudge the region-tracking fix even though the updated specs and tests pin it.
-
-Proposal Risk: 1/10 - Aligning the plan prose with the existing specs and tests changes no code or rendering behavior and removes the contradictory contract.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "scope the canonical plan's fixed-camera claims to the default full-figure view". Update requirement 15, requirement 26, the `Camera rig, rotation-invariant framing, and close-up bounds` design bullet, and UI design item 1 in `product/plans/complete/three-js-janissary-soldier-demo.md` so fixed framing during a turn applies to the default full-figure view, state that close-up captures refresh the camera target from the model's rotated transform each frame and the hand and banner close-ups follow the rotated region center while the face close-up stays on the vertical axis, and mirror the wording already in `product/specs/yusuf-demo-camera-framing.md`, `product/specs/yusuf-demo-capture-urls.md`, and `product/specs/yusuf-demo-motion.md`; leave code and tests untouched. Verify by reading the updated plan sections alongside `demo/yusuf/camera.js` (`createCameraRig`, `refreshTarget`, `targetFor` usage) and `demo/yusuf/scene.js` (`frame` ordering) and confirming the existing close-up camera framing tests in `scripts/demo-yusuf.test.mjs` still match the prose.
-
-
 * Reject malformed accessor byte offsets in the offline GLB deliverable validator.
 
 Existing Issue: The `validateGlb` accessor check in `scripts/demo-yusuf.test.mjs` computes `offsetBytes + last > view.byteLength` without requiring `accessor.byteOffset` to be a non-negative safe integer, so a scratch GLB accessor with a negative, fractional, or string byte offset passes validation even though its byte range starts outside its buffer view, contradicting `product/specs/yusuf-demo-model-validation.md`. Severity: 4/10
