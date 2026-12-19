@@ -1655,11 +1655,14 @@ function importedLocalBinding(tokens, specifier, importedName) {
     if (next === undefined || (next.type === 'punct' && ['(', '.'].includes(next.value))) continue;
     for (let cursor = index + 1; cursor < tokens.length - 1; cursor += 1) {
       if (isPunctuation(tokens[cursor], ';')) break;
-      if (tokens[cursor].type !== 'identifier' || tokens[cursor].value !== 'from') continue;
+      const token = tokens[cursor];
+      if (token.type === 'identifier' && (token.value === 'import' || token.value === 'export')) break;
+      if (token.type !== 'identifier' || token.value !== 'from') continue;
       const source = tokens[cursor + 1];
       if (source.type !== 'string') continue;
       if (source.value === specifier) {
-        return importedBindingFromClause(tokens.slice(index + 1, cursor), importedName);
+        const binding = importedBindingFromClause(tokens.slice(index + 1, cursor), importedName);
+        if (binding !== null) return binding;
       }
       index = cursor + 1;
       break;
@@ -2799,6 +2802,37 @@ describe('Yusuf demo static delivery', () => {
     for (const extension of EXTENSION_VIEWER_FIXTURES.keys()) {
       const { scratch } = createExtensionScratch(extension);
       expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).not.toThrow();
+    }
+  });
+
+  it('accepts Meshopt decoder imports that follow another import from the same module in scratch copies', () => {
+    const earlierImports = [
+      "import * as MeshoptModule from 'three/addons/libs/meshopt_decoder.module.js';",
+      "import MeshoptModule from 'three/addons/libs/meshopt_decoder.module.js';",
+      "import 'three/addons/libs/meshopt_decoder.module.js'",
+    ];
+    for (const extension of ['KHR_meshopt_compression', 'EXT_meshopt_compression']) {
+      for (const earlierImport of earlierImports) {
+        const { scratch, config } = createExtensionScratch(extension);
+        rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(
+          `${config.importLine}\n`,
+          () => `${earlierImport}\n${config.importLine}\n`,
+        ));
+        expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).not.toThrow();
+      }
+    }
+  });
+
+  it('rejects Meshopt imports with no named decoder binding in scratch copies', () => {
+    for (const extension of ['KHR_meshopt_compression', 'EXT_meshopt_compression']) {
+      const { scratch, config } = createExtensionScratch(extension);
+      rewriteScratchFile(scratch, 'viewer.js', (source) => source.replace(
+        `${config.importLine}\n`,
+        "import * as MeshoptModule from 'three/addons/libs/meshopt_decoder.module.js';\n",
+      ));
+      expect(() => validateModelExtensions({ extensionsRequired: [extension] }, scratch)).toThrow(
+        `model requires an unconfigured required extension ${extension}: viewer.js does not import MeshoptDecoder from vendored loader module ${config.module}`,
+      );
     }
   });
 
