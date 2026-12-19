@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Add the plan-promised minimal GLB fixtures for all six accessor component sizes and binary-payload bounds.
-
-Existing Issue: The plan's Tests section promises minimal scratch GLBs covering all six glTF component byte sizes and buffer-view bounds against both the declared buffer length and BIN payload, but `scripts/demo-yusuf.test.mjs` only builds scratch accessors with component types 5122, 5125, and 5126, leaving signed BYTE 5120 completely unexercised and 5121 and 5123 covered only incidentally by the committed model, while its embedded-image payload-overrun fixture is rejected earlier by the buffer-length check so the view and image BIN-payload branches are never reached. Severity: 4/10
-
-Existing Risk: 3/10 - A regression in BYTE or UNSIGNED_BYTE/UNSIGNED_SHORT accessor sizing, or in the view and image bounds checks against the BIN payload, still passes the offline suite and weakens the model-delivery gate.
-
-Proposal Risk: 1/10 - Adding the named fixtures closes the coverage gap without changing the committed model, budgets, or validator behavior.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "cover all accessor component sizes and BIN payload bounds in the GLB validator tests". In the `Yusuf demo GLB validator` block of `scripts/demo-yusuf.test.mjs`, add minimal scratch GLB fixtures exercising component types 5120, 5121, 5122, 5123, 5125, and 5126 for valid in-bounds accessors and for out-of-bounds signed/unsigned byte, short, and int widths, including bufferless accessors. Add buffer-view fixtures that exercise the bounds against the declared buffer length and against the BIN payload, adjusting the fixture or validation order where the earlier buffer-length check currently intercepts the payload-overrun case, and make the embedded-image payload-overrun fixture fail on the intended image/view bound rather than the earlier buffer check. Verify with `npm run test:server -- scripts/demo-yusuf.test.mjs` that all new and existing fixtures pass and that each new fixture targets its intended error message, and keep `product/specs/yusuf-demo-model-validation.md` aligned with the tested behavior.
-
-
 * Add the plan-promised static-delivery scratch fixtures for module re-export validation.
 
 Existing Issue: The plan's Tests section promises the static-delivery tests cover static imports and re-exports anywhere, but `scripts/demo-yusuf.test.mjs` has no scratch fixture that adds `export * from` or `export { ... } from` to a remote or missing target or rejects an export declaration in a classic script, so the re-export and classic-export branches in `validateDelivery` and `connectScriptSource` are never proven to reject bad module syntax. Severity: 3/10

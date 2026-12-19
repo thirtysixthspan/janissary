@@ -263,7 +263,6 @@ function validateGlb(buffer) {
     if (!Number.isSafeInteger(stored.byteLength) || stored.byteLength < 0) {
       throw new Error('buffer has invalid byteLength');
     }
-    if (stored.byteLength > payloadLength) throw new Error('buffer extends past the BIN chunk');
   }
   const bufferViews = json.bufferViews ?? [];
   for (const view of bufferViews) {
@@ -277,7 +276,6 @@ function validateGlb(buffer) {
     if (start + view.byteLength > buffers[view.buffer].byteLength) {
       throw new Error('bufferView extends past its buffer');
     }
-    if (start + view.byteLength > payloadLength) throw new Error('bufferView extends past the BIN chunk');
   }
   const accessors = json.accessors ?? [];
   for (const accessor of accessors) {
@@ -321,6 +319,13 @@ function validateGlb(buffer) {
     if (image.mimeType !== detectedMime) {
       throw new Error(`image ${index} mimeType does not match its embedded data`);
     }
+  }
+  for (const view of bufferViews) {
+    const start = view.byteOffset ?? 0;
+    if (start + view.byteLength > payloadLength) throw new Error('bufferView extends past the BIN chunk');
+  }
+  for (const stored of buffers) {
+    if (stored.byteLength > payloadLength) throw new Error('buffer extends past the BIN chunk');
   }
   return json;
 }
@@ -2180,6 +2185,18 @@ describe('Yusuf demo GLB validator', () => {
     expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
   });
 
+  it('accepts a minimal GLB with all six accessor component sizes within their buffer view', () => {
+    const scratchPath = writeScratchGlb('valid-all-component-sizes.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5120, count: 4, type: 'SCALAR' },
+      { bufferView: 0, componentType: 5121, count: 4, type: 'SCALAR' },
+      { bufferView: 0, componentType: 5122, count: 2, type: 'SCALAR' },
+      { bufferView: 0, componentType: 5123, count: 2, type: 'SCALAR' },
+      { bufferView: 0, componentType: 5125, count: 1, type: 'SCALAR' },
+      { bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
+  });
+
   it('rejects a minimal GLB whose UNSIGNED_INT accessor extends past its buffer view', () => {
     const scratchPath = writeScratchGlb('out-of-bounds-uint.glb', buildMinimalGlb([
       { bufferView: 0, componentType: 5125, count: 2, type: 'SCALAR' },
@@ -2192,6 +2209,23 @@ describe('Yusuf demo GLB validator', () => {
       { bufferView: 0, componentType: 5122, count: 3, type: 'SCALAR' },
     ]));
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/accessor extends past its bufferView/);
+  });
+
+  it('rejects minimal GLBs whose byte, short, and int accessors extend past their buffer view', () => {
+    const fixtures = [
+      ['out-of-bounds-byte.glb', 5120, 5],
+      ['out-of-bounds-unsigned-byte.glb', 5121, 5],
+      ['out-of-bounds-signed-short.glb', 5122, 3],
+      ['out-of-bounds-unsigned-short.glb', 5123, 3],
+      ['out-of-bounds-unsigned-int.glb', 5125, 2],
+      ['out-of-bounds-float.glb', 5126, 2],
+    ];
+    for (const [name, componentType, count] of fixtures) {
+      const scratchPath = writeScratchGlb(name, buildMinimalGlb([
+        { bufferView: 0, componentType, count, type: 'SCALAR' },
+      ]));
+      expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/accessor extends past its bufferView/);
+    }
   });
 
   it('rejects a minimal GLB with an unknown accessor component type', () => {
@@ -2210,6 +2244,18 @@ describe('Yusuf demo GLB validator', () => {
 
   it('accepts a minimal GLB whose bufferless accessor has a valid component type', () => {
     const scratchPath = writeScratchGlb('valid-bufferless-component.glb', buildMinimalGlb([
+      { componentType: 5126, count: 1, type: 'SCALAR' },
+    ]));
+    expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
+  });
+
+  it('accepts a minimal GLB whose bufferless accessors use all six component types', () => {
+    const scratchPath = writeScratchGlb('valid-bufferless-all-components.glb', buildMinimalGlb([
+      { componentType: 5120, count: 1, type: 'SCALAR' },
+      { componentType: 5121, count: 1, type: 'SCALAR' },
+      { componentType: 5122, count: 1, type: 'SCALAR' },
+      { componentType: 5123, count: 1, type: 'SCALAR' },
+      { componentType: 5125, count: 1, type: 'SCALAR' },
       { componentType: 5126, count: 1, type: 'SCALAR' },
     ]));
     expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
@@ -2272,6 +2318,20 @@ describe('Yusuf demo GLB validator', () => {
     expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/past its buffer/);
   });
 
+  it('rejects a minimal GLB whose buffer view extends past the BIN payload', () => {
+    const scratchPath = writeScratchGlb('view-past-payload.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' },
+    ], { buffers: [{ byteLength: 8 }], viewLength: 8, payloadLength: 4 }));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/bufferView extends past the BIN chunk/);
+  });
+
+  it('rejects a minimal GLB whose declared buffer length extends past the BIN payload', () => {
+    const scratchPath = writeScratchGlb('buffer-past-payload.glb', buildMinimalGlb([
+      { bufferView: 0, componentType: 5126, count: 1, type: 'SCALAR' },
+    ], { buffers: [{ byteLength: 8 }], viewLength: 4, payloadLength: 4 }));
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/buffer extends past the BIN chunk/);
+  });
+
   it('rejects a minimal GLB with an external image uri', () => {
     const json = {
       asset: { version: '2.0' },
@@ -2313,7 +2373,7 @@ describe('Yusuf demo GLB validator', () => {
       images: [{ bufferView: 0, mimeType: 'image/webp' }],
     };
     const scratchPath = writeScratchGlb('image-past-payload.glb', encodeGlb(json, Buffer.alloc(4)));
-    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/past the BIN chunk/);
+    expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/image data extends past the binary payload/);
   });
 
   it('rejects a minimal GLB whose embedded image omits its mimeType', () => {

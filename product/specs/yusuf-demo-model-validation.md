@@ -10,7 +10,7 @@ The Yusuf demo model deliverable check measures accessor element sizes with the 
 
 ### Buffer view bounds
 
-Each buffer view references a declared buffer, and the view's byte range fits both that buffer's declared length and the embedded binary payload. A view that references a missing buffer or extends past either limit is rejected. A buffer whose declared length is not a non-negative whole number that can be represented exactly is rejected.
+Each buffer view references a declared buffer, and the view's byte range fits both that buffer's declared length and the embedded binary payload. A view that references a missing buffer or extends past either limit is rejected. A buffer whose declared length is not a non-negative whole number that can be represented exactly is rejected, as is a buffer whose declared length extends past the embedded binary payload.
 
 ### Embedded image data
 
