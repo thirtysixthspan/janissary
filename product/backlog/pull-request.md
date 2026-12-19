@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's vignette promise so the figure renders at full brightness instead of being dimmed at its extremities.
-
-Existing Issue: The page vignette begins darkening at 48% of the farthest-corner radial ellipse, while the figure's staff tip and boots extend beyond that radius in the default viewport, so the overlay darkens parts of the figure instead of leaving it at full brightness as the plan, spec, and description state. Severity: 3/10
-
-Existing Risk: 3/10 - The figure's staff tip and boots lose contrast under the overlay on every viewport, contradicting the stated corner-only vignette contract and the verification expectation that only the corners darken.
-
-Proposal Risk: 1/10 - Moving two gradient color stops in the existing stylesheet leaves layout, layer order, pointer behavior, and all other styling unchanged.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "keep the vignette off the figure". In `demo/yusuf/styles.css`, move the clear stop of the `body::after` radial gradient outward past the figure's maximum rendered extent at 1280x740 and 1280x800 (for example keep it transparent through about 65% of the farthest-corner ellipse, then place the intermediate 0.24 stop around 82% and the final 0.68 stop at 100%) so the vignette remains corner-only while still sitting above the canvas and below the status slot. Keep the radial backdrop, layer order, and `pointer-events: none` rule unchanged. Verify in the served page at 1280x740, 360x760, and 32x900 that the staff tip, börk, banner, and boots stay at the same brightness as with the vignette disabled while the corners still darken; confirm the production screenshots show no dimmed figure extremities. No spec change is needed once the implementation matches `product/specs/yusuf-demo-studio-lighting.md`.
-
-
 * Correct the pull request description's claim that the offline test verifies Three.js archive integrity.
 
 Existing Issue: The description says the offline test checks archive integrity, but the test only asserts recorded integrity and shasum strings against duplicate literals in the same file and validates the vendored file set, license, revision, and per-file SHA-256 digests, with no archive to verify. Severity: 2/10

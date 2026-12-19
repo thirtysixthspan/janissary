@@ -22,7 +22,7 @@ body::after {
   inset: 0;
   z-index: 2;
   pointer-events: none;
-  background: radial-gradient(ellipse at 50% 48%, transparent 48%, rgba(0, 0, 0, 0.24) 72%, rgba(0, 0, 0, 0.68) 100%);
+  background: radial-gradient(ellipse at 50% 48%, transparent 65%, rgba(0, 0, 0, 0.24) 82%, rgba(0, 0, 0, 0.68) 100%);
 }
 
 canvas {

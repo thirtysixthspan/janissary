@@ -3303,6 +3303,64 @@ describe('Yusuf demo page text and accessibility', () => {
   });
 });
 
+describe('Yusuf demo vignette', () => {
+  function cssRule(source, selector) {
+    const match = new RegExp(String.raw`(?:^|\n)${selector}\s*\{([^}]*)\}`).exec(source);
+    expect(match).not.toBeNull();
+    return match[1];
+  }
+
+  function declaration(rule, property) {
+    const match = new RegExp(String.raw`(?:^|\n)\s*${property}\s*:\s*([^;]+);`).exec(rule);
+    expect(match).not.toBeNull();
+    return match[1].trim();
+  }
+
+  it('keeps the vignette clear of the figure while preserving the backdrop and layer order', () => {
+    const css = readFileSync(path.join(DEMO_DIR, 'styles.css'), 'utf8');
+    const body = cssRule(css, 'body');
+    const canvas = cssRule(css, 'canvas');
+    const after = cssRule(css, 'body::after');
+    const status = cssRule(css, String.raw`\.status`);
+    expect(declaration(body, 'background')).toBe('radial-gradient(ellipse at 50% 46%, #2a2a2a 0%, #171717 46%, #070707 100%)');
+    expect(declaration(canvas, 'z-index')).toBe('1');
+    expect(declaration(status, 'z-index')).toBe('3');
+    expect(declaration(after, 'position')).toBe('fixed');
+    expect(declaration(after, 'inset')).toBe('0');
+    expect(declaration(after, 'z-index')).toBe('2');
+    expect(declaration(after, 'pointer-events')).toBe('none');
+    const gradient = declaration(after, 'background');
+    expect(gradient).toBe('radial-gradient(ellipse at 50% 48%, transparent 65%, rgba(0, 0, 0, 0.24) 82%, rgba(0, 0, 0, 0.68) 100%)');
+    const stops = gradient
+      .replace(/^radial-gradient\(/, '')
+      .replace(/\)$/, '')
+      .split(/,(?![^(]*\))/)
+      .slice(1)
+      .map((stop) => {
+        const match = /^\s*(.+?)\s+(\d+(?:\.\d+)?)%$/.exec(stop);
+        expect(match).not.toBeNull();
+        const color = match[1];
+        const alpha = color === 'transparent' ? 0 : Number(/^rgba\(0, 0, 0, ([0-9.]+)\)$/.exec(color)[1]);
+        return { alpha, offset: Number(match[2]) / 100 };
+      });
+    function alphaAt(fraction) {
+      if (fraction <= stops[0].offset) return stops[0].alpha;
+      for (let index = 1; index < stops.length; index += 1) {
+        if (fraction <= stops[index].offset) {
+          const previous = stops[index - 1];
+          const next = stops[index];
+          return previous.alpha + ((next.alpha - previous.alpha) * (fraction - previous.offset)) / (next.offset - previous.offset);
+        }
+      }
+      return stops.at(-1).alpha;
+    }
+    expect(alphaAt(0.58)).toBe(0);
+    expect(alphaAt(0.82)).toBeCloseTo(0.24, 10);
+    expect(alphaAt(0.9)).toBeGreaterThan(0.24);
+    expect(alphaAt(1)).toBeCloseTo(0.68, 10);
+  });
+});
+
 const PAGE_MODULE_STUB_THREE = `
 export const state = {
   events: [],
