@@ -1,0 +1,15 @@
+# Yusuf demo model
+
+### Figure, costume, and banner
+
+The delivered figure is Yusuf, a late-seventeenth-century Janissary orta standard-bearer in his early forties with a stocky, thick-necked build, weathered olive skin, deep-set brown eyes beneath heavy brows, a long grey-flecked mustache past the jawline, a short squared beard, and a hard, unblinking expression. He stands planted with both hands gripping the staff of his banner, the pole planted on the ground, and a battle-axe hanging from a loop on his belt. His costume and equipment include the tall white felt börk with dented brass kaşıklık holder and faded red plume, the deep forest green kaftan with brass-button frogging and bound front edges from sash to lowered hem, the crimson sash knotted twice at the waist, dark brown şalvar trousers, scuffed brown leather boots with iron hobnails, scarred hands, and the burn on the exposed left forearm.
+
+The figure is finished in the round with no blank side, including the back and sides of the head, uniform, equipment, boot soles, staff, axe, and banner back. The banner is a heavy crimson silk sanjak with gold-thread trim, a draped fold pattern matching the views, and a single double-sided cloth layer so the back shows the mirrored design and trim through the cloth. The tied edge, fold shape, gold trim, and banner bone chain stay aligned on the staff.
+
+### Materials and surface detail
+
+Surfaces carry real-world-scale detail authored from the views and metadata: wool twill, silk weave with raised gold-thread braid, felt nap, leather grain and scuffs, wood grain, brass patina, brushed steel, weathered skin with scars and burn, and grey-flecked hair. Baked base-colour, normal, and packed occlusion, roughness, and metallic textures are packed inside the model, and each material answers light according to its own sheen, roughness, and metallic character. The palette supplies base colours and the single roughness value for both the shaded exported materials and the plain-material study, and each material keeps its own bake resolution, bump, and sheen settings. Linings show through clothing openings, creases and contacts carry soft occlusion, and textures do not shimmer during the turn.
+
+### Model delivery and rebuild
+
+The model ships as one glTF 2.0 binary at the top level of the demo directory, with embedded textures, a skin, materials, and the `Yusuf_Idle` clip. The Blender Python scripts under the demo's source directory, with every input they read, are committed as the source of truth and rebuild the model from scratch under Blender 5.3.1 without hand-edited intermediate files. The model stays within its 12 MB budget, the source tree within 10 MB, and the page-loadable files within 15 MB, with one megabyte measured as 1,048,576 bytes. A fresh rebuild with the same Blender build and export arguments reproduces the committed bytes and SHA-256, and a plain-material study leaves the committed model unchanged. Every model texture comes from procedural Blender bakes; the reference provenance note records the failed generation attempts and that no generated texture or inputs directory was added.

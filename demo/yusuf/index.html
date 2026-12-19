@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Janissary</title>
+    <link rel="stylesheet" href="./styles.css">
+    <noscript><style>#status { display: none; }</style></noscript>
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas id="scene" role="img" aria-label="Rotating 3D rendering of a Janissary soldier" aria-describedby="controls-description"></canvas>
+    <p id="controls-description" class="visually-hidden">Drag or use the arrow keys to turn and tilt the view.</p>
+    <div id="status" class="status" role="status" aria-live="polite" aria-atomic="true" data-webgl-failure="This demo requires WebGL, which is unavailable in this browser." data-load-failure="This demo could not load its 3D viewer.">Loading 3D viewer…</div>
+    <noscript><p class="status">This demo could not load its 3D viewer.</p></noscript>
+    <script>
+      (() => {
+        const slot = document.getElementById('status');
+
+        function showLoadFailure() {
+          slot.hidden = false;
+          slot.textContent = slot.getAttribute('data-load-failure');
+        }
+
+        if (location.protocol === 'file:') {
+          showLoadFailure();
+          return;
+        }
+
+        let armed = true;
+
+        function disarm() {
+          armed = false;
+          window.removeEventListener('janissary-demo-booted', onBooted);
+          window.removeEventListener('error', onError, true);
+          window.removeEventListener('unhandledrejection', onRejection);
+        }
+
+        function fail() {
+          if (!armed) return;
+          disarm();
+          showLoadFailure();
+        }
+
+        function onBooted() {
+          disarm();
+        }
+
+        function onError() {
+          fail();
+        }
+
+        function onRejection() {
+          fail();
+        }
+
+        window.addEventListener('janissary-demo-booted', onBooted);
+        window.addEventListener('error', onError, true);
+        window.addEventListener('unhandledrejection', onRejection);
+      })();
+    </script>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
