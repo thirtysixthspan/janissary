@@ -1,4 +1,7 @@
-import { Group, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Group, Scene, WebGLRenderer } from 'three';
+import { createCameraRig } from './camera.js';
+import { requestedYaw } from './capture.js';
+import { CAMERA_VIEW_OFFSET } from './framing.js';
 import { createMotion } from './motion.js';
 import { createStudio } from './studio.js';
 
@@ -20,21 +23,19 @@ export function createScene({ canvas, status }) {
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   const scene = new Scene();
-  const camera = new PerspectiveCamera(35, window.innerWidth / window.innerHeight, 0.1, 100);
-  camera.position.set(0, 1.25, 5.5);
-  camera.lookAt(0, 1.05, 0);
-
   const studio = createStudio(renderer, scene);
 
   let modelLoaded = false;
   let contextLost = false;
   let awaitingRunning = true;
   let motion = null;
+  let cameraRig = null;
 
   function frame(time) {
     if (!modelLoaded || contextLost) return;
     if (motion !== null) motion.update(time);
-    renderer.render(scene, camera);
+    if (cameraRig !== null) cameraRig.applyHeadOverride();
+    renderer.render(scene, cameraRig.camera);
     if (awaitingRunning) {
       awaitingRunning = false;
       status.showRunning();
@@ -43,6 +44,16 @@ export function createScene({ canvas, status }) {
 
   function startLoop() {
     if (modelLoaded && !contextLost) renderer.setAnimationLoop(frame);
+  }
+
+  function applyCapture(request) {
+    const yaw = requestedYaw(request, CAMERA_VIEW_OFFSET);
+    motion.setAngle(yaw - CAMERA_VIEW_OFFSET);
+    motion.pause();
+    motion.setAnimationPhase(request.time);
+    motion.setCaptureSuppression(true);
+    cameraRig.setArea(request.area ?? 'full');
+    cameraRig.setHeadAngle(request.head);
   }
 
   canvas.addEventListener('webglcontextlost', (contextEvent) => {
@@ -61,7 +72,7 @@ export function createScene({ canvas, status }) {
   });
 
   return {
-    setModel(gltf) {
+    setModel(gltf, capture = null) {
       gltf.scene.traverse((object) => {
         if (!object.isMesh) return;
         object.castShadow = true;
@@ -71,6 +82,16 @@ export function createScene({ canvas, status }) {
       turntable.add(gltf.scene);
       scene.add(turntable);
       motion = createMotion({ model: gltf.scene, clips: gltf.animations ?? [], turntable });
+      cameraRig = createCameraRig({
+        model: gltf.scene,
+        canvas,
+        headBone: motion.getHeadBone(),
+        onViewport: (width, height) => {
+          renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+          renderer.setSize(width, height, false);
+        },
+      });
+      if (capture !== null) applyCapture(capture);
       modelLoaded = true;
       startLoop();
       return motion;
@@ -78,10 +99,15 @@ export function createScene({ canvas, status }) {
     getMotion() {
       return motion;
     },
+    getCameraRig() {
+      return cameraRig;
+    },
     dispose() {
       renderer.setAnimationLoop(null);
       if (motion !== null) motion.dispose();
+      if (cameraRig !== null) cameraRig.dispose();
       motion = null;
+      cameraRig = null;
       modelLoaded = false;
       studio.dispose();
       renderer.dispose();

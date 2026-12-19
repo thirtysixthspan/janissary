@@ -11,6 +11,47 @@ BANNER_BONES = ('banner_1', 'banner_2', 'banner_3')
 BANNER_TIE_X = STAFF_X - 0.026
 BANNER_BONE_Z = 1.5
 BANNER_BONE_STEP = 0.14
+CLOSEUP_REGIONS = {
+    'Yusuf_CloseupFace': (
+        'Body_Head',
+        'Body_Jaw',
+        'Body_Cheek_L',
+        'Body_Cheek_R',
+        'Body_Ear_L',
+        'Body_Ear_R',
+        'Body_NoseBridge',
+        'Body_NoseTip',
+        'Body_NoseWings',
+        'Body_Brow_L',
+        'Body_Brow_R',
+        'Body_Lip',
+        'Body_Mustache',
+        'Body_Beard',
+        'Body_BeardFlecks',
+        'Body_Eye_L_Sclera',
+        'Body_Eye_L_Iris',
+        'Body_Eye_L_Pupil',
+        'Body_Eye_R_Sclera',
+        'Body_Eye_R_Iris',
+        'Body_Eye_R_Pupil',
+        'Costume_Bork_Cap',
+        'Costume_Bork_Flap',
+        'Costume_Bork_Band',
+        'Costume_Kasiklik_Holder',
+        'Costume_Kasiklik_Dent',
+        'Costume_Plume',
+        'Costume_Plume_Socket',
+    ),
+    'Yusuf_CloseupHand': (
+        'Body_Hand_L',
+        'Body_Hand_R',
+        'Body_Wrist_R',
+        'Body_Forearm_L',
+        'Body_Burn_L',
+        'Body_Bracelet_L',
+    ),
+    'Yusuf_CloseupBanner': ('Banner_Cloth',),
+}
 
 
 def bone_definitions():
@@ -94,5 +135,23 @@ def build_rig(objects=None):
         modifier = obj.modifiers.new('Armature', 'ARMATURE')
         modifier.object = rig
         modifier.use_vertex_groups = True
+    build_closeup_nodes(rig, mesh_objects)
     bpy.context.view_layer.update()
     return rig
+
+
+def build_closeup_nodes(rig, mesh_objects):
+    by_name = {obj.name: obj for obj in mesh_objects}
+    for node_name, mesh_names in CLOSEUP_REGIONS.items():
+        missing = [name for name in mesh_names if name not in by_name]
+        if missing:
+            raise RuntimeError(f'{node_name} references missing meshes: {missing}')
+        node = bpy.data.objects.new(node_name, None)
+        node.empty_display_type = 'PLAIN_AXES'
+        bpy.context.scene.collection.objects.link(node)
+        node.parent = rig
+        node.matrix_parent_inverse = Matrix.Identity(4)
+        for name in mesh_names:
+            obj = by_name[name]
+            obj.parent = node
+            obj.matrix_parent_inverse = Matrix.Identity(4)

@@ -3319,6 +3319,78 @@ function vector3() {
   };
 }
 
+export class Vector3 {
+  constructor(x = 0, y = 0, z = 0) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+  }
+  set(x, y, z) {
+    this.x = x;
+    this.y = y;
+    this.z = z;
+    return this;
+  }
+  applyMatrix4() {
+    return this;
+  }
+}
+
+export class Quaternion {
+  constructor() {
+    this.x = 0;
+    this.y = 0;
+    this.z = 0;
+    this.w = 1;
+  }
+  copy(quaternion) {
+    this.x = quaternion.x;
+    this.y = quaternion.y;
+    this.z = quaternion.z;
+    this.w = quaternion.w;
+    return this;
+  }
+  invert() {
+    this.x = -this.x;
+    this.y = -this.y;
+    this.z = -this.z;
+    return this;
+  }
+  multiply() {
+    return this;
+  }
+  setFromAxisAngle() {
+    return this;
+  }
+}
+
+export class Box3 {
+  constructor() {
+    this.min = { x: Infinity, y: Infinity, z: Infinity };
+    this.max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  }
+  copy(box) {
+    this.min = { x: box.min.x, y: box.min.y, z: box.min.z };
+    this.max = { x: box.max.x, y: box.max.y, z: box.max.z };
+    return this;
+  }
+  union(box) {
+    this.min.x = Math.min(this.min.x, box.min.x);
+    this.min.y = Math.min(this.min.y, box.min.y);
+    this.min.z = Math.min(this.min.z, box.min.z);
+    this.max.x = Math.max(this.max.x, box.max.x);
+    this.max.y = Math.max(this.max.y, box.max.y);
+    this.max.z = Math.max(this.max.z, box.max.z);
+    return this;
+  }
+  applyMatrix4() {
+    return this;
+  }
+  isEmpty() {
+    return this.max.x < this.min.x || this.max.y < this.min.y || this.max.z < this.min.z;
+  }
+}
+
 export const SRGBColorSpace = 'srgb';
 export const NeutralToneMapping = 'neutral';
 export const PCFShadowMap = 'pcf';
@@ -3468,6 +3540,7 @@ export class PerspectiveCamera {
   lookAt(x, y, z) {
     this.lookAtCalls.push([x, y, z]);
   }
+  updateProjectionMatrix() {}
 }
 
 export class WebGLRenderer {
@@ -3612,7 +3685,8 @@ function createPageModuleScratch() {
   const roomPath = path.join(directory, 'stub-room.js');
   writeFileSync(threePath, PAGE_MODULE_STUB_THREE);
   writeFileSync(roomPath, PAGE_MODULE_STUB_ROOM);
-  for (const fileName of ['studio.js', 'scene.js', 'motion.js']) {
+  const fileNames = readdirSync(DEMO_DIR).filter((name) => name.endsWith('.js'));
+  for (const fileName of fileNames) {
     const source = readFileSync(path.join(DEMO_DIR, fileName), 'utf8')
       .replaceAll("from 'three'", "from './stub-three.js'")
       .replaceAll("from 'three/addons/environments/RoomEnvironment.js'", "from './stub-room.js'");
@@ -3739,8 +3813,24 @@ function createSceneTestHarness(modules) {
 }
 
 function createSceneModelFixture() {
-  const mesh = { isMesh: true, castShadow: false, receiveShadow: false };
+  const geometry = {
+    boundingBox: {
+      min: { x: -0.6, y: 0, z: -0.3 },
+      max: { x: 0.6, y: 2.5, z: 0.4 },
+    },
+  };
+  const mesh = { isMesh: true, castShadow: false, receiveShadow: false, geometry };
   const node = { isMesh: false };
+  node.traverse = (callback) => callback(node);
+  const closeups = ['Yusuf_CloseupFace', 'Yusuf_CloseupHand', 'Yusuf_CloseupBanner'].map((name) => {
+    const child = { isMesh: true, geometry };
+    const closeup = { name, isMesh: false, children: [child] };
+    closeup.traverse = (callback) => {
+      callback(closeup);
+      callback(child);
+    };
+    return closeup;
+  });
   return {
     mesh,
     gltf: {
@@ -3748,9 +3838,10 @@ function createSceneModelFixture() {
         traverse(callback) {
           callback(node);
           callback(mesh);
+          for (const closeup of closeups) closeup.traverse(callback);
         },
-        getObjectByName() {
-          return null;
+        getObjectByName(name) {
+          return closeups.find((closeup) => closeup.name === name) ?? null;
         },
       },
       animations: [],

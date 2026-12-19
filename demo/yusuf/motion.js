@@ -24,6 +24,7 @@ export function createMotion({ model, clips, turntable }) {
   let paused = false;
   let phase = 0;
   let phaseOverride = null;
+  let captureSuppressed = false;
 
   function applyAngle() {
     turntable.rotation.y = (angle * Math.PI) / 180;
@@ -50,7 +51,7 @@ export function createMotion({ model, clips, turntable }) {
       const delta = timer.getDelta();
       if (delta > 0) {
         elapsed += delta;
-        if (!paused) {
+        if (!paused && !captureSuppressed) {
           angle = normalizeDegrees(angle + delta * TURN_RATE);
           applyAngle();
         }
@@ -105,6 +106,10 @@ export function createMotion({ model, clips, turntable }) {
     return headBone;
   }
 
+  function setCaptureSuppression(enabled) {
+    captureSuppressed = Boolean(enabled);
+  }
+
   function dispose() {
     timer.dispose();
     mixer.stopAllAction();
@@ -122,6 +127,7 @@ export function createMotion({ model, clips, turntable }) {
     getAnimationPhase,
     getElapsed,
     getHeadBone,
+    setCaptureSuppression,
     dispose,
   };
 }
