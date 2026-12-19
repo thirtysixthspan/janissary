@@ -4316,6 +4316,38 @@ describe('Yusuf demo close-up camera framing', () => {
   });
 });
 
+describe('Yusuf demo camera tilt bounds', () => {
+  it('clamps a low tilt to the new knee-height floor when resizing and preserves a tilt above it', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const { three, camera } = await loadCameraRigModules();
+      const model = createCameraRigModelFixture(three);
+      const canvas = { clientWidth: 1280, clientHeight: 740 };
+      const rig = camera.createCameraRig({ model, canvas });
+      const landscapeBounds = rig.getTiltBounds();
+      expect(rig.setTilt(landscapeBounds.min)).toBeCloseTo(landscapeBounds.min, 6);
+
+      canvas.clientWidth = 360;
+      canvas.clientHeight = 760;
+      rig.reframe();
+      const portraitBounds = rig.getTiltBounds();
+      expect(portraitBounds.min).toBeGreaterThan(landscapeBounds.min);
+      expect(rig.getTilt()).toBeCloseTo(portraitBounds.min, 6);
+      expect(rig.camera.position.y).toBeGreaterThanOrEqual(0.5 - 1e-9);
+
+      const selected = portraitBounds.min + 10;
+      rig.setTilt(selected);
+      canvas.clientWidth = 1280;
+      canvas.clientHeight = 740;
+      rig.reframe();
+      expect(rig.getTilt()).toBeCloseTo(selected, 6);
+      rig.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+});
+
 function createControlsTestEnvironment() {
   const windowListeners = new Map();
   const documentListeners = new Map();

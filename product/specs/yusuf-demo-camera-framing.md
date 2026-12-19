@@ -6,11 +6,11 @@ The camera opens at about waist-to-chest height, roughly sixty percent of Yusuf'
 
 ### Resize reframing
 
-The page reframes on window resize and when its canvas or page panel resizes, using a rotation-invariant bound that encloses the whole figure, planted staff, and banner with margin for the banner ruffles and staff rock. The fit considers both the vertical and horizontal viewport extents, so landscape, portrait, and very narrow page panels such as 32 by 900 keep the boots, staff tip, and whole banner visible with margin through a full turn. Resizing preserves the starting eye height before the visitor tilts and preserves the selected tilt afterwards, and the camera stays above the floor.
+The page reframes on window resize and when its canvas or page panel resizes, using a rotation-invariant bound that encloses the whole figure, planted staff, and banner with margin for the banner ruffles and staff rock. The fit considers both the vertical and horizontal viewport extents, so landscape, portrait, and very narrow page panels such as 32 by 900 keep the boots, staff tip, and whole banner visible with margin through a full turn. Resizing preserves the starting eye height before the visitor tilts. Afterwards it preserves the selected tilt only while that tilt stays at or above the recomputed knee-height floor, and raises a lower tilt to the new minimum, so the camera stays above the floor.
 
 ### Tilt bounds and persistence
 
-Vertical input tilts the camera around Yusuf. The tilt is limited between about knee height, enforced as a minimum eye height of half a metre, and about forty degrees above horizontal, so the camera never dips below the floor or passes over his head. The whole figure and banner stay framed with margin at every tilt. The tilt stays where the visitor leaves it, including across resizes, and returns to the starting height only when a fresh page opens.
+Vertical input tilts the camera around Yusuf. The tilt is limited between about knee height, enforced as a minimum eye height of half a metre, and about forty degrees above horizontal, so the camera never dips below the floor or passes over his head. The whole figure and banner stay framed with margin at every tilt. The tilt stays where the visitor leaves it, except that a resize recomputes the knee-height floor and raises a lower tilt to the new minimum; it returns to the starting height only when a fresh page opens.
 
 ### Close-up framing
 

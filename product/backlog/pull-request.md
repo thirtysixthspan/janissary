@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Align the plan's camera-framing promise with the knee-height clamp so resizing no longer claims an unconditional preserved tilt.
-
-Existing Issue: Reframing computes the minimum tilt from the new fit distance, so a tilt chosen at the lower limit in a 1280x740 landscape viewport (about -8.1 degrees) becomes about -4.0 degrees at 360x760 and about -0.3 degrees at 32x900, contradicting the plan, spec, and description statements that the selected tilt stays where the visitor leaves it across resizes. Severity: 4/10
-
-Existing Risk: 4/10 - A visitor who picks a low tilt and narrows the page panel sees the camera angle jump, and a reviewer trusting the framing promise or verification step expects behavior the page does not deliver.
-
-Proposal Risk: 1/10 - Updating the camera-framing wording and adding a deterministic tilt-clamp test requires no rendering change and leaves the full-figure framing untouched.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "correct the camera-framing tilt promise on resize". Update `product/specs/yusuf-demo-camera-framing.md`, the resize expectations in the pull request description, and the matching camera requirement and design wording in `product/plans/complete/three-js-janissary-soldier-demo.md` to state the implemented rule: resize preserves the starting eye height before any tilt and preserves a selected tilt only while it stays at or above the recomputed knee-height floor, after which it clamps up to the new minimum; remove the unconditional promise that the tilt stays where left across resizes. Add a camera-rig test in `scripts/demo-yusuf.test.mjs` using the real vendored Three.js modules and a stubbed canvas that sets the lower bound at 1280x740, resizes to 360x760, and asserts the resulting tilt matches the new floor and the camera eye height remains at least 0.5; keep the tilt setter, bounds computation, and full framing behavior otherwise unchanged.
-
-
 * Deliver the plan's vignette promise so the figure renders at full brightness instead of being dimmed at its extremities.
 
 Existing Issue: The page vignette begins darkening at 48% of the farthest-corner radial ellipse, while the figure's staff tip and boots extend beyond that radius in the default viewport, so the overlay darkens parts of the figure instead of leaving it at full brightness as the plan, spec, and description state. Severity: 3/10
