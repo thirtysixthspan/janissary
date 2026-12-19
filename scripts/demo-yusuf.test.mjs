@@ -2706,31 +2706,43 @@ describe('Yusuf demo static delivery', () => {
     expect(() => validateDelivery(classicAwait)).toThrow(/external runtime target https:\/\/example\.com\/await\.js/);
   });
 
-  it('recognizes regex literals after real contextual keywords in scratch copies', () => {
+  it('recognizes regex literals after the for-of keyword in a scratch copy', () => {
     const forOf = copyStaticDemoToScratch();
     rewriteScratchFile(forOf, 'main.js', (source) => `${source}\nfor (const match of /import('missing')/.exec(text)) {}\n`);
     expect(() => validateDelivery(forOf)).not.toThrow();
+  });
 
+  it('recognizes regex literals after await in an async function in a scratch copy', () => {
     const asyncFunction = copyStaticDemoToScratch();
     rewriteScratchFile(asyncFunction, 'main.js', (source) => `${source}\nasync function load() { return await /import('missing')/.test(text); }\n`);
     expect(() => validateDelivery(asyncFunction)).not.toThrow();
+  });
 
+  it('recognizes regex literals after await in an async arrow function in a scratch copy', () => {
     const asyncArrow = copyStaticDemoToScratch();
     rewriteScratchFile(asyncArrow, 'main.js', (source) => `${source}\nconst loadConcise = async () => await /import('missing')/.test(text);\n`);
     expect(() => validateDelivery(asyncArrow)).not.toThrow();
+  });
 
+  it('recognizes regex literals after await in an async object method in a scratch copy', () => {
     const asyncMethod = copyStaticDemoToScratch();
     rewriteScratchFile(asyncMethod, 'main.js', (source) => `${source}\nconst api = { async load() { return await /import('missing')/.test(text); } };\n`);
     expect(() => validateDelivery(asyncMethod)).not.toThrow();
+  });
 
+  it('recognizes regex literals after yield in a generator function in a scratch copy', () => {
     const generatorFunction = copyStaticDemoToScratch();
     rewriteScratchFile(generatorFunction, 'main.js', (source) => `${source}\nfunction* generate() { yield /import('missing')/.test(text); }\n`);
     expect(() => validateDelivery(generatorFunction)).not.toThrow();
+  });
 
+  it('recognizes regex literals after yield in a generator method in a scratch copy', () => {
     const generatorMethod = copyStaticDemoToScratch();
     rewriteScratchFile(generatorMethod, 'main.js', (source) => `${source}\nclass Loader { *generate() { yield /import('missing')/.test(text); } }\n`);
     expect(() => validateDelivery(generatorMethod)).not.toThrow();
+  });
 
+  it('recognizes regex literals after yield and await in an async generator in a scratch copy', () => {
     const asyncGenerator = copyStaticDemoToScratch();
     rewriteScratchFile(asyncGenerator, 'main.js', (source) => `${source}\nasync function* stream() { yield await /import('missing')/.test(text); }\n`);
     expect(() => validateDelivery(asyncGenerator)).not.toThrow();
