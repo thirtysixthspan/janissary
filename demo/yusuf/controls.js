@@ -14,6 +14,7 @@ const ARROWS = new Map([
 
 export function createControls({ canvas, status, motion, cameraRig }) {
   let drag = null;
+  let windowPointerListening = false;
   const held = new Map();
   let inputActive = false;
   let gateHeld = false;
@@ -54,9 +55,25 @@ export function createControls({ canvas, status, motion, cameraRig }) {
     if (drag === null) return;
     const active = drag;
     drag = null;
+    removeWindowPointerListeners();
     if (releaseCapture && active.captured) releasePointer(active.pointerId);
     canvas.classList.remove(GRABBING_CLASS);
     syncInputActive();
+  }
+
+  function addWindowPointerListeners() {
+    addEventListener('pointermove', onPointerMove);
+    addEventListener('pointerup', onPointerUp);
+    addEventListener('pointercancel', onPointerUp);
+    windowPointerListening = true;
+  }
+
+  function removeWindowPointerListeners() {
+    if (!windowPointerListening) return;
+    removeEventListener('pointermove', onPointerMove);
+    removeEventListener('pointerup', onPointerUp);
+    removeEventListener('pointercancel', onPointerUp);
+    windowPointerListening = false;
   }
 
   function cancelAll() {
@@ -86,6 +103,7 @@ export function createControls({ canvas, status, motion, cameraRig }) {
       lastY: event.clientY,
       captured,
     };
+    if (!captured) addWindowPointerListeners();
     canvas.classList.add(GRABBING_CLASS);
     syncInputActive();
   }

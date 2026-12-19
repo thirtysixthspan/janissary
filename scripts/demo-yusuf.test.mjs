@@ -4148,3 +4148,395 @@ describe('Yusuf demo capture head override', () => {
     }
   });
 });
+
+function createControlsTestEnvironment() {
+  const windowListeners = new Map();
+  const documentListeners = new Map();
+  const hadAddEventListener = Object.hasOwn(globalThis, 'addEventListener');
+  const previousAddEventListener = globalThis.addEventListener;
+  const hadRemoveEventListener = Object.hasOwn(globalThis, 'removeEventListener');
+  const previousRemoveEventListener = globalThis.removeEventListener;
+  const hadDocument = Object.hasOwn(globalThis, 'document');
+  const previousDocument = globalThis.document;
+
+  function addListener(registry) {
+    return (type, listener) => {
+      let listeners = registry.get(type);
+      if (listeners === undefined) {
+        listeners = new Set();
+        registry.set(type, listeners);
+      }
+      listeners.add(listener);
+    };
+  }
+
+  function removeListener(registry) {
+    return (type, listener) => {
+      const listeners = registry.get(type);
+      if (listeners === undefined) return;
+      listeners.delete(listener);
+      if (listeners.size === 0) registry.delete(type);
+    };
+  }
+
+  function dispatch(registry, type, event) {
+    const listeners = registry.get(type);
+    if (listeners === undefined) return;
+    for (const listener of listeners) listener(event);
+  }
+
+  const document = {
+    hidden: false,
+    addEventListener: addListener(documentListeners),
+    removeEventListener: removeListener(documentListeners),
+  };
+
+  Object.defineProperties(globalThis, {
+    addEventListener: { value: addListener(windowListeners), configurable: true, writable: true },
+    removeEventListener: { value: removeListener(windowListeners), configurable: true, writable: true },
+    document: { value: document, configurable: true, writable: true },
+  });
+
+  return {
+    document,
+    windowListenerTypes() {
+      return [...windowListeners.keys()].toSorted((a, b) => a.localeCompare(b));
+    },
+    documentListenerTypes() {
+      return [...documentListeners.keys()].toSorted((a, b) => a.localeCompare(b));
+    },
+    hasWindowListener(type) {
+      return (windowListeners.get(type)?.size ?? 0) > 0;
+    },
+    dispatchWindow(type, event) {
+      dispatch(windowListeners, type, event);
+    },
+    dispatchDocument(type, event) {
+      dispatch(documentListeners, type, event);
+    },
+    restore() {
+      if (hadAddEventListener) {
+        Object.defineProperty(globalThis, 'addEventListener', { value: previousAddEventListener, configurable: true, writable: true });
+      } else {
+        Reflect.deleteProperty(globalThis, 'addEventListener');
+      }
+      if (hadRemoveEventListener) {
+        Object.defineProperty(globalThis, 'removeEventListener', { value: previousRemoveEventListener, configurable: true, writable: true });
+      } else {
+        Reflect.deleteProperty(globalThis, 'removeEventListener');
+      }
+      if (hadDocument) {
+        Object.defineProperty(globalThis, 'document', { value: previousDocument, configurable: true, writable: true });
+      } else {
+        Reflect.deleteProperty(globalThis, 'document');
+      }
+    },
+  };
+}
+
+function createControlsCanvasDouble(captureMode) {
+  const listeners = new Map();
+  const classes = new Set();
+  const captureCalls = [];
+  const releaseCalls = [];
+  const canvas = {
+    classList: {
+      add(name) {
+        classes.add(name);
+      },
+      remove(name) {
+        classes.delete(name);
+      },
+      contains(name) {
+        return classes.has(name);
+      },
+    },
+    addEventListener(type, listener) {
+      listeners.set(type, listener);
+    },
+    removeEventListener(type, listener) {
+      if (listeners.get(type) === listener) listeners.delete(type);
+    },
+    dispatch(type, event) {
+      listeners.get(type)?.(event);
+    },
+    releasePointerCapture(pointerId) {
+      releaseCalls.push(pointerId);
+    },
+  };
+  if (captureMode === 'throws') {
+    canvas.setPointerCapture = () => {
+      throw new Error('pointer capture unavailable');
+    };
+  } else if (captureMode === 'captured') {
+    canvas.setPointerCapture = (pointerId) => {
+      captureCalls.push(pointerId);
+    };
+  }
+  return { canvas, classes, listeners, captureCalls, releaseCalls };
+}
+
+function createControlsDependencies() {
+  let elapsed = 0;
+  let tilt = 0;
+  let enabled = true;
+  let listener = null;
+  const motionLog = { begin: 0, end: 0, turns: [], gateHeld: [] };
+  const cameraLog = { tilts: [] };
+  const statusLog = { unsubscribed: 0 };
+  const motion = {
+    beginTakeover() {
+      motionLog.begin += 1;
+    },
+    endTakeover() {
+      motionLog.end += 1;
+    },
+    turnBy(degrees) {
+      motionLog.turns.push(degrees);
+    },
+    setGateHeld(held) {
+      motionLog.gateHeld.push(held);
+    },
+    getElapsed() {
+      return elapsed;
+    },
+  };
+  const cameraRig = {
+    getTilt() {
+      return tilt;
+    },
+    setTilt(next) {
+      tilt = next;
+      cameraLog.tilts.push(next);
+    },
+  };
+  const status = {
+    isInputEnabled() {
+      return enabled;
+    },
+    onInputEnabledChange(nextListener) {
+      listener = nextListener;
+      return () => {
+        if (listener === nextListener) listener = null;
+        statusLog.unsubscribed += 1;
+      };
+    },
+    setEnabled(next) {
+      enabled = next;
+      listener?.(next);
+    },
+  };
+  return {
+    motion,
+    motionLog,
+    cameraRig,
+    cameraLog,
+    status,
+    statusLog,
+    setElapsed(seconds) {
+      elapsed = seconds;
+    },
+  };
+}
+
+function controlsPointerEvent(overrides = {}) {
+  return {
+    button: 0,
+    pointerId: 1,
+    clientX: 0,
+    clientY: 0,
+    preventDefault() {},
+    ...overrides,
+  };
+}
+
+describe('Yusuf demo visitor controls', () => {
+  it('continues an uncaptured drag from window pointer events and cleans up on release', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      canvas.canvas.dispatch('pointerdown', controlsPointerEvent({ pointerId: 7, clientX: 10, clientY: 20 }));
+      expect(canvas.classes.has('is-dragging')).toBe(true);
+      expect(deps.motionLog.begin).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup', 'pointercancel', 'pointermove', 'pointerup']);
+
+      environment.dispatchWindow('pointermove', controlsPointerEvent({ pointerId: 7, clientX: 30, clientY: 30 }));
+      expect(deps.motionLog.turns).toEqual([10]);
+      expect(deps.cameraRig.getTilt()).toBe(2);
+
+      environment.dispatchWindow('pointermove', controlsPointerEvent({ pointerId: 8, clientX: 100, clientY: 100 }));
+      expect(deps.motionLog.turns).toEqual([10]);
+      expect(deps.cameraRig.getTilt()).toBe(2);
+
+      environment.dispatchWindow('pointerup', controlsPointerEvent({ pointerId: 7 }));
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(1);
+      expect(canvas.releaseCalls).toEqual([]);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      controls.dispose();
+      expect(environment.windowListenerTypes()).toEqual([]);
+      expect(environment.documentListenerTypes()).toEqual([]);
+      expect(deps.statusLog.unsubscribed).toBe(1);
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('falls back to window listeners when pointer capture throws and ends on pointercancel', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('throws');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+
+      canvas.canvas.dispatch('pointerdown', controlsPointerEvent({ pointerId: 3, clientX: 5, clientY: 5 }));
+      expect(canvas.classes.has('is-dragging')).toBe(true);
+      expect(deps.motionLog.begin).toBe(1);
+      expect(environment.hasWindowListener('pointermove')).toBe(true);
+
+      environment.dispatchWindow('pointermove', controlsPointerEvent({ pointerId: 3, clientX: 15, clientY: 10 }));
+      expect(deps.motionLog.turns).toEqual([5]);
+      expect(deps.cameraRig.getTilt()).toBe(1);
+
+      environment.dispatchWindow('pointercancel', controlsPointerEvent({ pointerId: 3 }));
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(1);
+      expect(canvas.releaseCalls).toEqual([]);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      controls.dispose();
+      expect(environment.windowListenerTypes()).toEqual([]);
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('keeps the captured pointer path and releases capture once without window drag listeners', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('captured');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+
+      canvas.canvas.dispatch('pointerdown', controlsPointerEvent({ pointerId: 4, clientX: 0, clientY: 0 }));
+      expect(canvas.captureCalls).toEqual([4]);
+      expect(canvas.classes.has('is-dragging')).toBe(true);
+      expect(deps.motionLog.begin).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      canvas.canvas.dispatch('pointermove', controlsPointerEvent({ pointerId: 4, clientX: 20, clientY: 10 }));
+      expect(deps.motionLog.turns).toEqual([10]);
+      expect(deps.cameraRig.getTilt()).toBe(2);
+
+      canvas.canvas.dispatch('pointerup', controlsPointerEvent({ pointerId: 4 }));
+      expect(canvas.releaseCalls).toEqual([4]);
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      canvas.canvas.dispatch('pointerdown', controlsPointerEvent({ pointerId: 5, clientX: 0, clientY: 0 }));
+      expect(deps.motionLog.begin).toBe(2);
+      canvas.canvas.dispatch('lostpointercapture', controlsPointerEvent({ pointerId: 5 }));
+      expect(canvas.releaseCalls).toEqual([4]);
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(2);
+
+      controls.dispose();
+      expect(environment.windowListenerTypes()).toEqual([]);
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('removes uncaptured window drag listeners on blur, visibility change, gate disable, and dispose', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+
+      function startDrag(pointerId) {
+        canvas.canvas.dispatch('pointerdown', controlsPointerEvent({ pointerId, clientX: 0, clientY: 0 }));
+        expect(canvas.classes.has('is-dragging')).toBe(true);
+        expect(environment.hasWindowListener('pointermove')).toBe(true);
+      }
+
+      startDrag(1);
+      environment.dispatchWindow('blur', {});
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      startDrag(2);
+      environment.document.hidden = true;
+      environment.dispatchDocument('visibilitychange', {});
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(2);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      environment.document.hidden = false;
+      startDrag(3);
+      deps.status.setEnabled(false);
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(3);
+      expect(deps.motionLog.gateHeld).toEqual([true]);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+      deps.status.setEnabled(true);
+      expect(deps.motionLog.gateHeld).toEqual([true, false]);
+
+      startDrag(4);
+      controls.dispose();
+      expect(canvas.classes.has('is-dragging')).toBe(false);
+      expect(deps.motionLog.end).toBe(4);
+      expect(environment.windowListenerTypes()).toEqual([]);
+      expect(environment.documentListenerTypes()).toEqual([]);
+      expect(deps.statusLog.unsubscribed).toBe(1);
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('keeps arrow key takeover and movement unchanged', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      let prevented = 0;
+
+      environment.dispatchWindow('keydown', {
+        key: 'ArrowRight',
+        ctrlKey: false,
+        metaKey: false,
+        altKey: false,
+        shiftKey: false,
+        repeat: false,
+        preventDefault() {
+          prevented += 1;
+        },
+      });
+      expect(prevented).toBe(1);
+      expect(deps.motionLog.begin).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+
+      environment.dispatchWindow('keyup', { key: 'ArrowRight' });
+      expect(deps.motionLog.turns).toEqual([4]);
+      expect(deps.motionLog.end).toBe(1);
+
+      controls.dispose();
+      expect(environment.windowListenerTypes()).toEqual([]);
+    } finally {
+      environment.restore();
+    }
+  });
+});
