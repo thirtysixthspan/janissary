@@ -1,7 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from 'vitest';
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import type { Managers } from '../managers.js';
 import { notify } from '../notifications/index.js';
 import { runSessionAction, type SessionActionResult } from './actions.js';
+import { restoredOnAttach } from './restore-tabs.js';
 import { terminateParkedSession } from './terminate-session.js';
 import type { RemoteSessionRecord } from './store.js';
 
@@ -9,6 +10,10 @@ vi.mock('./terminate-session.js', async (importOriginal) => ({
   ...await importOriginal(),
   terminateParkedSession: vi.fn(),
 }));
+vi.mock('./restore-tabs.js', async (importOriginal) => {
+  const actual: { restoredOnAttach: (pluginId: string) => boolean } = await importOriginal();
+  return { ...actual, restoredOnAttach: vi.fn(actual.restoredOnAttach) };
+});
 vi.mock('../notifications/index.js', () => ({ notify: vi.fn() }));
 
 const SESSION = '11111111-2222-3333-4444-555555555555';
@@ -117,6 +122,19 @@ describe('runSessionAction detach', () => {
     };
     return { fake: fake as unknown as Managers, order };
   }
+
+  afterEach(() => { vi.mocked(restoredOnAttach).mockRestore(); });
+
+  it('closes nothing before parking when Attach restores every held plugin', () => {
+    vi.mocked(restoredOnAttach).mockReturnValue(true);
+    const { fake, order } = detachFixture();
+
+    const result = runSessionAction(fake, { recordFor: () => record() }, { kind: 'detach', label: 'claude' }, vi.fn());
+
+    expect(result.ran).toBe(true);
+    expect(order).toEqual(['park', 'close claude', 'close serve']);
+    expect(restoredOnAttach).toHaveBeenCalledWith('serve');
+  });
 
   it('closes a terminal-owning plugin tab Attach cannot restore before parking, and the shell after', () => {
     const { fake, order } = detachFixture();

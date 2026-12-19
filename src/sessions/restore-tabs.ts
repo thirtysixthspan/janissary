@@ -7,6 +7,14 @@ import type { RemoteSessionRecord } from './store.js';
 // exists by the time this runs — it is the placeholder ssh's prompts rendered in — so what is left
 // is every *other* process the far side reported still running.
 
+// The one plugin whose far-side processes Attach brings back. Detach reads the same rule through
+// `restoredOnAttach`, so widening restoration here is what spares a plugin's tabs Detach's early close.
+const RESTORED_PLUGIN = 'shell';
+
+export function restoredOnAttach(pluginId: string): boolean {
+  return pluginId === RESTORED_PLUGIN;
+}
+
 // An attached tab takes its recorded label back, de-duplicated if something else has claimed it
 // meanwhile. The remote workspace directory is named after the original label, so reusing it keeps
 // the tab and its far-side clone agreeing about what they are.
@@ -36,7 +44,7 @@ export async function restoreSessionTabs(
     const recorded = record.processes.find((entry) => entry.id === process.id && entry.kind === 'shell');
     if (!recorded?.shell || recorded.cwd === undefined || recorded.offline === undefined) continue;
     const label = claimLabel(managers, recorded.label);
-    await managers.plugins.reattach('shell', {
+    await managers.plugins.reattach(RESTORED_PLUGIN, {
       label, nonce: recorded.shell.nonce, cwd: recorded.cwd, workspace: record.workspaceDir,
       offline: recorded.offline, host: record.host, ptyId: recorded.id,
     }, { label: launchLabel, command: '' });

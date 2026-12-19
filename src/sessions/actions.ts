@@ -4,6 +4,7 @@ import { errorText } from '../error-text.js';
 import { isEstablished, type RemoteEntry } from '../remote/attach.js';
 import { terminateParkedSession } from './terminate-session.js';
 import { startSessionAttach } from './attach.js';
+import { restoredOnAttach } from './restore-tabs.js';
 import { ownsTerminal } from '../tab/plugin-terminals.js';
 import type { SessionTerminated } from './rows.js';
 import type { RemoteSessionRecord } from './store.js';
@@ -87,17 +88,16 @@ function detachRefusal(entry: RemoteEntry): string {
     : 'cannot be detached — the host never named the session.';
 }
 
-// Attach brings back only the processes a plugin can reattach, which is the shell plugin's
-// (`restoreSessionTabs`). Any other plugin tab whose terminal the host spawned on the far side is closed
-// here, while the transport is still up, so its close kills the far-side process: closed after `park`,
-// the kill would reach no peer and the process would keep running, with no tab, until the parked
-// session expires. Closed like a user close, so nothing reports it as having stopped on its own.
-const REATTACHED_PLUGIN = 'shell';
-
+// Attach brings back only the processes of the plugins `restoredOnAttach` names, in `restore-tabs.ts`
+// beside the `restoreSessionTabs` that reattaches them. Any other plugin tab whose terminal the host
+// spawned on the far side is closed here, while the transport is still up, so its close kills the
+// far-side process: closed after `park`, the kill would reach no peer and the process would keep
+// running, with no tab, until the parked session expires. Closed like a user close, so nothing reports
+// it as having stopped on its own.
 function unrestorable(managers: Managers, entry: RemoteEntry): string[] {
   return [...entry.labels].filter((owner) => {
     const tab = managers.tab.byLabel(owner);
-    return tab?.plugin !== undefined && tab.plugin.id !== REATTACHED_PLUGIN && ownsTerminal(tab, managers.pty);
+    return tab?.plugin !== undefined && !restoredOnAttach(tab.plugin.id) && ownsTerminal(tab, managers.pty);
   });
 }
 

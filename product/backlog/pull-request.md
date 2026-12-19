@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's rule that Detach closes early the tabs of any plugin declaring no `reattach`, rather than a second hard-coded `shell` id.
-
-Existing Issue: The plan's design decision closes before parking every held terminal tab "whose plugin declares no `reattach`", while `closeUnrestorable` in session Detach compares the tab's plugin id against a new `REATTACHED_PLUGIN = 'shell'` constant, duplicating the same literal `restoreSessionTabs` already hard-codes, so the two must be found and changed together whenever restoration widens. Severity: 3/10
-
-Existing Risk: 3/10 - A future plugin given `reattach` and restored on Attach would have its far-side processes killed on every Detach until someone finds the second literal, a regression no test would flag.
-
-Proposal Risk: 1/10 - Detach and Attach read the restorable plugin from one place; if the shared source were wrong, the existing detach test ordering would fail first.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "share the restorable-plugin rule between Detach's early close and Attach's restore". Export one constant or predicate from `src/sessions/restore-tabs.ts` naming the plugin(s) `restoreSessionTabs` reattaches (today `'shell'`, used in its `managers.plugins.reattach('shell', …)` call) and use it both there and in `closeUnrestorable` in `src/sessions/actions.ts`, removing `REATTACHED_PLUGIN`; alternatively, if the plugin host exposes whether a plugin's activation declares `reattach` (see `src/plugins/reattach.ts` and `src/plugins/host.ts`), use that, which is what the plan's design decision describes. Update the comment above `closeUnrestorable` to point at the shared source. `src/sessions/actions.test.ts` `runSessionAction detach` must keep its `['close serve', 'park', 'close claude']` ordering unchanged.
-
-
 * Make the `agentNamedTabs: false` label rule hold for every plugin launch path, including an addressed remote launch, from one shared candidate function.
 
 Existing Issue: The new `launchLabelCandidates` honours `agentNamedTabs: false` for local and joined remote launches, but the addressed remote launch still draws from a separate exported `poolThenPrefix` copy, so the flag's contract is true on two of three paths and the pool-then-prefix generator now exists twice. Severity: 3/10
