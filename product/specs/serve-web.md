@@ -12,6 +12,8 @@
 
 Every accepted command opens its own tab, even for a directory another server tab already serves, and prints nothing in the shell: the new tab is the confirmation. The new tab becomes the current tab.
 
+In a shell tab's command bar any line whose first word is `serve` reaches this command, so a program named `serve`, such as the npm `serve` package, is run by starting the line with `!` (`!serve -s build`) or by typing it in the terminal.
+
 ### Refusals
 
 A refused command opens no tab and answers in the shell with exactly one line:
