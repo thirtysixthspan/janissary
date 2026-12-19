@@ -46,7 +46,7 @@ export function isServePayload(value: unknown): value is ServePayload {
     && typeof value.displayDirectory === 'string'
     && typeof value.workspace === 'boolean'
     && typeof value.urlHost === 'string'
-    && (value.port === undefined || (typeof value.port === 'number' && Number.isSafeInteger(value.port)))
+    && (value.port === undefined || isServePort(value.port))
     && (value.stopped === undefined || value.stopped === true);
 }
 

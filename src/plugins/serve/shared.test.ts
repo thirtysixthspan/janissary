@@ -23,6 +23,9 @@ describe('isServePayload', () => {
       expect(isServePayload(rest)).toBe(false);
     }
     expect(isServePayload({ ...STARTING, port: '8080' })).toBe(false);
+    expect(isServePayload({ ...STARTING, port: 0 })).toBe(false);
+    expect(isServePayload({ ...STARTING, port: 65_536 })).toBe(false);
+    expect(isServePayload({ ...STARTING, port: 80.5 })).toBe(false);
     expect(isServePayload({ ...STARTING, stopped: false })).toBe(false);
   });
 });

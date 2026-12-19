@@ -1,7 +1,7 @@
 import type { TabPluginResources, TabPluginServerCapabilities } from '../api.js';
 import { displayDirectory, resolveServedDirectory, serveArea } from './check-path.js';
 import { parseServeArgument } from './parse-argument.js';
-import type { ServePayload } from './shared.js';
+import { isServePort, type ServePayload } from './shared.js';
 
 const SERVER_PROGRAM = 'python3';
 
@@ -35,7 +35,7 @@ function startServer(resources: TabPluginResources, start: ServerStart): ServePa
     args: serverArgs(start.directory, start.port),
     ...(start.workspace && { workspace: start.workspace }),
   });
-  const port = start.port === undefined ? 0 : Number(start.port);
+  const port = start.port === undefined ? undefined : Number(start.port);
   return {
     instanceKey: start.instanceKey,
     ptyId: terminal.ptyId,
@@ -45,7 +45,7 @@ function startServer(resources: TabPluginResources, start: ServerStart): ServePa
     displayDirectory: start.display,
     workspace: start.workspace !== undefined,
     urlHost: start.urlHost,
-    ...(port > 0 && { port }),
+    ...(isServePort(port) && { port }),
   };
 }
 

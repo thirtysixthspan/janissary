@@ -8,7 +8,7 @@ import {
 } from '../api.js';
 import { activate } from './activate.js';
 import { SERVE_USAGE } from './parse-argument.js';
-import type { ServePayload } from './shared.js';
+import { isServePayload, type ServePayload } from './shared.js';
 
 type Spawn = { cwd: string; shell?: string; args?: string[]; workspace?: { dir: string; offline?: boolean } };
 type Start = { label: string; cwd: string; workspaceDir?: string; host?: string };
@@ -149,6 +149,20 @@ describe('serve web launches', () => {
     const { spawns, launches } = await run('web --port 8080', shellOrigin());
     expect(spawns[0]?.args?.slice(-2)).toEqual([clone, '8080']);
     expect(launches[0]?.value.payload).toMatchObject({ displayDirectory: '$workspace/alpha', port: 8080 });
+  });
+
+  it('passes a --port too large to be a safe integer to python unchanged and stores no port', async () => {
+    const { spawns, launches, error } = await run('web --port 99999999999999999999', shellOrigin());
+    expect(error).toBeUndefined();
+    expect(spawns[0]?.args?.at(-1)).toBe('99999999999999999999');
+    expect(launches[0]?.value.payload).not.toHaveProperty('port');
+    expect(isServePayload(launches[0]?.value.payload)).toBe(true);
+  });
+
+  it('stores no port for a --port outside 1 to 65535', async () => {
+    const { spawns, launches } = await run('web --port 70000', shellOrigin());
+    expect(spawns[0]?.args?.at(-1)).toBe('70000');
+    expect(launches[0]?.value.payload).not.toHaveProperty('port');
   });
 
   it('launches an offline origin with the clone\'s offline flag rather than refusing it', async () => {

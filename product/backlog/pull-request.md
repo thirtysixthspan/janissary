@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a `--port` value too large to be a safe integer, which today produces a payload the plugin's own guard rejects and disables the whole serve plugin.
-
-Existing Issue: The command parser accepts any all-digits `--port`, and the payload factory stores `Number(value)` whenever it is above zero, so `serve web --port 99999999999999999999` stores a port that fails `isServePayload`'s `Number.isSafeInteger` check, the host's launch validation throws a plain error, and the plugin is disabled with every open server tab closed and its server killed, instead of python exiting with its own error as requirement 25 promises. Severity: 5/10
-
-Existing Risk: 5/10 - One mistyped port disables the serve plugin for the session and stops every other web server tab the user has open, posting a plugin-failure notice rather than the documented stop.
-
-Proposal Risk: 1/10 - The oversized value reaches python unchanged and is reported by its exit like any other refused port; if the guard and the factory ever drifted apart again, the new test would fail first.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "store only a valid port in the serve payload so an oversized --port cannot disable the plugin". In `src/plugins/serve/command.ts` `startServer`, store `port` in the payload only when `isServePort(port)` from `src/plugins/serve/shared.ts` holds, so any other digits value is still passed to python by `serverArgs` unchanged but the payload carries no port (the row then shows no URL until the tab closes on python's exit, which is also the better outcome for an out-of-range value like `70000` that today briefly shows `http://localhost:70000` with working buttons). Optionally tighten `isServePayload` in the same file to use `isServePort` for `port`, which keeps the guard and the stored values on one rule. Add to `src/plugins/serve/activate.test.ts` a launch with `web --port 99999999999999999999` that spawns python with that exact final argument and whose payload has no `port`, and a launch with `--port 70000` whose payload has no `port`; the existing `--port 8080` launch test pins the valid path and must keep passing.
-
-
 * Refuse to expose the project's `.janissary` state directory on the network when a shell with no workspace serves the project root or a directory under that state directory.
 
 Existing Issue: From the launch shell or a `shell --no-workspace` tab the serve area is the whole project root, so a bare `serve web` (whose cwd is the root) or `serve web .janissary` serves `.janissary/` — every shell and harness transcript and recording, other agents' workspace clones, and local state — on all network interfaces, and neither the spec nor the help names this exposure. Severity: 6/10
