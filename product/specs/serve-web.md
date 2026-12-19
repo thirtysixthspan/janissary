@@ -42,9 +42,11 @@ The server listens on all network interfaces, locally and on a remote host. Whil
 
 ### The web server tab
 
-The tab is labelled `serve`, then `serve-2`, `serve-3`, …; that is the name the tab strip shows and the name `tab focus`, `close` and `send` address it by.
+The tab is labelled `serve`, then `serve-2`, `serve-3`, …; that is the name the tab strip shows and the name `tab focus` and `close` address it by.
 
 The tab's body is a read-only terminal showing the server's output, including each request it logs. The terminal accepts no typing and the tab has no command bar, so the keyboard rests on the page and the application's chords work there. The tab adds no key bindings.
+
+Because the tab takes no input, `send` and `schedule` refuse it: `send serve <text>` answers `Tab "serve" does not accept input.`, `schedule <name> in serve …` answers `Tab "serve" cannot run scheduled commands.`, and the New schedule dialog does not offer a server tab as a target. Nothing reaches the server's terminal, so its body, recording and transcript show only what the server printed.
 
 The tab can be docked into either sidebar and split like any plugin tab. A docked server keeps running and its row works there.
 

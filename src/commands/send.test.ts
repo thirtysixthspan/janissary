@@ -79,13 +79,21 @@ describe('send delivery', () => {
     expect(input).toHaveBeenCalledWith('p1', '\r');
   });
 
+  const plugins = {
+    declarations: [
+      { id: 'shell', capabilities: ['queueLine', 'nextQueuedLine'] },
+      { id: 'serve', capabilities: ['terminalRunning'] },
+    ],
+  };
+
   it('queues a line for the command bar of a plugin tab that owns a terminal', () => {
-    const target = { label: 'shell', view: 'plugin', log: [], cmdHistory: [] };
+    const target = { label: 'shell', view: 'plugin', plugin: { id: 'shell' }, log: [], cmdHistory: [] };
     const input = vi.fn();
     const append = vi.fn();
     const managers = {
       tab: { tabs: [target], append, enqueue: vi.fn() },
       pty: { terminalIdFor: vi.fn(() => 'shell-pty'), input },
+      plugins,
     };
 
     command.run('send shell ls -al', { label: 'janus', index: 0 }, managers as never);
@@ -97,12 +105,15 @@ describe('send delivery', () => {
   });
 
   it('queues a line for a plugin tab whose workspace clone is still provisioning', () => {
-    const target = { label: 'docs', view: 'plugin', workspaceDir: '/repo/.janissary/workspace/docs', log: [], cmdHistory: [] };
+    const target = {
+      label: 'docs', view: 'plugin', plugin: { id: 'shell' }, workspaceDir: '/repo/.janissary/workspace/docs', log: [], cmdHistory: [],
+    };
     const append = vi.fn();
     const managers = {
       tab: { tabs: [target], append, enqueue: vi.fn() },
       pty: { terminalIdFor: vi.fn(), input: vi.fn() },
       workspace: { provisioning: vi.fn(() => true) },
+      plugins,
     };
 
     command.run('send docs pwd', { label: 'janus', index: 0 }, managers as never);
@@ -126,6 +137,25 @@ describe('send delivery', () => {
     expect(input).not.toHaveBeenCalled();
     expect(append).toHaveBeenCalledWith('janus', {
       input: 'send viewer ls', output: 'Tab "viewer" does not accept input.',
+    });
+  });
+
+  it('refuses a plugin tab that owns a terminal but declares no command queue, such as a web server tab', () => {
+    const target = { label: 'serve', view: 'plugin', plugin: { id: 'serve' }, log: [], cmdHistory: [] };
+    const append = vi.fn();
+    const input = vi.fn();
+    const managers = {
+      tab: { tabs: [target], append, enqueue: vi.fn() },
+      pty: { terminalIdFor: vi.fn(() => 'serve-pty'), input },
+      plugins,
+    };
+
+    command.run('send serve hello', { label: 'janus', index: 0 }, managers as never);
+
+    expect(managers.tab.enqueue).not.toHaveBeenCalled();
+    expect(input).not.toHaveBeenCalled();
+    expect(append).toHaveBeenCalledWith('janus', {
+      input: 'send serve hello', output: 'Tab "serve" does not accept input.',
     });
   });
 });
