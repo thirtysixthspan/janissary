@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's stale code and test line anchors so its behavior examples and verification steps point at the shipping code and named tests.
-
-Existing Issue: The description's cited line anchors for `demo/yusuf/scene.js`, `demo/yusuf/camera.js`, and several `scripts/demo-yusuf.test.mjs` verification targets were written before the close-up, resize, vignette, and pin repairs and now land on unrelated helper lines or shifted ranges rather than the studio lifecycle, capture-head-override, and visitor-controls tests or the capture and head-override functions they claim to anchor. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer or implementer following the How to verify steps lands on helper stubs and unrelated code instead of the named tests or capture, resize, and head-override paths, so the claims cannot be checked at their anchors and verification effort is misdirected.
-
-Proposal Risk: 1/10 - Re-anchoring the description to current symbols and test titles changes no code or behavior and restores checkable verification links.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "refresh the stale code and test line anchors in the pull request description". Update every stale reference in the PR body without editing any other sentence: in `demo/yusuf/scene.js` point the capture references at `applyCapture` and the context-restoration references at the `webglcontextrestored` handler, in `demo/yusuf/camera.js` point the capture head references at `applyHeadOverride` and the resize references at `onResize` and `reframe`, and replace the stale test line ranges and `How to verify` citations in `scripts/demo-yusuf.test.mjs` with the matching test titles or describe-block names: the three tests under `Yusuf demo studio environment lifecycle`, the two tests under `Yusuf demo capture head override`, and the tests under `Yusuf demo visitor controls` including `keeps the captured pointer path and releases capture once without window drag listeners`, `keeps arrow key takeover and movement unchanged`, `continues an uncaptured drag from window pointer events and cleans up on release`, and `falls back to window listeners when pointer capture throws and ends on pointercancel`. Also update the front and rear Screenshots captions to cite `applyCapture` in `demo/yusuf/scene.js` and verify through `gh pr view 2655 --json body` that every behavior-example, screenshot, and verification anchor names a current symbol or test title and that no stale range remains, leaving the implementation, tests, and title untouched.
-
-
 * Correct the canonical plan's fixed-camera promises so fixed framing during a turn belongs to the default full-figure view and close-up captures record their rotated-region target tracking.
 
 Existing Issue: `product/plans/complete/three-js-janissary-soldier-demo.md` still states in requirements 15 and 26, the camera-rig design bullet, and the UI design that the framing and camera stay fixed during a turn and that the camera moves only when the visitor tilts it except for resize framing, while the delivered `refreshTarget` path moves the camera target with the rotated region center for close-up captures as the figure turns. Severity: 4/10
