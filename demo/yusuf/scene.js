@@ -24,7 +24,7 @@ export function createScene({ canvas, status }) {
   camera.position.set(0, 1.25, 5.5);
   camera.lookAt(0, 1.05, 0);
 
-  const disposeStudio = createStudio(renderer, scene);
+  const studio = createStudio(renderer, scene);
 
   let modelLoaded = false;
   let contextLost = false;
@@ -56,6 +56,7 @@ export function createScene({ canvas, status }) {
 
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
+    studio.refreshEnvironment();
     startLoop();
   });
 
@@ -82,7 +83,7 @@ export function createScene({ canvas, status }) {
       if (motion !== null) motion.dispose();
       motion = null;
       modelLoaded = false;
-      disposeStudio();
+      studio.dispose();
       renderer.dispose();
     },
   };

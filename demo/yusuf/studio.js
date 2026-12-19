@@ -27,13 +27,19 @@ export function createStudio(renderer, scene) {
   renderer.setClearColor(0x00_00_00, 0);
   scene.background = null;
 
-  const environment = createEnvironment(renderer, scene);
+  let environment = createEnvironment(renderer, scene);
   const floor = createFloor();
   const contactShadow = createContactShadow();
   const lights = createLights();
   scene.add(floor, contactShadow, ...lights);
 
-  return () => {
+  function refreshEnvironment() {
+    scene.environment = null;
+    environment.dispose();
+    environment = createEnvironment(renderer, scene);
+  }
+
+  function dispose() {
     scene.remove(floor, contactShadow, ...lights);
     floor.geometry.dispose();
     floor.material.dispose();
@@ -45,7 +51,9 @@ export function createStudio(renderer, scene) {
     }
     scene.environment = null;
     environment.dispose();
-  };
+  }
+
+  return { refreshEnvironment, dispose };
 }
 
 function createEnvironment(renderer, scene) {

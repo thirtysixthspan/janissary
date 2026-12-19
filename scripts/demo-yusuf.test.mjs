@@ -3290,3 +3290,658 @@ describe('Yusuf demo page text and accessibility', () => {
     expect(htmlAttribute(statusTag, 'aria-atomic')).toBe('true');
   });
 });
+
+const PAGE_MODULE_STUB_THREE = `
+export const state = {
+  events: [],
+  targets: [],
+  scenes: [],
+  renderers: [],
+  lights: [],
+  meshes: [],
+  cylinderGeometries: [],
+  planeGeometries: [],
+  canvasTextures: [],
+  physicalMaterials: [],
+  basicMaterials: [],
+};
+
+function vector3() {
+  return {
+    x: 0,
+    y: 0,
+    z: 0,
+    set(x, y, z) {
+      this.x = x;
+      this.y = y;
+      this.z = z;
+    },
+  };
+}
+
+export const SRGBColorSpace = 'srgb';
+export const NeutralToneMapping = 'neutral';
+export const PCFShadowMap = 'pcf';
+export const LoopRepeat = 'repeat';
+
+export class CanvasTexture {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.disposed = 0;
+    state.canvasTextures.push(this);
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('dispose:canvas-texture');
+  }
+}
+
+export class CylinderGeometry {
+  constructor(...args) {
+    this.args = args;
+    this.disposed = 0;
+    state.cylinderGeometries.push(this);
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('dispose:cylinder-geometry');
+  }
+}
+
+export class PlaneGeometry {
+  constructor(...args) {
+    this.args = args;
+    this.disposed = 0;
+    state.planeGeometries.push(this);
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('dispose:plane-geometry');
+  }
+}
+
+export class MeshPhysicalMaterial {
+  constructor(options) {
+    this.options = options;
+    this.disposed = 0;
+    state.physicalMaterials.push(this);
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('dispose:physical-material');
+  }
+}
+
+export class MeshBasicMaterial {
+  constructor(options) {
+    this.options = options;
+    this.map = options.map;
+    this.disposed = 0;
+    state.basicMaterials.push(this);
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('dispose:basic-material');
+  }
+}
+
+export class Mesh {
+  constructor(geometry, material) {
+    this.geometry = geometry;
+    this.material = material;
+    this.position = vector3();
+    this.rotation = vector3();
+    this.renderOrder = 0;
+    this.castShadow = false;
+    this.receiveShadow = false;
+    state.meshes.push(this);
+  }
+}
+
+export class DirectionalLight {
+  constructor(color, intensity) {
+    this.color = color;
+    this.intensity = intensity;
+    this.position = vector3();
+    this.target = { position: vector3() };
+    this.castShadow = false;
+    this.shadow = {
+      mapSize: { set() {} },
+      camera: {},
+      bias: 0,
+      normalBias: 0,
+      radius: 0,
+      disposed: 0,
+      dispose() {
+        this.disposed += 1;
+        state.events.push('dispose:shadow');
+      },
+    };
+    state.lights.push(this);
+  }
+}
+
+export class Group {
+  constructor() {
+    this.children = [];
+    this.rotation = vector3();
+  }
+  add(...objects) {
+    this.children.push(...objects);
+  }
+}
+
+export class Scene {
+  constructor() {
+    this.children = [];
+    this._environment = null;
+    this.environmentIntensity = 1;
+    this.background = 'unset';
+    state.scenes.push(this);
+  }
+  get environment() {
+    return this._environment;
+  }
+  set environment(value) {
+    this._environment = value;
+    state.events.push('environment:set:' + (value === null ? 'null' : String(value.id)));
+  }
+  add(...objects) {
+    state.events.push('scene:add:' + objects.length);
+    this.children.push(...objects);
+  }
+  remove(...objects) {
+    state.events.push('scene:remove:' + objects.length);
+    this.children = this.children.filter((child) => !objects.includes(child));
+  }
+}
+
+export class PerspectiveCamera {
+  constructor(fov, aspect, near, far) {
+    this.fov = fov;
+    this.aspect = aspect;
+    this.near = near;
+    this.far = far;
+    this.position = vector3();
+    this.lookAtCalls = [];
+  }
+  lookAt(x, y, z) {
+    this.lookAtCalls.push([x, y, z]);
+  }
+}
+
+export class WebGLRenderer {
+  constructor(options) {
+    this.options = options;
+    this.shadowMap = { enabled: false, type: null };
+    this.outputColorSpace = null;
+    this.toneMapping = null;
+    this.toneMappingExposure = 1;
+    this.clearColor = null;
+    this.animationLoops = [];
+    this.renderCalls = 0;
+    this.disposed = 0;
+    state.renderers.push(this);
+    state.events.push('renderer:create');
+  }
+  setPixelRatio(ratio) {
+    this.pixelRatio = ratio;
+  }
+  setSize(width, height, updateStyle) {
+    this.size = [width, height, updateStyle];
+  }
+  setClearColor(color, alpha) {
+    this.clearColor = [color, alpha];
+  }
+  setAnimationLoop(loop) {
+    this.animationLoops.push(loop);
+    state.events.push('loop:' + (loop === null ? 'null' : 'frame'));
+  }
+  render(scene, camera) {
+    this.renderCalls += 1;
+    state.events.push('render');
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('renderer:dispose');
+  }
+}
+
+export class PMREMGenerator {
+  constructor(renderer) {
+    this.renderer = renderer;
+    this.disposed = 0;
+    state.events.push('pmrem:create');
+  }
+  fromScene(room, sigma) {
+    const id = state.targets.length + 1;
+    const target = {
+      id,
+      room,
+      sigma,
+      disposed: 0,
+      texture: {
+        id,
+        isRenderTargetTexture: true,
+        renderTargetDisposed: 0,
+      },
+    };
+    target.dispose = () => {
+      target.disposed += 1;
+      target.texture.renderTargetDisposed += 1;
+      state.events.push('environment:dispose:' + target.id);
+    };
+    state.targets.push(target);
+    state.events.push('environment:create:' + target.id);
+    return target;
+  }
+  dispose() {
+    this.disposed += 1;
+    state.events.push('pmrem:dispose');
+  }
+}
+
+export class AnimationMixer {
+  constructor(model) {
+    this.model = model;
+    this.actions = [];
+    this.times = [];
+    this.stopped = 0;
+  }
+  clipAction(clip) {
+    const action = {
+      clip,
+      loop: null,
+      repetitions: null,
+      played: 0,
+      setLoop(loop, repetitions) {
+        this.loop = loop;
+        this.repetitions = repetitions;
+      },
+      play() {
+        this.played += 1;
+      },
+    };
+    this.actions.push(action);
+    return action;
+  }
+  setTime(time) {
+    this.times.push(time);
+  }
+  stopAllAction() {
+    this.stopped += 1;
+  }
+}
+
+export class Timer {
+  constructor() {
+    this.connected = null;
+    this.disposed = 0;
+  }
+  connect(target) {
+    this.connected = target;
+  }
+  update() {}
+  getDelta() {
+    return 1;
+  }
+  dispose() {
+    this.disposed += 1;
+  }
+}
+`;
+
+const PAGE_MODULE_STUB_ROOM = `
+export const state = { rooms: [] };
+export class RoomEnvironment {
+  constructor() {
+    this.disposed = 0;
+    state.rooms.push(this);
+  }
+  dispose() {
+    this.disposed += 1;
+  }
+}
+`;
+
+function createPageModuleScratch() {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const directory = mkdtempSync(path.join(fixture, 'page-modules-'));
+  const threePath = path.join(directory, 'stub-three.js');
+  const roomPath = path.join(directory, 'stub-room.js');
+  writeFileSync(threePath, PAGE_MODULE_STUB_THREE);
+  writeFileSync(roomPath, PAGE_MODULE_STUB_ROOM);
+  for (const fileName of ['studio.js', 'scene.js', 'motion.js']) {
+    const source = readFileSync(path.join(DEMO_DIR, fileName), 'utf8')
+      .replaceAll("from 'three'", "from './stub-three.js'")
+      .replaceAll("from 'three/addons/environments/RoomEnvironment.js'", "from './stub-room.js'");
+    writeFileSync(path.join(directory, fileName), source);
+  }
+  return {
+    threePath,
+    roomPath,
+    studioPath: path.join(directory, 'studio.js'),
+    scenePath: path.join(directory, 'scene.js'),
+  };
+}
+
+async function loadPageModules() {
+  const scratch = createPageModuleScratch();
+  const three = await import(pathToFileURL(scratch.threePath).href);
+  const room = await import(pathToFileURL(scratch.roomPath).href);
+  const studio = await import(pathToFileURL(scratch.studioPath).href);
+  const scene = await import(pathToFileURL(scratch.scenePath).href);
+  return { three, room, studio, scene };
+}
+
+function installPageDomStubs() {
+  const hadDocument = Object.hasOwn(globalThis, 'document');
+  const previousDocument = globalThis.document;
+  const hadWindow = Object.hasOwn(globalThis, 'window');
+  const previousWindow = globalThis.window;
+  let lossCalls = 0;
+
+  function createCanvas() {
+    return {
+      width: 0,
+      height: 0,
+      getContext(kind) {
+        if (kind === 'webgl2') {
+          return {
+            getExtension(name) {
+              if (name !== 'WEBGL_lose_context') return null;
+              return {
+                loseContext() {
+                  lossCalls += 1;
+                },
+              };
+            },
+          };
+        }
+        if (kind === '2d') {
+          return {
+            fillStyle: '',
+            fillRect() {},
+            createRadialGradient() {
+              return { addColorStop() {} };
+            },
+          };
+        }
+        return null;
+      },
+    };
+  }
+
+  Object.defineProperties(globalThis, {
+    document: {
+      value: {
+        createElement(tag) {
+          if (tag !== 'canvas') throw new Error('unexpected element ' + tag);
+          return createCanvas();
+        },
+      },
+      configurable: true,
+      writable: true,
+    },
+    window: {
+      value: {
+        devicePixelRatio: 1,
+        innerWidth: 1280,
+        innerHeight: 720,
+      },
+      configurable: true,
+      writable: true,
+    },
+  });
+  return {
+    lossCalls() {
+      return lossCalls;
+    },
+    restore() {
+      if (hadDocument) Object.defineProperty(globalThis, 'document', { value: previousDocument, configurable: true, writable: true });
+      else Reflect.deleteProperty(globalThis, 'document');
+      if (hadWindow) Object.defineProperty(globalThis, 'window', { value: previousWindow, configurable: true, writable: true });
+      else Reflect.deleteProperty(globalThis, 'window');
+    },
+  };
+}
+
+function createSceneTestHarness(modules) {
+  const listeners = new Map();
+  const status = {
+    webglUnavailable: 0,
+    contextLost: 0,
+    running: 0,
+    loadFailed: 0,
+    showWebglUnavailable() {
+      status.webglUnavailable += 1;
+    },
+    showContextLost() {
+      status.contextLost += 1;
+    },
+    showRunning() {
+      status.running += 1;
+    },
+    showLoadFailure() {
+      status.loadFailed += 1;
+    },
+  };
+  const canvas = {
+    addEventListener(type, listener) {
+      listeners.set(type, listener);
+    },
+  };
+  const handle = modules.scene.createScene({ canvas, status });
+  const renderer = modules.three.state.renderers.at(-1);
+  const scene = modules.three.state.scenes.at(-1);
+  return { handle, listeners, status, renderer, scene };
+}
+
+function createSceneModelFixture() {
+  const mesh = { isMesh: true, castShadow: false, receiveShadow: false };
+  const node = { isMesh: false };
+  return {
+    mesh,
+    gltf: {
+      scene: {
+        traverse(callback) {
+          callback(node);
+          callback(mesh);
+        },
+        getObjectByName() {
+          return null;
+        },
+      },
+      animations: [],
+    },
+  };
+}
+
+describe('Yusuf demo studio environment lifecycle', () => {
+  it('refreshes the studio environment and disposes each replaced target without duplicating studio children', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      const { three, room, studio } = modules;
+      const renderer = new three.WebGLRenderer({});
+      const scene = new three.Scene();
+      const handle = studio.createStudio(renderer, scene);
+      expect(typeof handle.refreshEnvironment).toBe('function');
+      expect(typeof handle.dispose).toBe('function');
+      expect(three.state.targets).toHaveLength(1);
+      expect(scene.environment).toBe(three.state.targets[0].texture);
+      expect(scene.environmentIntensity).toBe(0.3);
+      expect(scene.children).toHaveLength(10);
+      expect(three.state.lights).toHaveLength(4);
+      expect(room.state.rooms).toHaveLength(1);
+      expect(room.state.rooms[0].disposed).toBe(1);
+      expect(three.state.events.filter((entry) => entry === 'scene:add:10')).toHaveLength(1);
+
+      three.state.events.length = 0;
+      handle.refreshEnvironment();
+      expect(three.state.targets).toHaveLength(2);
+      expect(three.state.targets[0].disposed).toBe(1);
+      expect(three.state.targets[0].texture.renderTargetDisposed).toBe(1);
+      expect(scene.environment).toBe(three.state.targets[1].texture);
+      expect(scene.environmentIntensity).toBe(0.3);
+      expect(scene.children).toHaveLength(10);
+      expect(three.state.lights).toHaveLength(4);
+      expect(room.state.rooms).toHaveLength(2);
+      expect(room.state.rooms[1].disposed).toBe(1);
+      expect(three.state.events).toEqual([
+        'environment:set:null',
+        'environment:dispose:1',
+        'pmrem:create',
+        'environment:create:2',
+        'pmrem:dispose',
+        'environment:set:2',
+      ]);
+
+      three.state.events.length = 0;
+      handle.refreshEnvironment();
+      expect(three.state.targets).toHaveLength(3);
+      expect(three.state.targets[0].disposed).toBe(1);
+      expect(three.state.targets[1].disposed).toBe(1);
+      expect(scene.environment).toBe(three.state.targets[2].texture);
+      expect(scene.children).toHaveLength(10);
+      expect(three.state.events).toEqual([
+        'environment:set:null',
+        'environment:dispose:2',
+        'pmrem:create',
+        'environment:create:3',
+        'pmrem:dispose',
+        'environment:set:3',
+      ]);
+
+      three.state.events.length = 0;
+      handle.dispose();
+      expect(scene.environment).toBeNull();
+      expect(scene.children).toHaveLength(0);
+      expect(three.state.targets[2].disposed).toBe(1);
+      expect(three.state.cylinderGeometries[0].disposed).toBe(1);
+      expect(three.state.physicalMaterials[0].disposed).toBe(1);
+      expect(three.state.planeGeometries[0].disposed).toBe(1);
+      expect(three.state.canvasTextures[0].disposed).toBe(1);
+      expect(three.state.basicMaterials[0].disposed).toBe(1);
+      expect(three.state.lights.every((light) => light.shadow.disposed === 1)).toBe(true);
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('refreshes the studio environment before restarting the loop after context restoration', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      const { three } = modules;
+      const harness = createSceneTestHarness(modules);
+      expect(dom.lossCalls()).toBe(1);
+      expect(three.state.targets).toHaveLength(1);
+      expect(harness.scene.environment).toBe(three.state.targets[0].texture);
+      expect(harness.scene.children).toHaveLength(10);
+      expect(harness.renderer.animationLoops).toHaveLength(0);
+
+      const model = createSceneModelFixture();
+      harness.handle.setModel(model.gltf);
+      expect(model.mesh.castShadow).toBe(true);
+      expect(model.mesh.receiveShadow).toBe(true);
+      expect(harness.scene.children).toHaveLength(11);
+      expect(harness.renderer.animationLoops).toHaveLength(1);
+      harness.renderer.animationLoops.at(-1)(1000);
+      expect(harness.status.running).toBe(1);
+      expect(harness.renderer.renderCalls).toBe(1);
+
+      let defaultPrevented = 0;
+      harness.listeners.get('webglcontextlost')({
+        preventDefault() {
+          defaultPrevented += 1;
+        },
+      });
+      expect(defaultPrevented).toBe(1);
+      expect(harness.status.contextLost).toBe(1);
+      expect(harness.renderer.animationLoops.at(-1)).toBeNull();
+
+      three.state.events.length = 0;
+      harness.listeners.get('webglcontextrestored')();
+      expect(three.state.targets).toHaveLength(2);
+      expect(three.state.targets[0].disposed).toBe(1);
+      expect(harness.scene.environment).toBe(three.state.targets[1].texture);
+      expect(harness.scene.children).toHaveLength(11);
+      expect(harness.renderer.animationLoops.at(-1)).toBeTypeOf('function');
+      expect(three.state.events).toEqual([
+        'environment:set:null',
+        'environment:dispose:1',
+        'pmrem:create',
+        'environment:create:2',
+        'pmrem:dispose',
+        'environment:set:2',
+        'loop:frame',
+      ]);
+
+      harness.renderer.animationLoops.at(-1)(2000);
+      expect(harness.handle.getMotion().getElapsed()).toBe(0);
+      expect(harness.status.running).toBe(2);
+      expect(harness.renderer.renderCalls).toBe(2);
+      harness.renderer.animationLoops.at(-1)(3000);
+      expect(harness.handle.getMotion().getElapsed()).toBe(1);
+      expect(harness.handle.getMotion().getAngle()).toBe(18);
+      expect(harness.status.running).toBe(2);
+
+      harness.listeners.get('webglcontextlost')({ preventDefault() {} });
+      expect(harness.status.contextLost).toBe(2);
+      three.state.events.length = 0;
+      harness.listeners.get('webglcontextrestored')();
+      expect(three.state.targets).toHaveLength(3);
+      expect(three.state.targets[0].disposed).toBe(1);
+      expect(three.state.targets[1].disposed).toBe(1);
+      expect(harness.scene.environment).toBe(three.state.targets[2].texture);
+      expect(harness.scene.children).toHaveLength(11);
+      expect(three.state.events.filter((entry) => entry.startsWith('scene:add') || entry.startsWith('scene:remove'))).toEqual([]);
+
+      harness.handle.dispose();
+      expect(harness.scene.environment).toBeNull();
+      expect(harness.scene.children).toHaveLength(1);
+      expect(three.state.targets[2].disposed).toBe(1);
+      expect(harness.renderer.disposed).toBe(1);
+      expect(harness.renderer.animationLoops.at(-1)).toBeNull();
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('refreshes the studio environment when a context is restored before the model loads', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const modules = await loadPageModules();
+      const { three } = modules;
+      const harness = createSceneTestHarness(modules);
+      expect(three.state.targets).toHaveLength(1);
+      expect(harness.renderer.animationLoops).toHaveLength(0);
+
+      three.state.events.length = 0;
+      harness.listeners.get('webglcontextrestored')();
+      expect(three.state.targets).toHaveLength(2);
+      expect(three.state.targets[0].disposed).toBe(1);
+      expect(harness.scene.environment).toBe(three.state.targets[1].texture);
+      expect(harness.scene.children).toHaveLength(10);
+      expect(harness.renderer.animationLoops).toHaveLength(0);
+
+      const model = createSceneModelFixture();
+      harness.handle.setModel(model.gltf);
+      expect(harness.scene.children).toHaveLength(11);
+      expect(harness.renderer.animationLoops).toHaveLength(1);
+      harness.renderer.animationLoops.at(-1)(1000);
+      expect(harness.renderer.renderCalls).toBe(1);
+      expect(harness.status.running).toBe(1);
+      expect(harness.scene.environment).toBe(three.state.targets[1].texture);
+
+      harness.handle.dispose();
+      expect(three.state.targets[1].disposed).toBe(1);
+      expect(harness.scene.children).toHaveLength(1);
+      expect(harness.renderer.disposed).toBe(1);
+    } finally {
+      dom.restore();
+    }
+  });
+});
