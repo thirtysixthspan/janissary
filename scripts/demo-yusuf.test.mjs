@@ -24,6 +24,7 @@ const THREE_PIN = {
     LICENSE: '8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc',
     'build/three.module.js': '104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341',
     'build/three.core.js': '613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578',
+    'examples/jsm/environments/RoomEnvironment.js': '55f466192cc84298755a424c5e040345006b2ee1455589b3b54126c2ea4123f4',
     'examples/jsm/loaders/GLTFLoader.js': '532ac726e120039acbcd6cf54328c57acbf7b438176afaa6951257126d11bff1',
     'examples/jsm/utils/BufferGeometryUtils.js': '7bda2a8ba836b2bcf67cb938d4b9e1bb5d1b1bc616817103ed858c0b58296ce7',
     'examples/jsm/utils/SkeletonUtils.js': 'b1632a703206c3d830de9fcbe515696770d04b71a15ee6b50afa6d2c3298c86f',

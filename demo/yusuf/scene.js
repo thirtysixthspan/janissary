@@ -1,5 +1,6 @@
-import { DirectionalLight, Group, HemisphereLight, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
+import { Group, PerspectiveCamera, Scene, WebGLRenderer } from 'three';
 import { createMotion } from './motion.js';
+import { createStudio } from './studio.js';
 
 export function createScene({ canvas, status }) {
   if (!supportsWebgl2()) {
@@ -23,10 +24,7 @@ export function createScene({ canvas, status }) {
   camera.position.set(0, 1.25, 5.5);
   camera.lookAt(0, 1.05, 0);
 
-  const ambient = new HemisphereLight('#ffffff', '#333333', 2);
-  const key = new DirectionalLight('#ffffff', 2.5);
-  key.position.set(2, 4, 3);
-  scene.add(ambient, key);
+  const disposeStudio = createStudio(renderer, scene);
 
   let modelLoaded = false;
   let contextLost = false;
@@ -63,6 +61,11 @@ export function createScene({ canvas, status }) {
 
   return {
     setModel(gltf) {
+      gltf.scene.traverse((object) => {
+        if (!object.isMesh) return;
+        object.castShadow = true;
+        object.receiveShadow = true;
+      });
       const turntable = new Group();
       turntable.add(gltf.scene);
       scene.add(turntable);
@@ -79,6 +82,7 @@ export function createScene({ canvas, status }) {
       if (motion !== null) motion.dispose();
       motion = null;
       modelLoaded = false;
+      disposeStudio();
       renderer.dispose();
     },
   };
