@@ -2,7 +2,6 @@
 
 ## ready
 
-* add the `serve web <path>` command. running this command opens a new type of tab, a web server tab. The tab lauches a shell in the path directory and runs a python3 http server via the command line and renders the output in the tab transcript. The metadata bar shows the URL http://host:port and separately the directory served. Closing the tab stops the server. When the command is run from a local shell, the server runs locally. When the command is run on a remote shell, the server runs on the remote machine. The server should be sandboxed to the workspace of the tab from which the command was launched. The port can be choosen with '--port <number>' flag, otherwise an unused port is assigned.
 
 
 
