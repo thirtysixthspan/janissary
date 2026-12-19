@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a failed Open in page tab or Open in browser click on the web server tab, which today leaves its reason in a transcript the tab never shows.
-
-Existing Issue: The two buttons run `open page <url>` and `open external <url>` from the server tab through `dispatchLineWithOutput`. Any note the command produces, such as `No browser available. The address is …` or `open: invalid URL "…"`, is appended to the server tab's own transcript lines, which its terminal body never renders, and `openUrl` returns only `dispatched` to a client that ignores it, so a failed open shows nothing anywhere. Severity: 4/10
-
-Existing Risk: 3/10 - On a machine with no default browser, or for a remote server whose URL host came out empty, a click on the row does nothing visible, and the user cannot tell a failure from a slow open or learn the address the page plugin offered as a fallback.
-
-Proposal Risk: 1/10 - The reason reaches the notifications feed. The remaining cost is one more notification on a successful system-browser open (`Opening <host> in your browser…`), which the hosts plugin already accepts for its own dispatched opens.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "surface the outcome of the web server tab's Open in page tab and Open in browser buttons in notifications". In `openUrl` in `src/plugins/serve/intents.ts`, read the dispatch result the way `dispatchMessage` in `src/plugins/hosts/activate.ts` does: post a string `result.result` or a non-empty `result.output` with `capabilities.notifyUser(<text>, { tab: payload.instanceKey })`, and post `Could not open <url>.` when `result.dispatched` is false. `notifyUser` is already in the serve manifest's capabilities, so `src/plugins/serve/manifest.ts` does not change. Keep the intent's `{ opened }` return value unchanged, and leave the client's `fire` in `web/src/plugins/serve/ServeTabMeta.tsx` as it is, since the server now reports the outcome. In `src/plugins/serve/activate.test.ts` › `serve intents`, extend the fake `dispatchLineWithOutput` so one case returns `{ dispatched: true, output: 'No browser available. The address is http://localhost:8080' }` and asserts `notifyUser` receives that text with `{ tab: 'serve-1' }`, and another returns `{ dispatched: false, output: '' }` and asserts the `Could not open http://localhost:8080.` line. The existing `runs the open command for the page tab and the system browser` and `opens nothing before the port is known` tests must keep passing unchanged. Add one sentence to `product/specs/serve-web.md` § Metadata row saying that when either button cannot open the URL, the reason is posted to the notifications feed.
-
-
 * Document in the published plugin API that the host's terminal-exit close finds a plugin tab's terminal through a top-level `ptyId` field in its payload.
 
 Existing Issue: The terminal-exit close in `closeTab` (`src/controller/tab-adapter.ts`) now closes any plugin tab whose payload has a top-level string `ptyId` equal to the exited terminal, read by `pluginTabPtyId` in `src/tab/plugin-terminals.ts`. Neither the published client `close(reason?: { terminalExited: string })` comment in `web/src/plugins/api.ts` nor the server `TabPluginTerminal` and `spawnTerminal` comments in `src/plugins/api.ts` state that requirement, and `pluginTabPtyId` has no case in its colocated `src/tab/plugin-terminals.test.ts`. Severity: 3/10

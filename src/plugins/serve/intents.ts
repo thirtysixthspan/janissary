@@ -14,14 +14,27 @@ function reportStopped(payload: ServePayload, capabilities: TabPluginServerCapab
   return true;
 }
 
+type DispatchResult = Awaited<ReturnType<TabPluginServerCapabilities['dispatchLineWithOutput']>>;
+
+function openMessage(url: string, result: DispatchResult): string | undefined {
+  if (typeof result.result === 'string' && result.result.length > 0) return result.result;
+  if (result.output.length > 0) return result.output;
+  if (!result.dispatched) return `Could not open ${url}.`;
+  return undefined;
+}
+
 // The page-tab and system-browser buttons run the application's own `open` command, so the address
 // reaches the page plugin's claim and the external presentation exactly as a typed `open` would.
+// The command's notes would land in this tab's transcript, which its terminal body never shows, so
+// they go to the notifications feed instead.
 async function openUrl(
   payload: ServePayload, presentation: 'page' | 'external', capabilities: TabPluginServerCapabilities,
 ): Promise<{ opened: boolean }> {
   const url = serveUrl(payload);
   if (url === undefined) return { opened: false };
   const result = await capabilities.dispatchLineWithOutput(`open ${presentation} ${url}`);
+  const message = openMessage(url, result);
+  if (message !== undefined) capabilities.notifyUser(message, { tab: payload.instanceKey });
   return { opened: result.dispatched };
 }
 

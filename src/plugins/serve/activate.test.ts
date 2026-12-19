@@ -12,6 +12,7 @@ import { isServePayload, type ServePayload } from './shared.js';
 
 type Spawn = { cwd: string; shell?: string; args?: string[]; workspace?: { dir: string; offline?: boolean } };
 type Start = { label: string; cwd: string; workspaceDir?: string; host?: string };
+type DispatchResult = Awaited<ReturnType<TabPluginServerCapabilities['dispatchLineWithOutput']>>;
 
 let root: string;
 let clone: string;
@@ -60,7 +61,7 @@ function fakeCapabilities(origin: TabPluginOriginTab, options: { running?: boole
     notifyUser: vi.fn(),
     note: vi.fn(),
     terminalRunning: vi.fn(() => options.running ?? true),
-    dispatchLineWithOutput: vi.fn(async () => ({ dispatched: true, output: '' })),
+    dispatchLineWithOutput: vi.fn(async (_line: string): Promise<DispatchResult> => ({ dispatched: true, output: '' })),
     rejectRequest: (reason: string): never => { throw new TabPluginRejection(reason); },
     reportFailure: (reason: unknown): never => { throw new Error(String(reason)); },
   };
@@ -266,6 +267,39 @@ describe('serve intents', () => {
     const page = intent('page', null, PAYLOAD);
     expect(await page.result).toEqual({ opened: false });
     expect(page.fake.dispatchLineWithOutput).not.toHaveBeenCalled();
+  });
+
+  function open(name: 'page' | 'external', dispatch: DispatchResult) {
+    const fixture = fakeCapabilities({ label: 'serve', cwd: '/repo', root: '/repo', plugin: 'serve' });
+    fixture.fake.dispatchLineWithOutput.mockResolvedValueOnce(dispatch);
+    const tabPayload = { ...PAYLOAD, port: 8080 };
+    const result = activate().intent({ tab: 'serve', intent: name, payload: null, tabPayload }, fixture.capabilities);
+    return { ...fixture, result };
+  }
+
+  it('posts the open command\'s note to the notifications feed, linked to the server tab', async () => {
+    const note = 'No browser available. The address is http://localhost:8080';
+    const external = open('external', { dispatched: true, output: note });
+    expect(await external.result).toEqual({ opened: true });
+    expect(external.fake.notifyUser).toHaveBeenCalledExactlyOnceWith(note, { tab: 'serve-1' });
+  });
+
+  it('posts a string result in place of the output', async () => {
+    const page = open('page', { dispatched: true, output: 'ignored', result: 'open: invalid URL "http://:8080"' });
+    await page.result;
+    expect(page.fake.notifyUser).toHaveBeenCalledExactlyOnceWith('open: invalid URL "http://:8080"', { tab: 'serve-1' });
+  });
+
+  it('posts a could-not-open line when the open command was not dispatched', async () => {
+    const page = open('page', { dispatched: false, output: '' });
+    expect(await page.result).toEqual({ opened: false });
+    expect(page.fake.notifyUser).toHaveBeenCalledExactlyOnceWith('Could not open http://localhost:8080.', { tab: 'serve-1' });
+  });
+
+  it('posts nothing for an open command that succeeded silently', async () => {
+    const page = open('page', { dispatched: true, output: '' });
+    expect(await page.result).toEqual({ opened: true });
+    expect(page.fake.notifyUser).not.toHaveBeenCalled();
   });
 
   it('stores a reported port once and refuses a second report and an out-of-range value', () => {
