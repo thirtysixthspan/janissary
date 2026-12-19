@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's stale test line references by naming the current tests and describe blocks instead of obsolete line ranges.
-
-Existing Issue: The pull request description still cites many test-file line numbers that no longer point at the tests they describe after later commits inserted new tests, so the verification citations for the model, GLB validator, static delivery and extensions, vendored Three.js pin, page text, edge-case suite, and closing test list land in unrelated helpers or other tests. Severity: 4/10
-
-Existing Risk: 4/10 - A reviewer or follow-up agent following the cited lines inspects unrelated test helpers, cannot confirm the claimed coverage, and may distrust or miss the real regression pins.
-
-Proposal Risk: 1/10 - The description matches the test file again; only future line shifts recur unless the citations are converted to stable test titles.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "replace stale test line references in the pull request description". Rewrite the pull request body's scripts/demo-yusuf.test.mjs numeric citations in place, leaving every unrelated sentence, paragraph, title, and code or test file byte-for-byte unchanged. Replace each stale line range in the Setup, How to verify, Edge cases item 12, and closing Blender-verification paragraph with the stable test title or describe-block name that delivers the claim: the model deliverable tests (ships one GLB and keeps the model, page-loadable files, and source tree within budget; ships a valid glTF 2.0 binary with embedded resources; rejects a scratch copy whose BIN chunk length runs past the declared length; rejects a scratch copy with damaged embedded image data; weights the trouser legs to the owning bone across the hip, knee, and ankle; centers each sleeve blend band on the elbow joint), the Yusuf demo GLB validator describe block, the Yusuf demo static delivery describe block, the Yusuf demo vendored Three.js describe block including pins three@0.187.0 with recorded registry metadata and exact vendored digests, and the Yusuf demo page text and accessibility describe block. Re-read the current description with gh pr view 2655 --json body and confirm every scripts/demo-yusuf.test.mjs reference names an existing test or describe block and no stale numeric test range remains; keep the description edit on the work-pull-request-issue route and do not edit source or test files.
-
-
 * Point the pull request description's screenshot links at the refreshed current captures instead of the pre-vignette-fix images.
 
 Existing Issue: The Screenshots section embeds all five production captures from commit 525dded4b, which predate the vignette fix and show the old dimmed figure extremities rather than the refreshed 1280 by 800 images committed at the current branch head. Severity: 3/10
