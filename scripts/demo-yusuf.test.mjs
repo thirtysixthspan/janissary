@@ -3229,7 +3229,7 @@ describe('Yusuf demo static delivery', () => {
 });
 
 describe('Yusuf demo vendored Three.js', () => {
-  it('pins three@0.187.0 with verified archive integrity and exact vendored digests', async () => {
+  it('pins three@0.187.0 with recorded registry metadata and exact vendored digests', async () => {
     expect(THREE_PIN.version).toBe('0.187.0');
     expect(THREE_PIN.integrity).toBe('sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==');
     expect(THREE_PIN.shasum).toBe('face29ee2de9bcc31a1b573a76f224e35e0b2894');
