@@ -436,6 +436,28 @@ function htmlAttribute(attributes, name) {
   return match[1] ?? match[2] ?? match[3];
 }
 
+function parseSrcsetUrls(srcset) {
+  const whitespace = ' \t\n\f\r';
+  const urls = [];
+  let position = 0;
+  while (position < srcset.length) {
+    while (position < srcset.length && (whitespace.includes(srcset[position]) || srcset[position] === ',')) position += 1;
+    if (position >= srcset.length) break;
+    const start = position;
+    while (position < srcset.length && !whitespace.includes(srcset[position])) position += 1;
+    let url = srcset.slice(start, position);
+    if (url.endsWith(',')) {
+      url = url.replace(/,+$/, '');
+      if (url !== '') urls.push(url);
+      continue;
+    }
+    if (url !== '') urls.push(url);
+    while (position < srcset.length && srcset[position] !== ',') position += 1;
+    if (position < srcset.length) position += 1;
+  }
+  return urls;
+}
+
 function rewriteScratchFile(scratch, relative, transform) {
   const file = path.join(scratch, 'demo/yusuf', relative);
   const original = readFileSync(file, 'utf8');
@@ -1254,10 +1276,7 @@ function validateDelivery(rootDir = REPO_ROOT, moduleGraph) {
     if (style !== null) connectCssSource(style, indexFile);
     const srcset = htmlAttribute(attributes, 'srcset');
     if (srcset !== null) {
-      for (const candidate of srcset.split(',')) {
-        const trimmed = candidate.trim();
-        if (trimmed === '') continue;
-        const url = trimmed.split(/\s+/, 1)[0];
+      for (const url of parseSrcsetUrls(srcset)) {
         if (url === '' || url.startsWith('data:')) continue;
         const label = `srcset ${url}`;
         addFile(resolveTarget(indexFile, url, label), label);
@@ -2404,6 +2423,34 @@ describe('Yusuf demo static delivery', () => {
     const styleBlock = copyStaticDemoToScratch();
     rewriteScratchFile(styleBlock, 'index.html', (html) => html.replace('</head>', '    <style>body { background-image: url(https://example.com/block.png); }</style>\n  </head>'));
     expect(() => validateDelivery(styleBlock)).toThrow(/external runtime target https:\/\/example\.com\/block\.png in CSS url/);
+  });
+
+  it('accepts inline data-URI srcset candidates without splitting embedded commas in scratch copies', () => {
+    const scratch = copyStaticDemoToScratch();
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <img srcset="data:image/png;base64,iVBORw0KGgo= 1x" alt="">\n  </body>'));
+    expect(() => validateDelivery(scratch)).not.toThrow();
+  });
+
+  it('continues srcset validation after a data-URI candidate in scratch copies', () => {
+    const remote = copyStaticDemoToScratch();
+    rewriteScratchFile(remote, 'index.html', (html) => html.replace('</body>', '    <img srcset="data:image/png;base64,iVBORw0KGgo= 1x, https://example.com/after.png 2x" alt="">\n  </body>'));
+    expect(() => validateDelivery(remote)).toThrow(/external runtime target https:\/\/example\.com\/after\.png in srcset/);
+
+    const localImage = copyStaticDemoToScratch();
+    writeFileSync(path.join(localImage, 'demo/yusuf/candidate.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    rewriteScratchFile(localImage, 'index.html', (html) => html.replace('</body>', '    <img srcset="data:image/png;base64,iVBORw0KGgo= 1x, ./candidate.png 2x" alt="">\n  </body>'));
+    expect(() => validateDelivery(localImage)).toThrow(/page loads image file directly: demo\/yusuf\/candidate\.png/);
+  });
+
+  it('keeps commas inside local srcset URLs in scratch copies', () => {
+    const scratch = copyStaticDemoToScratch();
+    writeFileSync(path.join(scratch, 'demo/yusuf/candidate,name.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <img srcset="./candidate,name.png 1x" alt="">\n  </body>'));
+    expect(() => validateDelivery(scratch)).toThrow(/page loads image file directly: demo\/yusuf\/candidate,name\.png/);
+
+    const missing = copyStaticDemoToScratch();
+    rewriteScratchFile(missing, 'index.html', (html) => html.replace('</body>', '    <img srcset="./missing,name.png 1x" alt="">\n  </body>'));
+    expect(() => validateDelivery(missing)).toThrow(/srcset \.\/missing,name\.png is missing: demo\/yusuf\/missing,name\.png/);
   });
 
   it('rejects an unresolved bare module specifier in a scratch copy', () => {

@@ -2,7 +2,7 @@
 
 ### Same-origin resource graph
 
-The Yusuf demo's static-delivery check follows every resource the page references: scripts, stylesheets and CSS imports or URLs, import-map targets, transitive module imports and re-exports, srcset candidates, inline style URLs, and the model URL. Every referenced target must resolve to an existing file inside the demo directory, and any target with a URL scheme or protocol-relative host, any path outside the demo directory, any empty target, and any missing file is rejected. The normal page may not load an image file directly, including through an image source, srcset, CSS URL, or inline style.
+The Yusuf demo's static-delivery check follows every resource the page references: scripts, stylesheets and CSS imports or URLs, import-map targets, transitive module imports and re-exports, srcset candidates, inline style URLs, and the model URL. The `srcset` attribute is read as an HTML image candidate list: a comma inside a URL, including the payload separator of an inline `data:` URL, stays part of that candidate, while a trailing comma or a comma after the candidate's descriptors separates the next candidate. Inline `data:` candidates are skipped, and candidates following them, including remote and local image targets, are still validated. Every referenced target must resolve to an existing file inside the demo directory, and any target with a URL scheme or protocol-relative host, any path outside the demo directory, any empty target, and any missing file is rejected. The normal page may not load an image file directly, including through an image source, srcset, CSS URL, or inline style.
 
 ### Import-map validation
 
