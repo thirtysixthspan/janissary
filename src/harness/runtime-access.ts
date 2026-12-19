@@ -52,8 +52,9 @@ export function recordingOf(managers: Managers, label: string): string | undefin
 // that is still there knows the difference between a finished file and a paused one.
 //
 // Reached through the tab's own PTY rather than through the harness-view shape, because a shell tab
-// records too and is not a harness tab — the same `ownsTerminal` rule `send`, `queue`, and
-// `schedule` already share for deciding whether a plugin tab can be typed into.
+// records too and is not a harness tab. It reaches the PTY the way `ownsTerminal` does, which `send`
+// and `schedule` combine with the command-queue check in `src/command-queue/support.ts` to decide
+// whether a plugin tab can be typed into.
 export function liveRecordingOf(
   managers: Managers,
   runtimes: RuntimeLookup,

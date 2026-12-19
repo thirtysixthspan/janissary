@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Bring the shell tab spec and the recording-lookup comment in line with the new rule that `send` and `schedule` accept a terminal-owning plugin tab only when it has a command queue.
-
-Existing Issue: `product/specs/shell-tab.md` still says `send`, `queue`, and `schedule` all accept any plugin tab that owns a live terminal (`ownsTerminal`), and the comment on `liveRecordingOf` in `src/harness/runtime-access.ts` still calls `ownsTerminal` the rule `send`, `queue`, and `schedule` share for whether a plugin tab can be typed into, while this pull request made `send` and `schedule` also require `supportsCommandQueue`. Severity: 3/10
-
-Existing Risk: 3/10 - A maintainer treating the shell tab spec as the authority could drop the command-queue check from `send` or `schedule` and let lines and schedules be typed into a web server's read-only terminal again, echoing into its recording and transcript.
-
-Proposal Risk: 1/10 - Only wording changes, so the residual risk is the spec and comment drifting again if the rule moves without them.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "update the shell tab spec and the runtime-access comment for send and schedule's command-queue requirement". In `product/specs/shell-tab.md`, rewrite the paragraph that opens "`send`, `queue`, and `schedule` all accept a plugin tab that owns a live terminal" to say they accept a plugin tab that owns a live terminal and has a command queue, that a terminal-owning plugin tab without one (a web server tab, see [[serve-web]]) answers `send` with `Tab "<label>" does not accept input.` and `schedule` with `Tab "<label>" cannot run scheduled commands.` and is not offered in the New schedule dialog, matching the wording already added to `product/specs/send.md`, `product/specs/scheduling.md` and `product/specs/serve-web.md`; keep the provisioning (`awaitsTerminal`) sentences as they are. In `src/harness/runtime-access.ts`, reword the comment above `liveRecordingOf` so it no longer claims `ownsTerminal` alone is the rule `send` and `schedule` use, for example by saying it reaches the tab's own PTY the way `ownsTerminal` does, which `send`, `queue` and `schedule` combine with the command-queue check in `src/command-queue/support.ts`. No behavior changes; `src/commands/send.test.ts`, `src/commands/schedule.test.ts` and `src/schedule/manager.test.ts` must keep passing untouched.
-
-
 * Correct the pull request description's "three small host changes" paragraph, which leaves out the new rule that `send` and `schedule` refuse a terminal-owning plugin tab with no command queue.
 
 Existing Issue: The description says there are three small host changes and lists launch labels, the `readToken`/`skipSpaces` re-export and Detach, but the diff also changes `deliverTo` in `src/commands/send.ts` and `canRunSchedules` in `src/schedule/targets.ts` for every plugin, and the description never mentions `send` or `schedule` at all. Severity: 3/10

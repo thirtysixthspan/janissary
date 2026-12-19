@@ -345,8 +345,12 @@ A shell tab can hold scheduled commands (see [[scheduling]]): `schedule` from it
 offers it as a target. Its entries appear in the schedule window. When one falls due, the command is
 typed into zsh as a line, exactly as if entered at the terminal. The schedule lives as long as the tab.
 
-`send`, `queue`, and `schedule` all accept a plugin tab that owns a live terminal (`ownsTerminal`
-in `src/tab/plugin-terminals.ts`). `send` and `queue` additionally accept one whose workspace clone
+`send` and `schedule` accept a plugin tab that owns a live terminal (`ownsTerminal`
+in `src/tab/plugin-terminals.ts`) and has a command queue, and `queue` accepts a plugin tab that has
+a command queue. A plugin tab that owns a terminal but has no command queue, such as a web server tab
+(see [[serve-web]]), takes no typed input: it answers `send` with `Tab "<label>" does not accept input.`,
+refuses `schedule … in <label>` with `Tab "<label>" cannot run scheduled commands.`, and is not
+offered as a target in the "New schedule" dialog. `send` and `queue` additionally accept one whose workspace clone
 is still provisioning (`awaitsTerminal` beside it): the line joins that shell's command queue with
 the usual confirmation (`→ <shell>: <text>` or `→ <shell> (queued): <command>`) and runs once zsh
 starts. `schedule` deliberately does not, so `schedule … in <shell>` is refused until zsh has
