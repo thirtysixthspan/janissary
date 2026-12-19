@@ -552,21 +552,6 @@ function tokenizeScriptSource(source) {
     index += 2;
   }
 
-  function skipQuoted(quote) {
-    index += 1;
-    while (index < length) {
-      if (source[index] === '\\') {
-        index += 2;
-        continue;
-      }
-      if (source[index] === quote) {
-        index += 1;
-        return;
-      }
-      index += 1;
-    }
-  }
-
   function readQuoted(quote) {
     const start = index + 1;
     index += 1;
@@ -585,7 +570,7 @@ function tokenizeScriptSource(source) {
     return source.slice(start, index);
   }
 
-  function skipTemplate() {
+  function scanTemplate() {
     index += 1;
     while (index < length) {
       const ch = source[index];
@@ -595,45 +580,17 @@ function tokenizeScriptSource(source) {
       }
       if (ch === '`') {
         index += 1;
-        return;
+        break;
       }
       if (ch === '$' && source[index + 1] === '{') {
         index += 2;
-        let depth = 1;
-        while (index < length && depth > 0) {
-          const nested = source[index];
-          if (nested === '/' && source[index + 1] === '/') {
-            skipLineComment();
-            continue;
-          }
-          if (nested === '/' && source[index + 1] === '*') {
-            skipBlockComment();
-            continue;
-          }
-          if (nested === '"' || nested === "'") {
-            skipQuoted(nested);
-            continue;
-          }
-          if (nested === '`') {
-            skipTemplate();
-            continue;
-          }
-          if (nested === '{') {
-            depth += 1;
-            index += 1;
-            continue;
-          }
-          if (nested === '}') {
-            depth -= 1;
-            index += 1;
-            continue;
-          }
-          index += 1;
-        }
+        tokens.push({ type: 'punct', value: '{' });
+        scanTokens(true);
         continue;
       }
       index += 1;
     }
+    tokens.push({ type: 'template' });
   }
 
   function skipRegex() {
@@ -665,59 +622,73 @@ function tokenizeScriptSource(source) {
     while (index < length && /[a-z]/i.test(source[index])) index += 1;
   }
 
-  while (index < length) {
-    const ch = source[index];
-    if (/\s/.test(ch)) {
-      index += 1;
-      continue;
-    }
-    if (ch === '/' && source[index + 1] === '/') {
-      index += 2;
-      skipLineComment();
-      continue;
-    }
-    if (ch === '/' && source[index + 1] === '*') {
-      skipBlockComment();
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      tokens.push({ type: 'string', value: readQuoted(ch) });
-      continue;
-    }
-    if (ch === '`') {
-      skipTemplate();
-      tokens.push({ type: 'template' });
-      continue;
-    }
-    if (ch === '/') {
-      const previous = tokens.at(-1);
-      const regexAllowed = previous === undefined
-        || (previous.type === 'punct' && ![')', ']', '}'].includes(previous.value))
-        || (previous.type === 'identifier' && REGEX_PREFIX_KEYWORDS.has(previous.value));
-      if (regexAllowed) {
-        skipRegex();
-        tokens.push({ type: 'regex' });
-      } else {
-        tokens.push({ type: 'punct', value: '/' });
+  function scanTokens(stopAtClosingBrace) {
+    let depth = stopAtClosingBrace ? 1 : 0;
+    while (index < length) {
+      const ch = source[index];
+      if (/\s/.test(ch)) {
         index += 1;
+        continue;
       }
-      continue;
+      if (ch === '/' && source[index + 1] === '/') {
+        index += 2;
+        skipLineComment();
+        continue;
+      }
+      if (ch === '/' && source[index + 1] === '*') {
+        skipBlockComment();
+        continue;
+      }
+      if (ch === '"' || ch === "'") {
+        tokens.push({ type: 'string', value: readQuoted(ch) });
+        continue;
+      }
+      if (ch === '`') {
+        scanTemplate();
+        continue;
+      }
+      if (ch === '/') {
+        const previous = tokens.at(-1);
+        const regexAllowed = previous === undefined
+          || (previous.type === 'punct' && ![')', ']', '}'].includes(previous.value))
+          || (previous.type === 'identifier' && REGEX_PREFIX_KEYWORDS.has(previous.value));
+        if (regexAllowed) {
+          skipRegex();
+          tokens.push({ type: 'regex' });
+        } else {
+          tokens.push({ type: 'punct', value: '/' });
+          index += 1;
+        }
+        continue;
+      }
+      if (/[A-Za-z_$]/.test(ch)) {
+        const start = index;
+        while (index < length && /[\w$]/.test(source[index])) index += 1;
+        tokens.push({ type: 'identifier', value: source.slice(start, index) });
+        continue;
+      }
+      if (/[0-9]/.test(ch)) {
+        const start = index;
+        while (index < length && /[\w.]/.test(source[index])) index += 1;
+        tokens.push({ type: 'number', value: source.slice(start, index) });
+        continue;
+      }
+      if (stopAtClosingBrace && ch === '{') {
+        depth += 1;
+      } else if (stopAtClosingBrace && ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          tokens.push({ type: 'punct', value: '}' });
+          index += 1;
+          return;
+        }
+      }
+      tokens.push({ type: 'punct', value: ch });
+      index += 1;
     }
-    if (/[A-Za-z_$]/.test(ch)) {
-      const start = index;
-      while (index < length && /[\w$]/.test(source[index])) index += 1;
-      tokens.push({ type: 'identifier', value: source.slice(start, index) });
-      continue;
-    }
-    if (/[0-9]/.test(ch)) {
-      const start = index;
-      while (index < length && /[\w.]/.test(source[index])) index += 1;
-      tokens.push({ type: 'number', value: source.slice(start, index) });
-      continue;
-    }
-    tokens.push({ type: 'punct', value: ch });
-    index += 1;
   }
+
+  scanTokens(false);
   return tokens;
 }
 
@@ -1912,6 +1883,62 @@ describe('Yusuf demo static delivery', () => {
     const nonLiteral = copyStaticDemoToScratch();
     rewriteScratchFile(nonLiteral, 'main.js', (source) => `${source}\nconst dynamicTarget = './scene.js';\nfunction loadTarget() {\n  return import(dynamicTarget);\n}\n`);
     expect(() => validateDelivery(nonLiteral)).toThrow(/unsupported dynamic import form in demo\/yusuf\/main\.js/);
+  });
+
+  it('rejects external, missing, and unsupported imports inside template-literal expressions in scratch copies', () => {
+    const remote = copyStaticDemoToScratch();
+    const remoteCode = "const externalTemplate = `result ${import('https://example.com/x.js')}`;";
+    rewriteScratchFile(remote, 'main.js', (source) => `${source}\n${remoteCode}\n`);
+    expect(() => validateDelivery(remote)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const missing = copyStaticDemoToScratch();
+    const missingCode = "const missingTemplate = `result ${import('./missing.js')}`;";
+    rewriteScratchFile(missing, 'main.js', (source) => `${source}\n${missingCode}\n`);
+    expect(() => validateDelivery(missing)).toThrow(/import \.\/missing\.js is missing: demo\/yusuf\/missing\.js/);
+
+    const withOptions = copyStaticDemoToScratch();
+    const optionsCode = "const optionsTemplate = `result ${import('./scene.js', { with: {} })}`;";
+    rewriteScratchFile(withOptions, 'main.js', (source) => `${source}\n${optionsCode}\n`);
+    expect(() => validateDelivery(withOptions)).toThrow(/unsupported dynamic import form in demo\/yusuf\/main\.js/);
+
+    const nonLiteral = copyStaticDemoToScratch();
+    const nonLiteralCode = "const dynamicName = './scene.js';\nconst nonLiteralTemplate = `result ${import(dynamicName)}`;";
+    rewriteScratchFile(nonLiteral, 'main.js', (source) => `${source}\n${nonLiteralCode}\n`);
+    expect(() => validateDelivery(nonLiteral)).toThrow(/unsupported dynamic import form in demo\/yusuf\/main\.js/);
+  });
+
+  it('scans nested templates, nested braces, comments, and regex literals inside template expressions in scratch copies', () => {
+    const nestedTemplate = copyStaticDemoToScratch();
+    const nestedTemplateCode = "const nestedTemplate = `outer ${`inner ${import('./missing.js')}`}`;";
+    rewriteScratchFile(nestedTemplate, 'main.js', (source) => `${source}\n${nestedTemplateCode}\n`);
+    expect(() => validateDelivery(nestedTemplate)).toThrow(/import \.\/missing\.js is missing: demo\/yusuf\/missing\.js/);
+
+    const nestedBraces = copyStaticDemoToScratch();
+    const nestedBracesCode = "const bracedTemplate = `result ${(() => { return import('./missing.js'); })()}`;";
+    rewriteScratchFile(nestedBraces, 'main.js', (source) => `${source}\n${nestedBracesCode}\n`);
+    expect(() => validateDelivery(nestedBraces)).toThrow(/import \.\/missing\.js is missing: demo\/yusuf\/missing\.js/);
+
+    const comment = copyStaticDemoToScratch();
+    const commentCode = "const commentTemplate = `result ${/* } */ import('./missing.js')}`;";
+    rewriteScratchFile(comment, 'main.js', (source) => `${source}\n${commentCode}\n`);
+    expect(() => validateDelivery(comment)).toThrow(/import \.\/missing\.js is missing: demo\/yusuf\/missing\.js/);
+
+    const regex = copyStaticDemoToScratch();
+    const regexCode = "const regexTemplate = `result ${/}/.test('}') ? import('./missing.js') : 'ok'}`;";
+    rewriteScratchFile(regex, 'main.js', (source) => `${source}\n${regexCode}\n`);
+    expect(() => validateDelivery(regex)).toThrow(/import \.\/missing\.js is missing: demo\/yusuf\/missing\.js/);
+  });
+
+  it('ignores import-like text in raw template text and interpolation strings in scratch copies', () => {
+    const rawText = copyStaticDemoToScratch();
+    const rawTextCode = "const rawTemplate = `import('./missing.js')`;";
+    rewriteScratchFile(rawText, 'main.js', (source) => `${source}\n${rawTextCode}\n`);
+    expect(() => validateDelivery(rawText)).not.toThrow();
+
+    const stringLiteral = copyStaticDemoToScratch();
+    const stringLiteralCode = "const stringTemplate = `result ${'import(\"./missing.js\")'}`;";
+    rewriteScratchFile(stringLiteral, 'main.js', (source) => `${source}\n${stringLiteralCode}\n`);
+    expect(() => validateDelivery(stringLiteral)).not.toThrow();
   });
 
   it('rejects module syntax in a classic script resource in a scratch copy', () => {

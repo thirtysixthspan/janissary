@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the security gap in the static-delivery tokenizer that lets imports inside template-literal expressions escape validation.
-
-Existing Issue: The tokenizer's template-literal skipping consumes each `${...}` expression without emitting tokens, so a viewer module whose interpolation executes `import('./missing.js')`, `import('https://example.com/x.js')`, or an unsupported options form passes validateDelivery as though it contained no import while the static-delivery contract says every referenced resource and unsupported dynamic import form is checked. Severity: 6/10
-
-Existing Risk: 6/10 - A later module or branch can hide an external or missing module load in ordinary template interpolation and every delivery test still passes, leaving the same-origin guarantee unenforced.
-
-Proposal Risk: 2/10 - Tokenizing template expressions and adding focused fixtures closes the blind spot, though the hand-written lexer still needs care around nested templates and comments.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "scan imports inside template-literal expressions in the static-delivery validator". In scripts/demo-yusuf.test.mjs, change tokenizeScriptSource's skipTemplate helper so that when it encounters ${ in a template it tokenizes the expression source (handling nested braces, nested templates, strings, comments, and regex literals) and emits those tokens instead of skipping the whole expression, while still skipping raw template text so literal text such as "import('./x.js')" inside backticks is not treated as code. connectScriptSource then validates imports and rejects unsupported dynamic import forms inside expressions through its existing paths. Add scratch-copy fixtures in the Yusuf demo static delivery describe block: a template interpolation calling import('https://example.com/x.js') must throw the external runtime target error, one calling import('./missing.js') must throw the missing-file error, one calling import('./scene.js', { with: {} }) or import(name) inside ${} must throw unsupported dynamic import form, and a template containing that text only in its raw string portion must still pass. Keep the existing delivery and page tests passing and verify with npm run test:server -- scripts/demo-yusuf.test.mjs.
-
-
 * Close the security gap in the script tokenizer's regex-versus-division handling that can swallow same-line imports or turn valid regex literals into bogus import calls.
 
 Existing Issue: tokenizeScriptSource decides whether `/` starts a regex only from the previous token's type, so a postfix `++` or `--` or a keyword-named property such as `obj.return` before a slash is treated as a regex start that consumes the rest of the line (hiding imports that follow on that line), while a slash after `)` or `}` is always treated as division so a valid regex literal such as `if (ok) /import('missing')/.test(text);` is tokenized as an import call and fails validation. Severity: 5/10
