@@ -4,6 +4,7 @@ import { errorText } from '../error-text.js';
 import { isEstablished, type RemoteEntry } from '../remote/attach.js';
 import { terminateParkedSession } from './terminate-session.js';
 import { startSessionAttach } from './attach.js';
+import { ownsTerminal } from '../tab/plugin-terminals.js';
 import type { SessionTerminated } from './rows.js';
 import type { RemoteSessionRecord } from './store.js';
 
@@ -86,6 +87,21 @@ function detachRefusal(entry: RemoteEntry): string {
     : 'cannot be detached — the host never named the session.';
 }
 
+// Attach brings back only the processes a plugin can reattach, which is the shell plugin's
+// (`restoreSessionTabs`). Any other plugin tab whose terminal the host spawned on the far side is closed
+// here, while the transport is still up, so its close kills the far-side process: closed after `park`,
+// the kill would reach no peer and the process would keep running, with no tab, until the parked
+// session expires. Closed like a user close, so nothing reports it as having stopped on its own.
+const REATTACHED_PLUGIN = 'shell';
+
+function closeUnrestorable(managers: Managers, entry: RemoteEntry): void {
+  for (const owner of entry.labels) {
+    const tab = managers.tab.byLabel(owner);
+    if (!tab?.plugin || tab.plugin.id === REATTACHED_PLUGIN || !ownsTerminal(tab, managers.pty)) continue;
+    managers.tab.closeTab(managers.tab.findIndex(owner));
+  }
+}
+
 function detach(managers: Managers, record: RemoteSessionRecord | undefined, label: string): SessionActionResult {
   const entry = managers.remote.entryOf(label);
   if (!entry) return REFUSED;
@@ -96,6 +112,7 @@ function detach(managers: Managers, record: RemoteSessionRecord | undefined, lab
     report(managers, line(entry.launchLabel ?? entry.workspaceLabel, entry.address.host, detachRefusal(entry)));
     return REFUSED;
   }
+  closeUnrestorable(managers, entry);
   const parked = park(managers, entry, label);
   if (!parked) return REFUSED;
   for (const owner of parked.held) {

@@ -1,0 +1,75 @@
+# Serve Web
+
+`serve web` serves a directory over HTTP from a shell tab. It opens a web server tab whose terminal is a python3 HTTP server running in that directory, so a user can preview static files from a workspace without leaving Janissary or keeping track of a stray server process.
+
+### Command
+
+`serve web [<path>] [--port <number>]`, typed in a shell tab, local or remote.
+
+- `<path>` is optional. A bare `serve web` serves the shell's current working directory. A path is resolved against that directory.
+- `<path>` is one word. Single or double quotes keep spaces in it (`serve web "My Site" --port 8080`); a backslash has no special meaning.
+- `--port <number>` may come before or after the path. It takes digits only, and the value is passed to the server unchanged. Without it, the server listens on an unused port the system assigns.
+
+Every accepted command opens its own tab, even for a directory another server tab already serves, and prints nothing in the shell: the new tab is the confirmation. The new tab becomes the current tab.
+
+### Refusals
+
+A refused command opens no tab and answers in the shell with exactly one line:
+
+- Any malformed command line — bare `serve`, a subcommand other than `web`, a second path word, an unknown option, or a `--port` value that is missing or not all digits: `Usage: serve web [<path>] [--port <number>]`
+- A command from any tab other than a shell tab: `serve web can only be run from a shell tab.`
+- A path that may not be served: `Cannot serve <path>: not a directory inside <area>.`
+
+In the path refusal `<path>` is the path as typed (`.` for a bare `serve web`). `<area>` is the shell's workspace in its `$workspace/<name>` form, or the project root's absolute path for a shell with no workspace.
+
+### Where a server may serve from
+
+The area a server may serve is the shell's workspace clone, or the project root when the shell has none (the `janus` launch shell, or a `shell --no-workspace` tab).
+
+From a local shell, a path is refused when it is outside the area as written, when it does not name an existing directory, or when its real location, symbolic links followed, is outside the area.
+
+From a remote shell only the written location is checked. A directory that does not exist is not refused up front: the server cannot start there, and its tab closes as described under **When the server stops**. A symbolic link inside the workspace that leads outside it is not detected, so the server serves what it leads to.
+
+### Where the server runs
+
+A server started from a local shell runs on this machine and its URL is `http://localhost:<port>`. A server started from a remote shell runs on the remote host and its URL is `http://<host>:<port>`, naming the host the remote shell's metadata row shows.
+
+A server started from a workspaced shell is confined by the same sandbox as that shell, offline setting included. A server started from a shell with no workspace runs unconfined, as that shell does.
+
+The server listens on all network interfaces, locally and on a remote host. While the tab is open, anyone who can reach the serving machine on that port can read the served files. The server follows symbolic links inside the served directory and does not check the request's `Host` header. Python runs in isolated mode, so a file in the served directory cannot stand in for a module the server imports.
+
+### The web server tab
+
+The tab is labelled `serve`, then `serve-2`, `serve-3`, …; that is the name the tab strip shows and the name `tab focus`, `close` and `send` address it by.
+
+The tab's body is a read-only terminal showing the server's output, including each request it logs. The terminal accepts no typing and the tab has no command bar, so the keyboard rests on the page and the application's chords work there. The tab adds no key bindings.
+
+The tab can be docked into either sidebar and split like any plugin tab. A docked server keeps running and its row works there.
+
+### Metadata row
+
+The row has the shell row's layout:
+
+- On the left: for a remote server, the remote host; then the URL `http://<host>:<port>` as plain selectable text; then the served directory, shown as `$workspace/<name>/…` inside a workspace or `$root/…` otherwise.
+- Flags: the recording flag, the connection plug for a remote server, and the workspace mark for a server confined to a workspace.
+- On the right: **Open in page tab**, **Open in browser** and **Copy URL** icon buttons, the **Open transcript** button once the transcript exists, the split control, and the Detach/Attach control for a remote server.
+
+**Open in page tab** opens the URL in an embedded page tab. **Open in browser** opens it in the operating system's default browser. **Copy URL** copies it through the shared clipboard, so it also reaches clipboard history; after a successful copy its icon shows a check and its name and tooltip read `Copied URL` for about 1.5 seconds. A failed copy changes nothing.
+
+Until the server's port is known, the row omits the URL and its three buttons; the directory, flags and other controls show at once. With `--port` the port is known from the start. Without it, the port is read from the server's startup line, which requires the tab to be open in a browser when the server starts.
+
+### When the server stops
+
+Closing the tab stops the server. Closing the shell that launched it does not: the server runs until its own tab is closed.
+
+When the server exits on its own — the port is in use, the system will not grant the port, an offline workspace denies the network, python3 is missing, or it crashes — its tab closes, as an exited shell tab does, and `Web server "<label>" stopped.` is posted to the notifications feed. The server's own output, which states the reason, stays in the tab's recording and transcript. A server that exited while no browser was attached is reported, and its tab closed, the next time the tab is shown. Closing the tab yourself posts no notice.
+
+On a remote host whose workspace sandbox is inactive, `--offline` has no effect and the server serves.
+
+### Recording
+
+The server's output is recorded like a shell tab's: an asciicast under `.janissary/recordings/` and a text transcript under `.janissary/transcripts/`, kept for `logRetentionInDays`, and neither written under `"logEnabled": false`.
+
+### Detach and Attach
+
+**Detach** stops a remote web server: its tab closes and its process on the remote host is stopped before the session is parked, so nothing keeps serving while the session is detached. Detaching posts no stop notice for it. **Attach** does not reopen a server tab; run `serve web` again.

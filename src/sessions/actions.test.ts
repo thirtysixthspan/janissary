@@ -81,3 +81,57 @@ describe('runSessionAction terminate', () => {
     );
   });
 });
+
+describe('runSessionAction detach', () => {
+  // A remote session holding a shell `claude` and a web server tab `serve`, both owning a terminal.
+  function detachFixture() {
+    const order: string[] = [];
+    const labels = new Set(['claude', 'serve']);
+    const entry = {
+      labels, launchLabel: 'claude', workspaceLabel: 'claude', workspaceDir: '/srv/w',
+      address: { host: 'devbox' }, channel: { sessionId: SESSION },
+    };
+    const tabs = [
+      { label: 'claude', view: 'plugin', plugin: { id: 'shell' } },
+      { label: 'serve', view: 'plugin', plugin: { id: 'serve' } },
+    ];
+    const fake = {
+      remote: {
+        entryOf: () => entry,
+        detach: vi.fn(() => { order.push('park'); labels.clear(); return true; }),
+      },
+      pty: { terminalIdFor: (label: string) => `pty-${label}` },
+      tab: {
+        tabs,
+        cur: () => ({ label: 'janus' }),
+        byLabel: (label: string) => tabs.find((tab) => tab.label === label),
+        findIndex: (label: string) => tabs.findIndex((tab) => tab.label === label),
+        closeTab: vi.fn((index: number) => {
+          const [closed] = tabs.splice(index, 1);
+          if (closed) { order.push(`close ${closed.label}`); labels.delete(closed.label); }
+        }),
+      },
+    };
+    return { fake: fake as unknown as Managers, order };
+  }
+
+  it('closes a terminal-owning plugin tab Attach cannot restore before parking, and the shell after', () => {
+    const { fake, order } = detachFixture();
+
+    const result = runSessionAction(fake, { recordFor: () => record() }, { kind: 'detach', label: 'claude' }, vi.fn());
+
+    expect(result.ran).toBe(true);
+    expect(order).toEqual(['close serve', 'park', 'close claude']);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(), 'remote-session', 'janus', expect.stringContaining('detached.'),
+    );
+  });
+
+  it('closes nothing early when the session has no record to detach to', () => {
+    const { fake, order } = detachFixture();
+
+    runSessionAction(fake, { recordFor: () => {} }, { kind: 'detach', label: 'claude' }, vi.fn());
+
+    expect(order).toEqual([]);
+  });
+});

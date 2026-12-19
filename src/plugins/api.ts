@@ -457,12 +457,14 @@ export { READ_QUERY } from '../database/query.js';
 // `TAB_PLUGIN_API_VERSION` does not move.
 export { createShellMarkerNonce } from '../shell/zsh-startup/script.js';
 export { createUntrustedFraming } from '../shared/untrusted-framing.js';
+// The application's quoted-word reader, published so a plugin command that takes a path reads quotes
+// the way the application's own commands do. Additive, so `TAB_PLUGIN_API_VERSION` does not move.
+export { readToken, skipSpaces } from '../command/quoted-token.js';
 export { isAgentTerminalStatus, type AgentTerminalStatus } from '../agent/outcome.js';
 
 export type TabPluginLoader = () => Promise<TabPluginActivationModule>;
 export type TabPluginLoaders = Readonly<Record<string, TabPluginLoader>>;
 
-;
 // The two guards a plugin payload decoder opens with, re-exported for the same reason the protocol
 // types above are: a plugin cannot import `../value-guards.js` across the plugin import boundary, and
 // every bundled plugin's `shared.ts` had its own copy of both.

@@ -583,6 +583,10 @@ A remote shell's PTY is one of those processes: it is what the tab was holding t
 outlives the transport rather than ending with it, and a parked session still holds it when the
 attachment asks what survived. Ending such a shell stops whatever it was running too, so nothing is
 left behind on the host when the session is shut down.
+A plugin tab whose terminal its plugin cannot reattach is the exception: Detach closes it first, while
+the transport is still up, so its process on the far side is stopped rather than left running with
+no tab. A remote web server (see [[serve-web]]) stops on Detach this way, posts no stop notice, and
+does not return on Attach.
 Detaching is refused while a session is still provisioning: there is nothing to come back to yet.
 Janissary records what it launched — the session id, the address, the workspace, and each live
 process with its own label — in the project's own state directory, so a peer stays findable after the
