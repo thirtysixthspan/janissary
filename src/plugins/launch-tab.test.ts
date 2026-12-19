@@ -105,6 +105,7 @@ function hostFor(
   managers: Managers,
   request: TabPluginLaunchRequest,
   ready: TabPluginLaunchReadyHandler = confinedReady,
+  declaration: TabPluginDeclaration = manifest,
 ): { host: TabPluginHost; results: (TabPluginLaunchResult | undefined)[] } {
   const results: (TabPluginLaunchResult | undefined)[] = [];
   let launched = 0;
@@ -117,7 +118,7 @@ function hostFor(
         : { ptyId: resources.spawnTerminal({ cwd: start.cwd }).ptyId, cwd: start.cwd },
     }), ready));
   };
-  const host = new TabPluginHost(managers, [manifest], {
+  const host = new TabPluginHost(managers, [declaration], {
     lt: () => Promise.resolve({
       activate: () => ({
         isPayload: () => true,
@@ -562,6 +563,18 @@ describe('launchTab without a clone', () => {
     await launch(host, managers);
 
     expect(results.map((result) => result?.label)).toEqual(['shell', 'shell-2']);
+    host.dispose();
+  });
+
+  it('names the tab from the prefix alone, skipping the agent-name pool, for agentNamedTabs: false', async () => {
+    const managers = makeManagers();
+    const declaration = { ...manifest, tabLabelPrefix: 'serve', agentNamedTabs: false };
+    const { host, results } = hostFor(managers, {}, confinedReady, declaration);
+
+    await launch(host, managers);
+    await launch(host, managers);
+
+    expect(results.map((result) => result?.label)).toEqual(['serve', 'serve-2']);
     host.dispose();
   });
 });

@@ -17,6 +17,7 @@ import { rolesManifest } from './roles/manifest.js';
 import { schedulesManifest } from './schedules/manifest.js';
 import { scriptsManifest } from './scripts/manifest.js';
 import { searchManifest } from './search/manifest.js';
+import { serveManifest } from './serve/manifest.js';
 import { shellManifest } from './shell/manifest.js';
 import { sessionsManifest } from './sessions/manifest.js';
 import { sqlManifest } from './sql/manifest.js';
@@ -24,7 +25,7 @@ import { videoManifest } from './video/manifest.js';
 
 export const tabPluginCatalog = [
   agentMonitorManifest, asciicastManifest, audioManifest, commandsManifest, connectionsManifest, conversationsManifest, diffManifest, hostsManifest, imageManifest, launcherManifest,
-  markdownManifest, modelsManifest, pageManifest, pdfManifest, rolesManifest, schedulesManifest, scriptsManifest, searchManifest, sessionsManifest,
+  markdownManifest, modelsManifest, pageManifest, pdfManifest, rolesManifest, schedulesManifest, scriptsManifest, searchManifest, serveManifest, sessionsManifest,
   shellManifest, sqlManifest, videoManifest,
 ] as const satisfies readonly TabPluginDeclaration[];
 export type ProductionTabPluginId = (typeof tabPluginCatalog)[number]['id'];

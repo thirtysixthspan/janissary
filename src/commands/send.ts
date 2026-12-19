@@ -4,6 +4,7 @@ import type { CommandManagers } from './types.js';
 import { resolveTarget } from './resolve-target.js';
 import { typeIntoHarness } from '../harness/input.js';
 import { awaitsTerminal, ownsTerminal } from '../tab/plugin-terminals.js';
+import { supportsCommandQueue } from '../command-queue/support.js';
 import { appendCommandOutput } from '../command/append.js';
 import { readWords } from './parse-tab.js';
 
@@ -23,7 +24,8 @@ function deliverTo(target: Tab, text: string, managers: CommandManagers): string
     typeIntoHarness(managers.pty, target.harness.ptyId, target.harness.name, text);
     return null;
   }
-  if (ownsTerminal(target, managers.pty) || awaitsTerminal(target, managers.workspace)) {
+  if ((ownsTerminal(target, managers.pty) || awaitsTerminal(target, managers.workspace))
+    && supportsCommandQueue(target, managers.plugins.declarations)) {
     managers.tab.enqueue(target.label, text);
     return null;
   }

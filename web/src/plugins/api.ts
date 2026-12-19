@@ -101,7 +101,7 @@ export { isTextEntryElement } from '../shared/text-entry';
 // no glyph and no size, which is invisible rather than obviously broken. `openFilesIcon` and
 // `newTabIcon` are here for that reason: a metadata row of a plugin's own cannot draw its buttons.
 export { ConnectionPlug,  } from '../shared/ConnectionPlug';
-export { detachSessionIcon, attachSessionIcon,  workspacedIcon, syncIcon, connectionsWindowIcon, scheduleWindowIcon, openFilesIcon, newTabIcon, diffIcon, plusMinusIcon, viewCaptureIcon } from '../shared/icons';
+export { detachSessionIcon, attachSessionIcon,  workspacedIcon, syncIcon, connectionsWindowIcon, scheduleWindowIcon, openFilesIcon, newTabIcon, diffIcon, plusMinusIcon, viewCaptureIcon, browserIcon, selectedIcon, copyIcon, openExternalIcon } from '../shared/icons';
 
 // The host's own floating status panels and the visibility hook that drives them, published for the
 // same reason and on the same terms: a plugin whose tab offers the connections and schedule buttons
@@ -262,7 +262,9 @@ export type TabPluginClientCapabilities = {
   claimedChords?: readonly string[];
   // Close this tab. Unlike `splitAction` this is a callback rather than a host-rendered control,
   // because a plugin may need to close on something other than a click of its own button — an
-  // embedded cross-origin page swallows the host's Cmd+W and has to answer for it itself.
+  // embedded cross-origin page swallows the host's Cmd+W and has to answer for it itself. The host
+  // honours `terminalExited` only when this tab's own payload carries that terminal's id as a
+  // top-level string `ptyId` and the terminal no longer runs for the tab; otherwise the tab stays open.
   close(reason?: { terminalExited: string }): void;
   // Register this tab's unsaved work with the host, or pass `null` to drop the registration, even
   // while the tab remains open. Optional so a plugin that has nothing to save behaves exactly as it

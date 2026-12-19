@@ -4,6 +4,8 @@ import { errorText } from '../error-text.js';
 import { isEstablished, type RemoteEntry } from '../remote/attach.js';
 import { terminateParkedSession } from './terminate-session.js';
 import { startSessionAttach } from './attach.js';
+import { restoredOnAttach } from './restore-tabs.js';
+import { ownsTerminal } from '../tab/plugin-terminals.js';
 import type { SessionTerminated } from './rows.js';
 import type { RemoteSessionRecord } from './store.js';
 
@@ -86,6 +88,27 @@ function detachRefusal(entry: RemoteEntry): string {
     : 'cannot be detached — the host never named the session.';
 }
 
+// Attach brings back only the processes of the plugins `restoredOnAttach` names, in `restore-tabs.ts`
+// beside the `restoreSessionTabs` that reattaches them. Any other plugin tab whose terminal the host
+// spawned on the far side is closed here, while the transport is still up, so its close kills the
+// far-side process: closed after `park`, the kill would reach no peer and the process would keep
+// running, with no tab, until the parked session expires. Closed like a user close, so nothing reports
+// it as having stopped on its own.
+function unrestorable(managers: Managers, entry: RemoteEntry): string[] {
+  return [...entry.labels].filter((owner) => {
+    const tab = managers.tab.byLabel(owner);
+    return tab?.plugin !== undefined && !restoredOnAttach(tab.plugin.id) && ownsTerminal(tab, managers.pty);
+  });
+}
+
+// The label to park by once the early closes have released theirs: Detach may have been pressed on one
+// of the closed tabs, and `RemoteManager.detach` finds the entry by any label it still holds.
+function parkLabel(entry: RemoteEntry, label: string): string | undefined {
+  if (entry.labels.has(label)) return label;
+  if (entry.launchLabel !== undefined && entry.labels.has(entry.launchLabel)) return entry.launchLabel;
+  return entry.labels.values().next().value;
+}
+
 function detach(managers: Managers, record: RemoteSessionRecord | undefined, label: string): SessionActionResult {
   const entry = managers.remote.entryOf(label);
   if (!entry) return REFUSED;
@@ -96,7 +119,19 @@ function detach(managers: Managers, record: RemoteSessionRecord | undefined, lab
     report(managers, line(entry.launchLabel ?? entry.workspaceLabel, entry.address.host, detachRefusal(entry)));
     return REFUSED;
   }
-  const parked = park(managers, entry, label);
+  const early = unrestorable(managers, entry);
+  // Refused before anything closes when no tab would be left to park by: closing them all would
+  // release the last label and end the session rather than park it.
+  if (early.length === entry.labels.size) {
+    report(managers, line(
+      entry.launchLabel ?? entry.workspaceLabel, entry.address.host,
+      'cannot be detached — none of its tabs can be brought back by Attach; close them to end it.',
+    ));
+    return REFUSED;
+  }
+  for (const owner of early) managers.tab.closeTab(managers.tab.findIndex(owner));
+  const survivor = parkLabel(entry, label);
+  const parked = survivor === undefined ? undefined : park(managers, entry, survivor);
   if (!parked) return REFUSED;
   for (const owner of parked.held) {
     const index = managers.tab.findIndex(owner);

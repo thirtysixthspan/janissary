@@ -1,0 +1,14 @@
+/* The web server tab: its metadata row over the server's read-only terminal, laid out as a shell tab's. */
+.serve-tab .tab-meta { flex: 0 0 auto; }
+
+.harness-body.serve-body {
+  min-height: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  overflow: hidden;
+  background: var(--terminal-bg);
+}
+
+.serve-body .xterm { padding-left: 12px; }
+
+.serve-tab .tab-cwd.serve-url { user-select: text; }

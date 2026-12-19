@@ -6,7 +6,7 @@ import type { PseudoterminalManager } from '../pseudoterminal-manager.js';
 import { TabPluginRejection } from '../plugins/api-capabilities.js';
 import { ZshStartupDirectory } from '../shell/zsh-startup/directory.js';
 import { shellSetupScript } from '../shell/zsh-startup/script.js';
-import { awaitsTerminal, ownsTerminal, spawnPluginTerminal } from './plugin-terminals.js';
+import { awaitsTerminal, ownsTerminal, pluginTabPtyId, spawnPluginTerminal } from './plugin-terminals.js';
 
 const NONCE = 'ab'.repeat(16);
 
@@ -26,6 +26,34 @@ describe('ownsTerminal', () => {
   it('refuses a tab that is not a plugin tab even when a terminal is registered under its label', () => {
     expect(ownsTerminal({ label: 'janus', view: 'agent' }, pty({ janus: 'pty-2' }))).toBe(false);
     expect(ownsTerminal({ label: 'codex', view: 'harness' }, pty({ codex: 'pty-3' }))).toBe(false);
+  });
+});
+
+describe('pluginTabPtyId', () => {
+  const plugin = (payload: unknown) => ({
+    id: 'serve', instanceKey: 'serve-1', schemaVersion: 1, payload, fileRefs: [], sourceLabel: 'janus',
+  });
+  const accepting = { isPayload: () => true };
+
+  it('returns the top-level string ptyId of a payload its plugin accepts', () => {
+    expect(pluginTabPtyId({ view: 'plugin', plugin: plugin({ ptyId: 'pty-4' }) }, accepting)).toBe('pty-4');
+  });
+
+  it('returns nothing for a tab that is not a plugin tab', () => {
+    expect(pluginTabPtyId({ view: 'agent', plugin: plugin({ ptyId: 'pty-4' }) }, accepting)).toBeUndefined();
+  });
+
+  it('returns nothing for a payload its plugin refuses', () => {
+    expect(pluginTabPtyId({ view: 'plugin', plugin: plugin({ ptyId: 'pty-4' }) }, { isPayload: () => false })).toBeUndefined();
+  });
+
+  it('returns nothing for an accepted payload with no ptyId', () => {
+    expect(pluginTabPtyId({ view: 'plugin', plugin: plugin({ directory: '/repo' }) }, accepting)).toBeUndefined();
+  });
+
+  it('returns nothing for a ptyId that is not a string or not at the top level', () => {
+    expect(pluginTabPtyId({ view: 'plugin', plugin: plugin({ ptyId: 4 }) }, accepting)).toBeUndefined();
+    expect(pluginTabPtyId({ view: 'plugin', plugin: plugin({ terminal: { ptyId: 'pty-4' } }) }, accepting)).toBeUndefined();
   });
 });
 

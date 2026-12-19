@@ -14,6 +14,7 @@ import { HOSTS_PAYLOAD_SCHEMA_VERSION, isHostsPayload } from '@shared/plugins/ho
 import { SQL_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/sql/shared';
 import { SHELL_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/shell/shared';
 import { SEARCH_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/search/shared';
+import { SERVE_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/serve/shared';
 import { ROLES_PAYLOAD_SCHEMA_VERSION } from '@shared/plugins/roles/shared';
 import { COMMANDS_PAYLOAD_SCHEMA_VERSION, isCommandsPayload } from '@shared/plugins/commands/shared';
 import { clientPluginLoaders, clientPluginRegistry } from './registry';
@@ -44,6 +45,7 @@ describe('client plugin registry', () => {
     expect(clientPluginRegistry.get('schedules')?.schemaVersion).toBe(SCHEDULES_PAYLOAD_SCHEMA_VERSION);
     expect(clientPluginRegistry.get('scripts')?.schemaVersion).toBe(SCRIPTS_PAYLOAD_SCHEMA_VERSION);
     expect(clientPluginRegistry.get('search')?.schemaVersion).toBe(SEARCH_PAYLOAD_SCHEMA_VERSION);
+    expect(clientPluginRegistry.get('serve')?.schemaVersion).toBe(SERVE_PAYLOAD_SCHEMA_VERSION);
     expect(clientPluginRegistry.get('shell')?.schemaVersion).toBe(SHELL_PAYLOAD_SCHEMA_VERSION);
     expect(clientPluginRegistry.get('shell')?.schemaVersion).toBe(5);
     expect(clientPluginRegistry.get('sql')?.schemaVersion).toBe(SQL_PAYLOAD_SCHEMA_VERSION);

@@ -707,15 +707,38 @@ describe('ScheduleManager schedule launch dialog', () => {
     expect(mgr.scheduleLaunchView()).toEqual({ targets: ['janus'], active: 'system', runscripts: [] });
   });
 
-  it('lists a plugin tab that owns a terminal and leaves out one that does not', () => {
-    const tabs: Partial<Tab>[] = [{ label: 'janus' }, { label: 'bekir', view: 'plugin' }, { label: 'video', view: 'plugin' }];
+  function pluginTargets(tabs: Partial<Tab>[], terminals: Record<string, string>): string[] | undefined {
     const managers = {
       tab: { tabs, launchDir: process.cwd(), cur: () => tabs[0] },
-      pty: { terminalIdFor: (label: string) => (label === 'bekir' ? 'pty4' : undefined) },
+      pty: { terminalIdFor: (label: string) => terminals[label] },
+      plugins: {
+        declarations: [
+          { id: 'shell', capabilities: ['queueLine', 'nextQueuedLine'] },
+          { id: 'serve', capabilities: ['terminalRunning'] },
+        ],
+      },
     } as unknown as Managers;
     const mgr = new ScheduleManager(managers);
     mgr.openScheduleLaunch();
-    expect(mgr.scheduleLaunchView()).toEqual({ targets: ['janus', 'bekir'], active: 'janus', runscripts: [] });
+    return mgr.scheduleLaunchView()?.targets;
+  }
+
+  it('lists a plugin tab that owns a terminal and leaves out one that does not', () => {
+    const tabs: Partial<Tab>[] = [
+      { label: 'janus' },
+      { label: 'bekir', view: 'plugin', plugin: { id: 'shell' } as Tab['plugin'] },
+      { label: 'video', view: 'plugin' },
+    ];
+    expect(pluginTargets(tabs, { bekir: 'pty4' })).toEqual(['janus', 'bekir']);
+  });
+
+  it('leaves out a plugin tab that owns a terminal but declares no command queue, such as a web server tab', () => {
+    const tabs: Partial<Tab>[] = [
+      { label: 'janus' },
+      { label: 'bekir', view: 'plugin', plugin: { id: 'shell' } as Tab['plugin'] },
+      { label: 'serve', view: 'plugin', plugin: { id: 'serve' } as Tab['plugin'] },
+    ];
+    expect(pluginTargets(tabs, { bekir: 'pty4', serve: 'pty5' })).toEqual(['janus', 'bekir']);
   });
 
   it('reflects closeScheduleLaunch back to null', () => {

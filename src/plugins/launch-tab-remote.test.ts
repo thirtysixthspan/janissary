@@ -394,6 +394,24 @@ describe('launchRemotePluginTab', () => {
     expect(h.tabs.some((tab) => tab.label === first)).toBe(false);
   });
 
+  it('labels an unnamed addressed launch from its prefix alone for agentNamedTabs: false', () => {
+    const h = harness();
+    h.input = { ...h.input, declaration: { ...declaration, id: 'serve', tabLabelPrefix: 'serve', agentNamedTabs: false } };
+
+    expect(launchRemotePluginTab(h.input, 'serve-1', { remote: { address: 'devbox' } }, factory, ready))
+      .toEqual({ label: 'serve' });
+    expect(h.channels[0]?.label).toBe('serve');
+  });
+
+  it('labels an unnamed joined launch from its prefix alone for agentNamedTabs: false', () => {
+    const h = harness({ sourceRemote: { address: 'devbox', host: 'devbox' }, workspaceDir: '/remote/work' });
+    h.input = { ...h.input, declaration: { ...declaration, id: 'serve', tabLabelPrefix: 'serve', agentNamedTabs: false } };
+
+    expect(launchRemotePluginTab(h.input, 'serve-1', { remote: { join: true } }, factory, ready))
+      .toEqual({ label: 'serve' });
+    expect(h.managers.remote.attach).toHaveBeenCalledWith('serve', 'janus');
+  });
+
   it('does not retry a run-owned remote launch after its run has ended', async () => {
     const h = harness();
     const { manager, run } = productionRun(h);

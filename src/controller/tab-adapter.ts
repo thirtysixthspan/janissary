@@ -2,7 +2,7 @@ import type { Managers } from '../managers.js';
 import type { TerminalColors } from '../harness/terminal-colors.js';
 import type { ServerEvent } from '../protocol.js';
 import { escalateToFeed } from '../notifications/deliver.js';
-import { shellTabPtyId } from '../shell/shell-tab-terminal.js';
+import { pluginTabPtyId } from '../tab/plugin-terminals.js';
 
 export type TabControllerAdapter = {
   setActiveTab(index: number): void;
@@ -44,7 +44,7 @@ export function createTabControllerAdapter(managers: Managers): TabControllerAda
         return;
       }
       if (tab.runtime?.closing || tab.view !== 'plugin') return;
-      if (shellTabPtyId(tab, managers) !== terminalExited || managers.pty.isRunningFor(terminalExited, [label])) return;
+      if (pluginTabPtyId(tab, managers.plugins) !== terminalExited || managers.pty.isRunningFor(terminalExited, [label])) return;
       if (tab.systemShell) {
         void managers.systemShell.handlePtyExit(terminalExited);
         return;

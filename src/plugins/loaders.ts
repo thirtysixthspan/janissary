@@ -20,6 +20,7 @@ export const tabPluginLoaders = {
   schedules: () => import('./schedules/activate.js'),
   scripts: () => import('./scripts/activate.js'),
   search: () => import('./search/activate.js'),
+  serve: () => import('./serve/activate.js'),
   sessions: () => import('./sessions/activate.js'),
   shell: () => import('./shell/activate.js'),
   sql: () => import('./sql/activate.js'),

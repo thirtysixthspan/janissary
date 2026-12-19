@@ -1,15 +1,10 @@
-import { poolCandidates, suffixCandidates } from '../launch-name/check.js';
 import { resolveLocalLaunchName } from '../launch-name/local.js';
 import { notify } from '../notifications/index.js';
 import { isInsideRoot } from './files.js';
 import { TabPluginRejection } from './api-capabilities.js';
 import type { TabPluginLaunchFactory, TabPluginLaunchRequest, TabPluginLaunchResult } from './api-launch.js';
 import type { LaunchInput } from './launch-tab.js';
-
-export function* poolThenPrefix(prefix: string): Generator<string> {
-  yield* poolCandidates();
-  yield* suffixCandidates(prefix);
-}
+import { launchLabelCandidates } from './launch-tab-label.js';
 
 export function adoptRemotePluginTab(
   input: LaunchInput, instanceKey: string, request: TabPluginLaunchRequest, factory: TabPluginLaunchFactory,
@@ -64,7 +59,7 @@ export function launchJoinedRemotePluginTab(
   const explicit = name !== '';
   const label = resolveLocalLaunchName(managers, {
     creator: sourceLabel, name, explicit, workspace: false,
-    ...(!explicit && { candidates: poolThenPrefix(declaration.tabLabelPrefix) }),
+    ...(!explicit && { candidates: launchLabelCandidates(declaration) }),
   });
   if (label === undefined) return undefined;
   if (!managers.remote.attach(label, sourceLabel)) { unavailable(); return undefined; }

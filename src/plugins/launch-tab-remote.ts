@@ -6,7 +6,8 @@ import { abbreviateWorkspaceDir } from '../paths.js';
 import { parseRemoteAddress } from '../remote/address.js';
 import { resolveRemoteLaunchAddress } from '../remote/saved-host.js';
 import type { RemoteAddress } from '../remote/address.js';
-import { adoptRemotePluginTab, launchJoinedRemotePluginTab, poolThenPrefix } from './launch-tab-remote-reuse.js';
+import { launchLabelCandidates } from './launch-tab-label.js';
+import { adoptRemotePluginTab, launchJoinedRemotePluginTab } from './launch-tab-remote-reuse.js';
 import { SHELL_CLONE_DEPTH } from '../workspace/clone-depth.js';
 import { wireProvisioning } from '../workspace/provision-wire.js';
 import { TabPluginRejection } from './api-capabilities.js';
@@ -58,7 +59,7 @@ function launchAddressedRemotePluginTab(
   const explicit = name !== '';
   const label = resolveLocalLaunchName(input.managers, {
     creator: input.origin.label, name, explicit, workspace: false, skip: tried,
-    ...(!explicit && { candidates: poolThenPrefix(input.declaration.tabLabelPrefix) }),
+    ...(!explicit && { candidates: launchLabelCandidates(input.declaration) }),
   });
   if (label === undefined) return undefined;
 

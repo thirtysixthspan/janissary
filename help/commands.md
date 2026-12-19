@@ -130,6 +130,7 @@
 | `search` | `search` opens project search; `search <phrase>` searches for a phrase from the project or workspaced tab |
 | `search transcript` | `search transcript <pattern>` searches the current transcript |
 | `send` | Deliver a line to a harness, or submit it through a shell tab's command bar — application commands run in the app and unclaimed lines go to zsh |
+| `serve web` | Serve a directory over HTTP from a shell tab in a web server tab (`serve web [<path>] [--port <number>]`); closing the tab stops the server |
 | `sessions` | Open the remote sessions list — every host you're connected to or parked on |
 | `sessions left` | Dock the sessions list in the left sidebar |
 | `sessions right` | Dock the sessions list in the right sidebar |

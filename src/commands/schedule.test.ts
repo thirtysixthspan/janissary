@@ -71,16 +71,23 @@ describe('schedule command run', () => {
       clear: vi.fn(() => { systemEntries = []; return { ok: true }; }),
     };
     tab = { label: 'janus', index: 0 };
-    const tabs: { label: string; title?: string; view?: string; harness?: unknown; workspaceDir?: string }[] = [
+    const tabs: { label: string; title?: string; view?: string; harness?: unknown; workspaceDir?: string; plugin?: { id: string } }[] = [
       { label: 'janus' },
       { label: 'claude', title: 'Reviewer', view: 'harness', harness: { name: 'claude', program: 'claude', ptyId: 'p1', status: 'running' } },
       { label: 'notes', view: 'markdown' },
-      { label: 'bekir', view: 'plugin' },
+      { label: 'bekir', view: 'plugin', plugin: { id: 'shell' } },
       { label: 'video', view: 'plugin' },
-      { label: 'docs', view: 'plugin', workspaceDir: '/repo/.janissary/workspace/docs' },
+      { label: 'docs', view: 'plugin', plugin: { id: 'shell' }, workspaceDir: '/repo/.janissary/workspace/docs' },
+      { label: 'serve', view: 'plugin', plugin: { id: 'serve' } },
     ];
     managers = {
-      pty: { terminalIdFor: (label: string) => (label === 'bekir' ? 'pty4' : undefined) },
+      pty: { terminalIdFor: (label: string) => ({ bekir: 'pty4', serve: 'pty5' } as Record<string, string>)[label] },
+      plugins: {
+        declarations: [
+          { id: 'shell', capabilities: ['queueLine', 'nextQueuedLine'] },
+          { id: 'serve', capabilities: ['terminalRunning'] },
+        ],
+      },
       workspace: { provisioning: () => true },
       schedule: {
         get: (label: string) => schedules.get(label),
@@ -255,6 +262,12 @@ describe('schedule command run', () => {
   it('refuses a plugin tab whose workspace clone is still provisioning', () => {
     run('schedule x in docs every 5m echo hi');
     expect(outputs.at(-1)).toBe('Tab "docs" cannot run scheduled commands.');
+    expect(schedules.size).toBe(0);
+  });
+
+  it('refuses a plugin tab that owns a terminal but declares no command queue, such as a web server tab', () => {
+    run('schedule x in serve every 5m echo hi');
+    expect(outputs.at(-1)).toBe('Tab "serve" cannot run scheduled commands.');
     expect(schedules.size).toBe(0);
   });
 

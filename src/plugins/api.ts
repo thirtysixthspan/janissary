@@ -70,9 +70,14 @@ export type TabPluginDeclaration = {
   // rather than a list of its own, so the playable types cannot drift from the claimed ones: a
   // plugin claims what it owns once and says of that set whether any of it plays.
   playable?: boolean;
-  // Names this plugin's tabs from the agent-name pool, as an unnamed tab is named, instead of
-  // from `tabLabelPrefix`. The drawn name is the tab's title as well as its label. The prefix and the
-  // plugin's own title remain the fallback once every name in the pool is held by an open tab.
+  // How a tab this plugin opens or launches without a typed name is labelled. The three states differ:
+  // - `true`: the tab takes a free agent-pool name, as an unnamed shell tab does, as both its label and
+  //   its title. The prefix and the plugin's own title remain the fallback once every pool name is held.
+  // - omitted: a tab opened through `openOrFocusTab` is labelled from `tabLabelPrefix`, but an unnamed
+  //   launch still draws a free pool name first and only then the prefix.
+  // - `false`: an unnamed launch is labelled from `tabLabelPrefix` alone — `<prefix>`, `<prefix>-2`, … —
+  //   whether it opens locally, joins a remote workspace or opens on a remote address, never from the pool.
+  // `launchLabelCandidates` in `launch-tab-label.ts` is the one home of the launch label rule.
   agentNamedTabs?: boolean;
   // Asks for the `spawnTerminal` resource: the right to start a process from a payload factory, in
   // any directory the plugin names. A flag rather than a capability entry because the terminal cannot
@@ -129,7 +134,9 @@ export type TabPluginReattachRecord = {
 
 // A terminal this plugin's tab owns, spawned while its payload factory runs. The window is the same
 // one `registerFile` is scoped to, which is what guarantees the caller has a tab to attach it to: a
-// tab's label is allocated only after its factory returns.
+// tab's label is allocated only after its factory returns. A payload that wants the client's
+// terminal-exit close, `close({ terminalExited })`, must keep the returned `ptyId` at its top level
+// under that name: the host finds the tab's terminal there, not nested or under any other field.
 export type TabPluginTerminal = {
   ptyId: string;
   cols: number;
@@ -457,12 +464,14 @@ export { READ_QUERY } from '../database/query.js';
 // `TAB_PLUGIN_API_VERSION` does not move.
 export { createShellMarkerNonce } from '../shell/zsh-startup/script.js';
 export { createUntrustedFraming } from '../shared/untrusted-framing.js';
+// The application's quoted-word reader, published so a plugin command that takes a path reads quotes
+// the way the application's own commands do. Additive, so `TAB_PLUGIN_API_VERSION` does not move.
+export { readToken, skipSpaces } from '../command/quoted-token.js';
 export { isAgentTerminalStatus, type AgentTerminalStatus } from '../agent/outcome.js';
 
 export type TabPluginLoader = () => Promise<TabPluginActivationModule>;
 export type TabPluginLoaders = Readonly<Record<string, TabPluginLoader>>;
 
-;
 // The two guards a plugin payload decoder opens with, re-exported for the same reason the protocol
 // types above are: a plugin cannot import `../value-guards.js` across the plugin import boundary, and
 // every bundled plugin's `shared.ts` had its own copy of both.
