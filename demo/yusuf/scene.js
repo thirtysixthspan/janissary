@@ -30,10 +30,12 @@ export function createScene({ canvas, status }) {
   let awaitingRunning = true;
   let motion = null;
   let cameraRig = null;
+  let controls = null;
 
   function frame(time) {
     if (!modelLoaded || contextLost) return;
     if (motion !== null) motion.update(time);
+    if (controls !== null) controls.update();
     if (cameraRig !== null) cameraRig.applyHeadOverride();
     renderer.render(scene, cameraRig.camera);
     if (awaitingRunning) {
@@ -102,8 +104,13 @@ export function createScene({ canvas, status }) {
     getCameraRig() {
       return cameraRig;
     },
+    setControls(nextControls) {
+      controls = nextControls;
+    },
     dispose() {
       renderer.setAnimationLoop(null);
+      if (controls !== null) controls.dispose();
+      controls = null;
       if (motion !== null) motion.dispose();
       if (cameraRig !== null) cameraRig.dispose();
       motion = null;

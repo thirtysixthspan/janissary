@@ -1,4 +1,5 @@
 import { parseCapture } from './capture.js';
+import { createControls } from './controls.js';
 import { createScene } from './scene.js';
 import { createStatusController } from './status.js';
 import { loadModel } from './viewer.js';
@@ -19,7 +20,14 @@ try {
   const scene = createScene({ canvas, status });
   if (scene !== null) {
     const gltf = await loadModel();
-    scene.setModel(gltf, capture);
+    const motion = scene.setModel(gltf, capture);
+    const controls = createControls({
+      canvas,
+      status,
+      motion,
+      cameraRig: scene.getCameraRig(),
+    });
+    scene.setControls(controls);
   }
 } catch {
   showLoadFailure();
