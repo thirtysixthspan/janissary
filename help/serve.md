@@ -25,4 +25,4 @@ Serve a directory over HTTP from a shell tab. `serve web` opens a web server tab
 - A server started from a local shell runs on this machine, at `http://localhost:<port>`. One started from a remote shell runs on the remote host, at `http://<host>:<port>`.
 - The server listens on all network interfaces, so anyone who can reach the machine on that port can read the served files while the tab is open. It follows symbolic links inside the served directory and does not check the `Host` header.
 - When the server exits on its own, for example because the port is in use, its tab closes and `Web server "<label>" stopped.` appears in the notifications feed. Its output stays in the tab's recording and transcript.
-- **Detach** stops a remote web server and closes its tab; **Attach** does not bring it back.
+- **Detach** stops a remote web server and closes its tab, whether you press it on the server tab's row or the shell's; **Attach** does not bring it back. When the shell that launched the servers has closed and only web server tabs hold the session, Detach is refused with a notice and the servers keep running until you close their tabs.
