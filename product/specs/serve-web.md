@@ -26,7 +26,9 @@ In the path refusal `<path>` is the path as typed (`.` for a bare `serve web`). 
 
 The area a server may serve is the shell's workspace clone, or the project root when the shell has none (the `janus` launch shell, or a `shell --no-workspace` tab).
 
-From a local shell, a path is refused when it is outside the area as written, when it does not name an existing directory, or when its real location, symbolic links followed, is outside the area.
+A shell with no workspace may serve any directory below the project root except the root itself and the project's `.janissary` state directory or anything inside it, which hold transcripts, recordings and other agents' workspaces. A bare `serve web` at the project root is therefore refused. Any other served directory is readable in full, so its `.git` or `.env` files are fetched like any other file; serve a directory that holds only what may be shared.
+
+From a local shell, a path is refused when it is outside the area as written, when it does not name an existing directory, or when its real location, symbolic links followed, is outside the area or, for a shell with no workspace, is the project root or inside its state directory.
 
 From a remote shell only the written location is checked. A directory that does not exist is not refused up front: the server cannot start there, and its tab closes as described under **When the server stops**. A symbolic link inside the workspace that leads outside it is not detected, so the server serves what it leads to.
 

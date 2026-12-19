@@ -21,6 +21,7 @@ Serve a directory over HTTP from a shell tab. `serve web` opens a web server tab
 **Notes**
 
 - Run it from a shell tab. The path is resolved against the shell's current directory and must stay inside the shell's workspace, or inside the project root for a shell with no workspace. Quotes keep spaces in the path.
+- A shell with no workspace may serve any directory below the project root except the root itself and the project's `.janissary` state directory, so a bare `serve web` at the root is refused. Files in a served directory, such as `.git` or `.env`, are readable like any other file.
 - A server started from a local shell runs on this machine, at `http://localhost:<port>`. One started from a remote shell runs on the remote host, at `http://<host>:<port>`.
 - The server listens on all network interfaces, so anyone who can reach the machine on that port can read the served files while the tab is open. It follows symbolic links inside the served directory and does not check the `Host` header.
 - When the server exits on its own, for example because the port is in use, its tab closes and `Web server "<label>" stopped.` appears in the notifications feed. Its output stays in the tab's recording and transcript.

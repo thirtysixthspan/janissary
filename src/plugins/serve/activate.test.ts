@@ -118,6 +118,20 @@ describe('serve web refusals', () => {
     expect(launches).toEqual([]);
   });
 
+  it.each([
+    ['web', '.'],
+    ['web .janissary', '.janissary'],
+    ['web .janissary/workspace/alpha', '.janissary/workspace/alpha'],
+    ['web docs/root-link', 'docs/root-link'],
+    ['web docs/state-link', 'docs/state-link'],
+  ])('refuses %s, the project root or its state directory, for an origin with no workspace clone', async (line, typed) => {
+    symlinkSync(root, path.join(root, 'docs', 'root-link'));
+    symlinkSync(path.join(root, '.janissary'), path.join(root, 'docs', 'state-link'));
+    const { error, launches } = await run(line, shellOrigin({ cwd: root, workspace: undefined }));
+    expect(error).toBe(`Cannot serve ${typed}: not a directory inside ${root}.`);
+    expect(launches).toEqual([]);
+  });
+
   it('refuses a remote path that escapes the workspace by where it is written', async () => {
     const origin = shellOrigin({
       cwd: '/far/work', remote: true, workspace: { dir: '/far/work', label: 'alpha', display: '$workspace/alpha', host: 'devbox' },
@@ -176,6 +190,12 @@ describe('serve web launches', () => {
     const { spawns, launches } = await run('web docs', shellOrigin({ cwd: root, workspace: undefined }));
     expect(spawns[0]?.workspace).toBeUndefined();
     expect(launches[0]?.value.payload).toMatchObject({ displayDirectory: '$root/docs', workspace: false });
+  });
+
+  it('serves a clone under the state directory from the clone\'s own shell', async () => {
+    const { error, launches } = await run('web', shellOrigin());
+    expect(error).toBeUndefined();
+    expect(launches[0]?.value.payload).toMatchObject({ directory: clone, displayDirectory: '$workspace/alpha' });
   });
 
   it('joins a remote origin\'s channel and names its host in the URL, with no far-side check', async () => {

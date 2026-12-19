@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Refuse to expose the project's `.janissary` state directory on the network when a shell with no workspace serves the project root or a directory under that state directory.
-
-Existing Issue: From the launch shell or a `shell --no-workspace` tab the serve area is the whole project root, so a bare `serve web` (whose cwd is the root) or `serve web .janissary` serves `.janissary/` — every shell and harness transcript and recording, other agents' workspace clones, and local state — on all network interfaces, and neither the spec nor the help names this exposure. Severity: 6/10
-
-Existing Risk: 6/10 - Anyone on the same network can fetch terminal transcripts that routinely contain tokens, hostnames, and pasted secrets for as long as a root-level server tab is open, through the one-word command the spec presents as the default.
-
-Proposal Risk: 3/10 - The state directory is no longer reachable, but a root-level server still exposes other root contents such as `.git` and any `.env`, which the spec then states plainly so the user can choose a subdirectory.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "refuse serving the project root or the .janissary state directory from a shell with no workspace". In `src/plugins/serve/check-path.ts` `resolveServedDirectory`, when the area is the project root (no workspace clone, as `serveArea` decides), additionally refuse a resolved directory that equals the root or lies inside `<root>/.janissary`, comparing real paths as the local check already does with `realpathSync` and `isInsideRoot`, and answer it with the same single path refusal the command already sends from `src/plugins/serve/command.ts`, so no new message shape is added. Update `product/specs/serve-web.md` § Where a server may serve from and `help/serve.md` Notes to state that a shell with no workspace may serve any directory below the project root except the root itself and the state directory, and that a served directory's `.git` or `.env` files are readable like any other file. Add cases to the refusals block of `src/plugins/serve/activate.test.ts` for `web` and `web .janissary` from an origin with no workspace, and keep the existing `starts unconfined inside the project root` launch test (which serves `$root/docs`) passing unchanged.
-
-
 * Deliver the plan's rule that Detach closes early the tabs of any plugin declaring no `reattach`, rather than a second hard-coded `shell` id.
 
 Existing Issue: The plan's design decision closes before parking every held terminal tab "whose plugin declares no `reattach`", while `closeUnrestorable` in session Detach compares the tab's plugin id against a new `REATTACHED_PLUGIN = 'shell'` constant, duplicating the same literal `restoreSessionTabs` already hard-codes, so the two must be found and changed together whenever restoration widens. Severity: 3/10
