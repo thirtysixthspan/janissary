@@ -2,7 +2,9 @@
 
 ## ready
 
-* create a server tab for tracking an open http server. When a server is launched, a tab is openned. The metadatabar shows the host and directory served and a stop icon button floated right. The transcript shows a table of requests that have been responded to. The table columns should be the relative URL within the directory, the file size, the requesting host, and the timedate stamp. double clicking the row opens it in the appropriate viewer (image tab for images, editor for text files, page tab for html, etc.). The table is by default sorted in reverse chronological order.
+* add the `serve web <path>` command. running this command opens a new type of tab, a web server tab. The tab lauches a shell in the path directory and runs a python3 http server via the command line and renders the output in the tab transcript. The metadatabar shows the host and directory served. Closing the tab stops the server. When run locally, the server runs locally. When run on a remote machine, the server runs on the remote machine.
+
+
 
 * Replace the documentation landing page hero image with a hero video of a real OpenCode build.
   Record a 45–60 second 1920×1080 video at 30 fps with short captions and no audio by default (quiet licensed music is allowed), then use it in place of `/screenshots/demo.png` on the documentation landing page. The video follows one end-to-end Janissary workflow in a dedicated demo repository: open the default profile, find and read a ready plan for a Three.js rendering of a Janissary soldier, launch the opencode harness with DeepSeek V4.1 Flash 1214 Fast at high effort from the `janus` tab, run `build-a-complex-feature.md` through the task picker, watch the build, and open the finished spinning rendering in a browser tab.
