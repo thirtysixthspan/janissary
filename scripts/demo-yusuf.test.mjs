@@ -4036,3 +4036,115 @@ describe('Yusuf demo studio environment lifecycle', () => {
     }
   });
 });
+
+function createCameraRigScratch() {
+  mkdirSync('temp', { recursive: true });
+  if (fixture === undefined) fixture = mkdtempSync(path.resolve('temp/demo-yusuf-'));
+  const directory = mkdtempSync(path.join(fixture, 'camera-rig-'));
+  const threeModule = path.join(DEMO_DIR, 'vendor/three/build/three.module.js');
+  const relative = path.relative(directory, threeModule).split(path.sep).join('/');
+  const specifier = relative.startsWith('.') ? relative : `./${relative}`;
+  writeFileSync(path.join(directory, 'three.js'), `export * from ${JSON.stringify(specifier)};\n`);
+  for (const fileName of ['camera.js', 'framing.js', 'capture.js']) {
+    const source = readFileSync(path.join(DEMO_DIR, fileName), 'utf8')
+      .replaceAll("from 'three'", "from './three.js'");
+    writeFileSync(path.join(directory, fileName), source);
+  }
+  return {
+    threeModule,
+    cameraPath: path.join(directory, 'camera.js'),
+    capturePath: path.join(directory, 'capture.js'),
+  };
+}
+
+async function loadCameraRigModules() {
+  const scratch = createCameraRigScratch();
+  const three = await import(pathToFileURL(scratch.threeModule).href);
+  const camera = await import(pathToFileURL(scratch.cameraPath).href);
+  const capture = await import(pathToFileURL(scratch.capturePath).href);
+  return { three, camera, capture };
+}
+
+function createCameraRigModelFixture(three) {
+  const model = new three.Group();
+  model.name = 'Yusuf';
+  const body = new three.Mesh(new three.BoxGeometry(1, 2, 1), new three.MeshBasicMaterial());
+  body.position.set(0, 1, 0);
+  model.add(body);
+  for (const name of ['Yusuf_CloseupFace', 'Yusuf_CloseupHand', 'Yusuf_CloseupBanner']) {
+    const closeup = new three.Group();
+    closeup.name = name;
+    closeup.add(new three.Mesh(new three.BoxGeometry(0.3, 0.3, 0.3), new three.MeshBasicMaterial()));
+    model.add(closeup);
+  }
+  return model;
+}
+
+function createCameraRigFixture(camera, model, headBone) {
+  const rig = camera.createCameraRig({
+    model,
+    canvas: { clientWidth: 1280, clientHeight: 720 },
+    headBone,
+  });
+  return rig;
+}
+
+describe('Yusuf demo capture head override', () => {
+  it('applies a capture head angle when the head bone has no parent', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const { three, camera, capture } = await loadCameraRigModules();
+      const model = createCameraRigModelFixture(three);
+      const headBone = new three.Object3D();
+      headBone.name = 'head';
+      const rig = createCameraRigFixture(camera, model, headBone);
+      const identity = new three.Quaternion();
+      expect(headBone.quaternion.angleTo(identity)).toBeLessThan(1e-6);
+      expect(() => rig.applyHeadOverride()).not.toThrow();
+      expect(headBone.quaternion.angleTo(identity)).toBeLessThan(1e-6);
+      const request = capture.parseCapture('?head=30');
+      expect(request).not.toBeNull();
+      rig.setHeadAngle(request.head);
+      expect(() => rig.applyHeadOverride()).not.toThrow();
+      const expected = new three.Quaternion().setFromAxisAngle(new three.Vector3(0, 1, 0), (30 * Math.PI) / 180);
+      expect(headBone.quaternion.angleTo(expected)).toBeLessThan(1e-6);
+      rig.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+
+  it('keeps the parented head override path and rest orientation unchanged', async () => {
+    const dom = installPageDomStubs();
+    try {
+      const { three, camera, capture } = await loadCameraRigModules();
+      const model = createCameraRigModelFixture(three);
+      model.rotation.set(0.2, -0.3, 0.1);
+      const neck = new three.Object3D();
+      neck.rotation.set(0.4, 0.5, -0.2);
+      const headBone = new three.Object3D();
+      headBone.rotation.set(-0.1, 0.25, 0.15);
+      neck.add(headBone);
+      model.add(neck);
+      model.updateMatrixWorld(true);
+      const figureWorld = new three.Quaternion();
+      const headWorld = new three.Quaternion();
+      model.getWorldQuaternion(figureWorld);
+      headBone.getWorldQuaternion(headWorld);
+      const headRest = figureWorld.clone().invert().multiply(headWorld);
+      const rig = createCameraRigFixture(camera, model, headBone);
+      const request = capture.parseCapture('?head=-25');
+      expect(request).not.toBeNull();
+      rig.setHeadAngle(request.head);
+      rig.applyHeadOverride();
+      const yaw = new three.Quaternion().setFromAxisAngle(new three.Vector3(0, 1, 0), (-25 * Math.PI) / 180);
+      const desiredWorld = figureWorld.clone().multiply(yaw).multiply(headRest);
+      const actualWorld = new three.Quaternion();
+      headBone.getWorldQuaternion(actualWorld);
+      expect(actualWorld.angleTo(desiredWorld)).toBeLessThan(1e-6);
+      rig.dispose();
+    } finally {
+      dom.restore();
+    }
+  });
+});

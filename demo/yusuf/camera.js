@@ -99,10 +99,13 @@ export function createCameraRig({ model, canvas, headBone = null, onViewport = n
   function applyHeadOverride() {
     if (headAngle === null || headBone === null) return;
     const parent = headBone.parent;
-    if (parent !== null && parent !== undefined) parent.updateWorldMatrix(true, false);
-    else headBone.updateWorldMatrix(true, false);
     const parentWorld = new Quaternion();
-    parent.getWorldQuaternion(parentWorld);
+    if (parent !== null && parent !== undefined) {
+      parent.updateWorldMatrix(true, false);
+      parent.getWorldQuaternion(parentWorld);
+    } else {
+      headBone.updateWorldMatrix(true, false);
+    }
     const figureWorld = new Quaternion();
     model.getWorldQuaternion(figureWorld);
     const yaw = new Quaternion().setFromAxisAngle(UP, degreesToRadians(headAngle));
