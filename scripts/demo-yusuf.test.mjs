@@ -5795,6 +5795,19 @@ function controlsPointerEvent(overrides = {}) {
   };
 }
 
+function controlsKeyEvent(overrides = {}) {
+  return {
+    key: 'ArrowRight',
+    ctrlKey: false,
+    metaKey: false,
+    altKey: false,
+    shiftKey: false,
+    repeat: false,
+    preventDefault() {},
+    ...overrides,
+  };
+}
+
 describe('Yusuf demo visitor controls', () => {
   it('continues an uncaptured drag from window pointer events and cleans up on release', async () => {
     const environment = createControlsTestEnvironment();
@@ -5980,6 +5993,403 @@ describe('Yusuf demo visitor controls', () => {
 
       controls.dispose();
       expect(environment.windowListenerTypes()).toEqual([]);
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('applies opposite four-degree minimum turns on quick ArrowRight and ArrowLeft presses', async () => {
+    for (const [key, expected] of [['ArrowRight', 4], ['ArrowLeft', -4]]) {
+      const environment = createControlsTestEnvironment();
+      try {
+        const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+        const canvas = createControlsCanvasDouble('missing');
+        const deps = createControlsDependencies();
+        const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+        let prevented = 0;
+        deps.setElapsed(0);
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          key,
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+        expect(prevented).toBe(1);
+        expect(deps.motionLog.begin).toBe(1);
+        expect(deps.motionLog.turns).toEqual([]);
+        expect(deps.motionLog.end).toBe(0);
+        deps.setElapsed(0.01);
+        environment.dispatchWindow('keyup', controlsKeyEvent({ key }));
+        expect(deps.motionLog.turns).toEqual([expected]);
+        expect(deps.motionLog.end).toBe(1);
+        expect(deps.cameraLog.tilts).toEqual([]);
+        controls.dispose();
+      } finally {
+        environment.restore();
+      }
+    }
+  });
+
+  it('applies opposite two-degree minimum tilts on quick ArrowUp and ArrowDown presses', async () => {
+    for (const [key, expected] of [['ArrowUp', 2], ['ArrowDown', -2]]) {
+      const environment = createControlsTestEnvironment();
+      try {
+        const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+        const canvas = createControlsCanvasDouble('missing');
+        const deps = createControlsDependencies();
+        const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+        let prevented = 0;
+        deps.setElapsed(0);
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          key,
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+        expect(prevented).toBe(1);
+        expect(deps.motionLog.begin).toBe(1);
+        expect(deps.cameraLog.tilts).toEqual([]);
+        expect(deps.motionLog.end).toBe(0);
+        deps.setElapsed(0.01);
+        environment.dispatchWindow('keyup', controlsKeyEvent({ key }));
+        expect(deps.cameraLog.tilts).toEqual([expected]);
+        expect(deps.cameraRig.getTilt()).toBe(expected);
+        expect(deps.motionLog.turns).toEqual([]);
+        expect(deps.motionLog.end).toBe(1);
+        controls.dispose();
+      } finally {
+        environment.restore();
+      }
+    }
+  });
+
+  it('advances held horizontal arrows at ninety degrees per second from foreground elapsed', async () => {
+    for (const [key, sign] of [['ArrowRight', 1], ['ArrowLeft', -1]]) {
+      const environment = createControlsTestEnvironment();
+      try {
+        const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+        const canvas = createControlsCanvasDouble('missing');
+        const deps = createControlsDependencies();
+        const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+        let prevented = 0;
+        deps.setElapsed(0);
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          key,
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+        expect(prevented).toBe(1);
+        expect(deps.motionLog.begin).toBe(1);
+        expect(deps.motionLog.turns).toEqual([]);
+        deps.setElapsed(0.5);
+        controls.update();
+        expect(deps.motionLog.turns).toEqual([45 * sign]);
+        deps.setElapsed(1);
+        controls.update();
+        expect(deps.motionLog.turns).toEqual([45 * sign, 45 * sign]);
+        deps.setElapsed(1.25);
+        environment.dispatchWindow('keyup', controlsKeyEvent({ key }));
+        expect(deps.motionLog.turns).toEqual([45 * sign, 45 * sign, 22.5 * sign]);
+        expect(deps.motionLog.end).toBe(1);
+        deps.setElapsed(2);
+        controls.update();
+        expect(deps.motionLog.turns).toEqual([45 * sign, 45 * sign, 22.5 * sign]);
+        expect(deps.cameraLog.tilts).toEqual([]);
+        controls.dispose();
+      } finally {
+        environment.restore();
+      }
+    }
+  });
+
+  it('advances held vertical arrows at forty-five degrees per second from foreground elapsed', async () => {
+    for (const [key, sign] of [['ArrowUp', 1], ['ArrowDown', -1]]) {
+      const environment = createControlsTestEnvironment();
+      try {
+        const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+        const canvas = createControlsCanvasDouble('missing');
+        const deps = createControlsDependencies();
+        const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+        let prevented = 0;
+        deps.setElapsed(0);
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          key,
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+        expect(prevented).toBe(1);
+        expect(deps.motionLog.begin).toBe(1);
+        expect(deps.cameraLog.tilts).toEqual([]);
+        deps.setElapsed(0.5);
+        controls.update();
+        expect(deps.cameraLog.tilts).toEqual([22.5 * sign]);
+        deps.setElapsed(1);
+        controls.update();
+        expect(deps.cameraLog.tilts).toEqual([22.5 * sign, 45 * sign]);
+        deps.setElapsed(1.25);
+        environment.dispatchWindow('keyup', controlsKeyEvent({ key }));
+        expect(deps.cameraLog.tilts).toEqual([22.5 * sign, 45 * sign, 56.25 * sign]);
+        expect(deps.cameraRig.getTilt()).toBe(56.25 * sign);
+        expect(deps.motionLog.end).toBe(1);
+        deps.setElapsed(2);
+        controls.update();
+        expect(deps.cameraLog.tilts).toEqual([22.5 * sign, 45 * sign, 56.25 * sign]);
+        expect(deps.motionLog.turns).toEqual([]);
+        controls.dispose();
+      } finally {
+        environment.restore();
+      }
+    }
+  });
+
+  it('ignores letter, Space, and Tab keydown events without preventing default or starting takeover', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      let prevented = 0;
+      for (const key of ['a', 'W', ' ', 'Tab']) {
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          key,
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+      }
+      expect(prevented).toBe(0);
+      expect(deps.motionLog.begin).toBe(0);
+      expect(deps.motionLog.turns).toEqual([]);
+      expect(deps.cameraLog.tilts).toEqual([]);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+      expect(environment.documentListenerTypes()).toEqual(['visibilitychange']);
+      controls.dispose();
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('ignores arrow keydown events carrying Ctrl, Meta, Alt, or Shift', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      let prevented = 0;
+      for (const modifier of ['ctrlKey', 'metaKey', 'altKey', 'shiftKey']) {
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          [modifier]: true,
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+      }
+      expect(prevented).toBe(0);
+      expect(deps.motionLog.begin).toBe(0);
+      expect(deps.motionLog.turns).toEqual([]);
+      expect(deps.cameraLog.tilts).toEqual([]);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+      controls.dispose();
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('ignores keyup events for keys that are not held', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      let prevented = 0;
+      environment.dispatchWindow('keydown', controlsKeyEvent({
+        preventDefault() {
+          prevented += 1;
+        },
+      }));
+      expect(prevented).toBe(1);
+      expect(deps.motionLog.begin).toBe(1);
+      for (const key of ['a', ' ', 'Tab', 'ArrowLeft']) {
+        environment.dispatchWindow('keyup', controlsKeyEvent({ key }));
+      }
+      expect(deps.motionLog.turns).toEqual([]);
+      expect(deps.cameraLog.tilts).toEqual([]);
+      expect(deps.motionLog.end).toBe(0);
+      deps.setElapsed(0.5);
+      controls.update();
+      expect(deps.motionLog.turns).toEqual([45]);
+      environment.dispatchWindow('keyup', controlsKeyEvent());
+      expect(deps.motionLog.turns).toEqual([45]);
+      expect(deps.motionLog.end).toBe(1);
+      controls.dispose();
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('filters repeat keydown events without adding movement or resetting held state', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      environment.dispatchWindow('keydown', controlsKeyEvent({ key: 'ArrowLeft', repeat: true }));
+      expect(deps.motionLog.begin).toBe(0);
+      expect(deps.motionLog.turns).toEqual([]);
+      expect(deps.cameraLog.tilts).toEqual([]);
+      deps.setElapsed(0);
+      environment.dispatchWindow('keydown', controlsKeyEvent());
+      expect(deps.motionLog.begin).toBe(1);
+      expect(deps.motionLog.turns).toEqual([]);
+      deps.setElapsed(0.02);
+      environment.dispatchWindow('keydown', controlsKeyEvent({ repeat: true }));
+      expect(deps.motionLog.begin).toBe(1);
+      expect(deps.motionLog.turns).toEqual([]);
+      expect(deps.cameraLog.tilts).toEqual([]);
+      deps.setElapsed(0.5);
+      controls.update();
+      expect(deps.motionLog.turns).toEqual([45]);
+      environment.dispatchWindow('keydown', controlsKeyEvent({ repeat: true }));
+      expect(deps.motionLog.turns).toEqual([45]);
+      expect(deps.motionLog.begin).toBe(1);
+      deps.setElapsed(1);
+      controls.update();
+      expect(deps.motionLog.turns).toEqual([45, 45]);
+      environment.dispatchWindow('keyup', controlsKeyEvent());
+      expect(deps.motionLog.turns).toEqual([45, 45]);
+      expect(deps.motionLog.end).toBe(1);
+      controls.dispose();
+    } finally {
+      environment.restore();
+    }
+  });
+
+  it('cancels a held arrow on blur, hidden visibility, and gate disable and requires a fresh keydown', async () => {
+    const triggers = [
+      {
+        cancel(environment) {
+          environment.dispatchWindow('blur', {});
+        },
+        restore() {},
+        expectedGateHeld: [],
+      },
+      {
+        cancel(environment) {
+          environment.document.hidden = true;
+          environment.dispatchDocument('visibilitychange', {});
+        },
+        restore(environment) {
+          environment.document.hidden = false;
+        },
+        expectedGateHeld: [],
+      },
+      {
+        cancel(environment, deps) {
+          deps.status.setEnabled(false);
+        },
+        restore(environment, deps) {
+          deps.status.setEnabled(true);
+        },
+        expectedGateHeld: [true, false],
+      },
+    ];
+    for (const trigger of triggers) {
+      const environment = createControlsTestEnvironment();
+      try {
+        const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+        const canvas = createControlsCanvasDouble('missing');
+        const deps = createControlsDependencies();
+        const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+        let prevented = 0;
+        deps.setElapsed(0);
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+        expect(prevented).toBe(1);
+        expect(deps.motionLog.begin).toBe(1);
+        deps.setElapsed(0.5);
+        controls.update();
+        expect(deps.motionLog.turns).toEqual([45]);
+        trigger.cancel(environment, deps);
+        expect(deps.motionLog.turns).toEqual([45]);
+        expect(deps.motionLog.begin).toBe(1);
+        expect(deps.motionLog.end).toBe(1);
+        expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+        expect(environment.documentListenerTypes()).toEqual(['visibilitychange']);
+        environment.dispatchWindow('keyup', controlsKeyEvent());
+        expect(deps.motionLog.turns).toEqual([45]);
+        expect(deps.motionLog.end).toBe(1);
+        deps.setElapsed(1);
+        environment.dispatchWindow('keydown', controlsKeyEvent({ repeat: true }));
+        controls.update();
+        expect(deps.motionLog.turns).toEqual([45]);
+        expect(deps.motionLog.begin).toBe(1);
+        expect(deps.motionLog.end).toBe(1);
+        trigger.restore(environment, deps);
+        expect(deps.motionLog.gateHeld).toEqual(trigger.expectedGateHeld);
+        deps.setElapsed(1.5);
+        environment.dispatchWindow('keydown', controlsKeyEvent({
+          preventDefault() {
+            prevented += 1;
+          },
+        }));
+        expect(prevented).toBe(2);
+        expect(deps.motionLog.begin).toBe(2);
+        deps.setElapsed(1.6);
+        controls.update();
+        expect(deps.motionLog.turns).toHaveLength(2);
+        expect(deps.motionLog.turns[0]).toBe(45);
+        expect(deps.motionLog.turns[1]).toBeCloseTo(9, 10);
+        environment.dispatchWindow('keyup', controlsKeyEvent());
+        expect(deps.motionLog.turns).toHaveLength(2);
+        expect(deps.motionLog.end).toBe(2);
+        expect(deps.cameraLog.tilts).toEqual([]);
+        controls.dispose();
+      } finally {
+        environment.restore();
+      }
+    }
+  });
+
+  it('removes every window and document listener and ends takeover when disposed with a held arrow', async () => {
+    const environment = createControlsTestEnvironment();
+    try {
+      const { createControls } = await import(pathToFileURL(path.join(DEMO_DIR, 'controls.js')).href);
+      const canvas = createControlsCanvasDouble('missing');
+      const deps = createControlsDependencies();
+      const controls = createControls({ canvas: canvas.canvas, status: deps.status, motion: deps.motion, cameraRig: deps.cameraRig });
+      let prevented = 0;
+      environment.dispatchWindow('keydown', controlsKeyEvent({
+        preventDefault() {
+          prevented += 1;
+        },
+      }));
+      expect(prevented).toBe(1);
+      expect(deps.motionLog.begin).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual(['blur', 'keydown', 'keyup']);
+      expect(environment.documentListenerTypes()).toEqual(['visibilitychange']);
+      deps.setElapsed(0.5);
+      controls.update();
+      expect(deps.motionLog.turns).toEqual([45]);
+      controls.dispose();
+      expect(deps.motionLog.turns).toEqual([45]);
+      expect(deps.motionLog.end).toBe(1);
+      expect(environment.windowListenerTypes()).toEqual([]);
+      expect(environment.documentListenerTypes()).toEqual([]);
+      expect(canvas.listeners.size).toBe(0);
+      expect(deps.statusLog.unsubscribed).toBe(1);
+      deps.setElapsed(1);
+      controls.update();
+      expect(deps.motionLog.turns).toEqual([45]);
+      expect(deps.motionLog.end).toBe(1);
     } finally {
       environment.restore();
     }
