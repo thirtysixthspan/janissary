@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Read the serve tab's port only from python's startup line, so a request line that a network client controls can never set the tab's URL.
-
-Existing Issue: While the payload has no port, the client matches `port (\d+)` against every finished row of the server's output and sends the first match, and python logs a malformed request's raw request line (`code 400, message Bad request syntax ('GET /x port 4444 HTTP/1.1')`) into that same output, so whenever the startup line is not the first row matched, a request from anyone who can reach the all-interfaces listener decides the port the tab stores. Severity: 3/10
-
-Existing Risk: 3/10 - The startup line is missed only in uncommon cases, such as a browser attaching late to a busy server whose replayed output overruns the client terminal's scrollback in one write, or a Python whose startup line differs, but then a stranger on the network picks the URL the row shows and the three buttons open, pointing the user at another service on the serving machine.
-
-Proposal Risk: 1/10 - A Python whose startup line no longer starts with `Serving` leaves the URL unshown, the ceiling the plan already accepts, but no line from request logging can fill it in.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "read the serve tab's port only from python's Serving startup line". In `reportedPort` in `src/plugins/serve/shared.ts`, match the port only on a line that starts with `Serving ` (for example `/^Serving\b.*\bport (\d+)/`), keeping the rest of the match loose as the plan's design decision intends. Python's request log lines always begin with the client address (`127.0.0.1 - - [...]`), and its error lines begin with `code`, `Traceback` or an exception name, so no logged request can start that way. `scanReportedPort` in `web/src/plugins/serve/scan-port.ts` keeps calling `reportedPort` and needs no change beyond its comment, which should say only the startup line is read. Update the comment above `reportedPort` to name the anchoring and the reason for it. Extend `reportedPort and serveUrl › reads the port from CPython's startup line` in `src/plugins/serve/shared.test.ts` with rows that must yield undefined: `code 400, message Bad request syntax ('GET /x port 4444 HTTP/1.1')`, and a request log line `127.0.0.1 - - [01/Jan/2026 00:00:00] "GET /port 4444 HTTP/1.1" 400 -`. The existing startup-line row must still yield 51234, and the `useServeTerminal` port tests in `web/src/plugins/serve/useServeTerminal.test.ts` must keep passing unchanged. Nothing else reads `reportedPort`, so no server behavior moves.
-
-
 * Document in the published plugin declaration what `agentNamedTabs: false` now does, which differs from leaving the flag out.
 
 Existing Issue: The pull request gives `agentNamedTabs: false` a meaning of its own, where an unnamed launch takes its label from the prefix alone, while an omitted flag still draws labels from the agent-name pool first, but the field's comment in the published `TabPluginDeclaration` still describes only `true` and implies that leaving the flag out names tabs from the prefix. Severity: 3/10

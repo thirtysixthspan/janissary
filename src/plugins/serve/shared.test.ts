@@ -50,6 +50,12 @@ describe('reportedPort and serveUrl', () => {
     expect(reportedPort('Serving HTTP on 0.0.0.0 port 51234 (http://0.0.0.0:51234/) ...')).toBe(51_234);
     expect(reportedPort('127.0.0.1 - - "GET / HTTP/1.1" 200 -')).toBeUndefined();
     expect(reportedPort('port 0')).toBeUndefined();
+    expect(reportedPort('Serving HTTP on 0.0.0.0 port 0 (http://0.0.0.0:0/) ...')).toBeUndefined();
+  });
+
+  it('reads no port from a line a network client writes', () => {
+    expect(reportedPort('code 400, message Bad request syntax (\'GET /x port 4444 HTTP/1.1\')')).toBeUndefined();
+    expect(reportedPort('127.0.0.1 - - [01/Jan/2026 00:00:00] "GET /port 4444 HTTP/1.1" 400 -')).toBeUndefined();
   });
 
   it('names the URL once the port is known', () => {
