@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Correct the pull request description's claim that every `--port` outside 1 to 65535 leaves the row without a URL until python exits, which `--port 0` does not do.
-
-Existing Issue: The description's What section says an out-of-range `--port` "(outside 1 to 65535) still reaches python exactly as typed, but the tab stores no port for it, so its row shows no URL or URL buttons until python exits and the tab closes", but `serve web --port 0` (or `--port 00`) makes python bind an unused port and keep serving, and the client reads that port from the startup line through `scanReportedPort` and the `port` intent, so the row does show a URL and the tab never closes. Severity: 2/10
-
-Existing Risk: 3/10 - A reviewer or tester following the description treats the working `--port 0` behavior as a bug, or a later change "fixes" the code to match the sentence and breaks the port-0 path that the spec's "Without `--port`" paragraph relies on.
-
-Proposal Risk: 1/10 - The description matches the code and the spec, which already says "A `--port` above 65535 … shows no URL"; if the wording drifted again, the `stores no port for a --port outside 1 to 65535` test and the spec would disagree with it visibly.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "correct the description's out-of-range port sentence so it covers only values above 65535 and states what --port 0 does". Edit only the pull request body, in the What section's "Design decisions worth calling out" paragraph: change "An out-of-range `--port` (outside 1 to 65535)" to "A `--port` above 65535", matching `product/specs/serve-web.md` § Metadata row, and add one clause saying `--port 0` behaves like no `--port`, with the port read from python's startup line. Anchor the clause to the `isServePort` guard in `startServer` in `src/plugins/serve/command.ts` and the test `useServeTerminal › sends one port intent once the startup line, written in two chunks, is finished` in `web/src/plugins/serve/useServeTerminal.test.ts`. Leave the How to verify step 16 (`--port 70000`) and every other paragraph as written, and change no code.
-
-
 * Correct the tab-plugins spec and the serve activation comment, which still say a web server tab is closed on Detach because it declares no `reattach`, when Detach now decides by the shared `restoredOnAttach` rule.
 
 Existing Issue: The repair that shared the restorable-plugin rule deliberately made Detach's early close read `restoredOnAttach` from `src/sessions/restore-tabs.ts` rather than whether a plugin declares `reattach`, and aligned `product/specs/remote-server.md`, but `product/specs/tab-plugins.md` § Bundled serve plugin still says "It declares no `reattach`, so a remote server tab is closed before a Detach parks its session", and the comment in `src/plugins/serve/activate.ts` says the same. Severity: 2/10
