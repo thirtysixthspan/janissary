@@ -452,7 +452,14 @@ function parseSrcsetUrls(srcset) {
       continue;
     }
     if (url !== '') urls.push(url);
-    while (position < srcset.length && srcset[position] !== ',') position += 1;
+    let depth = 0;
+    while (position < srcset.length) {
+      const character = srcset[position];
+      if (character === '(') depth += 1;
+      else if (character === ')') depth = Math.max(0, depth - 1);
+      else if (character === ',' && depth === 0) break;
+      position += 1;
+    }
     if (position < srcset.length) position += 1;
   }
   return urls;
@@ -2742,6 +2749,18 @@ describe('Yusuf demo static delivery', () => {
     const missing = copyStaticDemoToScratch();
     rewriteScratchFile(missing, 'index.html', (html) => html.replace('</body>', '    <img srcset="./missing,name.png 1x" alt="">\n  </body>'));
     expect(() => validateDelivery(missing)).toThrow(/srcset \.\/missing,name\.png is missing: demo\/yusuf\/missing,name\.png/);
+  });
+
+  it('keeps commas inside parenthesized srcset descriptors in scratch copies', () => {
+    const directImage = copyStaticDemoToScratch();
+    writeFileSync(path.join(directImage, 'demo/yusuf/candidate.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    rewriteScratchFile(directImage, 'index.html', (html) => html.replace('</body>', '    <img srcset="./candidate.png (future, descriptor) 1x" alt="">\n  </body>'));
+    expect(() => validateDelivery(directImage)).toThrow(/page loads image file directly: demo\/yusuf\/candidate\.png/);
+
+    const remoteAfter = copyStaticDemoToScratch();
+    writeFileSync(path.join(remoteAfter, 'demo/yusuf/candidate.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    rewriteScratchFile(remoteAfter, 'index.html', (html) => html.replace('</body>', '    <img srcset="./candidate.png (future, descriptor) 1x, https://example.com/after.png 2x" alt="">\n  </body>'));
+    expect(() => validateDelivery(remoteAfter)).toThrow(/external runtime target https:\/\/example\.com\/after\.png in srcset/);
   });
 
   it('rejects an unresolved bare module specifier in a scratch copy', () => {
