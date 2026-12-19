@@ -18,14 +18,14 @@ Read `ai/shared/agents.md` in full and follow the “No AI attribution” sectio
 
 ### Allowed — do it automatically, never ask
 
-Read any file in the repo to ground a plan in real code. Delegate `ai/tasks/feature/research-a-feature.md` to a fresh subagent in Step 2b. Create new plan files under `./product/plans/draft/`. Move the completed plan to `./product/plans/ready/` in Step 2j. Edit `./product/backlog/features.md` to remove the selected bullet entry from `## ready` in Step 2k. Ask the user clarifying questions — this is expected, not an interruption to avoid.
+Read any file in the repo to ground a plan in real code. Delegate `ai/tasks/feature/research-a-feature.md` to a fresh subagent in Step 2b. Create new plan files under `./product/plans/draft/`. Move the completed plan to `./product/plans/ready/` in Step 2k. Edit `./product/backlog/features.md` to remove the selected bullet entry from `## ready` in Step 2l. Ask the user clarifying questions — this is expected, not an interruption to avoid.
 
 ### Forbidden — no exceptions
 
 1. **Writing implementation code into a plan.** No function bodies, no JSX/CSS blocks, no "here's the code." Name the module/type/contract in prose, per `ai/tasks/planning/improve-plan.md`'s rule — the same rule applies here since you are authoring, not implementing.
 2. **Editing any source, test, or config file.** This task only touches `./product/backlog/features.md` and its own plan file, under `./product/plans/draft/` and then `./product/plans/ready/`.
 3. **Skipping question resolution.** Never invent a plan's scope, edge-case behavior, or UI wording without asking, when the answer is a product decision rather than something the codebase already settles. Keep asking targeted questions, one at a time, until every such decision is resolved.
-4. **Promoting a plan before it is complete.** The plan stays in `./product/plans/draft/` while it is drafted, questioned, and improved, because the improvement passes in 2h look for it there. It moves to `./product/plans/ready/` only in 2j, after every box in both 2i checklists is checked.
+4. **Promoting a plan before it is complete.** The plan stays in `./product/plans/draft/` while it is drafted, questioned, and improved, because the improvement passes in 2i look for it there. It moves to `./product/plans/ready/` only in 2k, after every box in both 2j checklists is checked.
 5. **Removing a feature's entry from `./product/backlog/features.md` before its plan is complete.** Don't clear the backlog ahead of a complete plan actually existing. Never add a feature named at invocation to the file either — an unlisted feature is planned without ever passing through the backlog.
 
 ---
@@ -171,7 +171,22 @@ Keep asking questions until the phase's frontier is empty. After each answer, wr
 
 When there are no implementation questions and no unclear suggestions, skip directly to 2h without asking the user anything here.
 
-### 2h. Improve the answered draft
+### 2h. Deduplicate the requirements
+
+Make the draft's `Requirements` section state each behavior exactly once. Questioning adds requirements one answer at a time, so an answered draft often says the same thing twice, or keeps a summary beside the items that spell it out. Read the whole list, then apply these rules to every requirement:
+
+1. **Delete a requirement that another one already states in full.** This covers an exact repeat, a summary whose every case is its own requirement, and a case already contained in another requirement, such as a refusal listed on its own and again in a list of refusal messages. Before deleting it, move its feature-text quotes and user-answer citations to the requirement that covers it.
+2. **Merge requirements that state the same behavior in different words** into one. Keep the more precise wording and every citation from both.
+3. **Keep one behavior per requirement**, as `ai/guidelines/plan-template.md` requires. Never merge two distinct behaviors to shorten the list, even closely related ones, such as where a process runs and which host its URL names. One rule with its edge cases is one behavior. Two outcomes that can pass or fail separately are two. Split any requirement that already combines two behaviors.
+4. **Move a statement that describes no observable behavior**, such as a disclosure or a rationale, to `Design decisions` with its citation instead of deleting it.
+
+Never drop a behavior: every behavior and every citation in the list before this step must still appear in the plan after it. This step adds, removes, and changes no behavior, and it asks the user nothing. When two requirements that look like duplicates disagree, keep both and carry the conflict into 2j as a question.
+
+Then renumber the requirements and update every requirement number cited elsewhere in the plan, including other requirements, `Design decisions`, `Existing functionality`, `Tests`, and `Verification`. Search the plan for each old number and confirm none points at the wrong requirement or past the end of the list.
+
+Report the deletions, merges, splits, and moves in a few lines before starting 2i. A list with no duplication is a valid outcome; say so and continue.
+
+### 2i. Improve the answered draft
 
 Run the following tasks **separately and in order**, targeting the exact draft created in 2d. Finish and report the first before starting the second:
 
@@ -180,16 +195,16 @@ Run the following tasks **separately and in order**, targeting the exact draft c
 
 Both tasks reuse the workspace this task prepared in its own Step 0. Pass the specific draft path to each task's plan-selection step; do not let other drafts change the target. The improvement tasks edit only this plan, which remains in `draft/` throughout both passes. Note any pre-existing unrelated changes when verifying each pass and leave them untouched.
 
-These are two task executions, not a combined review: reading the task files, adding a complexity rating, or making a general improvement pass does not complete either task. For each task, follow its own checklist, reread the resulting plan, and report its actual findings, including `Open` items. Preserve any product decisions from the feature text or the user's answers; carry new product or implementation questions into 2i rather than silently deciding them. A documentation follow-up candidate that `improve-plan.md` reports under `Open` is not a question: leave it in that report and out of 2i, per the documentation scope above. When documentation is the feature's primary focus, `improve-plan.md`'s rule against naming a documentation page does not apply to this plan, and its documentation pages stay in it.
+These are two task executions, not a combined review: reading the task files, adding a complexity rating, or making a general improvement pass does not complete either task. For each task, follow its own checklist, reread the resulting plan, and report its actual findings, including `Open` items. Preserve any product decisions from the feature text or the user's answers; carry new product or implementation questions into 2j rather than silently deciding them. A documentation follow-up candidate that `improve-plan.md` reports under `Open` is not a question: leave it in that report and out of 2j, per the documentation scope above. When documentation is the feature's primary focus, `improve-plan.md`'s rule against naming a documentation page does not apply to this plan, and its documentation pages stay in it.
 
-Before starting 2i, verify both gates:
+Before starting 2j, verify both gates:
 
 - [ ] `improve-plan.md` was run through all applicable steps and its verification and report were completed.
 - [ ] `improve-plan-with-minimalism.md` was then run through all applicable steps and its verification and report were completed.
 
 If either gate is unchecked, finish that task before continuing. If a task cannot be completed, leave the plan in `draft/`, report the incomplete task and why, and stop without promoting the plan, removing the backlog entry, or merging. Never claim a task was completed when any required step was skipped.
 
-### 2i. Final question phase — resolve remaining and new questions
+### 2j. Final question phase — resolve remaining and new questions
 
 **After the plan is complete, another questioning phase occurs to resolve any open questions.** Read the improved plan and check this list:
 
@@ -209,21 +224,21 @@ Before moving on, check the completed plan against this list:
 - [ ] Every product decision traces back to either the feature text, established behavior, or a user answer.
 - [ ] Every question identified by the final review is resolved in the plan.
 - [ ] Every preservation claim in the plan has a negative assertion and a named test.
-- [ ] Both improvement tasks passed their separate 2h gates before this review.
+- [ ] Both improvement tasks passed their separate 2i gates before this review.
 
-### 2j. Promote the completed plan
+### 2k. Promote the completed plan
 
-Once every box in both 2i checklists is checked, move the plan from `./product/plans/draft/` to `./product/plans/ready/`. It is complete and ready to implement. Use plain `mv` (not `git mv`) — the new plan file is not tracked by git yet, and `git mv` fails on an untracked file:
+Once every box in both 2j checklists is checked, move the plan from `./product/plans/draft/` to `./product/plans/ready/`. It is complete and ready to implement. Use plain `mv` (not `git mv`) — the new plan file is not tracked by git yet, and `git mv` fails on an untracked file:
 
 ```bash
 mv ./product/plans/draft/<slug>.md ./product/plans/ready/<slug>.md
 ```
 
-### 2k. Remove the entry from the backlog
+### 2l. Remove the entry from the backlog
 
 After the plan moves to `ready/`, edit `./product/backlog/features.md` to remove the selected bullet and its description body from `## ready`, using the entry boundaries from Step 1. Leave surrounding blank lines, headings, and other entries byte-for-byte untouched. If the invocation did not match a listed feature, leave the file untouched.
 
-### 2l. Merge the completed plan
+### 2m. Merge the completed plan
 
 Once the promoted plan and backlog update are complete, execute `ai/tasks/workspace/merge-change-to-master.md` in full.
 
