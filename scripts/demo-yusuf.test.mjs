@@ -2668,6 +2668,20 @@ describe('Yusuf demo static delivery', () => {
     expect(() => validateDelivery(scratch)).toThrow(/import \.\/missing-helper\.js is missing: demo\/yusuf\/missing-helper\.js/);
   });
 
+  it('rejects remote and missing re-export targets and same-line re-exports in scratch copies', () => {
+    const remote = copyStaticDemoToScratch();
+    rewriteScratchFile(remote, 'main.js', (source) => `export * from 'https://example.com/x.js';\n${source}`);
+    expect(() => validateDelivery(remote)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const missing = copyStaticDemoToScratch();
+    rewriteScratchFile(missing, 'main.js', (source) => `export { x } from './missing.js';\n${source}`);
+    expect(() => validateDelivery(missing)).toThrow(/import \.\/missing\.js is missing: demo\/yusuf\/missing\.js/);
+
+    const sameLine = copyStaticDemoToScratch();
+    rewriteScratchFile(sameLine, 'main.js', (source) => `globalThis.ready = true; export * from 'https://example.com/after.js';\n${source}`);
+    expect(() => validateDelivery(sameLine)).toThrow(/external runtime target https:\/\/example\.com\/after\.js/);
+  });
+
   it('rejects dynamic imports with options or non-literal specifiers in scratch copies', () => {
     const withOptions = copyStaticDemoToScratch();
     rewriteScratchFile(withOptions, 'main.js', (source) => `${source}\nfunction loadWithOptions() {\n  return import('./scene.js', { with: { type: 'javascript' } });\n}\n`);
@@ -2985,6 +2999,13 @@ describe('Yusuf demo static delivery', () => {
     writeFileSync(path.join(scratch, 'demo/yusuf/classic.js'), "import './scene.js';\n");
     rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
     expect(() => validateDelivery(scratch)).toThrow(/static import is not supported in classic script demo\/yusuf\/classic\.js/);
+  });
+
+  it('rejects an export declaration in a classic script resource in a scratch copy', () => {
+    const scratch = copyStaticDemoToScratch();
+    writeFileSync(path.join(scratch, 'demo/yusuf/classic.js'), 'export const value = 1;\n');
+    rewriteScratchFile(scratch, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(scratch)).toThrow(/export is not supported in classic script demo\/yusuf\/classic\.js/);
   });
 
   it('keeps a local classic script resource out of the module graph in a scratch copy', () => {
