@@ -557,13 +557,15 @@ function validateVendor(rootDir = REPO_ROOT) {
   return directory;
 }
 
-const REGEX_PREFIX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'extends', 'default']);
+const REGEX_PREFIX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'extends', 'default']);
+const CONTEXTUAL_REGEX_PREFIX_KEYWORDS = new Set(['of', 'await', 'yield']);
 const CONTROL_PAREN_KEYWORDS = new Set(['if', 'while', 'for', 'with', 'switch', 'catch']);
 const STATEMENT_PREFIX_KEYWORDS = new Set(['else', 'do', 'try', 'finally', 'catch', 'export', 'default', 'static']);
 const BLOCK_PREFIX_KEYWORDS = new Set(['else', 'do', 'try', 'finally', 'catch', 'static']);
-const EXPRESSION_PREFIX_KEYWORDS = new Set([...REGEX_PREFIX_KEYWORDS, 'const', 'let', 'var', 'import', 'export', 'function', 'class']);
+const EXPRESSION_PREFIX_KEYWORDS = new Set([...REGEX_PREFIX_KEYWORDS, ...CONTEXTUAL_REGEX_PREFIX_KEYWORDS, 'const', 'let', 'var', 'import', 'export', 'function', 'class']);
+const LINE_TERMINATORS = new Set(['\n', '\r', '\u{2028}', '\u{2029}']);
 
-function tokenizeScriptSource(source) {
+function tokenizeScriptSource(source, isModule = false) {
   const tokens = [];
   const length = source.length;
   let index = 0;
@@ -574,8 +576,13 @@ function tokenizeScriptSource(source) {
 
   function skipBlockComment() {
     index += 2;
-    while (index < length && !(source[index] === '*' && source[index + 1] === '/')) index += 1;
+    let lineBreak = false;
+    while (index < length && !(source[index] === '*' && source[index + 1] === '/')) {
+      if (LINE_TERMINATORS.has(source[index])) lineBreak = true;
+      index += 1;
+    }
     index += 2;
+    return lineBreak;
   }
 
   function readQuoted(quote) {
@@ -657,6 +664,13 @@ function tokenizeScriptSource(source) {
     let regexAllowed = true;
     let statementStart = !stopAtClosingBrace;
     let lastColonKind = 'label';
+    let pendingArrow = null;
+    let lineBreakBefore = false;
+    let currentLineBreakBefore = false;
+    const functionScopes = [];
+    const plainAsyncTokens = new WeakSet();
+    const identifierLineBreakBefore = new WeakMap();
+    const closedParenInfo = new WeakMap();
 
     function currentContext() {
       return contexts.at(-1);
@@ -672,35 +686,139 @@ function tokenizeScriptSource(source) {
       return context?.kind === 'object' && !context.inObjectValue;
     }
 
-    function isControlParenStart() {
+    function endArrowExpressionScopes(minDepth) {
+      while (functionScopes.length > 0) {
+        const scope = functionScopes.at(-1);
+        if (scope.kind !== 'arrowExpression' || scope.depth < minDepth) break;
+        functionScopes.pop();
+      }
+    }
+
+    function lineStartsStatement() {
+      const ch = source[index];
+      if (/[A-Za-z_$]/.test(ch)) {
+        let end = index;
+        while (end < length && /[\w$]/.test(source[end])) end += 1;
+        const word = source.slice(index, end);
+        return word !== 'in' && word !== 'instanceof';
+      }
+      if (/[0-9"'!~]/.test(ch)) return true;
+      return !['.', '(', '[', '`', '?', ':', ',', '+', '-', '*', '/', '%', '&', '|', '^', '<', '>', '=', ')', ']', '}'].includes(ch);
+    }
+
+    function controlParenKeyword() {
       const previous = tokens.at(-1);
-      if (previous?.type !== 'identifier') return false;
-      if (tokens.at(-2)?.type === 'punct' && tokens.at(-2).value === '.') return false;
-      if (CONTROL_PAREN_KEYWORDS.has(previous.value)) return true;
-      if (previous.value !== 'await') return false;
+      if (previous?.type !== 'identifier') return null;
+      if (tokens.at(-2)?.type === 'punct' && tokens.at(-2).value === '.') return null;
+      if (CONTROL_PAREN_KEYWORDS.has(previous.value)) return previous.value;
+      if (previous.value !== 'await') return null;
       const beforeAwait = tokens.at(-2);
-      if (beforeAwait?.type !== 'identifier' || beforeAwait.value !== 'for') return false;
-      return !(tokens.at(-3)?.type === 'punct' && tokens.at(-3).value === '.');
+      if (beforeAwait?.type !== 'identifier' || beforeAwait.value !== 'for') return null;
+      return tokens.at(-3)?.type === 'punct' && tokens.at(-3).value === '.' ? null : 'for';
+    }
+
+    function detectMethodHeader() {
+      const context = currentContext();
+      const inObjectMember = context?.kind === 'object' && !context.inObjectValue;
+      const inClassBody = context?.kind === 'block' && context.classBody === true;
+      if (!inObjectMember && !inClassBody) return null;
+      const previous = tokens.at(-1);
+      if (previous === undefined) return null;
+      if (
+        previous.type !== 'identifier'
+        && previous.type !== 'string'
+        && previous.type !== 'number'
+        && !(previous.type === 'punct' && previous.value === ']')
+      ) {
+        return null;
+      }
+      let cursor = tokens.length - 2;
+      let isAsync = false;
+      let isGenerator = false;
+      while (cursor >= 0) {
+        const token = tokens[cursor];
+        if (token.type === 'punct' && token.value === '*') {
+          if (isGenerator) return null;
+          isGenerator = true;
+          cursor -= 1;
+          continue;
+        }
+        if (token.type === 'identifier' && token.value === 'async') {
+          if (isAsync) return null;
+          isAsync = true;
+          cursor -= 1;
+          continue;
+        }
+        if (token.type === 'identifier' && ['static', 'get', 'set'].includes(token.value)) {
+          cursor -= 1;
+          continue;
+        }
+        break;
+      }
+      const before = tokens[cursor];
+      const atMemberBoundary = cursor < 0 || (before.type === 'punct' && ['{', ',', ';', '}'].includes(before.value));
+      if (!atMemberBoundary) return null;
+      return { isAsync, isGenerator };
+    }
+
+    function isAsyncContext() {
+      const scope = functionScopes.at(-1);
+      return scope === undefined ? isModule : scope.isAsync === true;
+    }
+
+    function isGeneratorContext() {
+      const scope = functionScopes.at(-1);
+      return scope?.isGenerator === true;
+    }
+
+    function isForOfKeyword(regexAllowedBefore) {
+      const context = currentContext();
+      if (context?.kind !== 'paren' || context.forHeader !== true || regexAllowedBefore) return false;
+      const previous = tokens.at(-1);
+      return !(previous?.type === 'identifier' && ['const', 'let', 'var'].includes(previous.value));
     }
 
     function classifyOpeningBrace() {
       if (functionHeaders.length > 0 && functionHeaders.at(-1).depth === contexts.length) {
-        return { kind: 'block', closesExpression: functionHeaders.pop().isExpression };
+        const header = functionHeaders.pop();
+        return {
+          kind: 'block',
+          closesExpression: header.isExpression,
+          functionScope: { isAsync: header.isAsync, isGenerator: header.isGenerator },
+        };
       }
       if (classHeaders.length > 0 && classHeaders.at(-1).depth === contexts.length) {
-        return { kind: 'block', closesExpression: classHeaders.pop().isExpression };
+        return { kind: 'block', closesExpression: classHeaders.pop().isExpression, classBody: true };
       }
       const previous = tokens.at(-1);
       if (previous === boundaryToken) return { kind: 'object', closesExpression: true };
       if (previous === undefined) return { kind: 'block', closesExpression: false };
       if (previous.type === 'punct') {
-        if (previous.value === ')') return { kind: 'block', closesExpression: !statementStart };
+        if (previous.value === ')') {
+          const paren = closedParenInfo.get(previous);
+          if (paren?.methodHeader) {
+            return {
+              kind: 'block',
+              closesExpression: !statementStart,
+              functionScope: { isAsync: paren.methodHeader.isAsync, isGenerator: paren.methodHeader.isGenerator },
+            };
+          }
+          return { kind: 'block', closesExpression: !statementStart };
+        }
         if (previous.value === ':') {
           return lastColonKind === 'label'
             ? { kind: 'block', closesExpression: false }
             : { kind: 'object', closesExpression: true };
         }
-        if (previous.value === '=>') return { kind: 'block', closesExpression: true };
+        if (previous.value === '=>') {
+          const arrow = pendingArrow?.token === previous ? pendingArrow : null;
+          if (arrow !== null) pendingArrow = null;
+          return {
+            kind: 'block',
+            closesExpression: true,
+            functionScope: { isAsync: arrow?.isAsync === true, isGenerator: false },
+          };
+        }
         if ([';', '}', ']', '++', '--', '{'].includes(previous.value)) {
           return { kind: 'block', closesExpression: false };
         }
@@ -718,6 +836,7 @@ function tokenizeScriptSource(source) {
       const propertyName = isPropertyName();
       const propertyKey = !propertyName && isPropertyKeyPosition();
       const statementStartBefore = statementStart;
+      const regexAllowedBefore = regexAllowed;
       const previous = tokens.at(-1);
       const token = { type: 'identifier', value };
       if (propertyName || propertyKey) {
@@ -728,12 +847,30 @@ function tokenizeScriptSource(source) {
           && previous.value === 'async'
           && identifierStatementStart.get(previous) === true
           && !(tokens.at(-2)?.type === 'punct' && tokens.at(-2).value === '.');
-        functionHeaders.push({ depth: contexts.length, isExpression: !(statementStartBefore || previousIsAsync) });
+        const previousIsAsyncModifier = previous?.type === 'identifier'
+          && previous.value === 'async'
+          && plainAsyncTokens.has(previous)
+          && !currentLineBreakBefore
+          && !(tokens.at(-2)?.type === 'punct' && tokens.at(-2).value === '.');
+        functionHeaders.push({
+          depth: contexts.length,
+          isExpression: !(statementStartBefore || previousIsAsync),
+          isAsync: previousIsAsyncModifier,
+          isGenerator: false,
+          keywordToken: token,
+        });
         regexAllowed = false;
         statementStart = false;
       } else if (value === 'class') {
         classHeaders.push({ depth: contexts.length, isExpression: !statementStartBefore });
         regexAllowed = false;
+        statementStart = false;
+      } else if (
+        (value === 'of' && isForOfKeyword(regexAllowedBefore))
+        || (value === 'await' && isAsyncContext())
+        || (value === 'yield' && isGeneratorContext())
+      ) {
+        regexAllowed = true;
         statementStart = false;
       } else if (REGEX_PREFIX_KEYWORDS.has(value)) {
         regexAllowed = true;
@@ -742,10 +879,12 @@ function tokenizeScriptSource(source) {
         regexAllowed = false;
         statementStart = true;
       } else {
+        if (value === 'async') plainAsyncTokens.add(token);
         regexAllowed = false;
         statementStart = false;
       }
       identifierStatementStart.set(token, statementStartBefore);
+      identifierLineBreakBefore.set(token, currentLineBreakBefore);
       tokens.push(token);
     }
 
@@ -765,6 +904,7 @@ function tokenizeScriptSource(source) {
     while (index < length) {
       const ch = source[index];
       if (/\s/.test(ch)) {
+        if (LINE_TERMINATORS.has(ch)) lineBreakBefore = true;
         index += 1;
         continue;
       }
@@ -774,8 +914,32 @@ function tokenizeScriptSource(source) {
         continue;
       }
       if (ch === '/' && source[index + 1] === '*') {
-        skipBlockComment();
+        if (skipBlockComment()) lineBreakBefore = true;
         continue;
+      }
+      const tokenLineBreak = lineBreakBefore;
+      lineBreakBefore = false;
+      currentLineBreakBefore = tokenLineBreak;
+      let arrowBodyStarted = false;
+      if (pendingArrow !== null && tokens.at(-1) === pendingArrow.token && ch !== '{') {
+        const arrow = pendingArrow;
+        pendingArrow = null;
+        functionScopes.push({
+          kind: 'arrowExpression',
+          depth: arrow.depth,
+          isAsync: arrow.isAsync,
+          isGenerator: false,
+          ternaryPendingAtCreation: arrow.ternaryPendingAtCreation,
+        });
+        arrowBodyStarted = true;
+      }
+      if (
+        !arrowBodyStarted
+        && currentLineBreakBefore
+        && functionScopes.at(-1)?.kind === 'arrowExpression'
+        && lineStartsStatement()
+      ) {
+        endArrowExpressionScopes(contexts.length);
       }
       if (ch === '"' || ch === "'") {
         tokens.push({ type: 'string', value: readQuoted(ch) });
@@ -824,7 +988,25 @@ function tokenizeScriptSource(source) {
         continue;
       }
       if (ch === '=' && source[index + 1] === '>') {
-        tokens.push({ type: 'punct', value: '=>' });
+        const previous = tokens.at(-1);
+        let isAsync = false;
+        if (previous?.type === 'identifier') {
+          const before = tokens.at(-2);
+          isAsync = before?.type === 'identifier'
+            && plainAsyncTokens.has(before)
+            && identifierLineBreakBefore.get(previous) !== true
+            && !(tokens.at(-3)?.type === 'punct' && tokens.at(-3).value === '.');
+        } else if (previous?.type === 'punct' && previous.value === ')') {
+          isAsync = closedParenInfo.get(previous)?.asyncPrefix === true;
+        }
+        const token = { type: 'punct', value: '=>' };
+        tokens.push(token);
+        pendingArrow = {
+          token,
+          depth: contexts.length,
+          isAsync,
+          ternaryPendingAtCreation: currentContext()?.ternaryPending ?? 0,
+        };
         index += 2;
         regexAllowed = true;
         statementStart = false;
@@ -870,6 +1052,19 @@ function tokenizeScriptSource(source) {
           context.inObjectValue = true;
           colonKind = 'property';
         }
+        if (colonKind === 'ternary' && context !== undefined) {
+          while (functionScopes.length > 0) {
+            const scope = functionScopes.at(-1);
+            if (
+              scope.kind !== 'arrowExpression'
+              || scope.depth !== contexts.length
+              || scope.ternaryPendingAtCreation <= context.ternaryPending
+            ) {
+              break;
+            }
+            functionScopes.pop();
+          }
+        }
         lastColonKind = colonKind;
         tokens.push({ type: 'punct', value: ':' });
         index += 1;
@@ -883,6 +1078,7 @@ function tokenizeScriptSource(source) {
           context.inObjectValue = false;
           context.ternaryPending = 0;
         }
+        endArrowExpressionScopes(contexts.length);
         tokens.push({ type: 'punct', value: ',' });
         index += 1;
         regexAllowed = true;
@@ -892,6 +1088,7 @@ function tokenizeScriptSource(source) {
       if (ch === ';') {
         const context = currentContext();
         if (context !== undefined) context.ternaryPending = 0;
+        endArrowExpressionScopes(contexts.length);
         tokens.push({ type: 'punct', value: ';' });
         index += 1;
         regexAllowed = true;
@@ -899,8 +1096,16 @@ function tokenizeScriptSource(source) {
         continue;
       }
       if (ch === '(') {
-        const control = isControlParenStart();
-        contexts.push({ kind: 'paren', ternaryPending: 0, parenControl: control });
+        const controlKeyword = controlParenKeyword();
+        const previous = tokens.at(-1);
+        contexts.push({
+          kind: 'paren',
+          ternaryPending: 0,
+          parenControl: controlKeyword !== null,
+          forHeader: controlKeyword === 'for',
+          asyncPrefix: previous?.type === 'identifier' && plainAsyncTokens.has(previous) && !currentLineBreakBefore,
+          methodHeader: detectMethodHeader(),
+        });
         tokens.push({ type: 'punct', value: '(' });
         index += 1;
         regexAllowed = true;
@@ -909,15 +1114,18 @@ function tokenizeScriptSource(source) {
       }
       if (ch === ')') {
         const context = contexts.at(-1);
+        const token = { type: 'punct', value: ')' };
         let control = false;
         if (context?.kind === 'paren') {
           contexts.pop();
           control = context.parenControl;
+          closedParenInfo.set(token, context);
         }
-        tokens.push({ type: 'punct', value: ')' });
+        tokens.push(token);
         index += 1;
         regexAllowed = control;
         statementStart = control;
+        endArrowExpressionScopes(contexts.length + 1);
         continue;
       }
       if (ch === '[') {
@@ -933,6 +1141,7 @@ function tokenizeScriptSource(source) {
         if (context?.kind === 'bracket') contexts.pop();
         tokens.push({ type: 'punct', value: ']' });
         index += 1;
+        endArrowExpressionScopes(contexts.length + 1);
         regexAllowed = false;
         statementStart = false;
         continue;
@@ -943,7 +1152,16 @@ function tokenizeScriptSource(source) {
           contexts.push({ kind: 'object', ternaryPending: 0, inObjectValue: false });
           statementStart = false;
         } else {
-          contexts.push({ kind: 'block', ternaryPending: 0, closesExpression: brace.closesExpression });
+          const blockContext = { kind: 'block', ternaryPending: 0, closesExpression: brace.closesExpression };
+          if (brace.classBody === true) blockContext.classBody = true;
+          if (brace.functionScope !== undefined && brace.functionScope !== null) {
+            blockContext.functionScope = {
+              isAsync: brace.functionScope.isAsync === true,
+              isGenerator: brace.functionScope.isGenerator === true,
+            };
+            functionScopes.push(blockContext.functionScope);
+          }
+          contexts.push(blockContext);
           statementStart = true;
         }
         tokens.push({ type: 'punct', value: '{' });
@@ -962,6 +1180,11 @@ function tokenizeScriptSource(source) {
         const closed = contexts.length > 1 ? contexts.pop() : undefined;
         tokens.push({ type: 'punct', value: '}' });
         index += 1;
+        if (closed?.functionScope !== undefined) {
+          const scopeIndex = functionScopes.lastIndexOf(closed.functionScope);
+          if (scopeIndex !== -1) functionScopes.splice(scopeIndex, 1);
+        }
+        endArrowExpressionScopes(contexts.length + 1);
         const endsExpression = closed?.kind === 'object' || (closed?.kind === 'block' && closed.closesExpression === true);
         regexAllowed = !endsExpression;
         statementStart = !endsExpression;
@@ -973,6 +1196,9 @@ function tokenizeScriptSource(source) {
         regexAllowed = false;
         statementStart = false;
         continue;
+      }
+      if (ch === '*' && functionHeaders.length > 0 && functionHeaders.at(-1).keywordToken === tokens.at(-1)) {
+        functionHeaders.at(-1).isGenerator = true;
       }
       tokens.push({ type: 'punct', value: ch });
       index += 1;
@@ -1105,7 +1331,7 @@ function validateDelivery(rootDir = REPO_ROOT, moduleGraph) {
 
   function connectScriptSource(fromFile, source, isModule) {
     const relative = path.relative(rootDir, fromFile);
-    const tokens = tokenizeScriptSource(source);
+    const tokens = tokenizeScriptSource(source, isModule);
     const resolve = (specifier) => resolveModuleSpecifier(fromFile, specifier);
     for (let index = 0; index < tokens.length; index += 1) {
       const token = tokens[index];
@@ -1473,7 +1699,7 @@ function validateModelExtensions(json, rootDir = REPO_ROOT) {
   };
   let viewerTokens;
   const resolveViewerTokens = () => {
-    if (viewerTokens === undefined) viewerTokens = tokenizeScriptSource(readFileSync(viewerFile, 'utf8'));
+    if (viewerTokens === undefined) viewerTokens = tokenizeScriptSource(readFileSync(viewerFile, 'utf8'), true);
     return viewerTokens;
   };
   const unconfigured = (extension, detail) => new Error(`model requires an unconfigured required extension ${extension}: ${detail}`);
@@ -2376,6 +2602,68 @@ describe('Yusuf demo static delivery', () => {
     const expressionClass = copyStaticDemoToScratch();
     rewriteScratchFile(expressionClass, 'main.js', (source) => `${source}\nconst Ratio = class {} / 2; import('https://example.com/class.js');\n`);
     expect(() => validateDelivery(expressionClass)).toThrow(/external runtime target https:\/\/example\.com\/class\.js/);
+  });
+
+  it('classifies contextual identifiers as division in module and classic scripts in scratch copies', () => {
+    const moduleOf = copyStaticDemoToScratch();
+    rewriteScratchFile(moduleOf, 'main.js', (source) => `${source}\nconst of = 4; const ratio = of / 2; import('https://example.com/x.js');\n`);
+    expect(() => validateDelivery(moduleOf)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const forHeaderOf = copyStaticDemoToScratch();
+    rewriteScratchFile(forHeaderOf, 'main.js', (source) => `${source}\nlet of = 4; for (let i = 0; of / 2; i++) {} import('https://example.com/for-of.js');\n`);
+    expect(() => validateDelivery(forHeaderOf)).toThrow(/external runtime target https:\/\/example\.com\/for-of\.js/);
+
+    const classicYield = copyStaticDemoToScratch();
+    writeFileSync(path.join(classicYield, 'demo/yusuf/classic.js'), "var yield = 4; var ratio = yield / 2; import('https://example.com/x.js');\n");
+    rewriteScratchFile(classicYield, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(classicYield)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const classicAwait = copyStaticDemoToScratch();
+    writeFileSync(path.join(classicAwait, 'demo/yusuf/classic.js'), "var await = 4; var ratio = await / 2; import('https://example.com/await.js');\n");
+    rewriteScratchFile(classicAwait, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(classicAwait)).toThrow(/external runtime target https:\/\/example\.com\/await\.js/);
+  });
+
+  it('recognizes regex literals after real contextual keywords in scratch copies', () => {
+    const forOf = copyStaticDemoToScratch();
+    rewriteScratchFile(forOf, 'main.js', (source) => `${source}\nfor (const match of /import('missing')/.exec(text)) {}\n`);
+    expect(() => validateDelivery(forOf)).not.toThrow();
+
+    const asyncFunction = copyStaticDemoToScratch();
+    rewriteScratchFile(asyncFunction, 'main.js', (source) => `${source}\nasync function load() { return await /import('missing')/.test(text); }\n`);
+    expect(() => validateDelivery(asyncFunction)).not.toThrow();
+
+    const asyncArrow = copyStaticDemoToScratch();
+    rewriteScratchFile(asyncArrow, 'main.js', (source) => `${source}\nconst loadConcise = async () => await /import('missing')/.test(text);\n`);
+    expect(() => validateDelivery(asyncArrow)).not.toThrow();
+
+    const asyncMethod = copyStaticDemoToScratch();
+    rewriteScratchFile(asyncMethod, 'main.js', (source) => `${source}\nconst api = { async load() { return await /import('missing')/.test(text); } };\n`);
+    expect(() => validateDelivery(asyncMethod)).not.toThrow();
+
+    const generatorFunction = copyStaticDemoToScratch();
+    rewriteScratchFile(generatorFunction, 'main.js', (source) => `${source}\nfunction* generate() { yield /import('missing')/.test(text); }\n`);
+    expect(() => validateDelivery(generatorFunction)).not.toThrow();
+
+    const generatorMethod = copyStaticDemoToScratch();
+    rewriteScratchFile(generatorMethod, 'main.js', (source) => `${source}\nclass Loader { *generate() { yield /import('missing')/.test(text); } }\n`);
+    expect(() => validateDelivery(generatorMethod)).not.toThrow();
+
+    const asyncGenerator = copyStaticDemoToScratch();
+    rewriteScratchFile(asyncGenerator, 'main.js', (source) => `${source}\nasync function* stream() { yield await /import('missing')/.test(text); }\n`);
+    expect(() => validateDelivery(asyncGenerator)).not.toThrow();
+  });
+
+  it('resets contextual keyword scope in nested non-async and non-generator functions in scratch copies', () => {
+    const nestedAwait = copyStaticDemoToScratch();
+    writeFileSync(path.join(nestedAwait, 'demo/yusuf/classic.js'), "async function outer() { function inner() { var await = 4; var ratio = await / 2; import('https://example.com/inner.js'); } }\n");
+    rewriteScratchFile(nestedAwait, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(nestedAwait)).toThrow(/external runtime target https:\/\/example\.com\/inner\.js/);
+
+    const nestedYield = copyStaticDemoToScratch();
+    writeFileSync(path.join(nestedYield, 'demo/yusuf/classic.js'), "function* outer() { function inner() { var yield = 4; var ratio = yield / 2; import('https://example.com/inner-yield.js'); } }\n");
+    rewriteScratchFile(nestedYield, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(nestedYield)).toThrow(/external runtime target https:\/\/example\.com\/inner-yield\.js/);
   });
 
   it('rejects module syntax in a classic script resource in a scratch copy', () => {

@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the remaining security gap in the script tokenizer that treats contextual identifiers as regex prefixes.
-
-Existing Issue: REGEX_PREFIX_KEYWORDS in scripts/demo-yusuf.test.mjs includes of, await, and yield unconditionally, so valid same-line code such as `const of = 4; const ratio = of / 2; import('https://example.com/x.js');` is tokenized with the slash as a regex start that swallows the import instead of division, contradicting the static-delivery spec's claim that division is never mistaken for a regular-expression literal. Severity: 5/10
-
-Existing Risk: 4/10 - A viewer or classic script using `of`, `yield`, or `await` as an ordinary identifier before division can hide a same-line external or missing import from the delivery guard and every test still passes.
-
-Proposal Risk: 2/10 - Making contextual keywords context-sensitive closes this bypass, though the hand-written lexer still has to distinguish keyword and identifier contexts carefully.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "stop treating contextual identifiers as regex prefixes in the script tokenizer". In scripts/demo-yusuf.test.mjs, stop applying REGEX_PREFIX_KEYWORDS unconditionally to `of`, `await`, and `yield` in tokenizeScriptSource and updateIdentifier: treat `of` as the for-of keyword only inside a `for (...)` control header and as an operand-ending identifier elsewhere, and treat `await` and `yield` as prefix keywords only in async or generator contexts while classic-script uses as identifiers end an operand. Add scratch-copy fixtures in the `Yusuf demo static delivery` describe block asserting that `const of = 4; const ratio = of / 2; import('https://example.com/x.js');` in a module and `var yield = 4; var ratio = yield / 2; import('https://example.com/x.js');` in a classic resource each throw the external runtime target error, while keeping the existing control-parenthesis, block, postfix, keyword-named property, and prefix-keyword fixtures passing. Verify with `npm run test:server -- scripts/demo-yusuf.test.mjs`.
-
-
 * Handle Meshopt decoder imports that follow another import from the same vendored module.
 
 Existing Issue: importedLocalBinding in scripts/demo-yusuf.test.mjs returns the result of the first import declaration whose specifier matches the Meshopt module and stops even when that declaration has no MeshoptDecoder named binding, so a valid viewer with an earlier namespace or default import from the same module, or a semicolon-free side-effect import before the named import, is rejected as not importing MeshoptDecoder. Severity: 2/10
