@@ -84,9 +84,9 @@ describe('runSessionAction terminate', () => {
 
 describe('runSessionAction detach', () => {
   // A remote session holding a shell `claude` and a web server tab `serve`, both owning a terminal.
-  function detachFixture() {
+  function detachFixture(held: string[] = ['claude', 'serve']) {
     const order: string[] = [];
-    const labels = new Set(['claude', 'serve']);
+    const labels = new Set(held);
     const entry = {
       labels, launchLabel: 'claude', workspaceLabel: 'claude', workspaceDir: '/srv/w',
       address: { host: 'devbox' }, channel: { sessionId: SESSION },
@@ -94,11 +94,14 @@ describe('runSessionAction detach', () => {
     const tabs = [
       { label: 'claude', view: 'plugin', plugin: { id: 'shell' } },
       { label: 'serve', view: 'plugin', plugin: { id: 'serve' } },
-    ];
+    ].filter((tab) => labels.has(tab.label));
     const fake = {
       remote: {
         entryOf: () => entry,
-        detach: vi.fn(() => { order.push('park'); labels.clear(); return true; }),
+        detach: vi.fn((label: string) => {
+          if (!labels.has(label)) return false;
+          order.push('park'); labels.clear(); return true;
+        }),
       },
       pty: { terminalIdFor: (label: string) => `pty-${label}` },
       tab: {
@@ -133,5 +136,30 @@ describe('runSessionAction detach', () => {
     runSessionAction(fake, { recordFor: () => {} }, { kind: 'detach', label: 'claude' }, vi.fn());
 
     expect(order).toEqual([]);
+  });
+
+  it('parks the session when Detach is pressed on the server tab it closes first', () => {
+    const { fake, order } = detachFixture();
+
+    const result = runSessionAction(fake, { recordFor: () => record() }, { kind: 'detach', label: 'serve' }, vi.fn());
+
+    expect(result.ran).toBe(true);
+    expect(order).toEqual(['close serve', 'park', 'close claude']);
+    expect(fake.remote.detach).toHaveBeenCalledExactlyOnceWith('claude');
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(), 'remote-session', 'janus', expect.stringContaining('detached.'),
+    );
+  });
+
+  it('refuses with a reason and closes nothing when only server tabs hold the session', () => {
+    const { fake, order } = detachFixture(['serve']);
+
+    const result = runSessionAction(fake, { recordFor: () => record() }, { kind: 'detach', label: 'serve' }, vi.fn());
+
+    expect(result.ran).toBe(false);
+    expect(order).toEqual([]);
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(), 'remote-session', 'janus', expect.stringContaining('claude on devbox cannot be detached'),
+    );
   });
 });

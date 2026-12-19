@@ -586,7 +586,10 @@ left behind on the host when the session is shut down.
 A plugin tab whose terminal its plugin cannot reattach is the exception: Detach closes it first, while
 the transport is still up, so its process on the far side is stopped rather than left running with
 no tab. A remote web server (see [[serve-web]]) stops on Detach this way, posts no stop notice, and
-does not return on Attach.
+does not return on Attach. Detach parks the session whichever of its tabs it was pressed on, a
+server tab's own row included. When no tab Attach can bring back holds the session, Detach is
+refused before anything closes, with a notification saying so, since closing those tabs would end the
+session rather than park it.
 Detaching is refused while a session is still provisioning: there is nothing to come back to yet.
 Janissary records what it launched — the session id, the address, the workspace, and each live
 process with its own label — in the project's own state directory, so a peer stays findable after the

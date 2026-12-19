@@ -94,12 +94,19 @@ function detachRefusal(entry: RemoteEntry): string {
 // session expires. Closed like a user close, so nothing reports it as having stopped on its own.
 const REATTACHED_PLUGIN = 'shell';
 
-function closeUnrestorable(managers: Managers, entry: RemoteEntry): void {
-  for (const owner of entry.labels) {
+function unrestorable(managers: Managers, entry: RemoteEntry): string[] {
+  return [...entry.labels].filter((owner) => {
     const tab = managers.tab.byLabel(owner);
-    if (!tab?.plugin || tab.plugin.id === REATTACHED_PLUGIN || !ownsTerminal(tab, managers.pty)) continue;
-    managers.tab.closeTab(managers.tab.findIndex(owner));
-  }
+    return tab?.plugin !== undefined && tab.plugin.id !== REATTACHED_PLUGIN && ownsTerminal(tab, managers.pty);
+  });
+}
+
+// The label to park by once the early closes have released theirs: Detach may have been pressed on one
+// of the closed tabs, and `RemoteManager.detach` finds the entry by any label it still holds.
+function parkLabel(entry: RemoteEntry, label: string): string | undefined {
+  if (entry.labels.has(label)) return label;
+  if (entry.launchLabel !== undefined && entry.labels.has(entry.launchLabel)) return entry.launchLabel;
+  return entry.labels.values().next().value;
 }
 
 function detach(managers: Managers, record: RemoteSessionRecord | undefined, label: string): SessionActionResult {
@@ -112,8 +119,19 @@ function detach(managers: Managers, record: RemoteSessionRecord | undefined, lab
     report(managers, line(entry.launchLabel ?? entry.workspaceLabel, entry.address.host, detachRefusal(entry)));
     return REFUSED;
   }
-  closeUnrestorable(managers, entry);
-  const parked = park(managers, entry, label);
+  const early = unrestorable(managers, entry);
+  // Refused before anything closes when no tab would be left to park by: closing them all would
+  // release the last label and end the session rather than park it.
+  if (early.length === entry.labels.size) {
+    report(managers, line(
+      entry.launchLabel ?? entry.workspaceLabel, entry.address.host,
+      'cannot be detached — none of its tabs can be brought back by Attach; close them to end it.',
+    ));
+    return REFUSED;
+  }
+  for (const owner of early) managers.tab.closeTab(managers.tab.findIndex(owner));
+  const survivor = parkLabel(entry, label);
+  const parked = survivor === undefined ? undefined : park(managers, entry, survivor);
   if (!parked) return REFUSED;
   for (const owner of parked.held) {
     const index = managers.tab.findIndex(owner);

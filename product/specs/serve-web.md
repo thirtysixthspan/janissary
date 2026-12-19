@@ -72,4 +72,4 @@ The server's output is recorded like a shell tab's: an asciicast under `.janissa
 
 ### Detach and Attach
 
-**Detach** stops a remote web server: its tab closes and its process on the remote host is stopped before the session is parked, so nothing keeps serving while the session is detached. Detaching posts no stop notice for it. **Attach** does not reopen a server tab; run `serve web` again.
+**Detach** stops a remote web server: its tab closes and its process on the remote host is stopped before the session is parked, so nothing keeps serving while the session is detached. Detaching posts no stop notice for it. Detach pressed on the server tab's own row parks the session exactly as it does from the shell's row. When only web server tabs hold the session, because the shell that launched them has closed, Detach is refused with a notification saying none of its tabs can be brought back by Attach, and the servers keep running. **Attach** does not reopen a server tab; run `serve web` again.
