@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the security gap where template-literal interpolation drops the enclosing async or generator context and can hide a same-line import.
-
-Existing Issue: In scripts/demo-yusuf.test.mjs, scanTemplate calls scanTokens for each ${...} interpolation with a fresh empty functionScopes stack while inheriting only isModule, so await in an async function inside a classic-script template interpolation and yield in a generator function inside any template interpolation are classified as ordinary identifiers instead of prefix keywords and the slash after them is treated as division. Severity: 7/10
-
-Existing Risk: 5/10 - A valid classic async or generator function whose template interpolation contains await or yield before a regex literal with a quote can have that regex tokenized as division so the quote starts a string that swallows a same-line external import, and the delivery check passes.
-
-Proposal Risk: 1/10 - The hand-written lexer keeps its other approximate grammar rules, but interpolation expressions inherit the active async/generator scope so this lost-context bypass closes while existing template, regex, and delivery tests stay unchanged.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "preserve enclosing async and generator scope inside template-expression tokenization". In scripts/demo-yusuf.test.mjs, change scanTemplate and scanTokens so a recursive template-expression scan inherits the enclosing scanTokens function scope state (for example by seeding the recursive functionScopes with the active scope entries or sharing the read side of the stack) while keeping its local push/pop cleanup isolated and continuing to inherit isModule, so await and yield inside ${...} see the nearest enclosing async/generator function or arrow context. Add scratch-copy fixtures in the Yusuf demo static delivery describe block for a classic-script async function and a generator function whose template interpolation includes await or yield before a regex literal; expect positive regex fixtures such as await /import('missing')/.test(text) and yield /import('missing')/.test(text) not to throw, and expect failure fixtures using a regex containing a quote before a same-line import('https://example.com/x.js') to throw the external runtime target error that currently gets swallowed. Keep the existing nested-template, nested-brace, comment, regex, and contextual-keyword fixtures passing and verify with npm run test:server -- scripts/demo-yusuf.test.mjs and npm --silent run check:diff -- --quiet.
-
-
 * Close the security gap where computed and private method names and line-terminated async modifiers give method bodies the wrong async or generator scope.
 
 Existing Issue: In scripts/demo-yusuf.test.mjs, detectMethodHeader only inspects tokens immediately before a method's opening parenthesis and never skips a computed property-name bracket or recognizes a private # name, and it treats an async token as a modifier without requiring it to be on the same line, so computed and private methods get no proper function scope and a class field named async before a line-terminated method gives that sync method an async scope. Severity: 7/10

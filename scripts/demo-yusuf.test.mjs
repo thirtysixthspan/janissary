@@ -610,7 +610,7 @@ function tokenizeScriptSource(source, isModule = false) {
     return source.slice(start, index);
   }
 
-  function scanTemplate() {
+  function scanTemplate(enclosingScopes) {
     index += 1;
     while (index < length) {
       const ch = source[index];
@@ -625,7 +625,7 @@ function tokenizeScriptSource(source, isModule = false) {
       if (ch === '$' && source[index + 1] === '{') {
         index += 2;
         tokens.push({ type: 'punct', value: '{' });
-        scanTokens(true, tokens.length - 1);
+        scanTokens(true, tokens.length - 1, enclosingScopes);
         continue;
       }
       index += 1;
@@ -662,7 +662,7 @@ function tokenizeScriptSource(source, isModule = false) {
     while (index < length && /[a-z]/i.test(source[index])) index += 1;
   }
 
-  function scanTokens(stopAtClosingBrace, boundaryIndex) {
+  function scanTokens(stopAtClosingBrace, boundaryIndex, enclosingScopes = []) {
     const boundaryToken = boundaryIndex === undefined ? undefined : tokens[boundaryIndex];
     const contexts = [{ kind: stopAtClosingBrace ? 'template' : 'root', ternaryPending: 0 }];
     const functionHeaders = [];
@@ -674,7 +674,8 @@ function tokenizeScriptSource(source, isModule = false) {
     let pendingArrow = null;
     let lineBreakBefore = false;
     let currentLineBreakBefore = false;
-    const functionScopes = [];
+    const functionScopes = [...enclosingScopes];
+    const inheritedScopeCount = functionScopes.length;
     const plainAsyncTokens = new WeakSet();
     const identifierLineBreakBefore = new WeakMap();
     const closedParenInfo = new WeakMap();
@@ -694,7 +695,7 @@ function tokenizeScriptSource(source, isModule = false) {
     }
 
     function endArrowExpressionScopes(minDepth) {
-      while (functionScopes.length > 0) {
+      while (functionScopes.length > inheritedScopeCount) {
         const scope = functionScopes.at(-1);
         if (scope.kind !== 'arrowExpression' || scope.depth < minDepth) break;
         functionScopes.pop();
@@ -955,7 +956,7 @@ function tokenizeScriptSource(source, isModule = false) {
         continue;
       }
       if (ch === '`') {
-        scanTemplate();
+        scanTemplate(functionScopes);
         regexAllowed = false;
         statementStart = false;
         continue;
@@ -1060,7 +1061,7 @@ function tokenizeScriptSource(source, isModule = false) {
           colonKind = 'property';
         }
         if (colonKind === 'ternary' && context !== undefined) {
-          while (functionScopes.length > 0) {
+          while (functionScopes.length > inheritedScopeCount) {
             const scope = functionScopes.at(-1);
             if (
               scope.kind !== 'arrowExpression'
@@ -1189,7 +1190,7 @@ function tokenizeScriptSource(source, isModule = false) {
         index += 1;
         if (closed?.functionScope !== undefined) {
           const scopeIndex = functionScopes.lastIndexOf(closed.functionScope);
-          if (scopeIndex !== -1) functionScopes.splice(scopeIndex, 1);
+          if (scopeIndex >= inheritedScopeCount) functionScopes.splice(scopeIndex, 1);
         }
         endArrowExpressionScopes(contexts.length + 1);
         const endsExpression = closed?.kind === 'object' || (closed?.kind === 'block' && closed.closesExpression === true);
@@ -2674,6 +2675,48 @@ describe('Yusuf demo static delivery', () => {
     writeFileSync(path.join(nestedYield, 'demo/yusuf/classic.js'), "function* outer() { function inner() { var yield = 4; var ratio = yield / 2; import('https://example.com/inner-yield.js'); } }\n");
     rewriteScratchFile(nestedYield, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
     expect(() => validateDelivery(nestedYield)).toThrow(/external runtime target https:\/\/example\.com\/inner-yield\.js/);
+  });
+
+  it('inherits enclosing async and generator scope inside template expressions in scratch copies', () => {
+    const classicAwaitRegex = copyStaticDemoToScratch();
+    writeFileSync(
+      path.join(classicAwaitRegex, 'demo/yusuf/classic.js'),
+      "async function load() { return `${await /import('missing')/.test(text)}`; }\n",
+    );
+    rewriteScratchFile(classicAwaitRegex, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(classicAwaitRegex)).not.toThrow();
+
+    const generatorYieldRegex = copyStaticDemoToScratch();
+    writeFileSync(
+      path.join(generatorYieldRegex, 'demo/yusuf/classic.js'),
+      "function* generate() { return `${yield /import('missing')/.test(text)}`; }\n",
+    );
+    rewriteScratchFile(generatorYieldRegex, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(generatorYieldRegex)).not.toThrow();
+
+    const classicAwaitQuotedRegex = copyStaticDemoToScratch();
+    writeFileSync(
+      path.join(classicAwaitQuotedRegex, 'demo/yusuf/classic.js'),
+      "async function load() { return `${await /[\"']/.test(text)}`; } import('https://example.com/x.js');\n",
+    );
+    rewriteScratchFile(classicAwaitQuotedRegex, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(classicAwaitQuotedRegex)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const generatorYieldQuotedRegex = copyStaticDemoToScratch();
+    writeFileSync(
+      path.join(generatorYieldQuotedRegex, 'demo/yusuf/classic.js'),
+      "function* generate() { return `${yield /[\"']/.test(text)}`; } import('https://example.com/x.js');\n",
+    );
+    rewriteScratchFile(generatorYieldQuotedRegex, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(generatorYieldQuotedRegex)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const isolatedArrowScope = copyStaticDemoToScratch();
+    writeFileSync(
+      path.join(isolatedArrowScope, 'demo/yusuf/classic.js'),
+      "function outer() { const text = `${async () => /import('missing')/.test(text)}`; var await = 4; var ratio = await / 2; import('https://example.com/after.js'); }\n",
+    );
+    rewriteScratchFile(isolatedArrowScope, 'index.html', (html) => html.replace('</body>', '    <script src="./classic.js"></script>\n  </body>'));
+    expect(() => validateDelivery(isolatedArrowScope)).toThrow(/external runtime target https:\/\/example\.com\/after\.js/);
   });
 
   it('rejects module syntax in a classic script resource in a scratch copy', () => {
