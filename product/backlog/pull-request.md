@@ -24,28 +24,6 @@ Proposal Risk: 1/10 - The description displays the current captures; the images 
 Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "update the description's screenshot links to the refreshed captures". Update the five image links in the pull request body's Screenshots section (product/screenshots/2655/default-view.png, product/screenshots/2655/front-view.png, product/screenshots/2655/profile-view.png, product/screenshots/2655/rear-view.png, and product/screenshots/2655/visitor-drag.png) from the stale commit-pinned blob URLs at 525dded4b to the current branch head's blobs or a branch-relative URL that resolves to the pull request head, keeping every caption, anchor, and unrelated paragraph unchanged. Confirm each target exists at the pushed head and opens the refreshed 1280 by 800 capture, and leave the screenshot files and code untouched.
 
 
-* Correct the delivered plan's armature bone count to match the 26-bone skeleton the model actually ships with.
-
-Existing Issue: The canonical plan's sculpted-geometry design decision describes a 23-bone armature that also includes three chained banner bones, while the rig script defines 26 bones and the committed model's single skin has 26 joints. Severity: 2/10
-
-Existing Risk: 2/10 - A reader or future repair trusting the plan's bone count thinks the armature is incomplete or miscounts the banner chain, and the canonical plan disagrees with the shipped model.
-
-Proposal Risk: 1/10 - The plan matches the rig and model; only future rig changes could stale the count again.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "correct the plan's 23-bone armature count". Edit the sculpted-geometry, joint-centered skinning, and compact-skeleton design decision in product/plans/complete/three-js-janissary-soldier-demo.md to state the delivered skeleton accurately: 26 bones in total, the 23 root, pelvis, spine, chest, neck, head, eye, shoulder, arm, leg, and staff control bones plus the three chained banner_1, banner_2, and banner_3 bones. Verify the count against bone_definitions in demo/yusuf/source/rig.py and the single skin's 26 joints in demo/yusuf/yusuf.glb, and leave every other plan sentence, code file, spec, test, and model byte untouched.
-
-
-* Correct the motion and visitor-control specs' timing-unit wording to match the 0.15-second eye lead and 18-degrees-per-second automatic turn.
-
-Existing Issue: The motion spec says the eyes lead the head by about a fifteenth of a second while the animation uses 0.15 seconds, and the visitor-controls spec calls the automatic pace an eighteenth of a turn per second while 18 degrees per second is one twentieth of a turn per second. Severity: 2/10
-
-Existing Risk: 2/10 - Anyone tuning or testing the eye lead or resume pace from the specs uses values off by more than a factor of two and misreads the documented contract.
-
-Proposal Risk: 1/10 - The specs state the implemented quantities again; future timing changes still require prose updates.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "correct the Yusuf demo timing-unit wording in the specs". In product/specs/yusuf-demo-motion.md change the eyes-leading phrase to about 0.15 seconds, and in product/specs/yusuf-demo-visitor-controls.md change eighteenth of a turn per second to 18 degrees per second or one twentieth of a turn per second in the takeover and resume paragraph, matching LOOK_LEAD in demo/yusuf/source/animate.py and TURN_RATE in demo/yusuf/motion.js. Leave all other spec prose, code, plans, tests, and the pull request description unchanged.
-
-
 * Cover the untested capture URL parser and capture-state application with behavioral tests.
 
 Existing Issue: The capture URL parser and yaw helper implement the entire hidden URL grammar, range checks, duplicate and unknown-key rejection, area and angle exclusion, defaults, and yaw selection, and the capture application path in the scene module maps a valid request into motion, camera, and head state, but the test suite exercises the parser only through two valid head-only parseCapture calls in the head-override tests and never tests rejection, defaults, area, angle, time, yaw selection, or capture state application. Severity: 5/10
