@@ -535,7 +535,11 @@ function validateVendor(rootDir = REPO_ROOT) {
   return directory;
 }
 
-const REGEX_PREFIX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'extends']);
+const REGEX_PREFIX_KEYWORDS = new Set(['return', 'typeof', 'instanceof', 'in', 'of', 'new', 'delete', 'void', 'throw', 'case', 'do', 'else', 'yield', 'await', 'extends', 'default']);
+const CONTROL_PAREN_KEYWORDS = new Set(['if', 'while', 'for', 'with', 'switch', 'catch']);
+const STATEMENT_PREFIX_KEYWORDS = new Set(['else', 'do', 'try', 'finally', 'catch', 'export', 'default', 'static']);
+const BLOCK_PREFIX_KEYWORDS = new Set(['else', 'do', 'try', 'finally', 'catch', 'static']);
+const EXPRESSION_PREFIX_KEYWORDS = new Set([...REGEX_PREFIX_KEYWORDS, 'const', 'let', 'var', 'import', 'export', 'function', 'class']);
 
 function tokenizeScriptSource(source) {
   const tokens = [];
@@ -585,7 +589,7 @@ function tokenizeScriptSource(source) {
       if (ch === '$' && source[index + 1] === '{') {
         index += 2;
         tokens.push({ type: 'punct', value: '{' });
-        scanTokens(true);
+        scanTokens(true, tokens.length - 1);
         continue;
       }
       index += 1;
@@ -622,8 +626,120 @@ function tokenizeScriptSource(source) {
     while (index < length && /[a-z]/i.test(source[index])) index += 1;
   }
 
-  function scanTokens(stopAtClosingBrace) {
-    let depth = stopAtClosingBrace ? 1 : 0;
+  function scanTokens(stopAtClosingBrace, boundaryIndex) {
+    const boundaryToken = boundaryIndex === undefined ? undefined : tokens[boundaryIndex];
+    const contexts = [{ kind: stopAtClosingBrace ? 'template' : 'root', ternaryPending: 0 }];
+    const functionHeaders = [];
+    const classHeaders = [];
+    const identifierStatementStart = new WeakMap();
+    let regexAllowed = true;
+    let statementStart = !stopAtClosingBrace;
+    let lastColonKind = 'label';
+
+    function currentContext() {
+      return contexts.at(-1);
+    }
+
+    function isPropertyName() {
+      const previous = tokens.at(-1);
+      return previous?.type === 'punct' && (previous.value === '.' || previous.value === '?.');
+    }
+
+    function isPropertyKeyPosition() {
+      const context = currentContext();
+      return context?.kind === 'object' && !context.inObjectValue;
+    }
+
+    function isControlParenStart() {
+      const previous = tokens.at(-1);
+      if (previous?.type !== 'identifier') return false;
+      if (tokens.at(-2)?.type === 'punct' && tokens.at(-2).value === '.') return false;
+      if (CONTROL_PAREN_KEYWORDS.has(previous.value)) return true;
+      if (previous.value !== 'await') return false;
+      const beforeAwait = tokens.at(-2);
+      if (beforeAwait?.type !== 'identifier' || beforeAwait.value !== 'for') return false;
+      return !(tokens.at(-3)?.type === 'punct' && tokens.at(-3).value === '.');
+    }
+
+    function classifyOpeningBrace() {
+      if (functionHeaders.length > 0 && functionHeaders.at(-1).depth === contexts.length) {
+        return { kind: 'block', closesExpression: functionHeaders.pop().isExpression };
+      }
+      if (classHeaders.length > 0 && classHeaders.at(-1).depth === contexts.length) {
+        return { kind: 'block', closesExpression: classHeaders.pop().isExpression };
+      }
+      const previous = tokens.at(-1);
+      if (previous === boundaryToken) return { kind: 'object', closesExpression: true };
+      if (previous === undefined) return { kind: 'block', closesExpression: false };
+      if (previous.type === 'punct') {
+        if (previous.value === ')') return { kind: 'block', closesExpression: !statementStart };
+        if (previous.value === ':') {
+          return lastColonKind === 'label'
+            ? { kind: 'block', closesExpression: false }
+            : { kind: 'object', closesExpression: true };
+        }
+        if (previous.value === '=>') return { kind: 'block', closesExpression: true };
+        if ([';', '}', ']', '++', '--', '{'].includes(previous.value)) {
+          return { kind: 'block', closesExpression: false };
+        }
+        return { kind: 'object', closesExpression: true };
+      }
+      if (previous.type === 'identifier') {
+        if (BLOCK_PREFIX_KEYWORDS.has(previous.value)) return { kind: 'block', closesExpression: false };
+        if (EXPRESSION_PREFIX_KEYWORDS.has(previous.value)) return { kind: 'object', closesExpression: true };
+        return { kind: 'block', closesExpression: false };
+      }
+      return { kind: 'block', closesExpression: false };
+    }
+
+    function updateIdentifier(value) {
+      const propertyName = isPropertyName();
+      const propertyKey = !propertyName && isPropertyKeyPosition();
+      const statementStartBefore = statementStart;
+      const previous = tokens.at(-1);
+      const token = { type: 'identifier', value };
+      if (propertyName || propertyKey) {
+        regexAllowed = false;
+        statementStart = false;
+      } else if (value === 'function') {
+        const previousIsAsync = previous?.type === 'identifier'
+          && previous.value === 'async'
+          && identifierStatementStart.get(previous) === true
+          && !(tokens.at(-2)?.type === 'punct' && tokens.at(-2).value === '.');
+        functionHeaders.push({ depth: contexts.length, isExpression: !(statementStartBefore || previousIsAsync) });
+        regexAllowed = false;
+        statementStart = false;
+      } else if (value === 'class') {
+        classHeaders.push({ depth: contexts.length, isExpression: !statementStartBefore });
+        regexAllowed = false;
+        statementStart = false;
+      } else if (REGEX_PREFIX_KEYWORDS.has(value)) {
+        regexAllowed = true;
+        statementStart = ['default', 'else', 'do'].includes(value);
+      } else if (STATEMENT_PREFIX_KEYWORDS.has(value)) {
+        regexAllowed = false;
+        statementStart = true;
+      } else {
+        regexAllowed = false;
+        statementStart = false;
+      }
+      identifierStatementStart.set(token, statementStartBefore);
+      tokens.push(token);
+    }
+
+    function updateSlash() {
+      if (regexAllowed) {
+        skipRegex();
+        tokens.push({ type: 'regex' });
+        regexAllowed = false;
+      } else {
+        tokens.push({ type: 'punct', value: '/' });
+        index += 1;
+        regexAllowed = true;
+      }
+      statementStart = false;
+    }
+
     while (index < length) {
       const ch = source[index];
       if (/\s/.test(ch)) {
@@ -641,50 +757,205 @@ function tokenizeScriptSource(source) {
       }
       if (ch === '"' || ch === "'") {
         tokens.push({ type: 'string', value: readQuoted(ch) });
+        regexAllowed = false;
+        statementStart = false;
         continue;
       }
       if (ch === '`') {
         scanTemplate();
+        regexAllowed = false;
+        statementStart = false;
         continue;
       }
       if (ch === '/') {
-        const previous = tokens.at(-1);
-        const regexAllowed = previous === undefined
-          || (previous.type === 'punct' && ![')', ']', '}'].includes(previous.value))
-          || (previous.type === 'identifier' && REGEX_PREFIX_KEYWORDS.has(previous.value));
-        if (regexAllowed) {
-          skipRegex();
-          tokens.push({ type: 'regex' });
-        } else {
-          tokens.push({ type: 'punct', value: '/' });
-          index += 1;
-        }
+        updateSlash();
         continue;
       }
       if (/[A-Za-z_$]/.test(ch)) {
         const start = index;
         while (index < length && /[\w$]/.test(source[index])) index += 1;
-        tokens.push({ type: 'identifier', value: source.slice(start, index) });
+        updateIdentifier(source.slice(start, index));
         continue;
       }
       if (/[0-9]/.test(ch)) {
         const start = index;
         while (index < length && /[\w.]/.test(source[index])) index += 1;
         tokens.push({ type: 'number', value: source.slice(start, index) });
+        regexAllowed = false;
+        statementStart = false;
         continue;
       }
-      if (stopAtClosingBrace && ch === '{') {
-        depth += 1;
-      } else if (stopAtClosingBrace && ch === '}') {
-        depth -= 1;
-        if (depth === 0) {
+      if (ch === '+' && source[index + 1] === '+') {
+        const postfix = !regexAllowed;
+        tokens.push({ type: 'punct', value: '++' });
+        index += 2;
+        regexAllowed = !postfix;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '-' && source[index + 1] === '-') {
+        const postfix = !regexAllowed;
+        tokens.push({ type: 'punct', value: '--' });
+        index += 2;
+        regexAllowed = !postfix;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '=' && source[index + 1] === '>') {
+        tokens.push({ type: 'punct', value: '=>' });
+        index += 2;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '.' && source[index + 1] === '.' && source[index + 2] === '.') {
+        tokens.push({ type: 'punct', value: '...' });
+        index += 3;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '?' && source[index + 1] === '?') {
+        tokens.push({ type: 'punct', value: '??' });
+        index += 2;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '?' && source[index + 1] === '.') {
+        tokens.push({ type: 'punct', value: '?' });
+        index += 1;
+        regexAllowed = false;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '?') {
+        const context = currentContext();
+        if (context !== undefined) context.ternaryPending += 1;
+        tokens.push({ type: 'punct', value: '?' });
+        index += 1;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === ':') {
+        const context = currentContext();
+        let colonKind = 'label';
+        if (context !== undefined && context.ternaryPending > 0) {
+          context.ternaryPending -= 1;
+          colonKind = 'ternary';
+        } else if (context?.kind === 'object' && !context.inObjectValue) {
+          context.inObjectValue = true;
+          colonKind = 'property';
+        }
+        lastColonKind = colonKind;
+        tokens.push({ type: 'punct', value: ':' });
+        index += 1;
+        regexAllowed = true;
+        statementStart = colonKind === 'label';
+        continue;
+      }
+      if (ch === ',') {
+        const context = currentContext();
+        if (context?.kind === 'object') {
+          context.inObjectValue = false;
+          context.ternaryPending = 0;
+        }
+        tokens.push({ type: 'punct', value: ',' });
+        index += 1;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === ';') {
+        const context = currentContext();
+        if (context !== undefined) context.ternaryPending = 0;
+        tokens.push({ type: 'punct', value: ';' });
+        index += 1;
+        regexAllowed = true;
+        statementStart = true;
+        continue;
+      }
+      if (ch === '(') {
+        const control = isControlParenStart();
+        contexts.push({ kind: 'paren', ternaryPending: 0, parenControl: control });
+        tokens.push({ type: 'punct', value: '(' });
+        index += 1;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === ')') {
+        const context = contexts.at(-1);
+        let control = false;
+        if (context?.kind === 'paren') {
+          contexts.pop();
+          control = context.parenControl;
+        }
+        tokens.push({ type: 'punct', value: ')' });
+        index += 1;
+        regexAllowed = control;
+        statementStart = control;
+        continue;
+      }
+      if (ch === '[') {
+        contexts.push({ kind: 'bracket', ternaryPending: 0 });
+        tokens.push({ type: 'punct', value: '[' });
+        index += 1;
+        regexAllowed = true;
+        statementStart = false;
+        continue;
+      }
+      if (ch === ']') {
+        const context = contexts.at(-1);
+        if (context?.kind === 'bracket') contexts.pop();
+        tokens.push({ type: 'punct', value: ']' });
+        index += 1;
+        regexAllowed = false;
+        statementStart = false;
+        continue;
+      }
+      if (ch === '{') {
+        const brace = classifyOpeningBrace();
+        if (brace.kind === 'object') {
+          contexts.push({ kind: 'object', ternaryPending: 0, inObjectValue: false });
+          statementStart = false;
+        } else {
+          contexts.push({ kind: 'block', ternaryPending: 0, closesExpression: brace.closesExpression });
+          statementStart = true;
+        }
+        tokens.push({ type: 'punct', value: '{' });
+        index += 1;
+        regexAllowed = true;
+        continue;
+      }
+      if (ch === '}') {
+        const context = currentContext();
+        if (context?.kind === 'template') {
+          contexts.pop();
           tokens.push({ type: 'punct', value: '}' });
           index += 1;
           return;
         }
+        const closed = contexts.length > 1 ? contexts.pop() : undefined;
+        tokens.push({ type: 'punct', value: '}' });
+        index += 1;
+        const endsExpression = closed?.kind === 'object' || (closed?.kind === 'block' && closed.closesExpression === true);
+        regexAllowed = !endsExpression;
+        statementStart = !endsExpression;
+        continue;
+      }
+      if (ch === '.') {
+        tokens.push({ type: 'punct', value: '.' });
+        index += 1;
+        regexAllowed = false;
+        statementStart = false;
+        continue;
       }
       tokens.push({ type: 'punct', value: ch });
       index += 1;
+      regexAllowed = true;
+      statementStart = false;
     }
   }
 
@@ -1939,6 +2210,60 @@ describe('Yusuf demo static delivery', () => {
     const stringLiteralCode = "const stringTemplate = `result ${'import(\"./missing.js\")'}`;";
     rewriteScratchFile(stringLiteral, 'main.js', (source) => `${source}\n${stringLiteralCode}\n`);
     expect(() => validateDelivery(stringLiteral)).not.toThrow();
+  });
+
+  it('classifies postfix increments and keyword-named properties as division in scratch copies', () => {
+    const increment = copyStaticDemoToScratch();
+    rewriteScratchFile(increment, 'main.js', (source) => `${source}\nlet n = 0; n++ / 2; import('https://example.com/x.js');\n`);
+    expect(() => validateDelivery(increment)).toThrow(/external runtime target https:\/\/example\.com\/x\.js/);
+
+    const decrement = copyStaticDemoToScratch();
+    rewriteScratchFile(decrement, 'main.js', (source) => `${source}\nlet n = 0; n-- / 2; import('https://example.com/decrement.js');\n`);
+    expect(() => validateDelivery(decrement)).toThrow(/external runtime target https:\/\/example\.com\/decrement\.js/);
+
+    const property = copyStaticDemoToScratch();
+    rewriteScratchFile(property, 'main.js', (source) => `${source}\nconst obj = { return: 4 }; obj.return / 2; import('https://example.com/property.js');\n`);
+    expect(() => validateDelivery(property)).toThrow(/external runtime target https:\/\/example\.com\/property\.js/);
+
+    const optional = copyStaticDemoToScratch();
+    rewriteScratchFile(optional, 'main.js', (source) => `${source}\nconst obj = { return: 4 }; obj?.return / 2; import('https://example.com/optional.js');\n`);
+    expect(() => validateDelivery(optional)).toThrow(/external runtime target https:\/\/example\.com\/optional\.js/);
+  });
+
+  it('recognizes regex literals at statement starts after control parentheses and blocks in scratch copies', () => {
+    const controlParen = copyStaticDemoToScratch();
+    rewriteScratchFile(controlParen, 'main.js', (source) => `${source}\nif (ok) /import('missing')/.test(text);\n`);
+    expect(() => validateDelivery(controlParen)).not.toThrow();
+
+    const controlBlock = copyStaticDemoToScratch();
+    rewriteScratchFile(controlBlock, 'main.js', (source) => `${source}\nif (ok) {} /import('missing')/.test(text);\n`);
+    expect(() => validateDelivery(controlBlock)).not.toThrow();
+
+    const declarationBlock = copyStaticDemoToScratch();
+    rewriteScratchFile(declarationBlock, 'main.js', (source) => `${source}\nfunction guard() {} /import('missing')/.test(text);\n`);
+    expect(() => validateDelivery(declarationBlock)).not.toThrow();
+
+    const prefixKeyword = copyStaticDemoToScratch();
+    rewriteScratchFile(prefixKeyword, 'main.js', (source) => `${source}\nfunction guard() { return /import('missing')/.test(text); }\n`);
+    expect(() => validateDelivery(prefixKeyword)).not.toThrow();
+  });
+
+  it('keeps division after expression-ending delimiters in scratch copies', () => {
+    const grouped = copyStaticDemoToScratch();
+    rewriteScratchFile(grouped, 'main.js', (source) => `${source}\nconst ratio = (a + b) / 2; import('https://example.com/grouped.js');\n`);
+    expect(() => validateDelivery(grouped)).toThrow(/external runtime target https:\/\/example\.com\/grouped\.js/);
+
+    const object = copyStaticDemoToScratch();
+    rewriteScratchFile(object, 'main.js', (source) => `${source}\nconst ratio = { value: 4 } / 2; import('https://example.com/object.js');\n`);
+    expect(() => validateDelivery(object)).toThrow(/external runtime target https:\/\/example\.com\/object\.js/);
+
+    const expressionFunction = copyStaticDemoToScratch();
+    rewriteScratchFile(expressionFunction, 'main.js', (source) => `${source}\nconst ratio = function() {} / 2; import('https://example.com/function.js');\n`);
+    expect(() => validateDelivery(expressionFunction)).toThrow(/external runtime target https:\/\/example\.com\/function\.js/);
+
+    const expressionClass = copyStaticDemoToScratch();
+    rewriteScratchFile(expressionClass, 'main.js', (source) => `${source}\nconst Ratio = class {} / 2; import('https://example.com/class.js');\n`);
+    expect(() => validateDelivery(expressionClass)).toThrow(/external runtime target https:\/\/example\.com\/class\.js/);
   });
 
   it('rejects module syntax in a classic script resource in a scratch copy', () => {

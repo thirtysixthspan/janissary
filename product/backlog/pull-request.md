@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Close the security gap in the script tokenizer's regex-versus-division handling that can swallow same-line imports or turn valid regex literals into bogus import calls.
-
-Existing Issue: tokenizeScriptSource decides whether `/` starts a regex only from the previous token's type, so a postfix `++` or `--` or a keyword-named property such as `obj.return` before a slash is treated as a regex start that consumes the rest of the line (hiding imports that follow on that line), while a slash after `)` or `}` is always treated as division so a valid regex literal such as `if (ok) /import('missing')/.test(text);` is tokenized as an import call and fails validation. Severity: 5/10
-
-Existing Risk: 5/10 - Hand-written tokenizer rules silently drop source after common JavaScript operators or reject valid module code with unrelated unresolved-specifier errors, weakening the delivery guard and needlessly blocking valid edits.
-
-Proposal Risk: 2/10 - Correcting the slash context and adding regression fixtures closes both directions without changing accepted configuration, though hand-written JavaScript lexing remains a maintenance surface.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "classify division and regex literals correctly in the script tokenizer". In scripts/demo-yusuf.test.mjs, revise tokenizeScriptSource's slash branch so regexAllowed is false whenever the previous token can end an operand, including postfix ++/-- and identifier property names after '.', and so a regex literal is recognized at the start of an expression statement after a control-statement ')' or block '}' (or replace the heuristic with unambiguous lexer state); keep the existing prefix-keyword allowance for return, typeof, and similar keywords. Add scratch-copy fixtures in the Yusuf demo static delivery block: a module with `let n = 0; n++ / 2; import('https://example.com/x.js');` on one line must throw the external runtime target error, and a module containing the valid regex literal `if (ok) /import('missing')/.test(text);` must validate without throwing an unresolved module specifier error. Keep the existing tokenizer-driven extension and delivery fixtures passing and verify with npm run test:server -- scripts/demo-yusuf.test.mjs.
-
-
 * Close the extension-validation functionality gap by requiring the constructed loader, its decoder or transcoder path, and its setter call to refer to the same configured loader instance.
 
 Existing Issue: validateModelExtensions only checks that isolated token patterns for `new DRACOLoader(`, `.setDRACOLoader(`, `.setDecoderPath('./vendor/three/examples/jsm/libs/draco/')`, `new KTX2Loader(`, `.setKTX2Loader(`, `.setTranscoderPath('./vendor/three/examples/jsm/libs/basis/')`, and `.setMeshoptDecoder(` appear somewhere in viewer.js, so a path setter called on an unrelated object, a setter called with no argument or the wrong loader, or a constructed loader never passed to the GLTFLoader satisfies validation despite the model-validation spec saying the viewer passes the loader to the model loader and mismatched calls are rejected. Severity: 4/10
