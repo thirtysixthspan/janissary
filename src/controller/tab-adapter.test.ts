@@ -155,6 +155,55 @@ describe('tab adapter focus', () => {
     expect(managers.tab.userCloseTab).not.toHaveBeenCalled();
   });
 
+  // A web server tab's terminal is the server itself, so its exit closes the tab exactly as a
+  // shell's does: the payload names the terminal, and the registry says it no longer runs for it.
+  function serveTab(options: { live?: boolean; validPayload?: boolean } = {}) {
+    const { managers, tabs } = makeManagers(['serve', 'other']);
+    Object.assign(tabs[0], {
+      view: 'plugin', plugin: { id: 'serve', payload: { instanceKey: 'serve-1', ptyId: 'serve-pty' } },
+    });
+    Object.assign(managers, {
+      plugins: { isPayload: (id: string) => id === 'serve' && (options.validPayload ?? true) },
+      pty: { isRunningFor: (id: string, labels: string[]) => options.live === true && id === 'serve-pty' && labels.includes('serve') },
+    });
+    const closeTab = vi.fn();
+    Object.assign(managers.tab, { closeTab });
+    return { adapter: createTabControllerAdapter(managers), closeTab, managers };
+  }
+
+  it('closes a plugin tab other than a shell once the terminal its payload names has exited', () => {
+    const { adapter, closeTab, managers } = serveTab();
+
+    adapter.closeTab('serve', 'serve-pty');
+
+    expect(closeTab).toHaveBeenCalledWith(0);
+    expect(managers.tab.userCloseTab).not.toHaveBeenCalled();
+  });
+
+  it('keeps a plugin tab open while the terminal its payload names still runs for it', () => {
+    const { adapter, closeTab } = serveTab({ live: true });
+
+    adapter.closeTab('serve', 'serve-pty');
+
+    expect(closeTab).not.toHaveBeenCalled();
+  });
+
+  it('keeps a plugin tab open for an exit report naming a terminal its payload does not', () => {
+    const { adapter, closeTab } = serveTab();
+
+    adapter.closeTab('serve', 'pty1');
+
+    expect(closeTab).not.toHaveBeenCalled();
+  });
+
+  it('keeps a plugin tab open when its plugin refuses the payload naming the terminal', () => {
+    const { adapter, closeTab } = serveTab({ validPayload: false });
+
+    adapter.closeTab('serve', 'serve-pty');
+
+    expect(closeTab).not.toHaveBeenCalled();
+  });
+
   it('moveTabToOtherPane forwards the index to the tab manager', () => {
     const { managers, moveTabToOtherPane } = makeManagers();
     createTabControllerAdapter(managers).moveTabToOtherPane(3);

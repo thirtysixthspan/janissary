@@ -3,6 +3,7 @@ import type { Tab } from './types.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { SHELL_NAME, shellName } from '../shell/manager.js';
 import type { TabPluginTerminal, TabPluginTerminalOptions } from '../plugins/api.js';
+import type { TabPluginHost } from '../plugins/host.js';
 import { TabPluginRejection } from '../plugins/api-capabilities.js';
 import { isInsideRoot } from '../plugins/files.js';
 import { errorFirstLine } from '../error-text.js';
@@ -22,6 +23,19 @@ export function ownsTerminal(
   pty: Pick<PseudoterminalManager, 'terminalIdFor'>,
 ): boolean {
   return tab.view === 'plugin' && pty.terminalIdFor(tab.label) !== undefined;
+}
+
+// The terminal a plugin tab's own payload names, read once its plugin's guard has accepted that
+// payload. Read from the payload rather than the PTY registry, because an exited terminal's registry
+// entry is gone and with it the record of which tab owned it.
+export function pluginTabPtyId(
+  tab: Pick<Tab, 'view' | 'plugin'>,
+  plugins: Pick<TabPluginHost, 'isPayload'>,
+): string | undefined {
+  if (tab.view !== 'plugin' || !tab.plugin) return undefined;
+  const payload = tab.plugin.payload;
+  if (!plugins.isPayload(tab.plugin.id, payload) || typeof payload !== 'object' || payload === null) return undefined;
+  return 'ptyId' in payload && typeof payload.ptyId === 'string' ? payload.ptyId : undefined;
 }
 
 // A plugin tab that will own a terminal once its workspace clone lands — the same signal the
