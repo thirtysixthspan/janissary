@@ -290,6 +290,12 @@ function validateGlb(buffer) {
     const view = bufferViews[accessor.bufferView];
     if (view === undefined) throw new Error('accessor references a missing bufferView');
     const offsetBytes = accessor.byteOffset ?? 0;
+    if (!Number.isSafeInteger(offsetBytes) || offsetBytes < 0) {
+      throw new Error('accessor has invalid byteOffset');
+    }
+    if (view.byteStride !== undefined && (!Number.isSafeInteger(view.byteStride) || view.byteStride <= 0)) {
+      throw new Error('bufferView has invalid byteStride');
+    }
     const components = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4, MAT2: 4, MAT3: 9, MAT4: 16 }[accessor.type] ?? 0;
     const elementBytes = components * componentBytes;
     const stride = view.byteStride ?? elementBytes;
@@ -362,11 +368,13 @@ function buildImageGlb(image, payload) {
   }, payload);
 }
 
-function buildMinimalGlb(accessors, { buffers = [{ byteLength: 4 }], viewLength = 4, bufferIndex = 0, payloadLength = 4 } = {}) {
+function buildMinimalGlb(accessors, { buffers = [{ byteLength: 4 }], viewLength = 4, bufferIndex = 0, payloadLength = 4, byteStride } = {}) {
+  const bufferView = { buffer: bufferIndex, byteOffset: 0, byteLength: viewLength };
+  if (byteStride !== undefined) bufferView.byteStride = byteStride;
   const json = {
     asset: { version: '2.0' },
     buffers,
-    bufferViews: [{ buffer: bufferIndex, byteOffset: 0, byteLength: viewLength }],
+    bufferViews: [bufferView],
     accessors,
   };
   return encodeGlb(json, Buffer.alloc(payloadLength));
@@ -2214,6 +2222,40 @@ describe('Yusuf demo GLB validator', () => {
       ]));
       expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/invalid count/);
     }
+  });
+
+  it('rejects a minimal GLB with an invalid accessor byte offset', () => {
+    const fixtures = [
+      ['negative-byte-offset.glb', { bufferView: 0, byteOffset: -4, componentType: 5126, count: 1, type: 'SCALAR' }, {}],
+      ['fractional-byte-offset.glb', { bufferView: 0, byteOffset: 0.5, componentType: 5126, count: 1, type: 'SCALAR' }, { buffers: [{ byteLength: 8 }], viewLength: 8, payloadLength: 8 }],
+      ['string-byte-offset.glb', { bufferView: 0, byteOffset: '0', componentType: 5126, count: 1, type: 'SCALAR' }, {}],
+    ];
+    for (const [name, accessor, options] of fixtures) {
+      const scratchPath = writeScratchGlb(name, buildMinimalGlb([accessor], options));
+      expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/accessor has invalid byteOffset/);
+    }
+  });
+
+  it('rejects a minimal GLB with an invalid buffer view byte stride', () => {
+    const fixtures = [
+      ['fractional-byte-stride.glb', 0.5],
+      ['zero-byte-stride.glb', 0],
+      ['negative-byte-stride.glb', -4],
+      ['string-byte-stride.glb', '4'],
+    ];
+    for (const [name, byteStride] of fixtures) {
+      const scratchPath = writeScratchGlb(name, buildMinimalGlb([
+        { bufferView: 0, componentType: 5126, count: 2, type: 'SCALAR' },
+      ], { buffers: [{ byteLength: 8 }], viewLength: 8, payloadLength: 8, byteStride }));
+      expect(() => validateGlb(readFileSync(scratchPath))).toThrow(/bufferView has invalid byteStride/);
+    }
+  });
+
+  it('accepts a minimal GLB with a valid accessor byte offset and byte stride', () => {
+    const scratchPath = writeScratchGlb('valid-byte-offset-stride.glb', buildMinimalGlb([
+      { bufferView: 0, byteOffset: 4, componentType: 5126, count: 2, type: 'SCALAR' },
+    ], { buffers: [{ byteLength: 16 }], viewLength: 16, payloadLength: 16, byteStride: 8 }));
+    expect(() => validateGlb(readFileSync(scratchPath))).not.toThrow();
   });
 
   it('rejects a minimal GLB whose buffer view references a missing buffer', () => {

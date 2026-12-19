@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Reject malformed accessor byte offsets in the offline GLB deliverable validator.
-
-Existing Issue: The `validateGlb` accessor check in `scripts/demo-yusuf.test.mjs` computes `offsetBytes + last > view.byteLength` without requiring `accessor.byteOffset` to be a non-negative safe integer, so a scratch GLB accessor with a negative, fractional, or string byte offset passes validation even though its byte range starts outside its buffer view, contradicting `product/specs/yusuf-demo-model-validation.md`. Severity: 4/10
-
-Existing Risk: 3/10 - A malformed GLB with an out-of-range or non-integer accessor byte offset passes the deliverable gate and can drive out-of-range or coerced reads in the accessor decoding path instead of being rejected at validation.
-
-Proposal Risk: 1/10 - Adding the offset integer check and focused scratch fixtures rejects malformed metadata while the committed model and all valid accessors keep passing.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2655 "reject malformed accessor byte offsets in the GLB deliverable validator". In `scripts/demo-yusuf.test.mjs` `validateGlb`, resolve `const offsetBytes = accessor.byteOffset ?? 0` and throw an invalid accessor byte-offset error unless `Number.isSafeInteger(offsetBytes) && offsetBytes >= 0` before computing `last`; likewise validate any declared `view.byteStride` as a positive safe integer before using it in the accessor range calculation. Add minimal scratch GLB fixtures in the `Yusuf demo GLB validator` block for negative, fractional, and string `byteOffset` values plus a fractional `byteStride`, asserting they throw the new validation error, and keep the existing valid committed-model and fixture assertions unchanged. Verify by running `npm run test:server -- scripts/demo-yusuf.test.mjs` after the edit and confirming the new fixtures fail on the current validator and pass with the check while the committed model still validates.
-
-
 * Add the plan-promised minimal GLB fixtures for all six accessor component sizes and binary-payload bounds.
 
 Existing Issue: The plan's Tests section promises minimal scratch GLBs covering all six glTF component byte sizes and buffer-view bounds against both the declared buffer length and BIN payload, but `scripts/demo-yusuf.test.mjs` only builds scratch accessors with component types 5122, 5125, and 5126, leaving signed BYTE 5120 completely unexercised and 5121 and 5123 covered only incidentally by the committed model, while its embedded-image payload-overrun fixture is rejected earlier by the buffer-length check so the view and image BIN-payload branches are never reached. Severity: 4/10

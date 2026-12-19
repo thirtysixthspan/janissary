@@ -6,7 +6,7 @@ Every required glTF extension must appear in the vendored loader's supported ext
 
 ### Accessor component sizes
 
-The Yusuf demo model deliverable check measures accessor element sizes with the complete glTF 2.0 component type table: signed and unsigned bytes are one byte, signed and unsigned shorts are two bytes, and unsigned integers and floats are four bytes. An accessor whose component type is not one of those six types is rejected rather than treated as a one-byte element. This component type restriction applies to every accessor, including an accessor with no buffer view. An accessor's count must be a non-negative whole number that can be represented exactly, so its byte range cannot collapse into an invalid range, and the accessor's byte range must fit inside its buffer view.
+The Yusuf demo model deliverable check measures accessor element sizes with the complete glTF 2.0 component type table: signed and unsigned bytes are one byte, signed and unsigned shorts are two bytes, and unsigned integers and floats are four bytes. An accessor whose component type is not one of those six types is rejected rather than treated as a one-byte element. This component type restriction applies to every accessor, including an accessor with no buffer view. An accessor's count and byte offset must each be a non-negative whole number that can be represented exactly, any declared buffer-view byte stride must be a positive whole number that can be represented exactly, and the accessor's byte range must fit inside its buffer view.
 
 ### Buffer view bounds
 
