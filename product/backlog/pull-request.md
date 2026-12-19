@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the `agentNamedTabs: false` label rule hold for every plugin launch path, including an addressed remote launch, from one shared candidate function.
-
-Existing Issue: The new `launchLabelCandidates` honours `agentNamedTabs: false` for local and joined remote launches, but the addressed remote launch still draws from a separate exported `poolThenPrefix` copy, so the flag's contract is true on two of three paths and the pool-then-prefix generator now exists twice. Severity: 3/10
-
-Existing Risk: 3/10 - The next plugin that declares `agentNamedTabs: false` and launches with `remote: { address }` silently gets agent-pool names, contradicting the tab-plugins spec paragraph this pull request added.
-
-Proposal Risk: 1/10 - One generator decides labels for every path, and a test on the addressed path would catch a regression.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "route every unnamed plugin launch's label candidates through launchLabelCandidates". In `src/plugins/launch-tab-remote.ts`, replace `poolThenPrefix(input.declaration.tabLabelPrefix)` with `launchLabelCandidates(input.declaration)` from `src/plugins/launch-tab-label.ts`, then delete the now-unused exported `poolThenPrefix` from `src/plugins/launch-tab-remote-reuse.ts`, leaving the private one in `launch-tab-label.ts` as the only copy. Add a case beside the existing `agentNamedTabs: false` test in `src/plugins/launch-tab.test.ts` (or the remote launch tests that already cover `launch-tab-remote.ts`) asserting an addressed remote launch of such a declaration is labelled from its prefix; the shell plugin's agent-named behaviour (pool first, then `shell`, `shell-2`) must keep passing in the existing `launchTab without a clone` tests.
-
-
 * Anchor the pull request description's behavior examples, screenshots, and How to verify steps to the code paths or test assertions that prove them.
 
 Existing Issue: The description's Behavior examples transcript, both Screenshots claims, and every Do/Expect step in How to verify state outcomes without naming the code path, line, or test assertion that produces each one, so none of them can be checked against the code from the description alone. Severity: 3/10
