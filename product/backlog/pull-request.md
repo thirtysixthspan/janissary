@@ -1,13 +1,3 @@
 <!-- This file is for maintaining work items tied to a pull request and lives on a pull request's own branch while that pull request is open. It should be empty on master, holding no more than this comment and the heading. -->
 
 # pull-request
-
-* Correct the pull request description's "three small host changes" paragraph, which leaves out the new rule that `send` and `schedule` refuse a terminal-owning plugin tab with no command queue.
-
-Existing Issue: The description says there are three small host changes and lists launch labels, the `readToken`/`skipSpaces` re-export and Detach, but the diff also changes `deliverTo` in `src/commands/send.ts` and `canRunSchedules` in `src/schedule/targets.ts` for every plugin, and the description never mentions `send` or `schedule` at all. Severity: 3/10
-
-Existing Risk: 3/10 - A reviewer judging the host surface from the description misses a generic behavior change that refuses `send` and `schedule` for any future terminal-owning plugin that declares no command queue, and approves it unexamined.
-
-Proposal Risk: 1/10 - The description and the diff agree, leaving only the usual chance that a later repair changes the host surface without updating the paragraph.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "add the send and schedule refusal to the description's host-changes paragraph". Edit only the pull request body, after the branch is pushed: in the What section, change "There are three small host changes" to four, and add an item saying `send` and `schedule` now accept a plugin tab that owns a terminal only when its plugin declares a command queue (`supportsCommandQueue` in `src/command-queue/support.ts`, used by `deliverTo` in `src/commands/send.ts` and `canRunSchedules` in `src/schedule/targets.ts`), so `send serve <text>` answers `Tab "serve" does not accept input.`, `schedule … in serve` answers `Tab "serve" cannot run scheduled commands.`, and the New schedule dialog leaves server tabs out, while shell tabs are unchanged. Anchor it to the tests `send delivery › refuses a plugin tab that owns a terminal but declares no command queue, such as a web server tab` in `src/commands/send.test.ts`, `schedule command run › refuses a plugin tab that owns a terminal but declares no command queue, such as a web server tab` in `src/commands/schedule.test.ts`, and `ScheduleManager schedule launch dialog › leaves out a plugin tab that owns a terminal but declares no command queue, such as a web server tab` in `src/schedule/manager.test.ts`. Write the full body to `./temp/pr-body.md` and apply it with `gh pr edit --body-file`; change no code, and leave every other paragraph as written.
