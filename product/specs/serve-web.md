@@ -58,7 +58,7 @@ The row has the shell row's layout:
 
 **Open in page tab** opens the URL in an embedded page tab. **Open in browser** opens it in the operating system's default browser. **Copy URL** copies it through the shared clipboard, so it also reaches clipboard history; after a successful copy its icon shows a check and its name and tooltip read `Copied URL` for about 1.5 seconds. A failed copy changes nothing.
 
-Until the server's port is known, the row omits the URL and its three buttons; the directory, flags and other controls show at once. With a `--port` from 1 to 65535 the port is known from the start. A `--port` above 65535, however many digits it has, shows no URL; it is still passed to the server, which refuses it and exits. Without `--port`, the port is read from the server's startup line, which requires the tab to be open in a browser when the server starts.
+Until the server's port is known, the row omits the URL and its three buttons; the directory, flags and other controls show at once. With a `--port` from 1 to 65535 the port is known from the start. A `--port` above 65535, however many digits it has, shows no URL; it is still passed to the server, which refuses it and exits. Without `--port`, the port is read from the server's startup line, which requires the tab to be open in a browser when the server starts. The line is read only once it has fully arrived, so in a tab narrow enough that the line wraps, a line still being written is never read as a shorter port.
 
 ### When the server stops
 

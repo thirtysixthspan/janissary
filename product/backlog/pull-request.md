@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a startup line that wraps onto the row the cursor still sits on, which the serve tab's port scan today reads as finished and can store as a truncated port for good.
-
-Existing Issue: The client's port scan treats the last logical line above the cursor row as finished even when that line wraps onto the cursor row, so in a narrow terminal where a write ends partway through python's port digits the first row's partial text, such as `port 5` of `port 51234`, matches and is sent as the port, and the server keeps the first report it gets and refuses every later one. Severity: 4/10
-
-Existing Risk: 3/10 - In a docked or narrow server tab whose startup line arrives in two chunks, the row shows, and the page-tab, browser and copy buttons use, a wrong URL for the life of the tab, with no recovery but closing it and serving again, and no test exercises the wrapped-row branch that would catch it.
-
-Proposal Risk: 1/10 - The scan still depends on CPython's startup line carrying `port <n>`, a ceiling the plan already accepts, but a half-written wrapped line can no longer pass for a finished one.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "treat a wrapped startup line still continuing on the cursor row as unfinished in the serve tab's port scan". In `scanReportedPort` in `web/src/plugins/serve/scan-port.ts`, after the loop over finished rows, read the cursor row (`buffer.getLine(buffer.baseY + buffer.cursorY)`); when it has `isWrapped` set, the trailing logical line continues onto that unfinished row, so return undefined rather than running `reportedPort` on it. A logical line the loop already closed with a later non-wrapped row is unaffected. Update the function's comment to say a line that wraps onto the cursor row is left for a later scan. Add a colocated `web/src/plugins/serve/scan-port.test.ts` with a fake buffer (`baseY`, `cursorY`, and `getLine` rows carrying `isWrapped` and `translateToString`) covering four cases: a startup line wrapped across two finished rows reads whole; a line whose continuation sits on the cursor row reads nothing; the same line reads its full port once a following row is finished; and an unwrapped finished startup line reads as today. The `useServeTerminal › sends one port intent once the startup line, written in two chunks, is finished` test in `web/src/plugins/serve/useServeTerminal.test.ts` must keep passing, but its fake terminal never wraps, so it does not cover this change.
-
-
 * Read the serve tab's port only from python's startup line, so a request line that a network client controls can never set the tab's URL.
 
 Existing Issue: While the payload has no port, the client matches `port (\d+)` against every finished row of the server's output and sends the first match, and python logs a malformed request's raw request line (`code 400, message Bad request syntax ('GET /x port 4444 HTTP/1.1')`) into that same output, so whenever the startup line is not the first row matched, a request from anyone who can reach the all-interfaces listener decides the port the tab stores. Severity: 3/10
