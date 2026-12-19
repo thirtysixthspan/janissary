@@ -18,7 +18,7 @@ In a shell tab's command bar any line whose first word is `serve` reaches this c
 
 A refused command opens no tab and answers in the shell with exactly one line:
 
-- Any malformed command line — bare `serve`, a subcommand other than `web`, a second path word, an unknown option, or a `--port` value that is missing or not all digits: `Usage: serve web [<path>] [--port <number>]`
+- Any malformed command line — bare `serve`, a subcommand other than `web` (read in any letter case), a second path word, an unknown option, an unclosed quote, a second `--port`, or a `--port` value that is missing or not all digits: `Usage: serve web [<path>] [--port <number>]`
 - A command from any tab other than a shell tab: `serve web can only be run from a shell tab.`
 - A path that may not be served: `Cannot serve <path>: not a directory inside <area>.`
 
@@ -62,7 +62,7 @@ The row has the shell row's layout:
 
 **Open in page tab** opens the URL in an embedded page tab. **Open in browser** opens it in the operating system's default browser. **Copy URL** copies it through the shared clipboard, so it also reaches clipboard history; after a successful copy its icon shows a check and its name and tooltip read `Copied URL` for about 1.5 seconds. A failed copy changes nothing. When **Open in page tab** or **Open in browser** cannot open the URL, the reason, such as the address offered when no browser is available, is posted to the notifications feed.
 
-Until the server's port is known, the row omits the URL and its three buttons; the directory, flags and other controls show at once. With a `--port` from 1 to 65535 the port is known from the start. A `--port` above 65535, however many digits it has, shows no URL; it is still passed to the server, which refuses it and exits. Without `--port`, the port is read from the server's startup line, which requires the tab to be open in a browser when the server starts. Only the startup line is read: a request line the server logs in the tab never sets the URL, even one that names a port. The line is read only once it has fully arrived, so in a tab narrow enough that the line wraps, a line still being written is never read as a shorter port.
+Until the server's port is known, the row omits the URL and its three buttons; the directory, flags and other controls show at once. With a `--port` from 1 to 65535 the port is known from the start. A `--port` of `0` lets the system choose, as with no `--port`. A `--port` above 65535, however many digits it has, shows no URL; it is still passed to the server, which refuses it and exits. Without `--port`, the port is read from the server's startup line, which requires the tab to be open in a browser when the server starts. Only the startup line is read: a request line the server logs in the tab never sets the URL, even one that names a port. The line is read only once it has fully arrived, so in a tab narrow enough that the line wraps, a line still being written is never read as a shorter port.
 
 ### When the server stops
 
