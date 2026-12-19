@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Document in the published plugin declaration what `agentNamedTabs: false` now does, which differs from leaving the flag out.
-
-Existing Issue: The pull request gives `agentNamedTabs: false` a meaning of its own, where an unnamed launch takes its label from the prefix alone, while an omitted flag still draws labels from the agent-name pool first, but the field's comment in the published `TabPluginDeclaration` still describes only `true` and implies that leaving the flag out names tabs from the prefix. Severity: 3/10
-
-Existing Risk: 3/10 - A plugin author reading the published API omits the flag expecting `<prefix>`, `<prefix>-2` labels, or sets `false` thinking it is the same as omitting it, and ships tabs whose labels come from the agent-name pool or not, against intent, with nothing in the type or its comment saying the three states differ.
-
-Proposal Risk: 1/10 - The comment states the three-way rule, but the rule stays three-valued in code, so a later change to `launchLabelCandidates` or the title naming in `src/plugins/context.ts` can still drift from it unless both are edited together.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2659 "document what agentNamedTabs false does in the published plugin declaration". Rewrite the comment above `agentNamedTabs?: boolean` in `TabPluginDeclaration` in `src/plugins/api.ts` so it states each case: `true`, where an unnamed tab takes a free agent-pool name as both label and title, falling back to the prefix; omitted, where an unnamed tab's label still comes from the pool first and then `tabLabelPrefix`; and `false`, where an unnamed tab's label comes from `tabLabelPrefix` alone (`<prefix>`, `<prefix>-2`, …) on local, joined and addressed remote launches and never from the pool. Confirm each case against `launchLabelCandidates` in `src/plugins/launch-tab-label.ts` and the `declaration.agentNamedTabs === true` naming argument in `src/plugins/context.ts` before writing it, and name `launchLabelCandidates` as the label rule's one home. This is a comment-only change with no behavior change. These tests must keep passing: `names the tab from the prefix alone, skipping the agent-name pool, for agentNamedTabs: false` and `names the tab from the prefix once every pool name is held` in `src/plugins/launch-tab.test.ts`, and the two `agentNamedTabs: false` label tests in `src/plugins/launch-tab-remote.test.ts`. If `src/plugins/documentation.test.ts` or the `product/specs/tab-plugins.md` agent-named paragraph restates this field's meaning, keep it consistent.
-
-
 * Bring the serve help page's Detach note in line with the refusal of a session that only web server tabs hold.
 
 Existing Issue: The last note in `help/serve.md` says Detach stops a remote web server and closes its tab. It never mentions the case the Detach repair added: Detach of a session held only by server tabs is refused with a notice, and the servers keep running. `product/specs/serve-web.md` § Detach and Attach and `src/sessions/actions.ts` now both state that case. Severity: 2/10

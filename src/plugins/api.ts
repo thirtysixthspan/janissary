@@ -70,9 +70,14 @@ export type TabPluginDeclaration = {
   // rather than a list of its own, so the playable types cannot drift from the claimed ones: a
   // plugin claims what it owns once and says of that set whether any of it plays.
   playable?: boolean;
-  // Names this plugin's tabs from the agent-name pool, as an unnamed tab is named, instead of
-  // from `tabLabelPrefix`. The drawn name is the tab's title as well as its label. The prefix and the
-  // plugin's own title remain the fallback once every name in the pool is held by an open tab.
+  // How a tab this plugin opens or launches without a typed name is labelled. The three states differ:
+  // - `true`: the tab takes a free agent-pool name, as an unnamed shell tab does, as both its label and
+  //   its title. The prefix and the plugin's own title remain the fallback once every pool name is held.
+  // - omitted: a tab opened through `openOrFocusTab` is labelled from `tabLabelPrefix`, but an unnamed
+  //   launch still draws a free pool name first and only then the prefix.
+  // - `false`: an unnamed launch is labelled from `tabLabelPrefix` alone — `<prefix>`, `<prefix>-2`, … —
+  //   whether it opens locally, joins a remote workspace or opens on a remote address, never from the pool.
+  // `launchLabelCandidates` in `launch-tab-label.ts` is the one home of the launch label rule.
   agentNamedTabs?: boolean;
   // Asks for the `spawnTerminal` resource: the right to start a process from a payload factory, in
   // any directory the plugin names. A flag rather than a capability entry because the terminal cannot
