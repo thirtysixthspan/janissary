@@ -77,7 +77,7 @@ def _banner_point(u, t):
     z_in = INNER_TOP_Z + t * (INNER_BOTTOM_Z - INNER_TOP_Z)
     z_out = OUTER_TOP_Z + t * (OUTER_BOTTOM_Z - OUTER_TOP_Z)
     width = BANNER_WIDTH * (0.84 + 0.16 * math.sin(math.pi * t))
-    inner_x = STAFF_X - 0.026
+    inner_x = rig.BANNER_TIE_X
     outer_x = inner_x - width - 0.018 * math.sin(2.0 * math.pi * t * 2.0 + 0.4) * u
     x = inner_x + u * (outer_x - inner_x)
     z = z_in + u * (z_out - z_in) + 0.022 * (u ** 1.4) * math.sin(2.0 * math.pi * t * 2.2 + 0.5)
