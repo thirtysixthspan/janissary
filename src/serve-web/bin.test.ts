@@ -41,10 +41,14 @@ describe('bin/serve-web', () => {
   }, 30_000);
 
   it('passes the usage line and status 2 through', async () => {
-    const child = spawn(process.execPath, [BIN], { stdio: ['ignore', 'pipe', 'inherit'] });
+    const PATH = [path.dirname(process.execPath), process.env.PATH].filter(Boolean).join(path.delimiter);
+    const child = spawn(BIN, [], { stdio: ['ignore', 'pipe', 'inherit'], env: { ...process.env, PATH } });
     let output = '';
     child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
-    const code = await new Promise((resolve) => child.on('close', resolve));
+    const code = await new Promise((resolve, reject) => {
+      child.on('error', reject);
+      child.on('close', resolve);
+    });
     expect(output).toBe('Usage: serve-web <directory> [<port>]\n');
     expect(code).toBe(2);
   }, 30_000);

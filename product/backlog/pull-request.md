@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Run the `serve-web` launcher by name in a default-suite test, the way a web server tab starts it, so a lost shebang or executable bit fails a test.
-
-Existing Issue: `src/serve-web/bin.test.ts` starts the launcher as `node bin/serve-web`, so the shebang and the committed executable bit that every web server tab depends on are checked only by the opt-in macOS Seatbelt test. Severity: 2/10
-
-Existing Risk: 3/10 - A tool or checkout that drops the file's mode, or an edit to its first line, breaks every web server tab with `permission denied`, and the default suite stays green.
-
-Proposal Risk: 1/10 - The default suite then runs the launcher by path through its shebang. It still cannot prove that the installed package's `bin` link resolves on a user's PATH.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "exercise bin/serve-web through its shebang in bin.test.ts". In `src/serve-web/bin.test.ts`, change `passes the usage line and status 2 through` to `spawn(BIN, [], …)` instead of `spawn(process.execPath, [BIN], …)`, keeping its `close` wait and its exact usage-line and status-2 assertions. Make sure the spawned environment's `PATH` starts with `path.dirname(process.execPath)` so `#!/usr/bin/env node` finds the running Node. Leave `starts the server, which serves a file on the port its startup line names` spawning through `process.execPath`, so one case still covers the server path independently of the launcher's mode. Verify by temporarily running `chmod -x bin/serve-web` and confirming that the usage case fails with `EACCES`, then restore the mode, and confirm `git diff --summary` shows no mode change.
-
-
 * Report why the `serve-web` launcher failed when it cannot start the server, instead of exiting with no output.
 
 Existing Issue: `bin/serve-web` handles a child `error` event, such as `npx` not on PATH, with `process.exit(1)` and prints nothing, while `product/specs/serve-web.md` says the stopped server's own output "states the reason". Severity: 2/10
