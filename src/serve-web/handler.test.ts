@@ -32,14 +32,14 @@ async function status(url: string): Promise<number> {
   return response.status;
 }
 
-function rawGet(target: string): Promise<{ status: number; body: string }> {
+function rawGet(target: string): Promise<{ status: number; body: string; location: string | undefined }> {
   const { port } = server!.address() as AddressInfo;
   return new Promise((resolve, reject) => {
     request({ host: '127.0.0.1', port, path: target }, (response) => {
       let body = '';
       response.setEncoding('utf8');
       response.on('data', (chunk: string) => { body += chunk; });
-      response.on('end', () => { resolve({ status: response.statusCode ?? 0, body }); });
+      response.on('end', () => { resolve({ status: response.statusCode ?? 0, body, location: response.headers.location }); });
     }).on('error', reject).end();
   });
 }
@@ -229,5 +229,13 @@ describe('refusals', () => {
       expect(response.body, target).not.toContain('outside');
       expect(output.at(-1), target).toContain(`"GET ${target} HTTP/1.1" 404 -`);
     }
+  });
+
+  it('never redirects a // target to another host', async () => {
+    await start();
+    const response = await rawGet('//evil.example/%2f..');
+    expect(response.status).toBe(301);
+    expect(response.location).toBe('/evil.example/%2f../');
+    expect(output.at(-1)).toContain('"GET //evil.example/%2f.. HTTP/1.1" 301 -');
   });
 });

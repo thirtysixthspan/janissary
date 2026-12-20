@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Pin the web server's guard against python's `//` open redirect with an end-to-end handler test, closing the technical-debt gap where only the helper is tested and not its use.
-
-Existing Issue: `requestHandler` reduces a request target that starts with `//` to a single `/` through `normalizedTarget` before `redirectToDirectory` copies the target into `Location`, but the only test is the helper's unit case `reduces leading slashes to one`, so nothing checks that a request reaching the redirect actually passes through it. Severity: 3/10
-
-Existing Risk: 4/10 - A refactor that hands `request.url` straight to `handle` keeps every test green and reopens CPython's CVE-2021-28861 open redirect on any served directory: a link to `http://<host>:<port>//evil.example/%2f..` decodes to the served root, has no trailing slash, and is answered with `Location: //evil.example/%2f../`, which a browser follows to another host.
-
-Proposal Risk: 1/10 - The guard is pinned where a browser reaches it; what remains is a new bypass shape that this one target does not exercise, such as a variant some future client normalizes differently.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "pin the serve-web handler's // open-redirect guard end to end". In `src/serve-web/handler.test.ts`, add a case under `refusals`, for example `never redirects a // target to another host`, that starts the server over the fixture `site` and sends the raw target `//evil.example/%2f..` through the file's `rawGet` helper, which uses `request` from `node:http` so the target reaches the server unnormalized; extend `rawGet` to return the `location` header (or add a sibling helper beside it). Assert the status is `301`, the `Location` header is exactly `/evil.example/%2f../` and so starts with a single `/`, and `output.at(-1)` contains the request line as sent, `"GET //evil.example/%2f.. HTTP/1.1" 301 -`, since the handler logs `request.url` raw. The trace behind the expectation: `normalizedTarget` in `src/serve-web/translate-path.ts` turns the target into `/evil.example/%2f..`, `translatePath` decodes and normalizes that to the served root, `endsWithSlash` in `src/serve-web/handler.ts` sees `..` at the end, and `redirectToDirectory` appends `/`. Confirm the new case fails when `requestHandler` in `src/serve-web/handler.ts` passes `request.url ?? '/'` instead of `normalizedTarget(request.url ?? '/')`, then restore it. No production code changes; `reduces leading slashes to one` in `src/serve-web/translate-path.test.ts` and `redirects a directory without its trailing slash, keeping the query` in `src/serve-web/handler.test.ts` must keep passing unchanged.
-
-
 * Deliver the plan's `501` for a `CONNECT` request, and correct the serve-web spec and the pull request description, which say every method other than `GET` and `HEAD` answers `501`.
 
 Existing Issue: `node:http` routes a `CONNECT` request to the server's `connect` event, which `run` never listens for, so the request never reaches `handle` and its connection is closed with no answer and no log line, and a method name Node's parser does not know, such as `FOO`, gets Node's bare `400`, while plan requirement 11, the spec's "Every other method answers `501`" bullet, and the description's "any other method gets a `501`" all promise python's `501` page and logged line. Severity: 2/10
