@@ -31,7 +31,7 @@ describe('resolveTarget', () => {
   });
 
   it('refuses a sibling whose name starts with the served directory\'s name', async () => {
-    expect(await resolveTarget(site, ['..', 'site-other', 'file.txt'])).toBeUndefined();
+    expect(await resolveTarget(site, ['../site-other/file.txt'])).toBeUndefined();
   });
 
   it('resolves the served directory itself and a file inside it', async () => {

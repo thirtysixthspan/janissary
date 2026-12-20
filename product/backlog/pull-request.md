@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the containment fix plan's sibling-prefix test, so a regression from the `root + sep` check to a bare prefix check fails a test.
-
-Existing Issue: The `resolveTarget` case meant to pin fix-plan requirement 4, that a sibling such as `site-other` is outside `site`, passes `['..', 'site-other', 'file.txt']`, whose first word already lands on the parent directory and is refused by a bare `startsWith(root)` too, so the test cannot tell the required shape from the one the plan rules out. Severity: 3/10
-
-Existing Risk: 3/10 - A later edit that simplifies `insideRoot` to a bare `startsWith(root)` passes every test, and the handler's last containment guard then lets a word holding `../site-other/...` reach a sibling directory whose name starts with the served directory's name.
-
-Proposal Risk: 1/10 - The sibling case then fails under a bare prefix check. The two other guards in `translatePath` still mean an end-to-end request cannot exercise this layer alone, so the guard stays pinned only at the unit level.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "make the resolveTarget sibling-prefix test distinguish root + sep from a bare startsWith". In `src/serve-web/target.test.ts`, change the case `refuses a sibling whose name starts with the served directory's name` to call `resolveTarget(site, ['../site-other/file.txt'])`, one word holding separators. `path.join` turns it into `<base>/site-other/file.txt`, which a bare `startsWith(site)` accepts and `insideRoot` in `src/serve-web/target.ts` refuses. Keep the expectation `toBeUndefined()`. Verify by temporarily changing `insideRoot` to `return candidate.startsWith(root);`, running `npx vitest run src/serve-web/target.test.ts`, and confirming that this case fails while the others pass, then restore it. No production code changes. The other `target.test.ts` cases, `keeps a path with .. inside the served directory` in `src/serve-web/handler.test.ts`, and `src/serve-web/translate-path.test.ts` must keep passing unchanged.
-
-
 * Enforce the rule that `src/serve-web/` imports only `node:` built-ins and its own siblings, which today only a code comment states.
 
 Existing Issue: The sandboxed web server can load only `dist/serve-web/`, `src/serve-web/`, the `tsx` closure, and `package.json`, so one import from elsewhere in `src/` breaks every workspaced server, but nothing enforces this beyond a comment in `target.ts`. Severity: 4/10
