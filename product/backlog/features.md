@@ -3,7 +3,6 @@
 ## ready
 
 
-* replace python3 http server used in server tabs with a node.js server while retaining essentially the same functionality.
 
 
 * Replace the documentation landing page hero image with a hero video of a real OpenCode build.
