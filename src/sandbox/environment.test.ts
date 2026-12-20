@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { agentCredentialEnv, withJanissaryHome, withWorkspaceCredentials, workspaceEnv } from './environment.js';
 import { confinedHarnessSpawn } from './harness-spawn.js';
@@ -132,5 +133,27 @@ describe('spawn path environment', () => {
       janissary: janissaryRoot(), root: '/remote/project', workspace: '/remote/project/.janissary/workspace',
       PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin:/bin`,
     });
+  });
+});
+
+// The install bin/ heads every spawn's PATH, so whatever it holds shadows the system's copy.
+describe('install bin/', () => {
+  const declared = (JSON.parse(readFileSync(path.join(janissaryRoot(), 'package.json'), 'utf8')) as {
+    bin: Record<string, string>;
+  }).bin;
+
+  it('holds no executable in the install bin/ that is not a declared package bin entry', () => {
+    const bin = path.join(janissaryRoot(), 'bin');
+    const executables = readdirSync(bin)
+      .map((name) => path.join(bin, name))
+      .filter((file) => statSync(file).isFile() && (statSync(file).mode & 0o111) !== 0);
+    const targets = new Set(Object.values(declared).map((target) => path.resolve(janissaryRoot(), target)));
+
+    expect(executables.filter((file) => !targets.has(file))).toEqual([]);
+  });
+
+  it('declares no package bin entry under a common system command\'s name', () => {
+    const system = new Set(['git', 'node', 'npm', 'npx', 'sh', 'bash', 'zsh', 'env', 'ls', 'python3']);
+    expect(Object.keys(declared).filter((name) => system.has(name))).toEqual([]);
   });
 });

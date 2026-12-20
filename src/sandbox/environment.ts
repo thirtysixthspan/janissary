@@ -131,7 +131,8 @@ export function withWorkspaceCredentials(env: NodeJS.ProcessEnv, options: Worksp
 // The install's own `bin/` also goes first on PATH, so a command janissary starts by name — the
 // `serve-web` behind a web server tab — resolves to this install's copy, even in a checkout that was
 // never installed or linked. The rest of the PATH keeps its order; with no PATH at all, the system
-// default `execvp` would have searched follows.
+// default `execvp` would have searched follows. Because that directory shadows every later PATH
+// entry, it must hold only the package's own declared `bin` executables.
 const DEFAULT_PATH = '/usr/bin:/bin';
 
 export function withInstallBin(pathValue: string | undefined): string {
