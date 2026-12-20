@@ -12,10 +12,11 @@ import { notify } from '../notifications/index.js';
 import type { MaybePromise } from '../maybe-promise.js';
 import { errorFirstLine, errorText } from '../error-text.js';
 import { writeGitFailureOutput } from '../git/failure-output.js';
+import { commitSuccessText } from '../file-navigator/commit-report.js';
 import { refuseStaleSave } from './stale-save.js';
 import { SAVE_CONFLICT_ERROR } from './save-conflict.js';
 import { refreshSyncedTabs } from './refresh-synced.js';
-import { beginEditorSync, currentEditorForSync, type EditorSyncToken } from './sync-status.js';
+import { beginEditorSync, editorForSync, type EditorSyncToken } from './sync-status.js';
 import { pendingRemoteRename } from './remote-rename.js';
 
 // Write an editor tab's buffer back to disk. `url` is the tab's `/open/<id>` ref, resolved
@@ -203,8 +204,12 @@ async function saveRemote(
 async function syncAfterSave(managers: Managers, token: EditorSyncToken, filePath: string): Promise<void> {
   const result = await managers.gitSync.saveSync(filePath);
   refreshSyncedTabs(managers);
-  const tab = currentEditorForSync(managers, token);
+  const tab = editorForSync(managers, token.runtime);
   if (!tab) return;
+  if ('ok' in result && result.commitSummary !== undefined) {
+    notify(managers, 'file-operation', tab.label, commitSuccessText(result.commitSummary));
+  }
+  if (token.runtime.editorSyncGeneration !== token.generation) return;
   if ('error' in result) {
     notify(managers, 'file-operation', tab.label, `Could not sync ${path.basename(filePath)}: ${errorFirstLine(result.error)}`, {
       openFile: writeGitFailureOutput(tab.label, Date.now(), result.error),

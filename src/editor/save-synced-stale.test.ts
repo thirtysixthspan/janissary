@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { TabManager } from '../tab/manager.js';
 import type { Managers } from '../managers.js';
+import { NotificationQueue } from '../notifications/queue.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { EditorWatchManager } from './watch-manager.js';
 import { contentHash, SAVE_CONFLICT_ERROR } from './save-conflict.js';
@@ -56,6 +57,7 @@ beforeEach(() => {
   managers = {} as Managers;
   managers.shellTranscript = { isWriting: () => false } as unknown as Managers['shellTranscript'];
   managers.tab = new TabManager(managers);
+  managers.notifications = new NotificationQueue();
   managers.editorWatch = new EditorWatchManager(managers);
   const workspace = { createWorktree: () => ({ dir: shared, ready: Promise.resolve() }), remove: vi.fn() };
   managers.gitSync = new GitSync(workspace as unknown as WorkspaceManager);
@@ -100,6 +102,9 @@ describe('saving a git-synced editor tab', () => {
     const tab = managers.tab.tabs.find((t) => t.editor);
     await vi.waitFor(() => expect(tab?.editor?.sync).toBe('synced'), { timeout: 5000 });
     expect(originContent()).toBe(BASE + 'local edit\n');
+    expect(managers.notifications.all).toMatchObject([{
+      event: 'file-operation', tabLabel: tab?.label, message: 'Committed to origin: 1 file changed, 1 insertion(+)',
+    }]);
     expect(git(shared, 'show', '--name-only', '--format=%s', 'HEAD').trim().split('\n')).toEqual(['sync: documentation.md', '', RELATIVE]);
     expect(git(shared, 'status', '--porcelain')).toContain('?? stray.txt');
   });

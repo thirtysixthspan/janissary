@@ -186,8 +186,10 @@ describe('GitSync', () => {
 
   it('a save cycle commits with sync: <filename>, pulls/rebases, then pushes, in order', async () => {
     failPatterns = [['diff', '--cached', '--quiet']];
+    const summary = '1 file changed, 1 insertion(+)';
+    stdoutFor = { 'commit -m sync: bugs.md -- bugs.md': `[detached HEAD abc1234] sync: bugs.md\n ${summary}\n` };
     const sync = new GitSync(makeWorkspace());
-    expect(await sync.saveSync('bugs.md')).toEqual({ ok: true });
+    expect(await sync.saveSync('bugs.md')).toEqual({ ok: true, commitSummary: summary });
     const commands = argLists().map((a) => a.join(' '));
     const commitIndex = commands.findIndex((c) => c.startsWith('commit'));
     const pullIndex = commands.findIndex((c) => c.startsWith('pull'));
@@ -220,7 +222,7 @@ describe('GitSync', () => {
 
   it('skips the commit when there is nothing staged', async () => {
     const sync = new GitSync(makeWorkspace());
-    await sync.saveSync('bugs.md');
+    expect(await sync.saveSync('bugs.md')).toEqual({ ok: true });
     const commands = argLists().map((a) => a[0]);
     expect(commands).not.toContain('commit');
     expect(commands).toContain('push');
@@ -264,7 +266,7 @@ describe('GitSync', () => {
   it('pushes with --no-verify so the project\'s push hooks are skipped', async () => {
     failPatterns = [['diff', '--cached', '--quiet']];
     const sync = new GitSync(makeWorkspace());
-    expect(await sync.saveSync('bugs.md')).toEqual({ ok: true });
+    expect(await sync.saveSync('bugs.md')).toEqual({ ok: true, commitSummary: '' });
     const pushCall = calls.find((c) => c.args[0] === 'push');
     expect(pushCall?.args).toEqual(['push', '--no-verify', 'origin', 'HEAD:master']);
   });
@@ -285,7 +287,7 @@ describe('GitSync sync branch', () => {
     stdoutFor = { [ORIGIN_HEAD]: 'refs/remotes/origin/main\n' };
     failPatterns = [['diff', '--cached', '--quiet']];
     const sync = new GitSync(makeWorkspace());
-    expect(await sync.saveSync('bugs.md')).toEqual({ ok: true });
+    expect(await sync.saveSync('bugs.md')).toMatchObject({ ok: true });
     const commands = commandLines();
     expect(commands).toContain('pull --rebase --autostash origin main');
     expect(commands).toContain('push --no-verify origin HEAD:main');

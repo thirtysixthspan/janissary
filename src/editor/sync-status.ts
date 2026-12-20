@@ -15,7 +15,12 @@ export function beginEditorSync(tab: EditorTab): EditorSyncToken {
 }
 
 export function currentEditorForSync(managers: Managers, token: EditorSyncToken) {
-  if (token.runtime.closing || token.runtime.editorSyncGeneration !== token.generation) return;
+  if (token.runtime.editorSyncGeneration !== token.generation) return;
+  return editorForSync(managers, token.runtime);
+}
+
+export function editorForSync(managers: Managers, runtime: TabRuntime) {
+  if (runtime.closing) return;
   return managers.tab.tabs.find((tab): tab is EditorTab =>
-    tab.runtime === token.runtime && isEditorTab(tab) && tab.editor.sync !== undefined);
+    tab.runtime === runtime && isEditorTab(tab) && tab.editor.sync !== undefined);
 }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, vi } from 'vitest';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -238,13 +238,21 @@ describe('saveFile live shell transcript guard', () => {
 });
 
 describe('saveFile git sync', () => {
-  function setupSynced(saveSync: (filename: string) => Promise<{ ok: true } | { error: string }>) {
+  const scratchDirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of scratchDirs) rmSync(dir, { recursive: true, force: true });
+    scratchDirs.length = 0;
+  });
+
+  function setupSynced(saveSync: Managers['gitSync']['saveSync']) {
     const managers = {} as Managers;
     managers.shellTranscript = notWriting;
     managers.tab = new TabManager(managers);
     managers.editorWatch = { watch: () => {}, markSaved: () => {}, refresh: () => {} } as unknown as Managers['editorWatch'];
     managers.gitSync = { saveSync } as unknown as Managers['gitSync'];
     const dir = mkdtempSync(path.join(tmpdir(), 'janus-save-sync-'));
+    scratchDirs.push(dir);
     const file = path.join(dir, 'synced.txt');
     writeFileSync(file, 'original');
     const url = managers.tab.registerFile(file);
@@ -274,6 +282,33 @@ describe('saveFile git sync', () => {
     expect(tab?.editor?.sync).toBe('syncing');
 
     await vi.waitFor(() => expect(tab?.editor?.sync).toBe('synced'));
+  });
+
+  it('reports a save commit only after the sync cycle succeeds', async () => {
+    const pending = Promise.withResolvers<{ ok: true; commitSummary: string }>();
+    const { managers, url } = setupSynced(() => pending.promise);
+    const tab = managers.tab.editorTabByUrl(url)!;
+    notify.mockClear();
+
+    saveFile(managers, url, 'updated content');
+    expect(notify).not.toHaveBeenCalled();
+
+    pending.resolve({ ok: true, commitSummary: '1 file changed, 1 insertion(+)' });
+    await pending.promise;
+    expect(notify).toHaveBeenCalledExactlyOnceWith(
+      managers, 'file-operation', tab.label, 'Committed to origin: 1 file changed, 1 insertion(+)',
+    );
+  });
+
+  it('does not report a commit for a successful sync with no changes', async () => {
+    const { managers, url } = setupSynced(async () => ({ ok: true }));
+    const tab = managers.tab.editorTabByUrl(url)!;
+    notify.mockClear();
+
+    saveFile(managers, url, 'original');
+
+    await vi.waitFor(() => expect(tab.editor.sync).toBe('synced'));
+    expect(notify).not.toHaveBeenCalled();
   });
 
   it('passes the saved file\'s path to the sync cycle, so it commits that file alone', async () => {
@@ -341,8 +376,33 @@ describe('saveFile git sync', () => {
     await vi.waitFor(() => expect(tab.editor?.sync).toBe('synced'));
   });
 
-  it('does not attribute a pending failure to a replacement editor with the same label', async () => {
-    const pending = Promise.withResolvers<{ ok: true } | { error: string }>();
+  it('reports an earlier save commit while the latest save owns the icon', async () => {
+    const first = Promise.withResolvers<{ ok: true; commitSummary: string }>();
+    const second = Promise.withResolvers<{ ok: true }>();
+    const saveSync = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    const { managers, url } = setupSynced(saveSync);
+    const tab = managers.tab.editorTabByUrl(url)!;
+    notify.mockClear();
+
+    saveFile(managers, url, 'first');
+    saveFile(managers, url, 'second');
+    first.resolve({ ok: true, commitSummary: '' });
+    await first.promise;
+
+    expect(notify).toHaveBeenCalledExactlyOnceWith(managers, 'file-operation', tab.label, 'Committed to origin');
+    expect(tab.editor.sync).toBe('syncing');
+
+    second.resolve({ ok: true });
+    await second.promise;
+    expect(tab.editor.sync).toBe('synced');
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['failure', { error: 'old editor failure' }],
+    ['successful commit', { ok: true, commitSummary: '1 file changed' }],
+  ] as const)('does not attribute a pending %s to a replacement editor with the same label', async (_outcome, result) => {
+    const pending = Promise.withResolvers<typeof result>();
     const { managers, file, url } = setupSynced(() => pending.promise);
     const previous = managers.tab.tabs.find((item) => item.editor)!;
     const refresh = vi.fn();
@@ -356,7 +416,7 @@ describe('saveFile git sync', () => {
     const replacement = managers.tab.editorTab(replacementLabel)!;
     notify.mockClear();
 
-    pending.resolve({ error: 'old editor failure' });
+    pending.resolve(result);
     await pending.promise;
     await vi.waitFor(() => expect(refresh).toHaveBeenCalledWith(replacementLabel));
 

@@ -57,6 +57,8 @@ Saving a synced file writes and confirms the save exactly like an ordinary save 
 2. The shared workspace pulls the latest from the default branch.
 3. The commit is pushed to that branch, with push hooks skipped so a hook defined in the repository cannot reject or delay the sync.
 
+After the push succeeds, the editor reports `Committed to origin` with Git's summary in your notifications. A save with no changes has no commit to report.
+
 Opening, saving, or manually resyncing several synced files queues their sync cycles in request order. Each cycle finishes before the next begins, including recovery after a failed pull. Local save confirmations still appear immediately while a sync waits its turn.
 
 Each git command in a cycle gets 60 seconds. A command that runs longer is stopped, the cycle reports a failure, and the next one in line starts after the stopped cycle finishes cleaning up. One failed cycle never blocks the ones behind it. If you quit Janissary, the command in flight is cancelled and the queued cycles end without starting any more. When several cycles overlap for one tab, only the latest one updates its status icon or reports a failure, so an older cycle can't overwrite a newer result. A tab you close and then reopen under the same name doesn't inherit the old cycle's status.
