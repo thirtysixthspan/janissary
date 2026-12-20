@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Point the sandbox profile's structural tests at the profile spawns actually use, now that the precomputed profiles are unreachable.
-
-Existing Issue: Every real install has `src/serve-web/` or `dist/serve-web/`, so `confinedHarnessSpawn` always builds `sandboxProfile(…, serveWebDirCount)` and never uses `SANDBOX_PROFILE` or `SANDBOX_PROFILE_OFFLINE`, yet the paren-balance, clause-shape, and secret-deny-ordering checks in `src/sandbox/index.test.ts` still test only those two constants. Severity: 3/10
-
-Existing Risk: 3/10 - A malformed or misplaced line from `serveWebReadRules` with a nonzero count, such as an unbalanced paren or a read allow placed after the secret denies, passes every structural test and breaks or weakens every workspaced spawn on macOS.
-
-Proposal Risk: 1/10 - The invariants are checked on the profile shape that runs. The precomputed fast path becomes either tested dead weight or gone, and either choice is now visible.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "run the sandbox profile structure tests over the profile confined spawns actually use". In `src/sandbox/index.test.ts`, change the `sandbox-profile constants` and `sandbox-profile GPU access` describes to iterate over `SANDBOX_PROFILE`, `SANDBOX_PROFILE_OFFLINE`, and `sandboxProfile(false, 0, 0, n)` and `sandboxProfile(true, 0, 0, n)`. Here `n` is `serveWebReads(janissaryRoot()).dirs.length` and also a fixed count such as `3`, so the serve-web rule lines from `src/sandbox/serve-web-reads.ts` are inside every paren-balance and ordering check. Add an assertion that each `SERVE_WEB_READ_<i>_L/R` and `SERVE_WEB_PACKAGE_JSON_L/R` clause appears before the read secret deny. Then decide whether the `SANDBOX_PROFILE` fast path in `confinedHarnessSpawn` (`src/sandbox/harness-spawn.ts`) should stay. If it is removed, keep the exported constants for the tests that still import them and simplify the conditional expectations in `src/sandbox/harness-spawn.test.ts` and `src/sandbox/browser/spawn.test.ts`. Update the sentence in `product/specs/sandbox.md` or the `installReadRule` comment that describes when the precomputed profiles are used. Run `$janissary/scripts/run.mjs check-diff`.
-
-
 * Guard the install `bin/` that now heads every spawn's PATH, so a file added there cannot silently shadow a system command in every terminal.
 
 Existing Issue: `withInstallBin` puts the whole install `bin/` first on the PATH of every spawn, confined or not, local or remote, so any executable file later committed to `bin/` with a common command's name takes precedence over the system's copy in every shell tab, harness, and agent, while nothing checks what `bin/` holds. Severity: 4/10
