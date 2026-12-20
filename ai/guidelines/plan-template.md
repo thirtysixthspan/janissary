@@ -2,6 +2,10 @@
 
 Every task that writes, decomposes, or revises a plan follows this template. Store the Markdown file according to the [plan storage rules](product-management.md#plan-storage) and use [natural line breaks](product-management.md#plan-and-task-formatting).
 
+## File name
+
+Keep each plan file name, including the `.md` extension, at 64 characters or fewer. This limit also applies to subplan files. Shorten a long title to its key words rather than truncating it mid-word. Do not rename existing plans to meet the limit.
+
 ## Title
 
 One line describing the change, suitable for a pull request title.
