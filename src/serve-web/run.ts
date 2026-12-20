@@ -3,7 +3,7 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { getSystemErrorMessage } from 'node:util';
-import { requestHandler, type Write } from './handler.js';
+import { connectHandler, requestHandler, type Write } from './handler.js';
 import { logLine, startupLine } from './log.js';
 
 // `serve-web <directory> [<port>]`: serves the directory on `0.0.0.0`, on the port given or one the
@@ -54,6 +54,7 @@ export async function run(argv: string[], io: RunIo): Promise<Server | undefined
     return undefined;
   }
   const server = createServer(requestHandler(path.resolve(directory), io.write));
+  server.on('connect', connectHandler(io.write));
   return new Promise((resolve) => {
     const onListenError = (error: NodeJS.ErrnoException) => {
       io.write(listenFailure(port, error));

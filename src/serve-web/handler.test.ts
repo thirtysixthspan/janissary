@@ -1,6 +1,6 @@
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { request, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { type AddressInfo, connect } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -41,6 +41,18 @@ function rawGet(target: string): Promise<{ status: number; body: string; locatio
       response.on('data', (chunk: string) => { body += chunk; });
       response.on('end', () => { resolve({ status: response.statusCode ?? 0, body, location: response.headers.location }); });
     }).on('error', reject).end();
+  });
+}
+
+function rawExchange(requestText: string): Promise<string> {
+  const { port } = server!.address() as AddressInfo;
+  return new Promise((resolve, reject) => {
+    let reply = '';
+    const socket = connect(port, '127.0.0.1', () => { socket.write(requestText); });
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk: string) => { reply += chunk; });
+    socket.on('close', () => { resolve(reply); });
+    socket.on('error', reject);
   });
 }
 
@@ -154,6 +166,27 @@ describe('errors', () => {
     expect(body).toContain('<p>Message: Unsupported method (\'POST\').</p>');
     expect(body).toContain('<p>Error code explanation: 501 - Server does not support this operation.</p>');
     expect(output.join('')).toContain('code 501, message Unsupported method (\'POST\')');
+  });
+
+  it('answers CONNECT with 501 and the unsupported-method message, logged', async () => {
+    await start();
+    const reply = await rawExchange('CONNECT example.com:443 HTTP/1.1\r\nHost: example.com:443\r\n\r\n');
+    const [head, body] = reply.split('\r\n\r\n');
+    expect(head).toMatch(/^HTTP\/1\.1 501 Not Implemented\r\n/);
+    expect(head).toContain('\r\nConnection: close');
+    expect(head).toContain('\r\nContent-Type: text/html;charset=utf-8');
+    expect(head).toContain(`\r\nContent-Length: ${Buffer.byteLength(body)}`);
+    expect(body).toContain('<p>Message: Unsupported method (\'CONNECT\').</p>');
+    expect(output.at(-2)).toMatch(/^127\.0\.0\.1 - - \[.+\] code 501, message Unsupported method \('CONNECT'\)\n$/);
+    expect(output.at(-1)).toMatch(/^127\.0\.0\.1 - - \[.+\] "CONNECT example\.com:443 HTTP\/1\.1" 501 -\n$/);
+  });
+
+  it('answers a method name the parser does not know with a bare 400 and no log line', async () => {
+    await start();
+    const logged = output.length;
+    const reply = await rawExchange('FOO / HTTP/1.1\r\nHost: localhost\r\n\r\n');
+    expect(reply).toMatch(/^HTTP\/1\.1 400 /);
+    expect(output).toHaveLength(logged);
   });
 
   it('answers a file requested with a trailing slash with 404', async () => {

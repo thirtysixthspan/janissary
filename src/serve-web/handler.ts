@@ -1,6 +1,7 @@
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { contentType } from './content-type.js';
 import { errorMessage, logLine, requestMessage } from './log.js';
@@ -124,6 +125,26 @@ async function handle(exchange: Exchange, root: string): Promise<void> {
     if (exchange.response.headersSent) exchange.response.destroy();
     else sendError(exchange, 500);
   }
+}
+
+// `node:http` routes `CONNECT` to the server's `connect` event with a bare socket, so its `501` is
+// written by hand, with the same lines, headers, and page `sendError` gives every other method.
+export function connectHandler(write: Write) {
+  return (request: IncomingMessage, socket: Duplex): void => {
+    const address = request.socket.remoteAddress ?? '-';
+    const message = "Unsupported method ('CONNECT')";
+    write(logLine(address, errorMessage(501, message), new Date()));
+    write(logLine(address, requestMessage(`CONNECT ${request.url ?? ''} HTTP/${request.httpVersion}`, 501), new Date()));
+    const body = Buffer.from(errorPage(501, message), 'utf8');
+    const head = [
+      `HTTP/1.1 501 ${statusPhrase(501)}`,
+      `Date: ${new Date().toUTCString()}`,
+      'Connection: close',
+      'Content-Type: text/html;charset=utf-8',
+      `Content-Length: ${body.length}`,
+    ];
+    socket.end(Buffer.concat([Buffer.from(`${head.join('\r\n')}\r\n\r\n`, 'latin1'), body]));
+  };
 }
 
 export function requestHandler(root: string, write: Write) {
