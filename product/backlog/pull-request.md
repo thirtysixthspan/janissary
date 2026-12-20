@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's Seatbelt verification that a sandboxed server is refused files outside its carve-ins, which the sandbox test currently asserts as a startup failure that cannot happen.
-
-Existing Issue: The second case in the opt-in Seatbelt test expects `serve-web` pointed at a directory under `$HOME` outside every carve-in to exit 1 with `Cannot serve <dir>: not a directory.`, but the profile allows `file-read-metadata` throughout `$HOME`, so the server's `stat` succeeds, it starts listening and never exits, and the test waits out its 60-second timeout without killing the server it started. Severity: 5/10
-
-Existing Risk: 5/10 - The first macOS run of `npm run test:sandbox` fails and leaves a sandboxed server running, and the plan's requirement 29 property, that a confined server cannot read outside its carve-ins, stays unverified by any test, so a later widening of the serve-web carve-ins could expose `$HOME` content to network clients unnoticed.
-
-Proposal Risk: 2/10 - The test then proves the refusal by fetching through the running server, leaving only the usual opt-in gap that it runs on a macOS host and not in CI.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "make the serve-web Seatbelt test check that a confined server cannot read a directory outside its carve-ins". In `src/sandbox/serve-web.sandbox.test.ts`, rewrite the `is refused a directory outside its carve-ins` case: start the server with `startServer(workspaceDir, outside)`, wait for its port with `startupPort(run)`, fetch `http://127.0.0.1:<port>/` and `/index.html`, and assert each answers `404` and that the body does not contain `outside the carve-ins`, with `run.session.kill()` in a `finally` as the first case does. This works because `stat` and `lstat` are allowed in `$HOME` (`(allow file-read-metadata (subpath (param "HOME")))` in `src/sandbox/profile.ts`, and the `a non-secret $HOME read outside any carve-in reports EPERM` case in `src/sandbox/live.sandbox.test.ts` shows the same thing), so `indexFile` in `src/serve-web/target.ts` finds `index.html` and `sendFile` in `src/serve-web/handler.ts` gets `EPERM` from `open` and answers python's 404. Rename the case to say what it now checks, for example `serves no file from a directory outside its carve-ins`, and leave the first case alone. Verify with `npm run test:sandbox` on a macOS host outside an already-sandboxed workspace. Nothing else covers this behavior, so the new assertions are the only guard.
-
-
 * Deliver the plan's containment check in the request handler, so the served directory no longer depends only on path translation to keep requests inside it.
 
 Existing Issue: The plan's first design decision requires the handler's containment check to use the `root === resolved || resolved.startsWith(root + sep)` shape from `src/path-containment.ts`, but the handler has no containment check at all and stays inside the served directory only because `translatePath` removes `..` and `resolveTarget` joins one word at a time. Severity: 4/10

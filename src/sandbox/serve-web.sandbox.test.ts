@@ -7,7 +7,8 @@ import { spawnPty, type PtySession } from '../pty.js';
 import { sandboxAvailable } from './index.js';
 
 // A workspaced `serve-web`, started by name the way a web server tab starts it, under Seatbelt: the
-// install bin/ on the spawn's PATH finds it, and the carve-ins let it start and serve.
+// install bin/ on the spawn's PATH finds it, and the carve-ins let it start and serve. A directory
+// under $HOME outside them still starts, since metadata stays readable there, but none of its files is served.
 
 type Run = { session: PtySession; output: () => string; exited: Promise<number> };
 
@@ -64,9 +65,17 @@ describe.skipIf(!sandboxAvailable())('serve-web under the sandbox', () => {
     }
   }, 60_000);
 
-  it('is refused a directory outside its carve-ins', async () => {
+  it('serves no file from a directory outside its carve-ins', async () => {
     const run = startServer(workspaceDir, outside);
-    expect(await run.exited).toBe(1);
-    expect(run.output()).toContain(`Cannot serve ${outside}: not a directory.`);
+    try {
+      const port = await startupPort(run);
+      for (const target of ['/', '/index.html']) {
+        const response = await fetch(`http://127.0.0.1:${port}${target}`);
+        expect(response.status).toBe(404);
+        expect(await response.text()).not.toContain('outside the carve-ins');
+      }
+    } finally {
+      run.session.kill();
+    }
   }, 60_000);
 });

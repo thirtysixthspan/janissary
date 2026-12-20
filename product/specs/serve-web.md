@@ -44,7 +44,7 @@ From a remote shell only the written location is checked. A directory that does 
 
 A server started from a local shell runs on this machine and its URL is `http://localhost:<port>`. A server started from a remote shell runs on the remote host and its URL is `http://<host>:<port>`, naming the remote host the shell connected to. For a shell opened on a saved host, that is the host's stored address, not the saved name the row shows.
 
-A server started from a workspaced shell is confined by the same sandbox as that shell, offline setting included. A server started from a shell with no workspace runs unconfined, as that shell does.
+A server started from a workspaced shell is confined by the same sandbox as that shell, offline setting included. It can be pointed at a directory that shell cannot read and still starts, but it answers not found for every file there. A server started from a shell with no workspace runs unconfined, as that shell does.
 
 The server listens on all network interfaces, locally and on a remote host. While the tab is open, anyone who can reach the serving machine on that port can read the served files. The server does not check the request's `Host` header.
 
