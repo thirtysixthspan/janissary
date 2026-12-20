@@ -13,6 +13,7 @@ import { scrubEnv, workspaceEnv, withJanissaryHome } from './environment.js';
 import { containedStrictly } from '../path-containment.js';
 import type { ProjectTokens } from '../project/tokens.js';
 import { roleAdapterReadDirs, type AdapterReadDir } from './role-adapter-reads.js';
+import { serveWebReadParams, serveWebReads } from './serve-web-reads.js';
 
 // The `sandbox-exec` invocation for a harness spawn this host has already decided to confine: the
 // profile, its `-D` parameters, and the scrubbed environment. Split out of `sandboxSpawn` in
@@ -78,7 +79,7 @@ function packageRootDir(resolvedBin: string): string {
 // the exact executable paths and a separate package-closure allow-list. This keeps the literal and
 // real forms needed for symlinks while preserving ordinary harness behavior. Missing commands use
 // a path that matches nothing so every profile param remains bound.
-function executableAccess(command: string): {
+function executableAccess(command: string, searchPath: string | undefined): {
   self: { literal: string; real: string };
   executable: { literal: string; real: string };
   adapterReads: AdapterReadDir[];
@@ -86,7 +87,7 @@ function executableAccess(command: string): {
   const fallback = '/nonexistent-janissary-self-bin-placeholder';
   const literalBin = command.includes('/')
     ? (existsSync(command) ? command : undefined)
-    : (process.env.PATH ?? '').split(':').filter(Boolean)
+    : (searchPath ?? '').split(':').filter(Boolean)
       .map((dir) => path.join(dir, command))
       .find((candidate) => existsSync(candidate));
   if (!literalBin) {
@@ -160,7 +161,8 @@ export function confinedHarnessSpawn(
   scrubbed.TMPDIR = tmpDir;
 
   const gitObjects = parentGitObjectsDir(dir);
-  const executable = executableAccess(options.selfBinaryHint ?? command);
+  const executable = executableAccess(options.selfBinaryHint ?? command, scrubbed.PATH);
+  const serveWeb = serveWebReads(janissaryRoot());
   const scratchDir = claudeScratchDir();
   const serverNodeDir = serverNodeDirs();
   const playwright = playwrightPackagePaths();
@@ -175,8 +177,8 @@ export function confinedHarnessSpawn(
   scrubbed.JANISSARY_NODE = process.execPath;
   Object.assign(scrubbed, workspaceEnv(tmpDir, options.tokens ?? {}));
 
-  const profile = skillDirs.length > 0 || executable.adapterReads.length > 0
-    ? sandboxProfile(Boolean(options.offline), skillDirs.length, executable.adapterReads.length)
+  const profile = skillDirs.length > 0 || executable.adapterReads.length > 0 || serveWeb.dirs.length > 0
+    ? sandboxProfile(Boolean(options.offline), skillDirs.length, executable.adapterReads.length, serveWeb.dirs.length)
     : options.offline ? SANDBOX_PROFILE_OFFLINE : SANDBOX_PROFILE;
   const dParams = [
     '-D', `WORKSPACE=${workspaceDir}`,
@@ -203,6 +205,7 @@ export function confinedHarnessSpawn(
       '-D', `ROLE_ADAPTER_PACKAGE_${index}_L=${dirs.literal}`,
       '-D', `ROLE_ADAPTER_PACKAGE_${index}_R=${dirs.real}`,
     ]),
+    ...serveWebReadParams(serveWeb),
     ...skillDirs.flatMap((skillDir, index) => {
       const dual = dualPath(skillDir);
       return ['-D', `JANISSARY_SKILL_${index}_L=${dual.literal}`, '-D', `JANISSARY_SKILL_${index}_R=${dual.real}`];

@@ -181,6 +181,22 @@ export default ts.config(
     },
   },
   ...pluginBoundaries,
+  // The web server behind `serve web` tabs runs inside the sandbox from a workspaced shell, which
+  // carves in only `dist/serve-web/`, `src/serve-web/`, the `tsx` closure, and `package.json` (see
+  // `src/sandbox/serve-web-reads.ts`). Placed after the plugin boundaries so its options win for
+  // these files. Tests never run in the sandbox, so they may reach outside.
+  {
+    files: ['src/serve-web/**/*.ts'],
+    ignores: ['src/serve-web/**/*.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        patterns: [{
+          regex: String.raw`^(?!node:|\./)|(?:^|/)\.\.(?:/|$)`,
+          message: 'src/serve-web/ may import only node: built-ins and its own siblings: the sandbox carves in only dist/serve-web/, src/serve-web/, and the tsx closure (src/sandbox/serve-web-reads.ts).',
+        }],
+      }],
+    },
+  },
   // React hooks correctness (web client only).
   {
     files: ['web/src/**/*.ts', 'web/src/**/*.tsx'],
@@ -191,7 +207,7 @@ export default ts.config(
     },
   },
   {
-    files: ['**/*.mjs', '**/*.cjs'],
+    files: ['**/*.mjs', '**/*.cjs', 'bin/serve-web'],
     languageOptions: {
       globals: {
         ...globals.node,

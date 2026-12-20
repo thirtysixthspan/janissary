@@ -32,6 +32,10 @@ Every pull request against `master` runs five checks in `.github/workflows/ci.ym
 
 The `agent-lint` package lint ignores its generated build output, so its results are the same whether or not a build ran first. The root lint skips the `agent-lint` package entirely.
 
+### Extension-free launcher lint
+
+The root lint covers the `serve-web` launcher in `bin/`, which has no file extension, with the same options and Node globals as the package's other `bin/` scripts. Linting that file by name reports its problems rather than skipping it as unmatched.
+
 ### Type tests
 
 Ordinary server tests are not typechecked, so a compile-time rule, such as a field that must stay readonly, is pinned in a type test instead. A type test is a `*.test-d.ts` file beside the code it covers. `npm run typecheck` and the diff-scoped `npm run typecheck:diff` compile every type test, so an expected type error that stops occurring fails the typecheck. Vitest does not run type tests, coverage does not count them, and the production build does not emit them.

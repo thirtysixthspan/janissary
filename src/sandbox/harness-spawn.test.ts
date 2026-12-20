@@ -1,11 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { existsSync, mkdtempSync, mkdirSync, rmSync, realpathSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, rmSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir, homedir } from 'node:os';
 import path from 'node:path';
 import { setGitIdentity } from '../git/identity.js';
 import * as installation from '../janissary-root.js';
 import { confinedHarnessSpawn, type HarnessSpawnOptions } from './harness-spawn.js';
-import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE } from './profile.js';
+import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE, sandboxProfile } from './profile.js';
+import { serveWebReads } from './serve-web-reads.js';
 import { initWorkspaceDir } from '../workspace/index.js';
 
 const { janissaryRoot } = installation;
@@ -51,7 +52,8 @@ describe('confinedHarnessSpawn', () => {
 
       expect(result.command).toBe('sandbox-exec');
       expect(result.env).toMatchObject({
-        janissary: janissaryRoot(), root: project, workspace: path.join(project, '.janissary', 'workspace'), PATH: '/usr/bin',
+        janissary: janissaryRoot(), root: project, workspace: path.join(project, '.janissary', 'workspace'),
+        PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin`,
       });
     } finally {
       initWorkspaceDir(process.cwd());
@@ -267,7 +269,7 @@ describe('confinedHarnessSpawn', () => {
     ]) {
       expect(result.env[kept]).toBe('keep-me');
     }
-    expect(result.env.PATH).toBe('/usr/bin');
+    expect(result.env.PATH).toBe(`${path.join(janissaryRoot(), 'bin')}:/usr/bin`);
   });
 
   it('injects GH_TOKEN when a github token is configured, overriding the scrub', () => {
@@ -391,7 +393,48 @@ describe('confinedHarnessSpawn', () => {
   });
 
   it('uses the offline profile variant when offline is set', () => {
-    expect(build({ offline: true }).args[1]).toBe(SANDBOX_PROFILE_OFFLINE);
+    const serveWebDirs = serveWebReads(janissaryRoot()).dirs.length;
+    expect(build({ offline: true }).args[1])
+      .toBe(serveWebDirs === 0 ? SANDBOX_PROFILE_OFFLINE : sandboxProfile(true, 0, 0, serveWebDirs));
+  });
+
+  it('resolves a bare command through the spawn\'s PATH rather than the server\'s', () => {
+    const binDir = path.join(workspaceDir, 'only-on-spawn-path');
+    mkdirSync(binDir);
+    writeFileSync(path.join(binDir, 'only-here'), '#!/bin/sh\n', { mode: 0o755 });
+    vi.stubEnv('PATH', '/usr/bin');
+    try {
+      const result = confinedHarnessSpawn({}, workspaceDir, 'only-here', [], { PATH: `${binDir}:/usr/bin` });
+      expect(result.args).toContain(`SELF_DIR_L=${binDir}`);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('resolves serve-web to the install bin/ that heads the spawn\'s PATH', () => {
+    const result = confinedHarnessSpawn({}, workspaceDir, 'serve-web', [], { PATH: '/usr/bin' });
+    expect(result.args).toContain(`SELF_DIR_L=${path.join(janissaryRoot(), 'bin')}`);
+  });
+
+  it('binds read-only params for what serve-web runs and the install package.json file', () => {
+    const root = janissaryRoot();
+    const result = build();
+    expect(result.args).toContain(`SERVE_WEB_PACKAGE_JSON_L=${path.join(root, 'package.json')}`);
+    const reads = result.args
+      .filter((value, index) => result.args[index - 1] === '-D' && value.startsWith('SERVE_WEB_READ_'))
+      .map((value) => value.slice(value.indexOf('=') + 1));
+    expect(reads).toContain(path.join(root, 'src', 'serve-web'));
+    if (existsSync(path.join(root, 'dist', 'serve-web'))) expect(reads).toContain(path.join(root, 'dist', 'serve-web'));
+    expect(reads).toContain(realpathSync(path.join(root, 'node_modules', 'tsx')));
+    expect(reads).toContain(realpathSync(path.join(root, 'node_modules', 'esbuild')));
+    expect(reads).not.toContain(path.join(root, 'node_modules'));
+    expect(reads).not.toContain(root);
+
+    const profile = rulesOnly(result.args[1] ?? '');
+    expect(profile).toContain('(literal (param "SERVE_WEB_PACKAGE_JSON_L"))');
+    const forms = profile.split('\n(').filter((text) => text.includes('SERVE_WEB_'));
+    expect(forms).toHaveLength(1);
+    expect(forms[0].startsWith('allow file-read-data file-read-xattr')).toBe(true);
   });
 });
 

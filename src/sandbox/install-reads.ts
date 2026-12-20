@@ -12,7 +12,9 @@
 // no `deny` between them, so splitting it out changes nothing about what is permitted — the secret
 // denies still come after both. The params it names are bound in `index.ts` alongside the rest.
 
-export function installReadRule(skillCount: number, adapterPackageCount: number): string {
+import { serveWebReadRules } from './serve-web-reads.js';
+
+export function installReadRule(skillCount: number, adapterPackageCount: number, serveWebDirCount = 0): string {
   const skillReads = Array.from({ length: skillCount }, (_, index) => `  (subpath (param "JANISSARY_SKILL_${index}_L"))\n  (subpath (param "JANISSARY_SKILL_${index}_R"))`).join('\n');
   const adapterReads = Array.from({ length: adapterPackageCount }, (_, index) => `  (subpath (param "ROLE_ADAPTER_PACKAGE_${index}_L"))\n  (subpath (param "ROLE_ADAPTER_PACKAGE_${index}_R"))`).join('\n');
   return `; A process reading its own executable (and the directory it lives in) is always safe to allow —
@@ -59,6 +61,11 @@ export function installReadRule(skillCount: number, adapterPackageCount: number)
 ; installation-directory carve-ins. Ordinary harness executables under node_modules still widen
 ; SELF_DIR_R to the nearest enclosing tree. Bundled Claude and Codex ACP role adapters instead get
 ; only their executable paths and the package roots in their declared runtime dependency closure.
+; SERVE_WEB_PACKAGE_JSON_L/R and SERVE_WEB_READ_<n>_L/R are what bin/serve-web runs, so a web server
+; started from a workspaced shell can start: the install's package.json file alone (Node reads it to
+; treat the launcher and the compiled server as ES modules), dist/serve-web/, src/serve-web/, and the
+; checkout's tsx closure, whichever exist. Unconditional, like Playwright, because they hold program
+; text and no user data; read-only like every entry here.
 ; Sibling packages, the install root, a checkout's .janissary/, and other paths remain denied unless
 ; another carve-in covers them.
 (allow file-read-data file-read-xattr
@@ -77,5 +84,6 @@ export function installReadRule(skillCount: number, adapterPackageCount: number)
   (subpath (param "JANISSARY_SECURITY_L"))
   (subpath (param "JANISSARY_SECURITY_R"))
 ${adapterReads}${adapterReads ? '\n' : ''}
+${serveWebReadRules(serveWebDirCount)}
 ${skillReads})`;
 }

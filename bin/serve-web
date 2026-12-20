@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+
+// The web server behind a `serve web` tab: runs the compiled server in dist/serve-web/, else the
+// checkout's tsx over src/serve-web/, else `npx tsx`, the same order bin/janus.mjs uses. Attached,
+// so the server's output is the tab's terminal and its exit status is this command's. A signal this
+// launcher receives is passed on, so stopping it never leaves the server holding its port.
+const root = path.join(import.meta.dirname, '..');
+const compiled = path.join(root, 'dist', 'serve-web', 'main.js');
+const source = path.join(root, 'src', 'serve-web', 'main.ts');
+const localTsx = path.join(root, 'node_modules', 'tsx', 'dist', 'cli.mjs');
+const arguments_ = process.argv.slice(2);
+
+let command, commandArguments;
+if (existsSync(compiled)) {
+  command = process.execPath;
+  commandArguments = [compiled, ...arguments_];
+} else if (existsSync(localTsx)) {
+  command = process.execPath;
+  commandArguments = [localTsx, source, ...arguments_];
+} else {
+  command = 'npx';
+  commandArguments = ['tsx', source, ...arguments_];
+}
+
+const child = spawn(command, commandArguments, { stdio: 'inherit' });
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(signal, () => child.kill(signal));
+}
+child.on('error', (error) => {
+  console.error(`serve-web: cannot start ${command}: ${error.message}`);
+  process.exit(1);
+});
+child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

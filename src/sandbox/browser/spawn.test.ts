@@ -9,7 +9,9 @@ import {
   BROWSER_PORT_BAND_COUNT, BROWSER_PORT_BAND_FIRST, BROWSER_PORT_BAND_LAST,
 } from './ports.js';
 import { sandboxAvailable, sandboxSpawn } from '../index.js';
-import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE } from '../profile.js';
+import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE, sandboxProfile } from '../profile.js';
+import { serveWebReads } from '../serve-web-reads.js';
+import { janissaryRoot } from '../../janissary-root.js';
 
 const AMBIENT_SECRETS = {
   PATH: '/usr/bin',
@@ -87,8 +89,9 @@ describe('sandbox browser spawning', () => {
     const workspaceDir = temporaryRoot('sandbox-ws-');
     const plain = sandboxSpawn({ workspaceDir }, 'bash', []);
     const offline = sandboxSpawn({ workspaceDir, offline: true }, 'bash', []);
-    expect(plain.args[1]).toBe(SANDBOX_PROFILE);
-    expect(offline.args[1]).toBe(SANDBOX_PROFILE_OFFLINE);
+    const serveWebDirs = serveWebReads(janissaryRoot()).dirs.length;
+    expect(plain.args[1]).toBe(serveWebDirs === 0 ? SANDBOX_PROFILE : sandboxProfile(false, 0, 0, serveWebDirs));
+    expect(offline.args[1]).toBe(serveWebDirs === 0 ? SANDBOX_PROFILE_OFFLINE : sandboxProfile(true, 0, 0, serveWebDirs));
     for (const result of [plain, offline]) {
       expect(result.args[1]).toContain(`(remote ip "localhost:${BROWSER_PORT_BAND_FIRST}")`);
       expect(result.args.filter((_, index) => result.args[index - 1] === '-D').map((value) => value.split('=', 1)[0]))

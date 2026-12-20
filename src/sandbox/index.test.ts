@@ -9,7 +9,8 @@ import { janissaryRoot } from '../janissary-root.js';
 import { sandboxSpawn } from './index.js';
 import { sandboxAvailable, shouldConfineWorkspace } from './confinement.js';
 import { GPU_ACCESS } from './gpu.js';
-import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE } from './profile.js';
+import { SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE, sandboxProfile } from './profile.js';
+import { serveWebReads } from './serve-web-reads.js';
 import {
   HOME_READ_CARVEINS, HOME_READ_LISTING_DIRS, HOME_WRITE_CARVEOUTS, HOME_WRITE_PREFIX_CARVEOUTS, SECRET_DENY_PATHS,
   LISTING_DIR_PARAMS, READ_CARVEIN_PARAMS, SECRET_DENY_PARAMS, WRITE_CARVEOUT_PARAMS, WRITE_PREFIX_PARAMS,
@@ -30,7 +31,10 @@ function configureUnconfined(): void {
 // whether or not the tab it populates is workspaced.
 function passedThrough(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const root = process.cwd();
-  return { ...env, janissary: janissaryRoot(), root, workspace: path.join(root, '.janissary', 'workspace') };
+  return {
+    ...env, janissary: janissaryRoot(), root, workspace: path.join(root, '.janissary', 'workspace'),
+    PATH: `${path.join(janissaryRoot(), 'bin')}:${env.PATH ?? '/usr/bin:/bin'}`,
+  };
 }
 
 function parenDepth(text: string): number {
@@ -64,9 +68,18 @@ const subpathClause = (param: string): string => `(subpath (param "${param}"))`;
 const literalClause = (param: string): string => `(literal (param "${param}"))`;
 const prefixClause = (param: string): string => `(prefix (param "${param}"))`;
 
+// `confinedHarnessSpawn` builds the profile with the install's serve-web directory count, which a
+// real install never leaves at zero, so the structural checks cover that shape too: at the count
+// this checkout yields and at a fixed one, beside the precomputed constants.
+const SERVE_WEB_PROFILES = [...new Set([serveWebReads(janissaryRoot()).dirs.length, 3])]
+  .flatMap((count) => [false, true].map((offline) => ({ count, profile: sandboxProfile(offline, 0, 0, count) })));
+const HARNESS_PROFILES = [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE, ...SERVE_WEB_PROFILES.map(({ profile }) => profile)];
+const HOME_READ_DENY = '(deny file-read-data file-read-xattr (subpath (param "HOME")))';
+const READ_SECRET_DENY = '(deny file-read-data file-read-xattr\n  (with errno ENOENT)';
+
 describe('sandbox-profile constants', () => {
   it('all harness profiles have balanced parentheses', () => {
-    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) expect(parenDepth(profile)).toBe(0);
+    for (const profile of HARNESS_PROFILES) expect(parenDepth(profile)).toBe(0);
   });
 
   it('the offline variant denies network, the default variant allows it', () => {
@@ -95,7 +108,7 @@ describe('sandbox-profile constants', () => {
     }
   });
 
-  it('emits each table param with its clause shape over both profiles', () => {
+  it('emits each table param with its clause shape over every harness profile', () => {
     const shapes: { params: { literal: string[]; real: string[] }; clause: (param: string) => string; times: number }[] = [
       { params: WRITE_CARVEOUT_PARAMS, clause: subpathClause, times: 1 },
       { params: READ_CARVEIN_PARAMS, clause: subpathClause, times: 1 },
@@ -103,7 +116,7 @@ describe('sandbox-profile constants', () => {
       { params: LISTING_DIR_PARAMS, clause: literalClause, times: 1 },
       { params: WRITE_PREFIX_PARAMS, clause: prefixClause, times: 1 },
     ];
-    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) {
+    for (const profile of HARNESS_PROFILES) {
       for (const { params, clause, times } of shapes) {
         for (const param of [...params.literal, ...params.real]) {
           expect(countOccurrences(profile, clause(param))).toBe(times);
@@ -116,7 +129,7 @@ describe('sandbox-profile constants', () => {
   });
 
   it('uses literal, never subpath, clauses for listing directories', () => {
-    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) {
+    for (const profile of HARNESS_PROFILES) {
       for (const param of [...LISTING_DIR_PARAMS.literal, ...LISTING_DIR_PARAMS.real]) {
         expect(profile).toContain(literalClause(param));
         expect(profile).not.toContain(subpathClause(param));
@@ -130,10 +143,10 @@ describe('sandbox-profile constants', () => {
     const lastIndexOfAny = (profile: string, clause: (param: string) => string, params: { literal: string[]; real: string[] }): number =>
       Math.max(...[...params.literal, ...params.real].map((param) => profile.lastIndexOf(clause(param))));
 
-    for (const profile of [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE]) {
+    for (const profile of HARNESS_PROFILES) {
       const writeSecretDeny = profile.indexOf('(deny file-write*');
-      const readSecretDeny = profile.indexOf('(deny file-read-data file-read-xattr\n  (with errno ENOENT)');
-      const homeReadDeny = profile.indexOf('(deny file-read-data file-read-xattr (subpath (param "HOME")))');
+      const readSecretDeny = profile.indexOf(READ_SECRET_DENY);
+      const homeReadDeny = profile.indexOf(HOME_READ_DENY);
       const broadReadAllow = profile.indexOf('(allow file-read*)');
       const lastWriteCarve = lastIndexOfAny(profile, subpathClause, WRITE_CARVEOUT_PARAMS);
       const lastWritePrefix = lastIndexOfAny(profile, prefixClause, WRITE_PREFIX_PARAMS);
@@ -164,12 +177,28 @@ describe('sandbox-profile constants', () => {
       }
     }
   });
+
+  it('places each serve-web read once, after the $HOME deny and before the read secret deny', () => {
+    const profiles = [{ count: 0, profile: SANDBOX_PROFILE }, { count: 0, profile: SANDBOX_PROFILE_OFFLINE }, ...SERVE_WEB_PROFILES];
+    for (const { count, profile } of profiles) {
+      const dirParams = Array.from({ length: count }, (_, index) => [`SERVE_WEB_READ_${index}_L`, `SERVE_WEB_READ_${index}_R`]).flat();
+      const clauses = [
+        literalClause('SERVE_WEB_PACKAGE_JSON_L'), literalClause('SERVE_WEB_PACKAGE_JSON_R'), ...dirParams.map((param) => subpathClause(param)),
+      ];
+      for (const clause of clauses) {
+        expect(countOccurrences(profile, clause)).toBe(1);
+        expect(profile.indexOf(clause)).toBeGreaterThan(profile.indexOf(HOME_READ_DENY));
+        expect(profile.indexOf(clause)).toBeLessThan(profile.indexOf(READ_SECRET_DENY));
+      }
+      expect(profile).not.toContain(subpathClause(`SERVE_WEB_READ_${count}_L`));
+    }
+  });
 });
 
 describe('sandbox-profile GPU access', () => {
-  const profiles = [SANDBOX_PROFILE, SANDBOX_PROFILE_OFFLINE];
+  const profiles = HARNESS_PROFILES;
 
-  it('includes the GPU rules exactly once in both harness profiles', () => {
+  it('includes the GPU rules exactly once in every harness profile', () => {
     for (const profile of profiles) expect(countOccurrences(profile, GPU_ACCESS)).toBe(1);
   });
 
@@ -259,7 +288,7 @@ describe('sandboxSpawn', () => {
     const result = sandboxSpawn({ workspaceDir, tokens: { github: 'scoped-token' } }, 'bash', [], env);
     expect(result.env.SSH_AUTH_SOCK).toBe('/tmp/agent.sock');
     expect(result.env.NPM_TOKEN).toBe('ambient');
-    expect(result.env.PATH).toBe('/usr/bin');
+    expect(result.env.PATH).toBe(`${path.join(janissaryRoot(), 'bin')}:/usr/bin`);
     expect(result.env.TAVILY_API_KEY).toBeUndefined();
     expect(result.env.TINYFISH_API_KEY).toBeUndefined();
     rmSync(workspaceDir, { recursive: true, force: true });
@@ -380,7 +409,9 @@ describe('sandboxSpawn project paths', () => {
   it('supplies project paths to a process without a workspace too', () => {
     const result = sandboxSpawn({}, 'sh', [], {});
 
-    expect(result.env).toEqual({ janissary: janissaryRoot(), root: project, workspace });
+    expect(result.env).toEqual({
+      janissary: janissaryRoot(), root: project, workspace, PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin:/bin`,
+    });
   });
 
   it('lets shell commands expand paths containing spaces and address a named clone', () => {

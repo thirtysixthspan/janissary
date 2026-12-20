@@ -165,15 +165,15 @@ describe('serve web refusals', () => {
 });
 
 describe('serve web launches', () => {
-  it('starts python3 in isolated mode on port 0, confined to the origin\'s clone, and prints nothing', async () => {
+  it('starts serve-web on port 0, confined to the origin\'s clone, and prints nothing', async () => {
     const { error, spawns, launches, fake } = await run('web site', shellOrigin());
     const site = path.join(clone, 'site');
     expect(error).toBeUndefined();
     expect(fake.note).not.toHaveBeenCalled();
     expect(launches[0]?.request).toEqual({});
     expect(spawns).toEqual([{
-      cwd: site, shell: 'python3',
-      args: ['-I', '-m', 'http.server', '--bind', '0.0.0.0', '--directory', site, '0'],
+      cwd: site, shell: 'serve-web',
+      args: [site, '0'],
       workspace: { dir: clone, offline: false },
     }]);
     expect(launches[0]?.value.payload).toEqual({
@@ -188,7 +188,7 @@ describe('serve web launches', () => {
     expect(launches[0]?.value.payload).toMatchObject({ displayDirectory: '$workspace/alpha', port: 8080 });
   });
 
-  it('passes a --port too large to be a safe integer to python unchanged and stores no port', async () => {
+  it('passes a --port too large to be a safe integer to the server unchanged and stores no port', async () => {
     const { spawns, launches, error } = await run('web --port 99999999999999999999', shellOrigin());
     expect(error).toBeUndefined();
     expect(spawns[0]?.args?.at(-1)).toBe('99999999999999999999');

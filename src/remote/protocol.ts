@@ -319,7 +319,11 @@
 // session record its blocks came from the same way: a peer that never heard of it feeds the
 // entry owner's transcript, exactly as a frame without the field does today, so a nested
 // delegated child's transcript simply never arrives from such a peer.
-export const REMOTE_PROTOCOL_VERSION = 54;
+// Version 55 moves no frame shape: a remote web server's `spawn` frame now names `serve-web`, which
+// the far side runs as its own program found on its install `bin/`, put first on every spawn's PATH.
+// A version-54 peer has neither the program nor that PATH entry, so it would pass the handshake and
+// every remote `serve web` tab would close at spawn; the exact-version handshake refuses it instead.
+export const REMOTE_PROTOCOL_VERSION = 55;
 
 // The single line that flips the channel from a raw terminal to a framed transport. Chosen so it
 // cannot occur in ordinary ssh banner, motd, or authentication output.
