@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Bring `bin/serve-web` under ESLint, which skips it because it has no extension and matches no file glob.
-
-Existing Issue: The lint config matches `src/**/*.ts`, `**/*.mjs`, and `**/*.cjs`, so the extension-free launcher `bin/serve-web` is the only shipped JavaScript in the package that is never linted, unlike its sibling `bin/janus.mjs`. Severity: 2/10
-
-Existing Risk: 3/10 - A later edit to the launcher's signal forwarding or fallback choice can bring in an undefined name or an unhandled path that lint would have flagged, and it ships into every web server tab.
-
-Proposal Risk: 1/10 - The launcher is linted like `bin/janus.mjs`. Lint cannot check that its shebang and executable bit survive, which is a separate check.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "lint the extension-free bin/serve-web launcher". In `eslint.config.mjs`, add `'bin/serve-web'` to the `files` of the block that lints `**/*.mjs` and `**/*.cjs`. If ESLint needs it, also add a `languageOptions` entry for that file with `sourceType: 'module'` and Node globals matching what `bin/janus.mjs` gets. Run `npx eslint bin/serve-web` to confirm that the file is now reported on rather than skipped. A deliberately unused variable, added temporarily, should be flagged. Fix any real findings in `bin/serve-web` without changing behavior. `src/serve-web/bin.test.ts` must keep passing. Run `$janissary/scripts/run.mjs check-diff`.
-
-
 * Run the `serve-web` launcher by name in a default-suite test, the way a web server tab starts it, so a lost shebang or executable bit fails a test.
 
 Existing Issue: `src/serve-web/bin.test.ts` starts the launcher as `node bin/serve-web`, so the shebang and the committed executable bit that every web server tab depends on are checked only by the opt-in macOS Seatbelt test. Severity: 2/10

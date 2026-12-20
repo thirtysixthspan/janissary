@@ -207,7 +207,7 @@ export default ts.config(
     },
   },
   {
-    files: ['**/*.mjs', '**/*.cjs'],
+    files: ['**/*.mjs', '**/*.cjs', 'bin/serve-web'],
     languageOptions: {
       globals: {
         ...globals.node,
