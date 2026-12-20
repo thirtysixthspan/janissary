@@ -242,6 +242,29 @@ describe('serve web launches', () => {
   });
 });
 
+describe('serving a directory from the navigator', () => {
+  it('opens a server on an automatic port for a literal directory path', async () => {
+    const site = path.join(root, 'docs', `"My Site's"`);
+    mkdirSync(site);
+    const { capabilities, spawns, launches } = fakeCapabilities({ label: 'files', view: 'files', cwd: root, root });
+
+    await activate().opener.inline(site, capabilities);
+
+    expect(spawns[0]?.args?.slice(-2)).toEqual([site, '0']);
+    expect(launches[0]?.value.payload).toMatchObject({ directory: site, urlHost: 'localhost' });
+  });
+
+  it('reports a protected project directory without opening a tab', async () => {
+    const { capabilities, launches, fake } = fakeCapabilities({ label: 'files', view: 'files', cwd: root, root });
+    const target = path.join(root, '.janissary');
+
+    await activate().opener.inline(target, capabilities);
+
+    expect(launches).toEqual([]);
+    expect(fake.notifyUser).toHaveBeenCalledExactlyOnceWith(`Cannot serve ${target}: not a directory inside ${root}.`);
+  });
+});
+
 describe('serve intents', () => {
   const PAYLOAD: ServePayload = {
     instanceKey: 'serve-1', ptyId: 'pty1', cols: 80, rows: 24, directory: '/repo/site',

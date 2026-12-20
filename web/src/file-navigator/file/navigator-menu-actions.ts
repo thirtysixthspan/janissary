@@ -97,6 +97,10 @@ export function createFileNavigatorActions({
       row.path,
       selection.selected.has(row.path) ? selection.operationPaths : [row.path],
     ),
+    serveDirectory: (row) => client.send({
+      method: 'fileNavigatorServeDirectory',
+      params: { label, relPath: row.path, root: files.absoluteRoot, address: files.remote?.address },
+    }),
     copy: (row) => copySelectionToClipboards(files.absoluteRoot, [row.path], files.remote?.host),
     copyFilePath: (row) => copyAbsolutePaths(
       files.absoluteRoot,

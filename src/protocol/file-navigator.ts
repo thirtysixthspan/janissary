@@ -51,6 +51,8 @@ export type FileNavigatorSelectionRecord = {
   selected: string[];
 };
 
+export type ServeDirectoryRequest = { label: string; root: string; relPath: string; address?: string };
+
 export type FileNavigatorRpcCall =
   // Expand/collapse one directory row in a file navigator tab. `index` is the tab's position in the
   // server's full tab list (resolved to a label server-side); `path` is the row's tree-relative path.
@@ -134,6 +136,7 @@ export type FileNavigatorRpcCall =
       method: 'fileNavigatorOpen';
       params: { index: number; relPath: string; command: FileOpenerChoice['command'] };
     }
+  | { method: 'fileNavigatorServeDirectory'; params: ServeDirectoryRequest }
   | { method: 'fileNavigatorCreateFile'; params: { label: string; destination: string } }
   | { method: 'fileNavigatorCreateDirectory'; params: { label: string; destination: string } }
   // What a tab plugin contributes for a whole selection of rows, for the row context menu. Replies

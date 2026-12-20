@@ -1,6 +1,6 @@
 import { useRef, useState, type RefObject } from 'react';
 import type React from 'react';
-import type { FileNavigatorRow } from '@shared/protocol';
+import type { FileNavigatorRow, FileNavigatorView } from '@shared/protocol';
 import { normalizeOperationPaths } from './file/navigator-selection';
 import type { useFileNavigatorSelection } from './useFileNavigatorSelection';
 import type { useFileNavigatorDrag } from './useFileNavigatorDrag';
@@ -16,7 +16,7 @@ type RowActions = {
 };
 
 type Params = {
-  rows: FileNavigatorRow[];
+  files: FileNavigatorView;
   selection: ReturnType<typeof useFileNavigatorSelection>;
   drag: ReturnType<typeof useFileNavigatorDrag>;
   containerRef: RefObject<HTMLDivElement | null>;
@@ -28,9 +28,12 @@ type Params = {
 // that component stays under the file-size limit, the same move `useFileNavigatorKeyDown.ts` and
 // `FileNavigatorOverlays.tsx` already represent. Also owns the pending context menu, which is a
 // single piece of state with one setter and one clear and so needs no module of its own.
-export function useFileNavigatorRowEvents({ rows, selection, drag, containerRef, actions }: Params) {
+export function useFileNavigatorRowEvents({ files, selection, drag, containerRef, actions }: Params) {
+  const { rows, absoluteRoot, remote } = files;
+  const address = remote?.address;
   const pointerHandledRef = useRef<string | null>(null);
-  const [menu, setMenu] = useState<PendingContextMenu | null>(null);
+  const [menu, setMenu] = useState<(PendingContextMenu & { root: string; address?: string }) | null>(null);
+  if (menu && (menu.root !== absoluteRoot || menu.address !== address)) setMenu(null);
 
   const onRowMouseDown = (row: FileNavigatorRow, event: React.MouseEvent) => {
     if (event.button !== 0) return;
@@ -67,7 +70,7 @@ export function useFileNavigatorRowEvents({ rows, selection, drag, containerRef,
   const onRowContextMenu = (row: FileNavigatorRow, event: React.MouseEvent) => {
     event.preventDefault();
     if (event.ctrlKey && event.button === 0) return false;
-    setMenu({ row, x: event.clientX, y: event.clientY });
+    setMenu({ row, x: event.clientX, y: event.clientY, root: absoluteRoot, address });
     return true;
   };
 

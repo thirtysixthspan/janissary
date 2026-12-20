@@ -1,4 +1,4 @@
-import type { TabPluginResources, TabPluginServerCapabilities } from '../api.js';
+import { TabPluginRejection, type TabPluginOriginTab, type TabPluginResources, type TabPluginServerCapabilities } from '../api.js';
 import { displayDirectory, resolveServedDirectory, serveArea } from './check-path.js';
 import { parseServeArgument } from './parse-argument.js';
 import { isServePort, type ServePayload } from './shared.js';
@@ -57,10 +57,31 @@ export function serveCommand(argument: string, capabilities: TabPluginServerCapa
   if ('error' in parsed) capabilities.rejectRequest(parsed.error);
   const origin = capabilities.originTab();
   if (origin?.plugin !== 'shell') capabilities.rejectRequest('serve web can only be run from a shell tab.');
+  launchServer(origin, parsed.path, capabilities, parsed.port);
+}
+
+export function serveFromNavigator(directory: string, capabilities: TabPluginServerCapabilities): void {
+  const origin = capabilities.originTab();
+  if (!origin) return;
+  if (origin.provisioning || origin.workspace?.gone || (origin.remote && !origin.workspace?.dir)) {
+    capabilities.notifyUser('Cannot serve this directory: the workspace is unavailable.');
+    return;
+  }
+  try {
+    launchServer(origin, directory, capabilities);
+  } catch (error) {
+    if (!(error instanceof TabPluginRejection)) throw error;
+    capabilities.notifyUser(error.message);
+  }
+}
+
+function launchServer(
+  origin: NonNullable<TabPluginOriginTab>, target: string, capabilities: TabPluginServerCapabilities, port?: string,
+): void {
   const area = serveArea(origin);
-  const directory = resolveServedDirectory(origin, area, parsed.path);
+  const directory = resolveServedDirectory(origin, area, target);
   if (directory === undefined) {
-    capabilities.rejectRequest(`Cannot serve ${parsed.path}: not a directory inside ${area.display}.`);
+    capabilities.rejectRequest(`Cannot serve ${target}: not a directory inside ${area.display}.`);
   }
   const instanceKey = nextInstanceKey();
   const workspace = origin.workspace && origin.workspace.dir !== ''
@@ -74,7 +95,7 @@ export function serveCommand(argument: string, capabilities: TabPluginServerCapa
       title: start.label,
       payload: startServer(resources, {
         instanceKey, directory, display, urlHost: origin.remote ? start.host ?? origin.workspace?.host ?? '' : 'localhost',
-        ...(parsed.port !== undefined && { port: parsed.port }),
+        ...(port !== undefined && { port }),
         ...(workspace && { workspace: origin.remote ? { ...workspace, dir: start.workspaceDir ?? workspace.dir } : workspace }),
       }),
     }),

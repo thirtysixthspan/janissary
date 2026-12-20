@@ -277,6 +277,32 @@ describe('FileNavigatorTab', () => {
     expect((screen.getByLabelText('Commit message') as HTMLInputElement).value).toBe('sync: 3 files');
   });
 
+  it('serves the right-clicked folder while leaving another row selected', () => {
+    const client = { send: vi.fn() } as unknown as JanusClient;
+    const files = makeFiles({ remote: { address: 'alice@devbox', host: 'devbox' } });
+    render(<FileNavigatorTab files={files} client={client} index={0} label="files" />);
+
+    fireEvent.mouseDown(screen.getByText('README.md'), { button: 0 });
+    fireEvent.contextMenu(screen.getByText('src'));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Serve this directory' }));
+
+    expect(client.send).toHaveBeenCalledExactlyOnceWith({
+      method: 'fileNavigatorServeDirectory',
+      params: { label: 'files', root: files.absoluteRoot, relPath: 'src', address: 'alice@devbox' },
+    });
+    expect(screen.getByText('README.md').closest('[role="treeitem"]')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('dismisses the directory menu when the navigator moves to another root', () => {
+    const client = { send: vi.fn() } as unknown as JanusClient;
+    const { rerender } = render(<FileNavigatorTab files={makeFiles()} client={client} index={0} label="files" />);
+    fireEvent.contextMenu(screen.getByText('src'));
+    expect(screen.getByRole('menuitem', { name: 'Serve this directory' })).toBeVisible();
+
+    rerender(<FileNavigatorTab files={makeFiles({ absoluteRoot: '/other' })} client={client} index={0} label="files" />);
+    expect(screen.queryByRole('menuitem', { name: 'Serve this directory' })).toBeNull();
+  });
+
   it('the row menu still opens the message field for its named selection even on a clean tree', () => {
     const client = { send: vi.fn() } as unknown as JanusClient;
     const files = makeFiles({ branch: 'main', changedCount: 0 });

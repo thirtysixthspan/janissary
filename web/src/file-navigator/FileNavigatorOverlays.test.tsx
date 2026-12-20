@@ -123,6 +123,7 @@ function makeMenuActions(overrides: Partial<FileNavigatorMenuActions> = {}): Fil
     open: () => {},
     edit: () => {},
     openWith: () => {},
+    serveDirectory: () => {},
     copy: () => {},
     copyFilePath: () => {},
     paste: () => {},

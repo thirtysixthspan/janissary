@@ -78,7 +78,7 @@ export function FileNavigatorTab({
   const rerootTo = intents.rerootTo;
 
   const rowEvents = useFileNavigatorRowEvents({
-    rows: files.rows,
+    files,
     selection,
     drag,
     containerRef,

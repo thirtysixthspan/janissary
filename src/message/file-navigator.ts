@@ -11,6 +11,7 @@ type FileNavigatorMessage = Extract<ClientMessage, {
     | 'renameFileNavigatorItem' | 'fileNavigatorSearch' | 'revealFileNavigatorItem'
     | 'fileNavigatorOpeners' | 'fileNavigatorSelectionAction' | 'runFileNavigatorSelectionAction'
     | 'fileNavigatorOpen' | 'fileNavigatorCreateFile' | 'fileNavigatorCreateDirectory'
+    | 'fileNavigatorServeDirectory'
     | 'undoFileNavigatorItem' | 'redoFileNavigatorItem'
     | 'reportFileNavigatorSelection' | 'pasteFileNavigatorItems';
 }>;
@@ -115,6 +116,9 @@ export function dispatchFileNavigatorMessage(controller: Controller, message: Fi
       return controller.fileNavigatorOpen(
         message.params.index, message.params.relPath, message.params.command,
       );
+    }
+    case 'fileNavigatorServeDirectory': {
+      return controller.fileNavigatorServeDirectory(message.params);
     }
     case 'fileNavigatorCreateFile': {
       return controller.fileNavigatorCreateFile(message.params.label, message.params.destination);

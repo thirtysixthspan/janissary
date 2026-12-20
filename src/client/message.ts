@@ -34,6 +34,7 @@ export const CLIENT_METHOD_CONTRACTS = {
   fileNavigatorReroot: 'ack',
   fileNavigatorSearch: 'deferred',
   fileNavigatorSelectionAction: 'result',
+  fileNavigatorServeDirectory: 'ack',
   fileNavigatorSetDetail: 'ack',
   fileNavigatorToggle: 'ack',
   focusTab: 'ack',

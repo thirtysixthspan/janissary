@@ -14,6 +14,12 @@ Every accepted command opens its own tab, even for a directory another server ta
 
 In a shell tab's command bar any line whose first word is `serve` reaches this command, so a program named `serve`, such as the npm `serve` package, is run by starting the line with `!` (`!serve -s build`) or by typing it in the terminal.
 
+### File navigator
+
+Right-click a directory row and choose **Serve this directory**. Each use opens and focuses a web server tab for that directory on an unused port, on the local machine or the host that holds the remote tree. The same serving-area rules apply. Serving from a workspace requires a live tab that can launch a terminal in that workspace.
+
+If the directory disappeared, the tree moved, the workspace became unavailable, or the directory cannot be served, the notifications feed shows the reason and no server tab opens.
+
 ### Refusals
 
 A refused command opens no tab and answers in the shell with exactly one line:
@@ -66,7 +72,7 @@ Until the server's port is known, the row omits the URL and its three buttons; t
 
 ### When the server stops
 
-Closing the tab stops the server. Closing the shell that launched it does not: the server runs until its own tab is closed.
+Closing the server tab stops the server. It keeps running when you close the shell or file navigator that launched it.
 
 When the server exits on its own — the port is in use, the system will not grant the port, an offline workspace denies the network, python3 is missing, or it crashes — its tab closes, as an exited shell tab does, and `Web server "<label>" stopped.` is posted to the notifications feed. The server's own output, which states the reason, stays in the tab's recording and transcript. A server that exited while no browser was attached is reported, and its tab closed, the next time the tab is shown. Closing the tab yourself posts no notice.
 

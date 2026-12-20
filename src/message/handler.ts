@@ -136,6 +136,7 @@ function dispatch(controller: Controller, message: ClientMessage, send: Reply): 
     case 'revealFileNavigatorItem':
     case 'fileNavigatorOpeners':
     case 'fileNavigatorOpen':
+    case 'fileNavigatorServeDirectory':
     case 'fileNavigatorCreateFile':
     case 'fileNavigatorCreateDirectory':
     case 'fileNavigatorSelectionAction':
