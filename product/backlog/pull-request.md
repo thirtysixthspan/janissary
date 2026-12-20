@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Deliver the plan's containment check in the request handler, so the served directory no longer depends only on path translation to keep requests inside it.
-
-Existing Issue: The plan's first design decision requires the handler's containment check to use the `root === resolved || resolved.startsWith(root + sep)` shape from `src/path-containment.ts`, but the handler has no containment check at all and stays inside the served directory only because `translatePath` removes `..` and `resolveTarget` joins one word at a time. Severity: 4/10
-
-Existing Risk: 4/10 - No traversal exists today, but any later change to how `translatePath` splits or filters words, such as keeping a decoded separator or a `..` word, would let a network client read files outside the served directory with nothing to stop it, and the end-to-end traversal test would not notice.
-
-Proposal Risk: 2/10 - A second, independent check backs up the word filtering, and the remaining risk is a mistake in the check itself, which a direct unit test covers.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "add the plan's containment check to the serve-web request handler". In `resolveTarget` in `src/serve-web/target.ts`, after building `current` for each word, return `undefined` unless `containedAbsolute(root, current)` (or the equivalent `containedStrictly`) from `src/path-containment.ts` holds, so every candidate path is checked with the shared `root === resolved || resolved.startsWith(root + sep)` helper rather than a new copy. `src/serve-web/` otherwise imports only `node:` built-ins and its own siblings, so confirm that `src/path-containment.ts` imports nothing that `tsc` would need outside `dist/` and that the import keeps the sandbox carve-ins in `src/sandbox/serve-web-reads.ts` sufficient. If it does not, write a three-line local helper of the same shape and say why in a comment. Add a unit test in a new `src/serve-web/target.test.ts` that calls `resolveTarget` directly with a word list containing `..` and with a word containing `/`, and expects `undefined`. The existing `src/serve-web/handler.test.ts` and `src/serve-web/translate-path.test.ts` cases must keep passing unchanged.
-
-
 * Make the handler's end-to-end `..` traversal test send the traversal to the server, since the client collapses it before the request is made.
 
 Existing Issue: The `keeps a path with .. inside the served directory` case in the handler tests fetches `/%2e%2e/outside.txt`, but the WHATWG URL parser behind `fetch` treats `%2e%2e` as a `..` segment and sends `/outside.txt`, so the server never sees a traversal and the 404 it asserts would come back whatever the server did with one. Severity: 3/10

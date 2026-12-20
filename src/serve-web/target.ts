@@ -18,12 +18,21 @@ async function entryKind(entryPath: string): Promise<Target['kind'] | undefined>
   }
 }
 
+// The containment rule of `src/path-containment.ts`, kept here rather than imported: a module outside
+// `src/serve-web/` compiles outside `dist/serve-web/`, which is all the sandbox lets a workspaced
+// shell's server read.
+function insideRoot(root: string, candidate: string): boolean {
+  const prefix = root.endsWith(path.sep) ? root : root + path.sep;
+  return candidate === root || candidate.startsWith(prefix);
+}
+
 export async function resolveTarget(root: string, words: string[]): Promise<Target | undefined> {
   let current = root;
   let kind: Target['kind'] | undefined = 'directory';
   for (const word of words) {
     if (kind !== 'directory') return undefined;
     current = path.join(current, word);
+    if (!insideRoot(root, current)) return undefined;
     kind = await entryKind(current);
   }
   return kind === undefined ? undefined : { kind, path: current };

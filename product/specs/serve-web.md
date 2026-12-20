@@ -58,6 +58,7 @@ The server keeps the behavior of python's `http.server`, with three differences:
 - `HEAD` answers with the same status and headers as `GET`, and no body.
 - Every other method answers `501` with the message `Unsupported method ('<method>')`.
 - A path that does not exist, a file that cannot be read, a file requested with a trailing slash, a path that passes through a symbolic link at any point below the served directory, wherever the link leads, and a path with any part starting with `.` (such as `/.git/config`, `/.env` or `/sub/.hidden/page.html`) all answer `404` with python's error page and the message `File not found`. The target of a link is never read. An `index.html` or `index.htm` that is a symbolic link counts as absent, so its directory shows the listing. A directory that cannot be listed answers `404` with `No permission to list directory`.
+- No request reaches outside the served directory: `..` parts of a path are dropped, and a path that would still lead outside it answers `404` with `File not found`.
 - No response carries `Last-Modified`, and `If-Modified-Since` is ignored, so every `GET` of a file returns the whole file.
 
 Error pages are python's: titled `Error response`, showing the status code, the message, and the status's standard explanation, such as `Nothing matches the given URI` for `404`.
