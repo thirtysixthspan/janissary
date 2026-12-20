@@ -67,7 +67,7 @@
 | `hosts list` | `hosts list` prints the saved hosts as JSON |
 | `hosts remove` | `hosts remove <name>` removes a saved host |
 | `image` | `image <path>` opens an image through the bundled image tab plugin; accepts the same paths and wildcards as `open` |
-| `launcher` | Open or focus the launcher, where a selected command row runs on a second click |
+| `launcher` | Open or focus the launcher and run commands such as Connections by clicking a selected row again |
 | `launcher left` | Dock the launcher in the left sidebar |
 | `launcher right` | Dock the launcher in the right sidebar |
 | `layout` | Set the application window, sidebar, split, or reporting size; see the layout rows below |

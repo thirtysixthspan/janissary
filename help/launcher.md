@@ -13,6 +13,7 @@ Open or focus the launcher in the left sidebar by default, or dock that same tab
 **Use cases**
 
 - Find and run a command from the launcher.
+- Open the app-wide connections tab from the built-in **Connections** row.
 - Find and focus a tab.
 
 **Examples**

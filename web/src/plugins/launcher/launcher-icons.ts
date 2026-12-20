@@ -1,5 +1,5 @@
 import {
-  faBell, faBox, faClock, faClockRotateLeft, faComments, faDatabase, faFolderOpen, faListCheck,
+  faBell, faBox, faClock, faClockRotateLeft, faComments, faDatabase, faFolderOpen, faLink, faListCheck,
   faMagnifyingGlass, faPlug, faRobot, faTerminal, faUserTag, faChevronRight,
 } from '@fortawesome/free-solid-svg-icons';
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core';
@@ -24,6 +24,7 @@ const ICONS: Record<string, IconDefinition> = {
   faClock,
   faClockRotateLeft,
   faPlug,
+  faLink,
   faComments,
   faDatabase,
   faMagnifyingGlass,
