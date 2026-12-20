@@ -29,9 +29,11 @@ Read each guideline below before starting work matching its trigger, and also be
 
 - `src/` — Server (Node.js, CLI, terminal UI); tests colocated as `src/**/*.test.ts` (vitest project `server`)
 - `src/plugins/` — Bundled tab-plugin manifests, shared contracts, lazy server activations, and host infrastructure
+- `src/serve-web/` — The dependency-free Node HTTP server that `bin/serve-web` runs, compiled to `dist/serve-web/`; it imports only `node:` built-ins and its own siblings, as lint enforces, because the sandbox carves in only this server's files (`src/sandbox/serve-web-reads.ts`)
 - `web/src/` — Web UI (React, Vite); tests colocated as `web/src/**/*.test.ts(x)` (vitest project `client`)
 - `web/src/plugins/` — Lazy client entries and React bodies for bundled tab plugins
 - `bin/janus.mjs` — CLI entry point (`janus`)
+- `bin/serve-web` — the web server behind `serve web` tabs, a package `bin` entry (`serve-web`); the install's `bin/` is put first on the PATH of every spawn
 - `product/` — plans, specs, and backlogs for product work (see below)
 - `product/specs/` — functional specs, one file per feature; when a change alters behavior, update the matching spec
 - `product/plans/` — implementation plans by status (see [Plan storage](ai/guidelines/product-management.md#plan-storage))

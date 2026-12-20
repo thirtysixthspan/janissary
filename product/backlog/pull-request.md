@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Update the `AGENTS.md` project structure to name the new `serve-web` executable and its server directory, as architecture principle 10 requires.
-
-Existing Issue: `AGENTS.md` still lists `bin/janus.mjs` as the only entry point and says nothing of `bin/serve-web` or `src/serve-web/`, though this pull request adds a second shipped executable and a top-level server directory with its own build and sandbox constraints. Severity: 2/10
-
-Existing Risk: 3/10 - An agent orienting from the project structure misses that `bin/` now holds a package executable on every spawn's PATH and that `src/serve-web/` must stay self-contained, and makes a change that breaks one of them.
-
-Proposal Risk: 1/10 - The structure names both. An agent that skips `AGENTS.md` still learns the constraint only from the specs and the code.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "add bin/serve-web and src/serve-web/ to the AGENTS.md project structure". In `AGENTS.md` under "Project structure", next to the `bin/janus.mjs` entry, add a line for `bin/serve-web`: the web server behind `serve web` tabs, a package `bin` entry, with the install's `bin/` put first on every spawn's PATH. Add a line for `src/serve-web/`: the dependency-free Node HTTP server it runs, compiled to `dist/serve-web/`, which imports only `node:` built-ins and its siblings because of the sandbox carve-ins in `src/sandbox/serve-web-reads.ts`. Keep `CLAUDE.md` as the one-line `@AGENTS.md` include. No code or test changes. Check the edit against `ai/guidelines/developer-documentation.md` for wording.
-
-
 * Handle a server error raised after the web server is listening, which today exits the server with a misleading "Cannot listen" line.
 
 Existing Issue: `run` in `src/serve-web/run.ts` registers its listen-failure `error` listener with `once` and never removes it after `listen` succeeds, so the first later server error, such as an `accept` failure under file-descriptor exhaustion, prints `Cannot listen on port <port>: …` and exits status 1, closing a tab whose server was already serving. Severity: 3/10
