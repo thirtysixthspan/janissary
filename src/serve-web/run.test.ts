@@ -70,4 +70,18 @@ describe('run', () => {
     expect(result.output).toBe(`Serving HTTP on 0.0.0.0 port ${port} (http://0.0.0.0:${port}/) ...\n`);
     expect(result.codes).toEqual([]);
   });
+
+  it('logs a server error raised after listening and keeps serving', async () => {
+    const { result, io: runIo } = io();
+    const server = await run([base], runIo);
+    servers.push(server!);
+    const { port } = server!.address() as AddressInfo;
+    server!.emit('error', Object.assign(new Error('accept EMFILE'), { errno: -os.constants.errno.EMFILE, code: 'EMFILE' }));
+    expect(result.codes).toEqual([]);
+    expect(result.output).not.toContain('Cannot listen');
+    expect(result.output).toMatch(/\n- - - \[\d{2}\/\w{3}\/\d{4} \d{2}:\d{2}:\d{2}\] Server error: too many open files \(EMFILE\)\n$/);
+    const response = await fetch(`http://127.0.0.1:${port}/`);
+    await response.text();
+    expect(response.status).toBe(200);
+  });
 });

@@ -4,11 +4,12 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { getSystemErrorMessage } from 'node:util';
 import { requestHandler, type Write } from './handler.js';
-import { startupLine } from './log.js';
+import { logLine, startupLine } from './log.js';
 
 // `serve-web <directory> [<port>]`: serves the directory on `0.0.0.0`, on the port given or one the
 // system assigns, printing python's startup line once listening. Every failure before that is one
-// plain line and an exit status. Output and exit are injected so a test can drive a run in-process.
+// plain line and an exit status; a server error after it is logged and the server keeps serving.
+// Output and exit are injected so a test can drive a run in-process.
 
 export type RunIo = { write: Write; exit: (code: number) => void };
 
@@ -24,9 +25,13 @@ async function isDirectory(directory: string): Promise<boolean> {
   }
 }
 
-function listenFailure(port: string, error: NodeJS.ErrnoException): string {
+function errorReason(error: NodeJS.ErrnoException): string {
   const message = typeof error.errno === 'number' ? getSystemErrorMessage(error.errno) : error.message;
-  return `Cannot listen on port ${port}: ${message} (${error.code ?? 'unknown'}).\n`;
+  return `${message} (${error.code ?? 'unknown'})`;
+}
+
+function listenFailure(port: string, error: NodeJS.ErrnoException): string {
+  return `Cannot listen on port ${port}: ${errorReason(error)}.\n`;
 }
 
 // Resolves with the listening server, or with nothing once a failure has been written and the exit
@@ -50,12 +55,17 @@ export async function run(argv: string[], io: RunIo): Promise<Server | undefined
   }
   const server = createServer(requestHandler(path.resolve(directory), io.write));
   return new Promise((resolve) => {
-    server.once('error', (error: NodeJS.ErrnoException) => {
+    const onListenError = (error: NodeJS.ErrnoException) => {
       io.write(listenFailure(port, error));
       io.exit(1);
       resolve(undefined);
-    });
+    };
+    server.once('error', onListenError);
     server.listen(Number(port), '0.0.0.0', () => {
+      server.off('error', onListenError);
+      server.on('error', (error: NodeJS.ErrnoException) => {
+        io.write(logLine('-', `Server error: ${errorReason(error)}`, new Date()));
+      });
       io.write(startupLine((server.address() as AddressInfo).port));
       resolve(server);
     });

@@ -72,6 +72,8 @@ The server is the `serve-web` executable shipped in the Janissary package's `bin
 - A port above 65535: `Cannot listen on port <port>: not a port from 0 to 65535.`, exit status 1.
 - A port it cannot listen on: `Cannot listen on port <port>: <reason> (<code>).`, such as `Cannot listen on port 8080: address already in use (EADDRINUSE).`, exit status 1.
 
+An error after it is listening, such as running out of file descriptors while accepting a connection, does not end the server: it logs `- - - [dd/Mon/yyyy hh:mm:ss] Server error: <reason> (<code>)`, such as `Server error: too many open files (EMFILE)`, and keeps serving.
+
 It finds Node by name on the terminal's `PATH`. From a built installation it runs the compiled server; in an unbuilt development checkout it runs the source through the checkout's `tsx`, else through `npx tsx`. A server started from a workspaced shell starts inside the sandbox either way, except through `npx tsx` (see [[sandbox]]).
 
 ### The web server tab

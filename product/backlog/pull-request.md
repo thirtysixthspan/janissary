@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Handle a server error raised after the web server is listening, which today exits the server with a misleading "Cannot listen" line.
-
-Existing Issue: `run` in `src/serve-web/run.ts` registers its listen-failure `error` listener with `once` and never removes it after `listen` succeeds, so the first later server error, such as an `accept` failure under file-descriptor exhaustion, prints `Cannot listen on port <port>: …` and exits status 1, closing a tab whose server was already serving. Severity: 3/10
-
-Existing Risk: 3/10 - Under a burst of connections that exhausts descriptors, a running server dies with a line that blames the port, where python's server would drop the one connection and keep serving, and the user is sent to debug the wrong cause.
-
-Proposal Risk: 1/10 - A post-listen error is logged and the server keeps running. A persistent error now repeats in the log rather than closing the tab, which is visible but noisy.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "stop treating a post-listen server error as a listen failure in serve-web". In `src/serve-web/run.ts`, keep the listen-failure handler only until `listen` succeeds: name it, and in the `listen` callback call `server.off('error', onListenError)` before printing the startup line. Then attach a separate `server.on('error', …)` that writes one escaped line in python's error-log shape, built with `logLine` from `src/serve-web/log.ts` (for example `- - - [<date>] <message> (<code>)`), and does not exit. Add a case to `src/serve-web/run.test.ts` that starts a server with `run([base], io)`, emits `server.emit('error', Object.assign(new Error('x'), { code: 'EMFILE' }))`, and asserts no exit code was recorded, the output has no `Cannot listen` line, and the server still answers a request. Existing `run.test.ts` cases, including `prints one line and exits 1 when the port is held`, must keep passing. Update the failure list in `product/specs/serve-web.md` to say that an error after listening is logged rather than ending the server.
-
-
 * Bring `bin/serve-web` under ESLint, which skips it because it has no extension and matches no file glob.
 
 Existing Issue: The lint config matches `src/**/*.ts`, `**/*.mjs`, and `**/*.cjs`, so the extension-free launcher `bin/serve-web` is the only shipped JavaScript in the package that is never linted, unlike its sibling `bin/janus.mjs`. Severity: 2/10
