@@ -44,7 +44,7 @@ describe('bin/serve-web', () => {
     const child = spawn(process.execPath, [BIN], { stdio: ['ignore', 'pipe', 'inherit'] });
     let output = '';
     child.stdout.on('data', (chunk: Buffer) => { output += chunk.toString(); });
-    const code = await new Promise((resolve) => child.on('exit', resolve));
+    const code = await new Promise((resolve) => child.on('close', resolve));
     expect(output).toBe('Usage: serve-web <directory> [<port>]\n');
     expect(code).toBe(2);
   }, 30_000);

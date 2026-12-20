@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the `bin/serve-web` usage test wait for the child's output to close, not just for its exit, before it compares the output.
-
-Existing Issue: The `passes the usage line and status 2 through` case in `src/serve-web/bin.test.ts` resolves on the child's `exit` event and then asserts the collected stdout, but Node documents that stdio streams may still be open when `exit` fires, so the usage line can arrive after the assertion. Severity: 3/10
-
-Existing Risk: 3/10 - The case fails now and then on a loaded machine or CI runner with an empty output string, which costs a rerun and teaches people to ignore real failures in this file.
-
-Proposal Risk: 1/10 - Waiting for `close` is the documented point at which output is complete, so only a hung child, which the test timeout already catches, can still fail it.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "wait for close rather than exit in the bin/serve-web usage test". In `src/serve-web/bin.test.ts`, change the usage case's `child.on('exit', resolve)` to `child.on('close', resolve)`. `close` passes the same exit code once every stdio stream has ended. Leave the first case's `exit` listeners alone: it reads the port from streamed data and only needs `exit` to reject or to know the child is gone. Run `npx vitest run src/serve-web/bin.test.ts` several times to confirm it is stable. No other test depends on this file.
-
-
 * Anchor the pull request description's behavior examples, screenshot claims, and How to verify expectations to the code or tests that prove them.
 
 Existing Issue: The description's Behavior examples transcripts, its three Screenshots captions, and every Do/Expect line under How to verify state an outcome without naming the code path or test assertion behind it, such as `run` in `src/serve-web/run.ts` for the failure lines or the refusal cases in `src/serve-web/handler.test.ts` for the 404s. Severity: 2/10
