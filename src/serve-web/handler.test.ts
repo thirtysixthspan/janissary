@@ -1,5 +1,5 @@
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
-import type { Server } from 'node:http';
+import { request, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -30,6 +30,18 @@ async function status(url: string): Promise<number> {
   const response = await get(url);
   await response.arrayBuffer();
   return response.status;
+}
+
+function rawGet(target: string): Promise<{ status: number; body: string }> {
+  const { port } = server!.address() as AddressInfo;
+  return new Promise((resolve, reject) => {
+    request({ host: '127.0.0.1', port, path: target }, (response) => {
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', (chunk: string) => { body += chunk; });
+      response.on('end', () => { resolve({ status: response.statusCode ?? 0, body }); });
+    }).on('error', reject).end();
+  });
 }
 
 async function header(url: string, name: string): Promise<string | null> {
@@ -210,8 +222,12 @@ describe('refusals', () => {
 
   it('keeps a path with .. inside the served directory', async () => {
     await writeFile(path.join(base, 'outside.txt'), 'outside');
-    const url = await start();
-    const response = await get(`${url}/%2e%2e/outside.txt`);
-    expect(response.status).toBe(404);
+    await start();
+    for (const target of ['/../outside.txt', '/%2e%2e/outside.txt', '/sub/..%2f..%2foutside.txt', '/%2E%2E%2Foutside.txt']) {
+      const response = await rawGet(target);
+      expect(response.status, target).toBe(404);
+      expect(response.body, target).not.toContain('outside');
+      expect(output.at(-1), target).toContain(`"GET ${target} HTTP/1.1" 404 -`);
+    }
   });
 });

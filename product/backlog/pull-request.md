@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Make the handler's end-to-end `..` traversal test send the traversal to the server, since the client collapses it before the request is made.
-
-Existing Issue: The `keeps a path with .. inside the served directory` case in the handler tests fetches `/%2e%2e/outside.txt`, but the WHATWG URL parser behind `fetch` treats `%2e%2e` as a `..` segment and sends `/outside.txt`, so the server never sees a traversal and the 404 it asserts would come back whatever the server did with one. Severity: 3/10
-
-Existing Risk: 4/10 - A regression that let a `..` in the request target escape the served directory would still pass the only handler-level traversal test, leaving just the word-level unit test in `translate-path.test.ts` between a network client and files outside the directory.
-
-Proposal Risk: 2/10 - The test then puts raw traversal targets on the wire and checks the server's answer, and the remaining gap is encodings it does not list.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "make the serve-web handler traversal test send its target unnormalized". In `src/serve-web/handler.test.ts`, replace the `fetch` in `keeps a path with .. inside the served directory` with a request that sends the target exactly as written: `http.request({ host: '127.0.0.1', port, path: target })` from `node:http`, or a raw `GET <target> HTTP/1.1` written on a `node:net` socket. Loop over `/../outside.txt`, `/%2e%2e/outside.txt`, `/sub/..%2f..%2foutside.txt`, and `/%2E%2E%2Foutside.txt`, with `outside.txt` written in `base`, which is the served directory's parent. For each, assert the status is `404` and the body does not contain `outside`, and check that the logged request line in `output` shows the target as sent, which proves the server received it. Keep the helper small and local to the test file. The other handler cases are unaffected and must keep passing.
-
-
 * Make the `bin/serve-web` usage test wait for the child's output to close, not just for its exit, before it compares the output.
 
 Existing Issue: The `passes the usage line and status 2 through` case in `src/serve-web/bin.test.ts` resolves on the child's `exit` event and then asserts the collected stdout, but Node documents that stdio streams may still be open when `exit` fires, so the usage line can arrive after the assertion. Severity: 3/10
