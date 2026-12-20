@@ -147,7 +147,8 @@ carve-in allows → secret denies last (so a secret path stays denied even insid
   absent, as `tsx` is from a published install, adds nothing. The launcher itself in `bin/` is
   readable as the executable's own directory. A checkout with neither `dist/serve-web/` nor its own
   `tsx` falls back to `npx tsx`, which needs the network and the npm cache, so a sandboxed server
-  there fails to start. `ai/`, `scripts/`, `security/`, and these are the only unconditional
+  there fails to start. These carve-ins are enough because the server's own modules import only
+  Node's built-ins and each other, and lint rejects any other import in them. `ai/`, `scripts/`, `security/`, and these are the only unconditional
   installation carve-ins. The
   separate `SELF_DIR_L`/`SELF_DIR_R` executable carve-in also exposes the nearest enclosing
   `node_modules` tree when an ordinary harness or ACP agent executable resolves inside one. Bundled

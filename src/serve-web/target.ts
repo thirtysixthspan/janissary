@@ -18,9 +18,8 @@ async function entryKind(entryPath: string): Promise<Target['kind'] | undefined>
   }
 }
 
-// The containment rule of `src/path-containment.ts`, kept here rather than imported: a module outside
-// `src/serve-web/` compiles outside `dist/serve-web/`, which is all the sandbox lets a workspaced
-// shell's server read.
+// The containment rule of `src/path-containment.ts`, copied because `src/serve-web/` may import only
+// `node:` built-ins and its siblings (the `src/serve-web/` block in `eslint.config.mjs`).
 function insideRoot(root: string, candidate: string): boolean {
   const prefix = root.endsWith(path.sep) ? root : root + path.sep;
   return candidate === root || candidate.startsWith(prefix);

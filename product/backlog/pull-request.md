@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Enforce the rule that `src/serve-web/` imports only `node:` built-ins and its own siblings, which today only a code comment states.
-
-Existing Issue: The sandboxed web server can load only `dist/serve-web/`, `src/serve-web/`, the `tsx` closure, and `package.json`, so one import from elsewhere in `src/` breaks every workspaced server, but nothing enforces this beyond a comment in `target.ts`. Severity: 4/10
-
-Existing Risk: 5/10 - A routine refactor, such as importing the shared `containedAbsolute` from `src/path-containment.ts` (the very helper the fix plan had to avoid), passes lint and the default test suite, and workspaced web server tabs then fail to start. Only the opt-in macOS Seatbelt test would catch it.
-
-Proposal Risk: 2/10 - Lint rejects such an import at once. A dynamic `import()` or a package dependency added outside lint's view could still slip past, and the opt-in Seatbelt test remains the only end-to-end check.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "add a lint rule keeping src/serve-web imports inside src/serve-web and node: built-ins". In `eslint.config.mjs`, add a block with `files: ['src/serve-web/**/*.ts']` and `ignores: ['src/serve-web/**/*.test.ts']`. It sets `no-restricted-imports` with patterns that reject any relative specifier leaving the directory (`../*`) and any bare package specifier, with a message saying the sandbox carves in only `dist/serve-web/`, `src/serve-web/`, and the tsx closure (see `src/sandbox/serve-web-reads.ts`). Keep `node:` specifiers allowed. Confirm that the current modules (`handler.ts`, `target.ts`, `translate-path.ts`, `run.ts`, `log.ts`, `pages.ts`, `content-type.ts`, `main.ts`) pass. Then confirm that a temporary `import { containedAbsolute } from '../path-containment.js'` in `src/serve-web/target.ts` is reported, and revert it. Shorten the comment on `insideRoot` in `src/serve-web/target.ts` so it points at the rule. Add one sentence to the `src/serve-web/` part of `product/specs/serve-web.md` or `product/specs/sandbox.md` stating the boundary. Tests (`log.test.ts` imports `../plugins/serve/shared.js`) stay exempt because they never run in the sandbox. Run `$janissary/scripts/run.mjs check-diff`.
-
-
 * Update the `AGENTS.md` project structure to name the new `serve-web` executable and its server directory, as architecture principle 10 requires.
 
 Existing Issue: `AGENTS.md` still lists `bin/janus.mjs` as the only entry point and says nothing of `bin/serve-web` or `src/serve-web/`, though this pull request adds a second shipped executable and a top-level server directory with its own build and sandbox constraints. Severity: 2/10
