@@ -32,6 +32,7 @@ describe('ConversationSessions', () => {
     new ConversationSessions().session('first', { harness: 'opencode', model: 'google/gemini' }, '/tmp/first', { onError: vi.fn() });
 
     const [options] = mocks.connectAcp.mock.calls[0] as [AcpOptions & { env: Record<string, string> }];
+    expect(options).toMatchObject({ command: 'opencode', args: ['acp'] });
     expect(JSON.parse(options.env.OPENCODE_CONFIG_CONTENT)).toEqual({ model: 'google/gemini' });
   });
 
