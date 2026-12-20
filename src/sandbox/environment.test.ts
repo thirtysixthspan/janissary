@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import path from 'node:path';
 import { agentCredentialEnv, withJanissaryHome, withWorkspaceCredentials, workspaceEnv } from './environment.js';
+import { confinedHarnessSpawn } from './harness-spawn.js';
+import { sandboxSpawn } from './index.js';
 import { janissaryRoot } from '../janissary-root.js';
 import { initWorkspaceDir } from '../workspace/index.js';
 import { workspaceDirectories } from '../workspace/directories.js';
@@ -92,7 +94,22 @@ describe('spawn path environment', () => {
       janissary: janissaryRoot(),
       root: process.cwd(),
       workspace: path.join(process.cwd(), '.janissary', 'workspace'),
+      PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin:/bin`,
     });
+  });
+
+  it('puts the install bin/ first on PATH, keeping the rest in order without repeating it', () => {
+    const bin = path.join(janissaryRoot(), 'bin');
+    expect(withJanissaryHome({ PATH: '/opt/bin:/usr/bin' }).PATH).toBe(`${bin}:/opt/bin:/usr/bin`);
+    expect(withJanissaryHome({ PATH: `/opt/bin:${bin}:/usr/bin` }).PATH).toBe(`${bin}:/opt/bin:/usr/bin`);
+    expect(withJanissaryHome(withJanissaryHome({ PATH: '/usr/bin' })).PATH).toBe(`${bin}:/usr/bin`);
+  });
+
+  it('puts the install bin/ first for an unconfined spawn and a sandboxed one', () => {
+    const bin = path.join(janissaryRoot(), 'bin');
+    expect(sandboxSpawn({}, 'serve-web', [], { PATH: '/usr/bin' }).env.PATH).toBe(`${bin}:/usr/bin`);
+    const confined = confinedHarnessSpawn({}, path.join(process.cwd(), 'temp', 'path-clone'), 'serve-web', [], { PATH: '/usr/bin' });
+    expect(confined.env.PATH).toBe(`${bin}:/usr/bin`);
   });
 
   it('overrides inherited paths with initialized project paths and preserves other entries', () => {
@@ -101,7 +118,8 @@ describe('spawn path environment', () => {
     const env = { janissary: '/old/install', root: '/old/project', workspace: '/old/clones', PATH: '/usr/bin' };
 
     expect(withJanissaryHome(env)).toEqual({
-      janissary: janissaryRoot(), root: project, workspace: path.join(project, '.janissary', 'workspace'), PATH: '/usr/bin',
+      janissary: janissaryRoot(), root: project, workspace: path.join(project, '.janissary', 'workspace'),
+      PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin`,
     });
     expect(env.root).toBe('/old/project');
   });
@@ -112,6 +130,7 @@ describe('spawn path environment', () => {
 
     expect(withJanissaryHome({ root: '/local/project' })).toEqual({
       janissary: janissaryRoot(), root: '/remote/project', workspace: '/remote/project/.janissary/workspace',
+      PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin:/bin`,
     });
   });
 });

@@ -71,9 +71,9 @@ export function serveUrl(payload: Pick<ServePayload, 'urlHost' | 'port'>): strin
   return payload.port === undefined ? undefined : `http://${payload.urlHost}:${payload.port}`;
 }
 
-// The port CPython's startup line `Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...`
-// states. Only a line starting with `Serving` is read: python starts every request and error log line
-// with the client's address, so a request line a network client writes can never set the port.
+// The port the server's startup line `Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0.0:8000/) ...`
+// states. Only a line starting with `Serving` is read: `serve-web` starts every request and error log
+// line with the client's address, so a request line a network client writes can never set the port.
 export function reportedPort(line: string): number | undefined {
   const match = /^Serving\b.*\bport (\d+)/.exec(line);
   if (!match) return undefined;

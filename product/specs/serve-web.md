@@ -1,6 +1,6 @@
 # Serve Web
 
-`serve web` serves a directory over HTTP from a shell tab. It opens a web server tab whose terminal is a python3 HTTP server running in that directory, so a user can preview static files from a workspace without leaving Janissary or keeping track of a stray server process.
+`serve web` serves a directory over HTTP from a shell tab. It opens a web server tab whose terminal is a Node.js HTTP server, the installation's own `serve-web`, running in that directory, so a user can preview static files from a workspace without leaving Janissary or keeping track of a stray server process.
 
 ### Command
 
@@ -34,11 +34,11 @@ In the path refusal `<path>` is the path as typed (`.` for a bare `serve web`). 
 
 The area a server may serve is the shell's workspace clone, or the project root when the shell has none (the `janus` launch shell, or a `shell --no-workspace` tab).
 
-A shell with no workspace may serve any directory below the project root except the root itself and the project's `.janissary` state directory or anything inside it, which hold transcripts, recordings and other agents' workspaces. A bare `serve web` at the project root is therefore refused. Any other served directory is readable in full, so its `.git` or `.env` files are fetched like any other file; serve a directory that holds only what may be shared.
+A shell with no workspace may serve any directory below the project root except the root itself and the project's `.janissary` state directory or anything inside it, which hold transcripts, recordings and other agents' workspaces. A bare `serve web` at the project root is therefore refused. Any other served directory is readable in full except for its dot-names and symbolic links (see **What the server serves**); serve a directory that holds only what may be shared.
 
 From a local shell, a path is refused when it is outside the area as written, when it does not name an existing directory, or when its real location, symbolic links followed, is outside the area or, for a shell with no workspace, is the project root or inside its state directory. The real location is compared by its name on disk, so on a case-insensitive filesystem a path that spells the state directory in another letter case, such as `.JANISSARY`, is refused too.
 
-From a remote shell only the written location is checked. A directory that does not exist is not refused up front: the server cannot start there, and its tab closes as described under **When the server stops**. A symbolic link inside the workspace that leads outside it is not detected, so the server serves what it leads to.
+From a remote shell only the written location is checked. A directory that does not exist is not refused up front: the server cannot start there, and its tab closes as described under **When the server stops**. A symbolic link inside the workspace that leads outside it is not detected by the command, but the server refuses every request that passes through a symbolic link below the served directory.
 
 ### Where the server runs
 
@@ -46,7 +46,32 @@ A server started from a local shell runs on this machine and its URL is `http://
 
 A server started from a workspaced shell is confined by the same sandbox as that shell, offline setting included. A server started from a shell with no workspace runs unconfined, as that shell does.
 
-The server listens on all network interfaces, locally and on a remote host. While the tab is open, anyone who can reach the serving machine on that port can read the served files. The server follows symbolic links inside the served directory and does not check the request's `Host` header. Python runs in isolated mode, so a file in the served directory cannot stand in for a module the server imports.
+The server listens on all network interfaces, locally and on a remote host. While the tab is open, anyone who can reach the serving machine on that port can read the served files. The server does not check the request's `Host` header.
+
+### What the server serves
+
+The server keeps the behavior of python's `http.server`, with three differences: it never answers `304`, and it refuses symbolic links and dot-names.
+
+- A request for a file returns its bytes with a `Content-Type` chosen from its extension, in any letter case: HTML, CSS, JavaScript, JSON, source maps, WebAssembly, the common image, font, audio and video types, plain text, Markdown, CSV, XML and PDF. Any other extension is served as `application/octet-stream`.
+- A request for a directory serves its `index.html`, else its `index.htm`. With neither, it shows python's listing page: titled `Directory listing for <path>`, with one link per entry, sorted without regard to letter case, a `/` after each directory name, and no link to the parent. The listing leaves out symbolic links and every name starting with `.`.
+- A directory requested without its trailing slash is redirected (`301`) to the same path with the slash added, query kept.
+- `HEAD` answers with the same status and headers as `GET`, and no body.
+- Every other method answers `501` with the message `Unsupported method ('<method>')`.
+- A path that does not exist, a file that cannot be read, a file requested with a trailing slash, a path that passes through a symbolic link at any point below the served directory, wherever the link leads, and a path with any part starting with `.` (such as `/.git/config`, `/.env` or `/sub/.hidden/page.html`) all answer `404` with python's error page and the message `File not found`. The target of a link is never read. An `index.html` or `index.htm` that is a symbolic link counts as absent, so its directory shows the listing. A directory that cannot be listed answers `404` with `No permission to list directory`.
+- No response carries `Last-Modified`, and `If-Modified-Since` is ignored, so every `GET` of a file returns the whole file.
+
+Error pages are python's: titled `Error response`, showing the status code, the message, and the status's standard explanation, such as `Nothing matches the given URI` for `404`.
+
+The server's terminal shows python's lines. Once listening it prints `Serving HTTP on 0.0.0.0 port <n> (http://0.0.0.0:<n>/) ...`, naming the port it actually bound. Each request is logged as `<client address> - - [dd/Mon/yyyy hh:mm:ss] "<request line>" <status> -`, in the serving machine's local time, and an error status is preceded by `<client address> - - [dd/Mon/yyyy hh:mm:ss] code <status>, message <text>`. Control characters in a logged request are written as `\xHH` and a backslash as `\\`, so a request cannot move the cursor, retitle the tab or forge a startup line. A request too malformed for the server to parse gets a bare `400 Bad Request` and leaves no line.
+
+The server is the `serve-web` executable shipped in the Janissary package's `bin/` and installed on the `PATH` beside `janus`; every terminal Janissary starts, locally or on a remote host, has that installation's `bin/` first on its `PATH`. It runs `serve-web <directory> [<port>]`, the port defaulting to one the system assigns. It fails with one line and exits before listening:
+
+- Any other command line: `Usage: serve-web <directory> [<port>]`, exit status 2.
+- A directory that does not exist or is not a directory: `Cannot serve <directory>: not a directory.`, exit status 1.
+- A port above 65535: `Cannot listen on port <port>: not a port from 0 to 65535.`, exit status 1.
+- A port it cannot listen on: `Cannot listen on port <port>: <reason> (<code>).`, such as `Cannot listen on port 8080: address already in use (EADDRINUSE).`, exit status 1.
+
+It finds Node by name on the terminal's `PATH`. From a built installation it runs the compiled server; in an unbuilt development checkout it runs the source through the checkout's `tsx`, else through `npx tsx`. A server started from a workspaced shell starts inside the sandbox either way, except through `npx tsx` (see [[sandbox]]).
 
 ### The web server tab
 
@@ -74,7 +99,7 @@ Until the server's port is known, the row omits the URL and its three buttons; t
 
 Closing the server tab stops the server. It keeps running when you close the shell or file navigator that launched it.
 
-When the server exits on its own — the port is in use, the system will not grant the port, an offline workspace denies the network, python3 is missing, or it crashes — its tab closes, as an exited shell tab does, and `Web server "<label>" stopped.` is posted to the notifications feed. The server's own output, which states the reason, stays in the tab's recording and transcript. A server that exited while no browser was attached is reported, and its tab closed, the next time the tab is shown. Closing the tab yourself posts no notice.
+When the server exits on its own — the port is in use, the system will not grant the port, an offline workspace denies the network, `node` or `serve-web` is not found, or it crashes — its tab closes, as an exited shell tab does, and `Web server "<label>" stopped.` is posted to the notifications feed. The server's own output, which states the reason, stays in the tab's recording and transcript. A server that exited while no browser was attached is reported, and its tab closed, the next time the tab is shown. Closing the tab yourself posts no notice.
 
 On a remote host whose workspace sandbox is inactive, `--offline` has no effect and the server serves.
 

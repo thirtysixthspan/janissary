@@ -127,6 +127,19 @@ export function withWorkspaceCredentials(env: NodeJS.ProcessEnv, options: Worksp
 // `$janissary` with nothing to expand would be worse off than one given the old absolute path. The
 // value is a filesystem path to janissary's own code, not a credential, so there is nothing for the
 // unconfined path to be careful about.
+//
+// The install's own `bin/` also goes first on PATH, so a command janissary starts by name — the
+// `serve-web` behind a web server tab — resolves to this install's copy, even in a checkout that was
+// never installed or linked. The rest of the PATH keeps its order; with no PATH at all, the system
+// default `execvp` would have searched follows.
+const DEFAULT_PATH = '/usr/bin:/bin';
+
+export function withInstallBin(pathValue: string | undefined): string {
+  const bin = path.join(janissaryRoot(), 'bin');
+  const rest = (pathValue ?? DEFAULT_PATH).split(':').filter((entry) => entry !== bin);
+  return [bin, ...rest].join(':');
+}
+
 export function withJanissaryHome(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
-  return { ...env, ...workspacePathEnvironment(), [JANISSARY_HOME_ENV]: janissaryRoot() };
+  return { ...env, ...workspacePathEnvironment(), [JANISSARY_HOME_ENV]: janissaryRoot(), PATH: withInstallBin(env.PATH) };
 }

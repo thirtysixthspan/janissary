@@ -72,6 +72,13 @@ function addPackageTree(
   }
 }
 
+// A package and its runtime dependency closure, in both path forms, each package once.
+export function packageTreeReadDirs(packageDir: string): AdapterReadDir[] {
+  const readDirs = new Map<string, AdapterReadDir>();
+  addPackageTree(packageDir, readDirs, new Set());
+  return [...readDirs.values()];
+}
+
 export function roleAdapterReadDirs(executable: string, installRoot: string): AdapterReadDir[] | undefined {
   const resolvedExecutable = resolvePath(executable);
   for (const packageName of ROLE_ADAPTER_PACKAGES) {
@@ -80,9 +87,7 @@ export function roleAdapterReadDirs(executable: string, installRoot: string): Ad
     if (!existsSync(path.join(resolvedPackageDir, 'package.json'))
       || !containedStrictly(resolvedPackageDir, resolvedExecutable)) continue;
 
-    const readDirs = new Map<string, AdapterReadDir>();
-    addPackageTree(packageDir, readDirs, new Set());
-    return [...readDirs.values()];
+    return packageTreeReadDirs(packageDir);
   }
   return;
 }

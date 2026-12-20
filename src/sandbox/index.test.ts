@@ -30,7 +30,10 @@ function configureUnconfined(): void {
 // whether or not the tab it populates is workspaced.
 function passedThrough(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
   const root = process.cwd();
-  return { ...env, janissary: janissaryRoot(), root, workspace: path.join(root, '.janissary', 'workspace') };
+  return {
+    ...env, janissary: janissaryRoot(), root, workspace: path.join(root, '.janissary', 'workspace'),
+    PATH: `${path.join(janissaryRoot(), 'bin')}:${env.PATH ?? '/usr/bin:/bin'}`,
+  };
 }
 
 function parenDepth(text: string): number {
@@ -259,7 +262,7 @@ describe('sandboxSpawn', () => {
     const result = sandboxSpawn({ workspaceDir, tokens: { github: 'scoped-token' } }, 'bash', [], env);
     expect(result.env.SSH_AUTH_SOCK).toBe('/tmp/agent.sock');
     expect(result.env.NPM_TOKEN).toBe('ambient');
-    expect(result.env.PATH).toBe('/usr/bin');
+    expect(result.env.PATH).toBe(`${path.join(janissaryRoot(), 'bin')}:/usr/bin`);
     expect(result.env.TAVILY_API_KEY).toBeUndefined();
     expect(result.env.TINYFISH_API_KEY).toBeUndefined();
     rmSync(workspaceDir, { recursive: true, force: true });
@@ -380,7 +383,9 @@ describe('sandboxSpawn project paths', () => {
   it('supplies project paths to a process without a workspace too', () => {
     const result = sandboxSpawn({}, 'sh', [], {});
 
-    expect(result.env).toEqual({ janissary: janissaryRoot(), root: project, workspace });
+    expect(result.env).toEqual({
+      janissary: janissaryRoot(), root: project, workspace, PATH: `${path.join(janissaryRoot(), 'bin')}:/usr/bin:/bin`,
+    });
   });
 
   it('lets shell commands expand paths containing spaces and address a named clone', () => {

@@ -3,7 +3,7 @@ import { displayDirectory, resolveServedDirectory, serveArea } from './check-pat
 import { parseServeArgument } from './parse-argument.js';
 import { isServePort, type ServePayload } from './shared.js';
 
-const SERVER_PROGRAM = 'python3';
+const SERVER_PROGRAM = 'serve-web';
 
 let invocationCounter = 0;
 
@@ -22,10 +22,10 @@ type ServerStart = {
   workspace?: { dir: string; offline: boolean };
 };
 
-// Isolated mode (`-I`) keeps a module file planted in the served directory from running in place of
-// one the server imports, and ignores `PYTHON*` variables: the directory is agent-writable.
+// The install's own `serve-web` (bin/serve-web), found by name on the install bin/ every spawn's
+// PATH starts with. A `--port` is passed through unchanged; the server refuses one above 65535.
 export function serverArgs(directory: string, port: string | undefined): string[] {
-  return ['-I', '-m', 'http.server', '--bind', '0.0.0.0', '--directory', directory, port ?? '0'];
+  return [directory, port ?? '0'];
 }
 
 function startServer(resources: TabPluginResources, start: ServerStart): ServePayload {

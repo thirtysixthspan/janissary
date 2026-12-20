@@ -16,7 +16,7 @@ shell (`src/shell.ts`), a harness/interactive PTY (`src/pty.ts`), or an ACP agen
 (`src/acp.ts`). It passes the command and its arguments through unchanged when there's nothing to
 sandbox: no `workspaceDir`, the `sandboxWorkspaces` config toggle is off, or `sandbox-exec` isn't on
 the host (non-macOS). The environment is not quite a no-op even then — it still gains the `janissary`
-install root and the project's `root` and `workspace` paths, and a workspaced spawn its credentials, none of which is a confinement concern (see
+install root, the install's own `bin/` first on `PATH`, the project's `root` and `workspace` paths, and a workspaced spawn its credentials, none of which is a confinement concern (see
 [Environment scrubbing](#environment-scrubbing)). Everything a sandboxed process itself spawns
 inherits the same confinement.
 
@@ -93,7 +93,8 @@ carve-in allows → secret denies last (so a secret path stays denied even insid
   can read the selected adapter executable and its required runtime packages, while unrelated
   sibling packages stay denied. A process reading its own executable is always safe to allow, and
   some system frameworks the process links against do exactly that for self-introspection (see
-  below).
+  below). A bare command name is looked up on the spawn's own `PATH`, the one the process is
+  started with, so the executable carved in is the one that actually runs.
 - The janissary **server's own** Node binary directory (`SERVER_NODE_DIR_L`/`SERVER_NODE_DIR_R`,
   resolved from `process.execPath` — same literal/real dual reasoning) is readable for the same
   self-introspection reason, and its path is also exposed to sandboxed processes via the
@@ -136,8 +137,18 @@ carve-in allows → secret denies last (so a secret path stays denied even insid
   supply-chain blocklist that `check-malicious-package` reads from beside its own `scripts/`
   directory, and every package-update task runs that gate before touching `node_modules/`. Without
   the carve-in the gate fails on its first read, before it checks anything. Read-only, so an agent
-  cannot clear a blocked release that a later unsandboxed install would then accept. `ai/`,
-  `scripts/`, and `security/` are the only unconditional installation-directory carve-ins. The
+  cannot clear a blocked release that a later unsandboxed install would then accept.
+- What the installation's **`serve-web`** runs is readable, so a web server started from a
+  workspaced shell starts and serves inside the sandbox (see [[serve-web]]): the compiled server in
+  `dist/serve-web/`, its source in `src/serve-web/`, the development checkout's `tsx` package with
+  its runtime dependencies (`esbuild` and whichever platform package is installed), and the
+  installation's `package.json` file alone, which Node reads to run the server as ES modules. Each
+  is read-only and unconditional, on the same terms as the Playwright directories, and one that is
+  absent, as `tsx` is from a published install, adds nothing. The launcher itself in `bin/` is
+  readable as the executable's own directory. A checkout with neither `dist/serve-web/` nor its own
+  `tsx` falls back to `npx tsx`, which needs the network and the npm cache, so a sandboxed server
+  there fails to start. `ai/`, `scripts/`, `security/`, and these are the only unconditional
+  installation carve-ins. The
   separate `SELF_DIR_L`/`SELF_DIR_R` executable carve-in also exposes the nearest enclosing
   `node_modules` tree when an ordinary harness or ACP agent executable resolves inside one. Bundled
   Claude and Codex ACP role sessions do not get that tree: they read only their adapter executable
@@ -290,6 +301,8 @@ it is populating, so a tab that could not expand it would be worse off than one 
 and the value is a path to janissary's own code rather than anything that needs protecting. The e2e
 browser child is the exception, taking an environment allowlist rather than the scrub; it runs no
 zsh and no task.
+
+Every spawn, workspaced or not and local or remote, also has the installation's own `bin/` directory put first on its `PATH`, with the rest of the inherited `PATH` kept in order, so a command Janissary starts by name, such as the `serve-web` behind a web server tab, is that installation's own copy, even in a development checkout that was never installed or linked.
 
 These same launches receive `root` set to the project directory and `workspace` set to the directory containing its workspace clones, so `$workspace/<name>` expands to the named clone's actual path. The values come from the project on the spawning host and replace stale inherited values. They remain available when workspace isolation is disabled and on non-workspaced launches. Before project initialization they use the current working directory as the root. The dedicated test browser receives neither variable. See [[root-path]].
 
