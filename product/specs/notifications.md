@@ -211,12 +211,13 @@ These event types can produce a notification line:
   order and truncating past three names with `… and N more`. A shared cause and recovery action is
   appended once. If the named items failed for different reasons, the suffix reads `Reasons:
   <name>: <reason> | <name>: <reason>` instead. A file navigator pull reports through this same event
-  and is one of two cases that also report a success: `Pulled from origin: <git summary>` when the
-  pull worked, `Could not pull: <git error>` when it did not. A file navigator commit is the other,
-  and reports three lines: `Committed to origin: <git summary>` when it landed, `Could not commit:
-  <git error>` when it failed, and `Nothing to commit` when there was nothing staged to commit. A
-  failed pull, commit, editor commit, or synced-file save shows only the first line of git's error;
-  when the error runs longer, the line links a file holding all of it, which opens in an editor tab.
+  and reports `Pulled from origin: <git summary>` when it succeeds or `Could not pull: <git error>`
+  when it fails. A file navigator commit reports `Committed to origin: <git summary>` when it lands,
+  `Could not commit: <git error>` on failure, or `Nothing to commit` when there are no staged changes.
+  A synced-file save that creates and pushes a commit uses the same success message and credits the
+  originating editor while it is open (see [[editor-tab]]). An error notification for any of these
+  actions or an explicit editor commit shows the first line of Git's error. For a longer error, the
+  notification links to a file with the full output that opens in an editor tab.
 - **`open-unsupported`** — `open <file>` found no opener registered for the file's extension (see
   [[open]]). The line is the same `No opener for "<ext>" files.` the dispatcher has always
   produced, attributed to the tab the command was issued from. It is reported here rather than in

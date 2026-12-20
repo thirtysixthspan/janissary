@@ -4,6 +4,7 @@ import { workspacePath } from '../workspace/index.js';
 import { getProjectTokens } from '../project/tokens.js';
 import { errorText } from '../error-text.js';
 import { currentBranch, defaultBranch } from './status.js';
+import { pullSummary } from './pull.js';
 import { isExpectedDiffChange, SyncCommandRunner, SYNC_CANCEL_REASON, SYNC_COMMAND_TIMEOUT_MS } from './sync-command.js';
 
 // Fixed name for the one shared sync workspace — never a tab label, since it outlives any
@@ -14,7 +15,7 @@ type ProvisioningWorkspace = { dir: string; ready: Promise<void> };
 // The cached handle also carries the branch its sync cycles pull from and push to, resolved once
 // the worktree is ready. Living on the handle, it is discarded with it when provisioning fails.
 type SyncWorkspace = ProvisioningWorkspace & { branch?: Promise<string> };
-type SyncResult = { ok: true } | { error: string };
+type SyncResult = { ok: true; commitSummary?: string } | { error: string };
 
 // Owns the single shared git-sync workspace end to end. Lazily provisions it once, no matter
 // how many synced files are opened concurrently — `ensureWorkspace` caches the handle synchronously
@@ -107,10 +108,10 @@ export class GitSync {
     return this.enqueue<SyncResult>(async () => {
       try {
         const branch = await this.readyBranch(handle);
-        await commitIfChanged(this.commands, handle.dir, filePath);
+        const commitSummary = await commitIfChanged(this.commands, handle.dir, filePath);
         await pullRebase(this.commands, handle.dir, branch);
         await push(this.commands, handle.dir, branch);
-        return { ok: true };
+        return commitSummary === undefined ? { ok: true } : { ok: true, commitSummary };
       } catch (error) {
         return { error: errorText(error) };
       }
@@ -154,14 +155,15 @@ async function resolveSyncBranch(commands: SyncCommandRunner, dir: string): Prom
 // a `-- <path>` pathspec, the same way `commitRoot` in `commit.ts` scopes its staging: a bare `git add
 // -A` would commit whatever else happened to be changed or untracked in the worktree under this file's
 // name, and `git commit` without the pathspec would take anything already staged along with it.
-async function commitIfChanged(commands: SyncCommandRunner, dir: string, filePath: string): Promise<void> {
+async function commitIfChanged(commands: SyncCommandRunner, dir: string, filePath: string): Promise<string | undefined> {
   await commands.run(['add', '-A', '--', filePath], dir);
   try {
     // Exits 0 (no staged changes) when there's nothing to commit; non-zero otherwise.
     await commands.run(['diff', '--cached', '--quiet', '--', filePath], dir);
   } catch (error) {
     if (!isExpectedDiffChange(error)) throw error;
-    await commands.run(['commit', '-m', `sync: ${path.basename(filePath)}`, '--', filePath], dir);
+    const stdout = await commands.run(['commit', '-m', `sync: ${path.basename(filePath)}`, '--', filePath], dir);
+    return pullSummary(stdout);
   }
 }
 
