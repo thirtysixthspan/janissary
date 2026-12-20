@@ -1591,8 +1591,15 @@ describe('file contents on the wire', () => {
 describe('protocol version', () => {
   // Pinned as a literal so a frame added without its bump is a failing test rather than two hosts
   // agreeing on a version number while disagreeing about what it covers.
-  it('is 54', () => {
-    expect(REMOTE_PROTOCOL_VERSION).toBe(54);
+  it('is 55', () => {
+    expect(REMOTE_PROTOCOL_VERSION).toBe(55);
+  });
+
+  it('refuses a version 54 handshake, whose host predates serve-web', () => {
+    const line = `${HANDSHAKE_SENTINEL} ${JSON.stringify({ version: 54, root: '/srv/proj' })}`;
+    expect(parseHandshake(line)).toEqual({
+      error: 'Remote janissary speaks protocol version 54; this one speaks 55. Update janissary so both hosts match.',
+    });
   });
 
   it('refuses a version 50 handshake', () => {
