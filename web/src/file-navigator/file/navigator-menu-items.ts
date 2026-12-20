@@ -10,6 +10,7 @@ export type FileNavigatorMenuActions = {
   open: (row: FileNavigatorRow) => void;
   edit: (row: FileNavigatorRow) => void;
   openWith: (row: FileNavigatorRow) => void;
+  serveDirectory: (row: FileNavigatorRow) => void;
   copy: (row: FileNavigatorRow) => void;
   copyFilePath: (row: FileNavigatorRow) => void;
   paste: (row: FileNavigatorRow) => void;
@@ -45,10 +46,14 @@ export function fileNavigatorMenuItems(
   const editEntry: ContextMenuItem[] = row.dir
     ? []
     : [{ label: 'Edit', onActivate: () => actions.edit(row) }];
+  const serveEntry: ContextMenuItem[] = row.dir
+    ? [{ label: 'Serve this directory', onActivate: () => actions.serveDirectory(row) }]
+    : [];
   const openGroup: ContextMenuItem[][] = parentRow ? [] : [[
     { label: 'Open', onActivate: () => actions.open(row) },
     ...editEntry,
     { label: 'Open with', onActivate: () => actions.openWith(row) },
+    ...serveEntry,
   ]];
   const pasteEntry: ContextMenuItem[] = clipboardArmed
     ? [{ label: 'Paste', onActivate: () => actions.paste(row) }]

@@ -54,6 +54,11 @@ const CASES: Array<[
     { index: 0, relPath: 'a', command: 'launch' },
   ]],
   ['fileNavigatorOpen', { index: 0, relPath: 'a', command: 'edit text' }, []],
+  ['fileNavigatorServeDirectory', { label: 'files', root: '/repo', relPath: 'site' }, [
+    { label: 'files', root: '/repo' },
+    { label: 'files', root: 0, relPath: 'site' },
+    { label: 'files', root: '/repo', relPath: 'site', address: [] },
+  ]],
   ['fileNavigatorCreateFile', { label: 'files', destination: '.' }, [{ label: 'files' }, { index: 0, destination: '.' }]],
   ['fileNavigatorCreateDirectory', { label: 'files', destination: '.' }, [{ label: 'files', destination: 1 }, { index: 0, destination: '.' }]],
   ['fileNavigatorSelectionAction', { index: 0, paths: ['a'] }, [{ index: 0, paths: [1] }]],

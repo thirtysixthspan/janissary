@@ -5,6 +5,8 @@ import { resolveTreeSelections } from '../../file-navigator/selection-request.js
 import type { FileNavigatorDetail } from '../../tab/types.js';
 import type { Managers } from '../../managers.js';
 import { settleInBackground } from '../../background.js';
+import { serveNavigatorDirectory } from '../../file-navigator/serve-directory.js';
+import type { ServeDirectoryRequest } from '../../protocol/file-navigator.js';
 import type { BulkConflictPolicy, FileOpenerResolution, FileSelectionAction, FileNavigatorSelectionRecord } from '../../protocol.js';
 
 export type FileNavigatorControllerAdapter = {
@@ -25,6 +27,7 @@ export type FileNavigatorControllerAdapter = {
   revealFileNavigatorItem(index: number, relPath: string): void;
   fileNavigatorOpeners(index: number, relPath: string, edit: boolean, all?: boolean): FileOpenerResolution;
   fileNavigatorOpen(index: number, relPath: string, command: Parameters<typeof fileNavigatorRpc.fileNavigatorOpen>[3]): ReturnType<typeof fileNavigatorRpc.fileNavigatorOpen>;
+  fileNavigatorServeDirectory(params: ServeDirectoryRequest): Promise<void>;
   fileNavigatorCreateFile(label: string, destination: string): ReturnType<typeof fileNavigatorRpc.fileNavigatorCreateFile>;
   fileNavigatorCreateDirectory(label: string, destination: string): ReturnType<typeof fileNavigatorRpc.fileNavigatorCreateDirectory>;
   fileNavigatorSelectionAction(index: number, paths: string[]): FileSelectionAction | null;
@@ -60,6 +63,7 @@ export function createFileNavigatorControllerAdapter(managers: Managers): FileNa
     revealFileNavigatorItem: (index, relPath) => fileNavigatorRpc.revealFileNavigatorItem(managers, index, relPath),
     fileNavigatorOpeners: (index, relPath, edit, all) => fileNavigatorRpc.fileNavigatorOpeners(managers, index, relPath, edit, all),
     fileNavigatorOpen: (index, relPath, command) => fileNavigatorRpc.fileNavigatorOpen(managers, index, relPath, command),
+    fileNavigatorServeDirectory: (params) => serveNavigatorDirectory(managers, params),
     fileNavigatorCreateFile: (label, destination) => fileNavigatorRpc.fileNavigatorCreateFile(managers, label, destination),
     fileNavigatorCreateDirectory: (label, destination) => fileNavigatorRpc.fileNavigatorCreateDirectory(managers, label, destination),
     fileNavigatorSelectionAction: (index, paths) => fileNavigatorSelectionAction(managers, index, paths),

@@ -348,8 +348,8 @@ Choosing **Edit as text** from that row's **Open with** chooser is another: it o
 file when the clicked row belongs to the selection. The chooser's other options still act on the
 clicked row alone.
 
-The menu holds up to twelve entries in four groups, separated in this order: **Open**, **Edit**, and
-**Open with**; **Copy**, **Paste**, **Duplicate**, and **Copy file path**; **Rename**, **Delete**,
+The menu holds up to twelve entries in four groups, separated in this order: **Open**, **Edit**,
+**Open with**, and **Serve this directory**; **Copy**, **Paste**, **Duplicate**, and **Copy file path**; **Rename**, **Delete**,
 and **Commit to origin**; **New file** and **New folder**.
 Open does what double-clicking the row does. Edit is offered only for a file and asks for that
 file's edit outright, without the row's own gesture: ordinary files reach the plain-text editor
@@ -359,6 +359,8 @@ Both **Open** and **Edit** open `.sqlite`, `.sqlite3`, and `.db` files in the SQ
 When the clicked row is part of a multi-row selection containing only images, **Open** and **Edit**
 each apply to every selected image in selection order instead; mixed selections keep the normal
 right-clicked-row behavior.
+**Serve this directory** appears only on directory rows other than `..`. It opens a web server tab for the clicked directory on an automatically assigned port, even when several rows are selected. See [[serve-web]] for serving limits and where the server runs.
+
 Copy, Paste, Rename, Delete, New file, and New folder run the same flows their keyboard chords and
 header buttons do, including every confirmation and name-conflict dialog. **Duplicate** copies the
 right-clicked file or directory — a directory with everything inside it — into the directory it

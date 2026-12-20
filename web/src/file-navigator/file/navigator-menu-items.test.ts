@@ -11,6 +11,7 @@ function makeActions(): FileNavigatorMenuActions {
     open: vi.fn(),
     edit: vi.fn(),
     openWith: vi.fn(),
+    serveDirectory: vi.fn(),
     copy: vi.fn(),
     copyFilePath: vi.fn(),
     paste: vi.fn(),
@@ -68,7 +69,7 @@ describe('fileNavigatorMenuItems', () => {
 
   it('omits Edit on directories', () => {
     expect(labels(fileNavigatorMenuItems(directoryRow, true, makeActions()))[0])
-      .toEqual(['Open', 'Open with']);
+      .toEqual(['Open', 'Open with', 'Serve this directory']);
   });
 
   it('omits Open, Edit, Open with, Duplicate, Rename, and Copy file path on the ".." row', () => {
@@ -91,7 +92,7 @@ describe('fileNavigatorMenuItems', () => {
 
   it('offers Commit to origin on a directory row, where Edit is not offered', () => {
     expect(labels(fileNavigatorMenuItems(directoryRow, true, makeActions(), null, true))).toEqual([
-      ['Open', 'Open with'],
+      ['Open', 'Open with', 'Serve this directory'],
       ['Copy', 'Paste', 'Duplicate', 'Copy file path'],
       ['Rename', 'Delete', 'Commit to origin'],
       ['New file', 'New folder'],

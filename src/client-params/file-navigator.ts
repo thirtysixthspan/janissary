@@ -44,6 +44,7 @@ export const FILE_NAVIGATOR_PARAMS: Record<FileNavigatorRpcCall['method'], Param
   fileNavigatorOpeners: (p) => isInteger(p.index) && isString(p.relPath)
     && typeof p.edit === 'boolean' && optionalBoolean(p.all),
   fileNavigatorOpen: (p) => isInteger(p.index) && isString(p.relPath) && isOneOf(p.command, OPENER_COMMANDS),
+  fileNavigatorServeDirectory: (p) => isString(p.label) && isString(p.root) && isString(p.relPath) && optionalString(p.address),
   fileNavigatorCreateFile: (p) => isString(p.label) && isString(p.destination),
   fileNavigatorCreateDirectory: (p) => isString(p.label) && isString(p.destination),
   fileNavigatorSelectionAction: (p) => isInteger(p.index) && isStringArray(p.paths),
