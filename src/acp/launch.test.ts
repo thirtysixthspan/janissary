@@ -7,7 +7,7 @@ describe('acpLaunchFor', () => {
     expect(acpLaunchFor({ harness: 'opencode', model: 'google/gemini' }))
       .toEqual({
         command: 'opencode',
-        args: ['--standalone', 'acp'],
+        args: ['acp'],
         env: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: 'google/gemini' }) },
       });
   });
@@ -55,7 +55,7 @@ describe('acpLaunchForEntry', () => {
     const launch = acpLaunchForEntry({ harness: 'opencode', model: 'opencode-go/deepseek-v4.1-flash', effort: 'medium' });
 
     expect(launch?.command).toBe('opencode');
-    expect(launch?.args).toEqual(['--standalone', 'acp']);
+    expect(launch?.args).toEqual(['acp']);
     expect(JSON.parse(launch?.env.OPENCODE_CONFIG_CONTENT ?? ''))
       .toEqual({ model: 'opencode-go/deepseek-v4.1-flash#medium', permission: 'deny' });
   });

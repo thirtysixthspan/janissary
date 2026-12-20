@@ -25,7 +25,7 @@ export function acpLaunchFor(harness: PersonaHarness): AcpLaunch | undefined {
   if (harness.harness === 'opencode') {
     return {
       command: 'opencode',
-      args: ['--standalone', 'acp'],
+      args: ['acp'],
       env: { OPENCODE_CONFIG_CONTENT: JSON.stringify({ model: opencodeModelRef(harness.model, harness.variant) }) },
     };
   }
