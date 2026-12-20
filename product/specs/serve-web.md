@@ -71,6 +71,7 @@ The server is the `serve-web` executable shipped in the Janissary package's `bin
 - A directory that does not exist or is not a directory: `Cannot serve <directory>: not a directory.`, exit status 1.
 - A port above 65535: `Cannot listen on port <port>: not a port from 0 to 65535.`, exit status 1.
 - A port it cannot listen on: `Cannot listen on port <port>: <reason> (<code>).`, such as `Cannot listen on port 8080: address already in use (EADDRINUSE).`, exit status 1.
+- A server program it cannot start, such as `npx` missing from the `PATH` in an unbuilt checkout without `tsx` (see below): `serve-web: cannot start <program>: <reason>`, such as `serve-web: cannot start npx: spawn npx ENOENT`, exit status 1.
 
 An error after it is listening, such as running out of file descriptors while accepting a connection, does not end the server: it logs `- - - [dd/Mon/yyyy hh:mm:ss] Server error: <reason> (<code>)`, such as `Server error: too many open files (EMFILE)`, and keeps serving.
 

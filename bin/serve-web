@@ -29,5 +29,8 @@ const child = spawn(command, commandArguments, { stdio: 'inherit' });
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(signal, () => child.kill(signal));
 }
-child.on('error', () => process.exit(1));
+child.on('error', (error) => {
+  console.error(`serve-web: cannot start ${command}: ${error.message}`);
+  process.exit(1);
+});
 child.on('exit', (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

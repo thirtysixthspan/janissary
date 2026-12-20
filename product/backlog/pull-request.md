@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Report why the `serve-web` launcher failed when it cannot start the server, instead of exiting with no output.
-
-Existing Issue: `bin/serve-web` handles a child `error` event, such as `npx` not on PATH, with `process.exit(1)` and prints nothing, while `product/specs/serve-web.md` says the stopped server's own output "states the reason". Severity: 2/10
-
-Existing Risk: 3/10 - In a checkout with neither `dist/serve-web/` nor `node_modules/tsx`, a `serve web` tab opens and closes, and its transcript holds no line saying what failed.
-
-Proposal Risk: 1/10 - The transcript names the failure. The `npx tsx` fallback still cannot run inside the sandbox, which stays a documented limitation.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2664 "print one line when bin/serve-web cannot start its server". In `bin/serve-web`, change the `child.on('error', …)` handler to write one line to stderr before exiting 1, for example `serve-web: cannot start <command>: <error.message>`, where `<command>` is the program it tried (`process.execPath` or `npx`). Keep the exit status 1 and the existing `exit` handler unchanged. Add a case to `src/serve-web/bin.test.ts`, or a focused test that runs the launcher from a temporary copy of `bin/serve-web` with no `dist/` or `node_modules/` beside it and a `PATH` without `npx`. It should assert status 1 and the stderr line. If that layout is impractical, say so in the plan and verify by hand. Add the line to the failure list in `product/specs/serve-web.md`. The existing `bin.test.ts` cases must keep passing.
-
-
 * Point the sandbox profile's structural tests at the profile spawns actually use, now that the precomputed profiles are unreachable.
 
 Existing Issue: Every real install has `src/serve-web/` or `dist/serve-web/`, so `confinedHarnessSpawn` always builds `sandboxProfile(…, serveWebDirCount)` and never uses `SANDBOX_PROFILE` or `SANDBOX_PROFILE_OFFLINE`, yet the paren-balance, clause-shape, and secret-deny-ordering checks in `src/sandbox/index.test.ts` still test only those two constants. Severity: 3/10

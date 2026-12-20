@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -51,5 +51,27 @@ describe('bin/serve-web', () => {
     });
     expect(output).toBe('Usage: serve-web <directory> [<port>]\n');
     expect(code).toBe(2);
+  }, 30_000);
+
+  it('reports the program it could not start and exits 1', async () => {
+    const install = path.join(site, 'install');
+    const emptyPath = path.join(site, 'empty-path');
+    await mkdir(path.join(install, 'bin'), { recursive: true });
+    await mkdir(emptyPath);
+    await writeFile(path.join(install, 'package.json'), '{"type":"module"}');
+    const launcher = path.join(install, 'bin', 'serve-web');
+    await copyFile(BIN, launcher);
+    const child = spawn(process.execPath, [launcher, site], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: { ...process.env, PATH: emptyPath },
+    });
+    let errors = '';
+    child.stderr.on('data', (chunk: Buffer) => { errors += chunk.toString(); });
+    const code = await new Promise((resolve, reject) => {
+      child.on('error', reject);
+      child.on('close', resolve);
+    });
+    expect(errors).toBe('serve-web: cannot start npx: spawn npx ENOENT\n');
+    expect(code).toBe(1);
   }, 30_000);
 });
