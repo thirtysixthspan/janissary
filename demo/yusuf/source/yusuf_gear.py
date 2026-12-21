@@ -1,9 +1,11 @@
 """Yusuf's banner, staff and battle-axe.
 
-The banner is a single-layer silk sheet: a Coons patch between the staff edge,
-the free edge and the top and bottom hems, with fold ripples that fade to zero
-where it is tied to the staff. Gold trim and the crescent motif sit on the
-front face; from behind the single layer mirrors them, as the views show.
+The banner is a single-layer silk cloth whose own dimensions are three units
+wide for every unit tall. It is tied along its short edge to the upper staff
+and left to hang: the fly length falls away from the pole in gathered folds
+rather than extending rigidly, so the cloth drapes down like heavy silk. Gold
+trim follows its free edges and the crescent motif sits on its face; because
+the sheet is one layer, the design shows through mirrored from behind.
 """
 
 import math
@@ -12,54 +14,54 @@ from mathutils import Vector
 
 import yusuf_materials as M
 from yusuf_body import STAFF_X, STAFF_Y, add
-from yusuf_mesh import ribbon, tube
+from yusuf_mesh import mesh_object, ribbon, sphere, tube
 
-TOP_Z = 2.3
-# The flag is three units wide for every unit tall (3:1).
-FLAG_WIDTH = 1.05
-FLAG_HEIGHT = 0.35
-BOTTOM_Z = TOP_Z - FLAG_HEIGHT
-
-
-def _lerp(a, b, t):
-    return a + (b - a) * t
+# The cloth's own dimensions, exactly 3:1.
+CLOTH_WIDTH = 1.5
+CLOTH_HEIGHT = 0.5
+REACH = 0.42
+DROP = 0.85
+ATTACH_TOP = 2.28
+ATTACH_Y = STAFF_Y - 0.07
 
 
-def _coons(u, v):
-    """Point on the banner surface in the X-Z plane, u across, v down.
-
-    The outline's bounding box is FLAG_WIDTH by FLAG_HEIGHT, a 2:3 ratio.
-    """
-    tl = (0.0, TOP_Z)
-    tr = (-FLAG_WIDTH, TOP_Z - 0.1)
-    bl = (0.0, BOTTOM_Z + 0.1)
-    br = (-FLAG_WIDTH * 0.6, BOTTOM_Z)
-    # Top edge: staff top to free top
-    top = (_lerp(tl[0], tr[0], u), _lerp(tl[1], tr[1], u))
-    # Bottom edge: staff bottom to the low point
-    bottom = (_lerp(bl[0], br[0], u), _lerp(bl[1], br[1], u))
-    # Staff edge and free edge
-    left = (_lerp(tl[0], bl[0], v), _lerp(tl[1], bl[1], v))
-    right = (_lerp(tr[0], br[0], v), _lerp(tr[1], br[1], v))
-    x = (1 - v) * top[0] + v * bottom[0] + (1 - u) * left[0] + u * right[0] - (
-        (1 - u) * (1 - v) * tl[0] + u * (1 - v) * tr[0] + (1 - u) * v * bl[0] + u * v * br[0])
-    z = (1 - v) * top[1] + v * bottom[1] + (1 - u) * left[1] + u * right[1] - (
-        (1 - u) * (1 - v) * tl[1] + u * (1 - v) * tr[1] + (1 - u) * v * bl[1] + u * v * br[1])
-    return x + STAFF_X, z
+def _reach(s):
+    return REACH * (1 - math.exp(-2.6 * s)) / (1 - math.exp(-2.6))
 
 
-def _fold(u, v):
-    x = u * FLAG_WIDTH
-    edge = u ** 0.75
-    ripple = 0.03 * math.sin(x * 11.4 + v * 1.4) + 0.018 * math.sin(x * 18.7 - v * 4.2 + 0.7)
-    ripple += 0.012 * math.sin(v * 3.6 + x * 3.3) + 0.007 * math.sin(v * 9.0 - x * 4.2)
-    drape = 0.02 * (1 - v)
-    return (ripple * edge + drape) * -1.0
+def _drop(s):
+    return DROP * (s ** 0.9)
 
 
-def _surface(u, v):
-    x, z = _coons(u, v)
-    return Vector((x, STAFF_Y + _fold(u, v), z))
+def _drape(s, t):
+    """Hang the 3:1 cloth from the staff: s runs along the fly, t along the hoist."""
+    gather = s ** 0.6
+    fold_x = 0.05 * math.sin(2 * math.pi * 3 * t + s * 2.4) * gather
+    fold_y = 0.045 * math.sin(2 * math.pi * 3 * t + s * 1.7 + 0.7) * (0.25 + 0.75 * s)
+    fold_y += 0.018 * math.sin(2 * math.pi * 5 * t - s * 3.0) * gather
+    return Vector((STAFF_X - _reach(s) + fold_x, ATTACH_Y + fold_y,
+                   ATTACH_TOP - t * CLOTH_HEIGHT - _drop(s)))
+
+
+def _motif_uv(s0, t0, dx, dz):
+    """Map a physical offset on the face back to cloth coordinates."""
+    s = s0 + dx / REACH
+    z0 = _drape(s0, t0).z
+    t = t0 - dz / CLOTH_HEIGHT - (_drop(s) - _drop(s0)) / CLOTH_HEIGHT
+    return s, t
+
+
+def _banner_weights():
+    def weights(co):
+        t = max(0.0, min(1.0, (STAFF_X - co.x) / REACH))
+        if t < 0.25:
+            return {"banner_0": 1.0 - t / 0.25, "banner_1": t / 0.25}
+        if t < 0.6:
+            k = (t - 0.25) / 0.35
+            return {"banner_1": 1.0 - k, "banner_2": k}
+        k = (t - 0.6) / 0.4
+        return {"banner_2": 1.0 - k, "banner_3": k}
+    return weights
 
 
 def build_staff_banner(parts):
@@ -73,53 +75,42 @@ def build_staff_banner(parts):
                     M.BRASS(), sides=12), "staff")
     add(parts, tube("finial-tip", [(STAFF_X, STAFF_Y, 2.37), (STAFF_X, STAFF_Y, 2.41)], [0.008, 0.0], M.BRASS(), sides=8), "staff")
     # Rings tying the banner to the staff
-    for z in (2.2, 2.0, 1.8, 1.6, 1.42):
+    for z in (2.24, 2.05, 1.86):
         ring = [(STAFF_X + math.sin(a) * 0.024, STAFF_Y + math.cos(a) * 0.024, z) for a in [i * math.pi / 6 for i in range(13)]]
         add(parts, tube("banner-ring", ring, 0.005, M.TRIM_GOLD(), sides=6), "staff")
 
-    # Banner sheet
-    nu, nv = 24, 36
+    # The draped cloth
+    ns, nt = 30, 22
     verts = []
-    for j in range(nv + 1):
-        v = j / nv
-        for i in range(nu + 1):
-            u = i / nu
-            verts.append(_surface(u, v))
+    for j in range(ns + 1):
+        s = j / ns
+        for i in range(nt + 1):
+            verts.append(_drape(s, i / nt))
     faces = []
-    for j in range(nv):
-        for i in range(nu):
-            a = j * (nu + 1) + i
-            faces.append((a, a + 1, a + nu + 2, a + nu + 1))
-    from yusuf_mesh import mesh_object
-    banner = mesh_object("banner", verts, faces, M.BANNER_SILK())
-    add(parts, banner, _banner_weights())
+    for j in range(ns):
+        for i in range(nt):
+            a = j * (nt + 1) + i
+            faces.append((a, a + nt + 1, a + nt + 2, a + 1))
+    add(parts, mesh_object("banner", verts, faces, M.BANNER_SILK()), _banner_weights())
 
-    # Gold trim along the free edge and the bottom hem
-    edge_pts = [_surface(1.0, j / 24) for j in range(25)]
-    add(parts, ribbon("banner-trim-side", edge_pts, 0.03, M.TRIM_GOLD()), _banner_weights())
-    hem_pts = [_surface(i / 24, 1.0) for i in range(25)]
-    add(parts, ribbon("banner-trim-hem", hem_pts, 0.03, M.TRIM_GOLD()), _banner_weights())
-    # Inner trim line
-    inner = [_surface(0.92, 0.02 + j / 26 * 0.96) for j in range(27)]
-    add(parts, ribbon("banner-trim-inner", inner, 0.012, M.TRIM_GOLD()), _banner_weights())
-    # Gold fringe hanging from the bottom hem
-    for i in range(9):
-        base = _surface(i / 8, 1.0)
+    # Gold trim on the free edge and the long lower hem
+    free_edge = [_drape(1.0, i / 24) for i in range(25)]
+    add(parts, ribbon("banner-trim-side", free_edge, 0.032, M.TRIM_GOLD()), _banner_weights())
+    lower_hem = [_drape(j / 30, 1.0) for j in range(31)]
+    add(parts, ribbon("banner-trim-hem", lower_hem, 0.032, M.TRIM_GOLD()), _banner_weights())
+    # Fringe hanging from the long hem
+    for j in range(10):
+        base = _drape(0.1 + j / 11, 1.0)
         add(parts, tube("banner-fringe", [base, base + Vector((0, -0.002, -0.035)), base + Vector((0, 0, -0.06))],
                         [0.006, 0.005, 0.001], M.TRIM_GOLD(), sides=5), _banner_weights())
 
     _build_motif(parts)
 
 
-def _motif_point(u, v, lift=0.006):
-    p = _surface(u, v)
-    p.y -= lift
+def _motif_point(s, t, lift=0.006):
+    p = _drape(s, t)
+    p.y += lift
     return p
-
-
-def _uv_offset(u0, v0, dx, dz):
-    """Physical offsets in metres mapped onto the flag's parameter space."""
-    return u0 + dx / FLAG_WIDTH, v0 + dz / FLAG_HEIGHT
 
 
 def _build_motif(parts):
@@ -127,40 +118,25 @@ def _build_motif(parts):
     arc = []
     for k in range(21):
         a = math.radians(205 + k * 11)
-        arc.append(_motif_point(*_uv_offset(0.28, 0.52, 0.075 * math.cos(a), 0.075 * math.sin(a))))
+        arc.append(_motif_point(*_motif_uv(0.26, 0.42, 0.075 * math.cos(a), 0.075 * math.sin(a))))
     add(parts, tube("motif-crescent", arc, 0.012, M.TRIM_GOLD(), sides=6), _banner_weights())
     # Star
-    star_pts = []
+    star = []
     for k in range(11):
         a = math.radians(-90 + k * 36)
-        r = 0.032 if k % 2 == 0 else 0.014
-        star_pts.append(_motif_point(*_uv_offset(0.47, 0.55, r * math.cos(a), r * math.sin(a))))
-    add(parts, tube("motif-star", star_pts, 0.009, M.TRIM_GOLD(), sides=6), _banner_weights())
+        r = 0.03 if k % 2 == 0 else 0.013
+        star.append(_motif_point(*_motif_uv(0.42, 0.5, r * math.cos(a), r * math.sin(a))))
+    add(parts, tube("motif-star", star, 0.009, M.TRIM_GOLD(), sides=6), _banner_weights())
     # Flourish
     flourish = []
     for k in range(21):
         t = k / 20
-        flourish.append(_motif_point(*_uv_offset(0.26, 0.4, 0.09 * math.sin(t * 5.2), -t * 0.12)))
+        flourish.append(_motif_point(*_motif_uv(0.24, 0.62, 0.09 * math.sin(t * 5.2), -0.1 * t)))
     add(parts, tube("motif-flourish", flourish, 0.008, M.TRIM_GOLD(), sides=6), _banner_weights())
-    # Small dots
-    from yusuf_mesh import sphere
+    # Dots
     for k in range(4):
-        add(parts, sphere("motif-dot", M.TRIM_GOLD(), loc=_motif_point(*_uv_offset(0.4 + 0.035 * k, 0.45 - 0.03 * k, 0, 0), 0.004),
+        add(parts, sphere("motif-dot", M.TRIM_GOLD(), loc=_motif_point(*_motif_uv(0.38 + 0.03 * k, 0.55 - 0.03 * k, 0, 0), 0.004),
                           scale=(0.011, 0.006, 0.011)), _banner_weights())
-
-
-def _banner_weights():
-    """Weights fade from the staff edge into the free edge of the banner."""
-    def weights(co):
-        t = max(0.0, min(1.0, (STAFF_X - co.x) / FLAG_WIDTH))
-        if t < 0.25:
-            return {"banner_0": 1.0 - t / 0.25, "banner_1": t / 0.25}
-        if t < 0.6:
-            k = (t - 0.25) / 0.35
-            return {"banner_1": 1.0 - k, "banner_2": k}
-        k = (t - 0.6) / 0.4
-        return {"banner_2": 1.0 - k, "banner_3": k}
-    return weights
 
 
 def build_axe(parts):
