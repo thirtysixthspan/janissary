@@ -41,9 +41,6 @@ type Options = {
   // Opens the connection tab behind a click on a marker beside an ACP command line. Absent, a click on
   // one does nothing.
   openConnection?: (row: ShellConnectionRow) => void;
-  // This tab's own label. A running marker names its role rather than a record, and the host accepts a
-  // tab reference only when its label is the tab's own, so the running click does nothing without it.
-  label?: string;
   onCommandRunning: (running: boolean) => void;
   onCwd: (cwd: string) => void;
   onCommand?: (command: string) => void;
@@ -80,7 +77,7 @@ export type ShellTerminalHandle = {
 };
 
 export function useShellTerminal({
-  ptyId, replyIds, connectPtyId, containerRef, attachTerminal, copyText, reportColors, openLink, openConnection, label,
+  ptyId, replyIds, connectPtyId, containerRef, attachTerminal, copyText, reportColors, openLink, openConnection,
   onExit, onCommandRunning, onCwd, onCommand, hookNonce,
 }: Options): ShellTerminalHandle & { terminalReady: boolean } {
   const handleRef = useRef<PluginTerminal | null>(null);
@@ -232,7 +229,7 @@ export function useShellTerminal({
     terminalRef.current?.write(data);
   }, []);
   const { displayReply, echoCommand } = useShellReplyWriters({
-    terminalRef, placementRef, markersRef, replyIds, openLink, openConnection, label,
+    terminalRef, placementRef, markersRef, replyIds, openLink, openConnection,
   });
   const view = useShellTerminalView(terminalRef, replyRef);
   return {

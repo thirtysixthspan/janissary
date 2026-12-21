@@ -68,9 +68,9 @@ Pending requests and current records are kept separately for each role on the ta
 
 ## Answers, activity, and questions
 
-The shell shows the settled answer as sanitized GitHub-flavored Markdown and adds a pointer-operated marker to accepted `ask` and `tell` echoes. The marker opens the role's live connection tab while the prompt runs and becomes a link to the answering record after settlement; [[shell-tab]] describes its placement and edge cases. The shell has no ACP response panel, streaming activity, or Reset ACP button. Thinking, tool steps, live activity, and prompt history appear in the connection tab. The shell's tab dot still blinks during the operation. See [[connections-tab]].
+The shell shows the echoed `ask` or `tell` command and the settled answer as sanitized GitHub-flavored Markdown. The shell’s tab dot blinks during the operation. Open the role’s connection from Connections to follow thinking and tool steps or read prompt history. See [[shell-tab]] and [[connections-tab]].
 
-A pending request can also carry a caller-supplied echo and caller role. The shell writes the echo exactly as supplied and marks it with the caller role's live connection while the request runs, following model fallback; its answer settles the marker into a link to the answering caller record. Repeated projections of the same pending request only refresh its name. A pending request with no echo starts no echo, and an ordinary typed `ask` or `tell` pending view carries neither an echo nor a caller role. The echo belongs to the pending request itself; no delivery queue or producer is introduced by this projection.
+A pending request can also carry a caller-supplied echo and caller role. When both are available, the shell writes the echo exactly as supplied. Repeated projections of the same pending request produce a single pending echo. When the answer arrives, it follows the shell’s usual reply placement. An ordinary typed `ask` or `tell` pending view carries neither a supplied echo nor a caller role.
 
 ### Delivered prompt admission
 

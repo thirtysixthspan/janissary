@@ -1220,54 +1220,40 @@ describe('ShellTab', () => {
     expect(terminal.written.filter((text) => text.includes('> acp reset'))).toHaveLength(1);
   });
 
-  it('marks an accepted ask, opens the live connection, then links the answering record', async () => {
+  it('echoes and settles an accepted ask without an inline marker', async () => {
     const replies = backgroundReplies();
-    const { openConnection, releaseDispatch } = renderTab({
+    const { terminal, releaseDispatch } = renderTab({
       onBackgroundReply: replies.subscribe, dispatched: true, coreResponse: true, result: shellReceipt('ask-1'),
     });
     fireEvent.change(bar(), { target: { value: 'ask summarize this' } });
     fireEvent.keyDown(bar(), { key: 'Enter' });
     await act(async () => { releaseDispatch(); });
 
-    const marker = screen.getByRole('link', { name: 'Open acp:ask:shell1' });
-    expect(marker).toHaveTextContent('Thinking');
-    fireEvent.change(bar(), { target: { value: 'keep this draft' } });
-    fireEvent.click(marker);
-    expect(openConnection).toHaveBeenLastCalledWith({
-      text: 'acp:ask:shell1', kind: 'acp', acpRef: { scope: 'tab', label: 'shell1', role: 'ask' },
-    });
-    expect(bar()).toHaveValue('keep this draft');
+    expect(terminal.written.at(-1)).toContain('> ask summarize this');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
     act(() => replies.send({
       id: 'ask-1', line: 'ask summarize this', output: '## Answer',
       record: { id: 'record-ask-1', name: 'acp:ask:shell1' },
     }));
-    expect(marker).toHaveTextContent('see thought process');
-    expect(marker.textContent).not.toContain('[');
-    fireEvent.click(marker);
-    expect(openConnection).toHaveBeenLastCalledWith({ text: 'acp:ask:shell1', kind: 'acp', recordId: 'record-ask-1' });
+    expect(terminal.written.at(-1)).toContain('Answer');
+    expect(terminal.written.filter((text) => text.includes('> ask summarize this'))).toHaveLength(1);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('renders a delivered echo from a pending update with no dispatch, then links its answering caller record', () => {
+  it('renders a delivered ACP echo and its reply without dispatching or adding a marker', () => {
     const replies = backgroundReplies();
     const pending = pendingNames();
     const echo = 'tell ← subagent:research completed';
     const callerName = 'acp:tell:shell1';
-    const { capabilities, openConnection, terminal } = renderTab({
+    const { capabilities, terminal } = renderTab({
       onBackgroundReply: replies.subscribe, onPendingAcpReplyName: pending.subscribe,
     });
 
     act(() => { pending.send({ id: 'delivered-1', name: callerName, role: 'tell', echo }); });
 
     expect(terminal.written.some((text) => text.includes(echo))).toBe(true);
-    const marker = screen.getByRole('link', { name: `Open ${callerName}` });
-    expect(marker).toHaveTextContent('Thinking');
-    fireEvent.change(bar(), { target: { value: 'keep this draft' } });
-    fireEvent.click(marker);
-    expect(openConnection).toHaveBeenLastCalledWith({
-      text: callerName, kind: 'acp', acpRef: { scope: 'tab', label: 'shell1', role: 'tell' },
-    });
-    expect(bar()).toHaveValue('keep this draft');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(vi.mocked(capabilities.intent).mock.calls.filter(
       ([name]) => name === 'dispatch' || name === 'dispatch-command',
     )).toEqual([]);
@@ -1276,11 +1262,9 @@ describe('ShellTab', () => {
       id: 'delivered-1', line: echo, output: '## Answer',
       record: { id: 'record-tell-caller', name: callerName },
     }));
-    expect(marker).toHaveTextContent('see thought process');
-    fireEvent.click(marker);
-    expect(openConnection).toHaveBeenLastCalledWith({
-      text: callerName, kind: 'acp', recordId: 'record-tell-caller',
-    });
+    expect(terminal.written.at(-1)).toContain('Answer');
+    expect(terminal.written.filter((text) => text.includes(echo))).toHaveLength(1);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('marks a subagent dispatch by its durable record, ignores a fresh-id start, then links on completion', async () => {
@@ -1323,10 +1307,10 @@ describe('ShellTab', () => {
     expect(terminal.written.filter((text) => text.includes('> subagent --role research --task task.md'))).toHaveLength(2);
   });
 
-  it('settles a refusal on the repeated line without removing the running marker', async () => {
+  it('shows an ask refusal and the running prompt’s eventual answer without markers', async () => {
     const replies = backgroundReplies();
     let dispatch = 0;
-    const { releaseDispatch } = renderTab({
+    const { releaseDispatch, terminal } = renderTab({
       onBackgroundReply: replies.subscribe, dispatched: true, coreResponse: true,
       resultFactory: () => shellReceipt(dispatch++ === 0 ? 'running-ask' : 'refused-ask'),
     });
@@ -1338,24 +1322,22 @@ describe('ShellTab', () => {
     await act(async () => {});
 
     act(() => replies.send({ id: 'refused-ask', line: 'ask repeat this', output: 'ACP: a prompt is already running.' }));
-    let markers = screen.getAllByRole('link', { name: 'Open acp:ask:shell1' });
-    expect(markers).toHaveLength(1);
-    expect(markers[0]).toHaveTextContent('Thinking');
+    expect(terminal.written.at(-1)).toContain('ACP: a prompt is already running.');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
     act(() => replies.send({
       id: 'running-ask', line: 'ask repeat this', output: 'Answer',
       record: { id: 'record-running', name: 'acp:ask:shell1' },
     }));
-    markers = screen.getAllByRole('link', { name: 'Open acp:ask:shell1' });
-    expect(markers).toHaveLength(2);
-    expect(markers[0]).toHaveTextContent('see thought process');
-    expect(markers[1]).toHaveTextContent('see thought process');
+    expect(terminal.written.at(-1)).toContain('> ask repeat this');
+    expect(terminal.written.at(-1)).toContain('Answer');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('settles concurrent ask and tell markers independently', async () => {
+  it('displays concurrent ask and tell replies independently without markers', async () => {
     const replies = backgroundReplies();
     let dispatch = 0;
-    const { releaseDispatch } = renderTab({
+    const { releaseDispatch, terminal } = renderTab({
       onBackgroundReply: replies.subscribe, dispatched: true, coreResponse: true,
       resultFactory: () => {
         const role = dispatch++ === 0 ? 'ask' : 'tell';
@@ -1369,25 +1351,26 @@ describe('ShellTab', () => {
     fireEvent.keyDown(bar(), { key: 'Enter' });
     await act(async () => {});
 
-    const askMarker = screen.getByRole('link', { name: 'Open acp:ask:shell1' });
-    const tellMarker = screen.getByRole('link', { name: 'Open acp:tell:shell1' });
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     act(() => replies.send({
       id: 'tell-1', line: 'tell second prompt', output: 'Tell answer',
       record: { id: 'record-tell', name: 'acp:tell:shell1' },
     }));
-    expect(tellMarker).toHaveTextContent('see thought process');
-    expect(askMarker).toHaveTextContent('Thinking');
+    expect(terminal.written.at(-1)).toContain('Tell answer');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
 
     act(() => replies.send({
       id: 'ask-1', line: 'ask first prompt', output: 'Ask answer',
       record: { id: 'record-ask', name: 'acp:ask:shell1' },
     }));
-    expect(askMarker).toHaveTextContent('see thought process');
+    expect(terminal.written.at(-1)).toContain('> ask first prompt');
+    expect(terminal.written.at(-1)).toContain('Ask answer');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  it('links both tell echoes when its reply follows other terminal output', async () => {
+  it('repeats a tell echo without markers when its reply follows other terminal output', async () => {
     const replies = backgroundReplies();
-    const { capabilities, releaseDispatch } = renderTab({
+    const { capabilities, releaseDispatch, terminal } = renderTab({
       onBackgroundReply: replies.subscribe, dispatched: true, coreResponse: true, result: shellReceipt('tell-1', 'tell'),
     });
     fireEvent.change(bar(), { target: { value: 'tell list the files' } });
@@ -1399,8 +1382,11 @@ describe('ShellTab', () => {
       record: { id: 'record-tell', name: 'acp:tell:shell1' },
     }));
 
-    expect(screen.getAllByRole('link', { name: 'Open acp:tell:shell1' })).toHaveLength(2);
-    expect(screen.getAllByText('see thought process')).toHaveLength(2);
+    expect(terminal.written.at(-2)).toBe('ordinary output\r\n');
+    expect(terminal.written.at(-1)).toContain('> tell list the files');
+    expect(terminal.written.at(-1)).toContain('There is one file.');
+    expect(terminal.written.filter((text) => text.includes('> tell list the files'))).toHaveLength(2);
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('leaves ask and tell reset echoes unmarked and places each reply beneath its line', async () => {
@@ -1454,8 +1440,8 @@ describe('ShellTab', () => {
     expect(screen.queryAllByRole('link')).toHaveLength(0);
   });
 
-  it('marks a queued ACP line drained through dispatch-command', async () => {
-    const { capabilities, releaseDispatch, rerenderShell } = renderTab({
+  it('echoes a queued ACP line drained through dispatch-command without a marker', async () => {
+    const { capabilities, releaseDispatch, rerenderShell, terminal } = renderTab({
       dispatched: true, coreResponse: true, result: shellReceipt('queued-ask'),
     });
     const intent = capabilities.intent as unknown as {
@@ -1479,7 +1465,8 @@ describe('ShellTab', () => {
     });
     await act(async () => { releaseDispatch(); });
 
-    expect(screen.getByRole('link', { name: 'Open acp:ask:shell1' })).toHaveTextContent('Thinking');
+    expect(terminal.written.at(-1)).toContain('> ask queued prompt');
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it.each([
