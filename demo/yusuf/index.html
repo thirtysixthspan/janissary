@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Janissary</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="./styles.css" />
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "./vendor/three/build/three.module.js",
+          "three/addons/": "./vendor/three/examples/jsm/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <canvas
+      id="viewer"
+      role="img"
+      aria-label="Rotating 3D rendering of a Janissary soldier"
+      aria-description="Drag to turn and tilt the view, or use the arrow keys."
+    ></canvas>
+    <div id="vignette" aria-hidden="true"></div>
+    <p id="status" role="status">Loading 3D viewer…</p>
+    <script>
+      if (location.protocol === 'file:') {
+        document.getElementById('status').textContent = 'This demo could not load its 3D viewer.';
+      } else {
+        import('./src/boot.js').catch(function () {
+          document.getElementById('status').textContent = 'This demo could not load its 3D viewer.';
+        });
+      }
+    </script>
+  </body>
+</html>
