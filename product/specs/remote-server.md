@@ -742,6 +742,8 @@ The far side discards live reports while detached. A successful attach sends one
 omits `unreadIfClear`. The near side applies the snapshot's supplied `unread` value in the usual
 way. At an ordinary idle prompt, the far side supplies `unread: false`, which leaves an existing
 near-side badge in place.
+If a busy snapshot is followed by a live idle report during reattach, the tab reflects the later
+idle status and any unread badge and escalation the live report raises.
 The snapshot becomes the far side's new duplicate-suppression baseline. A later decision that
 matches the pre-attach state can still be reported if it differs from the snapshot.
 

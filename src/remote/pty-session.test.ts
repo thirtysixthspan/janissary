@@ -546,7 +546,7 @@ describe('createRemotePtySession', () => {
     }
   });
 
-  it('uses the current badge when applying a live post-delivery report held during attach', async () => {
+  it('applies a held busy snapshot before a live idle report using the current badge', async () => {
     vi.useFakeTimers();
     const tab = makeTab('claude', 'red');
     const managers = escalateManagers([makeTab('janus', 'blue'), tab]);
@@ -556,21 +556,26 @@ describe('createRemotePtySession', () => {
       channel.replaceTransport({ id: 'ssh2', write: vi.fn(), kill: vi.fn() });
       channel.receive(`${encodeHandshake()}\n`);
       channel.receive(`${encodeFrame({ type: 'attach-result', accepted: true })}\n`);
-      const idle = { type: 'busy-transition', id: 'r1', busy: false, unread: false } as const;
-      channel.receive(`${encodeFrame(idle)}\n`);
-      channel.receive(`${encodeFrame({ ...idle, unread: true, unreadIfClear: true })}\n`);
+      const snapshot = { type: 'busy-transition', id: 'r1', busy: true, unread: false } as const;
+      channel.receive(`${encodeFrame(snapshot)}\n`);
+      channel.receive(`${encodeFrame({ ...snapshot, busy: false, unread: true, unreadIfClear: true })}\n`);
       managers.tab.markUnread(tab.label);
       createRemotePtySession(channel, managers, {
         id: 'r1', program: 'claude', command: 'claude', harness: 'claude', cols: 80, rows: 24, agentName: 'claude',
       }, vi.fn());
       channel.discardUnclaimed();
+      expect(managers.tab.addBusy).not.toHaveBeenCalled();
       expect(managers.tab.deleteBusy).not.toHaveBeenCalled();
+      expect(tab.hasUnread).toBe(true);
       managers.tab.clearUnread(tab.label);
+      expect(tab.hasUnread).toBe(false);
 
       await Promise.resolve();
-      expect(managers.tab.deleteBusy).toHaveBeenCalledTimes(2);
       expect(tab.hasUnread).toBe(true);
       expect(tab.runtime?.idleEscalation).toBeDefined();
+      expect(managers.tab.addBusy).toHaveBeenCalledExactlyOnceWith(tab.label);
+      expect(managers.tab.deleteBusy).toHaveBeenCalledExactlyOnceWith(tab.label);
+      expect(managers.tab.addBusy).toHaveBeenCalledBefore(managers.tab.deleteBusy);
     } finally {
       disposeHarnessIdleEscalations(managers);
       vi.useRealTimers();
