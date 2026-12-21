@@ -449,6 +449,10 @@ button.tab-memory { cursor: pointer; }
 }
 .panel-title { color: var(--muted); margin-bottom: 2px; }
 .panel-row { white-space: nowrap; color: var(--fg); }
+.panel-row[role='button'] { cursor: pointer; }
+.panel-row[role='button']:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
 .panel-row.conn-shell { color: var(--muted); }
 .panel-row.conn-acp { color: var(--accent); }
 .panel-row.conn-browser { color: var(--accent); }

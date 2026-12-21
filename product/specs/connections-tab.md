@@ -36,6 +36,8 @@ Each prompt block holds its preamble first in a collapsed section labelled `prea
 
 ### Opening a connection tab from the popup
 
+Rows that open a connection tab show a pointer cursor and underlined text on hover. The text also underlines when keyboard focus is visible on the row.
+
 The connections popup in shell, editor, and harness tabs opens record tabs. A row carrying a durable record id opens or focuses that record's connection tab. A row carrying the popup-owning tab's own live ACP reference resolves to that tab's current record for the reference's role and opens or focuses its connection tab. Rows are operable by pointer and by Enter or Space.
 
 A running agent run started from the caller appears in the caller's popup as an ACP-kind row titled `Agent: <task filename>` as soon as the run starts, its title following the resolved task path. A running subagent appears the same way, but its popup row is titled `Subagent: <task filename>` from the task selector captured at launch and keeps that title after task resolution; see [[subagent]] for the run's launch and delivery contracts. It carries the run's durable record id and no ACP reference, so it opens the run's record tab and has no transcript snapshot button. It leaves the popup as soon as the run ends. Ownership is the caller identity captured at launch: a run appears only under the open tab whose incarnation matches that captured caller incarnation, so a run from a closed tab does not appear under a later tab that reused its label.
