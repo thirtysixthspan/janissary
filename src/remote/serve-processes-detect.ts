@@ -81,13 +81,13 @@ export function buildHarnessDetection(
     })
     : undefined;
   const report = (transition: BusyTransition | undefined): void => {
-    if (transition) send({ type: 'busy-transition', id, busy: transition.busy, unread: transition.unread });
+    if (transition) send({ type: 'busy-transition', id, ...transition });
   };
   // The same detection step `captureWiring()` runs locally decides what each capture means; only the
   // reporting differs, as a frame here instead of a tab write.
   const reader = new HarnessScreenReader(id, cols, rows, (capture) => {
     const observation = detectCapture(capture, harnessName, approver, resumer);
-    report(tracker?.observe(capture, harnessName, { ...observation, delegating: isOutstanding() }));
+    report(tracker?.observe(capture, harnessName, { ...observation, delegating: isOutstanding(), hasUnread: 'remote' }));
   });
   return {
     latestCapture: () => reader.latestCapture(),

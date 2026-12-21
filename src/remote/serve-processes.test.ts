@@ -499,8 +499,8 @@ function outstandingChanged(callerIncarnation: string, childIncarnation?: string
   });
 }
 
-function idleFrame(id: string, unread: boolean): ServerFrame {
-  return { type: 'busy-transition', id, busy: false, unread };
+function idleFrame(id: string, unread: boolean, unreadIfClear?: true): ServerFrame {
+  return { type: 'busy-transition', id, busy: false, unread, ...(unreadIfClear && { unreadIfClear }) };
 }
 
 describe('RemoteProcesses harness detection', () => {
@@ -661,6 +661,49 @@ describe('RemoteProcesses harness detection', () => {
     outstandingChanged('r1');
     await Promise.resolve();
     expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
+  });
+
+  it.each([false, true])('reports one fresh idle decision after delivery (snapshot during debounce: %s)', async (reattach) => {
+    const { processes, feed } = spawnClaude(false);
+    await feed(READY_TEXT);
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
+    const outstanding = attachOutstandingReader(processes);
+    send.mockClear();
+
+    outstanding.delete('r1');
+    outstandingChanged('r1', undefined, true);
+    await feed(READY_TEXT);
+    const status = expect.objectContaining({ type: 'busy-transition' });
+    expect(send).not.toHaveBeenCalledWith(status);
+    if (reattach) expect(processes.busyStates()).toEqual([{ id: 'r1', busy: false, unread: false }]);
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', reattach, true));
+    send.mockClear();
+    await feed(READY_TEXT);
+    expect(send).not.toHaveBeenCalledWith(status);
+  });
+
+  it.each([false, true])('reports a distinct post-delivery permission prompt after quiet redraws (snapshot: %s)', async (reattach) => {
+    const { processes, feed } = spawnClaude(false);
+    const prompt = (file: string) => `Bash command\n\n  cat ${file}\n\n${GATE_TEXT}\n\nEsc to cancel`;
+    await feed(prompt('first.txt'));
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
+    attachOutstandingReader(processes);
+    send.mockClear();
+
+    outstandingChanged('r1', undefined, true);
+    await Promise.resolve();
+    if (reattach) expect(processes.busyStates()).toEqual([{ id: 'r1', busy: false, unread: false }]);
+    const status = expect.objectContaining({ type: 'busy-transition' });
+    await feed(prompt('first.txt') + '\n  9 tasks (8 done)');
+    expect(send).not.toHaveBeenCalledWith(status);
+    await feed(prompt('second.txt'));
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', reattach, true));
+    send.mockClear();
+    await feed(prompt('second.txt') + '\n  9 tasks (8 done)');
+    expect(send).not.toHaveBeenCalledWith(status);
   });
 
   // A subscription limit is reported rather than acted on: the resume belongs to the client's
@@ -1181,24 +1224,25 @@ describe('RemoteProcesses run-host leases', () => {
     expect(f.callerWrite).toHaveBeenCalledWith(expect.stringContaining('event started'));
     f.callerWrite.mockClear();
     await feedAt(0, READY_TEXT);
+    const unread = expect.objectContaining(idleFrame('r1', true));
     f.processes.linkChanged(performance.now());
     await cancel(f.delegation);
     await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
     expect(f.callerWrite).not.toHaveBeenCalled();
-    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.send).not.toHaveBeenCalledWith(unread);
 
     f.processes.linkChanged(undefined);
     await vi.advanceTimersToNextTimerAsync();
     expect(f.callerWrite).toHaveBeenCalledWith(expect.stringContaining('event terminal'));
     expect(f.callerWrite).not.toHaveBeenCalledWith('\r');
-    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.send).not.toHaveBeenCalledWith(unread);
     await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
     expect(f.callerWrite).toHaveBeenLastCalledWith('\r');
-    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.send).not.toHaveBeenCalledWith(unread);
     await feedAt(0, READY_TEXT, false);
-    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.send).not.toHaveBeenCalledWith(unread);
     await vi.advanceTimersByTimeAsync(CAPTURE_MS);
-    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true, true));
   });
 
   it('rechecks an idle caller when its last event paste fails', async () => {
@@ -1225,21 +1269,22 @@ describe('RemoteProcesses run-host leases', () => {
     const pending = f.delegation.callerQuestion('question', {
       tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller',
     }, controller.signal, CHILD);
+    const unread = expect.objectContaining(idleFrame('r1', true));
     try {
       await feedAt(0, READY_TEXT);
       expect(f.send).toHaveBeenCalledWith(idleFrame('r1', false));
-      expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+      expect(f.send).not.toHaveBeenCalledWith(unread);
       expect(f.callerWrite).not.toHaveBeenCalled();
 
       f.processes.linkChanged(undefined);
       expect(f.callerWrite).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Which port?'));
-      expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+      expect(f.send).not.toHaveBeenCalledWith(unread);
       await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
       expect(f.callerWrite).toHaveBeenLastCalledWith('\r');
       await feedAt(0, READY_TEXT, false);
-      expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+      expect(f.send).not.toHaveBeenCalledWith(unread);
       await vi.advanceTimersByTimeAsync(CAPTURE_MS);
-      expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
+      expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true, true));
     } finally {
       controller.abort();
       await pending;

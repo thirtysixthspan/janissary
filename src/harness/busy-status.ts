@@ -12,8 +12,8 @@ import { isHarnessTab } from '../tab/view-guards.js';
 import { subscribeBusyDelegation } from './busy-delegation.js';
 import { delegationServiceFor } from './delegation/local-service.js';
 
-export type BusyTransition = { busy: boolean; unread: boolean };
-type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean; hasUnread?: boolean };
+export type BusyTransition = { busy: boolean; unread: boolean; unreadIfClear?: true };
+type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean; hasUnread?: boolean | 'remote' };
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
@@ -63,10 +63,12 @@ export class BusyTracker {
     const continuingGate = this.observeUnansweredPrompt(capture.text, harnessName, unansweredGate);
 
     let decision: BusyTransition | undefined;
+    let afterDelivery = false;
     if (parked || permissionGate) {
-      if (unansweredGate && !continuingGate) this.reconcileUnreadAfterDelivery(hasUnread);
+      if (unansweredGate && !continuingGate) afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
       this.resetReady(continuingGate && this.awaitingReadyAfterDelivery);
       this.busy = false;
+      if (continuingGate && this.awaitingReadyAfterDelivery) return undefined;
       decision = { busy: false, unread: unansweredGate };
     } else if (classifyBusy(capture, harnessName) === 'busy') {
       this.resetReady();
@@ -74,7 +76,7 @@ export class BusyTracker {
       decision = { busy: true, unread: false };
     } else if (this.pendingReady) {
       this.busy = false;
-      this.reconcileUnreadAfterDelivery(hasUnread);
+      afterDelivery = this.reconcileUnreadAfterDelivery(hasUnread);
       this.awaitingReadyAfterDelivery = false;
       const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
       if (delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
@@ -83,7 +85,7 @@ export class BusyTracker {
       this.readyRecapExempt = recapExempt;
       decision = this.readyDecision(delegating);
     } else this.pendingReady = true;
-    return decision && this.report(decision);
+    return decision && this.report(decision, afterDelivery);
   }
 
   recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
@@ -98,10 +100,12 @@ export class BusyTracker {
     return unanswered && this.previousUnansweredPrompt === previous;
   }
 
-  private reconcileUnreadAfterDelivery(hasUnread: boolean | undefined): void {
-    if (this.awaitingReadyAfterDelivery && hasUnread === false && this.reported?.unread) {
+  private reconcileUnreadAfterDelivery(hasUnread: BusyObservation['hasUnread']): boolean {
+    if (!this.awaitingReadyAfterDelivery) return false;
+    if (hasUnread === false && this.reported?.unread) {
       this.reported = { ...this.reported, unread: false };
     }
+    return hasUnread === 'remote';
   }
 
   private resetReady(awaitingReadyAfterDelivery = false): void {
@@ -114,10 +118,12 @@ export class BusyTracker {
     return { busy: false, unread: !delegating && this.readyRecapExempt === false };
   }
 
-  private report(decision: BusyTransition): BusyTransition | undefined {
-    if (this.reported?.busy === decision.busy && this.reported.unread === decision.unread) return undefined;
+  private report(decision: BusyTransition, afterDelivery = false): BusyTransition | undefined {
+    const unchanged = this.reported?.busy === decision.busy && this.reported.unread === decision.unread;
+    const unreadIfClear = afterDelivery && decision.unread;
+    if (unchanged && !unreadIfClear) return undefined;
     this.reported = decision;
-    return decision;
+    return unreadIfClear ? { ...decision, unread: !unchanged, unreadIfClear } : decision;
   }
 }
 

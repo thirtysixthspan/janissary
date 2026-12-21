@@ -91,8 +91,10 @@ export function createRemotePtySession(
       });
       if (message === AUTO_APPROVED_MESSAGE) reportAutoApproved(managers, label);
     }),
-    onBusyTransition: (busy, unread) => deliver(() => {
-      applyBusyTransition(managers, agentName ?? '', { busy, unread });
+    onBusyTransition: (busy, unread, unreadIfClear) => deliver(() => {
+      const label = agentName ?? '';
+      const markUnread = unreadIfClear === true ? managers.tab.byLabel(label)?.hasUnread !== true : unread;
+      applyBusyTransition(managers, label, { busy, unread: markUnread });
       messageBus.emit('state', { type: 'dirty' });
     }),
     // A recognized limit, which the far side reports but cannot act on: the resume belongs to this

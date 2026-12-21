@@ -1184,11 +1184,11 @@ and no writes pending, the last settlement lets a hidden caller badge at its com
 without new output. With writes outstanding, the caller becomes eligible once the final write
 leaves the queue. A dropped write can let the existing idle prompt badge. After a successful
 delivery, an ordinary idle prompt requires two fresh consecutive ready captures, even if the
-caller stays at its prompt. A busy capture interrupts that debounce. For a local caller, if the
-user reads the previous badge before delivery or during the fresh debounce, the next eligible
-idle commit raises a new badge and starts a new escalation. A remote caller's detector uses
-its last status report as the baseline for a fresh report. The local app handles the badge
-and its read state for that tab.
+caller stays at its prompt. A busy capture interrupts that debounce. For local and remote callers,
+if the user reads the previous badge before delivery or during the fresh debounce, the next eligible
+idle commit raises a new badge and starts a new escalation. For a remote caller, the app showing the
+tab uses the badge state when it applies the fresh idle report. Reattaching gives the current
+busy state, and transitions that occurred while detached are discarded.
 Delivery alone leaves an existing badge and its deadline in place. If the caller stays unread at
 its idle prompt through delivery and the next eligible idle commit, with no intervening suppressed
 idle commit, it keeps the same deadline. If another run is still outstanding at the fresh idle
@@ -1199,7 +1199,7 @@ Once its prompt has been delivered, the unanswered question lets the caller badg
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.
 
-For a local caller whose previous badge was cleared, a new unanswered permission prompt after delivery raises a new badge immediately and starts a fresh escalation when the tab is hidden. A prompt with different visible request details, such as a different command with the same choices, counts as new even when it immediately replaces the previous one. When the same prompt remains visible across delivery, unrelated redraws leave a read badge clear and preserve an unread badge's existing deadline. A capture without an unanswered prompt lets a subsequent unanswered prompt badge as a new gate.
+For a local or remote caller whose previous badge was cleared, a new unanswered permission prompt after delivery raises a new badge immediately and starts a fresh escalation when the tab is hidden. A prompt with different visible request details, such as a different command with the same choices, counts as new even when it immediately replaces the previous one. A remote caller keeps its deadline if its badge is still unread when that fresh report arrives. When the same prompt remains visible across delivery, unrelated redraws leave a read badge clear and preserve an unread badge's existing deadline. A capture without an unanswered prompt lets a subsequent unanswered prompt badge as a new gate.
 
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks
 for as long as the process is alive. All three launchable harnesses have signals today, so this

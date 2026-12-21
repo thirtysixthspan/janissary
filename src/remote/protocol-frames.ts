@@ -17,6 +17,7 @@ import type { RemoteChildFrame } from './frame/decode-child.js';
 import type { RemoteRunCloneAction, RemoteRunCloneResult } from './run-clone-frames.js';
 import type { RemoteSpawnFrame } from './protocol-spawn-frame.js';
 import type { ModelCatalog } from '../models/catalog-file.js';
+import type { BusyTransition } from '../harness/busy-status.js';
 
 // The frame shapes of the remote protocol, split out of `protocol.ts` so the wire *codec* and the
 // wire *grammar* are two files: this one says what a frame may carry, `protocol.ts` says how one is
@@ -239,7 +240,8 @@ export type ServerFrame =
   // this transition. A snapshot of current state rather than a log entry — see version 18's comment
   // above — so this is sent live on every real change while attached, and exactly once (reflecting
   // whatever is current) on a successful attach; never queued while detached.
-  | { type: 'busy-transition'; id: string; busy: boolean; unread: boolean }
+  // A live post-delivery report can request unread only if the current badge is clear.
+  | ({ type: 'busy-transition'; id: string } & BusyTransition)
   // A subscription-limit screen the far side recognized, carrying the reset the harness stated as the
   // detector parsed it — a clock time, a date, or a duration (`ResumeReset` in
   // `../harness/auto-resume.js`, which is plain JSON). Detection runs far side for the same reason

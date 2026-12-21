@@ -1957,7 +1957,7 @@ describe.skipIf(peerSocketPathTooLong)('detached peer rendezvous', { timeout: 30
       const peer = new DetachedPeer(repoDir, randomUUID(), vi.fn(), vi.fn());
       await peer.start(vi.fn());
       peer.detach();
-      peer.emit({ type: 'busy-transition', id: 'r1', busy: true, unread: false });
+      peer.emit({ type: 'busy-transition', id: 'r1', busy: false, unread: false, unreadIfClear: true });
       const output: string[] = [];
       const socket = relayPeer(repoDir, peer.session, (data) => { output.push(data); }, vi.fn())!;
       try {
