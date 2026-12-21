@@ -163,6 +163,8 @@ export class RemoteDelegation implements ProcessDelegation {
     messageBus.emit('models', { type: 'changed' });
   }
 
+  isOutstanding(id: string): boolean { return this.service.isOutstanding(id); }
+
   processFinished(id: string): void {
     this.forgetTranscript?.(id);
     this.launch.processFinished(id);

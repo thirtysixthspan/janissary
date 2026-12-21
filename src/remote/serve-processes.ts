@@ -6,7 +6,8 @@ import { farHarnessEnv } from './serve-harness-env.js';
 import { messageBus } from '../bus.js';
 
 import type { ScreenCapture } from '../harness/screen.js';
-import { buildHarnessDetection, type HarnessDetection } from './serve-processes-detect.js';
+import type { HarnessDetection } from './serve-processes-detect.js';
+import { buildProcessHarnessDetection, subscribeProcessDelegation } from './serve-processes-delegating.js';
 import { normalizeSpawnFrame } from './process-state.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { PendingSpawns } from './serve-pending-spawns.js';
@@ -36,6 +37,7 @@ export class RemoteProcesses {
   // Exposed to the far-side harness PTY so prompt writers can serialize with human typing.
   readonly boundary = this.writes.boundary;
   private delegation?: ProcessDelegation;
+  private disposeDelegationSubscription?: () => void;
   private unsubscribeStoreReady: () => void;
   // Question calls in flight per process id, read by the delegation's terminal gate.
   readonly questions = new PendingQuestions();
@@ -53,7 +55,10 @@ export class RemoteProcesses {
   // The run host is built beside this table (see `serve-provision.ts`) and attached before any
   // harness spawns, so the far-side MCP endpoint it constructs already carries the delegation
   // executors. A table with no run host keeps the plain relaying endpoint.
-  attachDelegation(delegation: ProcessDelegation): void { this.delegation = delegation; }
+  attachDelegation(delegation: ProcessDelegation): void {
+    this.delegation = delegation;
+    this.disposeDelegationSubscription ??= subscribeProcessDelegation((id) => this.detectionFor(id));
+  }
 
   spawn(frame: SpawnFrame, options: RemoteSpawnOptions = {}): Promise<void> | undefined {
     frame = normalizeSpawnFrame(frame);
@@ -152,6 +157,7 @@ export class RemoteProcesses {
   }
 
   killAll(): void {
+    this.disposeDelegationSubscription?.();
     this.delegation?.dispose();
     this.pending.cancelAll();
     for (const entry of this.entries.values()) {
@@ -226,12 +232,11 @@ export class RemoteProcesses {
       resizer: (cols, rows) => session.resize(cols, rows),
       browser,
     };
-    if (frame.harness !== undefined) {
-      resources.detection = buildHarnessDetection(
-        frame.id, frame.harness, frame.cols, frame.rows, frame.autoApprove ?? false, frame.autoResume ?? false,
-        (keystroke) => this.input(frame.id, keystroke), this.send, options.resume,
-      );
-    }
+    const detection = buildProcessHarnessDetection(
+      frame, (keystroke) => this.input(frame.id, keystroke), this.send,
+      () => this.delegation?.isOutstanding(frame.id) === true, options.resume,
+    );
+    if (detection !== undefined) resources.detection = detection;
     return resources;
   }
 

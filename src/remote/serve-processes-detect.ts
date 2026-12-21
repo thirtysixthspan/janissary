@@ -9,6 +9,8 @@ import type { ServerFrame } from './protocol-frames.js';
 export type HarnessDetection = {
   latestCapture: () => ScreenCapture | undefined;
   snapshot: () => BusyTransition;
+  currentBusy: () => boolean;
+  recheck: (delivered: boolean) => void;
   delivered: () => void;
   dispose: () => void;
   // An additional capture consumer for an observer with a later lifecycle edge than the spawn
@@ -49,7 +51,8 @@ export type ResumeHandlers = Readonly<{
  */
 export function buildHarnessDetection(
   id: string, harnessName: string, cols: number, rows: number, autoApprove: boolean, autoResume: boolean,
-  approve: (keystroke: string) => void, send: (frame: ServerFrame) => void, resume?: ResumeHandlers,
+  approve: (keystroke: string) => void, send: (frame: ServerFrame) => void,
+  isOutstanding: () => boolean, resume?: ResumeHandlers,
 ): HarnessDetection {
   const tracker = Object.hasOwn(BUSY_TABLE, harnessName) ? new BusyTracker() : undefined;
   let approver: HarnessAutoApprover | undefined;
@@ -77,16 +80,20 @@ export function buildHarnessDetection(
       onSettled: resume === undefined ? () => {} : () => { resume.settled(); },
     })
     : undefined;
+  const report = (transition: BusyTransition | undefined): void => {
+    if (transition) send({ type: 'busy-transition', id, busy: transition.busy, unread: transition.unread });
+  };
   // The same detection step `captureWiring()` runs locally decides what each capture means; only the
   // reporting differs, as a frame here instead of a tab write.
   const reader = new HarnessScreenReader(id, cols, rows, (capture) => {
     const observation = detectCapture(capture, harnessName, approver, resumer);
-    const transition = tracker?.observe(capture, harnessName, observation);
-    if (transition) send({ type: 'busy-transition', id, busy: transition.busy, unread: transition.unread });
+    report(tracker?.observe(capture, harnessName, { ...observation, delegating: isOutstanding() }));
   });
   return {
     latestCapture: () => reader.latestCapture(),
     snapshot: () => tracker?.snapshot() ?? { busy: true, unread: false },
+    currentBusy: () => tracker?.current() ?? true,
+    recheck: (delivered) => report(tracker?.recheck(isOutstanding(), delivered)),
     delivered: () => resumer?.onSettled(),
     dispose: () => reader.dispose(),
     observe: (observer) => reader.observe(observer),

@@ -6,16 +6,18 @@ import { initWorkspaceDir, workspacePath } from '../workspace/index.js';
 import type { WorkspaceManager } from '../workspace/manager.js';
 import { harnessSpawnEnv } from '../harness/scratch-dir.js';
 import { ENTER_DELAY_MS, typeIntoHarness } from '../harness/input.js';
+import { DELIVERY_RETRY_MS } from '../harness/delegation/delivery.js';
 import { buildHarnessCommand } from '../harness/index.js';
 import { spawnPty } from '../pty.js';
 import { killShellGroup, spawnShell } from '../shell/index.js';
 import { messageBus } from '../bus.js';
 import { BUNDLED_MODEL_CATALOG } from '../models/catalog-file.js';
 import { RemoteProcesses } from './serve-processes.js';
-import { remotePty } from './serve-delegation-terminal.js';
+import { remotePty, remoteTerminal } from './serve-delegation-terminal.js';
 import { RemoteDelegation } from './serve-delegation.js';
 import { RemoteRunClones } from './serve-run-clones.js';
 import type { ServerFrame } from './protocol-frames.js';
+import type { ProcessDelegation } from './serve-processes-types.js';
 import type { OpenCodeApiRunner } from '../harness/delegation/opencode-api.js';
 
 vi.mock('../pty.js');
@@ -487,11 +489,25 @@ const READY_TEXT = ' Some earlier output\n\n ❯\n\n ? for shortcuts';
 // second identical draw produce identical captured text, the way a harness's own repeated
 // full-screen redraw of an unchanged gate would.
 const CLEAR = '\u{1B}[2J\u{1B}[H';
+const CAPTURE_MS = 1000;
+
+function outstandingChanged(callerIncarnation: string, childIncarnation?: string, delivered?: true): void {
+  messageBus.emit('delegation', {
+    type: 'outstanding-changed', callerIncarnation,
+    ...(childIncarnation !== undefined && { childIncarnation }),
+    ...(delivered === true && { delivered }),
+  });
+}
+
+function idleFrame(id: string, unread: boolean): ServerFrame {
+  return { type: 'busy-transition', id, busy: false, unread };
+}
 
 describe('RemoteProcesses harness detection', () => {
   let write: ReturnType<typeof vi.fn>;
   let send: ReturnType<typeof vi.fn>;
   let onExitHandlers: Array<(id: string, code: number) => void>;
+  let delegatedTables: RemoteProcesses[];
 
   beforeEach(() => {
     write = vi.fn();
@@ -500,6 +516,7 @@ describe('RemoteProcesses harness detection', () => {
     vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
     send = vi.fn();
     onExitHandlers = [];
+    delegatedTables = [];
     vi.useFakeTimers();
   });
 
@@ -507,14 +524,17 @@ describe('RemoteProcesses harness detection', () => {
   // ending would) so an undisposed `HarnessScreenReader` from one test never keeps listening on the
   // shared `messageBus` and picking up the next test's bytes for the same spawn id.
   afterEach(() => {
+    for (const processes of delegatedTables) processes.killAll();
     for (const onExit of onExitHandlers) onExit('pty1', 0);
     vi.useRealTimers();
   });
 
-  function spawnHarness(name: string, autoApprove: boolean, autoResume = false) {
-    const processes = new RemoteProcesses(send, '/remote/workspace', name);
+  function spawnHarness(
+    name: string, autoApprove: boolean, autoResume = false,
+    processes = new RemoteProcesses(send, '/remote/workspace', name), id = 'r1',
+  ) {
     processes.spawn({
-      type: 'spawn', id: 'r1', program: name, command: name, mode: 'pty', cols: 80, rows: 24,
+      type: 'spawn', id, program: name, command: name, mode: 'pty', cols: 80, rows: 24,
       harness: name, autoApprove, autoResume,
     });
     const handlers = vi.mocked(spawnPty).mock.calls.at(-1)?.[3] as {
@@ -548,6 +568,100 @@ describe('RemoteProcesses harness detection', () => {
       },
     };
   }
+
+  function attachOutstandingReader(processes: RemoteProcesses) {
+    const outstanding = new Set(['r1', 'child']);
+    const delegation: ProcessDelegation = {
+      isOutstanding: (id) => outstanding.has(id),
+      harness: vi.fn(), callerQuestion: vi.fn(), readRun: vi.fn(), readCatalog: vi.fn(),
+      incarnationOf: (id) => id, questions: processes.questions,
+      processFinished: vi.fn(), processClosed: vi.fn(), linkChanged: vi.fn(), dispose: vi.fn(),
+    };
+    processes.attachDelegation(delegation);
+    delegatedTables.push(processes);
+    return outstanding;
+  }
+
+  it('reads late-attached delegation and reports a stuck permission gate immediately', async () => {
+    const { processes, feed } = spawnClaude(false);
+    attachOutstandingReader(processes);
+    await feed(READY_TEXT);
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', false));
+    send.mockClear();
+
+    await feed(GATE_TEXT);
+
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
+    send.mockClear();
+    outstandingChanged('r1', undefined, true);
+    await feed(GATE_TEXT);
+    expect(send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+  });
+
+  it('waits for synchronous continuation registration and only badges a child without one', async () => {
+    const caller = spawnClaude(false);
+    const outstanding = attachOutstandingReader(caller.processes);
+    const child = withFeed(spawnHarness('claude', false, false, caller.processes, 'child'));
+    await caller.feed(READY_TEXT);
+    await child.feed(READY_TEXT);
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', false));
+    expect(send).toHaveBeenCalledWith(idleFrame('child', false));
+    send.mockClear();
+
+    outstanding.delete('child');
+    outstandingChanged('r1', 'child');
+    outstanding.add('child');
+    await Promise.resolve();
+    expect(send).not.toHaveBeenCalledWith(idleFrame('child', true));
+
+    outstanding.delete('child');
+    outstandingChanged('r1', 'child', true);
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledWith(idleFrame('child', true));
+    expect(send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+  });
+
+  it.each(['unknown', 'removed', 'replaced', 'disposed'])('ignores a wake-up for a %s detection', async (state) => {
+    const { processes, feed, handlers } = spawnClaude(false);
+    const outstanding = attachOutstandingReader(processes);
+    await feed(READY_TEXT);
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+    send.mockClear();
+    const original = processes.detectionFor('r1');
+    if (original === undefined) throw new Error('expected the caller detection');
+    const recheck = vi.spyOn(original, 'recheck');
+    outstanding.delete('r1');
+    outstandingChanged(state === 'unknown' ? 'unknown' : 'r1');
+    if (state === 'removed' || state === 'replaced') handlers.onExit('pty1', 0);
+    const replacement = state === 'replaced'
+      ? vi.spyOn(spawnHarness('claude', false, false, processes).processes.detectionFor('r1')!, 'recheck')
+      : undefined;
+    if (state === 'disposed') processes.killAll();
+    await Promise.resolve();
+
+    expect(recheck).not.toHaveBeenCalled();
+    expect(replacement?.mock.calls ?? []).toEqual([]);
+    expect(send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+  });
+
+  it('uses the attach snapshot as the next idle report baseline', async () => {
+    const { processes, feed } = spawnClaude(false);
+    await feed(READY_TEXT);
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
+    const outstanding = attachOutstandingReader(processes);
+    expect(processes.busyStates()).toEqual([{ id: 'r1', busy: false, unread: false }]);
+    send.mockClear();
+
+    await feed(READY_TEXT);
+    expect(send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    outstanding.delete('r1');
+    outstandingChanged('r1');
+    await Promise.resolve();
+    expect(send).toHaveBeenCalledWith(idleFrame('r1', true));
+  });
 
   // A subscription limit is reported rather than acted on: the resume belongs to the client's
   // scheduler and clock, so the far side sends the reset it parsed and stops there.
@@ -941,9 +1055,12 @@ describe('RemoteProcesses far-side scoped bearer lifecycle', () => {
 // serve-run-clones.test.ts stubs.
 describe('RemoteProcesses run-host leases', () => {
   const CALLER = { sourceId: 'r1', incarnation: 'r1' };
+  const CHILD = { sourceId: 'run-1', incarnation: 'run-1' };
   const signal = (): AbortSignal => new AbortController().signal;
   let root: string;
-  let handlers: Array<{ onExit: (id: string, code: number) => void }>;
+  type PtyHandlers = { onData: (id: string, data: string) => void; onExit: (id: string, code: number) => void };
+  let handlers: PtyHandlers[];
+  let tables: RemoteProcesses[];
 
   function workspaceFixture() {
     const tracked = new Set<string>();
@@ -965,21 +1082,23 @@ describe('RemoteProcesses run-host leases', () => {
   function fixture(openCodeApi?: OpenCodeApiRunner) {
     const workspace = workspaceFixture();
     const clones = new RemoteRunClones(workspace.workspaces, {}, 'main');
-    const processes = new RemoteProcesses(vi.fn(), '/remote/workspace', 'main');
+    const send = vi.fn<(frame: ServerFrame) => void>();
+    const processes = new RemoteProcesses(send, '/remote/workspace', 'main');
     let next = 0;
     const delegation = new RemoteDelegation({
-      processes, runClones: clones, send: vi.fn(), catalog: BUNDLED_MODEL_CATALOG,
+      processes, runClones: clones, send, catalog: BUNDLED_MODEL_CATALOG,
       newRunId: () => `run-${++next}`,
       now: () => '2026-12-07T00:00:00.000Z',
       ...(openCodeApi !== undefined && { openCodeApi }),
     });
     processes.attachDelegation(delegation);
-    return { processes, clones, delegation, workspace };
+    tables.push(processes);
+    return { processes, clones, delegation, workspace, send };
   }
 
-  function launch(delegation: RemoteDelegation): ReturnType<RemoteDelegation['harness']> {
+  function launch(delegation: RemoteDelegation, events?: boolean): ReturnType<RemoteDelegation['harness']> {
     return delegation.harness(
-      'harness', { action: 'launch', launch: { harness: 'claude', command: 'go' } }, signal(), CALLER,
+      'harness', { action: 'launch', launch: { harness: 'claude', command: 'go', events } }, signal(), CALLER,
     );
   }
 
@@ -994,15 +1113,138 @@ describe('RemoteProcesses run-host leases', () => {
     root = mkdtempSync(path.join(tmpdir(), 'serve-processes-run-'));
     initWorkspaceDir(root, path.join(root, '.claude.json'));
     handlers = [];
+    tables = [];
     vi.mocked(spawnPty).mockReset().mockImplementation((...args: unknown[]) => {
-      handlers.push(args[3] as { onExit: (id: string, code: number) => void });
+      handlers.push(args[3] as PtyHandlers);
       return { id: 'pty1', program: 'claude', write: vi.fn(), resize: vi.fn(), kill: vi.fn() };
     });
     vi.mocked(harnessSpawnEnv).mockReset().mockReturnValue({ env: undefined });
     farSide.launch.mockReset().mockResolvedValue({ url: 'http://127.0.0.1:1/mcp', token: 't', scope: 's' });
   });
 
-  afterEach(() => { rmSync(root, { recursive: true, force: true }); });
+  afterEach(() => {
+    for (const processes of tables) processes.killAll();
+    vi.useRealTimers();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  async function running(events: boolean) {
+    vi.useFakeTimers();
+    const f = fixture();
+    await spawnCaller(f.processes);
+    const reply = await launch(f.delegation, events);
+    expect(reply.isError).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    f.workspace.settle();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.processes.states().map(({ id }) => id)).toEqual(['r1', 'run-1']);
+    const callerWrite = vi.mocked(spawnPty).mock.results[0]?.value.write as ReturnType<typeof vi.fn>;
+    return { ...f, callerWrite };
+  }
+
+  async function feedAt(index: number, text: string, settle = true): Promise<void> {
+    const pty = handlers[index];
+    if (pty === undefined) throw new Error(`expected PTY ${index}`);
+    pty.onData('pty1', CLEAR + text.replaceAll('\n', '\r\n'));
+    await vi.advanceTimersByTimeAsync((settle ? 2 : 1) * CAPTURE_MS + 1);
+  }
+
+  async function cancel(delegation: RemoteDelegation): Promise<void> {
+    const reply = await delegation.harness('harness', { action: 'cancel', runId: 'run-1' }, signal(), CALLER);
+    expect(reply.isError).toBe(false);
+  }
+
+  it('suppresses both idle captures and wakes the caller on the last events-off settlement', async () => {
+    const f = await running(false);
+    await feedAt(0, READY_TEXT);
+    await feedAt(1, READY_TEXT);
+    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', false));
+    expect(f.send).toHaveBeenCalledWith(idleFrame('run-1', false));
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('run-1', true));
+
+    await cancel(f.delegation);
+
+    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
+    expect(f.callerWrite).not.toHaveBeenCalled();
+    expect(remoteTerminal(f.processes, 'r1')?.busy).toBe(false);
+    outstandingChanged('r1');
+    await Promise.resolve();
+    expect(f.send.mock.calls.filter(([frame]) => frame.type === 'busy-transition'
+      && frame.id === 'r1' && frame.unread)).toHaveLength(1);
+  });
+
+  it('keeps the caller quiet through the terminal paste and restarts the ready debounce on Enter', async () => {
+    const f = await running(true);
+    await feedAt(0, READY_TEXT);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
+    expect(f.callerWrite).toHaveBeenCalledWith(expect.stringContaining('event started'));
+    f.callerWrite.mockClear();
+    await feedAt(0, READY_TEXT);
+    f.processes.linkChanged(performance.now());
+    await cancel(f.delegation);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
+    expect(f.callerWrite).not.toHaveBeenCalled();
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+
+    f.processes.linkChanged(undefined);
+    await vi.advanceTimersToNextTimerAsync();
+    expect(f.callerWrite).toHaveBeenCalledWith(expect.stringContaining('event terminal'));
+    expect(f.callerWrite).not.toHaveBeenCalledWith('\r');
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+    expect(f.callerWrite).toHaveBeenLastCalledWith('\r');
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    await feedAt(0, READY_TEXT, false);
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+    await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
+  });
+
+  it('rechecks an idle caller when its last event paste fails', async () => {
+    const f = await running(true);
+    await feedAt(0, READY_TEXT);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
+    expect(f.callerWrite).toHaveBeenCalledWith(expect.stringContaining('event started'));
+    f.callerWrite.mockClear();
+    await feedAt(0, READY_TEXT);
+    f.callerWrite.mockImplementationOnce(() => { throw new Error('paste failed'); });
+    await cancel(f.delegation);
+    expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
+
+    expect(f.callerWrite).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('event terminal'));
+    expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
+  });
+
+  it('suppresses a caller-routed question through submission and badges at the next ready commit', async () => {
+    const f = await running(false);
+    f.processes.linkChanged(performance.now());
+    const controller = new AbortController();
+    const pending = f.delegation.callerQuestion('question', {
+      tab: 'claude run-1', kind: 'ask', question: 'Which port?', audience: 'caller',
+    }, controller.signal, CHILD);
+    try {
+      await feedAt(0, READY_TEXT);
+      expect(f.send).toHaveBeenCalledWith(idleFrame('r1', false));
+      expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+      expect(f.callerWrite).not.toHaveBeenCalled();
+
+      f.processes.linkChanged(undefined);
+      expect(f.callerWrite).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('Which port?'));
+      expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(f.callerWrite).toHaveBeenLastCalledWith('\r');
+      await feedAt(0, READY_TEXT, false);
+      expect(f.send).not.toHaveBeenCalledWith(idleFrame('r1', true));
+      await vi.advanceTimersByTimeAsync(CAPTURE_MS);
+      expect(f.send).toHaveBeenCalledWith(idleFrame('r1', true));
+    } finally {
+      controller.abort();
+      await pending;
+    }
+  });
 
   it('releases a ready lease exactly once after its child stops', async () => {
     const f = fixture();

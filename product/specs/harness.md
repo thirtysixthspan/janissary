@@ -1128,10 +1128,9 @@ switching to the tab first.
 Once a hidden (backgrounded, undocked) harness tab's working→idle transition commits, the tab is
 marked with the unread badge to call attention to it — the harness has either finished its current
 run or is otherwise waiting, and the badge is what surfaces that without switching to the tab
-first. A visible tab going idle is unaffected; only a hidden one is badged. One exception: for
-claude, if the last thing it printed before returning to its own prompt was a `recap:`-prefixed
-summary line, the transition is exempted from the badge — the busy dot still stops blinking, but a
-recap alone is not treated as new information worth flagging.
+first. Only a hidden tab gets a new badge at this point. A Claude `recap:` summary just above its
+prompt stops the dot and leaves the badge clear. Outstanding delegated work can also suppress
+the badge at an idle commit, as described below.
 
 If an ordinary idle prompt has already been reported as unread, seeing the same prompt during
 delegation produces no duplicate report while the previous unread report is still the baseline.
@@ -1171,12 +1170,13 @@ escalation below is never armed for it either. A limit screen the app cannot sch
 gets no such exemption: it badges and escalates exactly as any other stop (see
 [Auto-resume after a usage limit](#auto-resume-after-a-usage-limit---auto-resume----no-auto-resume)).
 
-A hidden local harness with [outstanding delegated work](#outstanding-delegated-work) goes idle
+A hidden harness with [outstanding delegated work](#outstanding-delegated-work) goes idle
 with a steady dot and no new unread badge or idle escalation. Its caller and child roles count
 independently. A child paused on a usage limit without a native wait or scheduled resume can
 still badge and escalate while its caller stays quiet. An unanswered permission prompt still
 raises the badge and arms escalation immediately. A pending human question still raises the
-badge as soon as it is registered.
+badge as soon as it is registered. Remote harnesses apply the same delegation rule on the host
+running them.
 
 A run can keep its caller quiet for its entire lifetime, up to its 24-hour deadline. Queued
 events and terminal writes can keep the caller quiet even after the run settles. With events off
@@ -1184,9 +1184,11 @@ and no writes pending, the last settlement lets a hidden caller badge at its com
 without new output. With writes outstanding, the caller becomes eligible once the final write
 leaves the queue. A dropped write can let the existing idle prompt badge. After a successful
 delivery, an ordinary idle prompt requires two fresh consecutive ready captures, even if the
-caller stays at its prompt. A busy capture interrupts that debounce. If the user reads the previous
-badge before delivery or during the fresh debounce, the next eligible idle commit raises a new
-badge and starts a new escalation.
+caller stays at its prompt. A busy capture interrupts that debounce. For a local caller, if the
+user reads the previous badge before delivery or during the fresh debounce, the next eligible
+idle commit raises a new badge and starts a new escalation. A remote caller's detector uses
+its last status report as the baseline for a fresh report. The local app handles the badge
+and its read state for that tab.
 Delivery alone leaves an existing badge and its deadline in place. If the caller stays unread at
 its idle prompt through delivery and the next eligible idle commit, with no intervening suppressed
 idle commit, it keeps the same deadline. If another run is still outstanding at the fresh idle
@@ -1197,7 +1199,7 @@ Once its prompt has been delivered, the unanswered question lets the caller badg
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.
 
-If the previous badge was cleared and a new unanswered permission prompt appears after delivery, the hidden caller badges immediately and starts a fresh escalation. A prompt with different visible request details, such as a different command with the same choices, counts as new even when it immediately replaces the previous one. When the same prompt remains visible across delivery, unrelated redraws leave a read badge clear and preserve an unread badge's existing deadline. A capture without an unanswered prompt lets a subsequent unanswered prompt badge as a new gate.
+For a local caller whose previous badge was cleared, a new unanswered permission prompt after delivery raises a new badge immediately and starts a fresh escalation when the tab is hidden. A prompt with different visible request details, such as a different command with the same choices, counts as new even when it immediately replaces the previous one. When the same prompt remains visible across delivery, unrelated redraws leave a read badge clear and preserve an unread badge's existing deadline. A capture without an unanswered prompt lets a subsequent unanswered prompt badge as a new gate.
 
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks
 for as long as the process is alive. All three launchable harnesses have signals today, so this
@@ -1212,9 +1214,10 @@ link that focuses it. Thirty seconds is long enough that a user reading a transc
 answering something, or simply mid-thought is not interrupted, and short enough that a tab which
 finished an overnight run is not still silent the next morning.
 
-The clock starts when an eligible tab is marked unread at a debounced idle commit, an unanswered
-permission gate, or after outstanding delegated work clears. A harness tab on screen or docked
-into a sidebar does not badge on these paths and starts no clock.
+Local and remote harness tabs use the same escalation clock. It starts when an eligible tab is
+marked unread at a debounced idle commit, an unanswered permission gate, or after outstanding
+delegated work clears. A harness tab on screen or docked into a sidebar starts no clock on
+these paths.
 
 There is at most one escalation pending per tab, and a new commit **replaces** a pending one rather
 than queuing behind it — the interval runs from the most recent idle, so a harness running short
