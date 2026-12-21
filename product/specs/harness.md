@@ -1182,10 +1182,11 @@ A run can keep its caller quiet for its entire lifetime, up to its 24-hour deadl
 events and terminal writes can keep the caller quiet even after the run settles. With events off
 and no writes pending, the last settlement lets a hidden caller badge at its committed idle prompt
 without new output. With writes outstanding, the caller becomes eligible once the final write
-leaves the queue. A dropped write can let the existing idle prompt badge. A successful delivery
-requires two fresh consecutive ready captures, even if the caller stays at its prompt. A busy
-capture interrupts that debounce. If the user reads the previous badge before delivery or during
-the fresh debounce, the next eligible idle commit raises a new badge and starts a new escalation.
+leaves the queue. A dropped write can let the existing idle prompt badge. After a successful
+delivery, an ordinary idle prompt requires two fresh consecutive ready captures, even if the
+caller stays at its prompt. A busy capture interrupts that debounce. If the user reads the previous
+badge before delivery or during the fresh debounce, the next eligible idle commit raises a new
+badge and starts a new escalation.
 Delivery alone leaves an existing badge and its deadline in place. If the caller stays unread at
 its idle prompt through delivery and the next eligible idle commit, with no intervening suppressed
 idle commit, it keeps the same deadline. If another run is still outstanding at the fresh idle
@@ -1195,6 +1196,10 @@ escalation still pending. The same delivery rule applies to a caller-routed ques
 Once its prompt has been delivered, the unanswered question lets the caller badge at its next
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.
+
+If the previous badge was cleared and the first capture after delivery shows an unanswered
+permission prompt, the hidden caller badges immediately and starts a fresh escalation. Repeated
+captures of that prompt keep the same deadline.
 
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks
 for as long as the process is alive. All three launchable harnesses have signals today, so this

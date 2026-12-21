@@ -998,6 +998,45 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  it('badges the first unanswered gate after delivery and keeps its escalation deadline', async () => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    idle(handler);
+    expect(harness.hasUnread).toBe(true);
+    const original = harness.runtime?.idleEscalation;
+    expect(original).toBeDefined();
+    managers.tab.clearUnread(harness.label);
+    expectQuiet(harness);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      expectQuiet(harness);
+
+      const gate = capture(GATE);
+      handler(gate);
+      expect(harness.hasUnread).toBe(true);
+      const escalation = harness.runtime?.idleEscalation;
+      expect(escalation).toBeDefined();
+      expect(escalation).not.toBe(original);
+
+      await vi.advanceTimersByTimeAsync(1000);
+      handler(gate);
+      expect(harness.hasUnread).toBe(true);
+      expect(harness.runtime?.idleEscalation).toBe(escalation);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - 1001);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(["Agent 'claude' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   it('replaces the pending idle deadline when the last run settles after a suppressed delivery commit', async () => {
     const { managers, harness, handler, child, input, messages } = delegation();
     idle(handler);

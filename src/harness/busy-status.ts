@@ -58,6 +58,7 @@ export class BusyTracker {
   ): BusyTransition | undefined {
     let decision: BusyTransition | undefined;
     if (parked || (gate ?? detectPermissionGate(capture.text, harnessName))) {
+      if (!parked && stuck) this.reconcileUnreadAfterDelivery(hasUnread);
       this.resetReady();
       this.busy = false;
       decision = parked ? { busy: false, unread: false } : { busy: false, unread: stuck };
@@ -67,9 +68,7 @@ export class BusyTracker {
       decision = { busy: true, unread: false };
     } else if (this.pendingReady) {
       this.busy = false;
-      if (this.awaitingReadyAfterDelivery && hasUnread === false && this.reported?.unread) {
-        this.reported = { ...this.reported, unread: false };
-      }
+      this.reconcileUnreadAfterDelivery(hasUnread);
       this.awaitingReadyAfterDelivery = false;
       const recapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
       if (delegating && !recapExempt && this.readyRecapExempt === false && this.reported?.unread) {
@@ -85,6 +84,12 @@ export class BusyTracker {
     if (delivered) this.resetReady(true);
     const decision = this.readyDecision(delegating);
     return decision.unread ? this.report(decision) : undefined;
+  }
+
+  private reconcileUnreadAfterDelivery(hasUnread: boolean | undefined): void {
+    if (this.awaitingReadyAfterDelivery && hasUnread === false && this.reported?.unread) {
+      this.reported = { ...this.reported, unread: false };
+    }
   }
 
   private resetReady(awaitingReadyAfterDelivery = false): void {
