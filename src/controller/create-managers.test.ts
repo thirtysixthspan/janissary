@@ -14,8 +14,10 @@ import type { AcpRecordSource } from '../acp-records/types.js';
 import { createControllerTestProject } from './test-project.js';
 import type { AcpOptions } from '../acp/types.js';
 import type { AcpPendingPrompt } from '../acp/prompt-state.js';
-import { tabRuntime } from '../tab/runtime.js';
+import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
 import { executeAgentRun } from '../agent/execute.js';
+import { localDelegationService } from '../harness/delegation/local-service.js';
+import { attachRunChild, transitionRun } from '../harness/delegation/run-settlement.js';
 
 const acpMock = vi.hoisted(() => ({ connect: vi.fn() }));
 vi.mock('../acp/index.js', () => ({ connectAcp: acpMock.connect }));
@@ -93,6 +95,38 @@ describe('createManagers question-pending wiring', () => {
     tabRuntime(bob).acpRoles = { ask: { prompt: pending } };
     void c.managers.questions.register({ tab: 'bob', kind: 'ask', question: 'ok?' });
     expect(c.view().find((t) => t.label === 'bob')?.hasUnread).toBe(true);
+  });
+
+  it.each(['caller', 'child'])('marks a background harness %s unread while its run and human question are pending', (role) => {
+    const c = makeController();
+    const caller = seedTestTab(c.managers.tab, 'caller');
+    const child = seedTestTab(c.managers.tab, 'child');
+    for (const tab of [caller, child]) {
+      tab.view = 'harness';
+      tab.harness = { name: 'claude', program: 'claude', ptyId: `${tab.label}-pty`, status: 'running' };
+    }
+    c.setActiveTab(c.view().findIndex((tab) => tab.label === 'janus'));
+    const service = localDelegationService(c.managers);
+    const launch = service.launch({ label: caller.label, incarnation: tabIncarnation(caller) }, {
+      harness: 'claude', command: 'task', events: false,
+    });
+    if (!('receipt' in launch)) throw new Error('Expected a run receipt');
+    const run = service.get(launch.receipt.runId);
+    if (!run) throw new Error('Expected a run record');
+    const now = new Date().toISOString();
+    attachRunChild(run, { label: child.label, incarnation: tabIncarnation(child), processId: 'child-pty' }, now);
+    transitionRun(run, { status: 'running', now });
+
+    try {
+      const target = role === 'caller' ? caller : child;
+      expect(target.hasUnread).toBeFalsy();
+      void c.managers.questions.register({ tab: target.label, kind: 'ask', question: 'ok?' });
+      expect(c.managers.questions.pendingFor(target.label)).toBeDefined();
+      expect(service.isOutstanding(tabIncarnation(target))).toBe(true);
+      expect(c.view().find((tab) => tab.label === target.label)?.hasUnread).toBe(true);
+    } finally {
+      service.cancel(run.runId);
+    }
   });
 
   const batchRequest = (tab: string) => ({

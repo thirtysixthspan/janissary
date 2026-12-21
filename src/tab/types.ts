@@ -9,6 +9,7 @@ import type { RemoteTargetView } from '../protocol/tab.js';
 import type { EntryHooks, ScheduleEntry } from '../schedule/types.js';
 import type { MonitorSuggestion } from '../monitor/suggestion.js';
 import type { FilesTabState } from '../file-navigator/state.js';
+import type { HarnessTabRuntimeState } from './harness-runtime-state.js';
 
 // The fields a stored transcript entry and its rendered buffer line both carry. Declared once so a
 // new renderable field becomes a compile error in `renderablePayload` until it is forwarded.
@@ -292,7 +293,7 @@ export type CenterPane = 'left' | 'right';
 
 export type BusyOwner = object;
 
-export type TabRuntime = {
+export type TabRuntime = HarnessTabRuntimeState & {
   // Host-owned id for this open tab incarnation. Unlike its label, it is never reused and survives
   // tab-array projections that shallow-copy the record when another tab closes. In-memory only.
   incarnation?: string;
@@ -334,16 +335,6 @@ export type TabRuntime = {
   // entry rewrites in place, and an append to a log already at its cap drops the oldest to make
   // room. In-memory only, beside `lastActivity` for the same reason.
   transcriptRevision?: number;
-  // Whether this harness tab is currently held at a permission gate the user has to answer. A screen
-  // state, so it survives only if the observation writes it down: `src/harness/busy-status.ts` records
-  // it from each capture, together with whether the application is answering the gate itself. A gate
-  // auto-approve is clearing, and a tab parked on a scheduled resume, are not waiting on anybody, so
-  // they are recorded as false — the launcher's needs-you tier reads this and must not be raised for a
-  // prompt nobody has to read. A remote harness's transition says only "idle and badged" and leaves it
-  // alone. In-memory only.
-  gateNeedsUser?: boolean;
-  // A harness tab's pending idle escalation, owned by `src/harness/idle-notification.ts`.
-  idleEscalation?: NodeJS.Timeout;
   // A plugin tab's last host-state delivery, fingerprinted, owned by `src/plugins/host-state.ts`.
   hostStatePushed?: string;
   // This tab's scheduled commands and the hooks registered for them through

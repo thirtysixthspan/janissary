@@ -20,7 +20,7 @@ import { validateParentCandidate } from '../tab/hierarchy.js';
 import { centerPane, isCenterActionTab } from '../tab/placement.js';
 import { oneShotRunEntry } from './one-shot-run.js';
 import { cancelHarnessIdleEscalation, disposeHarnessIdleEscalations } from './idle-notification.js';
-import { disposeLocalDelegation } from './delegation/local-service.js';
+import { disposeHarnessDelegation } from './busy-delegation.js';
 import { delegatedHarnessLabel } from './delegation/child-label.js';
 import { resolveTabGroup } from '../tab/groups.js';
 import type { CommandInvocationContext } from '../commands/types.js';
@@ -45,7 +45,7 @@ export class HarnessManager extends HarnessTabSpawn {
 
   dispose(): void {
     this.roleWalks.dispose();
-    disposeLocalDelegation(this.managers);
+    disposeHarnessDelegation(this.managers);
     disposeHarnessIdleEscalations(this.managers);
     this.backgroundLaunches.clear();
   }

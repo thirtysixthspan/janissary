@@ -6,6 +6,10 @@ import { armHarnessIdleEscalation } from './idle-notification.js';
 import { messageBus } from '../bus.js';
 import type { Managers } from '../managers.js';
 import { recordGateNeedsUser } from '../plugins/activity.js';
+import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
+import { isHarnessTab } from '../tab/view-guards.js';
+import { subscribeBusyDelegation } from './busy-delegation.js';
+import { delegationServiceFor } from './delegation/local-service.js';
 
 export type BusyTransition = { busy: boolean; unread: boolean };
 type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean };
@@ -133,16 +137,45 @@ export function applyBusyTransition(managers: Managers, label: string, transitio
 // unread badge, `state: dirty` is emitted so clients see the change immediately — without it, a
 // backgrounded tab's dot would sit stale until the next unrelated state push.
 export function busyStatusHandler(
-  name: string, label: string, managers: Managers,
+  name: string, label: string, managers: Managers, ptyId?: string,
 ): ((capture: ScreenCapture, observation: CaptureObservation) => void) | undefined {
   if (!Object.hasOwn(BUSY_TABLE, name)) return undefined;
   const tracker = new BusyTracker();
-  return (capture, observation) => {
-    // The snapshot decides whether to emit at all, and the gate is part of it: a tab flipping into or out
-    // of a permission prompt with no busy or badge change is still a change the launcher's needs-input
-    // tier has to hear about, and comparing only the dot would leave it silent until some unrelated
-    // mutation moved something else.
+  const tab = managers.tab.byLabel(label);
+  const incarnation = tab === undefined ? undefined : tabIncarnation(tab);
+
+  function isCurrent(): boolean {
+    const live = managers.tab.byLabel(label);
+    if (live === undefined || live.sessionTerminated !== undefined || incarnation === undefined
+      || live.runtime?.incarnation !== incarnation
+      || live.runtime.closing || live.runtime.recheckBusyDelegation !== recheck) return false;
+    if (isHarnessTab(live) && live.harness.status === 'exited') return false;
+    return ptyId === undefined
+      || (isHarnessTab(live) && live.harness.status === 'running' && live.harness.ptyId === ptyId
+        && managers.pty.isRunningFor(ptyId, [label]));
+  }
+
+  function isDelegating(): boolean {
+    return incarnation !== undefined && delegationServiceFor(managers)?.isOutstanding(incarnation) === true;
+  }
+
+  function report(transition: BusyTransition | undefined, needsUser?: boolean): void {
     const before = dotSnapshot(managers, label);
+    if (transition) applyBusyTransition(managers, label, transition);
+    if (needsUser !== undefined) recordGateNeedsUser(managers, label, needsUser);
+    if (dotSnapshot(managers, label) !== before) messageBus.emit('state', { type: 'dirty' });
+  }
+
+  function recheck(delivered: boolean): void {
+    if (!isCurrent()) return;
+    const transition = tracker.recheck(isDelegating(), delivered);
+    if (transition) report(transition);
+  }
+
+  if (tab !== undefined) tabRuntime(tab).recheckBusyDelegation = recheck;
+  subscribeBusyDelegation(managers);
+  return (capture, observation) => {
+    if (!isCurrent()) return;
     // What the tab is recorded as is not whether a gate is on screen but whether anybody has to answer
     // it — the same question `observe` is asked through `stuck`, from the same inputs. A gate the
     // approver is clearing, and a tab parked on a resume the application has already scheduled, are
@@ -150,13 +183,11 @@ export function busyStatusHandler(
     // for a prompt that is already being answered.
     const { gate, stuck, parked } = observation;
     const needsUser = gate && !parked && stuck;
-    const transition = tracker.observe(capture, name, observation);
-    if (transition) applyBusyTransition(managers, label, transition);
+    const transition = tracker.observe(capture, name, { ...observation, delegating: isDelegating() });
     // A gate is a screen state the tab has to remember, because nothing downstream can re-read the
     // capture it was seen in — the launcher's needs-input tier asks whether this tab is waiting on the
     // user long after the frame is gone. Detection stays pure in auto-approve; this is the record of
     // what the last capture meant.
-    recordGateNeedsUser(managers, label, needsUser);
-    if (dotSnapshot(managers, label) !== before) messageBus.emit('state', { type: 'dirty' });
+    report(transition, needsUser);
   };
 }

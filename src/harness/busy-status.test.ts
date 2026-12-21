@@ -13,6 +13,14 @@ import { makeTab } from '../tab/index.js';
 import type { Tab } from '../tab/types.js';
 import type { Managers } from '../managers.js';
 import { messageBus, type Subscription } from '../bus.js';
+import { tabIncarnation, tabRuntime } from '../tab/runtime.js';
+import { disposeHarnessDelegation } from './busy-delegation.js';
+import { localDelegationService } from './delegation/local-service.js';
+import { askCaller } from './delegation/caller-question.js';
+import { DELIVERY_RETRY_MS } from './delegation/delivery.js';
+import { pauseForUsageLimit } from './delegation/run-pause.js';
+import { attachRunChild, settleRun, transitionRun } from './delegation/run-settlement.js';
+import { ENTER_DELAY_MS } from './input.js';
 
 // Title fixtures from the live spot-checks (claude 2.1.210, codex-cli 0.144.4).
 const CLAUDE_BUSY_TITLE = '⠂ Write a haiku about the sea';
@@ -724,6 +732,7 @@ describe('busyStatusHandler idle escalation', () => {
     const janus = makeTab('janus', '#abc');
     const harness = makeTab(name, '#def');
     const tabs: Tab[] = [janus, harness];
+    const input = vi.fn();
     let activeIndex = 0;
     const busyLabels = new Set<string>();
     const approver = autoApprove
@@ -738,25 +747,42 @@ describe('busyStatusHandler idle escalation', () => {
         byLabel: (l: string) => tabs.find((t) => t.label === l),
         cur: () => tabs[activeIndex],
         append: vi.fn(),
+        cwdOf: vi.fn(),
         isBusy: (l: string) => busyLabels.has(l),
         addBusy: (l: string) => { busyLabels.add(l); },
         deleteBusy: (l: string) => { busyLabels.delete(l); },
         markUnread: (l: string) => markUnreadTab(tabs, l, tabs[activeIndex].label),
         clearUnread: (l: string) => { clearUnreadTab(tabs, l); },
       },
+      pty: {
+        input,
+        terminalIdFor: (label: string) => tabs.find((t) => t.label === label)?.harness?.ptyId,
+        isRunningFor: (id: string, labels: string[]) => tabs.some((t) =>
+          labels.includes(t.label) && t.harness?.ptyId === id && t.harness.status === 'running'),
+      },
+      questions: { pendingFor: vi.fn() },
+      harness: { openDelegated: vi.fn(), latestScreenText: vi.fn() },
       notifications: new NotificationQueue(),
     } as unknown as Managers;
     // A stand-in whose parked state a case sets directly, rather than one that recognizes a limit itself.
     const resumer = { isParked: false, onCapture: () => {} };
-    const busy = busyStatusHandler(name, name, managers);
-    if (!busy) throw new Error(`no busy entry for ${name}`);
-    const handler = (next: ScreenCapture) => {
-      busy(next, detectCapture(next, name, approver, resumer as unknown as HarnessAutoResumer));
-    };
+    function wire(tab: Tab) {
+      const id = `${tab.label}-pty`;
+      tab.view = 'harness';
+      tab.harness = { name, program: name, ptyId: '', status: 'provisioning' };
+      const busy = busyStatusHandler(name, tab.label, managers, id);
+      if (!busy) throw new Error(`no busy entry for ${name}`);
+      tab.harness.ptyId = id;
+      tab.harness.status = 'running';
+      return (next: ScreenCapture) => {
+        busy(next, detectCapture(next, name, approver, resumer as unknown as HarnessAutoResumer));
+      };
+    }
+    const handler = wire(harness);
     const messages = () => managers.notifications.all.map((n) => n.message);
     current = managers;
     return {
-      handler, harness, janus, managers, messages, tabs, resumer,
+      handler, harness, janus, managers, messages, tabs, resumer, wire, input,
       makeActive: (i: number) => { activeIndex = i; },
     };
   }
@@ -766,10 +792,296 @@ describe('busyStatusHandler idle escalation', () => {
   // Dispose before clearing the bus, the order `Controller.shutdown` uses: the escalation releases its
   // own badge-clear subscription, and the next case's first arm attaches a fresh one.
   afterEach(() => {
-    if (current) disposeHarnessIdleEscalations(current);
+    if (current) {
+      disposeHarnessDelegation(current);
+      disposeHarnessIdleEscalations(current);
+    }
     current = undefined;
     messageBus.clear();
     vi.useRealTimers();
+  });
+
+  function delegation() {
+    const fixture = make();
+    const child = makeTab('child', '#fed');
+    fixture.tabs.push(child);
+    return { ...fixture, child, childHandler: fixture.wire(child) };
+  }
+
+  function launch(managers: Managers, tab: Tab, child?: Tab, events = false) {
+    const service = localDelegationService(managers);
+    const caller = identity(tab);
+    const outcome = service.launch(caller, { harness: 'claude', command: 'task', events });
+    if (!('receipt' in outcome)) throw new Error('Expected a run receipt');
+    const record = service.get(outcome.receipt.runId);
+    if (!record) throw new Error('Expected a run record');
+    const childProcess = child && { ...identity(child), processId: child.harness!.ptyId };
+    const now = new Date().toISOString();
+    if (childProcess) attachRunChild(record, childProcess, now);
+    transitionRun(record, { status: 'running', now });
+    return { service, caller, record, settle: () => settleRun(record, {
+      now: new Date().toISOString(),
+      ...(childProcess ? { status: 'completed', from: childProcess, answer: 'done' } : { status: 'cancelled' }),
+    }) };
+  }
+
+  function identity(tab: Tab) {
+    return { label: tab.label, incarnation: tabIncarnation(tab) };
+  }
+
+  function ready(handler: (next: ScreenCapture) => void) {
+    handler(capture(CLAUDE_PROMPT_BOX, CLAUDE_IDLE_TITLE));
+  }
+
+  function idle(handler: (next: ScreenCapture) => void) {
+    handler(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
+    ready(handler);
+    ready(handler);
+  }
+
+  function expectQuiet(tab: Tab) {
+    expect(tab.hasUnread).toBeFalsy();
+    expect(tab.runtime?.idleEscalation).toBeUndefined();
+  }
+
+  it('looks up a newly created run service and keeps the idle caller and live child quiet', async () => {
+    const { managers, harness, handler, child, childHandler, messages } = delegation();
+    idle(handler);
+    expect(harness.hasUnread).toBe(true);
+    handler(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
+    launch(managers, harness, child);
+
+    idle(handler);
+    idle(childHandler);
+    for (const tab of [harness, child]) {
+      expect(managers.tab.isBusy(tab.label)).toBe(false);
+      expectQuiet(tab);
+    }
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS + 1);
+    expect(messages()).toEqual([]);
+  });
+
+  it.each(['native', 'scheduled', undefined] as const)(
+    'rechecks an idle usage-limit child after the same-stack continuation update (%s)', async (kind) => {
+      const { managers, harness, handler, child, childHandler, messages } = delegation();
+      const { record } = launch(managers, harness, child);
+      idle(handler);
+      idle(childHandler);
+      await Promise.resolve();
+      const resumeAt = new Date(Date.now() + 60_000).toISOString();
+      pauseForUsageLimit(record, resumeAt, new Date().toISOString());
+      if (kind !== undefined) record.continuation = { kind, resumeAt };
+      await Promise.resolve();
+
+      expectQuiet(harness);
+      expect(Boolean(child.hasUnread)).toBe(kind === undefined);
+      if (kind === undefined) expect(child.runtime?.idleEscalation).toBeDefined();
+      else expectQuiet(child);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+      expect(messages()).toEqual(kind === undefined ? ["Agent 'child' is waiting"] : []);
+    },
+  );
+
+  it('checks a settled child independently as a caller and leaves its former parent waiting on event delivery', async () => {
+    const { managers, harness, handler, child, childHandler, input } = delegation();
+    const parentRun = launch(managers, harness, child, true);
+    const nestedRun = launch(managers, child);
+    idle(handler);
+    idle(childHandler);
+    parentRun.settle();
+    await Promise.resolve();
+    expectQuiet(child);
+
+    nestedRun.settle();
+    await Promise.resolve();
+    expectQuiet(harness);
+    expect(parentRun.record.events.entries.length).toBeGreaterThan(0);
+    expect(input).not.toHaveBeenCalled();
+    expect(child.hasUnread).toBe(true);
+  });
+
+  it.each(['caller', 'child'])('badges an unanswered gate immediately for a delegating %s', async (role) => {
+    const { managers, harness, handler, child, childHandler, messages } = delegation();
+    launch(managers, harness, child);
+    const gated = role === 'caller' ? harness : child;
+    const observe = role === 'caller' ? handler : childHandler;
+    observe(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
+    observe(capture(GATE));
+    expect(managers.tab.isBusy(gated.label)).toBe(false);
+    expect(gated.hasUnread).toBe(true);
+    expect(gated.runtime?.idleEscalation).toBeDefined();
+    expect(messages()).toEqual([]);
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+    expect(messages()).toEqual([`Agent '${gated.label}' is waiting`]);
+  });
+
+  it.each([false, true])('waits for a caller-question write and two fresh captures (other run: %s)', async (otherRun) => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    const { service, record } = launch(managers, harness, child);
+    if (otherRun) launch(managers, harness);
+    idle(handler);
+    service.callerWrites.pause();
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await Promise.resolve();
+      ready(handler);
+      expectQuiet(harness);
+      expect(input).not.toHaveBeenCalled();
+      service.callerWrites.resume();
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, expect.stringContaining('Delegated question'));
+      ready(handler);
+      expectQuiet(harness);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expectQuiet(harness);
+      ready(handler);
+      expectQuiet(harness);
+      ready(handler);
+      expect(record.pendingClarification).toBeDefined();
+      expect(Boolean(harness.hasUnread)).toBe(!otherRun);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+      expect(messages()).toEqual(otherRun ? [] : ["Agent 'claude' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
+  it.each([false, true])('badges at the last events-off settlement without a new capture (resumes work: %s)', async (resumes) => {
+    const { managers, harness, handler, messages } = make();
+    const first = launch(managers, harness);
+    const last = launch(managers, harness);
+    idle(handler);
+    first.settle();
+    await Promise.resolve();
+    expectQuiet(harness);
+    const dirty = vi.fn();
+    const subscription = messageBus.on('state', 'dirty', dirty);
+    try {
+      last.settle();
+      await Promise.resolve();
+      expect(harness.hasUnread).toBe(true);
+      expect(dirty).toHaveBeenCalledOnce();
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - 1);
+      expect(messages()).toEqual([]);
+      if (resumes) {
+        handler(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
+        expectQuiet(harness);
+      }
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(resumes ? [] : ["Agent 'claude' is waiting"]);
+    } finally {
+      subscription.unsubscribe();
+    }
+  });
+
+  it.each([false, true])('holds a terminal event through delivery or a failed paste (fails: %s)', async (fails) => {
+    const { managers, harness, handler, child, input, messages } = delegation();
+    const { record, settle, service } = launch(managers, harness, child, true);
+    idle(handler);
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS + ENTER_DELAY_MS);
+    expect(record.events.entries).toEqual([]);
+    ready(handler);
+    ready(handler);
+
+    service.callerWrites.pause();
+    settle();
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
+    expect(record.events.entries).toEqual([expect.objectContaining({ event: 'terminal' })]);
+    expectQuiet(harness);
+    if (fails) input.mockImplementationOnce(() => { throw new Error('paste failed'); });
+    service.callerWrites.resume();
+    await vi.advanceTimersByTimeAsync(DELIVERY_RETRY_MS);
+    expect(record.events.entries).toEqual([]);
+    expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, expect.stringContaining('event terminal'));
+    if (!fails) {
+      expectQuiet(harness);
+      ready(handler);
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expectQuiet(harness);
+      ready(handler);
+      expectQuiet(harness);
+      handler(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE));
+      ready(handler);
+      expectQuiet(harness);
+      ready(handler);
+    }
+    expect(harness.hasUnread).toBe(true);
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+    expect(messages()).toContain("Agent 'claude' is waiting");
+  });
+
+  it('ignores a queued signal and old captures after a same-label replacement', async () => {
+    const { managers, harness, handler, tabs, wire } = make();
+    const { settle } = launch(managers, harness);
+    idle(handler);
+    await Promise.resolve();
+    settle();
+    const replacement = makeTab(harness.label, '#fed');
+    tabs[tabs.indexOf(harness)] = replacement;
+    wire(replacement);
+    const recheck = vi.spyOn(tabRuntime(replacement), 'recheckBusyDelegation');
+    await Promise.resolve();
+    idle(handler);
+    expect(recheck).not.toHaveBeenCalled();
+    expect(managers.tab.isBusy(replacement.label)).toBe(false);
+    expectQuiet(replacement);
+  });
+
+  it('makes a recheck queued before disposal inert', async () => {
+    const { managers, harness, handler } = make();
+    const { settle } = launch(managers, harness);
+    idle(handler);
+    await Promise.resolve();
+    settle();
+    disposeHarnessDelegation(managers);
+    await Promise.resolve();
+    expectQuiet(harness);
+  });
+
+  it.each(['closing', 'terminated', 'new PTY'] as const)('ignores rechecks and captures for a %s session', async (state) => {
+    const { managers, harness, handler } = make();
+    const { settle } = launch(managers, harness);
+    idle(handler);
+    await Promise.resolve();
+    settle();
+    switch (state) {
+      case 'closing': { tabRuntime(harness).closing = true; break; }
+      case 'terminated': { harness.sessionTerminated = 'exited'; break; }
+      case 'new PTY': { harness.harness!.ptyId = 'replacement-pty'; break; }
+    }
+    await Promise.resolve();
+    idle(handler);
+    expect(managers.tab.isBusy(harness.label)).toBe(false);
+    expectQuiet(harness);
+  });
+
+  it('does not badge or start the clock when settlement rechecks the visible caller', async () => {
+    const { managers, harness, handler, makeActive, messages } = make();
+    const { settle } = launch(managers, harness);
+    idle(handler);
+    settle();
+    makeActive(1);
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS);
+    expectQuiet(harness);
+    expect(messages()).toEqual([]);
+  });
+
+  it('keeps the original escalation when a previously badged caller starts and settles a run', async () => {
+    const { managers, harness, handler, messages } = make();
+    idle(handler);
+    const escalation = harness.runtime?.idleEscalation;
+    expect(escalation).toBeDefined();
+    await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - 1);
+    const { settle } = launch(managers, harness);
+    ready(handler);
+    expect(harness.hasUnread).toBe(true);
+    settle();
+    await Promise.resolve();
+    expect(harness.runtime?.idleEscalation).toBe(escalation);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(messages()).toEqual(["Agent 'claude' is waiting"]);
   });
 
   it('notifies a hidden tab 30s after the debounced ready transition commits, and not before', () => {

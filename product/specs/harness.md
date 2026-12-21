@@ -1171,6 +1171,24 @@ escalation below is never armed for it either. A limit screen the app cannot sch
 gets no such exemption: it badges and escalates exactly as any other stop (see
 [Auto-resume after a usage limit](#auto-resume-after-a-usage-limit---auto-resume----no-auto-resume)).
 
+A hidden local harness with [outstanding delegated work](#outstanding-delegated-work) goes idle
+with a steady dot and no new unread badge or idle escalation. Its caller and child roles count
+independently. A child paused on a usage limit without a native wait or scheduled resume can
+still badge and escalate while its caller stays quiet. An unanswered permission prompt still
+raises the badge and arms escalation immediately. A pending human question still raises the
+badge as soon as it is registered.
+
+A run can keep its caller quiet for its entire lifetime, up to its 24-hour deadline. Queued
+events and terminal writes can keep the caller quiet even after the run settles. With events off
+and no writes pending, the last settlement lets a hidden caller badge at its committed idle prompt
+without new output. With writes outstanding, the caller becomes eligible once the final write
+leaves the queue. A dropped write can let the existing idle prompt badge. A successful delivery
+requires two fresh consecutive ready captures, even if the caller stays at its prompt. A busy
+capture interrupts that debounce. The same delivery rule applies to a caller-routed question.
+Once its prompt has been delivered, the unanswered question lets the caller badge at its next
+idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
+badge a new tab that reuses its label.
+
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks
 for as long as the process is alive. All three launchable harnesses have signals today, so this
 applies only to harnesses added later.
@@ -1184,10 +1202,9 @@ link that focuses it. Thirty seconds is long enough that a user reading a transc
 answering something, or simply mid-thought is not interrupted, and short enough that a tab which
 finished an overnight run is not still silent the next morning.
 
-The escalation is armed only when the committed transition actually raised the badge, so a harness
-tab that was on screen — or docked into a sidebar — never starts the clock. Both causes the badge
-has arm it: the debounced working→idle commit above, and an unanswered permission gate, since a
-harness blocked on a prompt cannot continue until the user answers it.
+The clock starts when the badge goes up at a debounced working→idle commit, an unanswered
+permission gate, or a recheck after outstanding delegated work clears. A harness tab on screen or
+docked into a sidebar does not badge on these paths and starts no clock.
 
 There is at most one escalation pending per tab, and a new commit **replaces** a pending one rather
 than queuing behind it — the interval runs from the most recent idle, so a harness running short
