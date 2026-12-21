@@ -1134,8 +1134,14 @@ summary line, the transition is exempted from the badge — the busy dot still s
 recap alone is not treated as new information worth flagging.
 
 If an ordinary idle prompt has already been reported as unread, seeing the same prompt during
-delegation and then finishing that delegation without delivering a terminal write leaves its
-unread badge and any idle escalation countdown as they were.
+delegation produces no duplicate report while the previous unread report is still the baseline.
+While that baseline holds, finishing delegation without delivering a terminal write leaves the
+badge and any idle escalation countdown as they were.
+
+When a remote harness reattaches at an ordinary idle prompt, its status snapshot reports idle
+with no unread signal. That becomes the new baseline for duplicate reports. An existing badge
+stays in place when the idle snapshot arrives. The same prompt can report unread again once
+delegation ends and the prompt is eligible.
 
 The badge means the harness is waiting, so it clears as soon as busy tracking sees the harness
 working again (`applyBusyTransition` in `src/harness/busy-status.ts`, shared by the local handler
