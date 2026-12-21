@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { render, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -220,6 +221,25 @@ describe('StatusPanels', () => {
 
     expect(onOpenRow).toHaveBeenNthCalledWith(1, row);
     expect(onOpenRow).toHaveBeenNthCalledWith(2, row);
+  });
+
+  it('shows the pointer and hover affordance only for openable rows', () => {
+    const { getByText } = renderPanels({ connections: [
+      { text: 'acp:ask:opencode-go/hy4-flash', kind: 'acp', acpRef: { scope: 'tab', label: 'janus', role: 'ask' } },
+      { text: 'shell:zsh', kind: 'shell' },
+    ] }, { interactive: true, onOpenRow: vi.fn() });
+    const css = readFileSync('web/src/theme.css', 'utf8');
+    const style = document.createElement('style');
+    style.textContent = css;
+    document.head.append(style);
+
+    try {
+      expect(getComputedStyle(getByText('acp:ask:opencode-go/hy4-flash')).cursor).toBe('pointer');
+      expect(getComputedStyle(getByText('shell:zsh')).cursor).not.toBe('pointer');
+      expect(css).toMatch(/\.panel-row\[role='button'\]:is\(:hover, :focus-visible\)\s*\{\s*text-decoration: underline;/);
+    } finally {
+      style.remove();
+    }
   });
 
   it.each([
