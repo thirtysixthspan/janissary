@@ -1,5 +1,6 @@
 import type { ScreenCapture } from './screen.js';
 import { detectPermissionGate } from './auto-approve.js';
+import { permissionPromptIdentity } from './permission-prompt-identity.js';
 import type { CaptureObservation } from './capture/detect.js';
 import { BUSY_TABLE, classifyBusy, endsWithRecap } from './busy-classify.js';
 import { armHarnessIdleEscalation } from './idle-notification.js';
@@ -32,7 +33,7 @@ type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; deleg
 export class BusyTracker {
   private pendingReady = false;
   private awaitingReadyAfterDelivery = false;
-  private previousUnansweredGate = false;
+  private previousUnansweredPrompt: string | undefined;
   private readyRecapExempt: boolean | undefined;
   private busy = true;
   private reported: BusyTransition | undefined;
@@ -59,8 +60,7 @@ export class BusyTracker {
   ): BusyTransition | undefined {
     const permissionGate = !parked && (gate ?? detectPermissionGate(capture.text, harnessName));
     const unansweredGate = permissionGate && stuck;
-    const continuingGate = unansweredGate && this.previousUnansweredGate;
-    this.previousUnansweredGate = unansweredGate;
+    const continuingGate = this.observeUnansweredPrompt(capture.text, harnessName, unansweredGate);
 
     let decision: BusyTransition | undefined;
     if (parked || permissionGate) {
@@ -90,6 +90,12 @@ export class BusyTracker {
     if (delivered) this.resetReady(true);
     const decision = this.readyDecision(delegating);
     return decision.unread ? this.report(decision) : undefined;
+  }
+
+  private observeUnansweredPrompt(text: string, harnessName: string, unanswered: boolean): boolean {
+    const previous = this.previousUnansweredPrompt;
+    this.previousUnansweredPrompt = unanswered ? permissionPromptIdentity(text, harnessName) : undefined;
+    return unanswered && this.previousUnansweredPrompt === previous;
   }
 
   private reconcileUnreadAfterDelivery(hasUnread: boolean | undefined): void {

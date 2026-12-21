@@ -811,8 +811,8 @@ describe('busyStatusHandler idle escalation', () => {
     vi.useRealTimers();
   });
 
-  function delegation() {
-    const fixture = make();
+  function delegation(name = 'claude') {
+    const fixture = make(name);
     const child = makeTab('child', '#fed');
     fixture.tabs.push(child);
     return { ...fixture, child, childHandler: fixture.wire(child) };
@@ -1047,6 +1047,56 @@ describe('busyStatusHandler idle escalation', () => {
     }
   });
 
+  const replacementPrompts = {
+    claude: (file: string, redraw: string) => [
+      'Bash command', '', '  cat ' + file, '', GATE, '', 'Esc to cancel', redraw,
+    ].join('\n'),
+    codex: (file: string, redraw: string) => [
+      redraw, 'Would you like to run the following command?', '', '  cat ' + file, '',
+      '› 1. Yes, proceed', '  2. No', '', 'Press Enter to confirm · Esc to cancel',
+    ].join('\n'),
+    opencode: (file: string, redraw: string) => [
+      '┃  △ Permission required                      ' + redraw,
+      '┃    $ cat ' + file,
+      '┃                                             ' + redraw,
+      '┃  Allow once   Allow always   Reject         ⇆ select  enter confirm',
+    ].join('\n'),
+  };
+
+  it.each(Object.entries(replacementPrompts))('%s badges a different request after delivered input even when the choices match', async (name, prompt) => {
+    const { managers, harness, handler, child, input, messages } = delegation(name);
+    handler(capture(prompt('first.txt', 'Old surrounding output?')));
+    expect(harness.hasUnread).toBe(true);
+    managers.tab.clearUnread(harness.label);
+    expectQuiet(harness);
+
+    const { service, caller } = launch(managers, harness, child);
+    const signal = new AbortController();
+    const asked = askCaller(managers, service, identity(child), { tab: child.label, kind: 'ask', question: 'Which port?' }, signal.signal);
+    try {
+      await vi.advanceTimersByTimeAsync(ENTER_DELAY_MS);
+      expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
+      expect(service.isOutstanding(caller.incarnation)).toBe(false);
+      handler(capture(prompt('first.txt', 'New surrounding output?')));
+      expectQuiet(harness);
+
+      handler(capture(prompt('second.txt', 'New surrounding output?')));
+      expect(harness.hasUnread).toBe(true);
+      const escalation = harness.runtime?.idleEscalation;
+      expect(escalation).toBeDefined();
+      await vi.advanceTimersByTimeAsync(1000);
+      handler(capture(prompt('second.txt', 'Another redraw?')));
+      expect(harness.runtime?.idleEscalation).toBe(escalation);
+      await vi.advanceTimersByTimeAsync(HARNESS_IDLE_ESCALATION_MS - 1001);
+      expect(messages()).toEqual([]);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(messages()).toEqual(["Agent '" + name + "' is waiting"]);
+    } finally {
+      signal.abort();
+      await asked;
+    }
+  });
+
   it.each([true, false])('keeps a continuing gate badge and deadline tied to whether it was read (%s)', async (read) => {
     const { managers, harness, handler, child, input, messages } = delegation();
     const gate = capture(GATE);
@@ -1066,7 +1116,7 @@ describe('busyStatusHandler idle escalation', () => {
       expect(input).toHaveBeenLastCalledWith(harness.harness?.ptyId, '\r');
       expect(service.isOutstanding(caller.incarnation)).toBe(false);
 
-      handler(gate);
+      handler(capture(GATE + '\n  9 tasks (8 done)\n  ✔ Update the test'));
       handler(gate);
       expect(harness.runtime?.gateNeedsUser).toBe(true);
       expect(Boolean(harness.hasUnread)).toBe(!read);

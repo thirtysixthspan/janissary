@@ -120,3 +120,19 @@ export function detectOpencodePermissionGate(text: string): boolean {
   const lines = text.split('\n').map((line) => panelText(line));
   return isPermissionPanel(lines) || isWebSearchQuestion(lines);
 }
+
+export function opencodePermissionPromptIdentity(text: string): string {
+  const lines = text.split('\n').map((line) => line.trimStart().replace(/^┃+/u, '').split(/ {8,}/u, 1)[0].trim());
+  const title = lines.findLastIndex((line) => isTitleLine(line) || line === 'Web Search');
+  if (title === -1) return '';
+
+  if (isTitleLine(lines[title])) {
+    const option = lines.findIndex((line, index) => index > title && isOptionRow(line));
+    if (option === -1) return '';
+    const choices = lines[option].slice(0, lines[option].indexOf('Reject') + 'Reject'.length);
+    return [...lines.slice(title, option), choices].filter(Boolean).join('\n');
+  }
+
+  const lastChoice = lines.findIndex((line, index) => index > title && line.startsWith('3. Disable web search'));
+  return lastChoice === -1 ? '' : lines.slice(title, lastChoice + 1).filter(Boolean).join('\n');
+}
