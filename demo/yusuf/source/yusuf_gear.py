@@ -15,7 +15,10 @@ from yusuf_body import STAFF_X, STAFF_Y, add
 from yusuf_mesh import ribbon, tube
 
 TOP_Z = 2.34
-BOTTOM_Z = 1.3
+# The flag is two units wide for every three units tall (2:3).
+FLAG_WIDTH = 0.62
+FLAG_HEIGHT = 0.93
+BOTTOM_Z = TOP_Z - FLAG_HEIGHT
 
 
 def _lerp(a, b, t):
@@ -23,12 +26,14 @@ def _lerp(a, b, t):
 
 
 def _coons(u, v):
-    """Point on the banner surface in the X-Z plane, u across, v down."""
-    # Corners
+    """Point on the banner surface in the X-Z plane, u across, v down.
+
+    The outline's bounding box is FLAG_WIDTH by FLAG_HEIGHT, a 2:3 ratio.
+    """
     tl = (0.0, TOP_Z)
-    tr = (-0.6, 2.24)
-    bl = (0.0, BOTTOM_Z + 0.12)
-    br = (-0.36, BOTTOM_Z)
+    tr = (-FLAG_WIDTH, TOP_Z - 0.1)
+    bl = (0.0, BOTTOM_Z + 0.1)
+    br = (-FLAG_WIDTH * 0.6, BOTTOM_Z)
     # Top edge: staff top to free top
     top = (_lerp(tl[0], tr[0], u), _lerp(tl[1], tr[1], u))
     # Bottom edge: staff bottom to the low point
@@ -67,7 +72,7 @@ def build_staff_banner(parts):
                     M.BRASS(), sides=12), "staff")
     add(parts, tube("finial-tip", [(STAFF_X, STAFF_Y, 2.53), (STAFF_X, STAFF_Y, 2.58)], [0.008, 0.0], M.BRASS(), sides=8), "staff")
     # Rings tying the banner to the staff
-    for z in (2.3, 2.05, 1.8, 1.55, 1.35):
+    for z in (2.3, 2.1, 1.9, 1.7, 1.5):
         ring = [(STAFF_X + math.sin(a) * 0.024, STAFF_Y + math.cos(a) * 0.024, z) for a in [i * math.pi / 6 for i in range(13)]]
         add(parts, tube("banner-ring", ring, 0.005, M.TRIM_GOLD(), sides=6), "staff")
 
@@ -136,7 +141,7 @@ def _build_motif(parts):
 def _banner_weights():
     """Weights fade from the staff edge into the free edge of the banner."""
     def weights(co):
-        t = max(0.0, min(1.0, (STAFF_X - co.x) / 0.55))
+        t = max(0.0, min(1.0, (STAFF_X - co.x) / FLAG_WIDTH))
         if t < 0.25:
             return {"banner_0": 1.0 - t / 0.25, "banner_1": t / 0.25}
         if t < 0.6:

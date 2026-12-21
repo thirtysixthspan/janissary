@@ -42,8 +42,8 @@ BONES = {
     "staff": ((STAFF_X, STAFF_Y, 0), (STAFF_X, STAFF_Y, 2.5), "root", True),
     "banner_0": ((STAFF_X, STAFF_Y, 2.1), (-0.45, STAFF_Y, 2.0), "staff", True),
     "banner_1": ((-0.45, STAFF_Y, 2.0), (-0.52, STAFF_Y, 1.8), "banner_0", True),
-    "banner_2": ((-0.52, STAFF_Y, 1.8), (-0.58, STAFF_Y, 1.55), "banner_1", True),
-    "banner_3": ((-0.58, STAFF_Y, 1.55), (-0.62, STAFF_Y, 1.35), "banner_2", True),
+    "banner_2": ((-0.52, STAFF_Y, 1.8), (-0.58, STAFF_Y, 1.6), "banner_1", True),
+    "banner_3": ((-0.58, STAFF_Y, 1.6), (-0.62, STAFF_Y, 1.45), "banner_2", True),
 }
 
 
