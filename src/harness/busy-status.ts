@@ -8,7 +8,7 @@ import type { Managers } from '../managers.js';
 import { recordGateNeedsUser } from '../plugins/activity.js';
 
 export type BusyTransition = { busy: boolean; unread: boolean };
-type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean };
+type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean; delegating?: boolean };
 
 // The busy/ready/unread decision for one harness's capture stream, decoupled from `Managers` so it
 // can run identically wherever the capture stream lives — locally against a client's own tab state,
@@ -23,11 +23,11 @@ type BusyObservation = { gate?: boolean; stuck: boolean; parked?: boolean };
 // attention when the app is about to bring it back itself. A busy→ready transition is debounced to
 // two consecutive ready captures so a brief mid-generation pause does not flicker the dot off;
 // ready→busy is applied immediately. Once a busy→ready transition commits, `unread` is raised too —
-// the harness finished its current run, same as hitting an unanswered permission gate — except for
-// claude, where a `recap:`-prefixed summary line just above its own prompt is not new information
-// worth flagging.
+// the harness finished its current run, same as hitting an unanswered permission gate. Outstanding
+// delegation and a Claude `recap:` summary just above the prompt exempt the ready commit from unread.
 export class BusyTracker {
   private pendingReady = false;
+  private readyRecapExempt: boolean | undefined;
   private busy = true;
   private reported: BusyTransition | undefined;
 
@@ -48,22 +48,42 @@ export class BusyTracker {
   // The transition to report for this capture, or undefined when nothing changed (still busy, or a
   // ready capture that only started the debounce window).
   observe(
-    capture: ScreenCapture, harnessName: string, { gate, stuck, parked = false }: BusyObservation,
+    capture: ScreenCapture, harnessName: string, { gate, stuck, parked = false, delegating = false }: BusyObservation,
   ): BusyTransition | undefined {
     let decision: BusyTransition | undefined;
     if (parked || (gate ?? detectPermissionGate(capture.text, harnessName))) {
-      this.pendingReady = false;
+      this.resetReady();
       this.busy = false;
       decision = parked ? { busy: false, unread: false } : { busy: false, unread: stuck };
     } else if (classifyBusy(capture, harnessName) === 'busy') {
-      this.pendingReady = false;
+      this.resetReady();
       this.busy = true;
       decision = { busy: true, unread: false };
     } else if (this.pendingReady) {
       this.busy = false;
-      decision = { busy: false, unread: harnessName !== 'claude' || !endsWithRecap(capture.text) };
+      this.readyRecapExempt = harnessName === 'claude' && endsWithRecap(capture.text);
+      decision = this.readyDecision(delegating);
     } else this.pendingReady = true;
-    if (!decision || (this.reported?.busy === decision.busy && this.reported.unread === decision.unread)) return undefined;
+    return decision && this.report(decision);
+  }
+
+  recheck(delegating: boolean, delivered: boolean): BusyTransition | undefined {
+    if (delivered) this.resetReady();
+    const decision = this.readyDecision(delegating);
+    return decision.unread ? this.report(decision) : undefined;
+  }
+
+  private resetReady(): void {
+    this.pendingReady = false;
+    this.readyRecapExempt = undefined;
+  }
+
+  private readyDecision(delegating: boolean): BusyTransition {
+    return { busy: false, unread: !delegating && this.readyRecapExempt === false };
+  }
+
+  private report(decision: BusyTransition): BusyTransition | undefined {
+    if (this.reported?.busy === decision.busy && this.reported.unread === decision.unread) return undefined;
     this.reported = decision;
     return decision;
   }

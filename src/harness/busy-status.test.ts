@@ -193,6 +193,10 @@ describe('endsWithRecap', () => {
 // `Managers`-backed wrapper, and `busyStatusHandler`'s tests below exercise the same logic again
 // through that wrapper's surface.
 describe('BusyTracker', () => {
+  function observeReady(tracker: BusyTracker, delegating = false, text = CLAUDE_PROMPT_BOX) {
+    return tracker.observe(capture(text, CLAUDE_IDLE_TITLE), 'claude', { stuck: false, delegating });
+  }
+
   it('starts busy, matching a freshly spawned tab\'s initial busy state', () => {
     expect(new BusyTracker().current()).toBe(true);
   });
@@ -255,6 +259,106 @@ describe('BusyTracker', () => {
     tracker.observe(capture('anything', CLAUDE_BUSY_TITLE), 'claude', { stuck: false });
     tracker.observe(capture(CLAUDE_RECAP_PROMPT_BOX), 'claude', { stuck: false });
     expect(tracker.observe(capture(CLAUDE_RECAP_PROMPT_BOX), 'claude', { stuck: false })).toEqual({ busy: false, unread: false });
+  });
+
+  it('clears busy without unread while delegating and reports unread on a later eligible capture', () => {
+    const tracker = new BusyTracker();
+    expect(observeReady(tracker, true)).toBeUndefined();
+    expect(tracker.current()).toBe(true);
+    expect(observeReady(tracker, true)).toEqual({ busy: false, unread: false });
+    expect(tracker.current()).toBe(false);
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+  });
+
+  it('reports unread immediately for an unanswered permission gate during delegation', () => {
+    const tracker = new BusyTracker();
+    const gate = capture(' Do you want to proceed?\n ❯ 1. Yes\n   2. No');
+    expect(tracker.observe(gate, 'claude', { stuck: true, delegating: true })).toEqual({ busy: false, unread: true });
+  });
+
+  it('reports newly eligible unread once when delegation clears at a committed prompt', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    expect(tracker.recheck(false, false)).toBeUndefined();
+    observeReady(tracker, true);
+    expect(tracker.recheck(true, false)).toBeUndefined();
+    expect(tracker.recheck(false, false)).toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it('leaves the reported unread decision in place when rechecked during delegation', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker);
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(true, false)).toBeUndefined();
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it.each([
+    { state: 'busy', frame: capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE), observation: { stuck: false } },
+    { state: 'an approved gate', frame: capture(' Do you want to proceed?\n ❯ 1. Yes\n   2. No'), observation: { stuck: false } },
+    { state: 'parked', frame: capture('waiting'), observation: { stuck: false, parked: true } },
+  ])('invalidates committed readiness after observing $state', ({ frame, observation }) => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    observeReady(tracker, true);
+    tracker.observe(frame, 'claude', { ...observation, delegating: true });
+    expect(tracker.recheck(false, false)).toBeUndefined();
+  });
+
+  it.each([
+    { prompt: 'a recap', previous: CLAUDE_PROMPT_BOX, next: CLAUDE_RECAP_PROMPT_BOX, expected: undefined },
+    { prompt: 'an ordinary prompt', previous: CLAUDE_RECAP_PROMPT_BOX, next: CLAUDE_PROMPT_BOX, expected: { busy: false, unread: true } },
+  ])('uses $prompt from the newest committed capture even when the output deduplicates', ({ previous, next, expected }) => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true, previous);
+    expect(observeReady(tracker, true, previous)).toEqual({ busy: false, unread: false });
+    expect(observeReady(tracker, true, next)).toBeUndefined();
+    expect(tracker.recheck(false, false)).toEqual(expected);
+  });
+
+  it.each([
+    { state: 'a staged capture', committed: false },
+    { state: 'a committed prompt', committed: true },
+  ])('requires two fresh ready captures after a write is delivered from $state', ({ committed }) => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    if (committed) observeReady(tracker, true);
+    expect(tracker.recheck(false, true)).toBeUndefined();
+    expect(tracker.current()).toBe(!committed);
+    expect(tracker.recheck(false, false)).toBeUndefined();
+    expect(observeReady(tracker)).toBeUndefined();
+    expect(tracker.recheck(false, false)).toBeUndefined();
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+  });
+
+  it('restarts the fresh debounce if a busy capture follows the first ready capture after delivery', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    observeReady(tracker, true);
+    expect(tracker.recheck(false, true)).toBeUndefined();
+    expect(observeReady(tracker)).toBeUndefined();
+    expect(tracker.observe(capture(CLAUDE_GENERATING, CLAUDE_BUSY_TITLE), 'claude', { stuck: false }))
+      .toEqual({ busy: true, unread: false });
+    expect(observeReady(tracker)).toBeUndefined();
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+  });
+
+  it('preserves the unread deduplication baseline when a write is delivered', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker);
+    expect(observeReady(tracker)).toEqual({ busy: false, unread: true });
+    expect(tracker.recheck(true, true)).toBeUndefined();
+    expect(observeReady(tracker)).toBeUndefined();
+    expect(observeReady(tracker)).toBeUndefined();
+  });
+
+  it('retains the committed prompt for recheck after taking a snapshot', () => {
+    const tracker = new BusyTracker();
+    observeReady(tracker, true);
+    observeReady(tracker, true);
+    expect(tracker.snapshot()).toEqual({ busy: false, unread: false });
+    expect(tracker.recheck(false, false)).toEqual({ busy: false, unread: true });
   });
 });
 
