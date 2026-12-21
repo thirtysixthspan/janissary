@@ -1199,6 +1199,8 @@ Once its prompt has been delivered, the unanswered question lets the caller badg
 idle commit if no other work is outstanding. A settlement or delivery for a closed tab cannot
 badge a new tab that reuses its label.
 
+On the remote host, a queued delegation update for an exited harness leaves a replacement's busy status and unread badge alone, even if the host reuses the process ID.
+
 For a local or remote caller whose previous badge was cleared, a new unanswered permission prompt after delivery raises a new badge immediately and starts a fresh escalation when the tab is hidden. A prompt with different visible request details, such as a different command with the same choices, counts as new even when it immediately replaces the previous one. A remote caller keeps its deadline if its badge is still unread when that fresh report arrives. When the same prompt remains visible across delivery, unrelated redraws leave a read badge clear and preserve an unread badge's existing deadline. A capture without an unanswered prompt lets a subsequent unanswered prompt badge as a new gate.
 
 A harness without its own recognition signals keeps the previous coarse behavior — the dot blinks

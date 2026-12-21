@@ -30,6 +30,7 @@ import { decodeFrame, encodeFrame } from './protocol.js';
 import type { ClientFrame, ServerFrame } from './protocol-frames.js';
 import { FarSideMcp } from './serve-mcp.js';
 import { RemoteProcesses } from './serve-processes.js';
+import type { HarnessDetection } from './serve-processes-detect.js';
 import { RemoteDelegation } from './serve-delegation.js';
 
 // The far side's endpoint is exercised through the executor the real handler factory is handed.
@@ -1341,11 +1342,37 @@ describe('delegation on the far host', () => {
 
   function mockTerminalBusy(processes: RemoteProcesses, busy: (id: string) => boolean): void {
     const detectionFor = processes.detectionFor.bind(processes);
+    const mockedDetections = new WeakSet<HarnessDetection>();
     vi.spyOn(processes, 'detectionFor').mockImplementation((id) => {
       const detection = detectionFor(id);
-      return detection === undefined ? undefined : { ...detection, currentBusy: () => busy(id) };
+      if (detection !== undefined && !mockedDetections.has(detection)) {
+        vi.spyOn(detection, 'currentBusy').mockImplementation(() => busy(id));
+        mockedDetections.add(detection);
+      }
+      return detection;
     });
   }
+
+  it('rechecks the live caller detector with terminal readiness mocked', async () => {
+    const { processes } = fixture();
+    try {
+      await spawnCaller(processes);
+      const detection = processes.detectionFor(CALLER.incarnation);
+      if (detection === undefined) throw new Error('expected the caller detection');
+      const recheck = vi.spyOn(detection, 'recheck');
+      mockTerminalBusy(processes, (id) => id !== CALLER.incarnation);
+
+      messageBus.emit('delegation', {
+        type: 'outstanding-changed', callerIncarnation: CALLER.incarnation, delivered: true,
+      });
+      await Promise.resolve();
+
+      expect(recheck.mock.calls).toEqual([[true]]);
+      expect(detection.currentBusy()).toBe(false);
+    } finally {
+      processes.killAll();
+    }
+  });
 
   function farSideExecutor(): ToolExecutor {
     const executor = mcpMock.executor;
