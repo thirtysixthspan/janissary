@@ -2,17 +2,6 @@
 
 # pull-request
 
-* Document the conditional unread report and its fallback in the remote protocol spec.
-
-Existing Issue: The remote-server spec describes only busy or unread changes and omits live post-delivery reports that can ask the near side to badge a cleared tab even when the far-side decision repeats. Severity: 3/10
-
-Existing Risk: 4/10 - A maintainer following the spec could deduplicate the conditional report and silently lose the fresh badge and escalation for a hidden remote caller.
-
-Proposal Risk: 1/10 - Mixed-version behavior could still drift if the wire contract changes without a corresponding spec update.
-
-Proposal: Execute ./ai/tasks/feature/work-pull-request-issue.md 2669 "document conditional unread reports in the remote protocol spec". Update the busy-transition contract in `product/specs/remote-server.md` and its wire comments in `src/remote/protocol.ts` and `src/remote/protocol-frames.ts` to describe the optional `unreadIfClear: true` field on live reports, the near-side badge check and timer preservation, and the `unread` fallback for an older reader. Describe how the attach snapshot resets the report baseline and how detached live reports are discarded. Check the wording against `BusyTracker.report` in `src/harness/busy-status.ts`, `createRemotePtySession` in `src/remote/pty-session.ts`, and the post-delivery and attach tests in `src/remote/serve-processes.test.ts` and `src/remote/serve.test.ts`.
-
-
 * Make the remote attach regression test detect a snapshot applied after the live idle report.
 
 Existing Issue: The attach regression case uses a ready snapshot with no unread request, so its final badge and timer assertions pass with the snapshot and the conditional idle report in either order. Severity: 3/10

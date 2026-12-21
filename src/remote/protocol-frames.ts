@@ -236,11 +236,12 @@ export type ServerFrame =
   // `capture` is the triggering screen text, inline and base64-encoded like `output`, so the client
   // writes the same capture file a local detector would have without a second round trip.
   | { type: 'gate-event'; id: string; message: string; capturedAt: number; capture?: string }
-  // The harness's current busy/ready state, and whether the tab should be marked unread because of
-  // this transition. A snapshot of current state rather than a log entry — see version 18's comment
-  // above — so this is sent live on every real change while attached, and exactly once (reflecting
-  // whatever is current) on a successful attach; never queued while detached.
-  // A live post-delivery report can request unread only if the current badge is clear.
+  // Live busy/unread changes and eligible post-delivery reports travel while attached. A conditional
+  // report carries `unreadIfClear: true`. The near side checks the badge when applying it and keeps
+  // any existing escalation. As a fallback for older readers, a conditional report sets `unread`
+  // to false for a repeated decision and true for a changed one. Attach sends one plain busy/unread
+  // snapshot per running harness and makes it the new report baseline.
+  // The far side discards live reports produced while detached.
   | ({ type: 'busy-transition'; id: string } & BusyTransition)
   // A subscription-limit screen the far side recognized, carrying the reset the harness stated as the
   // detector parsed it — a clock time, a date, or a duration (`ResumeReset` in
