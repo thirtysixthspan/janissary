@@ -29,7 +29,6 @@ export function useShellTabTerminal({
     reportColors: capabilities.reportTerminalColors,
     openLink: (href) => { capabilities.openLink?.(href); },
     openConnection: (row) => { capabilities.openConnection?.(row); },
-    label: capabilities.label,
     hookNonce: payload.hookNonce,
     onCommand,
     onCommandRunning: (running) => {
